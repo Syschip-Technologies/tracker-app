@@ -1785,22 +1785,26 @@ onBeforeUnmount(() => {
                               <div
                                 class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
                               >
-                                <div class="px-2.5 pb-1 pt-1">
+                                <div class="px-1 pt-2">
                                   <template v-if="statusEditSeriesId === series.id">
-                                    <UInput
-                                      v-if="statusSeriesDraft"
-                                      v-model="statusSeriesDraft.label"
-                                      placeholder="Status title"
-                                      class="mx-auto w-full max-w-[14rem]"
-                                      :ui="{
-                                        base: 'h-9 text-center font-medium',
-                                        trailing: 'hidden'
-                                      }"
-                                    />
+                                    <div class="flex justify-center px-1.5">
+                                      <UInput
+                                        v-if="statusSeriesDraft"
+                                        v-model="statusSeriesDraft.label"
+                                        placeholder="Status title"
+                                        class="w-[14rem] max-w-full"
+                                        :ui="{
+                                          base: 'h-9 text-center font-medium',
+                                          trailing: 'hidden'
+                                        }"
+                                      />
+                                    </div>
                                   </template>
-                                  <div v-else class="text-center text-sm font-medium text-default">{{ series.label }}</div>
+                                  <div v-else class="px-1.5 text-center text-sm font-medium text-default">{{ series.label }}</div>
                                 </div>
-                                <div class="mb-1 border-t border-dotted border-default/70" />
+                                <div class="px-1 pb-2 pt-2">
+                                  <div class="border-t border-dotted border-default/70" />
+                                </div>
                                 <template v-if="statusEditSeriesId !== series.id">
                                   <div class="max-h-72 overflow-y-auto overscroll-contain">
                                     <button
@@ -1878,7 +1882,7 @@ onBeforeUnmount(() => {
                                   <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
                                   <div class="mt-2 flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
                                     <UButton color="primary" variant="subtle" size="sm" class="text-sm" @click.stop="addStatusDraftOption">
-                                      Add status
+                                      Add option
                                     </UButton>
                                     <div class="flex items-center gap-1.5">
                                       <UButton color="neutral" variant="ghost" size="sm" class="text-sm" @click.stop="resetInlineStatusEdit">
