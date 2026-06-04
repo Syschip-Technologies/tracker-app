@@ -49,9 +49,7 @@ const journalAccent = computed(() => {
 const journalCardStyle = computed<Record<string, string>>(() => {
   return {
     '--home-journal-accent': journalAccent.value,
-    '--home-card-accent': journalAccent.value,
-    '--home-card-accent-top-strength': journalAccent.value === 'transparent' ? '0%' : '16%',
-    '--home-card-accent-bottom-strength': journalAccent.value === 'transparent' ? '0%' : '9%'
+    '--home-card-accent': journalAccent.value
   };
 });
 
