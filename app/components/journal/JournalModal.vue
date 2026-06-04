@@ -215,16 +215,12 @@ const CAPTURE_MODAL_EXPANDED_WIDTH_REM = 76;
 const CAPTURE_MODAL_CORE_WIDTH_REM = 26.5;
 const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
 const CAPTURE_FALLBACK_ASPECT_RATIO = 1;
-const CAPTURE_MIN_ASPECT_RATIO = 0.68;
-const CAPTURE_MAX_ASPECT_RATIO = 1.55;
 const CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT = 5;
 const CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER = 1.55;
 const captureGridViewportRef = ref<HTMLElement | null>(null);
 const captureGridColumns = ref<2 | 3>(2);
 const captureGridLayoutReady = ref(false);
-const captureGridWrapClass = computed(() => (
-  captureGridColumns.value === 3 ? 'overflow-y-auto pr-1' : 'overflow-hidden'
-));
+const captureGridWrapClass = computed(() => 'overflow-y-auto pr-1');
 const captureGridContentClass = computed(() => (
   captureGridLayoutReady.value ? 'opacity-100' : 'pointer-events-none opacity-0'
 ));
@@ -298,13 +294,13 @@ function shouldShowMemoryGallerySkeletons() {
 }
 
 function normalizedCaptureAspectRatio(item: DayMediaItem) {
-  let ratio = CAPTURE_FALLBACK_ASPECT_RATIO;
   if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
-    ratio = item.aspectRatio;
-  } else if (typeof item.width === 'number' && typeof item.height === 'number' && item.width > 0 && item.height > 0) {
-    ratio = item.width / item.height;
+    return item.aspectRatio;
   }
-  return Math.min(CAPTURE_MAX_ASPECT_RATIO, Math.max(CAPTURE_MIN_ASPECT_RATIO, ratio));
+  if (typeof item.width === 'number' && typeof item.height === 'number' && item.width > 0 && item.height > 0) {
+    return item.width / item.height;
+  }
+  return CAPTURE_FALLBACK_ASPECT_RATIO;
 }
 
 function captureTileAspectStyle(item: DayMediaItem) {
