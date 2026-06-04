@@ -7,6 +7,7 @@ import {
   JOURNAL_PRESET_SWATCH_VALUES,
   JOURNAL_STATUS_MAX_OPTIONS,
   JOURNAL_MOOD_SERIES_ID,
+  cloneJournalStatusSeries,
   createDefaultJournalStatusSeries,
   getEnabledJournalStatusSeries,
 } from '~~/lib/domain/journal';
@@ -85,6 +86,9 @@ const expandedStatusGroupId = ref<string | null>(null);
 const statusGroupDragIndex = ref<number | null>(null);
 const statusOptionDrag = ref<{ seriesId: string; index: number } | null>(null);
 const statusGroupRowRefs = ref<Record<string, HTMLElement | null>>({});
+const statusGroupDraft = ref<JournalStatusSeries | null>(null);
+const deletedStatusOptionIds = ref<Array<{ seriesId: string; optionId: string }>>([]);
+const statusGroupSaving = ref(false);
 
 type StatusDeleteTarget =
   | { kind: 'option'; seriesId: string; optionId: string; label: string }
@@ -331,8 +335,32 @@ const updateStatusGroup = (
   series.id === seriesId ? transform(series) : series
 )));
 
+const resetStatusGroupDraft = () => {
+  statusGroupDraft.value = null;
+  deletedStatusOptionIds.value = [];
+  statusOptionDrag.value = null;
+  statusGroupSaving.value = false;
+};
+
+const beginStatusGroupDraft = (seriesId: string) => {
+  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
+  if (!target) return;
+  statusGroupDraft.value = cloneJournalStatusSeries([target])[0] ?? null;
+  deletedStatusOptionIds.value = [];
+  statusOptionDrag.value = null;
+  statusGroupSaving.value = false;
+  statusGroupError.value = null;
+};
+
 const setStatusGroupEditorOpen = (seriesId: string, open: boolean) => {
   expandedStatusGroupId.value = open ? seriesId : expandedStatusGroupId.value === seriesId ? null : expandedStatusGroupId.value;
+  if (open) {
+    beginStatusGroupDraft(seriesId);
+    return;
+  }
+  if (statusGroupDraft.value?.id === seriesId) {
+    resetStatusGroupDraft();
+  }
 };
 
 const setStatusGroupRowRef = (seriesId: string, element: Element | { $el?: Element } | null) => {
@@ -346,20 +374,6 @@ const setStatusGroupRowRef = (seriesId: string, element: Element | { $el?: Eleme
 
 const commitStatusGroupEnabled = (seriesId: string, enabled: boolean) => {
   updateStatusGroup(seriesId, (series) => ({ ...series, enabled }));
-};
-
-const commitCustomStatusGroupLabel = (seriesId: string, value: string) => {
-  const label = normalizeStatusGroupLabel(value);
-  if (!label) {
-    statusGroupError.value = 'Status group names cannot be empty.';
-    return;
-  }
-  updateStatusGroup(seriesId, (series) => ({ ...series, label }));
-};
-
-const handleStatusGroupLabelChange = (seriesId: string, event: Event) => {
-  const target = event.target instanceof HTMLInputElement ? event.target : null;
-  commitCustomStatusGroupLabel(seriesId, target?.value ?? '');
 };
 
 const addStatusGroup = () => {
@@ -377,7 +391,7 @@ const addStatusGroup = () => {
   };
 
   if (!commitJournalStatusSeries([...journalStatusSeries.value, nextGroup])) return;
-  expandedStatusGroupId.value = nextGroup.id;
+  setStatusGroupEditorOpen(nextGroup.id, true);
 };
 
 const applyDeleteStatusGroup = async (seriesId: string, cleanupExistingEntries = false) => {
@@ -389,6 +403,7 @@ const applyDeleteStatusGroup = async (seriesId: string, cleanupExistingEntries =
   }
   if (commitJournalStatusSeries(journalStatusSeries.value.filter((series) => series.id !== seriesId)) && expandedStatusGroupId.value === seriesId) {
     expandedStatusGroupId.value = null;
+    resetStatusGroupDraft();
   }
 };
 
@@ -407,29 +422,6 @@ const deleteStatusGroup = async (seriesId: string) => {
   await applyDeleteStatusGroup(seriesId);
 };
 
-const addStatusOption = (seriesId: string) => {
-  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
-  if (!target) return;
-  if (target.options.length >= JOURNAL_STATUS_MAX_OPTIONS) {
-    return;
-  }
-  const nextIndex = target.options.length;
-  const existingLabels = new Set(target.options.map((option) => option.label.toLocaleLowerCase()));
-  let optionIndex = nextIndex + 1;
-  let label = `Option ${optionIndex}`;
-  while (existingLabels.has(label.toLocaleLowerCase())) {
-    optionIndex += 1;
-    label = `Option ${optionIndex}`;
-  }
-  updateStatusGroup(seriesId, (series) => ({
-    ...series,
-    options: [
-      ...series.options,
-      buildDefaultStatusOption(label, pickStatusOptionSwatch(nextIndex), nextIndex)
-    ]
-  }));
-};
-
 const applyDeleteStatusOption = async (seriesId: string, optionId: string, cleanupExistingEntries = false) => {
   if (cleanupExistingEntries && !await cleanupDeletedStatusOptions([{ seriesId, optionId }])) return;
   updateStatusGroup(seriesId, (series) => ({
@@ -438,20 +430,33 @@ const applyDeleteStatusOption = async (seriesId: string, optionId: string, clean
   }));
 };
 
-const deleteStatusOption = async (seriesId: string, optionId: string) => {
-  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
-  if (!target) return;
-  if (target.options.length <= 2) {
-    statusGroupError.value = `${target.label} needs at least two options.`;
+const applyDeleteDraftStatusOption = (seriesId: string, optionId: string) => {
+  const draft = statusGroupDraft.value;
+  if (!draft || draft.id !== seriesId) return;
+  draft.options = draft.options.filter((option) => option.id !== optionId);
+  statusGroupError.value = null;
+  const persisted = journalStatusSeries.value
+    .find((series) => series.id === seriesId)
+    ?.options.some((option) => option.id === optionId);
+  if (persisted && !deletedStatusOptionIds.value.some((item) => item.seriesId === seriesId && item.optionId === optionId)) {
+    deletedStatusOptionIds.value = [...deletedStatusOptionIds.value, { seriesId, optionId }];
+  }
+};
+
+const deleteDraftStatusOption = async (seriesId: string, optionId: string) => {
+  const draft = statusGroupDraft.value;
+  if (!draft || draft.id !== seriesId) return;
+  if (draft.options.length <= 2) {
+    statusGroupError.value = `${draft.label} needs at least two options.`;
     return;
   }
-  const option = target.options.find((item) => item.id === optionId);
+  const option = draft.options.find((item) => item.id === optionId);
   if (!option) return;
   if (await hasConfirmedStatusUsage(seriesId, optionId)) {
     pendingStatusDelete.value = { kind: 'option', seriesId, optionId, label: option.label };
     return;
   }
-  await applyDeleteStatusOption(seriesId, optionId);
+  applyDeleteDraftStatusOption(seriesId, optionId);
 };
 
 const confirmDeleteStatusTarget = async () => {
@@ -462,39 +467,11 @@ const confirmDeleteStatusTarget = async () => {
     await applyDeleteStatusGroup(target.seriesId, true);
     return;
   }
-  await applyDeleteStatusOption(target.seriesId, target.optionId, true);
-};
-
-const commitStatusOptionLabel = (seriesId: string, optionId: string, value: string) => {
-  const label = normalizeStatusOptionLabel(value);
-  if (!label) {
-    statusGroupError.value = 'Option names cannot be empty.';
+  if (statusGroupDraft.value?.id === target.seriesId) {
+    applyDeleteDraftStatusOption(target.seriesId, target.optionId);
     return;
   }
-  updateStatusGroup(seriesId, (series) => ({
-    ...series,
-    options: series.options.map((option) => (
-      option.id === optionId ? { ...option, label } : option
-    ))
-  }));
-};
-
-const handleStatusOptionLabelChange = (seriesId: string, optionId: string, event: Event) => {
-  const target = event.target instanceof HTMLInputElement ? event.target : null;
-  commitStatusOptionLabel(seriesId, optionId, target?.value ?? '');
-};
-
-const commitStatusOptionSwatch = (
-  seriesId: string,
-  optionId: string,
-  swatch: JournalStatusOption['swatch']
-) => {
-  updateStatusGroup(seriesId, (series) => ({
-    ...series,
-    options: series.options.map((option) => (
-      option.id === optionId ? { ...option, swatch } : option
-    ))
-  }));
+  await applyDeleteStatusOption(target.seriesId, target.optionId, true);
 };
 
 const startStatusGroupDrag = (index: number, event: DragEvent) => {
@@ -523,11 +500,61 @@ const startStatusOptionDrag = (seriesId: string, index: number, event: DragEvent
 const dropStatusOption = (seriesId: string, toIndex: number) => {
   const drag = statusOptionDrag.value;
   statusOptionDrag.value = null;
-  if (!drag || drag.seriesId !== seriesId) return;
-  updateStatusGroup(seriesId, (series) => ({
-    ...series,
-    options: reorderList(series.options, drag.index, toIndex)
-  }));
+  const draft = statusGroupDraft.value;
+  if (!drag || drag.seriesId !== seriesId || !draft || draft.id !== seriesId) return;
+  draft.options = reorderList(draft.options, drag.index, toIndex)
+    .map((option, index) => ({ ...option, sortOrder: index }));
+};
+
+const addDraftStatusOption = () => {
+  const draft = statusGroupDraft.value;
+  if (!draft) return;
+  if (draft.options.length >= JOURNAL_STATUS_MAX_OPTIONS) return;
+  const nextIndex = draft.options.length;
+  const existingLabels = new Set(draft.options.map((option) => option.label.toLocaleLowerCase()));
+  let optionIndex = nextIndex + 1;
+  let label = `Option ${optionIndex}`;
+  while (existingLabels.has(label.toLocaleLowerCase())) {
+    optionIndex += 1;
+    label = `Option ${optionIndex}`;
+  }
+  draft.options = [
+    ...draft.options,
+    buildDefaultStatusOption(label, pickStatusOptionSwatch(nextIndex), nextIndex)
+  ];
+  statusGroupError.value = null;
+};
+
+const saveStatusGroupDraft = async () => {
+  const draft = statusGroupDraft.value;
+  if (!draft) return;
+  statusGroupSaving.value = true;
+  statusGroupError.value = null;
+  try {
+    const normalizedDraft: JournalStatusSeries = {
+      ...draft,
+      label: normalizeStatusGroupLabel(draft.label),
+      options: draft.options.map((option, index) => ({
+        ...option,
+        label: normalizeStatusOptionLabel(option.label),
+        sortOrder: index
+      }))
+    };
+    const nextSeries = journalStatusSeries.value.map((series) => (
+      series.id === normalizedDraft.id ? normalizedDraft : series
+    ));
+    const validationError = validateStatusSeries(normalizeStatusSeriesForCommit(nextSeries));
+    if (validationError) {
+      statusGroupError.value = validationError;
+      return;
+    }
+    if (!await cleanupDeletedStatusOptions(deletedStatusOptionIds.value)) return;
+    const committed = commitJournalStatusSeries(nextSeries);
+    if (!committed) return;
+    setStatusGroupEditorOpen(normalizedDraft.id, false);
+  } finally {
+    statusGroupSaving.value = false;
+  }
 };
 
 const resetJournalMetadataDefaults = () => {
@@ -535,6 +562,7 @@ const resetJournalMetadataDefaults = () => {
   void persistNow();
   resetJournalMetadataOpen.value = false;
   expandedStatusGroupId.value = null;
+  resetStatusGroupDraft();
   statusGroupError.value = null;
 };
 
@@ -965,7 +993,7 @@ const open = computed({
                             :content="{
                               side: 'bottom',
                               align: 'end',
-                              sideOffset: 0,
+                              sideOffset: 6,
                               collisionPadding: 12,
                               onOpenAutoFocus: (event: Event) => event.preventDefault()
                             }"
@@ -983,35 +1011,34 @@ const open = computed({
                               <div class="w-[min(28rem,calc(100vw-2rem))] space-y-3 rounded-md bg-default p-3 shadow-lg ring ring-default">
                                 <div class="flex justify-center">
                                   <UInput
-                                    :model-value="series.label"
+                                    v-if="statusGroupDraft?.id === series.id"
+                                    v-model="statusGroupDraft.label"
                                     placeholder="Status group"
                                     class="w-[14rem] max-w-full"
-                                    :ui="{ base: 'h-9 text-center font-medium' }"
-                                    @change="handleStatusGroupLabelChange(series.id, $event)"
+                                    :ui="{ base: 'h-9 text-center font-medium', trailing: 'hidden' }"
                                   />
                                 </div>
+                                <div class="border-t border-dotted border-default/70" />
 
-                                <div class="space-y-2">
-                                  <div class="flex items-center justify-between gap-3">
-                                    <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Options</div>
-                                  </div>
+                                <div
+                                  v-if="statusGroupDraft?.id === series.id"
+                                  class="max-h-80 space-y-2 overflow-y-auto overscroll-contain"
+                                >
                                   <div
-                                    v-for="(option, optionIndex) in series.options"
+                                    v-for="(option, optionIndex) in statusGroupDraft.options"
                                     :key="option.id"
                                     class="flex items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
                                     @dragover.prevent
                                     @drop.prevent="dropStatusOption(series.id, optionIndex)"
                                   >
                                     <JournalSwatchPicker
-                                      :model-value="option.swatch"
-                                      @update:model-value="(swatch) => commitStatusOptionSwatch(series.id, option.id, swatch)"
+                                      v-model="option.swatch"
                                     />
                                     <UInput
-                                      :model-value="option.label"
+                                      v-model="option.label"
                                       placeholder="Option name"
                                       class="min-w-0 flex-1"
                                       :ui="{ base: 'h-9' }"
-                                      @change="handleStatusOptionLabelChange(series.id, option.id, $event)"
                                     />
                                     <UButton
                                       color="error"
@@ -1019,8 +1046,8 @@ const open = computed({
                                       size="xs"
                                       icon="i-lucide-x"
                                       aria-label="Delete option"
-                                      :disabled="series.options.length <= 2"
-                                      @click="deleteStatusOption(series.id, option.id)"
+                                      :disabled="statusGroupDraft.options.length <= 2"
+                                      @click="deleteDraftStatusOption(series.id, option.id)"
                                     />
                                     <button
                                       type="button"
@@ -1034,25 +1061,42 @@ const open = computed({
                                     </button>
                                   </div>
                                 </div>
+                                <UAlert v-if="statusGroupError" color="error" variant="soft" :title="statusGroupError" />
 
-                                <div class="flex items-center justify-end border-t border-[color:var(--ui-border)] pt-2">
+                                <div class="flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] pt-2">
                                   <UTooltip
                                     text="Only 10 options allowed per status group"
-                                    :disabled="series.options.length < JOURNAL_STATUS_MAX_OPTIONS"
+                                    :disabled="(statusGroupDraft?.id === series.id ? statusGroupDraft.options.length : 0) < JOURNAL_STATUS_MAX_OPTIONS"
                                     :content="{ side: 'top' }"
                                   >
                                     <span class="inline-flex">
                                       <UButton
                                         color="primary"
-                                        variant="soft"
+                                        variant="subtle"
                                         size="sm"
-                                        :disabled="series.options.length >= JOURNAL_STATUS_MAX_OPTIONS"
-                                        @click="addStatusOption(series.id)"
+                                        class="text-sm"
+                                        :disabled="(statusGroupDraft?.id === series.id ? statusGroupDraft.options.length : 0) >= JOURNAL_STATUS_MAX_OPTIONS"
+                                        @click="addDraftStatusOption"
                                       >
                                         Add Option
                                       </UButton>
                                     </span>
                                   </UTooltip>
+                                  <div class="flex items-center gap-1.5">
+                                    <UButton color="neutral" variant="ghost" size="sm" class="text-sm" @click="setStatusGroupEditorOpen(series.id, false)">
+                                      Cancel
+                                    </UButton>
+                                    <UButton
+                                      color="primary"
+                                      variant="solid"
+                                      size="sm"
+                                      class="text-sm"
+                                      :loading="statusGroupSaving"
+                                      @click="saveStatusGroupDraft"
+                                    >
+                                      Save
+                                    </UButton>
+                                  </div>
                                 </div>
                               </div>
                             </template>
@@ -1061,15 +1105,15 @@ const open = computed({
                       </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 border-t border-[color:var(--ui-border)] pt-3">
-                      <UButton color="primary" variant="soft" size="sm" @click="addStatusGroup">
-                        Add Status Group
-                      </UButton>
-                      <UButton color="neutral" variant="outline" size="sm" @click="resetJournalMetadataOpen = true">
+                    <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                      <UButton color="neutral" variant="outline" size="md" @click="resetJournalMetadataOpen = true">
                         Reset to Defaults
                       </UButton>
+                      <UButton color="primary" variant="soft" size="md" @click="addStatusGroup">
+                        Add Status Group
+                      </UButton>
                     </div>
-                    <UAlert v-if="statusGroupError" color="error" variant="soft" :title="statusGroupError" />
+                    <UAlert v-if="statusGroupError && !expandedStatusGroupId" color="error" variant="soft" :title="statusGroupError" />
                   </div>
                 </div>
               </div>
