@@ -663,24 +663,24 @@
   --story-phase-neutral-500: oklch(66% 0.045 255);
   --story-phase-neutral-700: oklch(54% 0.035 255);
   --story-phase-neutral-800: oklch(46% 0.035 255);
-  --story-event-card-bg: color-mix(in srgb, white 82%, var(--light-palette-100) 18%);
-  --story-event-card-bg-opacity: 0.78;
-  --story-event-card-border: rgb(255 255 255 / 0.52);
-  --story-event-card-muted: color-mix(in srgb, var(--ui-text-muted) 88%, var(--ui-text) 12%);
-  --story-event-card-kicker: color-mix(in srgb, var(--ui-text-muted) 78%, var(--ui-text) 22%);
-  --story-event-card-media-bg: color-mix(in srgb, white 58%, var(--light-palette-100) 42%);
-  --story-event-card-media-ring: rgb(255 255 255 / 0.38);
-  --story-event-card-action-bg: rgb(255 255 255 / 0.62);
-  --story-event-card-action-border: rgb(255 255 255 / 0.28);
+  /* Event card — light mode: rich slate surface so the card reads against the white canvas bg */
+  --story-event-card-body-bg: color-mix(in srgb, var(--light-palette-100) 72%, var(--light-palette-200) 28%);
+  --story-event-card-border: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
+  --story-event-card-title: var(--ui-text-highlighted);
+  --story-event-card-muted: var(--ui-text-muted);
+  --story-event-card-kicker: var(--ui-text-muted);
+  --story-event-card-divider: color-mix(in srgb, var(--light-palette-300) 58%, white 42%);
+  --story-event-card-media-bg: var(--light-palette-200);
+  --story-event-card-action-bg: color-mix(in srgb, white 72%, var(--light-palette-100) 28%);
+  --story-event-card-action-border: color-mix(in srgb, var(--light-palette-300) 52%, white 48%);
   --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 10%, white 90%);
-  --story-event-card-overlay: color-mix(in srgb, white 18%, transparent);
-  --story-event-card-date-pill-bg: rgb(255 255 255 / 0.52);
-  --story-event-card-date-pill-border: rgb(255 255 255 / 0.32);
+  --story-event-card-overlay: rgba(0 0 0 / 0.36);
+  --story-event-card-pill-bg: color-mix(in srgb, var(--light-palette-200) 80%, white 20%);
+  --story-event-card-pill-border: color-mix(in srgb, var(--light-palette-300) 48%, white 52%);
   --story-event-card-shadow:
-    0 24px 56px -28px rgb(15 23 42 / 0.18),
-    0 10px 24px -16px rgb(15 23 42 / 0.10),
-    inset 0 1px 0 rgb(255 255 255 / 0.72),
-    inset 0 -1px 0 rgb(15 23 42 / 0.04);
+    0 28px 60px -28px rgb(15 23 42 / 0.22),
+    0 12px 28px -16px rgb(15 23 42 / 0.13),
+    inset 0 1px 0 rgb(255 255 255 / 0.68);
 
   /* Journal badge tokens (dark) */
   --journal-amber-badge: rgb(255 137 4 / 0.8); /* orange-500 */
@@ -702,24 +702,25 @@
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 22%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
-  --story-event-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 68%, transparent);
-  --story-event-card-bg-opacity: 0.72;
-  --story-event-card-border: rgb(255 255 255 / 0.08);
-  --story-event-card-muted: color-mix(in srgb, var(--ui-text-muted) 78%, var(--ui-text) 22%);
-  --story-event-card-kicker: color-mix(in srgb, var(--ui-text-muted) 92%, white 8%);
-  --story-event-card-media-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, var(--ui-bg) 12%);
-  --story-event-card-media-ring: rgb(255 255 255 / 0.06);
-  --story-event-card-action-bg: rgb(255 255 255 / 0.07);
-  --story-event-card-action-border: rgb(255 255 255 / 0.1);
+  /* Event card — dark mode: near-black surface, mirrors the reference card's deep look */
+  --story-event-card-body-bg: color-mix(in srgb, var(--ui-color-neutral-900) 88%, black 12%);
+  --story-event-card-border: rgb(255 255 255 / 0.07);
+  --story-event-card-title: var(--color-white);
+  --story-event-card-muted: var(--ui-color-neutral-400);
+  --story-event-card-kicker: var(--ui-color-neutral-500);
+  --story-event-card-divider: rgb(255 255 255 / 0.08);
+  --story-event-card-media-bg: var(--ui-color-neutral-800);
+  --story-event-card-action-bg: rgb(255 255 255 / 0.08);
+  --story-event-card-action-border: rgb(255 255 255 / 0.12);
   --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-bg));
-  --story-event-card-overlay: color-mix(in srgb, var(--ui-bg) 82%, transparent);
-  --story-event-card-date-pill-bg: rgb(255 255 255 / 0.07);
-  --story-event-card-date-pill-border: rgb(255 255 255 / 0.1);
+  --story-event-card-overlay: rgba(0 0 0 / 0.52);
+  --story-event-card-pill-bg: rgb(255 255 255 / 0.08);
+  --story-event-card-pill-border: rgb(255 255 255 / 0.12);
   --story-event-card-shadow:
-    0 24px 52px -28px rgb(0 0 0 / 0.52),
-    0 10px 22px -16px rgb(0 0 0 / 0.28),
-    inset 0 1px 0 rgb(255 255 255 / 0.07),
-    inset 0 -1px 0 rgb(0 0 0 / 0.28);
+    0 28px 60px -28px rgb(0 0 0 / 0.64),
+    0 12px 28px -16px rgb(0 0 0 / 0.36),
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    inset 0 -1px 0 rgb(0 0 0 / 0.32);
 }
 
 /* ==========================================================================
