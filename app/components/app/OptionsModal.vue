@@ -79,6 +79,7 @@ const {
   setNeutralPalette,
   persistNow
 } = useUserPreferences();
+const { removeMetadataReferences } = useJournalData();
 
 const resetJournalMetadataOpen = ref(false);
 const statusGroupError = ref<string | null>(null);
@@ -557,13 +558,24 @@ const saveStatusGroupDraft = async () => {
   }
 };
 
-const resetJournalMetadataDefaults = () => {
-  setJournalStatusSeries(createDefaultJournalStatusSeries());
-  void persistNow();
+const resetJournalMetadataDefaults = async () => {
+  const defaultSeries = createDefaultJournalStatusSeries();
+  const preservedOptionKeys = new Set(
+    defaultSeries.flatMap((series) => series.options.map((option) => `${series.id}::${option.id}`))
+  );
+  const orphanStatusOptions = journalStatusSeries.value.flatMap((series) => series.options
+    .filter((option) => !preservedOptionKeys.has(`${series.id}::${option.id}`))
+    .map((option) => ({ seriesId: series.id, optionId: option.id })));
+
+  statusGroupError.value = null;
+  if (!await cleanupDeletedStatusOptions(orphanStatusOptions)) return;
+
+  setJournalStatusSeries(defaultSeries);
+  removeMetadataReferences({ statusOptions: orphanStatusOptions });
+  await persistNow();
   resetJournalMetadataOpen.value = false;
   expandedStatusGroupId.value = null;
   resetStatusGroupDraft();
-  statusGroupError.value = null;
 };
 
 const commitTheme = (value: ThemePreference) => commitOption(() => setTheme(value));
@@ -1353,8 +1365,7 @@ const open = computed({
 
   <UModal
     v-model:open="resetJournalMetadataOpen"
-    title="Reset status groups?"
-    description="Restore the default status groups."
+    title="Reset status groups"
     :ui="{
       content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-lg',
       header: 'p-4',
@@ -1364,7 +1375,7 @@ const open = computed({
   >
     <template #body>
       <p class="text-sm leading-6 text-muted">
-        This restores the preset status groups and enables only Mood. Existing journal entries are not deleted.
+        This will reset status groups to preset defaults. Journal data that maps to the defaults will be preserved, but the rest will be deleted.
       </p>
     </template>
 
@@ -1374,7 +1385,7 @@ const open = computed({
           Cancel
         </UButton>
         <UButton color="primary" variant="solid" @click="resetJournalMetadataDefaults">
-          Reset to Defaults
+          Confirm
         </UButton>
       </div>
     </template>
