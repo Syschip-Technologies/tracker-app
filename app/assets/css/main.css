@@ -112,6 +112,7 @@
   --journal-amber-badge: var(--color-orange-300);
   --journal-red-badge: var(--color-red-300);
   --journal-green-badge: var(--color-green-300);
+  --journal-swatch-emerald: var(--color-emerald-500);
 
   /* Habits timeline period bands */
   --habit-period-neutral: var(--ui-color-neutral-300);
@@ -410,6 +411,7 @@
   --journal-green-text: var(--color-white); /* Card text: whitest token */
   --journal-neutral-bg: var(--ui-bg-muted);
   --journal-neutral-fg: var(--ui-text);
+  --journal-swatch-emerald: var(--color-green-500);
   --app-skeleton-base: color-mix(in srgb, var(--ui-bg-muted) 84%, var(--ui-bg));
   --app-skeleton-edge: color-mix(in srgb, var(--ui-border) 90%, rgb(255 255 255 / 0.04));
   --app-skeleton-highlight: rgb(255 255 255 / 0.08);
