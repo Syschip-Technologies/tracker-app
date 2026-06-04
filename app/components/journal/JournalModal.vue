@@ -276,7 +276,15 @@ function memoryGalleryTileSrc(item: DayMediaItem) {
 function handleMemoryGalleryTileLoad(item: DayMediaItem) {
   const url = originalMediaUrl(item);
   rememberMemoryOriginalStatus(url, 'ready');
-  rememberMemoryRenderedStatus(url, 'ready');
+  if (!import.meta.client) {
+    rememberMemoryRenderedStatus(url, 'ready');
+    return;
+  }
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      rememberMemoryRenderedStatus(url, 'ready');
+    });
+  });
 }
 
 function handleMemoryGalleryTileError(item: DayMediaItem) {
@@ -2439,7 +2447,7 @@ onBeforeUnmount(() => {
                           <img
                             :src="memoryGalleryTileSrc(m)"
                             alt=""
-                            class="absolute inset-0 block h-full w-full object-cover transition-opacity duration-200"
+                            class="absolute inset-0 block h-full w-full object-cover"
                             :class="isMemoryOriginalResolved(m) ? 'opacity-100' : 'opacity-0'"
                             loading="lazy"
                             decoding="async"
