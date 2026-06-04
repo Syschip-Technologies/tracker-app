@@ -126,6 +126,8 @@ const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
+const memoryOriginalImageStatus = ref<Record<string, 'loading' | 'ready' | 'failed'>>({});
+const memoryOriginalPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -231,6 +233,71 @@ const captureTileAspectClass = computed(() => (
 
 let captureGridMeasureRaf: number | null = null;
 let activeMediaRequestId = 0;
+
+function originalMediaUrl(item: DayMediaItem) {
+  return withCacheVersion(item.originalUrl, item.createdAt);
+}
+
+function thumbMediaUrl(item: DayMediaItem) {
+  return withCacheVersion(item.thumbUrl, item.createdAt);
+}
+
+function resetMemoryOriginalPreloadState() {
+  memoryOriginalImageStatus.value = {};
+  memoryOriginalPreloadImages.clear();
+}
+
+function rememberMemoryOriginalStatus(url: string, status: 'loading' | 'ready' | 'failed') {
+  memoryOriginalImageStatus.value = {
+    ...memoryOriginalImageStatus.value,
+    [url]: status
+  };
+}
+
+function preloadMemoryOriginal(item: DayMediaItem) {
+  if (!import.meta.client) return;
+  const url = originalMediaUrl(item);
+  const current = memoryOriginalImageStatus.value[url];
+  if (current === 'loading' || current === 'ready') return;
+
+  rememberMemoryOriginalStatus(url, 'loading');
+  const image = new Image();
+  image.decoding = 'async';
+  image.loading = 'eager';
+  image.src = url;
+  image.onload = () => {
+    if (memoryOriginalPreloadImages.get(url) !== image) return;
+    rememberMemoryOriginalStatus(url, 'ready');
+  };
+  image.onerror = () => {
+    if (memoryOriginalPreloadImages.get(url) !== image) return;
+    rememberMemoryOriginalStatus(url, 'failed');
+  };
+  memoryOriginalPreloadImages.set(url, image);
+}
+
+function primeMemoryOriginalPreload(items: DayMediaItem[] = mediaItems.value) {
+  if (!import.meta.client || !items.length) return;
+  for (const item of items) {
+    preloadMemoryOriginal(item);
+  }
+}
+
+function isMemoryOriginalReady(item: DayMediaItem) {
+  return memoryOriginalImageStatus.value[originalMediaUrl(item)] === 'ready';
+}
+
+function memoryGalleryTileSrc(item: DayMediaItem) {
+  return isMemoryOriginalReady(item) ? originalMediaUrl(item) : thumbMediaUrl(item);
+}
+
+function memoryGalleryTilePriority(index: number) {
+  return index < 4 ? 'high' : 'auto';
+}
+
+function shouldShowMemoryGallerySkeletons() {
+  return mediaLoading.value && mediaItems.value.length === 0 && expectedMediaCount.value > 0;
+}
 
 function captureGridVisible() {
   return props.isOpen && activePanel.value === 'memories' && mediaItems.value.length > 0;
@@ -780,6 +847,9 @@ function primeMediaStateForOpen() {
     mediaItems.value = [];
   }
   mediaLoading.value = shouldRefreshMediaOnOpen();
+  if (mediaItems.value.length > 0) {
+    primeMemoryOriginalPreload(mediaItems.value);
+  }
 }
 
 function withCacheVersion(url: string, version: string) {
@@ -826,6 +896,7 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
     const items = res.items ?? [];
     mediaItems.value = items;
+    primeMemoryOriginalPreload(items);
     upsertMediaCache(requestDateKey, items);
     emit('media-count-change', {
       count: items.length,
@@ -1334,6 +1405,9 @@ watch(
     if (!openNow) return;
     const [previousOpen, previousDateKey] = previous ?? [false, ''];
     if (!previousOpen || previousDateKey !== dateKey) {
+      if (previousDateKey !== dateKey) {
+        resetMemoryOriginalPreloadState();
+      }
       syncDraftFromEntry(props.entry, { resetPanelShell: true });
       selectInitialPanel();
     }
@@ -1434,6 +1508,7 @@ watch(
 watch(
   () => mediaItems.value.map((item) => item.id).join('|'),
   () => {
+    primeMemoryOriginalPreload(mediaItems.value);
     clearSlideshowPreloadCache();
     if (slideshowOpen.value) primeSlideshowAround(slideshowIndex.value);
     scheduleCaptureGridMeasure(true);
@@ -1486,6 +1561,7 @@ watch(
     stopPhonePolling();
     clearAllUploadItemTimers();
     clearSlideshowPreloadCache();
+    resetMemoryOriginalPreloadState();
   }
 );
 
@@ -1925,8 +2001,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
-                  <div class="text-xs text-muted">Loading photos…</div>
+                <div v-if="shouldShowMemoryGallerySkeletons()" class="space-y-2">
                   <div class="grid gap-3" :class="captureGridClass">
                     <div
                       v-for="index in photoSkeletonCount"
@@ -1953,12 +2028,12 @@ onBeforeUnmount(() => {
                         @click="openSlideshow(index)"
                       >
                         <img
-                          :src="withCacheVersion(m.thumbUrl, m.createdAt)"
+                          :src="memoryGalleryTileSrc(m)"
                           alt=""
                           class="h-full w-full object-cover"
                           loading="lazy"
                           decoding="async"
-                          :fetchpriority="index < 4 ? 'high' : 'auto'"
+                          :fetchpriority="memoryGalleryTilePriority(index)"
                         >
                       </button>
 
