@@ -1,7 +1,7 @@
 import { isJournalPresetSwatch, type JournalPresetSwatch, type JournalSwatch } from '~~/lib/domain/journal';
 
 const JOURNAL_SWATCH_VARS: Record<JournalPresetSwatch, string> = {
-  emerald: '--journal-swatch-emerald',
+  emerald: '--color-emerald-500',
   amber: '--color-amber-500',
   rose: '--color-rose-500',
   blue: '--color-blue-500',
