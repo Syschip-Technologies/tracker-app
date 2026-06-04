@@ -1770,7 +1770,7 @@ onBeforeUnmount(() => {
                                   />
                                   <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
                                 </template>
-                                <span v-else class="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ series.label }}</span>
+                                <span v-else class="truncate text-sm text-muted">{{ series.label }}</span>
                               </span>
                               <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
                             </button>
@@ -1779,6 +1779,13 @@ onBeforeUnmount(() => {
                               <div
                                 class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
                               >
+                                <div class="px-2.5 pb-2 pt-1">
+                                  <div class="text-sm font-medium text-default">{{ series.label }}</div>
+                                  <div v-if="statusEditSeriesId === series.id" class="mt-0.5 text-xs text-muted">
+                                    Edit the options for this status.
+                                  </div>
+                                </div>
+                                <div class="mb-2 h-px bg-default/70" />
                                 <template v-if="statusEditSeriesId !== series.id">
                                   <div class="max-h-72 overflow-y-auto overscroll-contain">
                                     <button
