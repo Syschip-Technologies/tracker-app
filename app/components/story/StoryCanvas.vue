@@ -1188,11 +1188,14 @@ const baseRailD = computed(() => {
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
             width: `${layout.cardWidth}px`,
-            border: '1px solid var(--story-event-card-border)',
-            boxShadow: 'var(--story-event-card-shadow)'
+            border: `1px solid ${hoveredEventId === layout.entry.event.id ? 'var(--story-event-card-border-hover)' : 'var(--story-event-card-border)'}`,
+            boxShadow: 'var(--story-event-card-shadow)',
+            transition: 'border-color 180ms ease',
+            cursor: 'pointer'
           }"
           @mouseenter="eventHoverEnter(layout.entry.event)"
           @mouseleave="eventHoverLeave"
+          @click="emit('edit-event', layout.entry.event.id)"
         >
           <!-- Photos: full-bleed top, 2×2 grid, zero gap -->
           <div
@@ -1206,7 +1209,7 @@ const baseRailD = computed(() => {
               type="button"
               class="group/img relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
               :class="eventPreviewTileClass(layout.entry.event, previewIndex)"
-              @click="openLightbox(layout.entry.event.title, layout.entry.event.media, previewIndex)"
+              @click.stop="openLightbox(layout.entry.event.title, layout.entry.event.media, previewIndex)"
             >
               <img :src="media.thumbUrl || media.originalUrl" alt="" class="h-full w-full object-cover transition-transform duration-500 group-hover/img:scale-[1.05]">
               <div
@@ -1250,28 +1253,10 @@ const baseRailD = computed(() => {
               </span>
             </div>
 
-            <!-- Row 2: title (left) + edit button (right) -->
-            <div class="flex items-start justify-between gap-2">
-              <button type="button" class="min-w-0 flex-1 text-left" @click="emit('edit-event', layout.entry.event.id)">
-                <h3 class="text-[1.14rem] font-bold leading-[1.22] tracking-[-0.02em] text-[color:var(--story-event-card-title)]">
-                  {{ layout.entry.event.title }}
-                </h3>
-              </button>
-
-              <button
-                type="button"
-                :aria-label="`Edit ${layout.entry.event.title}`"
-                class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-[color:var(--story-event-card-action-hover)]"
-                :style="{
-                  background: 'var(--story-event-card-action-bg)',
-                  border: '1px solid var(--story-event-card-action-border)',
-                  color: 'var(--story-event-card-kicker)'
-                }"
-                @click="emit('edit-event', layout.entry.event.id)"
-              >
-                <UIcon name="i-lucide-ellipsis" class="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <!-- Row 2: title only -->
+            <h3 class="text-[1.14rem] font-bold leading-[1.22] tracking-[-0.02em] text-[color:var(--story-event-card-title)]">
+              {{ layout.entry.event.title }}
+            </h3>
 
             <!-- Divider -->
             <div
