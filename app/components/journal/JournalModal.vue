@@ -2240,13 +2240,12 @@ onBeforeUnmount(() => {
                     @click="togglePanel('journal')"
                   >
                     <span>Journal</span>
-                    <span
-                      v-if="hasJournalContent"
-                      class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
-                      :class="footerActivePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
-                    >
-                      <UIcon name="bi:journals" class="h-3 w-3" />
-                    </span>
+	                    <span
+	                      v-if="hasJournalContent"
+	                      class="inline-flex items-center justify-center"
+	                    >
+	                      <UIcon name="hugeicons:content-writing"/>
+	                    </span>
                   </button>
 
                   <button
@@ -2258,7 +2257,7 @@ onBeforeUnmount(() => {
                     <span>Memories</span>
                     <span
                       v-if="expectedMediaCount > 0"
-                      class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
+                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
                       :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
                       {{ expectedMediaCount }}
@@ -2294,12 +2293,12 @@ onBeforeUnmount(() => {
               <div class="relative flex h-16 items-center justify-center bg-default/95 px-4 sm:px-5">
                 <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
                   <span>{{ selectedPanelLabel }}</span>
-                  <span
-                    v-if="hasJournalContent"
-                    class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
-                  >
-                    <UIcon name="bi:journals" class="h-3 w-3" />
-                  </span>
+	                  <span
+	                    v-if="hasJournalContent"
+	                    class="inline-flex items-center justify-center text-primary"
+	                  >
+	                    <UIcon name="hugeicons:content-writing"/>
+	                  </span>
                 </div>
               </div>
               <ClientOnly>
@@ -2350,7 +2349,7 @@ onBeforeUnmount(() => {
                     <span>{{ selectedPanelLabel }}</span>
                     <span
                       v-if="expectedMediaCount > 0"
-                      class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
+                      class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
                     >
                       {{ expectedMediaCount }}
                     </span>
