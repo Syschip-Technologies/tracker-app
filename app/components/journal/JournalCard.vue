@@ -184,6 +184,14 @@ const cardStyle = computed<Record<string, string>>(() => {
     return { ...cardSizeStyle.value };
   }
 
+  if (hasMediaPreview.value) {
+    return {
+      ...cardSizeStyle.value,
+      backgroundColor: 'var(--home-panel-bg)',
+      backgroundImage: 'none'
+    };
+  }
+
   return {
     ...cardSizeStyle.value,
     '--journal-card-tint-color': journalSwatchColorValue(tintStatus.value.swatch),
