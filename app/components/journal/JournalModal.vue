@@ -138,6 +138,8 @@ let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let syncingFromEntry = false;
 const draftTouched = ref(false);
 const lastEmittedSignature = ref('');
+const initialPanelSelectionDateKey = ref<string | null>(null);
+const initialPanelUserInteracted = ref(false);
 
 const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0);
@@ -589,6 +591,7 @@ const statusOptionForSeries = (seriesId: string) => (
   findJournalStatusOption(enabledStatusSeries.value, seriesId, statusSelections.value[seriesId])
 );
 const togglePanel = (panel: 'journal' | 'memories') => {
+  initialPanelUserInteracted.value = true;
   if (panelShellOpen.value && activePanel.value === panel) {
     panelLeaving.value = true;
     panelShellOpen.value = false;
@@ -606,7 +609,32 @@ const openDefaultPanel = () => {
   activePanel.value = lastPanel.value;
 };
 
+const selectInitialPanel = () => {
+  if (!props.isOpen || initialPanelUserInteracted.value) return;
+
+  const hasExtendedJournal = journalEntry.value.trim().length > 0;
+  const hasExtendedMemories = expectedMediaCount.value > 0;
+
+  if (!hasExtendedJournal && !hasExtendedMemories) return;
+
+  const targetPanel = hasExtendedJournal ? 'journal' : 'memories';
+  if (
+    initialPanelSelectionDateKey.value === props.dateKey
+    && panelShellOpen.value
+    && activePanel.value === targetPanel
+  ) {
+    return;
+  }
+
+  lastPanel.value = targetPanel;
+  activePanel.value = targetPanel;
+  panelShellOpen.value = true;
+  panelLeaving.value = false;
+  initialPanelSelectionDateKey.value = props.dateKey;
+};
+
 const toggleWorkspacePanel = () => {
+  initialPanelUserInteracted.value = true;
   if (panelShellOpen.value) {
     panelLeaving.value = true;
     panelShellOpen.value = false;
@@ -1665,7 +1693,10 @@ watch(
       if (previousDateKey !== dateKey) {
         resetMemoryOriginalPreloadState();
       }
+      initialPanelSelectionDateKey.value = null;
+      initialPanelUserInteracted.value = false;
       syncDraftFromEntry(props.entry, { resetPanelShell: true });
+      selectInitialPanel();
     }
   },
   { immediate: true }
@@ -1678,6 +1709,7 @@ watch(
     if (!previous && entry) {
       // Late entry hydration should not collapse an already opened side panel.
       syncDraftFromEntry(entry, { resetPanelShell: false });
+      selectInitialPanel();
     }
   }
 );
@@ -1709,6 +1741,13 @@ watch(
     await refreshMedia({ force: true });
   },
   { immediate: true, flush: 'sync' }
+);
+
+watch(
+  () => expectedMediaCount.value,
+  () => {
+    selectInitialPanel();
+  }
 );
 
 watch(
@@ -2206,7 +2245,7 @@ onBeforeUnmount(() => {
                       class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
                       :class="footerActivePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
-                      <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+                      <UIcon name="bi:journals" class="h-3 w-3" />
                     </span>
                   </button>
 
@@ -2242,12 +2281,12 @@ onBeforeUnmount(() => {
           </div>
 
           <Transition
-            enter-active-class="transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
-            enter-from-class="translate-x-6"
-            enter-to-class="translate-x-0"
-            leave-active-class="transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
-            leave-from-class="translate-x-0"
-            leave-to-class="translate-x-6"
+            enter-active-class="origin-left transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            enter-from-class="scale-x-[0.97] opacity-0"
+            enter-to-class="scale-x-100 opacity-100"
+            leave-active-class="origin-left transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            leave-from-class="scale-x-100 opacity-100"
+            leave-to-class="scale-x-[0.97] opacity-0"
             @after-leave="handlePanelAfterLeave"
           >
             <div v-if="panelShellOpen" :class="extensionPaneClass">
@@ -2259,7 +2298,7 @@ onBeforeUnmount(() => {
                     v-if="hasJournalContent"
                     class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
                   >
-                    <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+                    <UIcon name="bi:journals" class="h-3 w-3" />
                   </span>
                 </div>
               </div>

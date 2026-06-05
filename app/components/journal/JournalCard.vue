@@ -271,7 +271,7 @@ const handleClick = () => {
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots v-if="visibleMetadataItems.length > 0" :items="visibleMetadataItems" />
           <span v-if="hasJournalEntry" class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">
-            <UIcon name="arcticons:my-diary" class="[&_path]:!stroke-[3.25] [&_line]:!stroke-[3.25] [&_circle]:!stroke-[3.25] [&_rect]:!stroke-[3.25] [&_polyline]:!stroke-[3.25]" />
+            <UIcon name="bi:journals" class="flex h-full" />
           </span>
         </div>
       </div>
