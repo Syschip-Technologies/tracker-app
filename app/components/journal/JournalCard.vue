@@ -206,13 +206,13 @@ const todayClasses = computed(() =>
 
 const cardInteractionClass = computed(() => {
   if (props.disabled) return 'cursor-default';
-  if (hasMediaPreview.value) return 'cursor-pointer hover:z-20 hover:shadow-md';
+  if (hasMediaPreview.value) return 'cursor-pointer hover:z-20 hover:-translate-y-[3px] hover:shadow-md';
   return 'cursor-pointer hover:z-20 hover:-translate-y-[3px] hover:scale-[1.008] hover:shadow-md';
 });
 
 const cardMotionClass = computed(() => (
   hasMediaPreview.value
-    ? 'transition-shadow duration-300 ease-out'
+    ? 'transform-gpu transition-transform transition-shadow duration-300 ease-out'
     : 'transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
 ));
 
