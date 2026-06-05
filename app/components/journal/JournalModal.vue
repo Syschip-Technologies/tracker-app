@@ -12,7 +12,7 @@ import {
   pickAutoJournalTagSwatch,
   resolveJournalTags
 } from '~~/lib/domain/journal';
-import { journalDotStyle, journalModalSelectedStyle } from '~~/app/utils/journalUi';
+import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, measureImageDimensions, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
@@ -588,10 +588,6 @@ const selectStatus = (seriesId: string, rawValue: unknown) => {
 const statusOptionForSeries = (seriesId: string) => (
   findJournalStatusOption(enabledStatusSeries.value, seriesId, statusSelections.value[seriesId])
 );
-const statusOptionSwatchForSeries = (seriesId: string) => {
-  const option = statusOptionForSeries(seriesId);
-  return option?.swatch ?? null;
-};
 const togglePanel = (panel: 'journal' | 'memories') => {
   if (panelShellOpen.value && activePanel.value === panel) {
     panelLeaving.value = true;
@@ -884,11 +880,6 @@ const validateStatusDraft = () => {
   });
   if (options.length < 2) throw new Error('A status group needs at least two options.');
   return { ...draft, label: nextLabel, options };
-};
-
-const statusItemSwatch = (item: unknown): JournalSwatch | undefined => {
-  if (!item || typeof item !== 'object' || !('swatch' in item)) return undefined;
-  return (item as { swatch?: JournalSwatch }).swatch;
 };
 
 const validateTagDraft = () => {
@@ -1915,25 +1906,10 @@ onBeforeUnmount(() => {
                           :key="series.id"
                           class="min-w-0"
                         >
-                          <USelect
-                            :model-value="statusSelections[series.id] ?? undefined"
-                            :items="statusOptionsForSeries(series)"
-                            value-key="value"
-                            label-key="label"
-                            :placeholder="series.label"
-                            size="sm"
-                            variant="outline"
-                            color="neutral"
-                            class="w-full min-w-[8.5rem]"
-                            :style="statusOptionSwatchForSeries(series.id) ? journalModalSelectedStyle(statusOptionSwatchForSeries(series.id)!) : undefined"
-                            :ui="{
-                              base: 'h-10 min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-0',
-                              value: 'truncate text-sm font-medium',
-                              item: 'min-h-8',
-                              itemLabel: 'flex items-center gap-2 text-sm'
-                            }"
-                            :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
-                            @update:model-value="selectStatus(series.id, $event)"
+                          <UPopover
+                            :open="statusPickerOpenSeriesId === series.id"
+                            :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12 }"
+                            @update:open="setStatusPickerOpen(series.id, $event)"
                           >
                             <button
                               type="button"
@@ -2083,17 +2059,7 @@ onBeforeUnmount(() => {
                                 </template>
                               </div>
                             </template>
-                            <template #item-label="{ item }">
-                              <span v-if="!isStatusSeparator(item)" class="flex items-center gap-2">
-                                <span
-                                  v-if="statusItemSwatch(item)"
-                                  class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                                  :style="journalDotStyle(statusItemSwatch(item)!)"
-                                />
-                                <span>{{ item.label }}</span>
-                              </span>
-                            </template>
-                          </USelect>
+                          </UPopover>
                         </div>
                       </div>
                     </div>
