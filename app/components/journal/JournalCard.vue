@@ -252,7 +252,7 @@ const handleClick = () => {
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.45] saturate-[1] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
+        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
