@@ -244,7 +244,7 @@ const handleClick = () => {
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="app-image-cover-bleed scale-[1.03] opacity-[0.45] saturate-[1] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
+        class="app-image-cover-bleed opacity-[0.45] saturate-[1] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
