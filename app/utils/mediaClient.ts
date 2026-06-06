@@ -1,10 +1,41 @@
+import {
+  extForMediaContentType,
+  isImageMediaContentType,
+  isVideoMediaContentType,
+  maxOriginalBytesForMediaKind,
+  mediaContentTypeForFilename,
+  MEDIA_PREVIEW_MAX_BYTES,
+  type MediaKind
+} from '~~/lib/domain/media';
+
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
+const IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|webp)$/i;
 const HEIC_NATIVE_CONVERSION_TIMEOUT_MS = 8000;
 const HEIC_LIBHEIF_TIMEOUT_MS = 12000;
 const HEIC_LIBRARY_CONVERSION_TIMEOUT_MS = 12000;
+const VIDEO_DECODE_TIMEOUT_MS = 12000;
+
 export type AllowedImageType = typeof ALLOWED_TYPES[number];
 export const IMAGE_UPLOAD_ACCEPT = 'image/*,.heic,.heif,image/heic,image/heif,image/heic-sequence,image/heif-sequence';
+export const MEDIA_UPLOAD_ACCEPT = `${IMAGE_UPLOAD_ACCEPT},video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov`;
+
+export type ImageDimensions = {
+  width: number;
+  height: number;
+};
+
+export type NormalizedMediaFile = {
+  mediaKind: MediaKind;
+  originalFile: File;
+  previewFile: File;
+  originalWidth: number;
+  originalHeight: number;
+  previewWidth: number;
+  previewHeight: number;
+  durationMs: number | null;
+  posterTimeMs: number | null;
+};
 
 export function isAllowedImageType(type: string): type is AllowedImageType {
   return (ALLOWED_TYPES as readonly string[]).includes(type);
@@ -17,16 +48,54 @@ export function isLikelyHeic(file: File) {
   return name.endsWith('.heic') || name.endsWith('.heif');
 }
 
-export function extForType(type: string) {
-  if (type === 'image/png') return 'png';
-  if (type === 'image/webp') return 'webp';
-  return 'jpg';
+function isLikelyImageFile(file: File) {
+  return isLikelyHeic(file)
+    || isAllowedImageType(file.type)
+    || (!!file.type && file.type.startsWith('image/'))
+    || IMAGE_EXTENSION_PATTERN.test(file.name || '');
 }
 
-export type ImageDimensions = {
-  width: number;
-  height: number;
-};
+function normalizeImageTypeFromName(name: string) {
+  const lowered = name.trim().toLowerCase();
+  if (lowered.endsWith('.png')) return 'image/png';
+  if (lowered.endsWith('.webp')) return 'image/webp';
+  if (lowered.endsWith('.jpg') || lowered.endsWith('.jpeg')) return 'image/jpeg';
+  return null;
+}
+
+function normalizeImageFileType(file: File) {
+  if (file.type && isAllowedImageType(file.type)) return file;
+  const inferredType = normalizeImageTypeFromName(file.name);
+  if (!inferredType) return file;
+  return new File([file], file.name, {
+    type: inferredType,
+    lastModified: file.lastModified
+  });
+}
+
+function normalizeVideoFileType(file: File) {
+  const explicitType = (file.type || '').trim().toLowerCase();
+  if (isVideoMediaContentType(explicitType)) {
+    return new File([file], file.name, {
+      type: explicitType,
+      lastModified: file.lastModified
+    });
+  }
+
+  const inferredType = mediaContentTypeForFilename(file.name);
+  if (!inferredType) {
+    throw new Error('Unsupported video type (MP4/WebM/MOV only)');
+  }
+
+  return new File([file], file.name, {
+    type: inferredType,
+    lastModified: file.lastModified
+  });
+}
+
+export function extForType(type: string) {
+  return extForMediaContentType(type);
+}
 
 export async function measureImageDimensions(file: Blob): Promise<ImageDimensions> {
   let bitmap: ImageBitmap | null = null;
@@ -131,6 +200,149 @@ function loadImageElement(objectUrl: string) {
   });
 }
 
+async function waitForVideoEvent(
+  video: HTMLVideoElement,
+  eventName: 'loadedmetadata' | 'loadeddata' | 'seeked'
+) {
+  await withTimeout(new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      video.removeEventListener(eventName, onReady);
+      video.removeEventListener('error', onError);
+    };
+    const onReady = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error('Video decode failed'));
+    };
+    video.addEventListener(eventName, onReady, { once: true });
+    video.addEventListener('error', onError, { once: true });
+  }), VIDEO_DECODE_TIMEOUT_MS, `Video ${eventName}`);
+}
+
+async function ensureVideoDataReady(video: HTMLVideoElement) {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return;
+  await waitForVideoEvent(video, 'loadeddata');
+}
+
+async function seekVideo(video: HTMLVideoElement, targetSeconds: number) {
+  if (targetSeconds <= 0) {
+    try {
+      video.currentTime = 0;
+    } catch {
+      // keep current frame at zero if assignment is blocked
+    }
+    await ensureVideoDataReady(video);
+    return true;
+  }
+
+  try {
+    const seekPromise = waitForVideoEvent(video, 'seeked');
+    video.currentTime = targetSeconds;
+    await seekPromise;
+    await ensureVideoDataReady(video);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function blobFromCanvas(canvas: HTMLCanvasElement, quality: number) {
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Poster encode failed'))),
+      'image/jpeg',
+      quality
+    );
+  });
+}
+
+type VideoPosterResult = {
+  file: File;
+  originalWidth: number;
+  originalHeight: number;
+  width: number;
+  height: number;
+  durationMs: number;
+  posterTimeMs: number;
+};
+
+export async function makeVideoPoster(
+  file: File,
+  opts: { maxDim?: number; quality?: number } = {}
+): Promise<VideoPosterResult> {
+  const { maxDim = 512, quality = 0.82 } = opts;
+  const normalizedFile = normalizeVideoFileType(file);
+  const objectUrl = URL.createObjectURL(normalizedFile);
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  video.playsInline = true;
+  video.muted = true;
+  video.src = objectUrl;
+
+  try {
+    await waitForVideoEvent(video, 'loadedmetadata');
+
+    const width = Math.max(1, Math.round(video.videoWidth || 0));
+    const height = Math.max(1, Math.round(video.videoHeight || 0));
+    const durationSeconds = Number(video.duration);
+    if (!width || !height) {
+      throw new Error('Invalid video dimensions');
+    }
+    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+      throw new Error('Invalid video duration');
+    }
+
+    let posterTimeSeconds = Math.min(1, durationSeconds * 0.1);
+    const seeked = await seekVideo(video, posterTimeSeconds);
+    if (!seeked) {
+      posterTimeSeconds = 0;
+      const fallbackReady = await seekVideo(video, 0);
+      if (!fallbackReady) {
+        throw new Error('Could not generate video poster');
+      }
+    }
+
+    const scale = Math.min(1, maxDim / Math.max(width, height));
+    const posterWidth = Math.max(1, Math.round(width * scale));
+    const posterHeight = Math.max(1, Math.round(height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = posterWidth;
+    canvas.height = posterHeight;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable');
+    ctx.drawImage(video, 0, 0, posterWidth, posterHeight);
+
+    const posterBlob = await blobFromCanvas(canvas, quality);
+    const posterFile = new File([posterBlob], 'thumb.jpg', {
+      type: 'image/jpeg',
+      lastModified: Date.now()
+    });
+
+    if (posterFile.size <= 0) {
+      throw new Error('Poster generation failed');
+    }
+
+    return {
+      file: posterFile,
+      originalWidth: width,
+      originalHeight: height,
+      width: posterWidth,
+      height: posterHeight,
+      durationMs: Math.max(1, Math.round(durationSeconds * 1000)),
+      posterTimeMs: Math.max(0, Math.round(posterTimeSeconds * 1000))
+    };
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function convertHeicToJpeg(file: File) {
   if (!import.meta.client) {
     throw new Error('HEIC conversion is client-only');
@@ -148,28 +360,29 @@ export async function convertHeicToJpegViaLibheif(file: File) {
 }
 
 export async function normalizeOriginalImage(file: File) {
-  if (isLikelyHeic(file)) {
+  const normalizedFile = normalizeImageFileType(file);
+  if (isLikelyHeic(normalizedFile)) {
     const failures: string[] = [];
     try {
-      return await withTimeout(convertToJpegViaCanvas(file), HEIC_NATIVE_CONVERSION_TIMEOUT_MS, 'HEIC native decode');
+      return await withTimeout(convertToJpegViaCanvas(normalizedFile), HEIC_NATIVE_CONVERSION_TIMEOUT_MS, 'HEIC native decode');
     } catch (err: any) {
       failures.push(err?.message ?? 'native decode failed');
     }
     try {
-      return await convertHeicToJpegViaLibheif(file);
+      return await convertHeicToJpegViaLibheif(normalizedFile);
     } catch (err: any) {
       failures.push(err?.message ?? 'libheif conversion failed');
     }
     try {
-      return await convertHeicToJpeg(file);
+      return await convertHeicToJpeg(normalizedFile);
     } catch (err: any) {
       failures.push(err?.message ?? 'library conversion failed');
     }
     throw new Error(`Unsupported HEIC/HEIF image on this device (${failures.join('; ')})`);
   }
-  if (!file.type) return file;
-  if (isAllowedImageType(file.type)) return file;
-  throw new Error('Unsupported file type (JPEG/PNG/WebP/HEIC/HEIF only)');
+  if (!normalizedFile.type) return normalizedFile;
+  if (isAllowedImageType(normalizedFile.type)) return normalizedFile;
+  throw new Error('Unsupported image type (JPEG/PNG/WebP/HEIC/HEIF only)');
 }
 
 export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; quality?: number } = {}) {
@@ -193,16 +406,76 @@ export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; qua
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas unavailable');
   ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
 
-  const thumbBlob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('Thumbnail encode failed'))),
-      'image/jpeg',
-      quality
-    );
-  });
-
+  const thumbBlob = await blobFromCanvas(canvas, quality);
   return new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' });
+}
+
+export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFile> {
+  if (!(file instanceof File)) {
+    throw new Error('Invalid file');
+  }
+  if (file.size <= 0) {
+    throw new Error('Empty file');
+  }
+
+  if (isLikelyImageFile(file)) {
+    const originalFile = await normalizeOriginalImage(file);
+    if (originalFile.size > maxOriginalBytesForMediaKind('image')) {
+      throw new Error('Original image is larger than 8MB');
+    }
+
+    const previewFile = await makeJpegThumbnail(originalFile);
+    if (previewFile.size > MEDIA_PREVIEW_MAX_BYTES) {
+      throw new Error('Preview image is larger than 2MB');
+    }
+
+    const [originalDimensions, previewDimensions] = await Promise.all([
+      measureImageDimensions(originalFile),
+      measureImageDimensions(previewFile)
+    ]);
+
+    return {
+      mediaKind: 'image',
+      originalFile: originalFile.type ? originalFile : new File([originalFile], originalFile.name || 'original.jpg', {
+        type: 'image/jpeg',
+        lastModified: originalFile.lastModified || file.lastModified
+      }),
+      previewFile,
+      originalWidth: originalDimensions.width,
+      originalHeight: originalDimensions.height,
+      previewWidth: previewDimensions.width,
+      previewHeight: previewDimensions.height,
+      durationMs: null,
+      posterTimeMs: null
+    };
+  }
+
+  const normalizedVideo = normalizeVideoFileType(file);
+  if (!isVideoMediaContentType(normalizedVideo.type)) {
+    throw new Error('Unsupported file type');
+  }
+  if (normalizedVideo.size > maxOriginalBytesForMediaKind('video')) {
+    throw new Error('Original video is larger than 150MB');
+  }
+
+  const poster = await makeVideoPoster(normalizedVideo);
+  if (poster.file.size > MEDIA_PREVIEW_MAX_BYTES) {
+    throw new Error('Video poster is larger than 2MB');
+  }
+
+  return {
+    mediaKind: 'video',
+    originalFile: normalizedVideo,
+    previewFile: poster.file,
+    originalWidth: poster.originalWidth,
+    originalHeight: poster.originalHeight,
+    previewWidth: poster.width,
+    previewHeight: poster.height,
+    durationMs: poster.durationMs,
+    posterTimeMs: poster.posterTimeMs
+  };
 }
 
 export async function qrDataUrl(text: string, opts: { width?: number } = {}) {

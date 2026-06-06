@@ -39,7 +39,7 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-05-10-media-dimensions-v1';
+const HOME_RESURFACING_CACHE_VERSION = '2026-06-06-video-media-v1';
 
 const parseJsonColumn = (value: string | null | undefined): unknown => {
   if (!value) return undefined;
@@ -169,8 +169,10 @@ const HABIT_ACHIEVEMENT_MESSAGES: Record<HabitMessageCategory, string[]> = {
 type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
 type ResurfacingMediaRow = {
   mediaId: string;
+  mediaKind: ResurfacingMediaItem['mediaKind'];
   originalWidth: number | null;
   originalHeight: number | null;
+  durationMs: number | null;
 };
 
 function normalizeMediaDimension(value: number | null | undefined) {
@@ -455,12 +457,16 @@ function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaIt
   const aspectRatio = width && height ? width / height : null;
   return {
     mediaId: row.mediaId,
+    mediaKind: row.mediaKind,
     originalUrl: `/api/media/${row.mediaId}`,
     thumbUrl: `/api/media/${row.mediaId}/thumb`,
     aspect: classifyMediaAspect(width, height),
     width,
     height,
-    aspectRatio
+    aspectRatio,
+    durationMs: typeof row.durationMs === 'number' && Number.isFinite(row.durationMs)
+      ? Math.max(0, Math.round(row.durationMs))
+      : null
   };
 }
 
@@ -1028,8 +1034,10 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     .select({
       dayDate: dayMedia.dayDate,
       mediaId: media.id,
+      mediaKind: media.mediaKind,
       originalWidth: media.originalWidth,
-      originalHeight: media.originalHeight
+      originalHeight: media.originalHeight,
+      durationMs: media.durationMs
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -1038,8 +1046,10 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     .all() as Array<{
       dayDate: string;
       mediaId: string;
+      mediaKind: ResurfacingMediaItem['mediaKind'];
       originalWidth: number | null;
       originalHeight: number | null;
+      durationMs: number | null;
     }>;
 
   const mediaByDay = new Map<string, ResurfacingCardPayload['media']>();
@@ -1083,8 +1093,10 @@ async function loadStoryEventMedia(userId: string, forDate: string): Promise<Map
     SELECT
       mem.event_id as eventId,
       mem.media_id as mediaId,
+      m.media_kind as mediaKind,
       m.original_width as originalWidth,
-      m.original_height as originalHeight
+      m.original_height as originalHeight,
+      m.duration_ms as durationMs
     FROM story_event_media mem
     INNER JOIN story_events e
       ON e.user_id = mem.user_id
@@ -1098,8 +1110,10 @@ async function loadStoryEventMedia(userId: string, forDate: string): Promise<Map
   `) as Array<{
     eventId: string;
     mediaId: string;
+    mediaKind: ResurfacingMediaItem['mediaKind'];
     originalWidth: number | null;
     originalHeight: number | null;
+    durationMs: number | null;
   }>;
 
   const mediaByEventId = new Map<string, ResurfacingCardPayload['media']>();
@@ -1349,6 +1363,14 @@ async function readDailyCache(userId: string, forDate: string): Promise<DailyCac
     .where(and(eq(homeResurfacingDailyCache.userId, userId), eq(homeResurfacingDailyCache.forDate, forDate)))
     .get() as DailyCacheRow | undefined;
   return row ?? null;
+}
+
+export function invalidateHomeResurfacingCache(userId: string) {
+  const db = getDb();
+  return db
+    .delete(homeResurfacingDailyCache)
+    .where(eq(homeResurfacingDailyCache.userId, userId))
+    .run();
 }
 
 function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): ResurfacingCardPayload | null | undefined {

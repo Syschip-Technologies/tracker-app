@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DayEntry } from '../../../lib/domain/appData';
+import type { MediaKind } from '~~/lib/domain/media';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
   JOURNAL_STATUS_MAX_OPTIONS,
@@ -13,7 +14,8 @@ import {
   resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
-import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, measureImageDimensions, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
+import { formatMediaDuration } from '~~/lib/domain/media';
+import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
 const MAX_FILES_PER_BATCH = 12;
@@ -33,7 +35,12 @@ const emit = defineEmits<{
   'update:isOpen': [value: boolean];
   close: [];
   save: [patch: Partial<DayEntry>];
-  'media-count-change': [payload: { count: number; firstThumbUrl: string | null }];
+  'media-count-change': [payload: {
+    count: number;
+    firstThumbUrl: string | null;
+    firstThumbKind: MediaKind | null;
+    firstThumbDurationMs: number | null;
+  }];
 }>();
 
 const summary = ref('');
@@ -52,6 +59,7 @@ const { data: journalData, removeMetadataReferences } = useJournalData();
 
 type DayMediaItem = {
   id: string;
+  mediaKind: MediaKind;
   source: 'desktop' | 'phone';
   createdAt: string;
   originalUrl: string;
@@ -59,6 +67,8 @@ type DayMediaItem = {
   width: number | null;
   height: number | null;
   aspectRatio: number | null;
+  durationMs: number | null;
+  posterTimeMs: number | null;
 };
 
 type CachedDayMedia = {
@@ -74,6 +84,7 @@ type UploadItem = {
   queueOrder: number;
   file: File;
   originalName: string;
+  mediaKind: MediaKind | null;
   status: UploadStatus;
   error: string | null;
   progressOriginal: number;
@@ -86,6 +97,8 @@ type UploadItem = {
   originalHeight: number | null;
   thumbWidth: number | null;
   thumbHeight: number | null;
+  durationMs: number | null;
+  posterTimeMs: number | null;
   attemptCount: number;
   maxAttempts: number;
 };
@@ -164,6 +177,9 @@ const photoSkeletonCount = computed(() => Math.max(3, Math.min(8, expectedMediaC
 const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   id: item.id,
   url: withCacheVersion(item.originalUrl, item.createdAt),
+  posterUrl: withCacheVersion(item.thumbUrl, item.createdAt),
+  kind: item.mediaKind,
+  durationMs: item.durationMs,
   alt: ''
 })));
 const modalContentClass = computed(() => (
@@ -232,6 +248,7 @@ function rememberMemoryOriginalStatus(url: string, status: 'loading' | 'ready' |
 
 function preloadMemoryOriginal(item: DayMediaItem) {
   if (!import.meta.client) return;
+  if (item.mediaKind === 'video') return;
   const url = originalMediaUrl(item);
   const current = memoryOriginalImageStatus.value[url];
   if (current === 'loading' || current === 'ready') return;
@@ -264,7 +281,16 @@ function isMemoryOriginalReady(item: DayMediaItem) {
 }
 
 function memoryGalleryTileSrc(item: DayMediaItem) {
+  if (item.mediaKind === 'video') return thumbMediaUrl(item);
   return isMemoryOriginalReady(item) ? originalMediaUrl(item) : thumbMediaUrl(item);
+}
+
+function isVideoMediaItem(item: DayMediaItem) {
+  return item.mediaKind === 'video';
+}
+
+function mediaDurationLabel(durationMs: number | null | undefined) {
+  return formatMediaDuration(durationMs);
 }
 
 function memoryGalleryTilePriority(index: number) {
@@ -1013,7 +1039,9 @@ function expectedMediaSummary() {
   const count = Math.max(0, props.entry?.mediaCount ?? 0);
   return {
     count,
-    firstThumbUrl: count > 0 ? (props.entry?.mediaThumbUrl ?? null) : null
+    firstThumbUrl: count > 0 ? (props.entry?.mediaThumbUrl ?? null) : null,
+    firstThumbKind: count > 0 ? (props.entry?.mediaThumbKind ?? null) : null,
+    firstThumbDurationMs: count > 0 ? (props.entry?.mediaThumbDurationMs ?? null) : null
   };
 }
 
@@ -1129,11 +1157,13 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     upsertMediaCache(requestDateKey, items);
     emit('media-count-change', {
       count: items.length,
-      firstThumbUrl: items[0]?.thumbUrl ?? null
+      firstThumbUrl: items[0]?.thumbUrl ?? null,
+      firstThumbKind: items[0]?.mediaKind ?? null,
+      firstThumbDurationMs: items[0]?.durationMs ?? null
     });
   } catch (err: any) {
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
-      mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load photos';
+      mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load media';
     }
   } finally {
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
@@ -1162,7 +1192,7 @@ function openDesktopPicker() {
 function enqueueDesktopFiles(files: File[]) {
   const picked = files.slice(0, MAX_FILES_PER_BATCH);
   if (files.length > picked.length) {
-    toast.add({ title: `Only the first ${MAX_FILES_PER_BATCH} photos were queued` });
+    toast.add({ title: `Only the first ${MAX_FILES_PER_BATCH} media items were queued` });
   }
 
   for (const file of picked) {
@@ -1172,6 +1202,7 @@ function enqueueDesktopFiles(files: File[]) {
       queueOrder: nextQueueOrder.value++,
       file,
       originalName: file.name,
+      mediaKind: null,
       status: 'queued',
       error: null,
       progressOriginal: 0,
@@ -1184,6 +1215,8 @@ function enqueueDesktopFiles(files: File[]) {
       originalHeight: null,
       thumbWidth: null,
       thumbHeight: null,
+      durationMs: null,
+      posterTimeMs: null,
       attemptCount: 0,
       maxAttempts: MAX_UPLOAD_ATTEMPTS
     });
@@ -1245,35 +1278,28 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
   item.progressThumb = 0;
 
   try {
-    const originalNormalized = await normalizeOriginalImage(item.file);
-    if (originalNormalized.size > 8 * 1024 * 1024) {
-      throw new Error('Original is larger than 8MB');
-    }
-
-    const thumbFile = await makeJpegThumbnail(originalNormalized);
-    const [originalDimensions, thumbDimensions] = await Promise.all([
-      measureImageDimensions(originalNormalized),
-      measureImageDimensions(thumbFile)
-    ]);
-
-    const originalExt = extForType(originalNormalized.type || 'image/jpeg');
-    item.preparedOriginal = new File([originalNormalized], `original.${originalExt}`, {
-      type: originalNormalized.type || 'image/jpeg',
-      lastModified: originalNormalized.lastModified
+    const prepared = await normalizeMediaFile(item.file);
+    const originalExt = extForType(prepared.originalFile.type || 'image/jpeg');
+    item.mediaKind = prepared.mediaKind;
+    item.preparedOriginal = new File([prepared.originalFile], `original.${originalExt}`, {
+      type: prepared.originalFile.type || 'image/jpeg',
+      lastModified: prepared.originalFile.lastModified
     });
-    item.preparedThumb = new File([thumbFile], 'thumb.jpg', {
+    item.preparedThumb = new File([prepared.previewFile], 'thumb.jpg', {
       type: 'image/jpeg',
       lastModified: Date.now()
     });
-    item.originalWidth = originalDimensions.width;
-    item.originalHeight = originalDimensions.height;
-    item.thumbWidth = thumbDimensions.width;
-    item.thumbHeight = thumbDimensions.height;
+    item.originalWidth = prepared.originalWidth;
+    item.originalHeight = prepared.originalHeight;
+    item.thumbWidth = prepared.previewWidth;
+    item.thumbHeight = prepared.previewHeight;
+    item.durationMs = prepared.durationMs;
+    item.posterTimeMs = prepared.posterTimeMs;
     item.status = 'ready';
     return true;
   } catch (err: any) {
     item.status = 'failed';
-    item.error = err?.statusMessage ?? err?.message ?? 'Failed to prepare photo';
+    item.error = err?.statusMessage ?? err?.message ?? 'Failed to prepare media';
     return false;
   }
 }
@@ -1283,12 +1309,16 @@ async function uploadPreparedOnce(item: UploadItem) {
   if (!userId) {
     throw new Error('Uploads are unavailable');
   }
-  if (!item.preparedOriginal || !item.preparedThumb) {
+  if (!item.preparedOriginal || !item.preparedThumb || !item.mediaKind) {
     throw new Error('Upload item is not prepared');
   }
 
   const prefix = `users/${userId}/media/${item.mediaId}`;
-  const uploader = useMultipartUpload('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
+  const uploader = useMultipartUpload('/api/media/blob', {
+    concurrent: item.mediaKind === 'video' ? 1 : 2,
+    maxRetry: 3,
+    prefix
+  });
 
   item.status = 'uploading';
   const originalUpload = uploader(item.preparedOriginal);
@@ -1316,12 +1346,15 @@ async function uploadPreparedOnce(item: UploadItem) {
       method: 'POST',
       body: {
         mediaId: item.mediaId,
+        mediaKind: item.mediaKind,
         originalPathname,
         thumbPathname,
         originalWidth: item.originalWidth,
         originalHeight: item.originalHeight,
         thumbWidth: item.thumbWidth,
-        thumbHeight: item.thumbHeight
+        thumbHeight: item.thumbHeight,
+        durationMs: item.durationMs,
+        posterTimeMs: item.posterTimeMs
       }
     });
 
@@ -1384,7 +1417,7 @@ async function runUploadQueue() {
     }
 
     if (uploadCounters.value.done > 0) {
-      toast.add({ title: `Uploaded ${uploadCounters.value.done} photo${uploadCounters.value.done === 1 ? '' : 's'}` });
+      toast.add({ title: `Uploaded ${uploadCounters.value.done} media item${uploadCounters.value.done === 1 ? '' : 's'}` });
     }
   } finally {
     uploadQueueRunning.value = false;
@@ -1434,7 +1467,7 @@ async function removeMedia(id: string) {
   } catch (err: any) {
     mediaItems.value = previous;
     upsertMediaCache(props.dateKey, previous);
-    mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to remove photo';
+    mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to remove media';
   }
 }
 
@@ -1560,11 +1593,15 @@ function slideshowWrapIndex(index: number, total: number) {
   return (index % total + total) % total;
 }
 
-function slideshowUrlAt(index: number): string | null {
+function slideshowItemAt(index: number): DayMediaItem | null {
   const total = mediaItems.value.length;
   if (!total) return null;
-  const item = mediaItems.value[slideshowWrapIndex(index, total)];
-  if (!item) return null;
+  return mediaItems.value[slideshowWrapIndex(index, total)] ?? null;
+}
+
+function slideshowUrlAt(index: number): string | null {
+  const item = slideshowItemAt(index);
+  if (!item || item.mediaKind === 'video') return null;
   return withCacheVersion(item.originalUrl, item.createdAt);
 }
 
@@ -1708,7 +1745,9 @@ watch(
   (len) => {
     emit('media-count-change', {
       count: len,
-      firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null
+      firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null,
+      firstThumbKind: mediaItems.value[0]?.mediaKind ?? null,
+      firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null
     });
     if (len <= 0) {
       slideshowOpen.value = false;
@@ -1808,7 +1847,7 @@ onBeforeUnmount(() => {
   <UModal
     v-model:open="open"
     title="Journal entry"
-    description="Edit the summary, metadata, notes, and photos for this day."
+    description="Edit the summary, metadata, notes, and media for this day."
     :close="false"
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0 overflow-visible' }"
   >
@@ -1817,7 +1856,7 @@ onBeforeUnmount(() => {
         <input
           ref="desktopPicker"
           type="file"
-          :accept="IMAGE_UPLOAD_ACCEPT"
+          :accept="MEDIA_UPLOAD_ACCEPT"
           multiple
           tabindex="-1"
           aria-hidden="true"
@@ -2422,12 +2461,26 @@ onBeforeUnmount(() => {
                             decoding="async"
                             :fetchpriority="memoryGalleryTilePriority(index)"
                           >
+                          <div
+                            v-if="isVideoMediaItem(m)"
+                            class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/28 via-black/0 to-black/12"
+                          >
+                            <div class="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/58 text-white shadow-lg backdrop-blur-sm">
+                              <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
+                            </div>
+                          </div>
+                          <div
+                            v-if="isVideoMediaItem(m) && mediaDurationLabel(m.durationMs)"
+                            class="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/72 px-2 py-0.5 text-[11px] font-medium text-white"
+                          >
+                            {{ mediaDurationLabel(m.durationMs) }}
+                          </div>
                         </button>
 
                         <button
                           type="button"
                           class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
-                          :aria-label="`Remove photo ${index + 1}`"
+                          :aria-label="`Remove media ${index + 1}`"
                           @click.stop="removeMedia(m.id)"
                         >
                           <UIcon name="i-lucide-x" class="h-4 w-4" />
@@ -2437,7 +2490,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
                 <div v-else-if="!mediaLoading && !mediaError" class="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-default/70 bg-default/70 text-sm text-muted">
-                  No photos yet.
+                  No media yet.
                 </div>
               </div>
             </section>
@@ -2450,7 +2503,7 @@ onBeforeUnmount(() => {
 
   <UModal
     v-model:open="phoneDialogOpen"
-    title="Upload from phone"
+    title="Upload media from phone"
     description="Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates."
     :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"
   >
@@ -2502,8 +2555,8 @@ onBeforeUnmount(() => {
     v-model:open="slideshowOpen"
     v-model:index="slideshowIndex"
     :items="slideshowItems"
-    title="Photo slideshow"
-    description="Review attached photos for the selected day."
+    title="Media viewer"
+    description="Review attached media for the selected day."
   />
 
   <UModal

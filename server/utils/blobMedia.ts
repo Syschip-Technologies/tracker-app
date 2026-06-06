@@ -5,6 +5,7 @@ import { AwsClient } from 'aws4fetch';
 type BlobReadResult = {
   body: ArrayBuffer;
   contentType: string;
+  size: number;
 };
 
 type RemoteR2Config = {
@@ -103,7 +104,8 @@ async function readBlobBodyViaRemoteR2(pathname: string, fallbackContentType?: s
 
   return {
     body: await response.arrayBuffer(),
-    contentType: response.headers.get('content-type') || fallbackContentType || 'application/octet-stream'
+    contentType: response.headers.get('content-type') || fallbackContentType || 'application/octet-stream',
+    size: Number.parseInt(response.headers.get('content-length') || '', 10) || 0
   };
 }
 
@@ -116,7 +118,8 @@ export async function readMediaBlob(pathname: string, fallbackContentType?: stri
 
     return {
       body: await file.arrayBuffer(),
-      contentType: file.type || fallbackContentType || 'application/octet-stream'
+      contentType: file.type || fallbackContentType || 'application/octet-stream',
+      size: file.size
     };
   } catch (error) {
     if (!isMissingBlobBindingError(error)) {
@@ -126,4 +129,3 @@ export async function readMediaBlob(pathname: string, fallbackContentType?: stri
     return readBlobBodyViaRemoteR2(pathname, fallbackContentType);
   }
 }
-
