@@ -5,6 +5,7 @@ import { getDb } from '~~/server/db/client';
 import { dayMedia } from '~~/server/db/schema';
 import { detachMediaFromDay } from '~~/server/db/repositories/media';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
+import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 
 export default defineEventHandler(async (event) => {
@@ -37,6 +38,7 @@ export default defineEventHandler(async (event) => {
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
+  invalidateHomeResurfacingCache(userId);
   disableCache(event);
   return { ok: true };
 });
