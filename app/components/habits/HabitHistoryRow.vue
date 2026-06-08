@@ -120,7 +120,7 @@ function barHeightFor(item: HabitHistoryItem) {
     return `${Math.round(scaled * 100)}%`;
   }
 
-  if (item.isUndecided) return '30%';
+  if (item.isUndecided) return '16%';
   if (isMostRecentHistoryItem(item)) return '16%';
   if (!item.isCurrent && item.tone === 'neutral') return '16%';
   if (item.tone === 'success') return '20%';
