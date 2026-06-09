@@ -1,9 +1,11 @@
 <template>
   <img
-    src="/logo-master.png"
+    src="/icon-192.png"
     alt="Tracker logo"
     class="block h-full w-full object-contain"
     loading="eager"
     decoding="async"
+    width="192"
+    height="192"
   >
 </template>
