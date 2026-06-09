@@ -120,11 +120,11 @@ function barHeightFor(item: HabitHistoryItem) {
     return `${Math.round(scaled * 100)}%`;
   }
 
-  if (item.isUndecided) return '16%';
-  if (isMostRecentHistoryItem(item)) return '16%';
-  if (!item.isCurrent && item.tone === 'neutral') return '16%';
-  if (item.tone === 'success') return '20%';
-  if (item.tone === 'warning' || item.tone === 'error') return '18%';
+  if (item.isUndecided) return '25%';
+  if (isMostRecentHistoryItem(item)) return '25%';
+  if (!item.isCurrent && item.tone === 'neutral') return '25%';
+  if (item.tone === 'success') return '25%';
+  if (item.tone === 'warning' || item.tone === 'error') return '25%';
   return '0%';
 }
 
@@ -132,17 +132,11 @@ function barShellClassFor(_item: HabitHistoryItem) {
   return '';
 }
 
-function recentHistoryOutlineClassFor(item: HabitHistoryItem) {
-  if (!isMostRecentHistoryItem(item)) return '';
-  if (props.selectedKey === item.key) return '';
-  return 'border border-dotted border-primary/70 dark:border-primary';
-}
-
 function currentBarOutlineClassFor(item: HabitHistoryItem) {
   const markerKey = props.selectedKey || props.items.find((candidate) => candidate.isCurrent)?.key || null;
   if (!markerKey || item.key !== markerKey) return '';
   // Marker should match the filled bar height (this class is applied to the fill element).
-  return 'border-[1.5px] border-primary/70';
+  return 'border-[2px] border-primary/60 dark:border-primary';
 }
 
 function selectItem(key: string) {
@@ -205,7 +199,6 @@ function selectItem(key: string) {
                     :class="[
                       barFillClassFor(item),
                       currentBarOutlineClassFor(item),
-                      recentHistoryOutlineClassFor(item),
                       neutralBarOutlineClassFor(item)
                     ]"
                     :style="{ height: barHeightFor(item) }"
