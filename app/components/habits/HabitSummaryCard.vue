@@ -694,7 +694,7 @@ const activeSingleDayChipClass = computed(() => {
           <button
             type="button"
             class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border border-transparent px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            :class="[activeSingleDayChipClass, activeSingleDayIsCurrent ? 'border border-primary dark:border-primary' : '']"
+            :class="[activeSingleDayChipClass, 'border border-primary dark:border-primary']"
             @click="openActiveDate"
           >
             {{ activeSingleDayLabel }}
