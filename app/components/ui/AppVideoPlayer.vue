@@ -6,21 +6,38 @@ const props = defineProps<{
   contentType?: string | null;
 }>();
 
-const sourceType = computed(() => props.contentType || undefined);
+const player = ref<HTMLElement & { src?: unknown; poster?: string } | null>(null);
+const sourceType = computed(() => props.contentType || 'video/mp4');
+
+function syncPlayerSource() {
+  const el = player.value;
+  if (!el) return;
+  el.src = { src: props.src, type: sourceType.value };
+  el.poster = props.poster || '';
+}
+
+onMounted(() => {
+  syncPlayerSource();
+  void customElements.whenDefined('media-player').then(syncPlayerSource);
+});
+
+watch(
+  () => [props.src, props.poster, sourceType.value],
+  () => nextTick(syncPlayerSource),
+  { flush: 'post' }
+);
 </script>
 
 <template>
   <ClientOnly>
     <media-player
+      ref="player"
       class="app-video-player"
       :title="title || 'Video'"
-      :poster="poster || undefined"
       playsinline
       preload="metadata"
     >
-      <media-provider>
-        <source :src="src" :type="sourceType">
-      </media-provider>
+      <media-provider />
       <media-video-layout />
     </media-player>
 
