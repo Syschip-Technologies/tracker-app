@@ -1,6 +1,6 @@
 import { createError } from 'h3';
 import { getMediaRow } from '~~/server/db/repositories/media';
-import { readMediaBlob } from '~~/server/utils/blobMedia';
+import { headMediaBlob, readMediaBlob, readMediaBlobRange } from '~~/server/utils/blobMedia';
 import { requireUserId } from '~~/server/utils/auth';
 
 function parseRangeHeader(headerValue: string, totalSize: number) {
@@ -49,15 +49,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
 
-  const file = await readMediaBlob(row.originalPathname, row.originalContentType);
-  if (!file) {
-    throw createError({ statusCode: 404, statusMessage: 'Not found' });
-  }
-
   const rangeHeader = String(getHeader(event, 'range') || '').trim();
-  const totalSize = Math.max(file.size || 0, file.body.byteLength);
+  const head = await headMediaBlob(row.originalPathname, row.originalContentType);
+  const totalSize = Math.max(
+    typeof head?.size === 'number' ? head.size : 0,
+    typeof row.originalBytes === 'number' ? row.originalBytes : 0
+  );
+  const contentType = head?.contentType || row.originalContentType || 'application/octet-stream';
   const headers = new Headers({
-    'Content-Type': file.contentType,
+    'Content-Type': contentType,
     'Cache-Control': 'private, max-age=31536000, immutable',
     Vary: 'Cookie',
     'Content-Security-Policy': "default-src 'none';",
@@ -65,6 +65,11 @@ export default defineEventHandler(async (event) => {
   });
 
   if (!rangeHeader || totalSize <= 0) {
+    const file = await readMediaBlob(row.originalPathname, contentType);
+    if (!file) {
+      throw createError({ statusCode: 404, statusMessage: 'Not found' });
+    }
+
     headers.set('Content-Length', String(file.body.byteLength));
     return new Response(file.body, { headers });
   }
@@ -79,11 +84,18 @@ export default defineEventHandler(async (event) => {
   }
 
   const { start, end } = parsedRange;
-  const chunk = file.body.slice(start, end + 1);
-  headers.set('Content-Length', String(chunk.byteLength));
+  const chunk = await readMediaBlobRange(row.originalPathname, contentType, {
+    offset: start,
+    length: end - start + 1
+  });
+  if (!chunk) {
+    throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  }
+
+  headers.set('Content-Length', String(chunk.size));
   headers.set('Content-Range', `bytes ${start}-${end}/${totalSize}`);
 
-  return new Response(chunk, {
+  return new Response(chunk.body, {
     status: 206,
     headers
   });

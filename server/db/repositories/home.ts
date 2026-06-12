@@ -170,6 +170,7 @@ type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
 type ResurfacingMediaRow = {
   mediaId: string;
   mediaKind: ResurfacingMediaItem['mediaKind'];
+  originalContentType: string | null;
   originalWidth: number | null;
   originalHeight: number | null;
   durationMs: number | null;
@@ -458,6 +459,7 @@ function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaIt
   return {
     mediaId: row.mediaId,
     mediaKind: row.mediaKind,
+    contentType: row.originalContentType,
     originalUrl: `/api/media/${row.mediaId}`,
     thumbUrl: `/api/media/${row.mediaId}/thumb`,
     aspect: classifyMediaAspect(width, height),
@@ -1035,6 +1037,7 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
       dayDate: dayMedia.dayDate,
       mediaId: media.id,
       mediaKind: media.mediaKind,
+      originalContentType: media.originalContentType,
       originalWidth: media.originalWidth,
       originalHeight: media.originalHeight,
       durationMs: media.durationMs
@@ -1047,6 +1050,7 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
       dayDate: string;
       mediaId: string;
       mediaKind: ResurfacingMediaItem['mediaKind'];
+      originalContentType: string | null;
       originalWidth: number | null;
       originalHeight: number | null;
       durationMs: number | null;
@@ -1094,6 +1098,7 @@ async function loadStoryEventMedia(userId: string, forDate: string): Promise<Map
       mem.event_id as eventId,
       mem.media_id as mediaId,
       m.media_kind as mediaKind,
+      m.original_content_type as originalContentType,
       m.original_width as originalWidth,
       m.original_height as originalHeight,
       m.duration_ms as durationMs
@@ -1111,6 +1116,7 @@ async function loadStoryEventMedia(userId: string, forDate: string): Promise<Map
     eventId: string;
     mediaId: string;
     mediaKind: ResurfacingMediaItem['mediaKind'];
+    originalContentType: string | null;
     originalWidth: number | null;
     originalHeight: number | null;
     durationMs: number | null;

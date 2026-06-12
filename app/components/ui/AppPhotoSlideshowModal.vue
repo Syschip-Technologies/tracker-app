@@ -7,6 +7,7 @@ export type AppPhotoSlideshowItem = {
   url: string;
   posterUrl?: string;
   kind?: MediaKind;
+  contentType?: string | null;
   durationMs?: number | null;
   alt?: string;
 };
@@ -141,15 +142,14 @@ watch(
         </div>
 
         <div class="flex h-full w-full items-center justify-center overflow-hidden">
-          <video
+          <AppVideoPlayer
             v-if="activeItem && activeItemKind === 'video'"
             :key="activeViewerKey"
             :src="activeItem.url"
             :poster="activeItem.posterUrl"
+            :content-type="activeItem.contentType"
+            :title="activeItem.alt || 'Video'"
             class="h-full w-full object-contain"
-            controls
-            playsinline
-            preload="metadata"
           />
           <img
             v-else-if="activeItem"

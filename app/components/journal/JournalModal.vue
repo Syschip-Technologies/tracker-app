@@ -62,6 +62,7 @@ type DayMediaItem = {
   mediaKind: MediaKind;
   source: 'desktop' | 'phone';
   createdAt: string;
+  originalContentType: string;
   originalUrl: string;
   thumbUrl: string;
   width: number | null;
@@ -179,6 +180,7 @@ const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   url: withCacheVersion(item.originalUrl, item.createdAt),
   posterUrl: withCacheVersion(item.thumbUrl, item.createdAt),
   kind: item.mediaKind,
+  contentType: item.originalContentType,
   durationMs: item.durationMs,
   alt: ''
 })));

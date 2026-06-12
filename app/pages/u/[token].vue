@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~~/app/utils/mediaClient';
+import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~~/app/utils/mediaClient';
 import type { MediaKind } from '~~/lib/domain/media';
 
 definePageMeta({
@@ -11,12 +11,14 @@ type SessionInfo = {
   dayDate: string;
   maxDayDate: string;
   expiresAt: number;
+  uploadPrefix: string;
 };
 
 type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'done' | 'failed';
 
 type UploadItem = {
   id: string;
+  mediaId: string;
   file: File;
   name: string;
   mediaKind: MediaKind | null;
@@ -27,6 +29,8 @@ type UploadItem = {
   attempts: number;
   preparedOriginal: File | null;
   preparedThumb: File | null;
+  originalPathname: string | null;
+  thumbPathname: string | null;
   originalWidth: number | null;
   originalHeight: number | null;
   thumbWidth: number | null;
@@ -175,8 +179,10 @@ function onPicked(e: Event) {
     }
 
     for (const file of slice) {
+      const localId = makeId();
       uploads.value.push({
-        id: makeId(),
+        id: localId,
+        mediaId: makeId(),
         file,
         name: file.name || 'media',
         mediaKind: null,
@@ -187,6 +193,8 @@ function onPicked(e: Event) {
         attempts: 0,
         preparedOriginal: null,
         preparedThumb: null,
+        originalPathname: null,
+        thumbPathname: null,
         originalWidth: null,
         originalHeight: null,
         thumbWidth: null,
@@ -250,6 +258,29 @@ function postFormDataWithProgress<T>(url: string, formData: FormData, onProgress
   });
 }
 
+function encodePathForApi(pathname: string) {
+  return pathname
+    .split('/')
+    .filter((seg) => seg.length > 0)
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
+
+async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>) {
+  const unique = Array.from(new Set(pathnames.filter((p): p is string => !!p)));
+  if (!unique.length) return;
+
+  await Promise.all(unique.map(async (pathname) => {
+    try {
+      await $fetch(`/api/media/upload-session/${encodeURIComponent(token.value)}/blob/remove/${encodePathForApi(pathname)}`, {
+        method: 'DELETE'
+      });
+    } catch {
+      // Best-effort cleanup only.
+    }
+  }));
+}
+
 async function prepareOne(item: UploadItem) {
   item.status = 'preparing';
   item.error = null;
@@ -259,9 +290,16 @@ async function prepareOne(item: UploadItem) {
   try {
     const prepared = await normalizeMediaFile(item.file);
 
+    const originalExt = extForType(prepared.originalFile.type || 'image/jpeg');
     item.mediaKind = prepared.mediaKind;
-    item.preparedOriginal = prepared.originalFile;
-    item.preparedThumb = prepared.previewFile;
+    item.preparedOriginal = new File([prepared.originalFile], `original.${originalExt}`, {
+      type: prepared.originalFile.type || 'image/jpeg',
+      lastModified: prepared.originalFile.lastModified
+    });
+    item.preparedThumb = new File([prepared.previewFile], 'thumb.jpg', {
+      type: 'image/jpeg',
+      lastModified: Date.now()
+    });
     item.originalWidth = prepared.originalWidth;
     item.originalHeight = prepared.originalHeight;
     item.thumbWidth = prepared.previewWidth;
@@ -272,6 +310,78 @@ async function prepareOne(item: UploadItem) {
   } catch (err: any) {
     item.status = 'failed';
     item.error = err?.message ?? 'Prepare failed';
+  }
+}
+
+async function uploadVideoDirectOnce(item: UploadItem) {
+  const s = session.value;
+  const original = item.preparedOriginal;
+  const thumb = item.preparedThumb;
+  if (!s?.uploadPrefix || !original || !thumb || item.mediaKind !== 'video') {
+    throw new Error('Video upload is not ready');
+  }
+
+  const uploadBase = `/api/media/upload-session/${encodeURIComponent(token.value)}/blob`;
+  const uploader = useMultipartUpload(uploadBase, {
+    concurrent: 1,
+    maxRetry: 3,
+    prefix: `${s.uploadPrefix}/${item.mediaId}`
+  });
+
+  const originalUpload = uploader(original);
+  const thumbUpload = uploader(thumb);
+
+  const updateProgress = () => {
+    const originalProgress = Math.round(originalUpload.progress.value);
+    const thumbProgress = Math.round(thumbUpload.progress.value);
+    item.progress = Math.min(94, Math.round(originalProgress * 0.85 + thumbProgress * 0.1));
+  };
+  const stopOriginal = watch(originalUpload.progress, updateProgress);
+  const stopThumb = watch(thumbUpload.progress, updateProgress);
+
+  let originalPathname: string | null = null;
+  let thumbPathname: string | null = null;
+
+  try {
+    const [originalRes, thumbRes] = await Promise.all([originalUpload.completed, thumbUpload.completed]);
+    if (!originalRes?.pathname || !thumbRes?.pathname) {
+      throw new Error('Upload failed');
+    }
+
+    originalPathname = originalRes.pathname;
+    thumbPathname = thumbRes.pathname;
+    item.originalPathname = originalPathname;
+    item.thumbPathname = thumbPathname;
+    item.progress = 96;
+
+    return await $fetch<{ ok: boolean; error?: string; dayDate?: string }>(
+      `/api/media/upload-session/${encodeURIComponent(token.value)}/attach`,
+      {
+        method: 'POST',
+        body: {
+          mediaId: item.mediaId,
+          dayDate: item.targetDayDate,
+          mediaKind: item.mediaKind,
+          originalPathname,
+          thumbPathname,
+          originalWidth: item.originalWidth,
+          originalHeight: item.originalHeight,
+          thumbWidth: item.thumbWidth,
+          thumbHeight: item.thumbHeight,
+          durationMs: item.durationMs,
+          posterTimeMs: item.posterTimeMs,
+          originalFilename: item.file.name || null
+        }
+      }
+    );
+  } catch (err) {
+    await cleanupUploadedPaths([originalPathname, thumbPathname, item.originalPathname, item.thumbPathname]);
+    item.originalPathname = null;
+    item.thumbPathname = null;
+    throw err;
+  } finally {
+    stopOriginal();
+    stopThumb();
   }
 }
 
@@ -299,27 +409,32 @@ async function uploadOne(item: UploadItem) {
     }
 
     try {
-      const form = new FormData();
-      form.append('dayDate', item.targetDayDate);
-      form.append('mediaKind', item.mediaKind);
-      form.append('original', original, original.name);
-      form.append('thumb', thumb, thumb.name);
-      if (item.originalWidth && item.originalHeight) {
-        form.append('originalWidth', String(item.originalWidth));
-        form.append('originalHeight', String(item.originalHeight));
-      }
-      if (item.thumbWidth && item.thumbHeight) {
-        form.append('thumbWidth', String(item.thumbWidth));
-        form.append('thumbHeight', String(item.thumbHeight));
-      }
-      if (item.durationMs !== null) {
-        form.append('durationMs', String(item.durationMs));
-      }
-      if (item.posterTimeMs !== null) {
-        form.append('posterTimeMs', String(item.posterTimeMs));
-      }
+      let res: { ok: boolean; error?: string; dayDate?: string };
+      if (item.mediaKind === 'video') {
+        res = await uploadVideoDirectOnce(item);
+      } else {
+        const form = new FormData();
+        form.append('dayDate', item.targetDayDate);
+        form.append('mediaKind', item.mediaKind);
+        form.append('original', original, original.name);
+        form.append('thumb', thumb, thumb.name);
+        if (item.originalWidth && item.originalHeight) {
+          form.append('originalWidth', String(item.originalWidth));
+          form.append('originalHeight', String(item.originalHeight));
+        }
+        if (item.thumbWidth && item.thumbHeight) {
+          form.append('thumbWidth', String(item.thumbWidth));
+          form.append('thumbHeight', String(item.thumbHeight));
+        }
+        if (item.durationMs !== null) {
+          form.append('durationMs', String(item.durationMs));
+        }
+        if (item.posterTimeMs !== null) {
+          form.append('posterTimeMs', String(item.posterTimeMs));
+        }
 
-      const res = await postFormDataWithProgress<{ ok: boolean; error?: string; dayDate?: string }>(url, form, (p) => (item.progress = p));
+        res = await postFormDataWithProgress<{ ok: boolean; error?: string; dayDate?: string }>(url, form, (p) => (item.progress = p));
+      }
 
       if (!res?.ok) {
         throw new Error(res?.error || 'Upload failed');
