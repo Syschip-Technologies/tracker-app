@@ -132,6 +132,12 @@ function barShellClassFor(_item: HabitHistoryItem) {
   return '';
 }
 
+function recentHistoryOutlineClassFor(item: HabitHistoryItem) {
+  if (!isMostRecentHistoryItem(item)) return '';
+  if (props.selectedKey === item.key) return '';
+  return 'border border-dotted border-primary/70 dark:border-primary';
+}
+
 function currentBarOutlineClassFor(item: HabitHistoryItem) {
   const markerKey = props.selectedKey || props.items.find((candidate) => candidate.isCurrent)?.key || null;
   if (!markerKey || item.key !== markerKey) return '';
@@ -199,6 +205,7 @@ function selectItem(key: string) {
                     :class="[
                       barFillClassFor(item),
                       currentBarOutlineClassFor(item),
+                      recentHistoryOutlineClassFor(item),
                       neutralBarOutlineClassFor(item)
                     ]"
                     :style="{ height: barHeightFor(item) }"
