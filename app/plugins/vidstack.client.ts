@@ -1,7 +1,6 @@
-import 'vidstack/player/styles/default/theme.css';
-import 'vidstack/player/styles/default/layouts/video.css';
+import 'vidstack/player/styles/plyr/theme.css';
 import 'vidstack/player';
 import 'vidstack/player/ui';
-import 'vidstack/player/layouts/default';
+import 'vidstack/player/layouts/plyr';
 
 export default defineNuxtPlugin(() => {});

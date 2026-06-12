@@ -38,7 +38,7 @@ watch(
       preload="metadata"
     >
       <media-provider />
-      <media-video-layout />
+      <media-plyr-layout click-to-play />
     </media-player>
 
     <template #fallback>
@@ -56,9 +56,7 @@ watch(
 
 <style scoped>
 .app-video-player {
-  --media-brand: var(--ui-primary);
-  --media-focus-ring-color: var(--ui-primary);
-  --video-border-radius: 0;
+  --plyr-color-main: var(--ui-primary);
   display: block;
   width: 100%;
   height: 100%;
