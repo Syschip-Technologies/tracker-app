@@ -39,7 +39,7 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-06-06-video-media-v1';
+const HOME_RESURFACING_CACHE_VERSION = '2026-06-12-video-player-v2';
 
 const parseJsonColumn = (value: string | null | undefined): unknown => {
   if (!value) return undefined;
