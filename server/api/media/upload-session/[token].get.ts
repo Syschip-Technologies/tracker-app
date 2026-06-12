@@ -10,6 +10,7 @@ export default defineEventHandler(async (event) => {
     scope: session.scope,
     dayDate: session.dayDate,
     maxDayDate: session.maxDayDate,
-    expiresAt: session.expiresAt
+    expiresAt: session.expiresAt,
+    uploadPrefix: `users/${session.userId}/media`
   };
 });

@@ -239,6 +239,7 @@ const slideshowItems = computed(() => renderedMediaItems.value.map((item) => ({
   url: item.originalUrl,
   posterUrl: item.thumbUrl,
   kind: item.mediaKind,
+  contentType: item.contentType,
   durationMs: item.durationMs,
   alt: ''
 })));

@@ -103,6 +103,7 @@ export const resurfacingLayoutKindSchema = z.preprocess(
 export const resurfacingMediaSchema = z.object({
   mediaId: z.string().min(1),
   mediaKind: z.enum(MEDIA_KIND_VALUES),
+  contentType: z.string().nullable().default(null),
   originalUrl: z.string().min(1),
   thumbUrl: z.string().min(1),
   aspect: z.enum(['portrait', 'landscape', 'square']),
