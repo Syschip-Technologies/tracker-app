@@ -149,6 +149,7 @@ watch(
             :poster="activeItem.posterUrl"
             :content-type="activeItem.contentType"
             :title="activeItem.alt || 'Video'"
+            autoplay
             class="h-full w-full object-contain"
           />
           <img
