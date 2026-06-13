@@ -49,7 +49,7 @@ const viewerChromeVisibilityClass = computed(() => (
 
 const viewerChromeLabelClass = 'flex items-center justify-center text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]';
 const viewerChromeIconButtonClass = 'flex items-center justify-center bg-transparent text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-transparent hover:text-white active:bg-transparent focus:bg-transparent focus:outline-none focus-visible:text-white';
-const viewerChromeCloseButtonClass = 'flex items-center justify-center rounded-full bg-transparent text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)] hover:text-white active:bg-[color:var(--ui-primary)] focus:outline-none focus-visible:bg-[color:var(--ui-primary)] focus-visible:text-white';
+const viewerChromeCloseButtonClass = 'flex items-center justify-center rounded-[4px] bg-transparent text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)] active:bg-[color:var(--ui-primary)] focus:outline-none focus-visible:bg-[color:var(--ui-primary)]';
 
 function closeSlideshow() {
   modalOpen.value = false;
