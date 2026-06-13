@@ -285,12 +285,12 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
   const toneClass = section.count === 0
     ? 'bg-muted/55 text-muted opacity-80'
     : section.key === 'due-today'
-      ? 'bg-[var(--habit-count-attention-bg)] text-[var(--habit-count-attention-text)]'
+      ? 'border border-[color:var(--habit-count-attention-border)] bg-[var(--habit-count-attention-bg)] text-[var(--habit-count-attention-text)]'
       : section.key === 'completed'
-        ? 'bg-[var(--home-habit-dot-success)] text-[var(--journal-green-text)]'
+        ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
         : section.key === 'behind'
-          ? 'bg-[var(--home-habit-dot-error)] text-[var(--journal-red-text)]'
-          : 'bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
+          ? 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]'
+          : 'border border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
   return [
     'flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity backdrop-blur-[2px]',
     toneClass
