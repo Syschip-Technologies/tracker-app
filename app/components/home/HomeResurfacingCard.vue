@@ -529,7 +529,8 @@ watch(
             >
               <button
                 type="button"
-                class="home-resurfacing-photo-button relative block h-full w-full cursor-zoom-in overflow-hidden"
+                class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
+                :class="isVideoMediaItem(item) ? 'cursor-pointer' : 'cursor-zoom-in'"
                 :aria-label="`Open media ${renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId) + 1}`"
                 @click="openSlideshow(renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId))"
               >
@@ -557,7 +558,8 @@ watch(
           <button
             v-else-if="primaryMediaItem"
             type="button"
-            class="home-resurfacing-photo-button relative block h-full w-full cursor-zoom-in overflow-hidden"
+            class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
+            :class="isVideoMediaItem(primaryMediaItem) ? 'cursor-pointer' : 'cursor-zoom-in'"
             aria-label="Open media viewer"
             @click="openSlideshow(0)"
           >
