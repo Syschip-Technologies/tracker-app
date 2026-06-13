@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
-import { formatMediaDuration } from '~~/lib/domain/media';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 
 const props = defineProps<{
@@ -285,10 +284,6 @@ function isVideoMediaItem(item: ResurfacingMedia | null | undefined) {
   return item?.mediaKind === 'video';
 }
 
-function resurfacingMediaDurationLabel(item: ResurfacingMedia | null | undefined) {
-  return formatMediaDuration(item?.durationMs ?? null);
-}
-
 function displayMediaSrc(item: ResurfacingMedia) {
   return item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl;
 }
@@ -555,12 +550,6 @@ watch(
                     <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
                   </div>
                 </div>
-                <div
-                  v-if="isVideoMediaItem(item) && resurfacingMediaDurationLabel(item)"
-                  class="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/72 px-2 py-0.5 text-[11px] font-medium text-white"
-                >
-                  {{ resurfacingMediaDurationLabel(item) }}
-                </div>
               </button>
             </div>
           </div>
@@ -588,12 +577,6 @@ watch(
               <div class="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-sm">
                 <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
               </div>
-            </div>
-            <div
-              v-if="isVideoMediaItem(primaryMediaItem) && resurfacingMediaDurationLabel(primaryMediaItem)"
-              class="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/72 px-2 py-0.5 text-[11px] font-medium text-white"
-            >
-              {{ resurfacingMediaDurationLabel(primaryMediaItem) }}
             </div>
           </button>
         </div>
