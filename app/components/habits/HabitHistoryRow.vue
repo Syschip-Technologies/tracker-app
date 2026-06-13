@@ -135,14 +135,14 @@ function barShellClassFor(_item: HabitHistoryItem) {
 function recentHistoryOutlineClassFor(item: HabitHistoryItem) {
   if (!isMostRecentHistoryItem(item)) return '';
   if (props.selectedKey === item.key) return '';
-  return 'border border-dotted border-primary/70 dark:border-primary';
+  return 'border border-dotted border-[color:var(--habit-current-marker-border)]';
 }
 
 function currentBarOutlineClassFor(item: HabitHistoryItem) {
   const markerKey = props.selectedKey || props.items.find((candidate) => candidate.isCurrent)?.key || null;
   if (!markerKey || item.key !== markerKey) return '';
   // Marker should match the filled bar height (this class is applied to the fill element).
-  return 'border-[2px] border-primary/60 dark:border-primary';
+  return 'border-[2px] border-[color:var(--habit-current-marker-border)]';
 }
 
 function selectItem(key: string) {
