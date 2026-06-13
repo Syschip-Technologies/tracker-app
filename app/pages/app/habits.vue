@@ -1072,35 +1072,26 @@ const expandedBySection = {
 
 function bannerCardToneClass(tone: HabitCardTone): string {
   if (tone === 'success') {
-    return 'border-[color:var(--habit-banner-success-outline)] bg-[color:var(--habit-glass-success-bg)]';
+    return 'border-[color:color-mix(in_srgb,var(--habit-banner-success-outline)_52%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-glass-success-bg)_72%,var(--tracker-card-bg))]';
   }
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-attention-outline)] bg-[color:var(--habit-glass-attention-bg)]';
+    return 'border-[color:color-mix(in_srgb,var(--habit-attention-outline)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-glass-attention-bg)_84%,var(--tracker-card-bg))]';
   }
   if (tone === 'error') {
-    return 'border-[color:var(--habit-banner-error-outline)] bg-[color:var(--habit-glass-error-bg)]';
+    return 'border-[color:color-mix(in_srgb,var(--habit-banner-error-outline)_52%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-glass-error-bg)_72%,var(--tracker-card-bg))]';
   }
-  return 'border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)]';
+  return 'border-[color:color-mix(in_srgb,var(--habit-in-progress-border)_62%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-in-progress-bg)_76%,var(--tracker-card-bg))]';
 }
 
-function sectionHeaderClass(tone: HabitCardTone): string {
-  if (tone === 'success') {
-    return 'text-[var(--habit-mark-success)]';
-  }
-  if (tone === 'warning') {
-    return 'text-[var(--habit-attention-text)]';
-  }
-  if (tone === 'error') {
-    return 'text-[var(--habit-mark-error)]';
-  }
-  return 'text-[var(--habit-in-progress-text)]';
+function sectionHeaderClass(_tone: HabitCardTone): string {
+  return 'text-default';
 }
 
 function sectionAccentClass(tone: HabitCardTone): string {
-  if (tone === 'success') return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
-  if (tone === 'warning') return 'border-[color:var(--habit-count-attention-border)] bg-[color:var(--habit-count-attention-bg)] text-[var(--habit-count-attention-text)]';
-  if (tone === 'error') return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
-  return 'border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
+  if (tone === 'success') return 'border-[color:color-mix(in_srgb,var(--habit-banner-success-outline)_42%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-glass-success-bg)_64%,var(--tracker-card-bg))] text-[var(--habit-mark-success)]';
+  if (tone === 'warning') return 'border-[color:color-mix(in_srgb,var(--habit-count-attention-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-count-attention-bg)_84%,var(--tracker-card-bg))] text-[var(--habit-count-attention-text)]';
+  if (tone === 'error') return 'border-[color:color-mix(in_srgb,var(--habit-count-error-border)_42%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-count-error-bg)_64%,var(--tracker-card-bg))] text-[var(--habit-count-error-text)]';
+  return 'border-[color:color-mix(in_srgb,var(--habit-in-progress-border)_62%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-in-progress-bg)_76%,var(--tracker-card-bg))] text-[var(--habit-in-progress-text)]';
 }
 
 watch(
@@ -1269,7 +1260,7 @@ function handleSaved() {
                   class="flex w-full items-center rounded-md border px-2.5 py-0.5 text-left transition duration-150 sm:w-[7.55rem]"
                   :class="[
                     bannerCardToneClass(section.tone),
-                    sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-85'
+                    sectionEnabled && section.count ? 'cursor-pointer hover:brightness-[1.03]' : 'cursor-default opacity-85'
                   ]"
                   :disabled="!sectionEnabled || !section.count"
                   @click="scrollToSection(section.key)"
@@ -1278,7 +1269,7 @@ function handleSaved() {
                     <span class="flex whitespace-normal text-[10px] font-semibold uppercase leading-[1.28] tracking-[0.14em] text-muted">
                       {{ section.title }}
                     </span>
-                    <span class="text-[1.18rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                    <span class="text-[1.05rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
                   </div>
                 </button>
               </div>

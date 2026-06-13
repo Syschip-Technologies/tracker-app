@@ -695,7 +695,7 @@ const activeSingleDayChipClass = computed(() => {
             type="button"
             class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="activeSingleDayChipClass"
-            style="border-color: var(--ui-primary);"
+            style="border-color: var(--habit-current-marker-border);"
             @click="openActiveDate"
           >
             {{ activeSingleDayLabel }}
@@ -756,7 +756,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="marker.isToday"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border border-primary dark:border-primary"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border border-[color:var(--habit-current-marker-border)]"
                     />
                     <span class="relative z-30" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </button>
@@ -781,7 +781,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="marker.isToday"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border border-primary dark:border-primary"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border border-[color:var(--habit-current-marker-border)]"
                     />
                     <span class="relative z-30" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </div>
@@ -833,7 +833,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="marker.isToday"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border border-primary dark:border-primary"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border border-[color:var(--habit-current-marker-border)]"
                     />
                   </button>
 
@@ -857,7 +857,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="marker.isToday"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border border-primary dark:border-primary"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border border-[color:var(--habit-current-marker-border)]"
                     />
                   </div>
                 </UTooltip>
