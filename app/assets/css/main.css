@@ -148,9 +148,9 @@
   --habit-in-progress-bg: color-mix(in srgb, white 82%, var(--ui-color-neutral-200) 18%);
   --habit-in-progress-border: color-mix(in srgb, var(--ui-color-neutral-500) 54%, var(--ui-border));
   --habit-in-progress-text: color-mix(in srgb, var(--ui-color-neutral-900) 82%, var(--ui-text));
-  --habit-glass-success-bg: var(--habit-history-fill-success);
-  --habit-glass-attention-bg: var(--habit-history-fill-warning);
-  --habit-glass-error-bg: var(--habit-history-fill-error);
+  --habit-glass-success-bg: color-mix(in srgb, var(--habit-history-fill-success) 78%, var(--ui-bg));
+  --habit-glass-attention-bg: color-mix(in srgb, var(--habit-history-fill-warning) 78%, var(--ui-bg));
+  --habit-glass-error-bg: color-mix(in srgb, var(--habit-history-fill-error) 78%, var(--ui-bg));
   --habit-section-success-accent: color-mix(in srgb, var(--journal-green-bg) 88%, var(--color-green-500));
   --habit-section-neutral-accent: color-mix(in srgb, var(--ui-color-neutral-500) 68%, var(--ui-border));
   --habit-section-attention-accent: color-mix(in srgb, var(--ui-primary) 48%, white 52%);
@@ -446,9 +446,9 @@
   --habit-in-progress-bg: color-mix(in srgb, var(--ui-bg) 64%, var(--ui-color-neutral-400) 36%);
   --habit-in-progress-border: color-mix(in srgb, var(--ui-color-neutral-300) 52%, var(--ui-border));
   --habit-in-progress-text: color-mix(in srgb, white 92%, var(--ui-color-neutral-200) 8%);
-  --habit-glass-success-bg: var(--habit-history-fill-success);
-  --habit-glass-attention-bg: var(--habit-history-fill-warning);
-  --habit-glass-error-bg: var(--habit-history-fill-error);
+  --habit-glass-success-bg: color-mix(in srgb, var(--habit-history-fill-success) 88%, var(--ui-bg));
+  --habit-glass-attention-bg: color-mix(in srgb, var(--habit-history-fill-warning) 88%, var(--ui-bg));
+  --habit-glass-error-bg: color-mix(in srgb, var(--habit-history-fill-error) 88%, var(--ui-bg));
   --habit-section-success-accent: color-mix(in srgb, var(--journal-green-bg) 76%, var(--color-green-300));
   --habit-section-neutral-accent: color-mix(in srgb, var(--ui-color-neutral-400) 70%, var(--ui-border));
   --habit-section-attention-accent: color-mix(in srgb, var(--ui-primary) 78%, white 22%);
