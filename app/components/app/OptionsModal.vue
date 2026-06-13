@@ -642,25 +642,6 @@ watch(
   { immediate: true }
 );
 
-const route = useRoute();
-
-const resolveRouteViewSection = (): ViewSection => {
-  const path = route.path;
-  if (path.startsWith('/app/journal')) return 'journal';
-  if (path.startsWith('/app/habits')) return 'habits';
-  if (path.startsWith('/app/story')) return 'story';
-  return 'journal';
-};
-
-watch(
-  () => props.open,
-  (isOpen) => {
-    if (!isOpen) return;
-    activeSection.value = 'views';
-    activeViewSection.value = resolveRouteViewSection();
-  }
-);
-
 const openTopSection = (section: TopSection) => {
   activeSection.value = section;
 };
