@@ -402,7 +402,7 @@ const showDueTodayIconSignal = computed(() => (
 
 const habitIconShellClass = computed(() => (
   showDueTodayIconSignal.value
-    ? 'bg-[color:var(--habit-topline-attention-accent)] text-inverted shadow-sm'
+    ? 'bg-[color:var(--habit-topline-attention-accent)] text-toned shadow-sm'
     : 'text-toned'
 ));
 
