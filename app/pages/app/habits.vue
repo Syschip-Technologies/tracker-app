@@ -1072,15 +1072,15 @@ const expandedBySection = {
 
 function bannerCardToneClass(tone: HabitCardTone): string {
   if (tone === 'success') {
-    return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-success-bg)_72%,var(--tracker-card-bg))]';
+    return 'border-transparent bg-[var(--habit-glass-success-bg)]';
   }
   if (tone === 'warning') {
-    return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-attention-bg)_84%,var(--tracker-card-bg))]';
+    return 'border-transparent bg-[var(--habit-glass-attention-bg)]';
   }
   if (tone === 'error') {
-    return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-error-bg)_72%,var(--tracker-card-bg))]';
+    return 'border-transparent bg-[var(--habit-glass-error-bg)]';
   }
-  return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-in-progress-bg)_76%,var(--tracker-card-bg))]';
+  return 'border-transparent bg-[color:var(--habit-in-progress-bg)]';
 }
 
 function sectionHeaderClass(_tone: HabitCardTone): string {
