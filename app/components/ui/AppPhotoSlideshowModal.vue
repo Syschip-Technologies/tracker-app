@@ -48,7 +48,7 @@ const viewerChromeVisibilityClass = computed(() => (
 ));
 
 const viewerChromeLabelClass = 'flex items-center justify-center text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]';
-const viewerChromeIconButtonClass = 'flex items-center justify-center bg-transparent text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-transparent hover:text-white active:bg-transparent focus:bg-transparent focus:outline-none focus-visible:text-white';
+const viewerChromeIconButtonClass = 'flex items-center justify-center rounded-[4px] bg-transparent text-zinc-400 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)]/60 active:bg-[color:var(--ui-primary)] focus:outline-none focus-visible:bg-[color:var(--ui-primary)]';
 
 function closeSlideshow() {
   modalOpen.value = false;
@@ -75,6 +75,43 @@ function showPrevious() {
 
 function showNext() {
   showIndex(activeIndex.value + 1);
+}
+
+function toggleActiveVideoPlayback() {
+  const player = document.querySelector<HTMLElement & {
+    paused?: boolean;
+    play?: () => Promise<void>;
+    pause?: () => void;
+  }>('media-player');
+  if (!player) return;
+  if (player.paused) {
+    void player.play?.();
+  } else {
+    player.pause?.();
+  }
+}
+
+function handleViewerKeydown(event: KeyboardEvent) {
+  if (!modalOpen.value) return;
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    event.stopPropagation();
+    showPrevious();
+    return;
+  }
+  if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    event.stopPropagation();
+    showNext();
+    return;
+  }
+  if (event.key === ' ' || event.key === 'Spacebar') {
+    event.preventDefault();
+    event.stopPropagation();
+    if (activeItemKind.value === 'video') {
+      toggleActiveVideoPlayback();
+    }
+  }
 }
 
 watch(
@@ -114,6 +151,8 @@ watch(
     <template #content>
       <div
         class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]"
+        tabindex="-1"
+        @keydown.capture="handleViewerKeydown"
       >
         <div class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
@@ -132,7 +171,8 @@ watch(
 
           <button
             type="button"
-            class="pointer-events-auto h-8.5 w-8.5 flex items-center justify-center rounded-[4px] bg-transparent text-zinc-400 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)]/60 active:bg-[color:var(--ui-primary)] focus:outline-none focus-visible:bg-[color:var(--ui-primary)]"
+            class="pointer-events-auto h-8.5 w-8.5"
+            :class="viewerChromeIconButtonClass"
             aria-label="Close viewer"
             @click="closeSlideshow"
           >
@@ -147,7 +187,7 @@ watch(
         >
           <button
             type="button"
-            class="pointer-events-auto h-11 w-11"
+            class="pointer-events-auto h-8.5 w-8.5"
             :class="viewerChromeIconButtonClass"
             aria-label="Previous media"
             @click="showPrevious"
@@ -157,7 +197,7 @@ watch(
 
           <button
             type="button"
-            class="pointer-events-auto h-11 w-11"
+            class="pointer-events-auto h-8.5 w-8.5"
             :class="viewerChromeIconButtonClass"
             aria-label="Next media"
             @click="showNext"
