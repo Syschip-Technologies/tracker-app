@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { MediaKind } from '~~/lib/domain/media';
-import { formatMediaDuration } from '~~/lib/domain/media';
 
 export type AppPhotoSlideshowItem = {
   id: string;
@@ -39,11 +38,24 @@ const itemCount = computed(() => props.items.length);
 const activeIndex = computed(() => Math.min(Math.max(props.index, 0), Math.max(itemCount.value - 1, 0)));
 const activeItem = computed(() => props.items[activeIndex.value] ?? null);
 const activeItemKind = computed<MediaKind>(() => activeItem.value?.kind ?? 'image');
-const activeVideoDurationLabel = computed(() => formatMediaDuration(activeItem.value?.durationMs ?? null));
 const activeViewerKey = computed(() => `${activeItem.value?.id ?? 'none'}:${activeIndex.value}`);
+const activeVideoControlsVisible = ref(true);
+
+const viewerChromeVisibilityClass = computed(() => (
+  activeItemKind.value !== 'video' || activeVideoControlsVisible.value
+    ? 'opacity-100 translate-y-0'
+    : 'pointer-events-none opacity-0 -translate-y-1'
+));
+
+const viewerChromeLabelClass = 'flex items-center justify-center text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)]';
+const viewerChromeIconButtonClass = 'flex items-center justify-center bg-transparent text-[color:rgba(255,255,255,0.72)] drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-transparent hover:text-white active:bg-transparent focus:bg-transparent focus:outline-none focus-visible:text-white';
 
 function closeSlideshow() {
   modalOpen.value = false;
+}
+
+function handleVideoControlsChange(visible: boolean) {
+  activeVideoControlsVisible.value = visible;
 }
 
 function wrappedIndex(index: number) {
@@ -79,6 +91,14 @@ watch(
   },
   { immediate: true, flush: 'sync' }
 );
+
+watch(
+  [modalOpen, activeIndex, activeItemKind],
+  () => {
+    activeVideoControlsVisible.value = true;
+  },
+  { flush: 'post' }
+);
 </script>
 
 <template>
@@ -92,39 +112,44 @@ watch(
     :ui="{ overlay: 'z-[90] p-0', content: 'fixed inset-0 z-[95] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
   >
     <template #content>
-      <div class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]">
+      <div
+        class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]"
+      >
         <div class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
-        <div class="pointer-events-none absolute left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] top-[var(--slideshow-safe-y)] z-20 flex items-start justify-between gap-3">
+        <div
+          class="pointer-events-none absolute left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] top-[var(--slideshow-safe-y)] z-20 flex items-start justify-between gap-3 transition-[opacity,transform] duration-200 ease-out"
+          :class="viewerChromeVisibilityClass"
+        >
           <div class="pointer-events-auto flex items-center gap-2">
-            <div class="flex h-10 items-center rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm">
-              {{ activeIndex + 1 }} / {{ itemCount }}
-            </div>
             <div
-              v-if="activeItemKind === 'video' && activeVideoDurationLabel"
-              class="flex h-10 items-center rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm"
+              class="h-10 px-3 text-xs font-semibold"
+              :class="viewerChromeLabelClass"
             >
-              {{ activeVideoDurationLabel }}
+              {{ activeIndex + 1 }} / {{ itemCount }}
             </div>
           </div>
 
           <button
             type="button"
-            class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            class="pointer-events-auto h-10 w-10"
+            :class="viewerChromeIconButtonClass"
             aria-label="Close viewer"
             @click="closeSlideshow"
           >
-            <UIcon name="i-lucide-x" class="h-5 w-5" />
+            <UIcon name="i-lucide-x" class="h-6 w-6" />
           </button>
         </div>
 
         <div
           v-if="itemCount > 1"
-          class="pointer-events-none absolute inset-y-0 left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] z-20 flex items-center justify-between"
+          class="pointer-events-none absolute inset-y-0 left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] z-20 flex items-center justify-between transition-[opacity,transform] duration-200 ease-out"
+          :class="viewerChromeVisibilityClass"
         >
           <button
             type="button"
-            class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            class="pointer-events-auto h-11 w-11"
+            :class="viewerChromeIconButtonClass"
             aria-label="Previous media"
             @click="showPrevious"
           >
@@ -133,7 +158,8 @@ watch(
 
           <button
             type="button"
-            class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            class="pointer-events-auto h-11 w-11"
+            :class="viewerChromeIconButtonClass"
             aria-label="Next media"
             @click="showNext"
           >
@@ -151,6 +177,7 @@ watch(
             :title="activeItem.alt || 'Video'"
             autoplay
             class="h-full w-full object-contain"
+            @controls-change="handleVideoControlsChange"
           />
           <img
             v-else-if="activeItem"

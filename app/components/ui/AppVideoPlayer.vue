@@ -7,6 +7,13 @@ const props = defineProps<{
   autoplay?: boolean;
 }>();
 
+const emit = defineEmits<{
+  play: [];
+  pause: [];
+  ended: [];
+  'controls-change': [visible: boolean];
+}>();
+
 const player = ref<HTMLElement & {
   src?: unknown;
   poster?: string;
@@ -14,6 +21,31 @@ const player = ref<HTMLElement & {
   play?: () => Promise<void>;
 } | null>(null);
 const sourceType = computed(() => props.contentType || 'video/mp4');
+let controlsObserver: MutationObserver | null = null;
+
+function readControlsVisible() {
+  const el = player.value;
+  if (!el) return true;
+  const layout = el.querySelector('media-plyr-layout');
+  return el.hasAttribute('data-controls') && !layout?.classList.contains('plyr--hide-controls');
+}
+
+function emitControlsVisibility() {
+  emit('controls-change', readControlsVisible());
+}
+
+function setupControlsObserver() {
+  controlsObserver?.disconnect();
+  const el = player.value;
+  if (!el) return;
+  controlsObserver = new MutationObserver(emitControlsVisibility);
+  controlsObserver.observe(el, {
+    attributes: true,
+    childList: true,
+    subtree: true
+  });
+  emitControlsVisibility();
+}
 
 function syncPlayerSource() {
   const el = player.value;
@@ -39,8 +71,14 @@ onMounted(() => {
   syncPlayerSource();
   void customElements.whenDefined('media-player').then(() => {
     syncPlayerSource();
+    setupControlsObserver();
     void playIfRequested();
   });
+});
+
+onBeforeUnmount(() => {
+  controlsObserver?.disconnect();
+  controlsObserver = null;
 });
 
 watch(
@@ -63,6 +101,9 @@ watch(
       playsinline
       preload="metadata"
       @can-play="playIfRequested"
+      @play="emit('play')"
+      @pause="emit('pause')"
+      @ended="emit('ended')"
     >
       <media-provider />
       <media-plyr-layout click-to-play />
