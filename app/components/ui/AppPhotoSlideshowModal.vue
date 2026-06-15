@@ -214,6 +214,7 @@ watch(
             :poster="activeItem.posterUrl"
             :content-type="activeItem.contentType"
             :title="activeItem.alt || 'Video'"
+            preload="auto"
             autoplay
             class="h-full w-full object-contain"
             @controls-change="handleVideoControlsChange"

@@ -24,6 +24,7 @@ const UPLOAD_RETRY_BASE_DELAY_MS = 450;
 const UPLOAD_DONE_AUTO_CLEAR_DELAY_MS = 1200;
 const MEDIA_STORAGE_KEY_PREFIX = 'tracker.media.v1';
 const SLIDESHOW_PRELOAD_LIMIT = 48;
+const SLIDESHOW_VIDEO_PRELOAD_LIMIT = 4;
 
 const props = defineProps<{
   isOpen: boolean;
@@ -143,6 +144,7 @@ const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
+const slideshowPreloadVideos = new Map<string, HTMLVideoElement>();
 const memoryOriginalImageStatus = ref<Record<string, 'loading' | 'ready' | 'failed'>>({});
 const memoryOriginalPreloadImages = new Map<string, HTMLImageElement>();
 
@@ -277,6 +279,7 @@ function primeMemoryOriginalPreload(items: DayMediaItem[] = mediaItems.value) {
   for (const item of items) {
     preloadMemoryOriginal(item);
   }
+  primeMemoryVideoMetadataPreload(items);
 }
 
 function isMemoryOriginalReady(item: DayMediaItem) {
@@ -1593,6 +1596,10 @@ function openAddPhotosFromPhone() {
 function clearSlideshowPreloadCache() {
   slideshowPreloadedUrls.clear();
   slideshowPreloadImages.clear();
+  for (const video of slideshowPreloadVideos.values()) {
+    disposePreloadedVideo(video);
+  }
+  slideshowPreloadVideos.clear();
 }
 
 function slideshowWrapIndex(index: number, total: number) {
@@ -1606,9 +1613,15 @@ function slideshowItemAt(index: number): DayMediaItem | null {
   return mediaItems.value[slideshowWrapIndex(index, total)] ?? null;
 }
 
-function slideshowUrlAt(index: number): string | null {
+function slideshowImageUrlAt(index: number): string | null {
   const item = slideshowItemAt(index);
   if (!item || item.mediaKind === 'video') return null;
+  return withCacheVersion(item.originalUrl, item.createdAt);
+}
+
+function slideshowVideoUrlAt(index: number): string | null {
+  const item = slideshowItemAt(index);
+  if (!item || item.mediaKind !== 'video') return null;
   return withCacheVersion(item.originalUrl, item.createdAt);
 }
 
@@ -1625,9 +1638,9 @@ function rememberPreloadedImage(url: string, img: HTMLImageElement) {
   slideshowPreloadImages.set(url, img);
 }
 
-function preloadSlideshowIndex(index: number) {
+function preloadSlideshowImageIndex(index: number) {
   if (!import.meta.client) return;
-  const url = slideshowUrlAt(index);
+  const url = slideshowImageUrlAt(index);
   if (!url || slideshowPreloadedUrls.has(url)) return;
 
   const img = new Image();
@@ -1637,14 +1650,72 @@ function preloadSlideshowIndex(index: number) {
   rememberPreloadedImage(url, img);
 }
 
+function disposePreloadedVideo(video: HTMLVideoElement) {
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+}
+
+function rememberPreloadedVideo(url: string, video: HTMLVideoElement) {
+  if (slideshowPreloadVideos.has(url)) return;
+  if (slideshowPreloadVideos.size >= SLIDESHOW_VIDEO_PRELOAD_LIMIT) {
+    const oldest = slideshowPreloadVideos.keys().next().value;
+    if (oldest) {
+      const oldVideo = slideshowPreloadVideos.get(oldest);
+      if (oldVideo) disposePreloadedVideo(oldVideo);
+      slideshowPreloadVideos.delete(oldest);
+    }
+  }
+  slideshowPreloadVideos.set(url, video);
+}
+
+function preloadSlideshowVideoIndex(index: number, preload: 'metadata' | 'auto' = 'metadata') {
+  if (!import.meta.client) return;
+  const url = slideshowVideoUrlAt(index);
+  if (!url) return;
+
+  const existing = slideshowPreloadVideos.get(url);
+  if (existing) {
+    if (preload === 'auto' && existing.preload !== 'auto') {
+      existing.preload = 'auto';
+      existing.load();
+    }
+    return;
+  }
+
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = preload;
+  video.src = url;
+  video.load();
+  rememberPreloadedVideo(url, video);
+}
+
+function primeMemoryVideoMetadataPreload(items: DayMediaItem[] = mediaItems.value) {
+  if (!import.meta.client || !items.length) return;
+  let warmed = 0;
+  for (const item of items) {
+    if (warmed >= SLIDESHOW_VIDEO_PRELOAD_LIMIT) return;
+    if (item.mediaKind !== 'video') continue;
+    const index = mediaItems.value.findIndex((candidate) => candidate.id === item.id);
+    if (index === -1) continue;
+    preloadSlideshowVideoIndex(index, 'metadata');
+    warmed += 1;
+  }
+}
+
 function primeSlideshowAround(index: number) {
   const total = mediaItems.value.length;
   if (!total) return;
-  preloadSlideshowIndex(index);
-  preloadSlideshowIndex(index - 1);
-  preloadSlideshowIndex(index + 1);
-  preloadSlideshowIndex(index - 2);
-  preloadSlideshowIndex(index + 2);
+  preloadSlideshowImageIndex(index);
+  preloadSlideshowImageIndex(index - 1);
+  preloadSlideshowImageIndex(index + 1);
+  preloadSlideshowImageIndex(index - 2);
+  preloadSlideshowImageIndex(index + 2);
+  preloadSlideshowVideoIndex(index, 'auto');
+  preloadSlideshowVideoIndex(index - 1, 'metadata');
+  preloadSlideshowVideoIndex(index + 1, 'metadata');
 }
 
 function openSlideshow(index: number) {
@@ -1779,8 +1850,8 @@ watch(
 watch(
   () => mediaItems.value.map((item) => item.id).join('|'),
   () => {
-    primeMemoryOriginalPreload(mediaItems.value);
     clearSlideshowPreloadCache();
+    primeMemoryOriginalPreload(mediaItems.value);
     if (slideshowOpen.value) primeSlideshowAround(slideshowIndex.value);
     scheduleCaptureGridMeasure(true);
   }
