@@ -209,11 +209,6 @@ const activeSingleDayLabel = computed(() => {
   return `${date.getDate()}/${date.getMonth() + 1}`;
 });
 
-const activeSingleDayIsCurrent = computed(() => {
-  if (activeHistoryItem.value) return !!activeHistoryItem.value.isCurrent;
-  return true;
-});
-
 const activeReferenceDateKey = computed(() => {
   const selectedKey = activeHistoryItem.value?.key;
   if (!selectedKey) {

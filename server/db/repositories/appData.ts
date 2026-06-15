@@ -5,6 +5,7 @@ import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
+import type { MediaKind } from '~~/lib/domain/media';
 import {
   dayColorSchema,
   deriveLegacyColorFromStatusSelections,
@@ -118,7 +119,13 @@ async function buildInlineThumbPreview(
 async function resolveDayMediaSummary(
   userId: string,
   dayDate: string
-): Promise<{ mediaCount: number; mediaThumbUrl: string | null; mediaThumbPreviewUrl: string | null }> {
+): Promise<{
+  mediaCount: number;
+  mediaThumbUrl: string | null;
+  mediaThumbPreviewUrl: string | null;
+  mediaThumbKind: MediaKind | null;
+  mediaThumbDurationMs: number | null;
+}> {
   const db = getDb();
 
   const [countRow, firstMediaRow] = await Promise.all([
@@ -132,9 +139,11 @@ async function resolveDayMediaSummary(
     db
       .select({
         mediaId: dayMedia.mediaId,
+        mediaKind: media.mediaKind,
         thumbPathname: media.thumbPathname,
         thumbContentType: media.thumbContentType,
-        thumbBytes: media.thumbBytes
+        thumbBytes: media.thumbBytes,
+        durationMs: media.durationMs
       })
       .from(dayMedia)
       .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -149,7 +158,9 @@ async function resolveDayMediaSummary(
     return {
       mediaCount,
       mediaThumbUrl: null,
-      mediaThumbPreviewUrl: null
+      mediaThumbPreviewUrl: null,
+      mediaThumbKind: null,
+      mediaThumbDurationMs: null
     };
   }
 
@@ -166,7 +177,11 @@ async function resolveDayMediaSummary(
   return {
     mediaCount,
     mediaThumbUrl,
-    mediaThumbPreviewUrl
+    mediaThumbPreviewUrl,
+    mediaThumbKind: (firstMediaRow.mediaKind as MediaKind | null) ?? null,
+    mediaThumbDurationMs: typeof firstMediaRow.durationMs === 'number' && Number.isFinite(firstMediaRow.durationMs)
+      ? Math.max(0, Math.round(firstMediaRow.durationMs))
+      : null
   };
 }
 
@@ -202,9 +217,11 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         .select({
           dayDate: dayMedia.dayDate,
           mediaId: dayMedia.mediaId,
+          mediaKind: media.mediaKind,
           thumbPathname: media.thumbPathname,
           thumbContentType: media.thumbContentType,
-          thumbBytes: media.thumbBytes
+          thumbBytes: media.thumbBytes,
+          durationMs: media.durationMs
         })
         .from(dayMedia)
         .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -218,9 +235,11 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       Array<{
         dayDate: string;
         mediaId: string;
+        mediaKind: MediaKind;
         thumbPathname: string;
         thumbContentType: string;
         thumbBytes: number | null;
+        durationMs: number | null;
       }>
     ];
 
@@ -240,21 +259,32 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
 
     const firstMediaByDate = new Map<string, {
       thumbUrl: string;
+      mediaKind: MediaKind;
       thumbPathname: string;
       thumbContentType: string;
       thumbBytes: number | null;
+      durationMs: number | null;
     }>();
     for (const row of dayMediaPreviewRows ?? []) {
       if (firstMediaByDate.has(row.dayDate)) continue;
       firstMediaByDate.set(row.dayDate, {
         thumbUrl: `/api/media/${row.mediaId}/thumb`,
+        mediaKind: row.mediaKind,
         thumbPathname: row.thumbPathname,
         thumbContentType: row.thumbContentType,
-        thumbBytes: typeof row.thumbBytes === 'number' ? row.thumbBytes : null
+        thumbBytes: typeof row.thumbBytes === 'number' ? row.thumbBytes : null,
+        durationMs: typeof row.durationMs === 'number' && Number.isFinite(row.durationMs)
+          ? Math.max(0, Math.round(row.durationMs))
+          : null
       });
     }
 
-    const mediaPreviewByDate = new Map<string, { thumbUrl: string; thumbPreviewUrl: string | null }>();
+    const mediaPreviewByDate = new Map<string, {
+      thumbUrl: string;
+      thumbPreviewUrl: string | null;
+      mediaKind: MediaKind;
+      durationMs: number | null;
+    }>();
     await Promise.all(
       Array.from(firstMediaByDate.entries()).map(async ([dayDate, row]) => {
         const thumbPreviewUrl = await buildInlineThumbPreview(
@@ -268,7 +298,9 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
 
         mediaPreviewByDate.set(dayDate, {
           thumbUrl: row.thumbUrl,
-          thumbPreviewUrl
+          thumbPreviewUrl,
+          mediaKind: row.mediaKind,
+          durationMs: row.durationMs
         });
       })
     );
@@ -292,6 +324,8 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         mediaCount: mediaCountByDate.get(row.date) ?? 0,
         mediaThumbUrl: mediaPreview?.thumbUrl ?? null,
         mediaThumbPreviewUrl: mediaPreview?.thumbPreviewUrl ?? null,
+        mediaThumbKind: mediaPreview?.mediaKind ?? null,
+        mediaThumbDurationMs: mediaPreview?.durationMs ?? null,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt
       });
@@ -610,6 +644,8 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     mediaCount: mediaSummary.mediaCount,
     mediaThumbUrl: mediaSummary.mediaThumbUrl,
     mediaThumbPreviewUrl: mediaSummary.mediaThumbPreviewUrl,
+    mediaThumbKind: mediaSummary.mediaThumbKind,
+    mediaThumbDurationMs: mediaSummary.mediaThumbDurationMs,
     createdAt: createdAtValue,
     updatedAt: updatedAtValue
   });

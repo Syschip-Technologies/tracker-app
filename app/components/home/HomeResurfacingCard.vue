@@ -92,7 +92,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
       };
     case 'media-day':
       return {
-        label: 'Photo Memory',
+        label: 'Media Memory',
         detailLabel: 'Captured that day',
         icon: 'i-lucide-image',
         accent: 'var(--ui-primary)',
@@ -236,6 +236,10 @@ const renderedMediaItems = computed(() => {
 const slideshowItems = computed(() => renderedMediaItems.value.map((item) => ({
   id: item.mediaId,
   url: item.originalUrl,
+  posterUrl: item.thumbUrl,
+  kind: item.mediaKind,
+  contentType: item.contentType,
+  durationMs: item.durationMs,
   alt: ''
 })));
 const habitAchievementLabel = computed(() => isHabitMetric.value ? (props.card.snippet || '').trim() : '');
@@ -276,6 +280,14 @@ const duoGridClass = computed(() => {
 
 const photoLayoutStyle = computed<Record<string, string>>(() => getHomeResurfacingLayoutStyle(props.card));
 
+function isVideoMediaItem(item: ResurfacingMedia | null | undefined) {
+  return item?.mediaKind === 'video';
+}
+
+function displayMediaSrc(item: ResurfacingMedia) {
+  return item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl;
+}
+
 const cardStyle = computed<Record<string, string>>(() => ({
   ...cardToneStyle.value,
   ...photoLayoutStyle.value
@@ -286,7 +298,7 @@ useHead(() => ({
     key: `resurfacing-media-${props.card.candidateKey}-${item.mediaId}`,
     rel: 'preload',
     as: 'image',
-    href: item.originalUrl,
+    href: displayMediaSrc(item),
     fetchpriority: index === 0 ? 'high' : 'low'
   }))
 }));
@@ -517,12 +529,13 @@ watch(
             >
               <button
                 type="button"
-                class="home-resurfacing-photo-button block h-full w-full cursor-zoom-in overflow-hidden"
-                :aria-label="`Open photo ${renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId) + 1}`"
+                class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
+                :class="isVideoMediaItem(item) ? 'cursor-pointer' : 'cursor-zoom-in'"
+                :aria-label="`Open media ${renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId) + 1}`"
                 @click="openSlideshow(renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId))"
               >
                 <img
-                  :src="item.originalUrl"
+                  :src="displayMediaSrc(item)"
                   :data-resurfacing-media-id="item.mediaId"
                   alt=""
                   class="app-image-cover-bleed"
@@ -530,6 +543,14 @@ watch(
                   decoding="async"
                   fetchpriority="high"
                 >
+                <div
+                  v-if="isVideoMediaItem(item)"
+                  class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8"
+                >
+                  <div class="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-white shadow-lg">
+                    <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
+                  </div>
+                </div>
               </button>
             </div>
           </div>
@@ -537,12 +558,13 @@ watch(
           <button
             v-else-if="primaryMediaItem"
             type="button"
-            class="home-resurfacing-photo-button block h-full w-full cursor-zoom-in overflow-hidden"
-            aria-label="Open photo slideshow"
+            class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
+            :class="isVideoMediaItem(primaryMediaItem) ? 'cursor-pointer' : 'cursor-zoom-in'"
+            aria-label="Open media viewer"
             @click="openSlideshow(0)"
           >
             <img
-              :src="primaryMediaItem.originalUrl"
+              :src="displayMediaSrc(primaryMediaItem)"
               :data-resurfacing-media-id="primaryMediaItem.mediaId"
               alt=""
               class="app-image-cover-bleed"
@@ -550,6 +572,14 @@ watch(
               decoding="async"
               fetchpriority="high"
             >
+            <div
+              v-if="isVideoMediaItem(primaryMediaItem)"
+              class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8"
+            >
+              <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg">
+                <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
+              </div>
+            </div>
           </button>
         </div>
 
@@ -694,8 +724,8 @@ watch(
       v-model:open="slideshowOpen"
       v-model:index="slideshowIndex"
       :items="slideshowItems"
-      title="Resurfacing photos"
-      description="Browse the photos shown on this From Your Journey card."
+      title="Resurfacing media"
+      description="Browse the media shown on this From Your Journey card."
     />
   </div>
 </template>

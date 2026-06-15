@@ -653,13 +653,18 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   }
 };
 
-const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: string | null }) => {
+const handleModalMediaCountChange = (payload: {
+  count: number;
+  firstThumbUrl: string | null;
+  firstThumbKind: 'image' | 'video' | null;
+  firstThumbDurationMs: number | null;
+}) => {
   if (!selectedEntry.value) {
     return;
   }
 
   const dateKey = selectedEntry.value;
-  const { count, firstThumbUrl } = payload;
+  const { count, firstThumbUrl, firstThumbKind, firstThumbDurationMs } = payload;
   const existing = getDay(dateKey);
   const now = new Date().toISOString();
 
@@ -681,6 +686,8 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
           mediaCount: count,
           mediaThumbUrl: firstThumbUrl,
           mediaThumbPreviewUrl: null,
+          mediaThumbKind: firstThumbKind,
+          mediaThumbDurationMs: firstThumbDurationMs,
           createdAt: now,
           updatedAt: now
         }
@@ -714,7 +721,9 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
             mediaThumbUrl: firstThumbUrl,
             mediaThumbPreviewUrl: count > 0 && firstThumbUrl === day.mediaThumbUrl
               ? day.mediaThumbPreviewUrl ?? null
-              : null
+              : null,
+            mediaThumbKind: count > 0 ? firstThumbKind : null,
+            mediaThumbDurationMs: count > 0 ? firstThumbDurationMs : null
           }
         : day
     ))

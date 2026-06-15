@@ -1,0 +1,78 @@
+export const MEDIA_KIND_VALUES = ['image', 'video'] as const;
+
+export type MediaKind = typeof MEDIA_KIND_VALUES[number];
+
+export const IMAGE_MEDIA_CONTENT_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp'
+] as const;
+
+export const VIDEO_MEDIA_CONTENT_TYPES = [
+  'video/mp4',
+  'video/webm',
+  'video/quicktime'
+] as const;
+
+export const VIDEO_MEDIA_EXTENSION_TYPES = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime'
+} as const;
+
+export const MEDIA_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+export const MEDIA_VIDEO_MAX_BYTES = 150 * 1024 * 1024;
+export const MEDIA_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
+export const MEDIA_MAX_DIMENSION_PX = 100_000;
+
+export function isImageMediaContentType(type: string): type is typeof IMAGE_MEDIA_CONTENT_TYPES[number] {
+  return (IMAGE_MEDIA_CONTENT_TYPES as readonly string[]).includes(type);
+}
+
+export function isVideoMediaContentType(type: string): type is typeof VIDEO_MEDIA_CONTENT_TYPES[number] {
+  return (VIDEO_MEDIA_CONTENT_TYPES as readonly string[]).includes(type);
+}
+
+export function isSupportedPreviewContentType(type: string) {
+  return isImageMediaContentType(type);
+}
+
+export function maxOriginalBytesForMediaKind(mediaKind: MediaKind) {
+  return mediaKind === 'video' ? MEDIA_VIDEO_MAX_BYTES : MEDIA_IMAGE_MAX_BYTES;
+}
+
+export function mediaContentTypeForFilename(name: string): string | null {
+  const lowered = name.trim().toLowerCase();
+  for (const [extension, contentType] of Object.entries(VIDEO_MEDIA_EXTENSION_TYPES)) {
+    if (lowered.endsWith(extension)) {
+      return contentType;
+    }
+  }
+  return null;
+}
+
+export function extForMediaContentType(type: string) {
+  if (type === 'image/png') return 'png';
+  if (type === 'image/webp') return 'webp';
+  if (type === 'video/mp4') return 'mp4';
+  if (type === 'video/webm') return 'webm';
+  if (type === 'video/quicktime') return 'mov';
+  return 'jpg';
+}
+
+export function formatMediaDuration(durationMs: number | null | undefined) {
+  if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs < 0) {
+    return '';
+  }
+
+  const totalSeconds = Math.max(0, Math.round(durationMs / 1000));
+  const seconds = totalSeconds % 60;
+  const minutes = Math.floor(totalSeconds / 60) % 60;
+  const hours = Math.floor(totalSeconds / 3600);
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}

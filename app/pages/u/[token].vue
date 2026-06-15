@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, measureImageDimensions, normalizeOriginalImage } from '~~/app/utils/mediaClient';
+import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~~/app/utils/mediaClient';
+import type { MediaKind } from '~~/lib/domain/media';
 
 definePageMeta({
   layout: false
@@ -10,14 +11,17 @@ type SessionInfo = {
   dayDate: string;
   maxDayDate: string;
   expiresAt: number;
+  uploadPrefix: string;
 };
 
 type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'done' | 'failed';
 
 type UploadItem = {
   id: string;
+  mediaId: string;
   file: File;
   name: string;
+  mediaKind: MediaKind | null;
   targetDayDate: string;
   status: UploadStatus;
   progress: number;
@@ -25,16 +29,19 @@ type UploadItem = {
   attempts: number;
   preparedOriginal: File | null;
   preparedThumb: File | null;
+  originalPathname: string | null;
+  thumbPathname: string | null;
   originalWidth: number | null;
   originalHeight: number | null;
   thumbWidth: number | null;
   thumbHeight: number | null;
+  durationMs: number | null;
+  posterTimeMs: number | null;
 };
 
 const PREPARE_CONCURRENCY = 2;
 const UPLOAD_CONCURRENCY = 2;
 const BANNER_AUTO_CLEAR_MS = 4000;
-const DONE_DISMISS_MS = 1800;
 const EXPIRED_LINK_BANNER = 'This upload link expired. Go back to your desktop to generate a new link.';
 
 const route = useRoute();
@@ -55,12 +62,29 @@ const banner = ref<string | null>(null);
 const uploadsAnchor = ref<HTMLElement | null>(null);
 const selectedDayDate = ref('');
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
-const dismissTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function formatLongDate(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
-  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+  const safeYear = Number.isFinite(year) ? year : 1970;
+  const safeMonth = Number.isFinite(month) ? month : 1;
+  const safeDay = Number.isFinite(day) ? day : 1;
+  const date = new Date(Date.UTC(safeYear, safeMonth - 1, safeDay));
+  const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][date.getUTCDay()];
+  const monthName = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December'
+  ][date.getUTCMonth()];
+  return `${weekday} ${safeDay} ${monthName} ${safeYear}`;
 }
 
 function makeId() {
@@ -89,23 +113,44 @@ function setBannerMessage(message: string | null, opts: { persistent?: boolean }
   }, BANNER_AUTO_CLEAR_MS);
 }
 
-function clearDismissTimer(id: string) {
-  const timer = dismissTimers.get(id);
-  if (!timer) return;
-  clearTimeout(timer);
-  dismissTimers.delete(id);
+const activeUploadCount = computed(() => uploads.value.filter((item) => (
+  item.status === 'queued'
+  || item.status === 'preparing'
+  || item.status === 'ready'
+  || item.status === 'uploading'
+)).length);
+
+function uploadStatusLabel(item: UploadItem) {
+  if (item.status === 'queued') return 'Queued';
+  if (item.status === 'preparing') return item.mediaKind === 'video' ? 'Preparing video poster...' : 'Preparing media...';
+  if (item.status === 'ready') return 'Ready to upload';
+  if (item.status === 'uploading') {
+    if (item.mediaKind === 'video') {
+      if (item.progress >= 96) return 'Saving video to journal...';
+      return 'Uploading video and poster...';
+    }
+    return 'Uploading media...';
+  }
+  if (item.status === 'done') return 'Done';
+  return 'Failed';
 }
 
-function removeUploadById(id: string) {
-  clearDismissTimer(id);
-  uploads.value = uploads.value.filter((item) => item.id !== id);
+function uploadProgressWidth(item: UploadItem) {
+  if (item.status === 'done') return '100%';
+  if (item.status === 'preparing') return '18%';
+  if (item.status === 'uploading') return `${Math.max(8, item.progress)}%`;
+  return `${item.progress}%`;
 }
 
-function scheduleDoneDismiss(item: UploadItem) {
-  clearDismissTimer(item.id);
-  dismissTimers.set(item.id, setTimeout(() => {
-    removeUploadById(item.id);
-  }, DONE_DISMISS_MS));
+function uploadProgressClass(item: UploadItem) {
+  return [
+    'h-full rounded-full transition-[width] duration-300 ease-out',
+    item.status === 'preparing' || (item.status === 'uploading' && item.progress === 0)
+      ? 'animate-pulse bg-primary/70'
+      : item.status === 'failed'
+        ? 'bg-red-500'
+        : 'bg-primary'
+  ];
 }
 
 async function runWithConcurrency<T>(
@@ -146,8 +191,12 @@ function openPicker() {
   // Some mobile browsers behave better with showPicker.
   const maybeShowPicker = (el as HTMLInputElement & { showPicker?: () => void }).showPicker;
   if (typeof maybeShowPicker === 'function') {
-    maybeShowPicker.call(el);
-    return;
+    try {
+      maybeShowPicker.call(el);
+      return;
+    } catch {
+      // Hidden inputs and older WebViews can reject showPicker despite a user click.
+    }
   }
   el.click();
 }
@@ -167,14 +216,17 @@ function onPicked(e: Event) {
     const MAX_FILES = 12;
     const slice = files.slice(0, MAX_FILES);
     if (files.length > slice.length) {
-      setBannerMessage(`Only the first ${MAX_FILES} photos were queued.`);
+      setBannerMessage(`Only the first ${MAX_FILES} media items were queued.`);
     }
 
     for (const file of slice) {
+      const localId = makeId();
       uploads.value.push({
-        id: makeId(),
+        id: localId,
+        mediaId: makeId(),
         file,
-        name: file.name || 'photo',
+        name: file.name || 'media',
+        mediaKind: null,
         targetDayDate: selectedDayDate.value || session.value?.dayDate || '',
         status: 'queued',
         progress: 0,
@@ -182,10 +234,14 @@ function onPicked(e: Event) {
         attempts: 0,
         preparedOriginal: null,
         preparedThumb: null,
+        originalPathname: null,
+        thumbPathname: null,
         originalWidth: null,
         originalHeight: null,
         thumbWidth: null,
-        thumbHeight: null
+        thumbHeight: null,
+        durationMs: null,
+        posterTimeMs: null
       });
     }
 
@@ -243,6 +299,29 @@ function postFormDataWithProgress<T>(url: string, formData: FormData, onProgress
   });
 }
 
+function encodePathForApi(pathname: string) {
+  return pathname
+    .split('/')
+    .filter((seg) => seg.length > 0)
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
+
+async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>) {
+  const unique = Array.from(new Set(pathnames.filter((p): p is string => !!p)));
+  if (!unique.length) return;
+
+  await Promise.all(unique.map(async (pathname) => {
+    try {
+      await $fetch(`/api/media/upload-session/${encodeURIComponent(token.value)}/blob/remove/${encodePathForApi(pathname)}`, {
+        method: 'DELETE'
+      });
+    } catch {
+      // Best-effort cleanup only.
+    }
+  }));
+}
+
 async function prepareOne(item: UploadItem) {
   item.status = 'preparing';
   item.error = null;
@@ -250,26 +329,100 @@ async function prepareOne(item: UploadItem) {
   item.attempts = 0;
 
   try {
-    const original = await normalizeOriginalImage(item.file);
-    if (original.size > 8 * 1024 * 1024) {
-      throw new Error('Original is larger than 8MB');
-    }
-    const thumb = await makeJpegThumbnail(original);
-    const [originalDimensions, thumbDimensions] = await Promise.all([
-      measureImageDimensions(original),
-      measureImageDimensions(thumb)
-    ]);
+    const prepared = await normalizeMediaFile(item.file);
 
-    item.preparedOriginal = original;
-    item.preparedThumb = thumb;
-    item.originalWidth = originalDimensions.width;
-    item.originalHeight = originalDimensions.height;
-    item.thumbWidth = thumbDimensions.width;
-    item.thumbHeight = thumbDimensions.height;
+    const originalExt = extForType(prepared.originalFile.type || 'image/jpeg');
+    item.mediaKind = prepared.mediaKind;
+    item.preparedOriginal = new File([prepared.originalFile], `original.${originalExt}`, {
+      type: prepared.originalFile.type || 'image/jpeg',
+      lastModified: prepared.originalFile.lastModified
+    });
+    item.preparedThumb = new File([prepared.previewFile], 'thumb.jpg', {
+      type: 'image/jpeg',
+      lastModified: Date.now()
+    });
+    item.originalWidth = prepared.originalWidth;
+    item.originalHeight = prepared.originalHeight;
+    item.thumbWidth = prepared.previewWidth;
+    item.thumbHeight = prepared.previewHeight;
+    item.durationMs = prepared.durationMs;
+    item.posterTimeMs = prepared.posterTimeMs;
     item.status = 'ready';
   } catch (err: any) {
     item.status = 'failed';
     item.error = err?.message ?? 'Prepare failed';
+  }
+}
+
+async function uploadVideoDirectOnce(item: UploadItem) {
+  const s = session.value;
+  const original = item.preparedOriginal;
+  const thumb = item.preparedThumb;
+  if (!s?.uploadPrefix || !original || !thumb || item.mediaKind !== 'video') {
+    throw new Error('Video upload is not ready');
+  }
+
+  const uploadBase = `/api/media/upload-session/${encodeURIComponent(token.value)}/blob`;
+  const uploader = useMultipartUpload(uploadBase, {
+    concurrent: 1,
+    maxRetry: 3,
+    prefix: `${s.uploadPrefix}/${item.mediaId}`
+  });
+
+  const originalUpload = uploader(original);
+  const thumbUpload = uploader(thumb);
+
+  const updateProgress = () => {
+    const originalProgress = Math.round(originalUpload.progress.value);
+    const thumbProgress = Math.round(thumbUpload.progress.value);
+    item.progress = Math.min(94, Math.round(originalProgress * 0.85 + thumbProgress * 0.1));
+  };
+  const stopOriginal = watch(originalUpload.progress, updateProgress);
+  const stopThumb = watch(thumbUpload.progress, updateProgress);
+
+  let originalPathname: string | null = null;
+  let thumbPathname: string | null = null;
+
+  try {
+    const [originalRes, thumbRes] = await Promise.all([originalUpload.completed, thumbUpload.completed]);
+    if (!originalRes?.pathname || !thumbRes?.pathname) {
+      throw new Error('Upload failed');
+    }
+
+    originalPathname = originalRes.pathname;
+    thumbPathname = thumbRes.pathname;
+    item.originalPathname = originalPathname;
+    item.thumbPathname = thumbPathname;
+    item.progress = 96;
+
+    return await $fetch<{ ok: boolean; error?: string; dayDate?: string }>(
+      `/api/media/upload-session/${encodeURIComponent(token.value)}/attach`,
+      {
+        method: 'POST',
+        body: {
+          mediaId: item.mediaId,
+          dayDate: item.targetDayDate,
+          mediaKind: item.mediaKind,
+          originalPathname,
+          thumbPathname,
+          originalWidth: item.originalWidth,
+          originalHeight: item.originalHeight,
+          thumbWidth: item.thumbWidth,
+          thumbHeight: item.thumbHeight,
+          durationMs: item.durationMs,
+          posterTimeMs: item.posterTimeMs,
+          originalFilename: item.file.name || null
+        }
+      }
+    );
+  } catch (err) {
+    await cleanupUploadedPaths([originalPathname, thumbPathname, item.originalPathname, item.thumbPathname]);
+    item.originalPathname = null;
+    item.thumbPathname = null;
+    throw err;
+  } finally {
+    stopOriginal();
+    stopThumb();
   }
 }
 
@@ -279,7 +432,7 @@ async function uploadOne(item: UploadItem) {
 
   const original = item.preparedOriginal;
   const thumb = item.preparedThumb;
-  if (!original || !thumb) {
+  if (!original || !thumb || !item.mediaKind) {
     item.status = 'failed';
     item.error = 'Not prepared';
     return;
@@ -297,20 +450,32 @@ async function uploadOne(item: UploadItem) {
     }
 
     try {
-      const form = new FormData();
-      form.append('dayDate', item.targetDayDate);
-      form.append('original', original, original.name);
-      form.append('thumb', thumb, thumb.name);
-      if (item.originalWidth && item.originalHeight) {
-        form.append('originalWidth', String(item.originalWidth));
-        form.append('originalHeight', String(item.originalHeight));
-      }
-      if (item.thumbWidth && item.thumbHeight) {
-        form.append('thumbWidth', String(item.thumbWidth));
-        form.append('thumbHeight', String(item.thumbHeight));
-      }
+      let res: { ok: boolean; error?: string; dayDate?: string };
+      if (item.mediaKind === 'video') {
+        res = await uploadVideoDirectOnce(item);
+      } else {
+        const form = new FormData();
+        form.append('dayDate', item.targetDayDate);
+        form.append('mediaKind', item.mediaKind);
+        form.append('original', original, original.name);
+        form.append('thumb', thumb, thumb.name);
+        if (item.originalWidth && item.originalHeight) {
+          form.append('originalWidth', String(item.originalWidth));
+          form.append('originalHeight', String(item.originalHeight));
+        }
+        if (item.thumbWidth && item.thumbHeight) {
+          form.append('thumbWidth', String(item.thumbWidth));
+          form.append('thumbHeight', String(item.thumbHeight));
+        }
+        if (item.durationMs !== null) {
+          form.append('durationMs', String(item.durationMs));
+        }
+        if (item.posterTimeMs !== null) {
+          form.append('posterTimeMs', String(item.posterTimeMs));
+        }
 
-      const res = await postFormDataWithProgress<{ ok: boolean; error?: string; dayDate?: string }>(url, form, (p) => (item.progress = p));
+        res = await postFormDataWithProgress<{ ok: boolean; error?: string; dayDate?: string }>(url, form, (p) => (item.progress = p));
+      }
 
       if (!res?.ok) {
         throw new Error(res?.error || 'Upload failed');
@@ -322,7 +487,6 @@ async function uploadOne(item: UploadItem) {
       item.status = 'done';
       item.progress = 100;
       item.error = null;
-      scheduleDoneDismiss(item);
       return;
     } catch (err: any) {
       const status = err?.status as number | undefined;
@@ -361,21 +525,22 @@ async function runQueue() {
     while (true) {
       const queued = uploads.value.filter((u) => u.status === 'queued');
       if (queued.length > 0) {
-        // Preflight all selected photos first (convert + thumbnail) before uploading anything.
+        // Preflight all selected media first before uploading anything.
         await runWithConcurrency(queued, PREPARE_CONCURRENCY, async (item) => {
           await prepareOne(item);
         });
 
         const anyPrepFailed = queued.some((u) => u.status === 'failed');
         if (anyPrepFailed) {
-          setBannerMessage('Some photos could not be prepared. Fix failed items and retry; nothing was uploaded yet.', { persistent: true });
+          setBannerMessage('Some media could not be prepared. Fix failed items and retry; nothing was uploaded yet.', { persistent: true });
           return;
         }
       }
 
       const ready = uploads.value.filter((u) => u.status === 'ready');
       if (!ready.length) break;
-      await runWithConcurrency(ready, UPLOAD_CONCURRENCY, async (item) => {
+      const uploadConcurrency = ready.some((item) => item.mediaKind === 'video') ? 1 : UPLOAD_CONCURRENCY;
+      await runWithConcurrency(ready, uploadConcurrency, async (item) => {
         await uploadOne(item);
       });
       if (banner.value === EXPIRED_LINK_BANNER) return;
@@ -387,7 +552,6 @@ async function runQueue() {
 
 function retry(item: UploadItem) {
   if (item.status !== 'failed') return;
-  clearDismissTimer(item.id);
   item.error = null;
   item.progress = 0;
   item.attempts = 0;
@@ -418,10 +582,6 @@ watch(
 
 onBeforeUnmount(() => {
   clearBannerTimer();
-  for (const timer of dismissTimers.values()) {
-    clearTimeout(timer);
-  }
-  dismissTimers.clear();
 });
 </script>
 
@@ -429,7 +589,7 @@ onBeforeUnmount(() => {
   <div class="min-h-screen bg-default text-default">
     <div class="max-w-xl mx-auto px-4 py-6">
       <div class="space-y-1">
-        <div class="text-xl font-semibold">Upload photos</div>
+        <div class="text-xl font-semibold">Upload media</div>
         <div v-if="session?.dayDate" class="text-sm text-muted">
           Journal upload • Link expires at {{ expiresLabel }}
         </div>
@@ -463,7 +623,7 @@ onBeforeUnmount(() => {
           </div>
 
           <p class="text-sm text-muted">
-            Choose photos and keep this tab open until uploads finish.
+            Choose photos or videos and keep this tab open until uploads finish.
           </p>
 
           <p v-if="banner" class="text-sm text-amber-700 dark:text-amber-300">{{ banner }}</p>
@@ -473,7 +633,7 @@ onBeforeUnmount(() => {
               ref="picker"
               type="file"
               class="sr-only"
-              :accept="IMAGE_UPLOAD_ACCEPT"
+              :accept="MEDIA_UPLOAD_ACCEPT"
               multiple
               @change="onPicked"
             >
@@ -483,26 +643,38 @@ onBeforeUnmount(() => {
               :disabled="!!sessionError || sessionPending"
               @click="openPicker"
             >
-              Choose photos
+              Choose media
             </button>
-            <div v-if="queueRunning" class="text-xs text-muted">Uploading…</div>
+            <div v-if="queueRunning" class="text-xs font-medium text-primary">Uploading… keep this tab open</div>
           </div>
 
           <div ref="uploadsAnchor" />
 
+          <div
+            v-if="activeUploadCount > 0"
+            class="rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm text-default"
+          >
+            <div class="flex items-center gap-2 font-medium">
+              <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin text-primary" />
+              <span>Uploading {{ activeUploadCount }} {{ activeUploadCount === 1 ? 'item' : 'items' }}</span>
+            </div>
+            <div class="mt-1 text-xs text-muted">Keep this page open until every item says Done.</div>
+          </div>
+
           <div v-if="uploads.length > 0" class="space-y-3">
-            <div v-for="u in uploads" :key="u.id" class="p-3 rounded-lg border border-default">
+            <div
+              v-for="u in uploads"
+              :key="u.id"
+              class="p-3 rounded-lg border transition-colors"
+              :class="u.status === 'preparing' || u.status === 'uploading' ? 'border-primary/35 bg-primary/5' : 'border-default'"
+            >
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="text-sm truncate">{{ u.name }}</div>
                   <div class="mt-0.5 text-xs text-muted">
-                    <span v-if="u.status === 'queued'">Queued</span>
-                    <span v-else-if="u.status === 'preparing'">Preparing…</span>
-                    <span v-else-if="u.status === 'ready'">Ready</span>
-                    <span v-else-if="u.status === 'uploading'">Uploading…</span>
-                    <span v-else-if="u.status === 'done'">Done</span>
-                    <span v-else>Failed</span>
+                    <span>{{ uploadStatusLabel(u) }}</span>
                     <span> • {{ formatLongDate(u.targetDayDate) }}</span>
+                    <span v-if="u.status === 'uploading' && u.attempts > 1"> • attempt {{ u.attempts }}/3</span>
                   </div>
                 </div>
                 <div class="flex h-7 w-7 shrink-0 items-center justify-center">
@@ -529,9 +701,12 @@ onBeforeUnmount(() => {
 
               <div class="mt-2">
                 <div class="h-2 w-full rounded bg-muted/40 overflow-hidden">
-                  <div class="h-full bg-primary" :style="{ width: `${u.progress}%` }" />
+                  <div :class="uploadProgressClass(u)" :style="{ width: uploadProgressWidth(u) }" />
                 </div>
-                <div class="mt-1 text-[11px] text-muted">{{ u.progress }}%</div>
+                <div class="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted">
+                  <span>{{ uploadStatusLabel(u) }}</span>
+                  <span>{{ u.status === 'preparing' ? 'Preparing' : `${u.progress}%` }}</span>
+                </div>
               </div>
 
               <div v-if="u.error" class="mt-2 text-xs text-red-500 whitespace-pre-wrap">{{ u.error }}</div>

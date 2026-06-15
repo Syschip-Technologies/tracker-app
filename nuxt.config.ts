@@ -199,6 +199,11 @@ export default defineNuxtConfig({
     dirs: ['app/composables', 'app/utils']
   },
   css: ['~/assets/css/main.css'],
+  vue: {
+    compilerOptions: {
+      isCustomElement: (tag) => tag.startsWith('media-')
+    }
+  },
   ui: {
     fonts: false
   },
@@ -452,7 +457,7 @@ export default defineNuxtConfig({
           throwError: true
         },
         allowedMethodsRestricter: {
-          methods: ['GET', 'POST'],
+          methods: ['GET', 'POST', 'PUT', 'DELETE'],
           throwError: true
         }
       }

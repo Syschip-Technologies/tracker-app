@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
 import { journalStatusSelectionsSchema, journalTagIdsSchema } from './journal';
+import { MEDIA_KIND_VALUES } from './media';
 
 export const homeToneSchema = z.enum(['success', 'warning', 'error', 'neutral']);
 export const homeHabitBucketSchema = z.enum(['due-today', 'in-progress', 'completed', 'behind']);
@@ -101,12 +102,15 @@ export const resurfacingLayoutKindSchema = z.preprocess(
 
 export const resurfacingMediaSchema = z.object({
   mediaId: z.string().min(1),
+  mediaKind: z.enum(MEDIA_KIND_VALUES),
+  contentType: z.string().nullable().default(null),
   originalUrl: z.string().min(1),
   thumbUrl: z.string().min(1),
   aspect: z.enum(['portrait', 'landscape', 'square']),
   width: z.number().int().positive().nullable().default(null),
   height: z.number().int().positive().nullable().default(null),
-  aspectRatio: z.number().positive().nullable().default(null)
+  aspectRatio: z.number().positive().nullable().default(null),
+  durationMs: z.number().int().nonnegative().nullable().default(null)
 });
 
 const resurfacingMediaListSchema = z.union([

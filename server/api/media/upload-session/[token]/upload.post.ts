@@ -3,12 +3,21 @@ import { blob } from 'hub:blob';
 import { randomUUID } from 'node:crypto';
 import { attachMediaToDay } from '~~/server/db/repositories/media';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
+import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
+import {
+  extForMediaContentType,
+  IMAGE_MEDIA_CONTENT_TYPES,
+  isImageMediaContentType,
+  isSupportedPreviewContentType,
+  isVideoMediaContentType,
+  maxOriginalBytesForMediaKind,
+  MEDIA_KIND_VALUES,
+  MEDIA_MAX_DIMENSION_PX,
+  MEDIA_PREVIEW_MAX_BYTES,
+  type MediaKind
+} from '~~/lib/domain/media';
 import { disableCache } from '~~/server/utils/auth';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
-
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const MAX_ORIGINAL_BYTES = 8 * 1024 * 1024;
-const MAX_THUMB_BYTES = 2 * 1024 * 1024;
 
 function formTextPart(parts: Awaited<ReturnType<typeof readMultipartFormData>>, name: string) {
   const part = parts?.find((p) => p.name === name) ?? null;
@@ -20,13 +29,17 @@ function formTextPart(parts: Awaited<ReturnType<typeof readMultipartFormData>>, 
 
 function formDimension(parts: Awaited<ReturnType<typeof readMultipartFormData>>, name: string) {
   const value = Number.parseInt(formTextPart(parts, name).trim(), 10);
-  return Number.isFinite(value) && value > 0 && value <= 100_000 ? value : null;
+  return Number.isFinite(value) && value > 0 && value <= MEDIA_MAX_DIMENSION_PX ? value : null;
 }
 
-function extForType(type: string) {
-  if (type === 'image/png') return 'png';
-  if (type === 'image/webp') return 'webp';
-  return 'jpg';
+function formDuration(parts: Awaited<ReturnType<typeof readMultipartFormData>>, name: string) {
+  const value = Number.parseInt(formTextPart(parts, name).trim(), 10);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function formMediaKind(parts: Awaited<ReturnType<typeof readMultipartFormData>>): MediaKind | null {
+  const value = formTextPart(parts, 'mediaKind').trim();
+  return (MEDIA_KIND_VALUES as readonly string[]).includes(value) ? value as MediaKind : null;
 }
 
 export default defineEventHandler(async (event) => {
@@ -41,6 +54,12 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Missing files' });
   }
 
+  const mediaKind = formMediaKind(parts);
+  if (!mediaKind) {
+    disableCache(event);
+    return { ok: false, error: 'Missing media kind' };
+  }
+
   const requestedDayDateRaw = formTextPart(parts, 'dayDate');
   const requestedDayDate = requestedDayDateRaw.trim() || session.dayDate;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDayDate)) {
@@ -52,10 +71,17 @@ export default defineEventHandler(async (event) => {
 
   const originalType = original.type ?? '';
   const thumbType = thumb.type ?? '';
+  const originalMatchesKind = mediaKind === 'video'
+    ? isVideoMediaContentType(originalType)
+    : isImageMediaContentType(originalType);
 
-  if (!ALLOWED_TYPES.has(originalType) || !ALLOWED_TYPES.has(thumbType)) {
+  if (!originalMatchesKind || !isSupportedPreviewContentType(thumbType)) {
     disableCache(event);
     return { ok: false, error: 'Unsupported file type' };
+  }
+  if (mediaKind === 'video' && thumbType !== IMAGE_MEDIA_CONTENT_TYPES[0]) {
+    disableCache(event);
+    return { ok: false, error: 'Video poster must be JPEG' };
   }
 
   const originalBytes = original.data?.length ?? 0;
@@ -64,15 +90,28 @@ export default defineEventHandler(async (event) => {
     disableCache(event);
     return { ok: false, error: 'Empty upload' };
   }
-  if (originalBytes > MAX_ORIGINAL_BYTES || thumbBytes > MAX_THUMB_BYTES) {
+  if (originalBytes > maxOriginalBytesForMediaKind(mediaKind) || thumbBytes > MEDIA_PREVIEW_MAX_BYTES) {
     disableCache(event);
     return { ok: false, error: 'File too large' };
   }
 
+  const durationMs = formDuration(parts, 'durationMs');
+  const posterTimeMs = formDuration(parts, 'posterTimeMs');
+  if (mediaKind === 'video') {
+    if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs <= 0) {
+      disableCache(event);
+      return { ok: false, error: 'Invalid video duration' };
+    }
+    if (posterTimeMs !== null && posterTimeMs > durationMs) {
+      disableCache(event);
+      return { ok: false, error: 'Invalid poster time' };
+    }
+  }
+
   const mediaId = randomUUID();
   const basePrefix = `users/${session.userId}/media/${mediaId}`;
-  const originalPathname = `${basePrefix}/original.${extForType(originalType)}`;
-  const thumbPathname = `${basePrefix}/thumb.${extForType(thumbType)}`;
+  const originalPathname = `${basePrefix}/original.${extForMediaContentType(originalType)}`;
+  const thumbPathname = `${basePrefix}/thumb.${extForMediaContentType(thumbType)}`;
 
   try {
     await blob.put(originalPathname, original.data, {
@@ -91,24 +130,33 @@ export default defineEventHandler(async (event) => {
     return { ok: false, error: 'Upload failed' };
   }
 
-  await attachMediaToDay(session.userId, requestedDayDate, {
-    mediaId,
-    originalPathname,
-    thumbPathname,
-    originalContentType: originalType,
-    thumbContentType: thumbType,
-    originalBytes,
-    thumbBytes,
-    originalWidth: formDimension(parts, 'originalWidth'),
-    originalHeight: formDimension(parts, 'originalHeight'),
-    thumbWidth: formDimension(parts, 'thumbWidth'),
-    thumbHeight: formDimension(parts, 'thumbHeight'),
-    source: 'phone',
-    originalFilename: original.filename ?? null
-  });
+  try {
+    await attachMediaToDay(session.userId, requestedDayDate, {
+      mediaId,
+      mediaKind,
+      originalPathname,
+      thumbPathname,
+      originalContentType: originalType,
+      thumbContentType: thumbType,
+      originalBytes,
+      thumbBytes,
+      originalWidth: formDimension(parts, 'originalWidth'),
+      originalHeight: formDimension(parts, 'originalHeight'),
+      thumbWidth: formDimension(parts, 'thumbWidth'),
+      thumbHeight: formDimension(parts, 'thumbHeight'),
+      durationMs: mediaKind === 'video' ? durationMs : null,
+      posterTimeMs: mediaKind === 'video' ? posterTimeMs : null,
+      source: 'phone',
+      originalFilename: original.filename ?? null
+    });
+  } catch (err) {
+    await blob.delete([originalPathname, thumbPathname]).catch(() => {});
+    throw err;
+  }
 
   invalidateAppDataCache(session.userId);
   invalidateJournalMetaCache(session.userId);
+  invalidateHomeResurfacingCache(session.userId);
   disableCache(event);
   event.node.res.statusCode = 201;
   return { ok: true, mediaId, dayDate: requestedDayDate };
