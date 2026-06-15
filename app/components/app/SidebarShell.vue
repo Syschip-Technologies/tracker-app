@@ -362,7 +362,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'home' ? 'true' : 'false'"
             @click="pendingView='home'"
           >
-            <UIcon name="i-lucide-house" class="h-4 w-4 shrink-0" />
+            <UIcon name="i-lucide-house" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Home</span>
           </UButton>
           <UButton
@@ -375,7 +375,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'journal' ? 'true' : 'false'"
             @click="pendingView='journal'"
           >
-            <UIcon name="i-lucide-notebook-pen" class="h-4 w-4 shrink-0" />
+            <UIcon name="i-lucide-notebook-pen" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Journal</span>
           </UButton>
           <UButton
@@ -388,7 +388,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'habits' ? 'true' : 'false'"
             @click="pendingView='habits'"
           >
-            <UIcon name="i-lucide-check-circle-2" class="h-4 w-4 shrink-0" />
+            <UIcon name="i-lucide-check-circle-2" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Habits</span>
           </UButton>
           <UButton
@@ -401,7 +401,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'story' ? 'true' : 'false'"
             @click="pendingView='story'"
           >
-            <UIcon name="i-lucide-book-heart" class="h-4 w-4 shrink-0" />
+            <UIcon name="ri:signpost-line" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">My Story</span>
           </UButton>
         </div>
@@ -416,7 +416,7 @@ watch(sidebarWidth, () => {
           <div class="flex flex-col gap-0.5">
             <div class="px-3 py-1">
               <div class="flex items-center gap-3 text-sm font-medium text-muted mb-3">
-                <UIcon name="i-lucide-calendar-fold" class="h-4 w-4 shrink-0" />
+                <UIcon name="i-lucide-calendar-fold" class="h-4.5 w-4.5 shrink-0" />
                 <span class="leading-none">Edit Day</span>
               </div>
               <div class="flex justify-center">
@@ -452,7 +452,7 @@ watch(sidebarWidth, () => {
               size="md"
               @click="openSearchModal"
             >
-              <UIcon name="i-lucide-search" class="h-4 w-4 shrink-0" />
+              <UIcon name="i-lucide-search" class="h-4.5 w-4.5 shrink-0" />
               <span class="text-sm font-medium">Search</span>
             </UButton>
 
@@ -469,7 +469,7 @@ watch(sidebarWidth, () => {
                 size="md"
               >
                 <span class="flex items-center gap-3">
-                  <UIcon name="i-lucide-layout-panel-top" class="h-4 w-4 shrink-0" />
+                  <UIcon name="i-lucide-layout-panel-top" class="h-4.5 w-4.5 shrink-0" />
                   <span class="text-sm font-medium">Layout</span>
                 </span>
               </UButton>
@@ -491,7 +491,7 @@ watch(sidebarWidth, () => {
                         <UIcon
                           v-if="journalLayout === opt.value"
                           name="i-lucide-check"
-                          class="h-4 w-4"
+                          class="h-4.5 w-4.5"
                         />
                       </span>
                     </UButton>
@@ -513,7 +513,7 @@ watch(sidebarWidth, () => {
                 size="md"
               >
                 <span class="flex items-center gap-3">
-                  <UIcon name="i-lucide-sliders-horizontal" class="h-4 w-4 shrink-0" />
+                  <UIcon name="i-lucide-sliders-horizontal" class="h-4.5 w-4.5 shrink-0" />
                   <span class="text-sm font-medium">Options</span>
                 </span>
               </UButton>
@@ -568,7 +568,7 @@ watch(sidebarWidth, () => {
               size="md"
               @click="openHabitsManager()"
             >
-              <UIcon name="i-lucide-pencil-line" class="h-4 w-4 shrink-0" />
+              <UIcon name="i-lucide-pencil-line" class="h-4.5 w-4.5 shrink-0" />
               <span class="text-sm font-medium">Edit Habits</span>
             </UButton>
             <UButton
@@ -578,7 +578,7 @@ watch(sidebarWidth, () => {
               size="md"
               @click="openAddHabitFromSidebar"
             >
-              <UIcon name="i-lucide-plus-circle" class="h-4 w-4 shrink-0" />
+              <UIcon name="i-lucide-plus-circle" class="h-4.5 w-4.5 shrink-0" />
               <span class="text-sm font-medium">Add Habit</span>
             </UButton>
           </div>
@@ -593,7 +593,7 @@ watch(sidebarWidth, () => {
         <div class="flex flex-col gap-0.5">
           <div class="flex items-center justify-between w-full h-9 px-3">
             <div class="flex items-center gap-3">
-              <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted shrink-0" />
+              <UIcon name="i-lucide-palette" class="h-4.5 w-4.5 text-muted shrink-0" />
               <span class="text-sm font-medium text-muted leading-none">Theme</span>
             </div>
               <ClientOnly>
@@ -632,7 +632,7 @@ watch(sidebarWidth, () => {
             size="md"
             @click="openOptionsModal"
           >
-            <UIcon name="i-lucide-settings-2" class="h-4 w-4 shrink-0" />
+            <UIcon name="i-lucide-settings-2" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Settings</span>
           </UButton>
           <UButton
@@ -643,7 +643,7 @@ watch(sidebarWidth, () => {
             size="md"
             @click="handleSignOut"
           >
-            <UIcon name="i-lucide-log-out" class="h-4 w-4 shrink-0" />
+            <UIcon name="i-lucide-log-out" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</span>
           </UButton>
         </div>
