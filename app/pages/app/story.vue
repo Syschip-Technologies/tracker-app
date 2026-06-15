@@ -390,34 +390,19 @@ const handleConfirm = () => {
 
 <template>
   <section>
-    <ClientOnly>
-      <template #fallback>
-        <div class="px-4 sm:px-6 lg:px-8 py-8">
-          <div class="space-y-4">
-            <div class="flex items-center gap-3">
-              <USkeleton class="app-skeleton h-6 w-36" />
-              <USkeleton class="app-skeleton h-6 w-20" />
-            </div>
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
-          </div>
+    <div v-if="loading && !dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
+      <div class="space-y-4">
+        <div class="flex items-center gap-3">
+          <USkeleton class="app-skeleton h-6 w-36" />
+          <USkeleton class="app-skeleton h-6 w-20" />
         </div>
-      </template>
-
-      <div v-if="loading && !dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
-        <div class="space-y-4">
-          <div class="flex items-center gap-3">
-            <USkeleton class="app-skeleton h-6 w-36" />
-            <USkeleton class="app-skeleton h-6 w-20" />
-          </div>
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
-        </div>
+        <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+        <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+        <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
       </div>
+    </div>
 
-      <div>
+    <div>
         <div
           v-if="!birthDateReady"
           class="flex items-center justify-center"
@@ -541,6 +526,7 @@ const handleConfirm = () => {
           </div>
         </Transition>
 
+    <ClientOnly>
       <PhaseModal
         v-model:open="phaseModalOpen"
         :mode="phaseModalMode"
