@@ -451,7 +451,7 @@ export default defineNuxtConfig({
           throwError: true
         },
         allowedMethodsRestricter: {
-          methods: ['GET', 'POST'],
+          methods: ['GET', 'POST', 'PUT', 'DELETE'],
           throwError: true
         }
       }

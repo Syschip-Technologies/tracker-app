@@ -42,7 +42,6 @@ type UploadItem = {
 const PREPARE_CONCURRENCY = 2;
 const UPLOAD_CONCURRENCY = 2;
 const BANNER_AUTO_CLEAR_MS = 4000;
-const DONE_DISMISS_MS = 1800;
 const EXPIRED_LINK_BANNER = 'This upload link expired. Go back to your desktop to generate a new link.';
 
 const route = useRoute();
@@ -63,12 +62,29 @@ const banner = ref<string | null>(null);
 const uploadsAnchor = ref<HTMLElement | null>(null);
 const selectedDayDate = ref('');
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
-const dismissTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function formatLongDate(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
-  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+  const safeYear = Number.isFinite(year) ? year : 1970;
+  const safeMonth = Number.isFinite(month) ? month : 1;
+  const safeDay = Number.isFinite(day) ? day : 1;
+  const date = new Date(Date.UTC(safeYear, safeMonth - 1, safeDay));
+  const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][date.getUTCDay()];
+  const monthName = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December'
+  ][date.getUTCMonth()];
+  return `${weekday} ${safeDay} ${monthName} ${safeYear}`;
 }
 
 function makeId() {
@@ -97,23 +113,44 @@ function setBannerMessage(message: string | null, opts: { persistent?: boolean }
   }, BANNER_AUTO_CLEAR_MS);
 }
 
-function clearDismissTimer(id: string) {
-  const timer = dismissTimers.get(id);
-  if (!timer) return;
-  clearTimeout(timer);
-  dismissTimers.delete(id);
+const activeUploadCount = computed(() => uploads.value.filter((item) => (
+  item.status === 'queued'
+  || item.status === 'preparing'
+  || item.status === 'ready'
+  || item.status === 'uploading'
+)).length);
+
+function uploadStatusLabel(item: UploadItem) {
+  if (item.status === 'queued') return 'Queued';
+  if (item.status === 'preparing') return item.mediaKind === 'video' ? 'Preparing video poster...' : 'Preparing media...';
+  if (item.status === 'ready') return 'Ready to upload';
+  if (item.status === 'uploading') {
+    if (item.mediaKind === 'video') {
+      if (item.progress >= 96) return 'Saving video to journal...';
+      return 'Uploading video and poster...';
+    }
+    return 'Uploading media...';
+  }
+  if (item.status === 'done') return 'Done';
+  return 'Failed';
 }
 
-function removeUploadById(id: string) {
-  clearDismissTimer(id);
-  uploads.value = uploads.value.filter((item) => item.id !== id);
+function uploadProgressWidth(item: UploadItem) {
+  if (item.status === 'done') return '100%';
+  if (item.status === 'preparing') return '18%';
+  if (item.status === 'uploading') return `${Math.max(8, item.progress)}%`;
+  return `${item.progress}%`;
 }
 
-function scheduleDoneDismiss(item: UploadItem) {
-  clearDismissTimer(item.id);
-  dismissTimers.set(item.id, setTimeout(() => {
-    removeUploadById(item.id);
-  }, DONE_DISMISS_MS));
+function uploadProgressClass(item: UploadItem) {
+  return [
+    'h-full rounded-full transition-[width] duration-300 ease-out',
+    item.status === 'preparing' || (item.status === 'uploading' && item.progress === 0)
+      ? 'animate-pulse bg-primary/70'
+      : item.status === 'failed'
+        ? 'bg-red-500'
+        : 'bg-primary'
+  ];
 }
 
 async function runWithConcurrency<T>(
@@ -154,8 +191,12 @@ function openPicker() {
   // Some mobile browsers behave better with showPicker.
   const maybeShowPicker = (el as HTMLInputElement & { showPicker?: () => void }).showPicker;
   if (typeof maybeShowPicker === 'function') {
-    maybeShowPicker.call(el);
-    return;
+    try {
+      maybeShowPicker.call(el);
+      return;
+    } catch {
+      // Hidden inputs and older WebViews can reject showPicker despite a user click.
+    }
   }
   el.click();
 }
@@ -446,7 +487,6 @@ async function uploadOne(item: UploadItem) {
       item.status = 'done';
       item.progress = 100;
       item.error = null;
-      scheduleDoneDismiss(item);
       return;
     } catch (err: any) {
       const status = err?.status as number | undefined;
@@ -512,7 +552,6 @@ async function runQueue() {
 
 function retry(item: UploadItem) {
   if (item.status !== 'failed') return;
-  clearDismissTimer(item.id);
   item.error = null;
   item.progress = 0;
   item.attempts = 0;
@@ -543,10 +582,6 @@ watch(
 
 onBeforeUnmount(() => {
   clearBannerTimer();
-  for (const timer of dismissTimers.values()) {
-    clearTimeout(timer);
-  }
-  dismissTimers.clear();
 });
 </script>
 
@@ -610,24 +645,36 @@ onBeforeUnmount(() => {
             >
               Choose media
             </button>
-            <div v-if="queueRunning" class="text-xs text-muted">Uploading…</div>
+            <div v-if="queueRunning" class="text-xs font-medium text-primary">Uploading… keep this tab open</div>
           </div>
 
           <div ref="uploadsAnchor" />
 
+          <div
+            v-if="activeUploadCount > 0"
+            class="rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm text-default"
+          >
+            <div class="flex items-center gap-2 font-medium">
+              <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin text-primary" />
+              <span>Uploading {{ activeUploadCount }} {{ activeUploadCount === 1 ? 'item' : 'items' }}</span>
+            </div>
+            <div class="mt-1 text-xs text-muted">Keep this page open until every item says Done.</div>
+          </div>
+
           <div v-if="uploads.length > 0" class="space-y-3">
-            <div v-for="u in uploads" :key="u.id" class="p-3 rounded-lg border border-default">
+            <div
+              v-for="u in uploads"
+              :key="u.id"
+              class="p-3 rounded-lg border transition-colors"
+              :class="u.status === 'preparing' || u.status === 'uploading' ? 'border-primary/35 bg-primary/5' : 'border-default'"
+            >
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="text-sm truncate">{{ u.name }}</div>
                   <div class="mt-0.5 text-xs text-muted">
-                    <span v-if="u.status === 'queued'">Queued</span>
-                    <span v-else-if="u.status === 'preparing'">Preparing…</span>
-                    <span v-else-if="u.status === 'ready'">Ready</span>
-                    <span v-else-if="u.status === 'uploading'">Uploading…</span>
-                    <span v-else-if="u.status === 'done'">Done</span>
-                    <span v-else>Failed</span>
+                    <span>{{ uploadStatusLabel(u) }}</span>
                     <span> • {{ formatLongDate(u.targetDayDate) }}</span>
+                    <span v-if="u.status === 'uploading' && u.attempts > 1"> • attempt {{ u.attempts }}/3</span>
                   </div>
                 </div>
                 <div class="flex h-7 w-7 shrink-0 items-center justify-center">
@@ -654,9 +701,12 @@ onBeforeUnmount(() => {
 
               <div class="mt-2">
                 <div class="h-2 w-full rounded bg-muted/40 overflow-hidden">
-                  <div class="h-full bg-primary" :style="{ width: `${u.progress}%` }" />
+                  <div :class="uploadProgressClass(u)" :style="{ width: uploadProgressWidth(u) }" />
                 </div>
-                <div class="mt-1 text-[11px] text-muted">{{ u.progress }}%</div>
+                <div class="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted">
+                  <span>{{ uploadStatusLabel(u) }}</span>
+                  <span>{{ u.status === 'preparing' ? 'Preparing' : `${u.progress}%` }}</span>
+                </div>
               </div>
 
               <div v-if="u.error" class="mt-2 text-xs text-red-500 whitespace-pre-wrap">{{ u.error }}</div>
