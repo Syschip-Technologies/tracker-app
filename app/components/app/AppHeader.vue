@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { defineShortcuts } from '#imports';
 import { useTodayDateParts } from '~/composables/useTodayState';
 
 const route = useRoute();
