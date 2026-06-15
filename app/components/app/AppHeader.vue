@@ -1,5 +1,9 @@
 <script lang="ts" setup>
 const route = useRoute();
+const routePath = computed(() => {
+  const path = (route as { path?: unknown } | null | undefined)?.path;
+  return typeof path === 'string' && path.length > 0 ? path : '/app';
+});
 const sidebar = useSidebarState();
 const pinned = sidebar.pinned;
 const sidebarWidth = sidebar.width;
@@ -95,7 +99,7 @@ const knownViewLabels: Record<string, string> = {
 };
 
 const currentView = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
-  const p = route.path || '';
+  const p = routePath.value;
   if (p === '/app' || p === '/app/') return 'home';
   if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits'))  return 'habits';
@@ -115,7 +119,7 @@ const breadcrumbItems = computed(() => {
   if (view === 'home') return items;
 
   const label = knownViewLabels[view] ?? formatSegment(view);
-  items.push({ label, to: route.path || '/app' });
+  items.push({ label, to: routePath.value });
   return items;
 });
 
@@ -258,7 +262,7 @@ const journalControlsStyle = computed(() => ({
 
         <Logo class="h-7 w-7 flex-none" />
         <UBreadcrumb
-          :key="route.path"
+          :key="routePath"
           :items="breadcrumbItems"
           class="min-w-0 font-display text-base leading-tight"
           :ui="{ root: 'min-w-0', list: 'flex min-w-0 items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight min-w-0', linkLabel: 'truncate text-base leading-tight' }"
@@ -270,7 +274,7 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div
-        v-if="route.path.startsWith('/app/journal')"
+        v-if="routePath.startsWith('/app/journal')"
         class="col-start-2 flex items-center justify-self-center transition-transform duration-300 ease-in-out"
         :style="journalControlsStyle"
       >

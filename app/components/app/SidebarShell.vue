@@ -7,6 +7,10 @@ withDefaults(defineProps<{
 });
 
 const route = useRoute();
+const routePath = computed(() => {
+  const path = (route as { path?: unknown } | null | undefined)?.path;
+  return typeof path === 'string' && path.length > 0 ? path : '/app';
+});
 const editDayInput = useState<string>('journal.editDayInput', () => '');
 const todayIso = todayKey();
 
@@ -163,7 +167,7 @@ watch(anyPopoverOpen, (isOpen) => {
 
 // View navigation and active state
 const current = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
-  const p = route.path || '';
+  const p = routePath.value;
   if (p === '/app' || p === '/app/') return 'home';
   if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits')) return 'habits';
