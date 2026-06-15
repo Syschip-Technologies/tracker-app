@@ -215,6 +215,7 @@ const CAPTURE_MODAL_EXPANDED_WIDTH_REM = 76;
 const CAPTURE_MODAL_CORE_WIDTH_REM = 26.5;
 const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
 const CAPTURE_FALLBACK_ASPECT_RATIO = 1;
+const CAPTURE_MIN_TILE_ASPECT_RATIO = 0.72;
 const CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT = 5;
 const CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER = 1.55;
 const captureGridViewportRef = ref<HTMLElement | null>(null);
@@ -313,9 +314,13 @@ function normalizedCaptureAspectRatio(item: DayMediaItem) {
   return CAPTURE_FALLBACK_ASPECT_RATIO;
 }
 
+function displayedCaptureAspectRatio(item: DayMediaItem) {
+  return Math.max(CAPTURE_MIN_TILE_ASPECT_RATIO, normalizedCaptureAspectRatio(item));
+}
+
 function captureTileAspectStyle(item: DayMediaItem) {
   return {
-    aspectRatio: String(normalizedCaptureAspectRatio(item))
+    aspectRatio: String(displayedCaptureAspectRatio(item))
   };
 }
 
@@ -328,7 +333,7 @@ function buildCaptureMasonryColumns(items: DayMediaItem[], columnCount: number) 
   items.forEach((item, index) => {
     const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
     columns[nextColumn].push({ item, index });
-    estimatedHeights[nextColumn] += 1 / normalizedCaptureAspectRatio(item);
+    estimatedHeights[nextColumn] += 1 / displayedCaptureAspectRatio(item);
   });
 
   return columns;
@@ -346,7 +351,7 @@ function estimateCaptureMasonryHeight(width: number, columnCount: number) {
 
   for (const item of mediaItems.value) {
     const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
-    const itemHeight = columnWidth / normalizedCaptureAspectRatio(item);
+    const itemHeight = columnWidth / displayedCaptureAspectRatio(item);
     estimatedHeights[nextColumn] += itemHeight;
     if (estimatedHeights[nextColumn] > itemHeight) {
       estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
