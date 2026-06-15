@@ -892,7 +892,8 @@ function progressDisplayForPeriod(
     end,
     actual,
     required,
-    satisfied: decision.successDecided ? true : decision.failureDecided ? false : null
+    satisfied: decision.successDecided ? true : decision.failureDecided ? false : null,
+    hasReports
   } as ReturnType<typeof getHabitPeriodStatus>;
   const markers = layout === 'single-day' ? [] : buildPeriodMarkers(habit, start, end, periodStatus);
 
