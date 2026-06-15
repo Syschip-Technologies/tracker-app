@@ -98,6 +98,7 @@ export const dayHabits = sqliteTable('day_habits', {
 export const media = sqliteTable('media', {
   userId: text('user_id').notNull(),
   id: text('id').notNull(),
+  mediaKind: text('media_kind').notNull().default('image'),
   originalPathname: text('original_pathname').notNull(),
   thumbPathname: text('thumb_pathname').notNull(),
   originalContentType: text('original_content_type').notNull(),
@@ -108,6 +109,8 @@ export const media = sqliteTable('media', {
   originalHeight: integer('original_height'),
   thumbWidth: integer('thumb_width'),
   thumbHeight: integer('thumb_height'),
+  durationMs: integer('duration_ms'),
+  posterTimeMs: integer('poster_time_ms'),
   source: text('source').notNull(),
   originalFilename: text('original_filename'),
   createdAt: text('created_at').notNull(),

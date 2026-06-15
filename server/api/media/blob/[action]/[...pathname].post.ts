@@ -1,8 +1,7 @@
 import { createError } from 'h3';
 import { blob } from 'hub:blob';
+import { isImageMediaContentType, isVideoMediaContentType } from '~~/lib/domain/media';
 import { requireUserId } from '~~/server/utils/auth';
-
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -23,7 +22,7 @@ export default defineEventHandler(async (event) => {
 
   const contentTypeHeader = String(event.node.req.headers['x-nuxthub-file-content-type'] ?? '').trim();
   const contentType = contentTypeHeader.length > 0 ? contentTypeHeader : undefined;
-  if (contentType && !ALLOWED_TYPES.has(contentType)) {
+  if (contentType && !isImageMediaContentType(contentType) && !isVideoMediaContentType(contentType)) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported content type' });
   }
 
@@ -33,4 +32,3 @@ export default defineEventHandler(async (event) => {
     customMetadata: { userId }
   });
 });
-
