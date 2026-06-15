@@ -244,6 +244,10 @@ const darkThemeButtonClasses = computed(() => [
   resolvedTheme.value === 'dark' ? 'ring-1 ring-[var(--ui-color-neutral-700)] shadow-sm' : ''
 ]);
 
+const menuActionRowClass = 'w-full justify-start gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left text-muted transition-colors duration-150 hover:border-transparent hover:bg-[var(--sidebar-view-hover-bg)] hover:text-[var(--sidebar-view-hover-text)]';
+const menuStaticRowClass = 'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-muted';
+const menuIconClass = 'h-4.5 w-4.5 shrink-0';
+
 const journalControlsStyle = computed(() => ({
   transform: pinned.value ? `translateX(${sidebarWidth.value / 2}px)` : 'translateX(0px)'
 }));
@@ -261,7 +265,7 @@ const journalControlsStyle = computed(() => ({
           <UButton
             variant="ghost"
             color="neutral"
-            :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'i-lucide-pin' : 'i-lucide-menu')"
+            :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'solar:pin-bold' : 'i-lucide-menu')"
             size="sm"
             class="rounded-full"
             @mouseenter="openSidebarPreview"
@@ -380,22 +384,27 @@ const journalControlsStyle = computed(() => ({
           @click="toggleStoryPanel"
         />
 
-        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
+        <UPopover
+          v-model:open="menuOpen"
+          :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+          :ui="{ content: 'w-auto rounded-sm bg-[var(--app-sidebar-bg)] ring ring-default shadow-md' }"
+        >
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
-            <div class="grid grid-rows-3 w-48 p-2">
-              <div class="flex flex-row w-full items-center px-2.5 gap-2 justify-between transition-colors h-full ">
-                <div class="flex items-center gap-2">
-                  <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
-                  <span class="text-sm font-medium pt-0.5 ml-0.5">Theme</span>
+            <div class="inline-grid w-max min-w-0 grid-cols-1 gap-0.5 p-2">
+              <div :class="menuStaticRowClass">
+                <div class="flex items-center gap-3">
+                  <UIcon name="i-lucide-palette" :class="[menuIconClass, 'text-muted']" />
+                  <span class="text-sm font-medium leading-none">Theme</span>
                 </div>
-                <UFieldGroup size="xs" class="rounded-full h-3/4 bg-muted/60">
+                <UFieldGroup size="sm" class="flex items-stretch rounded-full bg-muted/60">
                   <UButton
                     variant="ghost"
                     color="neutral"
                     icon="i-lucide-sun"
                     size="xs"
                     :class="lightThemeButtonClasses"
+                    :ui="{ base: 'h-full min-h-0 rounded-none' }"
                     aria-label="Light theme"
                     @click="setTheme('light')"
                   />
@@ -405,6 +414,7 @@ const journalControlsStyle = computed(() => ({
                     icon="i-lucide-moon-star"
                     size="xs"
                     :class="darkThemeButtonClasses"
+                    :ui="{ base: 'h-full min-h-0 rounded-none' }"
                     aria-label="Dark theme"
                     @click="setTheme('dark')"
                   />
@@ -412,25 +422,27 @@ const journalControlsStyle = computed(() => ({
               </div>
 
               <UButton
-                label="Settings"
                 color="neutral"
                 variant="ghost"
-                class="w-full justify-start transition-colors hover:bg-neutral-700/30 h-full "
+                :class="menuActionRowClass"
                 size="md"
-                icon="i-lucide-settings-2"
                 @click="openOptionsModal"
-              />
+              >
+                <UIcon name="i-lucide-settings-2" :class="menuIconClass" />
+                <span class="text-sm font-medium">Settings</span>
+              </UButton>
               <UButton
                 v-if="!isDemoMode"
                 :loading="menuSigningOut"
-                label="Sign Out"
                 color="error"
                 variant="ghost"
-                class="w-full h-full justify-start transition-colors hover:bg-error/10 "
+                class="w-full justify-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-error/10"
                 size="md"
-                icon="i-lucide-log-out"
                 @click="handleSignOut"
-              />
+              >
+                <UIcon name="i-lucide-log-out" :class="menuIconClass" />
+                <span class="text-sm font-medium">Sign Out</span>
+              </UButton>
             </div>
           </template>
         </UPopover>

@@ -184,6 +184,14 @@ const cardStyle = computed<Record<string, string>>(() => {
     return { ...cardSizeStyle.value };
   }
 
+  if (hasMediaPreview.value) {
+    return {
+      ...cardSizeStyle.value,
+      backgroundColor: 'var(--home-panel-bg)',
+      backgroundImage: 'none'
+    };
+  }
+
   return {
     ...cardSizeStyle.value,
     '--journal-card-tint-color': journalSwatchColorValue(tintStatus.value.swatch),
@@ -198,8 +206,15 @@ const todayClasses = computed(() =>
 
 const cardInteractionClass = computed(() => {
   if (props.disabled) return 'cursor-default';
+  if (hasMediaPreview.value) return 'cursor-pointer hover:z-20 hover:-translate-y-[3px] hover:shadow-md';
   return 'cursor-pointer hover:z-20 hover:-translate-y-[3px] hover:scale-[1.008] hover:shadow-md';
 });
+
+const cardMotionClass = computed(() => (
+  hasMediaPreview.value
+    ? 'transform-gpu transition-transform transition-shadow duration-300 ease-out'
+    : 'transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+));
 
 const metadataItems = computed(() => getJournalMetadataItems({
   color: props.entry?.color,
@@ -224,9 +239,10 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card group relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
+      'journal-card group relative overflow-hidden rounded-md p-3 box-border shadow-none',
       cardSurfaceClass,
       cardInteractionClass,
+      cardMotionClass,
       todayClasses
     ]"
     :aria-disabled="props.disabled ? 'true' : undefined"
@@ -236,7 +252,7 @@ const handleClick = () => {
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="app-image-cover-bleed scale-[1.03] opacity-[0.45] saturate-[1] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
+        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
@@ -255,7 +271,7 @@ const handleClick = () => {
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots v-if="visibleMetadataItems.length > 0" :items="visibleMetadataItems" />
           <span v-if="hasJournalEntry" class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">
-            <UIcon name="arcticons:my-diary" class="[&_path]:stroke-[3]" />
+            <UIcon name="hugeicons:content-writing" class="flex h-full" />
           </span>
         </div>
       </div>

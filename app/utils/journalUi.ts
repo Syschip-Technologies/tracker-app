@@ -38,6 +38,13 @@ export const journalSelectedStyle = (swatch: JournalSwatch) => ({
   color: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 78%, var(--ui-text))`
 });
 
+export const journalModalSelectedStyle = (swatch: JournalSwatch) => ({
+  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-modal-fill-base-strength), var(--habit-modal-flat-bg))`,
+  backgroundImage: `radial-gradient(var(--journal-modal-fill-size-x) var(--journal-modal-fill-size-y) at 50% var(--journal-modal-fill-focus-y), color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-modal-fill-core-strength), transparent) 0%, color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-modal-fill-mid-strength), transparent) 44%, transparent 100%)`,
+  borderColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-modal-fill-border-strength), var(--ui-border))`,
+  color: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-modal-fill-text-strength), var(--ui-text))`
+});
+
 export const journalOutlineStyle = (swatch: JournalSwatch) => ({
   backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 8%, transparent)`,
   borderColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 40%, transparent)`,

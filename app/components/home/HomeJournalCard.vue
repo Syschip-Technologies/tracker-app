@@ -49,9 +49,7 @@ const journalAccent = computed(() => {
 const journalCardStyle = computed<Record<string, string>>(() => {
   return {
     '--home-journal-accent': journalAccent.value,
-    '--home-card-accent': journalAccent.value,
-    '--home-card-accent-top-strength': journalAccent.value === 'transparent' ? '0%' : '16%',
-    '--home-card-accent-bottom-strength': journalAccent.value === 'transparent' ? '0%' : '9%'
+    '--home-card-accent': journalAccent.value
   };
 });
 
@@ -175,7 +173,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
             variant="ghost"
             size="sm"
             class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-            icon="i-lucide-rotate-ccw"
+            trailing-icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
             @click="emit('reset')"
           >

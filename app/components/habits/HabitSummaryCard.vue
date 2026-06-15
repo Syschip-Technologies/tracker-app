@@ -402,7 +402,7 @@ const showDueTodayIconSignal = computed(() => (
 
 const habitIconShellClass = computed(() => (
   showDueTodayIconSignal.value
-    ? 'bg-[color:var(--habit-topline-attention-accent)] text-inverted shadow-sm'
+    ? 'bg-[color:var(--habit-topline-attention-accent)] text-toned shadow-sm'
     : 'text-toned'
 ));
 
@@ -464,15 +464,15 @@ const cycleTileLabelClass = (marker: HabitPeriodMarker) => (
 
 const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
-    return 'border-[color:var(--habit-tile-idle-border)] bg-[color:var(--habit-tile-idle-bg)]';
+    return 'bg-[color:var(--habit-tile-idle-bg)]';
   }
 
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
   if (noProgressUnmet || marker.tone === 'neutral') {
-    return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)]';
+    return 'bg-[color:var(--habit-tile-muted-bg)]';
   }
 
-  return 'border-[color:var(--habit-tile-active-border)] bg-transparent';
+  return 'bg-transparent';
 };
 
 function selectHistory(key: string) {
@@ -513,18 +513,18 @@ const activeSingleDayChipClass = computed(() => {
   const tone = activeProgress.value.ring.tone;
 
   if (tone === 'success') {
-    return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-fill)] text-default';
+    return 'bg-[color:var(--habit-state-success-fill)] text-default';
   }
 
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-fill)] text-default';
+    return 'bg-[color:var(--habit-state-warning-fill)] text-default';
   }
 
   if (tone === 'error') {
-    return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-fill)] text-default';
+    return 'bg-[color:var(--habit-state-error-fill)] text-default';
   }
 
-  return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)] text-default';
+  return 'bg-[color:var(--habit-tile-muted-bg)] text-default';
 });
 
 </script>
@@ -693,8 +693,9 @@ const activeSingleDayChipClass = computed(() => {
         <div v-if="activeProgress.layout === 'single-day'" class="flex justify-center py-2">
           <button
             type="button"
-            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border border-[color:var(--habit-tile-active-border)] px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            :class="[activeSingleDayChipClass, activeSingleDayIsCurrent ? 'border-primary/50' : '']"
+            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border-2 px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            :class="activeSingleDayChipClass"
+            style="border-color: var(--habit-current-marker-border);"
             @click="openActiveDate"
           >
             {{ activeSingleDayLabel }}
@@ -742,7 +743,7 @@ const activeSingleDayChipClass = computed(() => {
                   >
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 rounded-[0.35rem] border"
+                      class="pointer-events-none absolute inset-0 rounded-[0.35rem]"
                       :class="cycleTileFrameClass(marker)"
                     />
                     <div
@@ -755,7 +756,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="marker.isToday"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-[1.5px] border-primary/70"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-2 border-[color:var(--habit-current-marker-border)]"
                     />
                     <span class="relative z-30" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </button>
@@ -767,7 +768,7 @@ const activeSingleDayChipClass = computed(() => {
 	                  >
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 rounded-[0.35rem] border"
+                      class="pointer-events-none absolute inset-0 rounded-[0.35rem]"
                       :class="cycleTileFrameClass(marker)"
                     />
                     <div
@@ -780,7 +781,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="marker.isToday"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-[1.5px] border-primary/70"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-2 border-[color:var(--habit-current-marker-border)]"
                     />
                     <span class="relative z-30" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </div>
@@ -819,7 +820,7 @@ const activeSingleDayChipClass = computed(() => {
 	                  >
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 rounded-[0.25rem] border"
+                      class="pointer-events-none absolute inset-0 rounded-[0.25rem]"
                       :class="cycleTileFrameClass(marker)"
                     />
                     <div
@@ -832,7 +833,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="marker.isToday"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-[1.5px] border-primary/70"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-2 border-[color:var(--habit-current-marker-border)]"
                     />
                   </button>
 
@@ -843,7 +844,7 @@ const activeSingleDayChipClass = computed(() => {
 	                  >
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 rounded-[0.25rem] border"
+                      class="pointer-events-none absolute inset-0 rounded-[0.25rem]"
                       :class="cycleTileFrameClass(marker)"
                     />
                     <div
@@ -856,7 +857,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="marker.isToday"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-[1.5px] border-primary/70"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-2 border-[color:var(--habit-current-marker-border)]"
                     />
                   </div>
                 </UTooltip>
