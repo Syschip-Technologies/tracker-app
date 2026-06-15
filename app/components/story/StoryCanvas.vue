@@ -1082,17 +1082,20 @@ const eventMediaUrl = (media: StoryEventMediaItem | null | undefined) => {
   const candidate = media?.thumbUrl || media?.originalUrl;
   return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
 };
+const eventMediaItems = (event: StoryEvent | null | undefined) => Array.isArray(event?.media) ? event.media : [];
 const eventMediaAspectRatio = (media: StoryEventMediaItem) => eventMediaAspectRatioById[media.id] ?? 1.18;
 const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, maxCardHeight: number) => {
   if (!eventHasDescription(event)) return 0;
   const available = maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - mediaHeight - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX;
-  const maxLines = event.media.length ? 3 : 5;
-  const minLines = event.media.length ? EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES : EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES;
+  const hasMedia = eventMediaItems(event).length > 0;
+  const maxLines = hasMedia ? 3 : 5;
+  const minLines = hasMedia ? EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES : EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES;
   return clampNumber(Math.floor(available / EVENT_CARD_DESC_LINE_HEIGHT_PX), minLines, maxLines);
 };
 const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMediaPreviewPlan => {
   const maxCardHeight = eventCardMaxHeightPx();
-  const mediaItems = event.media.filter((media) => eventMediaUrl(media));
+  const allMediaItems = eventMediaItems(event);
+  const mediaItems = allMediaItems.filter((media) => eventMediaUrl(media));
   if (!mediaItems.length) {
     const descriptionLines = eventDescriptionLinesForPlan(event, 0, maxCardHeight);
     return {
@@ -1120,7 +1123,7 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
     const itemWidth = Math.round(clampNumber(naturalWidth, Math.min(92, cardWidth), cardWidth));
     return {
       media,
-      originalIndex: event.media.findIndex((item) => item.id === media.id),
+      originalIndex: allMediaItems.findIndex((item) => item.id === media.id),
       itemStyle: {
         width: `${itemWidth}px`
       }
@@ -1193,8 +1196,8 @@ const phasePathStyle = (path: StoryRibbonFillPath) => {
   return styles;
 };
 
-const openLightbox = (eventTitle: string, items: StoryEventMediaItem[], index: number) => {
-  const safeItems = items.filter((item) => eventMediaUrl(item));
+const openLightbox = (eventTitle: string, items: StoryEventMediaItem[] | null | undefined, index: number) => {
+  const safeItems = (Array.isArray(items) ? items : []).filter((item) => eventMediaUrl(item));
   if (!safeItems.length) return;
   lightboxItems.value = safeItems;
   lightboxIndex.value = Math.max(0, Math.min(safeItems.length - 1, index));
