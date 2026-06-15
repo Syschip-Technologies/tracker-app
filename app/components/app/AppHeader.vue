@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { defineShortcuts } from '#imports';
 import { useTodayDateParts } from '~/composables/useTodayState';
 
 const route = useRoute();
@@ -195,14 +194,33 @@ const handleNext = () => {
   setYear(year.value + 1);
 };
 
-defineShortcuts(computed(() => ({
-  arrowleft: showJournalControls.value && !prevDisabled.value
-    ? { usingInput: false, handler: handlePrev }
-    : false,
-  arrowright: showJournalControls.value && !nextDisabled.value
-    ? { usingInput: false, handler: handleNext }
-    : false
-})));
+const isUsingTextInput = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) return false;
+  const tagName = target.tagName;
+  return tagName === 'INPUT'
+    || tagName === 'TEXTAREA'
+    || target.isContentEditable;
+};
+
+const onHeaderKeydown = (event: KeyboardEvent) => {
+  if (!showJournalControls.value || isUsingTextInput(event.target)) return;
+  if (event.key === 'ArrowLeft' && !prevDisabled.value) {
+    event.preventDefault();
+    handlePrev();
+  } else if (event.key === 'ArrowRight' && !nextDisabled.value) {
+    event.preventDefault();
+    handleNext();
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', onHeaderKeydown);
+});
+onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener('keydown', onHeaderKeydown);
+  }
+});
 
 const menuOpen = ref(false);
 const openOptionsModal = () => {
