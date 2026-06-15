@@ -36,7 +36,7 @@ export default defineAppConfig({
     },
     colors: {
       neutral: 'neutral',
-      primary: 'violet',
+      primary: 'blue',
       secondary: 'indigo',
     },
     button: {

@@ -13,7 +13,7 @@ import {
   pickAutoJournalTagSwatch,
   resolveJournalTags
 } from '~~/lib/domain/journal';
-import { journalDotStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
+import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 import { formatMediaDuration } from '~~/lib/domain/media';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 
@@ -146,6 +146,7 @@ const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 const slideshowPreloadVideos = new Map<string, HTMLVideoElement>();
 const memoryOriginalImageStatus = ref<Record<string, 'loading' | 'ready' | 'failed'>>({});
+const memoryRenderedImageStatus = ref<Record<string, 'ready' | 'failed'>>({});
 const memoryOriginalPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
@@ -153,6 +154,8 @@ let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let syncingFromEntry = false;
 const draftTouched = ref(false);
 const lastEmittedSignature = ref('');
+const initialPanelSelectionDateKey = ref<string | null>(null);
+const initialPanelUserInteracted = ref(false);
 
 const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0);
@@ -241,6 +244,7 @@ function thumbMediaUrl(item: DayMediaItem) {
 
 function resetMemoryOriginalPreloadState() {
   memoryOriginalImageStatus.value = {};
+  memoryRenderedImageStatus.value = {};
   memoryOriginalPreloadImages.clear();
 }
 
@@ -282,13 +286,48 @@ function primeMemoryOriginalPreload(items: DayMediaItem[] = mediaItems.value) {
   primeMemoryVideoMetadataPreload(items);
 }
 
-function isMemoryOriginalReady(item: DayMediaItem) {
-  return memoryOriginalImageStatus.value[originalMediaUrl(item)] === 'ready';
+function renderedMemoryUrl(item: DayMediaItem) {
+  return item.mediaKind === 'video' ? thumbMediaUrl(item) : originalMediaUrl(item);
+}
+
+function rememberMemoryRenderedStatus(url: string, status: 'ready' | 'failed') {
+  memoryRenderedImageStatus.value = {
+    ...memoryRenderedImageStatus.value,
+    [url]: status
+  };
+}
+
+function isMemoryOriginalResolved(item: DayMediaItem) {
+  const status = memoryRenderedImageStatus.value[renderedMemoryUrl(item)];
+  return status === 'ready' || status === 'failed';
 }
 
 function memoryGalleryTileSrc(item: DayMediaItem) {
-  if (item.mediaKind === 'video') return thumbMediaUrl(item);
-  return isMemoryOriginalReady(item) ? originalMediaUrl(item) : thumbMediaUrl(item);
+  return renderedMemoryUrl(item);
+}
+
+function handleMemoryGalleryTileLoad(item: DayMediaItem) {
+  const renderedUrl = renderedMemoryUrl(item);
+  if (item.mediaKind !== 'video') {
+    rememberMemoryOriginalStatus(originalMediaUrl(item), 'ready');
+  }
+  if (!import.meta.client) {
+    rememberMemoryRenderedStatus(renderedUrl, 'ready');
+    return;
+  }
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      rememberMemoryRenderedStatus(renderedUrl, 'ready');
+    });
+  });
+}
+
+function handleMemoryGalleryTileError(item: DayMediaItem) {
+  const renderedUrl = renderedMemoryUrl(item);
+  if (item.mediaKind !== 'video') {
+    rememberMemoryOriginalStatus(originalMediaUrl(item), 'failed');
+  }
+  rememberMemoryRenderedStatus(renderedUrl, 'failed');
 }
 
 function isVideoMediaItem(item: DayMediaItem) {
@@ -304,7 +343,9 @@ function memoryGalleryTilePriority(index: number) {
 }
 
 function shouldShowMemoryGallerySkeletons() {
-  return mediaLoading.value && mediaItems.value.length === 0 && expectedMediaCount.value > 0;
+  return mediaItems.value.length === 0
+    && !mediaError.value
+    && (mediaLoading.value || expectedMediaCount.value > 0);
 }
 
 function normalizedCaptureAspectRatio(item: DayMediaItem) {
@@ -596,8 +637,8 @@ const selectStatus = (seriesId: string, rawValue: unknown) => {
 const statusOptionForSeries = (seriesId: string) => (
   findJournalStatusOption(enabledStatusSeries.value, seriesId, statusSelections.value[seriesId])
 );
-
 const togglePanel = (panel: 'journal' | 'memories') => {
+  initialPanelUserInteracted.value = true;
   if (panelShellOpen.value && activePanel.value === panel) {
     panelLeaving.value = true;
     panelShellOpen.value = false;
@@ -615,7 +656,32 @@ const openDefaultPanel = () => {
   activePanel.value = lastPanel.value;
 };
 
+const selectInitialPanel = () => {
+  if (!props.isOpen || initialPanelUserInteracted.value) return;
+
+  const hasExtendedJournal = journalEntry.value.trim().length > 0;
+  const hasExtendedMemories = expectedMediaCount.value > 0;
+
+  if (!hasExtendedJournal && !hasExtendedMemories) return;
+
+  const targetPanel = hasExtendedJournal ? 'journal' : 'memories';
+  if (
+    initialPanelSelectionDateKey.value === props.dateKey
+    && panelShellOpen.value
+    && activePanel.value === targetPanel
+  ) {
+    return;
+  }
+
+  lastPanel.value = targetPanel;
+  activePanel.value = targetPanel;
+  panelShellOpen.value = true;
+  panelLeaving.value = false;
+  initialPanelSelectionDateKey.value = props.dateKey;
+};
+
 const toggleWorkspacePanel = () => {
+  initialPanelUserInteracted.value = true;
   if (panelShellOpen.value) {
     panelLeaving.value = true;
     panelShellOpen.value = false;
@@ -1068,7 +1134,7 @@ function shouldRefreshMediaOnOpen() {
   const cached = mediaCacheEntry(props.dateKey);
   const summary = expectedMediaSummary();
   if (!cached) {
-    return summary.count > 0;
+    return true;
   }
   return !mediaCacheMatchesEntry(cached, summary);
 }
@@ -1753,7 +1819,10 @@ watch(
       if (previousDateKey !== dateKey) {
         resetMemoryOriginalPreloadState();
       }
+      initialPanelSelectionDateKey.value = null;
+      initialPanelUserInteracted.value = false;
       syncDraftFromEntry(props.entry, { resetPanelShell: true });
+      selectInitialPanel();
     }
   },
   { immediate: true }
@@ -1766,6 +1835,7 @@ watch(
     if (!previous && entry) {
       // Late entry hydration should not collapse an already opened side panel.
       syncDraftFromEntry(entry, { resetPanelShell: false });
+      selectInitialPanel();
     }
   }
 );
@@ -1797,6 +1867,13 @@ watch(
     await refreshMedia({ force: true });
   },
   { immediate: true, flush: 'sync' }
+);
+
+watch(
+  () => expectedMediaCount.value,
+  () => {
+    selectInitialPanel();
+  }
 );
 
 watch(
@@ -2269,7 +2346,7 @@ onBeforeUnmount(() => {
                           :key="tag.id"
                           type="button"
                           class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
-                          :style="journalSelectedStyle(tag.swatch)"
+                          :style="journalModalSelectedStyle(tag.swatch)"
                           @click="tagIds = tagIds.filter((value) => value !== tag.id)"
                         >
                           <span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
@@ -2291,13 +2368,12 @@ onBeforeUnmount(() => {
                     @click="togglePanel('journal')"
                   >
                     <span>Journal</span>
-                    <span
-                      v-if="hasJournalContent"
-                      class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
-                      :class="footerActivePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
-                    >
-                      <UIcon name="i-lucide-file-text" class="h-3 w-3" />
-                    </span>
+	                    <span
+	                      v-if="hasJournalContent"
+	                      class="inline-flex items-center justify-center"
+	                    >
+	                      <UIcon name="hugeicons:content-writing"/>
+	                    </span>
                   </button>
 
                   <button
@@ -2309,7 +2385,7 @@ onBeforeUnmount(() => {
                     <span>Memories</span>
                     <span
                       v-if="expectedMediaCount > 0"
-                      class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
+                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
                       :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
                       {{ expectedMediaCount }}
@@ -2332,12 +2408,12 @@ onBeforeUnmount(() => {
           </div>
 
           <Transition
-            enter-active-class="transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
-            enter-from-class="translate-x-6"
-            enter-to-class="translate-x-0"
-            leave-active-class="transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
-            leave-from-class="translate-x-0"
-            leave-to-class="translate-x-6"
+            enter-active-class="origin-left transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            enter-from-class="scale-x-[0.97] opacity-0"
+            enter-to-class="scale-x-100 opacity-100"
+            leave-active-class="origin-left transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            leave-from-class="scale-x-100 opacity-100"
+            leave-to-class="scale-x-[0.97] opacity-0"
             @after-leave="handlePanelAfterLeave"
           >
             <div v-if="panelShellOpen" :class="extensionPaneClass">
@@ -2345,12 +2421,12 @@ onBeforeUnmount(() => {
               <div class="relative flex h-16 items-center justify-center bg-default/95 px-4 sm:px-5">
                 <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
                   <span>{{ selectedPanelLabel }}</span>
-                  <span
-                    v-if="hasJournalContent"
-                    class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
-                  >
-                    <UIcon name="i-lucide-file-text" class="h-3 w-3" />
-                  </span>
+	                  <span
+	                    v-if="hasJournalContent"
+	                    class="inline-flex items-center justify-center text-primary"
+	                  >
+	                    <UIcon name="hugeicons:content-writing"/>
+	                  </span>
                 </div>
               </div>
               <ClientOnly>
@@ -2401,7 +2477,7 @@ onBeforeUnmount(() => {
                     <span>{{ selectedPanelLabel }}</span>
                     <span
                       v-if="expectedMediaCount > 0"
-                      class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
+                      class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
                     >
                       {{ expectedMediaCount }}
                     </span>
@@ -2527,20 +2603,30 @@ onBeforeUnmount(() => {
                       <div v-for="{ item: m, index } in columnItems" :key="m.id" class="group relative">
                         <button
                           type="button"
-                          class="relative w-full overflow-hidden rounded-md border border-default bg-default"
+                          class="relative block w-full overflow-hidden rounded-md border"
+                          :class="isMemoryOriginalResolved(m) ? 'border-default bg-default' : 'border-transparent bg-transparent'"
                           :style="captureTileAspectStyle(m)"
                           @click="openSlideshow(index)"
                         >
+                          <div
+                            v-if="!isMemoryOriginalResolved(m)"
+                            class="absolute inset-0 overflow-hidden rounded-md"
+                          >
+                            <div class="app-skeleton app-skeleton-card h-full w-full rounded-md" />
+                          </div>
                           <img
                             :src="memoryGalleryTileSrc(m)"
                             alt=""
-                            class="h-full w-full object-cover"
+                            class="absolute inset-0 block h-full w-full object-cover"
+                            :class="isMemoryOriginalResolved(m) ? 'opacity-100' : 'opacity-0'"
                             loading="lazy"
                             decoding="async"
                             :fetchpriority="memoryGalleryTilePriority(index)"
+                            @load="handleMemoryGalleryTileLoad(m)"
+                            @error="handleMemoryGalleryTileError(m)"
                           >
                           <div
-                            v-if="isVideoMediaItem(m)"
+                            v-if="isVideoMediaItem(m) && isMemoryOriginalResolved(m)"
                             class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/28 via-black/0 to-black/12"
                           >
                             <div class="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-white shadow-lg">
@@ -2548,7 +2634,7 @@ onBeforeUnmount(() => {
                             </div>
                           </div>
                           <div
-                            v-if="isVideoMediaItem(m) && mediaDurationLabel(m.durationMs)"
+                            v-if="isVideoMediaItem(m) && isMemoryOriginalResolved(m) && mediaDurationLabel(m.durationMs)"
                             class="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/72 px-2 py-0.5 text-[11px] font-medium text-white"
                           >
                             {{ mediaDurationLabel(m.durationMs) }}
