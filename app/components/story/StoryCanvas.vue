@@ -818,6 +818,7 @@ const eventMediaActiveTile = (layout: EventCardLayout) => {
   const state = eventMediaStripState(layout.entry.event.id);
   return layout.previewPlan.tiles[Math.min(state.index, layout.previewPlan.tiles.length - 1)] ?? layout.previewPlan.tiles[0] ?? null;
 };
+const eventMediaActiveTileUrl = (layout: EventCardLayout) => eventMediaUrl(eventMediaActiveTile(layout)?.media);
 const eventMediaHasOverflow = (eventId: string) => {
   const state = eventMediaStripState(eventId);
   return state.canScrollLeft || state.canScrollRight;
@@ -1193,9 +1194,10 @@ const phasePathStyle = (path: StoryRibbonFillPath) => {
 };
 
 const openLightbox = (eventTitle: string, items: StoryEventMediaItem[], index: number) => {
-  if (!items.length) return;
-  lightboxItems.value = items;
-  lightboxIndex.value = Math.max(0, Math.min(items.length - 1, index));
+  const safeItems = items.filter((item) => eventMediaUrl(item));
+  if (!safeItems.length) return;
+  lightboxItems.value = safeItems;
+  lightboxIndex.value = Math.max(0, Math.min(safeItems.length - 1, index));
   lightboxEventTitle.value = eventTitle;
   lightboxOpen.value = true;
 };
@@ -1356,13 +1358,16 @@ const baseRailD = computed(() => {
             :style="{ height: `${layout.previewPlan.mediaHeight}px` }"
           >
             <img
-              v-if="eventMediaActiveTile(layout)"
-              :src="eventMediaUrl(eventMediaActiveTile(layout)!.media)!"
+              v-if="eventMediaActiveTileUrl(layout)"
+              :src="eventMediaActiveTileUrl(layout)!"
               alt=""
               class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl saturate-110"
               aria-hidden="true"
             >
-            <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.20),transparent_18%,transparent_82%,rgba(0,0,0,0.20))]" />
+            <div
+              class="pointer-events-none absolute inset-0 story-event-media-edge-shade"
+              aria-hidden="true"
+            />
             <div
               :ref="(el) => setEventMediaStripRef(layout.entry.event.id, el as Element | null)"
               class="story-event-media-strip relative z-10 flex h-full snap-x snap-proximity overflow-x-auto px-4 py-4"
