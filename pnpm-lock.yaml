@@ -57,6 +57,9 @@ importers:
       '@sentry/nuxt':
         specifier: ^10
         version: 10.46.0(4f31ecedae134cb0a2389e69a61b8bbe)
+      '@supabase/supabase-js':
+        specifier: 2.90.1
+        version: 2.90.1
       '@vercel/blob':
         specifier: ^2.3.0
         version: 2.3.0
