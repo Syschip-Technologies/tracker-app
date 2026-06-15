@@ -5,6 +5,7 @@ const props = defineProps<{
   title?: string;
   contentType?: string | null;
   autoplay?: boolean;
+  preload?: 'none' | 'metadata' | 'auto';
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +22,7 @@ const player = ref<HTMLElement & {
   play?: () => Promise<void>;
 } | null>(null);
 const sourceType = computed(() => props.contentType || 'video/mp4');
+const preloadMode = computed(() => props.preload || 'metadata');
 const isMediaPending = ref(true);
 let controlsObserver: MutationObserver | null = null;
 
@@ -92,7 +94,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => [props.src, props.poster, sourceType.value, props.autoplay],
+  () => [props.src, props.poster, sourceType.value, props.autoplay, preloadMode.value],
   () => nextTick(() => {
     syncPlayerSource();
     void playIfRequested();
@@ -110,7 +112,7 @@ watch(
       :title="title || 'Video'"
       :autoplay="autoplay || undefined"
       playsinline
-      preload="metadata"
+      :preload="preloadMode"
       @load-start="markMediaPending"
       @waiting="markMediaPending"
       @stalled="markMediaPending"
@@ -143,7 +145,7 @@ watch(
         class="h-full w-full object-contain"
         controls
         playsinline
-        preload="metadata"
+        :preload="preloadMode"
       />
     </template>
   </ClientOnly>
