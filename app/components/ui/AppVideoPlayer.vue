@@ -21,6 +21,7 @@ const player = ref<HTMLElement & {
   play?: () => Promise<void>;
 } | null>(null);
 const sourceType = computed(() => props.contentType || 'video/mp4');
+const isMediaPending = ref(true);
 let controlsObserver: MutationObserver | null = null;
 
 function readControlsVisible() {
@@ -50,10 +51,19 @@ function setupControlsObserver() {
 function syncPlayerSource() {
   const el = player.value;
   if (!el) return;
+  isMediaPending.value = true;
   el.src = { src: props.src, type: sourceType.value };
   el.poster = props.poster || '';
   el.autoplay = props.autoplay === true;
   el.toggleAttribute('autoplay', props.autoplay === true);
+}
+
+function markMediaPending() {
+  isMediaPending.value = true;
+}
+
+function markMediaPlayable() {
+  isMediaPending.value = false;
 }
 
 async function playIfRequested() {
@@ -96,17 +106,34 @@ watch(
     <media-player
       ref="player"
       class="app-video-player"
+      :class="{ 'app-video-player--pending': isMediaPending }"
       :title="title || 'Video'"
       :autoplay="autoplay || undefined"
       playsinline
       preload="metadata"
-      @can-play="playIfRequested"
+      @load-start="markMediaPending"
+      @waiting="markMediaPending"
+      @stalled="markMediaPending"
+      @seeking="markMediaPending"
+      @can-play="() => { markMediaPlayable(); void playIfRequested(); }"
+      @loaded-data="markMediaPlayable"
+      @playing="markMediaPlayable"
       @play="emit('play')"
       @pause="emit('pause')"
       @ended="emit('ended')"
     >
       <media-provider />
       <media-plyr-layout click-to-play />
+
+      <div
+        v-if="isMediaPending"
+        class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/10"
+        aria-hidden="true"
+      >
+        <div class="flex h-14 w-14 items-center justify-center rounded-full bg-black/45 shadow-[0_10px_30px_rgb(0_0_0_/_0.35)]">
+          <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-[color:var(--ui-primary)]" />
+        </div>
+      </div>
     </media-player>
 
     <template #fallback>
@@ -126,10 +153,17 @@ watch(
 .app-video-player {
   --plyr-color-main: var(--ui-primary);
   display: block;
+  position: relative;
   width: 100%;
   height: 100%;
   background: #020203;
   color: white;
+}
+
+.app-video-player--pending :deep(.plyr__control--overlaid),
+.app-video-player--pending :deep(.plyr__poster) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .app-video-player :deep([data-media-provider]) {
