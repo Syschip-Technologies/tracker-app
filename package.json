@@ -29,6 +29,7 @@
     "@sentry/browser": "^10.46.0",
     "@sentry/core": "^10.46.0",
     "@sentry/nuxt": "^10",
+    "@supabase/supabase-js": "2.90.1",
     "@vercel/blob": "^2.3.0",
     "@vueuse/core": "^13.9.0",
     "aws4fetch": "^1.0.20",
