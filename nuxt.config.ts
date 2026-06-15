@@ -92,6 +92,31 @@ const previewKvNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, '
 const previewCacheNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'CACHE', 'id')
 const previewR2BucketName = extractWranglerBindingValue(previewWranglerJsonc, 'BLOB', 'bucket_name')
 
+const VITE_OPTIMIZE_DEPS_INCLUDE = [
+  '@internationalized/date',
+  '@sentry/browser',
+  '@sentry/nuxt',
+  '@nuxt/ui > prosemirror-state',
+  '@nuxt/ui > prosemirror-transform',
+  '@nuxt/ui > prosemirror-model',
+  '@nuxt/ui > prosemirror-view',
+  '@nuxt/ui > prosemirror-gapcursor',
+  '@supabase/supabase-js',
+  '@vueuse/core',
+  'cookie',
+  'html-to-image',
+  'prosemirror-state',
+  'prosemirror-transform',
+  'prosemirror-model',
+  'prosemirror-view',
+  'prosemirror-gapcursor',
+  'uqr',
+  'vidstack/player',
+  'vidstack/player/layouts/plyr',
+  'vidstack/player/ui',
+  'zod',
+]
+
 if (isLocalDev && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
   throw new Error(
     'Missing Cloudflare credentials for local remote dev. Set NUXT_HUB_CLOUDFLARE_ACCOUNT_ID and NUXT_HUB_CLOUDFLARE_API_TOKEN.'
@@ -604,27 +629,7 @@ export default defineNuxtConfig({
     cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : 'node_modules/.cache/vite',
     server: disableHmr ? { hmr: false } : undefined,
     optimizeDeps: {
-      include: [
-        '@internationalized/date',
-        '@sentry/browser',
-        '@sentry/nuxt',
-        '@nuxt/ui > prosemirror-state',
-        '@nuxt/ui > prosemirror-transform',
-        '@nuxt/ui > prosemirror-model',
-        '@nuxt/ui > prosemirror-view',
-        '@nuxt/ui > prosemirror-gapcursor',
-        '@supabase/supabase-js',
-        '@vueuse/core',
-        'cookie',
-        'html-to-image',
-        'prosemirror-state',
-        'prosemirror-transform',
-        'prosemirror-model',
-        'prosemirror-view',
-        'prosemirror-gapcursor',
-        'uqr',
-        'zod',
-      ]
+      include: VITE_OPTIMIZE_DEPS_INCLUDE
     },
     plugins: [
       {
@@ -648,6 +653,16 @@ export default defineNuxtConfig({
     ssr: {
       noExternal: ['picomatch'],
     },
+  },
+  hooks: {
+    'vite:extendConfig'(config, { isClient }) {
+      if (!isClient) return
+      config.optimizeDeps ||= {}
+      config.optimizeDeps.include = Array.from(new Set([
+        ...(config.optimizeDeps.include ?? []),
+        ...VITE_OPTIMIZE_DEPS_INCLUDE
+      ]))
+    }
   },
   // Development
   devtools: false,
