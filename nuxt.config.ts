@@ -207,7 +207,6 @@ export default defineNuxtConfig({
       scan: false,
       icons: [
         'lucide:arrow-right',
-        'lucide:book-heart',
         'lucide:calendar',
         'lucide:calendar-fold',
         'lucide:check-circle-2',

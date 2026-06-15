@@ -23,7 +23,7 @@ const emit = defineEmits<{
         class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open My Story page"
       >
-        <UIcon name="i-lucide-book-heart" class="size-4 mr-1" />
+        <UIcon name="ri:signpost-line" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">My Story</h2>
       </NuxtLink>
     </template>
