@@ -1,6 +1,5 @@
 import {
   extForMediaContentType,
-  isImageMediaContentType,
   isVideoMediaContentType,
   maxOriginalBytesForMediaKind,
   mediaContentTypeForFilename,
