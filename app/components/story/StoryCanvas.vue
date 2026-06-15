@@ -1077,6 +1077,10 @@ const eventCardMaxHeightPx = () => Math.min(
   EVENT_CARD_MAX_HEIGHT_PX,
   Math.max(320, Math.floor(viewportHeightPx.value * EVENT_CARD_MAX_HEIGHT_RATIO))
 );
+const eventMediaUrl = (media: StoryEventMediaItem | null | undefined) => {
+  const candidate = media?.thumbUrl || media?.originalUrl;
+  return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
+};
 const eventMediaAspectRatio = (media: StoryEventMediaItem) => eventMediaAspectRatioById[media.id] ?? 1.18;
 const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, maxCardHeight: number) => {
   if (!eventHasDescription(event)) return 0;
@@ -1087,7 +1091,8 @@ const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, ma
 };
 const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMediaPreviewPlan => {
   const maxCardHeight = eventCardMaxHeightPx();
-  if (!event.media.length) {
+  const mediaItems = event.media.filter((media) => eventMediaUrl(media));
+  if (!mediaItems.length) {
     const descriptionLines = eventDescriptionLinesForPlan(event, 0, maxCardHeight);
     return {
       maxCardHeight,
@@ -1108,13 +1113,13 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
   const mediaHeight = clampNumber(cardWidth * 0.46, EVENT_CARD_MIN_MEDIA_HEIGHT_PX, Math.min(320, mediaBudget));
   const descriptionLines = eventDescriptionLinesForPlan(event, mediaHeight, maxCardHeight);
   const itemHeight = Math.max(96, mediaHeight - EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX);
-  const tiles: EventMediaPreviewTile[] = event.media.map((media, index) => {
+  const tiles: EventMediaPreviewTile[] = mediaItems.map((media) => {
     const ratio = eventMediaAspectRatio(media);
     const naturalWidth = itemHeight * ratio;
     const itemWidth = Math.round(clampNumber(naturalWidth, Math.min(92, cardWidth), cardWidth));
     return {
       media,
-      originalIndex: index,
+      originalIndex: event.media.findIndex((item) => item.id === media.id),
       itemStyle: {
         width: `${itemWidth}px`
       }
@@ -1352,7 +1357,7 @@ const baseRailD = computed(() => {
           >
             <img
               v-if="eventMediaActiveTile(layout)"
-              :src="eventMediaActiveTile(layout)!.media.thumbUrl || eventMediaActiveTile(layout)!.media.originalUrl"
+              :src="eventMediaUrl(eventMediaActiveTile(layout)!.media)!"
               alt=""
               class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl saturate-110"
               aria-hidden="true"
@@ -1373,7 +1378,7 @@ const baseRailD = computed(() => {
                 @click.stop="openLightbox(layout.entry.event.title, layout.entry.event.media, tile.originalIndex)"
               >
                 <img
-                  :src="tile.media.thumbUrl || tile.media.originalUrl"
+                  :src="eventMediaUrl(tile.media)!"
                   alt=""
                   class="h-full w-full object-contain"
                   @load="setEventMediaAspectRatio(tile.media.id, $event); updateEventMediaStripState(layout.entry.event.id)"
