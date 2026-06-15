@@ -37,10 +37,8 @@ const dayNum = day;
 const text = computed(() => props.entry?.text ?? '');
 const mediaThumbPreviewUrl = computed(() => props.entry?.mediaThumbPreviewUrl ?? null);
 const mediaThumbUrl = computed(() => props.entry?.mediaThumbUrl ?? null);
-const mediaThumbKind = computed(() => props.entry?.mediaThumbKind ?? null);
 const cardMediaSrc = computed(() => mediaThumbPreviewUrl.value || mediaThumbUrl.value || null);
 const hasMediaPreview = computed(() => typeof cardMediaSrc.value === 'string' && cardMediaSrc.value.length > 0);
-const hasVideoPreview = computed(() => mediaThumbKind.value === 'video');
 const cardMediaLoading = computed<'eager' | 'lazy'>(() => mediaThumbPreviewUrl.value ? 'eager' : 'lazy');
 const cardMediaDecoding = computed<'sync' | 'async'>(() => mediaThumbPreviewUrl.value ? 'sync' : 'async');
 const hasJournalEntry = computed(() => typeof props.entry?.journalEntry === 'string' && props.entry.journalEntry.trim().length > 0);
@@ -242,14 +240,6 @@ const handleClick = () => {
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
-      <div
-        v-if="hasVideoPreview"
-        class="absolute inset-0 z-[1] flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/10"
-      >
-        <div class="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-sm">
-          <UIcon name="i-lucide-play" class="ml-0.5 h-4.5 w-4.5" />
-        </div>
-      </div>
       <div class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out group-hover:opacity-0 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
     </div>
 

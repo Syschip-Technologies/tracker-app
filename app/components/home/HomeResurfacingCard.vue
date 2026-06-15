@@ -547,7 +547,7 @@ watch(
                   v-if="isVideoMediaItem(item)"
                   class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8"
                 >
-                  <div class="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-sm">
+                  <div class="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-white shadow-lg">
                     <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
                   </div>
                 </div>
@@ -576,7 +576,7 @@ watch(
               v-if="isVideoMediaItem(primaryMediaItem)"
               class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8"
             >
-              <div class="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-sm">
+              <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg">
                 <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
               </div>
             </div>
