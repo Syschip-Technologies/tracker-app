@@ -5,6 +5,7 @@ export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
 export const JOURNAL_PRESET_SWATCH_VALUES = [
   'emerald',
   'amber',
+  'yellow',
   'rose',
   'blue',
   'violet',
@@ -53,6 +54,7 @@ export const JOURNAL_MOOD_SERIES_ID = 'mood';
 export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: string }> = [
   { value: 'emerald', label: 'Emerald' },
   { value: 'amber', label: 'Amber' },
+  { value: 'yellow', label: 'Yellow' },
   { value: 'rose', label: 'Rose' },
   { value: 'blue', label: 'Blue' },
   { value: 'violet', label: 'Violet' },
@@ -90,7 +92,7 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
     enabled: true,
     options: [
       { id: 'great', label: 'Great', swatch: 'emerald', sortOrder: 0 },
-      { id: 'okay', label: 'Okay', swatch: 'amber', sortOrder: 1 },
+      { id: 'okay', label: 'Okay', swatch: 'yellow', sortOrder: 1 },
       { id: 'challenging', label: 'Challenging', swatch: 'rose', sortOrder: 2 }
     ]
   },
@@ -144,7 +146,7 @@ export const createDefaultJournalTags = () => cloneJournalTags(defaultTags());
 export const isJournalPresetSwatch = (swatch: JournalSwatch): swatch is JournalPresetSwatch =>
   JOURNAL_PRESET_SWATCH_VALUES.includes(swatch as JournalPresetSwatch);
 
-export const AUTO_TAG_SWATCH_ORDER = ['blue', 'emerald', 'rose', 'violet', 'cyan', 'amber', 'orange', 'lime', 'pink'] as const;
+export const AUTO_TAG_SWATCH_ORDER = ['blue', 'emerald', 'rose', 'violet', 'cyan', 'amber', 'yellow', 'orange', 'lime', 'pink'] as const;
 
 const titleCaseJournalTagLabel = (value: string) => value
   .split(' ')
