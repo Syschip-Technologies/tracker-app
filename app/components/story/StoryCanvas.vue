@@ -88,23 +88,18 @@ type EventCardLayout = {
   isDisplaced: boolean;
 };
 
-type EventMediaFitMode = 'cover' | 'contain';
-
 type EventMediaPreviewTile = {
   media: StoryEventMediaItem;
   originalIndex: number;
-  className: string;
-  fit: EventMediaFitMode;
+  itemStyle: Record<string, string>;
 };
 
 type EventMediaPreviewPlan = {
   maxCardHeight: number;
   estimatedCardHeight: number;
   mediaHeight: number;
-  gridClass: string;
-  gridStyle: Record<string, string>;
+  stripStyle: Record<string, string>;
   tiles: EventMediaPreviewTile[];
-  hiddenCount: number;
   descriptionLines: number;
 };
 
@@ -153,6 +148,8 @@ const EVENT_CARD_TEXT_CHROME_HEIGHT_PX = 90;
 const EVENT_CARD_DESC_DIVIDER_HEIGHT_PX = 22;
 const EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES = 2;
 const EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES = 0;
+const EVENT_MEDIA_STRIP_GAP_PX = 12;
+const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 32;
 const PHASE_MARKER_WIDTH_PX = 210;
 const PHASE_MARKER_MIN_WIDTH_PX = 172;
 const PHASE_MARKER_HEIGHT_PX = 48;
@@ -527,6 +524,8 @@ const phaseMarkerWidthForSide = (side: 'left' | 'right') => Math.max(
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 const eventMediaAspectRatioById = shallowReactive<Record<string, number>>({});
+const eventMediaStripElementById = new Map<string, HTMLElement>();
+const eventMediaStripStateById = shallowReactive<Record<string, { index: number; canScrollLeft: boolean; canScrollRight: boolean }>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
 
 const sectionAnchorBand = (layout: SectionLayout) => {
@@ -775,6 +774,60 @@ const setEventMediaAspectRatio = (mediaId: string, event: Event) => {
   const target = event.target;
   if (!(target instanceof HTMLImageElement) || target.naturalWidth <= 0 || target.naturalHeight <= 0) return;
   eventMediaAspectRatioById[mediaId] = target.naturalWidth / target.naturalHeight;
+};
+const updateEventMediaStripState = (eventId: string) => {
+  const el = eventMediaStripElementById.get(eventId);
+  if (!el) {
+    eventMediaStripStateById[eventId] = { index: 0, canScrollLeft: false, canScrollRight: false };
+    return;
+  }
+
+  const children = [...el.children].filter((child): child is HTMLElement => child instanceof HTMLElement);
+  const viewportCenter = el.scrollLeft + (el.clientWidth / 2);
+  let nearestIndex = 0;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  children.forEach((child, index) => {
+    const childCenter = child.offsetLeft + (child.offsetWidth / 2);
+    const distance = Math.abs(childCenter - viewportCenter);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestIndex = index;
+    }
+  });
+
+  eventMediaStripStateById[eventId] = {
+    index: nearestIndex,
+    canScrollLeft: el.scrollLeft > 2,
+    canScrollRight: el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+  };
+};
+const setEventMediaStripRef = (eventId: string, el: Element | null) => {
+  if (!(el instanceof HTMLElement)) {
+    eventMediaStripElementById.delete(eventId);
+    return;
+  }
+  eventMediaStripElementById.set(eventId, el);
+  requestAnimationFrame(() => updateEventMediaStripState(eventId));
+};
+const eventMediaStripState = (eventId: string) => eventMediaStripStateById[eventId] ?? {
+  index: 0,
+  canScrollLeft: false,
+  canScrollRight: false
+};
+const eventMediaActiveTile = (layout: EventCardLayout) => {
+  const state = eventMediaStripState(layout.entry.event.id);
+  return layout.previewPlan.tiles[Math.min(state.index, layout.previewPlan.tiles.length - 1)] ?? layout.previewPlan.tiles[0] ?? null;
+};
+const eventMediaHasOverflow = (eventId: string) => {
+  const state = eventMediaStripState(eventId);
+  return state.canScrollLeft || state.canScrollRight;
+};
+const scrollEventMedia = (eventId: string, direction: 'previous' | 'next') => {
+  const el = eventMediaStripElementById.get(eventId);
+  if (!el) return;
+  const delta = el.clientWidth * (direction === 'previous' ? -0.82 : 0.82);
+  el.scrollBy({ left: delta, behavior: 'smooth' });
+  window.setTimeout(() => updateEventMediaStripState(eventId), 260);
 };
 const markerHoveredPhaseId = ref<string | null>(null);
 const pathHoveredPhaseId = ref<string | null>(null);
@@ -1025,10 +1078,6 @@ const eventCardMaxHeightPx = () => Math.min(
   Math.max(320, Math.floor(viewportHeightPx.value * EVENT_CARD_MAX_HEIGHT_RATIO))
 );
 const eventMediaAspectRatio = (media: StoryEventMediaItem) => eventMediaAspectRatioById[media.id] ?? 1.18;
-const eventMediaFitMode = (media: StoryEventMediaItem): EventMediaFitMode => {
-  const ratio = eventMediaAspectRatio(media);
-  return ratio < 0.72 || ratio > 2.1 ? 'contain' : 'cover';
-};
 const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, maxCardHeight: number) => {
   if (!eventHasDescription(event)) return 0;
   const available = maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - mediaHeight - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX;
@@ -1046,10 +1095,8 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
         ? EVENT_CARD_DESC_DIVIDER_HEIGHT_PX + (descriptionLines * EVENT_CARD_DESC_LINE_HEIGHT_PX)
         : 0),
       mediaHeight: 0,
-      gridClass: '',
-      gridStyle: {},
+      stripStyle: {},
       tiles: [],
-      hiddenCount: 0,
       descriptionLines
     };
   }
@@ -1058,60 +1105,21 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
     EVENT_CARD_MIN_MEDIA_HEIGHT_PX,
     maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX
   );
-  const visibleTarget = mediaBudget >= 300 ? 6 : mediaBudget >= 220 ? 4 : mediaBudget >= 170 ? 2 : 1;
-  const visibleCount = Math.max(1, Math.min(event.media.length, visibleTarget));
-  const hiddenCount = Math.max(0, event.media.length - visibleCount);
-  const visibleMedia = event.media.slice(0, visibleCount);
-  const portraitWeight = visibleMedia.filter((media) => eventMediaAspectRatio(media) < 0.9).length;
-  const panoramaWeight = visibleMedia.filter((media) => eventMediaAspectRatio(media) > 1.9).length;
-
-  let gridClass = 'grid-cols-1';
-  let baseRowHeight = clampNumber(cardWidth * 0.52, 190, 320);
-  const tiles: EventMediaPreviewTile[] = visibleMedia.map((media, index) => ({
-    media,
-    originalIndex: index,
-    className: '',
-    fit: eventMediaFitMode(media)
-  }));
-
-  if (visibleCount === 1) {
-    gridClass = 'grid-cols-1';
-    const ratio = eventMediaAspectRatio(visibleMedia[0]!);
-    baseRowHeight = ratio < 0.9
-      ? clampNumber(cardWidth * 0.66, 220, mediaBudget)
-      : ratio > 1.9
-        ? clampNumber(cardWidth * 0.34, 180, mediaBudget)
-        : clampNumber(cardWidth * 0.52, 190, mediaBudget);
-    tiles[0]!.className = 'col-span-1 row-span-1';
-  } else if (visibleCount === 2) {
-    gridClass = 'grid-cols-2';
-    baseRowHeight = portraitWeight >= 1
-      ? clampNumber((cardWidth / 2) * 1.02, 160, 240)
-      : clampNumber((cardWidth / 2) * 0.8, 138, 210);
-    tiles.forEach((tile) => { tile.className = 'col-span-1 row-span-1'; });
-  } else if (visibleCount <= 4) {
-    gridClass = 'grid-cols-2';
-    baseRowHeight = portraitWeight >= 2
-      ? clampNumber((cardWidth / 2) * 0.92, 124, 190)
-      : clampNumber((cardWidth / 2) * 0.76, 110, 176);
-    if (visibleCount === 3) {
-      tiles[0]!.className = 'col-span-2 row-span-1';
-      tiles[1]!.className = 'col-span-1 row-span-1';
-      tiles[2]!.className = 'col-span-1 row-span-1';
-    } else {
-      tiles.forEach((tile) => { tile.className = 'col-span-1 row-span-1'; });
-    }
-  } else {
-    gridClass = 'grid-cols-3';
-    baseRowHeight = panoramaWeight >= 2
-      ? clampNumber((cardWidth / 3) * 0.7, 94, 146)
-      : clampNumber((cardWidth / 3) * 0.88, 102, 154);
-    tiles.forEach((tile) => { tile.className = 'col-span-1 row-span-1'; });
-  }
-
-  const rowCount = visibleCount === 1 ? 1 : visibleCount === 2 ? 1 : visibleCount <= 4 ? 2 : 2;
-  const mediaHeight = clampNumber(baseRowHeight * rowCount, EVENT_CARD_MIN_MEDIA_HEIGHT_PX, mediaBudget);
+  const mediaHeight = clampNumber(cardWidth * 0.46, EVENT_CARD_MIN_MEDIA_HEIGHT_PX, Math.min(320, mediaBudget));
   const descriptionLines = eventDescriptionLinesForPlan(event, mediaHeight, maxCardHeight);
+  const itemHeight = Math.max(96, mediaHeight - EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX);
+  const tiles: EventMediaPreviewTile[] = event.media.map((media, index) => {
+    const ratio = eventMediaAspectRatio(media);
+    const naturalWidth = itemHeight * ratio;
+    const itemWidth = Math.round(clampNumber(naturalWidth, Math.min(92, cardWidth), cardWidth));
+    return {
+      media,
+      originalIndex: index,
+      itemStyle: {
+        width: `${itemWidth}px`
+      }
+    };
+  });
 
   return {
     maxCardHeight,
@@ -1119,13 +1127,11 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
       + EVENT_CARD_TEXT_CHROME_HEIGHT_PX
       + (descriptionLines > 0 ? EVENT_CARD_DESC_DIVIDER_HEIGHT_PX + (descriptionLines * EVENT_CARD_DESC_LINE_HEIGHT_PX) : 0),
     mediaHeight,
-    gridClass,
-    gridStyle: {
-      gridTemplateRows: `repeat(${rowCount}, minmax(0, 1fr))`,
-      height: `${Math.round(mediaHeight)}px`
+    stripStyle: {
+      height: `${Math.round(mediaHeight)}px`,
+      gap: `${EVENT_MEDIA_STRIP_GAP_PX}px`
     },
     tiles,
-    hiddenCount,
     descriptionLines
   };
 };
@@ -1338,36 +1344,66 @@ const baseRailD = computed(() => {
           @mouseleave="eventHoverLeave"
           @click="emit('edit-event', layout.entry.event.id)"
         >
-          <!-- Photos: full-bleed top, 2×2 grid, zero gap -->
+          <!-- Photos: horizontal filmstrip with a single active-image wash behind it. -->
           <div
             v-if="layout.previewPlan.tiles.length"
-            class="grid gap-0"
-            :class="layout.previewPlan.gridClass"
-            :style="layout.previewPlan.gridStyle"
+            class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
+            :style="{ height: `${layout.previewPlan.mediaHeight}px` }"
           >
-            <button
-              v-for="(tile, previewIndex) in layout.previewPlan.tiles"
-              :key="tile.media.id"
-              type="button"
-              class="group/img relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
-              :class="tile.className"
-              @click.stop="openLightbox(layout.entry.event.title, layout.entry.event.media, tile.originalIndex)"
+            <img
+              v-if="eventMediaActiveTile(layout)"
+              :src="eventMediaActiveTile(layout)!.media.thumbUrl || eventMediaActiveTile(layout)!.media.originalUrl"
+              alt=""
+              class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl saturate-110"
+              aria-hidden="true"
             >
-              <img
-                :src="tile.media.thumbUrl || tile.media.originalUrl"
-                alt=""
-                class="h-full w-full"
-                :class="tile.fit === 'contain' ? 'object-contain p-1.5' : 'object-cover'"
-                @load="setEventMediaAspectRatio(tile.media.id, $event)"
+            <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.20),transparent_18%,transparent_82%,rgba(0,0,0,0.20))]" />
+            <div
+              :ref="(el) => setEventMediaStripRef(layout.entry.event.id, el as Element | null)"
+              class="story-event-media-strip relative z-10 flex h-full snap-x snap-proximity overflow-x-auto px-4 py-4"
+              :style="layout.previewPlan.stripStyle"
+              @scroll.passive="updateEventMediaStripState(layout.entry.event.id)"
+            >
+              <button
+                v-for="tile in layout.previewPlan.tiles"
+                :key="tile.media.id"
+                type="button"
+                class="relative h-full shrink-0 snap-center overflow-hidden rounded-[10px] bg-[color:var(--story-event-card-media-bg)] shadow-[0_10px_28px_rgba(0,0,0,0.18)]"
+                :style="tile.itemStyle"
+                @click.stop="openLightbox(layout.entry.event.title, layout.entry.event.media, tile.originalIndex)"
               >
-              <div
-                v-if="previewIndex === layout.previewPlan.tiles.length - 1 && layout.previewPlan.hiddenCount > 0"
-                class="absolute inset-0 grid place-items-center text-sm font-semibold text-white"
-                :style="{ background: 'var(--story-event-card-overlay)' }"
-              >
-                +{{ layout.previewPlan.hiddenCount }}
-              </div>
+                <img
+                  :src="tile.media.thumbUrl || tile.media.originalUrl"
+                  alt=""
+                  class="h-full w-full object-contain"
+                  @load="setEventMediaAspectRatio(tile.media.id, $event); updateEventMediaStripState(layout.entry.event.id)"
+                >
+              </button>
+            </div>
+            <button
+              v-if="eventMediaStripState(layout.entry.event.id).canScrollLeft"
+              type="button"
+              class="absolute left-3 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/62 text-white opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.28)] backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              aria-label="Previous photo"
+              @click.stop="scrollEventMedia(layout.entry.event.id, 'previous')"
+            >
+              <UIcon name="i-lucide-chevron-left" class="h-4 w-4" />
             </button>
+            <button
+              v-if="eventMediaStripState(layout.entry.event.id).canScrollRight"
+              type="button"
+              class="absolute right-3 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/62 text-white opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.28)] backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              aria-label="Next photo"
+              @click.stop="scrollEventMedia(layout.entry.event.id, 'next')"
+            >
+              <UIcon name="i-lucide-chevron-right" class="h-4 w-4" />
+            </button>
+            <div
+              v-if="eventMediaHasOverflow(layout.entry.event.id)"
+              class="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/58 px-2 py-1 text-[11px] font-medium leading-none text-white opacity-0 shadow-[0_8px_20px_rgba(0,0,0,0.22)] backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+            >
+              {{ eventMediaStripState(layout.entry.event.id).index + 1 }} / {{ layout.previewPlan.tiles.length }}
+            </div>
           </div>
 
           <!-- Text body: distinct surface bg -->

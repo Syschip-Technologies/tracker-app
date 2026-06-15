@@ -1236,3 +1236,12 @@ body {
 .nowrap {
   white-space: nowrap;
 }
+
+.story-event-media-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.story-event-media-strip::-webkit-scrollbar {
+  display: none;
+}
