@@ -1120,7 +1120,6 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
       + (descriptionLines > 0 ? EVENT_CARD_DESC_DIVIDER_HEIGHT_PX + (descriptionLines * EVENT_CARD_DESC_LINE_HEIGHT_PX) : 0),
     mediaHeight,
     stripStyle: {
-      height: `${Math.round(mediaHeight)}px`,
       gap: `${EVENT_MEDIA_STRIP_GAP_PX}px`
     },
     mediaItems,
@@ -1173,7 +1172,10 @@ const eventMediaStripView = (layout: EventCardLayout): EventMediaStripView => {
   const mediaItems = layout.previewPlan.mediaItems;
   if (!mediaItems.length) return { tiles: [], contentStyle: {} };
   const activeIndex = eventMediaStripIndex(layout.entry.event.id, mediaItems.length);
-  const targetCount = Math.min(mediaItems.length, (EVENT_MEDIA_VISIBLE_WINDOW_RADIUS * 2) + 1);
+  const isOverflowing = eventMediaCanNavigate(layout);
+  const targetCount = isOverflowing
+    ? Math.min(mediaItems.length, (EVENT_MEDIA_VISIBLE_WINDOW_RADIUS * 2) + 1)
+    : mediaItems.length;
   const start = clampNumber(
     activeIndex === 0 ? 0 : activeIndex - EVENT_MEDIA_VISIBLE_WINDOW_RADIUS,
     0,
@@ -1193,7 +1195,11 @@ const eventMediaStripView = (layout: EventCardLayout): EventMediaStripView => {
   });
 
   if (activeIndex === 0) {
-    return { tiles, contentStyle: { transform: 'translateX(0px)' } };
+    const stripWidth = eventMediaTotalStripWidth(layout);
+    const translateX = isOverflowing
+      ? 0
+      : Math.max(0, Math.round((eventMediaViewportWidth(layout) - stripWidth) / 2));
+    return { tiles, contentStyle: { transform: `translateX(${translateX}px)` } };
   }
 
   const activeTileIndex = activeIndex - start;
@@ -1418,7 +1424,7 @@ const baseRailD = computed(() => {
           <!-- Photos: horizontal filmstrip with a single active-image wash behind it. -->
           <div
             v-if="layout.previewPlan.mediaItems.length"
-            class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
+            class="relative overflow-hidden bg-[color:var(--story-event-card-body-bg)]"
             :style="{ height: `${layout.previewPlan.mediaHeight}px` }"
           >
             <img
@@ -1490,7 +1496,7 @@ const baseRailD = computed(() => {
             class="px-4 pb-4 pt-3"
             :style="{ background: 'var(--story-event-card-body-bg)' }"
           >
-            <div class="flex items-baseline justify-between gap-3">
+            <div class="flex items-center justify-between gap-3">
               <h3 class="min-w-0 truncate text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-title)]">
                 {{ layout.entry.event.title }}
               </h3>
