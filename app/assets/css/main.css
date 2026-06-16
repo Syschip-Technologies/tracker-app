@@ -358,12 +358,12 @@
 
   /* Event card — light mode: sleek palette-aware plate, distinct from the canvas. */
   --story-event-card-body-bg: color-mix(in srgb, var(--light-palette-100) 74%, white 26%);
-  --story-event-card-border: color-mix(in srgb, var(--light-palette-400) 42%, white 58%);
+  --story-event-card-border: transparent;
   --story-event-card-border-hover: color-mix(in srgb, var(--ui-primary) 28%, var(--light-palette-400) 72%);
   --story-event-card-title: var(--ui-text-highlighted);
   --story-event-card-muted: var(--ui-text-toned);
   --story-event-card-kicker: var(--ui-text-muted);
-  --story-event-card-divider: color-mix(in srgb, var(--light-palette-300) 72%, white 28%);
+  --story-event-card-divider: color-mix(in srgb, var(--light-palette-400) 34%, white 66%);
   --story-event-card-media-bg: color-mix(in srgb, var(--light-palette-200) 80%, white 20%);
   --story-event-card-overlay: rgba(0 0 0 / 0.38);
   --story-event-card-pill-bg: color-mix(in srgb, var(--light-palette-50) 62%, white 38%);
@@ -702,12 +702,12 @@
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
   /* Event card — dark mode: blackened neutral plate with subtle palette sensitivity. */
   --story-event-card-body-bg: color-mix(in srgb, black 42%, var(--ui-bg-muted) 58%);
-  --story-event-card-border: color-mix(in srgb, black 20%, var(--ui-border) 80%);
+  --story-event-card-border: transparent;
   --story-event-card-border-hover: color-mix(in srgb, var(--ui-text-muted) 26%, var(--ui-border) 74%);
   --story-event-card-title: var(--color-white);
   --story-event-card-muted: var(--ui-color-neutral-400);
   --story-event-card-kicker: var(--ui-color-neutral-500);
-  --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 9%, black 91%);
+  --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 24%, var(--story-event-card-body-bg) 76%);
   --story-event-card-media-bg: color-mix(in srgb, black 58%, var(--ui-bg) 42%);
   --story-event-card-overlay: rgba(0 0 0 / 0.52);
   --story-event-card-pill-bg: color-mix(in srgb, black 32%, var(--ui-bg-muted) 68%);
