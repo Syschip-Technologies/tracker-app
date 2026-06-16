@@ -12,6 +12,12 @@ const isInvalidSessionError = (value: unknown) => {
   return /Unexpected token\s*</i.test(haystack) || /not valid JSON/i.test(haystack)
 }
 
+const isAbortAuthError = (value: unknown) => {
+  const message = String((value as any)?.message ?? value ?? '')
+  const name = String((value as any)?.name ?? '')
+  return /abort|AbortError/i.test(name) || /signal.*aborted|aborted/i.test(message)
+}
+
 const clearClientAuthState = () => {
   if (!import.meta.client) {
     return
@@ -79,7 +85,7 @@ export const useSignOut = () => {
       try {
         sessionResult = await supabase.auth.getSession()
       } catch (error) {
-        if (isInvalidSessionError(error)) {
+        if (isInvalidSessionError(error) || isAbortAuthError(error)) {
           sessionResult = { data: { session: null }, error: null } as Awaited<ReturnType<typeof supabase.auth.getSession>>
         } else {
           throw error
@@ -102,7 +108,7 @@ export const useSignOut = () => {
         const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('revoke-timeout')), 1500))
         await Promise.race([revoke, timeout])
       } catch (err: any) {
-        if (!handleExpectedError(err)) {
+        if (!handleExpectedError(err) && !isAbortAuthError(err)) {
           console.warn('Global sign-out error (ignored):', err?.message || err)
         }
       }
