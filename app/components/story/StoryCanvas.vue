@@ -1427,7 +1427,7 @@ const baseRailD = computed(() => {
               v-if="eventMediaBleedUrl(layout)"
               :src="eventMediaBleedUrl(layout)!"
               alt=""
-              class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl saturate-110"
+              class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-2xl saturate-150"
               loading="lazy"
               decoding="async"
               aria-hidden="true"
@@ -1494,7 +1494,7 @@ const baseRailD = computed(() => {
           >
             <div
               v-if="layout.previewPlan.mediaItems.length"
-              class="-mx-4 mb-3 h-px"
+              class="-mx-4 mb-3 -mt-3 h-px"
               :style="{ background: 'var(--story-event-card-divider)' }"
             />
             <div class="flex items-center justify-between gap-3">
