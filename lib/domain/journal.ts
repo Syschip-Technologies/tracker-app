@@ -20,6 +20,40 @@ export const journalPresetSwatchSchema = z.enum(JOURNAL_PRESET_SWATCH_VALUES);
 const journalCustomSwatchSchema = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/);
 export const journalSwatchSchema = z.union([journalPresetSwatchSchema, journalCustomSwatchSchema]);
 
+const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const LEGACY_SWATCH_ALIASES: Record<string, JournalPresetSwatch> = {
+  aqua: 'cyan',
+  cobalt: 'blue',
+  fuchsia: 'pink',
+  green: 'emerald',
+  indigo: 'violet',
+  lavender: 'violet',
+  leaf: 'lime',
+  purple: 'violet',
+  red: 'rose',
+  sky: 'blue',
+  tangerine: 'orange',
+  teal: 'cyan',
+  yellow: 'amber'
+};
+
+export const coerceJournalSwatch = (
+  value: unknown,
+  fallback: JournalSwatch = 'blue'
+): JournalSwatch => {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+  if (HEX_COLOR_PATTERN.test(trimmed)) return `#${trimmed.slice(1).toUpperCase()}`;
+
+  const normalized = trimmed.toLocaleLowerCase();
+  if (JOURNAL_PRESET_SWATCH_VALUES.includes(normalized as JournalPresetSwatch)) {
+    return normalized as JournalPresetSwatch;
+  }
+
+  return LEGACY_SWATCH_ALIASES[normalized] ?? fallback;
+};
+
 export const journalStatusSeriesSourceSchema = z.enum(['preset', 'custom']);
 
 export const journalStatusOptionSchema = z.object({
