@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';

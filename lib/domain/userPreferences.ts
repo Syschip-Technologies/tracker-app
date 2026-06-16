@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
 import {
+  coerceJournalSwatch,
   createDefaultJournalStatusSeries,
   createDefaultJournalTags,
   JOURNAL_MOOD_SERIES_ID,
@@ -68,12 +69,41 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
     value.storyTimeZone = value.milestonesTimeZone;
   }
 
+  if (Array.isArray(value.journalStatusSeries)) {
+    const defaultSeries = createDefaultJournalStatusSeries();
+    const defaultSeriesById = new Map(defaultSeries.map((series) => [series.id, series]));
+
+    value.journalStatusSeries = (value.journalStatusSeries as unknown[]).map((seriesLike) => {
+      if (!seriesLike || typeof seriesLike !== 'object' || Array.isArray(seriesLike)) return seriesLike;
+      const series = { ...(seriesLike as Record<string, unknown>) };
+      const defaultSeriesMatch = typeof series.id === 'string' ? defaultSeriesById.get(series.id) : null;
+
+      if (Array.isArray(series.options)) {
+        series.options = (series.options as unknown[]).map((optionLike, index) => {
+          if (!optionLike || typeof optionLike !== 'object' || Array.isArray(optionLike)) return optionLike;
+          const option = { ...(optionLike as Record<string, unknown>) };
+          const defaultOption = defaultSeriesMatch?.options[index];
+          option.swatch = coerceJournalSwatch(option.swatch, defaultOption?.swatch ?? 'blue');
+          return option;
+        });
+      }
+
+      return series;
+    });
+  }
+
   if (Array.isArray(value.journalTags)) {
+    const defaultTags = createDefaultJournalTags();
+    const defaultTagById = new Map(defaultTags.map((tag) => [tag.id, tag]));
     const rawTags = (value.journalTags as unknown[]).filter((tag): tag is Record<string, unknown> => (
       !!tag && typeof tag === 'object' && !Array.isArray(tag)
     ));
     value.journalTags = rawTags.map((tag, index) => ({
       ...tag,
+      swatch: coerceJournalSwatch(
+        tag.swatch,
+        typeof tag.id === 'string' ? (defaultTagById.get(tag.id)?.swatch ?? 'blue') : 'blue'
+      ),
       sortOrder: index
     }));
   }
