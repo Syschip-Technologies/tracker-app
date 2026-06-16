@@ -155,7 +155,7 @@ const EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES = 2;
 const EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES = 0;
 const EVENT_MEDIA_STRIP_GAP_PX = 8;
 const EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX = 16;
-const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 0;
+const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 8;
 const EVENT_MEDIA_VISIBLE_WINDOW_RADIUS = 2;
 const PHASE_MARKER_WIDTH_PX = 210;
 const PHASE_MARKER_MIN_WIDTH_PX = 172;
@@ -1435,7 +1435,7 @@ const baseRailD = computed(() => {
               aria-hidden="true"
             />
             <div
-              class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-0"
+              class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-1"
             >
               <div
                 class="flex h-full snap-x snap-proximity transition-transform duration-300 ease-out"
