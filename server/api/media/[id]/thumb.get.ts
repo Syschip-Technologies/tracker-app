@@ -1,6 +1,6 @@
-import { createError, setHeader } from 'h3';
-import { blob } from 'hub:blob';
+import { createError } from 'h3';
 import { getMediaRow } from '~~/server/db/repositories/media';
+import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { requireUserId } from '~~/server/utils/auth';
 
 export default defineEventHandler(async (event) => {
@@ -15,9 +15,17 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
 
-  setHeader(event, 'Cache-Control', 'private, max-age=31536000, immutable');
-  setHeader(event, 'Vary', 'Cookie');
-  setHeader(event, 'Content-Security-Policy', "default-src 'none';");
-  return blob.serve(event, row.thumbPathname);
-});
+  const file = await readMediaBlob(row.thumbPathname, row.thumbContentType);
+  if (!file) {
+    throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  }
 
+  return new Response(file.body, {
+    headers: {
+      'Content-Type': file.contentType,
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      Vary: 'Cookie',
+      'Content-Security-Policy': "default-src 'none';"
+    }
+  });
+});

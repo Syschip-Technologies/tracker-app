@@ -3,23 +3,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nuxt dev",
-    "dev:stable": "NUXT_DEV_DISABLE_HMR=1 nuxt dev",
-    "build": "nuxt build",
+    "dev": "node ./node_modules/nuxt/bin/nuxt.mjs dev",
+    "dev:stable": "NUXT_DEV_DISABLE_HMR=1 node ./node_modules/nuxt/bin/nuxt.mjs dev",
+    "build": "node ./node_modules/nuxt/bin/nuxt.mjs build",
     "preview": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler dev --remote --config wrangler.staging.jsonc",
     "deploy:prod": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler deploy --config wrangler.jsonc",
     "deploy:staging": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler deploy --config wrangler.staging.jsonc",
-    "postinstall": "nuxt prepare",
+    "postinstall": "node ./node_modules/nuxt/bin/nuxt.mjs prepare",
     "lint": "bash scripts/lint",
-    "typecheck": "nuxt typecheck",
+    "typecheck": "node ./node_modules/nuxt/bin/nuxt.mjs typecheck",
     "gate": "bash scripts/gate",
     "gate:ui": "bash scripts/gate-ui"
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.1",
     "@libsql/client": "^0.10.0",
     "@nuxt/eslint": "^1.9.0",
     "@nuxt/fonts": "^0.11.4",
-    "@nuxt/ui": "^4.1.0",
+    "@nuxt/ui": "^4.6.0",
     "@nuxthub/core": "^0.10.4",
     "@nuxtjs/color-mode": "^3.4.0",
     "@nuxtjs/robots": "^6.0.6",
@@ -28,7 +29,9 @@
     "@sentry/browser": "^10.46.0",
     "@sentry/core": "^10.46.0",
     "@sentry/nuxt": "^10",
+    "@supabase/supabase-js": "2.90.1",
     "@vercel/blob": "^2.3.0",
+    "@vueuse/core": "^13.9.0",
     "aws4fetch": "^1.0.20",
     "drizzle-orm": "^0.44.7",
     "heic2any": "^0.0.4",
@@ -39,14 +42,20 @@
     "mime": "^4.1.0",
     "nuxt-security": "^2.5.1",
     "posthog-js": "^1.364.0",
+    "reka-ui": "2.9.2",
     "unstorage": "^1.17.4",
     "uqr": "^0.1.2",
-    "vue": "3.5.27",
+    "vidstack": "^1.15.6",
+    "vue": "^3.5.12",
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@iconify-json/bi": "^1.2.7",
+    "@iconify-json/game-icons": "^1.2.4",
     "@iconify-json/lucide": "^1.2.70",
+    "@iconify-json/noto": "^1.2.7",
     "@iconify-json/simple-icons": "^1.2.56",
+    "@iconify-json/solar": "^1.2.5",
     "@nuxt/eslint-config": "^1.9.0",
     "@playwright/test": "^1.57.0",
     "drizzle-kit": "^0.31.5",
@@ -66,9 +75,7 @@
     "@supabase/postgrest-js": "2.90.1",
     "@supabase/supabase-js": "2.90.1",
     "nitropack": "2.13.1",
-    "@nuxt/vite-builder": "4.2.2",
-    "vue": "3.5.27",
-    "@vue/server-renderer": "3.5.27"
+    "@nuxt/vite-builder": "4.2.2"
   },
   "pnpm": {
     "overrides": {
@@ -79,9 +86,7 @@
       "@supabase/supabase-js": "2.90.1",
       "nitropack": "2.13.1",
       "@nuxt/vite-builder": "4.2.2",
-      "@vercel/nft": "^0.27.4",
-      "vue": "3.5.27",
-      "@vue/server-renderer": "3.5.27"
+      "@vercel/nft": "^0.27.4"
     }
   }
 }

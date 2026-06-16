@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
-import { watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -40,8 +41,53 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [[
   }
 ]]);
 
-const showStreak = computed(() => props.showStreakPill !== false && props.summary.streak > 0);
+const menuContent = {
+  side: 'bottom',
+  align: 'end',
+  sideOffset: 8,
+  style: {
+    width: 'max-content',
+    minWidth: '0',
+    maxWidth: 'min(16rem, calc(100vw - 2rem))'
+  }
+} as const;
+
+const menuUi = {
+  content: 'w-max min-w-0',
+  viewport: 'w-max min-w-0',
+  item: 'min-w-0 whitespace-nowrap',
+  itemWrapper: 'min-w-0 flex-none',
+  itemLabel: 'whitespace-nowrap'
+} as const;
+
+const menuButtonUi = {
+  base: 'justify-center p-0',
+  leadingIcon: 'mx-auto'
+} as const;
+
+const hasMounted = ref(false);
+const showStreak = computed(() => hasMounted.value && props.showStreakPill !== false && props.summary.streak > 0);
 const selectedHistoryKey = ref<string | null>(null);
+const headerEl = ref<HTMLElement | null>(null);
+const headerTitleSlotEl = ref<HTMLElement | null>(null);
+const headerTitleMeasureEl = ref<HTMLElement | null>(null);
+const headerTwoRows = ref(false);
+let headerResizeObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+  hasMounted.value = true;
+  queueHeaderLayoutMeasure();
+
+  if (typeof ResizeObserver !== 'undefined' && headerEl.value) {
+    headerResizeObserver = new ResizeObserver(() => queueHeaderLayoutMeasure());
+    headerResizeObserver.observe(headerEl.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  headerResizeObserver?.disconnect();
+  headerResizeObserver = null;
+});
 
 const titleTextClass = computed(() => {
   const length = props.summary.title.trim().length;
@@ -51,11 +97,52 @@ const titleTextClass = computed(() => {
   return '';
 });
 
+const headerClass = computed(() => (
+  headerTwoRows.value ? 'habit-card-header habit-card-header--two-row' : 'habit-card-header'
+));
+
+const headerActionsClass = computed(() => (
+  showStreak.value ? 'habit-card-header__actions--with-streak' : 'habit-card-header__actions--menu-only'
+));
+
+const centerWellClass = computed(() => (
+  headerTwoRows.value
+    ? 'py-1.5 translate-y-0'
+    : 'py-2 -translate-y-0.5'
+));
+
+function queueHeaderLayoutMeasure() {
+  if (typeof window === 'undefined') return;
+  void nextTick(() => {
+    window.requestAnimationFrame(updateHeaderLayout);
+  });
+}
+
+function updateHeaderLayout() {
+  const titleSlot = headerTitleSlotEl.value;
+  const titleMeasure = headerTitleMeasureEl.value;
+  if (!headerEl.value || !titleSlot || !titleMeasure) return;
+
+  const titleSafetyBuffer = 2;
+  const oneLineTitleFits = titleMeasure.scrollWidth <= titleSlot.clientWidth - titleSafetyBuffer;
+  const shouldUseTwoRows = !oneLineTitleFits;
+
+  if (headerTwoRows.value !== shouldUseTwoRows) {
+    headerTwoRows.value = shouldUseTwoRows;
+  }
+}
+
 watch(
   () => `${props.summary.habit.id}:${props.summary.historyItems.map((item) => item.key).join('|')}`,
   () => {
     selectedHistoryKey.value = null;
   }
+);
+
+watch(
+  [() => props.summary.title, showStreak, titleTextClass],
+  () => queueHeaderLayoutMeasure(),
+  { flush: 'post' }
 );
 
 const defaultHistoryKey = computed(() => {
@@ -85,28 +172,6 @@ const normalizeDirection = (direction: unknown): 'at-least' | 'at-most' => {
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = String(dateKey || '').split('-').map((value) => Number.parseInt(value, 10));
   return new Date(year || 1970, (month || 1) - 1, day || 1);
-}
-
-function cadenceLabelForTooltip(config: NonNullable<typeof props.summary.habit.currentConfig>): string {
-  if (config.trackingMode === 'boolean' && config.boolean) {
-    const unit = config.boolean.unit || 'day';
-    const interval = config.boolean.interval || 1;
-    if (unit === 'day' && interval === 1) return 'Daily';
-    if (unit === 'week' && interval === 1) return 'Weekly';
-    if (unit === 'month' && interval === 1) return 'Monthly';
-    return `Every ${interval} ${interval === 1 ? unit : `${unit}s`}`;
-  }
-
-  if (config.trackingMode === 'measured' && config.measured) {
-    const unit = config.measured.cadenceUnit || 'day';
-    const interval = config.measured.cadenceInterval || 1;
-    if (unit === 'day' && interval === 1) return 'Daily';
-    if (unit === 'week' && interval === 1) return 'Weekly';
-    if (unit === 'month' && interval === 1) return 'Monthly';
-    return `Every ${interval} ${interval === 1 ? unit : `${unit}s`}`;
-  }
-
-  return 'Cadence';
 }
 
 const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
@@ -142,11 +207,6 @@ const activeSingleDayLabel = computed(() => {
   if (!key || key === 'current') return '';
   const date = parseDateKey(key);
   return `${date.getDate()}/${date.getMonth() + 1}`;
-});
-
-const activeSingleDayIsCurrent = computed(() => {
-  if (activeHistoryItem.value) return !!activeHistoryItem.value.isCurrent;
-  return true;
 });
 
 const activeReferenceDateKey = computed(() => {
@@ -330,59 +390,38 @@ const cardFillSvgFill = computed(() => {
   return 'var(--habit-card-fill-neutral)';
 });
 
-const showTopStatusBorder = computed(() => (
-  !!topStatusBorderClass.value && (!activeHistoryItem.value || !!activeHistoryItem.value.isCurrent)
+const showDueTodayIconSignal = computed(() => (
+  props.summary.sectionKey === 'due-today'
+  && (!activeHistoryItem.value || !!activeHistoryItem.value.isCurrent)
 ));
 
-const topStatusBorderClass = computed(() => {
-  const tone = props.summary.sectionTone;
-  if (tone === 'success') return 'bg-[color:var(--habit-section-success-accent)]';
-  if (tone === 'warning') return 'bg-[color:var(--habit-topline-attention-accent)]';
-  if (tone === 'error') return 'bg-[color:var(--habit-section-error-accent)]';
-  return '';
-});
+const habitIconShellClass = computed(() => (
+  showDueTodayIconSignal.value
+    ? 'bg-[color:var(--habit-topline-attention-accent)] text-toned shadow-sm'
+    : 'text-toned'
+));
 
 const titleTooltip = computed(() => {
   const config = props.summary.habit.currentConfig;
-  if (!config) return null;
-
-  const direction = normalizeDirection(config.direction);
-  const prefix = direction === 'at-most' ? 'At most' : 'At least';
-  const cadence = cadenceLabelForTooltip(config);
-
-  const goal = (() => {
-    if (config.trackingMode === 'boolean' && config.boolean) {
-      const count = config.boolean.count || 1;
-      if (config.boolean.oncePerDay && count === 1) return `${prefix} once`;
-      return `${prefix} ${count}`;
-    }
-
-    if (config.trackingMode === 'measured' && config.measured) {
-      const measured = config.measured;
-      if (measured.category === 'time') {
-        const value = measured.goalValue ?? 0;
-        const unit = measured.goalUnit || measured.unit || measured.timeFormat || 'time';
-        return `${prefix} ${value} ${String(unit).toLowerCase()}`;
-      }
-      if (measured.category === 'count') {
-        const value = measured.everyCount ?? measured.goalValue ?? 0;
-        const unit = measured.countLabelPlural || measured.countLabelSingular || measured.unit || '';
-        return `${prefix} ${value}${unit ? ` ${unit}` : ''}`;
-      }
-      const unit = measured.goalUnit || measured.unit || '';
-      return `${prefix} ${measured.goalValue ?? 0}${unit ? ` ${unit}` : ''}`;
-    }
-
-    return null;
-  })();
-
+  const { goal } = formatHabitGoalTooltip(config);
   const description = (props.summary.description || '').trim() || null;
   if (!goal && !description) return null;
   return {
-    goal: goal ? `Goal: ${cadence} · ${goal}` : cadence ? `Goal: ${cadence}` : null,
+    goal,
     description
   };
 });
+
+const titleTooltipContent = {
+  side: 'bottom',
+  align: 'center',
+  sideOffset: 8
+} as const;
+
+const titleTooltipUi = {
+  content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[28rem]',
+  text: 'block whitespace-normal break-words leading-4'
+} as const;
 
 const tileTooltipUi = {
   content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[22rem]',
@@ -400,6 +439,7 @@ function markerTooltipTitle(marker: HabitPeriodMarker) {
 }
 
 function markerTooltipDetail(marker: HabitPeriodMarker) {
+  if (marker.isFuture) return '';
   return marker.tooltip || '';
 }
 
@@ -413,22 +453,22 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
   return 'text-muted';
 };
 
+const cycleTileLabelClass = (marker: HabitPeriodMarker) => (
+  marker.isInactive || marker.isFuture ? 'text-muted' : 'text-default'
+);
+
 const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
-    return 'border-[color:var(--habit-tile-idle-border)] bg-[color:var(--habit-tile-idle-bg)]';
+    return 'bg-[color:var(--habit-tile-idle-bg)]';
   }
 
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
   if (noProgressUnmet || marker.tone === 'neutral') {
-    return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)]';
+    return 'bg-[color:var(--habit-tile-muted-bg)]';
   }
 
-  return 'border-[color:var(--habit-tile-active-border)] bg-transparent';
+  return 'bg-transparent';
 };
-
-const cycleTileTodayClass = (marker: HabitPeriodMarker) => (
-  marker.isToday ? 'border-primary/70' : ''
-);
 
 function selectHistory(key: string) {
   selectedHistoryKey.value = selectedHistoryKey.value === key ? null : key;
@@ -448,9 +488,9 @@ const isPassiveSuccessTile = (marker: HabitPeriodMarker) => (
 );
 
 const cycleTileFillClass = (marker: HabitPeriodMarker) => {
-  if (marker.tone === 'success') return 'bg-[color:var(--habit-state-success-fill)]';
-  if (marker.tone === 'warning') return 'bg-[color:var(--habit-state-warning-fill)]';
-  if (marker.tone === 'error') return 'bg-[color:var(--habit-state-error-fill)]';
+  if (marker.tone === 'success') return 'bg-[color:var(--habit-history-fill-success)]';
+  if (marker.tone === 'warning') return 'bg-[color:var(--habit-history-fill-warning)]';
+  if (marker.tone === 'error') return 'bg-[color:var(--habit-history-fill-error)]';
   return 'bg-transparent';
 };
 
@@ -468,18 +508,18 @@ const activeSingleDayChipClass = computed(() => {
   const tone = activeProgress.value.ring.tone;
 
   if (tone === 'success') {
-    return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-fill)] text-[var(--habit-mark-success)]';
+    return 'bg-[color:var(--habit-state-success-fill)] text-default';
   }
 
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-fill)] text-[var(--habit-mark-warning)]';
+    return 'bg-[color:var(--habit-state-warning-fill)] text-default';
   }
 
   if (tone === 'error') {
-    return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-fill)] text-[var(--habit-mark-error)]';
+    return 'bg-[color:var(--habit-state-error-fill)] text-default';
   }
 
-  return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)] text-muted';
+  return 'bg-[color:var(--habit-tile-muted-bg)] text-default';
 });
 
 </script>
@@ -492,19 +532,6 @@ const activeSingleDayChipClass = computed(() => {
       body: 'p-0 -m-1',
     }"
   >
-    <UTooltip
-      v-if="showTopStatusBorder"
-      :text="summary.sectionLabel"
-      :delay-duration="0"
-      :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-    >
-      <div
-        aria-hidden="true"
-        class="absolute inset-x-0 top-0 z-20 h-[3px] rounded-t-md"
-        :class="topStatusBorderClass"
-      />
-    </UTooltip>
-
     <div
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 bottom-0 z-0 overflow-hidden opacity-100"
@@ -522,32 +549,44 @@ const activeSingleDayChipClass = computed(() => {
       </svg>
     </div>
 
-	    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
-		      <header class="relative flex min-h-11 items-center justify-between gap-3 px-[0.65rem] pb-0.5 pt-[0.55rem]">
-		        <div class="flex min-w-0 items-center gap-3">
-		          <div class="flex size-8 shrink-0 items-center justify-center">
-		            <UIcon :name="summary.iconName" class="size-[1.15rem] text-toned" />
+	    <article class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col">
+		      <header ref="headerEl" :class="headerClass">
+		        <div class="habit-card-header__icon flex size-8 shrink-0 items-center justify-center">
+		            <UTooltip
+                  v-if="showDueTodayIconSignal"
+                  :text="summary.sectionLabel"
+                  :delay-duration="0"
+                  :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                >
+                  <span class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
+                    <UIcon :name="summary.iconName" class="size-[1.05rem]" />
+                  </span>
+                </UTooltip>
+                <span v-else class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
+                  <UIcon :name="summary.iconName" class="size-[1.15rem]" />
+                </span>
 		          </div>
 
-          <div class="flex min-w-0 items-center gap-4">
+          <div ref="headerTitleSlotEl" class="habit-card-header__title min-w-0">
             <UTooltip
               v-if="titleTooltip"
+              class="inline-flex min-w-0 max-w-full"
               :delay-duration="0"
-              :content="{ side: 'bottom', align: 'start', sideOffset: 8 }"
-              :ui="{ content: 'max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal break-words rounded-lg px-3 py-2' }"
+              :content="titleTooltipContent"
+              :ui="titleTooltipUi"
             >
               <template #content>
-                <div class="flex flex-col gap-1 text-xs">
-                  <p v-if="titleTooltip.goal" class="font-medium text-highlighted">
+                <div class="flex min-w-0 max-w-full flex-col gap-1 text-xs">
+                  <p v-if="titleTooltip.goal" class="break-words font-medium text-highlighted">
                     {{ titleTooltip.goal }}
                   </p>
-                  <p v-if="titleTooltip.description" class="text-muted">
+                  <p v-if="titleTooltip.description" class="break-words text-muted">
                     {{ titleTooltip.description }}
                   </p>
                 </div>
               </template>
 
-              <h2 class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
+              <h2 class="habit-title block max-w-full truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
                 {{ summary.title }}
               </h2>
             </UTooltip>
@@ -560,38 +599,50 @@ const activeSingleDayChipClass = computed(() => {
               {{ summary.title }}
             </h2>
 	          </div>
-	        </div>
 	
-		        <div class="absolute right-[0.4rem] top-1/2 flex -translate-y-1/2 items-center justify-end gap-1.5" @click.stop>
+		        <div class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" :class="headerActionsClass" @click.stop>
 	          <div
 	            v-if="showStreak"
-	            class="flex"
+	            class="inline-flex h-7 items-center rounded-full px-1"
 	            aria-label="Streak"
 	          >
-            <span class="flex items-end justify-center gap-0.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="solar:flame-bold-duotone" class="size-5 text-orange-400 dark:text-orange-400" />
-              <span class="text-md pb-0.5 font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
+            <span class="flex items-center justify-center gap-0.5 text-[var(--habit-mark-warning)]">
+              <UIcon name="i-solar-flame-bold-duotone" class="size-[1.05rem] text-orange-400 dark:text-orange-400" />
+              <span class="text-sm font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
 
           <UDropdownMenu
             :items="menuItems"
-            :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+            :content="menuContent"
+            :ui="menuUi"
           >
             <UButton
               icon="i-lucide-ellipsis-vertical"
               color="neutral"
               variant="ghost"
               size="xs"
+              square
+              aria-label="Habit actions"
+              class="size-7"
+              :ui="menuButtonUi"
               :loading="deleting"
               :disabled="deleting"
             />
           </UDropdownMenu>
         </div>
+        <span
+          ref="headerTitleMeasureEl"
+          aria-hidden="true"
+          class="habit-title habit-title-measure font-semibold tracking-[0.01em]"
+          :class="titleTextClass"
+        >
+          {{ summary.title }}
+        </span>
       </header>
 
       <div class="flex flex-1 flex-col px-[0.35rem] pb-[0.35rem]">
-	        <div class="relative flex flex-1 items-center justify-center py-2 -translate-y-0.5">
+	        <div class="relative flex flex-1 items-center justify-center" :class="centerWellClass">
 	          <div class="group/status relative inline-flex items-center justify-center px-6 py-5">
 	            <div class="center-label text-center transition duration-350 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-7 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-7">
 	              <div class="inline-flex items-end justify-center gap-1">
@@ -637,8 +688,9 @@ const activeSingleDayChipClass = computed(() => {
         <div v-if="activeProgress.layout === 'single-day'" class="flex justify-center py-2">
           <button
             type="button"
-            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border border-[color:var(--habit-tile-active-border)] px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            :class="[activeSingleDayChipClass, activeSingleDayIsCurrent ? 'border-primary/50' : '']"
+            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border-2 px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            :class="activeSingleDayChipClass"
+            style="border-color: var(--habit-current-marker-border);"
             @click="openActiveDate"
           >
             {{ activeSingleDayLabel }}
@@ -686,8 +738,8 @@ const activeSingleDayChipClass = computed(() => {
                   >
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 rounded-[0.35rem] border"
-                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                      class="pointer-events-none absolute inset-0 rounded-[0.35rem]"
+                      :class="cycleTileFrameClass(marker)"
                     />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
@@ -696,7 +748,12 @@ const activeSingleDayChipClass = computed(() => {
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
-                    <span class="relative z-10">{{ marker.label.slice(0, 1) }}</span>
+                    <div
+                      v-if="marker.isToday"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-2 border-[color:var(--habit-current-marker-border)]"
+                    />
+                    <span class="relative z-30" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </button>
 
 	                  <div
@@ -706,8 +763,8 @@ const activeSingleDayChipClass = computed(() => {
 	                  >
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 rounded-[0.35rem] border"
-                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                      class="pointer-events-none absolute inset-0 rounded-[0.35rem]"
+                      :class="cycleTileFrameClass(marker)"
                     />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
@@ -716,7 +773,12 @@ const activeSingleDayChipClass = computed(() => {
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
-                    <span class="relative z-10">{{ marker.label.slice(0, 1) }}</span>
+                    <div
+                      v-if="marker.isToday"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-2 border-[color:var(--habit-current-marker-border)]"
+                    />
+                    <span class="relative z-30" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </div>
                 </UTooltip>
             </div>
@@ -738,7 +800,7 @@ const activeSingleDayChipClass = computed(() => {
                       <p class="font-medium text-highlighted">
                         {{ markerTooltipTitle(marker) }}
                       </p>
-                      <p class="text-muted">
+                      <p v-if="markerTooltipDetail(marker)" class="text-muted">
                         {{ markerTooltipDetail(marker) }}
                       </p>
                     </div>
@@ -753,8 +815,8 @@ const activeSingleDayChipClass = computed(() => {
 	                  >
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 rounded-[0.25rem] border"
-                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                      class="pointer-events-none absolute inset-0 rounded-[0.25rem]"
+                      :class="cycleTileFrameClass(marker)"
                     />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
@@ -762,6 +824,11 @@ const activeSingleDayChipClass = computed(() => {
                       class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.25rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
+                    />
+                    <div
+                      v-if="marker.isToday"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-2 border-[color:var(--habit-current-marker-border)]"
                     />
                   </button>
 
@@ -772,8 +839,8 @@ const activeSingleDayChipClass = computed(() => {
 	                  >
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 rounded-[0.25rem] border"
-                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                      class="pointer-events-none absolute inset-0 rounded-[0.25rem]"
+                      :class="cycleTileFrameClass(marker)"
                     />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
@@ -781,6 +848,11 @@ const activeSingleDayChipClass = computed(() => {
                       class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.25rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
+                    />
+                    <div
+                      v-if="marker.isToday"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-2 border-[color:var(--habit-current-marker-border)]"
                     />
                   </div>
                 </UTooltip>
@@ -810,6 +882,75 @@ const activeSingleDayChipClass = computed(() => {
 <style scoped>
 .habit-card {
   container-type: inline-size;
+}
+
+.habit-card-header {
+  position: relative;
+  display: grid;
+  min-height: 2.75rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.625rem;
+  padding: 0.55rem 0.65rem 0.125rem;
+}
+
+.habit-card-header--two-row {
+  min-height: 3.9rem;
+  grid-template-rows: auto auto;
+  row-gap: 0.125rem;
+  padding-top: 0.6rem;
+  padding-bottom: 0.25rem;
+}
+
+.habit-card-header__icon {
+  grid-column: 1;
+}
+
+.habit-card-header__title {
+  grid-column: 2;
+}
+
+.habit-card-header__actions {
+  grid-column: 3;
+}
+
+.habit-card-header__actions--menu-only {
+  width: 1.75rem;
+}
+
+.habit-card-header__actions--with-streak {
+  width: 5rem;
+}
+
+.habit-card-header--two-row .habit-card-header__icon,
+.habit-card-header--two-row .habit-card-header__actions {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.habit-card-header--two-row .habit-card-header__title {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.habit-card-header--two-row .habit-card-header__title .habit-title {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal !important;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.habit-title-measure {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  width: max-content;
+  max-width: none;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .center-label {

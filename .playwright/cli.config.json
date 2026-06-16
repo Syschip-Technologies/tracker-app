@@ -1,0 +1,17 @@
+{
+  "browser": {
+    "launchOptions": {
+      "channel": "chrome",
+      "headless": false,
+      "args": [
+        "--disable-blink-features=AutomationControlled",
+        "--force-device-scale-factor=1",
+        "--high-dpi-support=1",
+        "--window-size=1536,768"
+      ]
+    },
+    "contextOptions": {
+      "viewport": null
+    }
+  }
+}

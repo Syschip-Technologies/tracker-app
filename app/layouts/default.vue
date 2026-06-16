@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount } from 'vue';
- const isOptionsModalOpen = ref(false);
 
-// Fallback: listen for global CustomEvent in case the popover blocks emit
-if (import.meta.client) {
-  window.addEventListener('open-options-modal', () => {
-    isOptionsModalOpen.value = true;
-  });
-}
+const isOptionsModalOpen = ref(false);
 
 const { status } = useSaveStatus();
 const { pinned, width } = useSidebarState();
@@ -30,13 +24,19 @@ const onHabitsAddHabit = (e: Event) => {
   void launchAddHabitModal(e);
 };
 
+const onOpenOptionsModal = () => {
+  isOptionsModalOpen.value = true;
+};
+
 onMounted(() => {
   if (!import.meta.client) return;
+  window.addEventListener('open-options-modal', onOpenOptionsModal);
   window.addEventListener('habits:add-habit', onHabitsAddHabit);
 });
 
 onBeforeUnmount(() => {
   if (!import.meta.client) return;
+  window.removeEventListener('open-options-modal', onOpenOptionsModal);
   window.removeEventListener('habits:add-habit', onHabitsAddHabit);
 });
 
@@ -54,12 +54,12 @@ onBeforeUnmount(() => {
     <HabitsManagerModal @add-habit="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
     <AddHabitModal />
-	    <main
-	      :class="'flex-1 pb-6 px-10 transition-all duration-300 ease-in-out'"
-	      :style="Object.assign(pinned ? { marginLeft: width + 'px' } : {})"
-	    >
-	      <slot />
-	    </main>
+    <main
+      :class="'flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
+      :style="Object.assign(pinned ? { marginLeft: width + 'px' } : {})"
+    >
+      <slot />
+    </main>
     <!-- Floating Save Indicator bottom-right -->
     <div class="fixed bottom-4 right-4 z-40">
       <SaveIndicator :status="status" />

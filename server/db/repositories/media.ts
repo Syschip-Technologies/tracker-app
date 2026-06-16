@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
 import { dayHabits, dayMedia, days, media } from '~~/server/db/schema';
+import type { MediaKind } from '~~/lib/domain/media';
 
 const nowIso = () => new Date().toISOString();
 
@@ -8,13 +9,31 @@ export type MediaSource = 'desktop' | 'phone';
 
 export type DayMediaItem = {
   id: string;
+  mediaKind: MediaKind;
   source: MediaSource;
   createdAt: string;
   originalContentType: string;
   thumbContentType: string;
   originalUrl: string;
   thumbUrl: string;
+  width: number | null;
+  height: number | null;
+  aspectRatio: number | null;
+  durationMs: number | null;
+  posterTimeMs: number | null;
 };
+
+const normalizeDimension = (value: number | null | undefined) => (
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null
+);
+
+const normalizeAspectRatio = (width: number | null, height: number | null) => (
+  width && height ? width / height : null
+);
+
+const normalizeDuration = (value: number | null | undefined) => (
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : null
+);
 
 export async function ensureDayExists(userId: string, dayDate: string) {
   const db = getDb();
@@ -39,10 +58,15 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
   const rows = await db
     .select({
       id: media.id,
+      mediaKind: media.mediaKind,
       source: media.source,
       createdAt: dayMedia.createdAt,
       originalContentType: media.originalContentType,
-      thumbContentType: media.thumbContentType
+      thumbContentType: media.thumbContentType,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight,
+      durationMs: media.durationMs,
+      posterTimeMs: media.posterTimeMs
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -50,31 +74,53 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
     .orderBy(asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
     .all() as Array<{
     id: string;
+    mediaKind: MediaKind;
     source: MediaSource;
     createdAt: string;
     originalContentType: string;
     thumbContentType: string;
+    originalWidth: number | null;
+    originalHeight: number | null;
+    durationMs: number | null;
+    posterTimeMs: number | null;
   }>;
 
-  return rows.map((row) => ({
-    id: row.id,
-    source: row.source,
-    createdAt: row.createdAt,
-    originalContentType: row.originalContentType,
-    thumbContentType: row.thumbContentType,
-    originalUrl: `/api/media/${row.id}`,
-    thumbUrl: `/api/media/${row.id}/thumb`
-  }));
+  return rows.map((row) => {
+    const width = normalizeDimension(row.originalWidth);
+    const height = normalizeDimension(row.originalHeight);
+    return {
+      id: row.id,
+      mediaKind: row.mediaKind,
+      source: row.source,
+      createdAt: row.createdAt,
+      originalContentType: row.originalContentType,
+      thumbContentType: row.thumbContentType,
+      originalUrl: `/api/media/${row.id}`,
+      thumbUrl: `/api/media/${row.id}/thumb`,
+      width,
+      height,
+      aspectRatio: normalizeAspectRatio(width, height),
+      durationMs: normalizeDuration(row.durationMs),
+      posterTimeMs: normalizeDuration(row.posterTimeMs)
+    };
+  });
 }
 
 export type AttachDayMediaInput = {
   mediaId: string;
+  mediaKind: MediaKind;
   originalPathname: string;
   thumbPathname: string;
   originalContentType: string;
   thumbContentType: string;
   originalBytes?: number | null;
   thumbBytes?: number | null;
+  originalWidth?: number | null;
+  originalHeight?: number | null;
+  thumbWidth?: number | null;
+  thumbHeight?: number | null;
+  durationMs?: number | null;
+  posterTimeMs?: number | null;
   source: MediaSource;
   originalFilename?: string | null;
 };
@@ -96,12 +142,19 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
     .values({
       userId,
       id: input.mediaId,
+      mediaKind: input.mediaKind,
       originalPathname: input.originalPathname,
       thumbPathname: input.thumbPathname,
       originalContentType: input.originalContentType,
       thumbContentType: input.thumbContentType,
       originalBytes: input.originalBytes ?? null,
       thumbBytes: input.thumbBytes ?? null,
+      originalWidth: normalizeDimension(input.originalWidth),
+      originalHeight: normalizeDimension(input.originalHeight),
+      thumbWidth: normalizeDimension(input.thumbWidth),
+      thumbHeight: normalizeDimension(input.thumbHeight),
+      durationMs: normalizeDuration(input.durationMs),
+      posterTimeMs: normalizeDuration(input.posterTimeMs),
       source: input.source,
       originalFilename: input.originalFilename ?? null,
       createdAt: now,
@@ -110,12 +163,19 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
     .onConflictDoUpdate({
       target: [media.userId, media.id],
       set: {
+        mediaKind: input.mediaKind,
         originalPathname: input.originalPathname,
         thumbPathname: input.thumbPathname,
         originalContentType: input.originalContentType,
         thumbContentType: input.thumbContentType,
         originalBytes: input.originalBytes ?? null,
         thumbBytes: input.thumbBytes ?? null,
+        originalWidth: normalizeDimension(input.originalWidth),
+        originalHeight: normalizeDimension(input.originalHeight),
+        thumbWidth: normalizeDimension(input.thumbWidth),
+        thumbHeight: normalizeDimension(input.thumbHeight),
+        durationMs: normalizeDuration(input.durationMs),
+        posterTimeMs: normalizeDuration(input.posterTimeMs),
         source: input.source,
         originalFilename: input.originalFilename ?? null,
         updatedAt: now

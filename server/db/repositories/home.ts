@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
+import { normalizeJournalDayMetadata } from '~~/lib/domain/journal';
 import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
@@ -22,6 +23,9 @@ import {
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
+import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
+import { parseImageDimensions } from '~~/server/utils/imageDimensions';
+import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getDb } from '../client';
 import {
   dayMedia,
@@ -32,10 +36,19 @@ import {
   media
 } from '../schema';
 
-const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const dayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const fullDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-04-05-seen-aware-v1';
+const HOME_RESURFACING_CACHE_VERSION = '2026-06-12-video-player-v2';
+
+const parseJsonColumn = (value: string | null | undefined): unknown => {
+  if (!value) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+};
 
 const HOME_RESURFACING = {
   scoreThreshold: 78,
@@ -154,6 +167,26 @@ const HABIT_ACHIEVEMENT_MESSAGES: Record<HabitMessageCategory, string[]> = {
 };
 
 type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
+type ResurfacingMediaRow = {
+  mediaId: string;
+  mediaKind: ResurfacingMediaItem['mediaKind'];
+  originalContentType: string | null;
+  originalWidth: number | null;
+  originalHeight: number | null;
+  durationMs: number | null;
+};
+
+function normalizeMediaDimension(value: number | null | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
+function classifyMediaAspect(width: number | null, height: number | null): ResurfacingMediaItem['aspect'] {
+  if (!width || !height) return 'landscape';
+  const ratio = width / height;
+  if (ratio > 1.12) return 'landscape';
+  if (ratio < 0.88) return 'portrait';
+  return 'square';
+}
 
 type InternalCandidate = ResurfacingCandidate & {
   exactness: 'exact' | 'non-exact';
@@ -281,6 +314,19 @@ function trimText(value: string | null | undefined): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function stripMarkdownToText(value: string | null | undefined): string {
+  return trimText(value)
+    .replace(/!\[[^\]]*]\([^)]+\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^>\s?/gm, '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function cleanSnippet(value: string, maxLength = 160): string {
   const text = trimText(value).replace(/\s+/g, ' ');
   if (text.length <= maxLength) return text;
@@ -288,7 +334,7 @@ function cleanSnippet(value: string, maxLength = 160): string {
 }
 
 function excerptFromJournalEntry(journalEntry: string | null, maxLength = 280): string {
-  const text = trimText(journalEntry).replace(/\s+/g, ' ');
+  const text = stripMarkdownToText(journalEntry);
   if (!text) return '';
   if (text.length <= maxLength) return text;
 
@@ -406,12 +452,23 @@ function chooseMilestoneLayout(mediaItems: ResurfacingCardPayload['media']): Res
   return 'story-feature';
 }
 
-function buildResurfacingMediaItem(mediaId: string): ResurfacingMediaItem {
+function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaItem {
+  const width = normalizeMediaDimension(row.originalWidth);
+  const height = normalizeMediaDimension(row.originalHeight);
+  const aspectRatio = width && height ? width / height : null;
   return {
-    mediaId,
-    originalUrl: `/api/media/${mediaId}`,
-    thumbUrl: `/api/media/${mediaId}/thumb`,
-    aspect: 'landscape'
+    mediaId: row.mediaId,
+    mediaKind: row.mediaKind,
+    contentType: row.originalContentType,
+    originalUrl: `/api/media/${row.mediaId}`,
+    thumbUrl: `/api/media/${row.mediaId}/thumb`,
+    aspect: classifyMediaAspect(width, height),
+    width,
+    height,
+    aspectRatio,
+    durationMs: typeof row.durationMs === 'number' && Number.isFinite(row.durationMs)
+      ? Math.max(0, Math.round(row.durationMs))
+      : null
   };
 }
 
@@ -545,9 +602,8 @@ function atMostSuccessCountLabel(habit: Habit): string {
 }
 
 function atMostSuccessStreakLabel(habit: Habit): string {
-  const cadence = habitCadenceDescriptor(habit);
-  if (isSingleCheckAvoidHabit(habit)) return 'clear-day streak';
-  return cadence.isDaily ? 'within-limit day streak' : 'within-limit streak';
+  if (isSingleCheckAvoidHabit(habit)) return 'clear days in a row';
+  return `${habitCadenceDescriptor(habit).plural} on target in a row`;
 }
 
 function scalarValueForEntry(habit: Habit, entry: HabitEntry): number {
@@ -571,8 +627,8 @@ function habitMilestonePolicyFor(habit: Habit): HabitMilestonePolicy {
       allowStreak: false,
       allowLogCount: true,
       allowCumulativeTotal: false,
-      logCountLabelSingular: 'completion',
-      logCountLabelPlural: 'completions'
+      logCountLabelSingular: 'check-in',
+      logCountLabelPlural: 'check-ins'
     };
   }
 
@@ -582,18 +638,18 @@ function habitMilestonePolicyFor(habit: Habit): HabitMilestonePolicy {
       allowStreak: isOncePerDay,
       allowLogCount: !isOncePerDay,
       allowCumulativeTotal: false,
-      logCountLabelSingular: 'completion',
-      logCountLabelPlural: 'completions'
+      logCountLabelSingular: 'check-in',
+      logCountLabelPlural: 'check-ins'
     };
   }
 
   const measuredSemantics = classifyMeasuredMilestoneSemantics(config.measured);
   return {
     allowStreak: false,
-    allowLogCount: true,
+    allowLogCount: measuredSemantics !== 'cumulative-total',
     allowCumulativeTotal: measuredSemantics === 'cumulative-total',
-    logCountLabelSingular: 'entry logged',
-    logCountLabelPlural: 'entries logged'
+    logCountLabelSingular: 'check-in',
+    logCountLabelPlural: 'check-ins'
   };
 }
 
@@ -782,7 +838,7 @@ function recentHabitLookbacksForSource(sourceDate: string, forDate: string, hasB
 }
 
 function habitAchievementLabel(source: HabitMilestoneSource): string {
-  if (source.milestoneKind === 'streak') return 'Day streak';
+  if (source.milestoneKind === 'streak') return 'completed days in a row';
   if (source.milestoneKind === 'success-streak' || source.milestoneKind === 'success-count') return source.metricLabel;
   if (source.milestoneKind === 'total') return `${source.metricLabel} logged`;
   return source.metricLabel;
@@ -979,7 +1035,12 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
   const mediaRows = await db
     .select({
       dayDate: dayMedia.dayDate,
-      mediaId: media.id
+      mediaId: media.id,
+      mediaKind: media.mediaKind,
+      originalContentType: media.originalContentType,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight,
+      durationMs: media.durationMs
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -988,11 +1049,16 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     .all() as Array<{
       dayDate: string;
       mediaId: string;
+      mediaKind: ResurfacingMediaItem['mediaKind'];
+      originalContentType: string | null;
+      originalWidth: number | null;
+      originalHeight: number | null;
+      durationMs: number | null;
     }>;
 
   const mediaByDay = new Map<string, ResurfacingCardPayload['media']>();
   for (const row of mediaRows) {
-    appendMediaItem(mediaByDay, row.dayDate, buildResurfacingMediaItem(row.mediaId));
+    appendMediaItem(mediaByDay, row.dayDate, buildResurfacingMediaItem(row));
   }
 
   const sources: DayMemorySource[] = [];
@@ -1030,22 +1096,35 @@ async function loadStoryEventMedia(userId: string, forDate: string): Promise<Map
   const rows = await db.all(sql`
     SELECT
       mem.event_id as eventId,
-      mem.media_id as mediaId
+      mem.media_id as mediaId,
+      m.media_kind as mediaKind,
+      m.original_content_type as originalContentType,
+      m.original_width as originalWidth,
+      m.original_height as originalHeight,
+      m.duration_ms as durationMs
     FROM story_event_media mem
     INNER JOIN story_events e
       ON e.user_id = mem.user_id
      AND e.id = mem.event_id
+    LEFT JOIN media m
+      ON m.user_id = mem.user_id
+     AND m.id = mem.media_id
     WHERE mem.user_id = ${userId}
       AND e.event_date < ${forDate}
     ORDER BY e.event_date DESC, mem.sort_order ASC, mem.created_at ASC
   `) as Array<{
     eventId: string;
     mediaId: string;
+    mediaKind: ResurfacingMediaItem['mediaKind'];
+    originalContentType: string | null;
+    originalWidth: number | null;
+    originalHeight: number | null;
+    durationMs: number | null;
   }>;
 
   const mediaByEventId = new Map<string, ResurfacingCardPayload['media']>();
   for (const row of rows) {
-    appendMediaItem(mediaByEventId, row.eventId, buildResurfacingMediaItem(row.mediaId));
+    appendMediaItem(mediaByEventId, row.eventId, buildResurfacingMediaItem(row));
   }
 
   return mediaByEventId;
@@ -1059,47 +1138,56 @@ async function loadTodayJournalCard(userId: string, forDate: string): Promise<Ho
       text: days.text,
       journalEntry: days.journalEntry,
       color: days.color,
+      statusSelectionsJson: days.statusSelectionsJson,
+      tagIdsJson: days.tagIdsJson,
       mediaCount: sql<number>`count(${dayMedia.mediaId})`
     })
     .from(days)
     .leftJoin(dayMedia, and(eq(dayMedia.userId, days.userId), eq(dayMedia.dayDate, days.date)))
     .where(and(eq(days.userId, userId), eq(days.date, forDate)))
-    .groupBy(days.date, days.text, days.journalEntry, days.color)
+    .groupBy(days.date, days.text, days.journalEntry, days.color, days.statusSelectionsJson, days.tagIdsJson)
     .get() as {
       date: string;
       text: string;
       journalEntry: string | null;
       color: DayColor;
+      statusSelectionsJson: string | null;
+      tagIdsJson: string | null;
       mediaCount: number;
     } | undefined;
+
+  const metadata = normalizeJournalDayMetadata({
+    color: row?.color ?? 'neutral',
+    statusSelections: parseJsonColumn(row?.statusSelectionsJson),
+    tagIds: parseJsonColumn(row?.tagIdsJson)
+  });
 
   return homeJournalCardSchema.parse({
     date: forDate,
     weekdayLabel: parseDateKey(forDate).toLocaleDateString('en-US', { weekday: 'long' }),
     dateLabel: formatHomeDateLabel(forDate),
-    color: row?.color ?? 'neutral',
+    color: metadata.color,
     summary: row?.text ?? '',
     journalEntry: row?.journalEntry ?? null,
+    statusSelections: metadata.statusSelections,
+    tagIds: metadata.tagIds,
     mediaCount: row?.mediaCount ?? 0,
     hasJournalEntry: trimText(row?.journalEntry).length > 0
   });
 }
 
-function activePhaseForDate(phases: StoryPhase[], forDate: string): HomeActivePhase | null {
-  const active = phases
+function activePhasesForDate(phases: StoryPhase[], forDate: string): HomeActivePhase[] {
+  return phases
     .filter((phase) => phase.startDate <= forDate && (!phase.endDate || phase.endDate >= forDate))
-    .sort((left, right) => right.startDate.localeCompare(left.startDate))[0];
-
-  if (!active) return null;
-
-  return homeActivePhaseSchema.parse({
-    id: active.id,
-    title: active.title,
-    startDate: active.startDate,
-    endDate: active.endDate ?? null,
-    colorKey: active.colorKey,
-    label: active.endDate ? `${active.title} · ${formatHomeDateLabel(active.startDate)} - ${formatHomeDateLabel(active.endDate)}` : `${active.title} · since ${formatHomeDateLabel(active.startDate)}`
-  });
+    .sort((left, right) => right.startDate.localeCompare(left.startDate) || left.title.localeCompare(right.title))
+    .map((active) => homeActivePhaseSchema.parse({
+      id: active.id,
+      title: active.title,
+      startDate: active.startDate,
+      endDate: active.endDate ?? null,
+      colorKey: active.colorKey,
+      label: active.endDate ? `${active.title} · ${formatHomeDateLabel(active.startDate)} - ${formatHomeDateLabel(active.endDate)}` : `${active.title} · since ${formatHomeDateLabel(active.startDate)}`
+    }));
 }
 
 function buildHomeHabitsSummary(habits: Habit[], entriesByHabitId: Record<string, HabitEntry[]>, forDate: string): HomeHabitsSummary {
@@ -1230,6 +1318,9 @@ function buildCarryForwardCandidates(recentCaches: DailyCacheRow[], forDate: str
     if (row.empty) continue;
     const payload = parseCachedResurfacingPayload(row.payloadJson);
     if (!payload || payload.sourceKind === 'habit-milestone') continue;
+    // Carry-forward is a short missed-card grace window, not a rolling resurfacing loop.
+    // Only carry the original selected card; never carry a card that was itself carried.
+    if (payload.candidateKey.includes(':carry:')) continue;
     if (!payload.resurfacingKey || seenKeys.has(payload.resurfacingKey)) continue;
     if (seenCandidateKeys.has(payload.resurfacingKey)) continue;
 
@@ -1278,6 +1369,103 @@ async function readDailyCache(userId: string, forDate: string): Promise<DailyCac
     .where(and(eq(homeResurfacingDailyCache.userId, userId), eq(homeResurfacingDailyCache.forDate, forDate)))
     .get() as DailyCacheRow | undefined;
   return row ?? null;
+}
+
+export function invalidateHomeResurfacingCache(userId: string) {
+  const db = getDb();
+  return db
+    .delete(homeResurfacingDailyCache)
+    .where(eq(homeResurfacingDailyCache.userId, userId))
+    .run();
+}
+
+function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): ResurfacingCardPayload | null | undefined {
+  if (!cached) return undefined;
+  if (cached.empty) return undefined;
+
+  // Once a real card has been selected for the day, keep returning that snapshot
+  // instead of reselecting from mutable history for the rest of the day.
+  const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
+  if (!cachedPayload) return undefined;
+  // Carry-forward cards are derived from recent daily cache and must remain
+  // eligible for re-evaluation so stale carried cards cannot stay frozen.
+  if (cachedPayload.candidateKey.includes(':carry:')) return undefined;
+  if (cachedPayload.media.some((item) => !item.width || !item.height)) return undefined;
+
+  return cachedPayload;
+}
+
+async function hydrateCandidateMediaDimensions(userId: string, candidate: InternalCandidate | null): Promise<InternalCandidate | null> {
+  if (!candidate?.card.media.length) return candidate;
+
+  const ids = Array.from(new Set(candidate.card.media.map((item) => item.mediaId)));
+  if (!ids.length) return candidate;
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: media.id,
+      originalPathname: media.originalPathname,
+      originalContentType: media.originalContentType,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight
+    })
+    .from(media)
+    .where(and(eq(media.userId, userId), inArray(media.id, ids)))
+    .all() as Array<{
+      id: string;
+      originalPathname: string;
+      originalContentType: string;
+      originalWidth: number | null;
+      originalHeight: number | null;
+    }>;
+
+  const dimensionsById = new Map<string, { width: number | null; height: number | null }>();
+  for (const row of rows) {
+    let width = normalizeMediaDimension(row.originalWidth);
+    let height = normalizeMediaDimension(row.originalHeight);
+
+    if (!width || !height) {
+      const blobBody = await readMediaBlob(row.originalPathname, row.originalContentType).catch(() => null);
+      const parsed = blobBody ? parseImageDimensions(blobBody.body, blobBody.contentType) : null;
+      width = normalizeMediaDimension(parsed?.width);
+      height = normalizeMediaDimension(parsed?.height);
+
+      if (width && height) {
+        await db.update(media)
+          .set({
+            originalWidth: width,
+            originalHeight: height,
+            updatedAt: new Date().toISOString()
+          })
+          .where(and(eq(media.userId, userId), eq(media.id, row.id)))
+          .run();
+      }
+    }
+
+    dimensionsById.set(row.id, { width, height });
+  }
+
+  const card = resurfacingCardPayloadSchema.parse({
+    ...candidate.card,
+    media: candidate.card.media.map((item) => {
+      const dimensions = dimensionsById.get(item.mediaId);
+      const width = normalizeMediaDimension(dimensions?.width ?? item.width);
+      const height = normalizeMediaDimension(dimensions?.height ?? item.height);
+      return {
+        ...item,
+        width,
+        height,
+        aspect: classifyMediaAspect(width, height),
+        aspectRatio: width && height ? width / height : item.aspectRatio
+      };
+    })
+  });
+
+  return {
+    ...candidate,
+    card
+  };
 }
 
 async function readRecentDailyCaches(userId: string, fromDate: string, toDateExclusive: string): Promise<DailyCacheRow[]> {
@@ -1440,6 +1628,10 @@ async function selectResurfacingCard(
   habits: Habit[],
   entriesByHabitId: Record<string, HabitEntry[]>
 ): Promise<ResurfacingCardPayload | null> {
+  const cached = await readDailyCache(userId, forDate);
+  const frozenSnapshot = readFrozenDailyResurfacingSnapshot(cached);
+  if (frozenSnapshot) return frozenSnapshot;
+
   const eventMediaById = await loadStoryEventMedia(userId, forDate);
   const recentDailyCaches = await readRecentDailyCaches(userId, addDays(forDate, -2), forDate);
   const eventSources: EventSource[] = events
@@ -1561,18 +1753,16 @@ async function selectResurfacingCard(
   candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys));
 
   const sourceHash = buildSourceHash(candidates);
-  const cached = await readDailyCache(userId, forDate);
-  if (cached && cached.sourceHash === sourceHash) {
-    if (cached.empty) return null;
-    const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
-    if (cachedPayload) {
-      return cachedPayload;
-    }
+  if (cached?.empty && cached.sourceHash === sourceHash) {
+    return null;
   }
 
   const history = await readResurfacingHistory(userId, addDays(forDate, -HOME_RESURFACING.historyPenaltyDays));
   const scoredCandidates = applyHistoryPenalties(candidates, history, forDate).sort(compareCandidates);
-  const selected = scoredCandidates[0] && scoredCandidates[0].score >= HOME_RESURFACING.scoreThreshold ? scoredCandidates[0] : null;
+  const selected = await hydrateCandidateMediaDimensions(
+    userId,
+    scoredCandidates[0] && scoredCandidates[0].score >= HOME_RESURFACING.scoreThreshold ? scoredCandidates[0] : null
+  );
 
   await writeDailyCache(userId, forDate, sourceHash, selected);
   return selected?.card ?? null;
@@ -1582,12 +1772,13 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
     : todayKey();
-  const [journal, phases, events, habits, daySources] = await Promise.all([
+  const [journal, phases, events, habits, daySources, preferences] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
     listEvents(userId),
     listHabits(userId),
-    loadPastDaySources(userId, forDate)
+    loadPastDaySources(userId, forDate),
+    fetchUserPreferences(userId)
   ]);
 
   const habitIds = habits.map((habit) => habit.id);
@@ -1598,17 +1789,17 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     return acc;
   }, {});
 
-  const [activePhase, habitsSummary, resurfacing] = await Promise.all([
-    Promise.resolve(activePhaseForDate(phases, forDate)),
+  const [activePhases, habitsSummary, resurfacing] = await Promise.all([
+    Promise.resolve(activePhasesForDate(phases, forDate)),
     Promise.resolve(buildHomeHabitsSummary(habits, entriesByHabitId, forDate)),
     selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId)
   ]);
 
   return homePayloadSchema.parse({
     forDate,
-    greetingName: null,
+    greetingName: preferences.prefs.displayName,
     journal,
-    activePhase,
+    activePhases,
     habits: habitsSummary,
     resurfacing
   });

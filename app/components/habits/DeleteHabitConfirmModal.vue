@@ -28,13 +28,15 @@ const onConfirm = () => {
 <template>
   <UModal
     v-model:open="modalOpen"
+    :title="`Delete ${title}?`"
+    :description="`This permanently removes ${title} and its history.`"
     :ui="{
       overlay: 'z-[80]',
-      content: 'z-[85] w-[calc(100vw-2rem)] max-w-md overflow-hidden'
+      content: 'app-modal-content z-[85] w-[calc(100vw-2rem)] max-w-md'
     }"
   >
     <template #content>
-      <UCard>
+      <UCard :ui="{ root: 'app-modal-card' }">
         <template #header>
           <div class="flex items-start gap-3 py-2">
             <div class="mt-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-error/10 text-error">
@@ -51,7 +53,7 @@ const onConfirm = () => {
 
         <template #footer>
           <div class="flex justify-end gap-2 py-0">
-            <UButton color="neutral" size="sm" variant="outline" :disabled="loading" @click="modalOpen = false">
+            <UButton color="neutral" size="sm" variant="outline" class="app-soft-secondary-action" :disabled="loading" @click="modalOpen = false">
               Cancel
             </UButton>
             <UButton color="error" size="sm" variant="solid" :loading="loading" :disabled="!habit" @click="onConfirm">
@@ -63,4 +65,3 @@ const onConfirm = () => {
     </template>
   </UModal>
 </template>
-

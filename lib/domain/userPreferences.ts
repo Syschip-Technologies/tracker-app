@@ -1,9 +1,17 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
+import {
+  createDefaultJournalStatusSeries,
+  createDefaultJournalTags,
+  JOURNAL_MOOD_SERIES_ID,
+  journalStatusSeriesSchema,
+  journalTagSchema
+} from './journal';
 
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
 export const journalLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
+const JOURNAL_CARD_STATUS_COLORING_MODES = ['none', 'dots', 'tint', 'both'] as const;
 const coerceFont = (v: unknown) => (v === 'source-sans-pro' ? 'source-sans-3' : v);
 const CURRENT_YEAR = new Date().getFullYear();
 const CURRENT_MONTH = new Date().getMonth() + 1;
@@ -17,14 +25,37 @@ export const titleFontSchema = z.preprocess(
 );
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
+export const journalCardStatusColoringModeSchema = z.enum(JOURNAL_CARD_STATUS_COLORING_MODES);
 export const habitChartRangeModeSchema = z.enum(['recent', 'calendar']);
 export const habitChartRecentPresetSchema = z.enum(['1w', '1m', '3m', '6m', '1y', 'all']);
 export const habitChartModalPreferenceSchema = z.object({
   mode: habitChartRangeModeSchema.default('recent'),
   recentPreset: habitChartRecentPresetSchema.default('3m'),
   calendarYear: z.number().int().min(1900).max(3000).nullable().default(null),
-  showGoalLine: z.boolean().default(true)
+  showGoalLine: z.boolean().default(true),
+  showBarColors: z.boolean().default(true)
 });
+export const displayNameSchema = z.preprocess((value) => {
+  if (typeof value !== 'string') return value == null ? null : value;
+  const trimmed = value.trim().replace(/\s+/g, ' ');
+  return trimmed.length > 0 ? trimmed : null;
+}, z.string().min(1).max(80).nullable().default(null));
+
+export function coerceJournalCardStatusColoringMode(value: unknown): typeof JOURNAL_CARD_STATUS_COLORING_MODES[number] {
+  if (value && typeof value === 'object') {
+    const objectValue = value as Record<string, unknown>;
+    if ('value' in objectValue) return coerceJournalCardStatusColoringMode(objectValue.value);
+    if ('id' in objectValue) return coerceJournalCardStatusColoringMode(objectValue.id);
+    if ('label' in objectValue) return coerceJournalCardStatusColoringMode(objectValue.label);
+  }
+
+  const raw = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (raw === 'none' || raw === 'neither') return 'none';
+  if (raw === 'dots' || raw === 'dot') return 'dots';
+  if (raw === 'tint') return 'tint';
+  if (raw === 'both' || raw === 'dots+tint' || raw === 'dots + tint' || raw === 'dots and tint') return 'both';
+  return 'dots';
+}
 
 const normalizeLegacyStoryPreferences = (raw: unknown) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
@@ -37,10 +68,31 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
     value.storyTimeZone = value.milestonesTimeZone;
   }
 
+  if (Array.isArray(value.journalTags)) {
+    const rawTags = (value.journalTags as unknown[]).filter((tag): tag is Record<string, unknown> => (
+      !!tag && typeof tag === 'object' && !Array.isArray(tag)
+    ));
+    value.journalTags = rawTags.map((tag, index) => ({
+      ...tag,
+      sortOrder: index
+    }));
+  }
+
+  if (value.journalCardStatusColoringMode != null) {
+    value.journalCardStatusColoringMode = coerceJournalCardStatusColoringMode(value.journalCardStatusColoringMode);
+  } else if (typeof value.tintJournalCards === 'boolean') {
+    value.journalCardStatusColoringMode = value.tintJournalCards ? 'both' : 'dots';
+  }
+  delete value.tintJournalCards;
+  if (value.journalCardTintStatusSeriesId == null) {
+    value.journalCardTintStatusSeriesId = JOURNAL_MOOD_SERIES_ID;
+  }
+
   return value;
 };
 
 const userPreferencesShape = z.object({
+  displayName: displayNameSchema,
   journalLayout: journalLayoutSchema.default('calendar'),
   mode: viewModeSchema.default('recent'),
   showMonthFlowWeekSeparator: z.boolean().default(false),
@@ -57,6 +109,10 @@ const userPreferencesShape = z.object({
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
   neutralPalette: neutralPaletteSchema.default('neutral'),
+  journalCardStatusColoringMode: journalCardStatusColoringModeSchema.default('dots'),
+  journalCardTintStatusSeriesId: z.string().min(1).max(48).nullable().default(JOURNAL_MOOD_SERIES_ID),
+  journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
+  journalTags: z.array(journalTagSchema).default(createDefaultJournalTags()),
   journalYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
   journalMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
   journalShowMonths: z.boolean().default(true),
@@ -75,6 +131,7 @@ export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
 export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
+export type JournalCardStatusColoringMode = z.infer<typeof journalCardStatusColoringModeSchema>;
 export type HabitChartRangeMode = z.infer<typeof habitChartRangeModeSchema>;
 export type HabitChartRecentPreset = z.infer<typeof habitChartRecentPresetSchema>;
 export type HabitChartModalPreference = z.infer<typeof habitChartModalPreferenceSchema>;

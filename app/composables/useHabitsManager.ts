@@ -35,11 +35,12 @@ export function useHabitsManager() {
     if (!removed) return
     active.splice(toIndex, 0, removed)
 
-    const next = [...active, ...archived]
-    api.items.value = next
-
+    const reorderedActive = active.map((habit, index) => ({ ...habit, sortOrder: index }))
+    const archivedStart = reorderedActive.length
+    const reorderedArchived = archived.map((habit, index) => ({ ...habit, sortOrder: archivedStart + index }))
     try {
-      await api.persistOrder(next.map(h => h.id))
+      const next = [...reorderedActive, ...reorderedArchived]
+      await api.reorderItems(next, snapshot)
     } catch (err) {
       api.items.value = snapshot
       console.error('[Habits] reorder persist failed, rolling back', err)

@@ -59,14 +59,14 @@ export const formatTimePartsSmart = (parts?: TimeParts | null, fmt?: string | nu
     const out: string[] = [];
     if (hh > 0) out.push(`${hh}h`);
     if (mm > 0 || hh === 0) out.push(`${mm}m`);
-    return out.length ? out.join(' ') : '0m';
+    return out.length ? out.join('') : '0m';
   }
 
   if (f === 'mm:ss') {
     const out: string[] = [];
     if (mm > 0) out.push(`${mm}m`);
     if (ss > 0 || mm === 0) out.push(`${ss}s`);
-    return out.length ? out.join(' ') : '0s';
+    return out.length ? out.join('') : '0s';
   }
 
   // hh:mm:ss (or unknown parts format)
@@ -74,7 +74,7 @@ export const formatTimePartsSmart = (parts?: TimeParts | null, fmt?: string | nu
   if (hh > 0) out.push(`${hh}h`);
   if (mm > 0) out.push(`${mm}m`);
   if (ss > 0) out.push(`${ss}s`);
-  return out.length ? out.join(' ') : '0s';
+  return out.length ? out.join('') : '0s';
 };
 
 export const formatTimeSecondsSmart = (totalSeconds: number, fmt?: string | null): string => {
@@ -82,3 +82,39 @@ export const formatTimeSecondsSmart = (totalSeconds: number, fmt?: string | null
   return formatTimePartsSmart(parts, fmt);
 };
 
+export const formatTimeProgressDuration = (
+  totalSeconds: number,
+  fmt?: string | null,
+  unit?: string | null
+): string => {
+  const format = String(fmt ?? '').toLowerCase();
+  const seconds = Math.max(0, Math.round(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+
+  if (format === 'hh:mm' || format === 'hh:mm:ss' || format === 'mm:ss') {
+    return formatTimeSecondsSmart(seconds, format);
+  }
+
+  if (format === 'minutes') {
+    return formatTimeValueShort(seconds / 60, unit || 'm');
+  }
+
+  if (format === 'hours') {
+    if (seconds % 3600 === 0) {
+      return formatTimeValueShort(seconds / 3600, unit || 'h');
+    }
+    return formatTimeSecondsSmart(seconds, seconds % 60 === 0 ? 'hh:mm' : 'hh:mm:ss');
+  }
+
+  const preferredUnit = formatTimeUnitShort(unit || null);
+  if (preferredUnit === 'm') {
+    return formatTimeValueShort(seconds / 60, preferredUnit);
+  }
+  if (preferredUnit === 'h') {
+    if (seconds % 3600 === 0) {
+      return formatTimeValueShort(seconds / 3600, preferredUnit);
+    }
+    return formatTimeSecondsSmart(seconds, seconds % 60 === 0 ? 'hh:mm' : 'hh:mm:ss');
+  }
+
+  return formatTimeSecondsSmart(seconds, fmt);
+};

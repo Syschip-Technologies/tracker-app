@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '~/composables/useTodayState';
+import { resolveThemeMode } from '~~/lib/utils/themePreferences';
+
 withDefaults(defineProps<{
   // start expanded as per spec
   defaultAutoCollapse?: boolean
@@ -12,7 +15,7 @@ const routePath = computed(() => {
   return typeof path === 'string' && path.length > 0 ? path : '/app';
 });
 const editDayInput = useState<string>('journal.editDayInput', () => '');
-const todayIso = todayKey();
+const todayIso = useTodayKeyState().value;
 
 const submitEditDay = () => {
   const target = editDayInput.value.trim();
@@ -193,7 +196,7 @@ useHead({
   }
 });
 
-const viewButtonClass = 'sidebar-view-card aspect-square w-full flex-col justify-center gap-2 rounded-xl border px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
+const viewButtonClass = 'sidebar-view-card w-full justify-start gap-3 rounded-lg px-3 py-2.5 text-left transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
 
 const sidebarStyle = computed(() => {
   const width = `${sidebarWidth.value}px`;
@@ -249,7 +252,6 @@ const layoutOptions = [
 
 const selectJournalLayout = (value: (typeof layoutOptions)[number]['value']) => {
   setJournalLayout(value as any);
-  layoutPopoverOpen.value = false;
 };
 
 const showEntireYearModel = computed({
@@ -258,8 +260,10 @@ const showEntireYearModel = computed({
 });
 
 // Theme selection highlights: resolve system from cookie on SSR
-const serverMode = import.meta.server ? (useCookie<string | null>('nuxt-color-mode').value as ('light'|'dark'|null)) : null;
-const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: serverMode ?? 'light' } as any);
+const serverModeCookie = import.meta.server ? useCookie<string | null>('nuxt-color-mode').value : null;
+const serverResolvedThemeCookie = import.meta.server ? useCookie<string | null>('tracker-theme-resolved').value : null;
+const serverMode = import.meta.server ? resolveThemeMode(serverModeCookie, serverResolvedThemeCookie) : 'light';
+const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: serverMode } as any);
 const effectiveTheme = computed<'light' | 'dark'>(() => (theme.value === 'system' ? (colorMode.value as 'light' | 'dark') : (theme.value as 'light' | 'dark')));
 const sidebarLightThemeButtonClasses = computed(() => [
   'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
@@ -351,22 +355,19 @@ watch(sidebarWidth, () => {
       <div class="p-3 space-y-2">
 
         <!-- Views -->
-        <div class="grid grid-cols-2 gap-2 pt-2">
+        <div class="flex flex-col gap-0.5 pt-1">
           <UButton
             variant="ghost"
             color="neutral"
             :class="viewButtonClass"
             size="md"
             to="/app"
-            class="rounded-md"
             data-view="home"
             :data-active="activeView === 'home' ? 'true' : 'false'"
             @click="pendingView='home'"
           >
-            <span class="flex flex-col items-center justify-center gap-2 text-center">
-              <UIcon name="i-lucide-home" class="h-5 w-5 shrink-0" />
-              <span class="truncate text-sm font-medium leading-tight">Home</span>
-            </span>
+            <UIcon name="i-lucide-house" class="h-4.5 w-4.5 shrink-0" />
+            <span class="text-sm font-medium">Home</span>
           </UButton>
           <UButton
             variant="ghost"
@@ -374,15 +375,12 @@ watch(sidebarWidth, () => {
             :class="viewButtonClass"
             size="md"
             to="/app/journal"
-            class="rounded-md"
             data-view="journal"
             :data-active="activeView === 'journal' ? 'true' : 'false'"
             @click="pendingView='journal'"
           >
-            <span class="flex flex-col items-center justify-center gap-2 text-center">
-              <UIcon name="i-lucide-notebook-pen" class="h-5 w-5 shrink-0" />
-              <span class="truncate text-sm font-medium leading-tight">Journal</span>
-            </span>
+            <UIcon name="i-lucide-notebook-pen" class="h-4.5 w-4.5 shrink-0" />
+            <span class="text-sm font-medium">Journal</span>
           </UButton>
           <UButton
             variant="ghost"
@@ -390,15 +388,12 @@ watch(sidebarWidth, () => {
             :class="viewButtonClass"
             size="md"
             to="/app/habits"
-            class="rounded-md"
             data-view="habits"
             :data-active="activeView === 'habits' ? 'true' : 'false'"
             @click="pendingView='habits'"
           >
-            <span class="flex flex-col items-center justify-center gap-2 text-center">
-              <UIcon name="i-lucide-check-square" class="h-5 w-5 shrink-0" />
-              <span class="truncate text-sm font-medium leading-tight">Habits</span>
-            </span>
+            <UIcon name="i-lucide-check-circle-2" class="h-4.5 w-4.5 shrink-0" />
+            <span class="text-sm font-medium">Habits</span>
           </UButton>
           <UButton
             variant="ghost"
@@ -406,31 +401,26 @@ watch(sidebarWidth, () => {
             :class="viewButtonClass"
             size="md"
             to="/app/story"
-            class="rounded-md"
             data-view="story"
             :data-active="activeView === 'story' ? 'true' : 'false'"
             @click="pendingView='story'"
           >
-            <span class="flex flex-col items-center justify-center gap-2 text-center">
-              <UIcon name="i-lucide-book-heart" class="h-5 w-5 shrink-0" />
-              <span class="truncate text-sm font-medium leading-tight">My Story</span>
-            </span>
+            <UIcon name="ri:signpost-line" class="h-4.5 w-4.5 shrink-0" />
+            <span class="text-sm font-medium">My Story</span>
           </UButton>
         </div>
 
         <!-- Section: Options (view-specific) -->
-        <div v-if="activeView === 'journal' || activeView === 'habits'" class="px-2 py-3">
-          <div class="h-px bg-neutral-600/40" />
+        <div v-if="activeView === 'journal' || activeView === 'habits'" class="px-1 pt-3 pb-2">
+          <div class="h-px bg-[color:var(--sidebar-divider)]" />
         </div>
 
         <!-- Journal options -->
         <template v-if="activeView === 'journal'">
-          <div class="flex flex-col gap-1">
-            <div class="px-2 py-1">
-              <div class="flex items-center gap-2 text-sm font-medium text-default mb-3">
-                <span class="inline-flex w-5 justify-center">
-                  <UIcon name="i-lucide-calendar-fold" class="h-4 w-4 text-muted" />
-                </span>
+          <div class="flex flex-col gap-0.5">
+            <div class="px-3 py-1">
+              <div class="flex items-center gap-3 text-sm font-medium text-muted mb-3">
+                <UIcon name="i-lucide-calendar-fold" class="h-4.5 w-4.5 shrink-0" />
                 <span class="leading-none">Edit Day</span>
               </div>
               <div class="flex justify-center">
@@ -462,33 +452,29 @@ watch(sidebarWidth, () => {
             <UButton
               color="neutral"
               variant="ghost"
-              class="justify-start w-full text-left px-2 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              class="justify-start gap-3 w-full text-left rounded-lg px-3 py-2.5 transition-colors"
               size="md"
               @click="openSearchModal"
             >
-              <span class="inline-flex w-5 justify-center">
-                <UIcon name="i-lucide-search" class="h-4 w-4" />
-              </span>
-              <span class="truncate ml-0.5">Search</span>
+              <UIcon name="i-lucide-search" class="h-4.5 w-4.5 shrink-0" />
+              <span class="text-sm font-medium">Search</span>
             </UButton>
 
             <UPopover
               v-model:open="layoutPopoverOpen"
               :content="{ side: 'right', align: 'center', sideOffset: 20 }"
-              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-sm shadow-md' }"
+              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-xl shadow-md' }"
             >
               <UButton
                 color="neutral"
                 variant="ghost"
                 trailing-icon="i-lucide-chevron-right"
-                class="w-full justify-between text-left px-2 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+                class="w-full justify-between text-left gap-3 rounded-lg px-3 py-2.5 transition-colors"
                 size="md"
               >
-                <span class="flex items-center gap-2">
-                  <span class="inline-flex w-5 justify-center">
-                    <UIcon name="i-lucide-layout-panel-top" class="h-4 w-4" />
-                  </span>
-                  <span class="truncate">Layout</span>
+                <span class="flex items-center gap-3">
+                  <UIcon name="i-lucide-layout-panel-top" class="h-4.5 w-4.5 shrink-0" />
+                  <span class="text-sm font-medium">Layout</span>
                 </span>
               </UButton>
               <template #content>
@@ -509,7 +495,7 @@ watch(sidebarWidth, () => {
                         <UIcon
                           v-if="journalLayout === opt.value"
                           name="i-lucide-check"
-                          class="h-4 w-4"
+                          class="h-4.5 w-4.5"
                         />
                       </span>
                     </UButton>
@@ -521,20 +507,18 @@ watch(sidebarWidth, () => {
             <UPopover
               v-model:open="otherOptionsPopoverOpen"
               :content="{ side: 'right', align: 'center', sideOffset: 20 }"
-              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-sm shadow-md' }"
+              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-xl shadow-md' }"
             >
               <UButton
                 color="neutral"
                 variant="ghost"
                 trailing-icon="i-lucide-chevron-right"
-                class="w-full justify-between text-left px-2 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+                class="w-full justify-between text-left gap-3 rounded-lg px-3 py-2.5 transition-colors"
                 size="md"
               >
-                <span class="flex items-center gap-2">
-                  <span class="inline-flex w-5 justify-center">
-                    <UIcon name="i-lucide-sliders-horizontal" class="h-4 w-4" />
-                  </span>
-                  <span class="truncate">Other Options</span>
+                <span class="flex items-center gap-3">
+                  <UIcon name="i-lucide-sliders-horizontal" class="h-4.5 w-4.5 shrink-0" />
+                  <span class="text-sm font-medium">Options</span>
                 </span>
               </UButton>
               <template #content>
@@ -580,47 +564,41 @@ watch(sidebarWidth, () => {
 
         <!-- Habits options -->
         <template v-else-if="activeView === 'habits'">
-          <div class="flex flex-col gap-1">
+          <div class="flex flex-col gap-0.5">
             <UButton
               color="neutral"
               variant="ghost"
-              class="justify-start px-2 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              class="justify-start gap-3 rounded-lg px-3 py-2.5 transition-colors"
               size="md"
               @click="openHabitsManager()"
             >
-              <span class="inline-flex w-5 justify-center">
-                <UIcon name="i-lucide-pencil-line" class="h-4 w-4" />
-              </span>
-              <span class="truncate ml-0.5">Edit Habits</span>
+              <UIcon name="i-lucide-pencil-line" class="h-4.5 w-4.5 shrink-0" />
+              <span class="text-sm font-medium">Edit Habits</span>
             </UButton>
             <UButton
               color="neutral"
               variant="ghost"
-              class="justify-start px-2 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              class="justify-start gap-3 rounded-lg px-3 py-2.5 transition-colors"
               size="md"
               @click="openAddHabitFromSidebar"
             >
-              <span class="inline-flex w-5 justify-center">
-                <UIcon name="i-lucide-plus-circle" class="h-4 w-4" />
-              </span>
-              <span class="truncate ml-0.5">Add Habit</span>
+              <UIcon name="i-lucide-plus-circle" class="h-4.5 w-4.5 shrink-0" />
+              <span class="text-sm font-medium">Add Habit</span>
             </UButton>
           </div>
         </template>
 
         <!-- Section: App -->
-        <div class="px-2 py-3">
-          <div class="h-px bg-neutral-600/40" />
+        <div class="px-1 pt-3 pb-2">
+          <div class="h-px bg-[color:var(--sidebar-divider)]" />
         </div>
 
         <!-- App options -->
-        <div class="flex flex-col gap-1">
-          <div class="flex items-center justify-between w-full h-9 px-2">
-            <div class="flex items-center gap-2">
-              <span class="inline-flex w-5 justify-center">
-                <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
-              </span>
-              <span class="text-sm font-medium text-default leading-none">Theme</span>
+        <div class="flex flex-col gap-0.5">
+          <div class="flex items-center justify-between w-full h-9 px-3">
+            <div class="flex items-center gap-3">
+              <UIcon name="i-lucide-palette" class="h-4.5 w-4.5 text-muted shrink-0" />
+              <span class="text-sm font-medium text-muted leading-none">Theme</span>
             </div>
               <ClientOnly>
                 <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
@@ -654,27 +632,23 @@ watch(sidebarWidth, () => {
           <UButton
             color="neutral"
             variant="ghost"
-            class="w-full justify-start px-2 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            class="w-full justify-start gap-3 rounded-lg px-3 py-2.5 text-muted transition-colors"
             size="md"
             @click="openOptionsModal"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-settings-2" class="h-4 w-4" />
-            </span>
-            <span class="truncate ml-0.5">Settings</span>
+            <UIcon name="i-lucide-settings-2" class="h-4.5 w-4.5 shrink-0" />
+            <span class="text-sm font-medium">Settings</span>
           </UButton>
           <UButton
             :loading="isDemoMode ? exitingDemo : signingOut"
             :color="isDemoMode ? 'primary' : 'error'"
             :variant="isDemoMode ? 'solid' : 'ghost'"
-            class="w-full justify-start px-2 transition-colors"
+            class="w-full justify-start gap-3 rounded-lg px-3 py-2.5 transition-colors"
             size="md"
             @click="handleSignOut"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-log-out" class="h-4 w-4" />
-            </span>
-            <span class="truncate ml-0.5">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</span>
+            <UIcon name="i-lucide-log-out" class="h-4.5 w-4.5 shrink-0" />
+            <span class="text-sm font-medium">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</span>
           </UButton>
         </div>
 

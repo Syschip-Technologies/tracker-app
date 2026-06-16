@@ -4,30 +4,36 @@ import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
 type DisplayHabitItem = HomeHabitSummaryItem & {
-  transientCompletion?: boolean;
+  transientResolution?: {
+    targetBucket: 'completed' | 'behind';
+  };
 };
-type CompletionTransition = {
+type ResolutionTransition = {
   item: HomeHabitSummaryItem;
-  sourceBucket: Exclude<SectionKey, 'completed'>;
+  sourceBucket: SectionKey;
   sourceIndex: number;
+  targetBucket: 'completed' | 'behind';
 };
 
-const COMPLETION_HANDOFF_MS = 980;
+const COMPLETION_HANDOFF_MS = 1680;
 
 const props = defineProps<{
   summary: HomeHabitsSummary;
+  pageTo: string;
   wide?: boolean;
+  completionAnimationTokens?: Record<string, number>;
+  emptyDismissed?: boolean;
 }>();
 
 const emit = defineEmits<{
-  openHabits: [];
   openHabitDay: [habitId: string];
+  addHabit: [];
+  dismissEmpty: [];
 }>();
 
 const previousItemsById = ref<Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }>>({});
-const completionTransitions = ref<Record<string, CompletionTransition>>({});
+const completionTransitions = ref<Record<string, ResolutionTransition>>({});
 const completionTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
-const completionTransitionIds = computed(() => new Set(Object.keys(completionTransitions.value)));
 
 const displaySections = computed<Array<{
   key: SectionKey;
@@ -41,9 +47,13 @@ const displaySections = computed<Array<{
     completed: {
       key: 'completed',
       label: 'Completed',
-      items: props.summary.completed.filter((item) => !completionTransitionIds.value.has(item.habitId))
+      items: props.summary.completed.filter((item) => completionTransitions.value[item.habitId]?.targetBucket !== 'completed')
     },
-    behind: { key: 'behind', label: 'Behind', items: [...props.summary.behind] }
+    behind: {
+      key: 'behind',
+      label: 'Behind',
+      items: props.summary.behind.filter((item) => completionTransitions.value[item.habitId]?.targetBucket !== 'behind')
+    }
   };
 
   for (const [habitId, transition] of Object.entries(completionTransitions.value)) {
@@ -55,7 +65,9 @@ const displaySections = computed<Array<{
     const animatedItem: DisplayHabitItem = {
       ...transition.item,
       bucket: transition.sourceBucket,
-      transientCompletion: true
+      transientResolution: {
+        targetBucket: transition.targetBucket
+      }
     };
     const insertionIndex = Math.max(0, Math.min(transition.sourceIndex, sourceSection.items.length));
     sourceSection.items.splice(insertionIndex, 0, animatedItem);
@@ -113,8 +125,8 @@ function clearCompletionTransition(habitId: string) {
 }
 
 watch(
-  () => props.summary,
-  (summary) => {
+  () => [props.summary, props.completionAnimationTokens ?? {}] as const,
+  ([summary]) => {
     const nextItemsById: Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }> = {};
     const sectionEntries: Array<{ key: SectionKey; items: HomeHabitSummaryItem[] }> = [
       { key: 'due-today', items: summary.dueToday },
@@ -141,7 +153,8 @@ watch(
         [completedItem.habitId]: {
           item: completedItem,
           sourceBucket: previous.bucket,
-          sourceIndex: previous.index
+          sourceIndex: previous.index,
+          targetBucket: 'completed'
         }
       };
 
@@ -149,6 +162,27 @@ watch(
         clearCompletionTransition(completedItem.habitId);
       }, COMPLETION_HANDOFF_MS);
       completionTimeouts.set(completedItem.habitId, timeoutId);
+    }
+
+    for (const behindItem of summary.behind) {
+      const previous = previousMap[behindItem.habitId];
+      if (!previous || previous.bucket === 'behind' || completionTransitions.value[behindItem.habitId]) continue;
+      if (previous.bucket !== 'due-today' && previous.bucket !== 'in-progress' && previous.bucket !== 'completed') continue;
+
+      completionTransitions.value = {
+        ...completionTransitions.value,
+        [behindItem.habitId]: {
+          item: behindItem,
+          sourceBucket: previous.bucket,
+          sourceIndex: previous.index,
+          targetBucket: 'behind'
+        }
+      };
+
+      const timeoutId = setTimeout(() => {
+        clearCompletionTransition(behindItem.habitId);
+      }, COMPLETION_HANDOFF_MS);
+      completionTimeouts.set(behindItem.habitId, timeoutId);
     }
 
     for (const habitId of Object.keys(completionTransitions.value)) {
@@ -207,8 +241,9 @@ const progressLabelClass = (item: HomeHabitSummaryItem) => {
   return 'text-muted';
 };
 
-const statusDotClass = (item: HomeHabitSummaryItem) => {
-  if ('transientCompletion' in item && item.transientCompletion) return 'bg-[var(--home-habit-dot-success)]';
+const statusDotClass = (item: HomeHabitSummaryItem | DisplayHabitItem) => {
+  if (transitionTargetBucket(item) === 'completed') return 'bg-[var(--home-habit-dot-success)]';
+  if (transitionTargetBucket(item) === 'behind') return 'bg-[var(--home-habit-dot-error)]';
   if (item.bucket === 'due-today') return 'bg-[var(--home-habit-dot-attention)]';
   if (item.bucket === 'completed') return 'bg-[var(--home-habit-dot-success)]';
   if (item.bucket === 'behind') return 'bg-[var(--home-habit-dot-error)]';
@@ -224,18 +259,26 @@ const progressFillStyle = (item: HomeHabitSummaryItem) => ({
   width: `${item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100)}%`
 });
 
-const isCompletionTransitionItem = (item: HomeHabitSummaryItem | DisplayHabitItem) => !!('transientCompletion' in item && item.transientCompletion);
+const transitionTargetBucket = (item: HomeHabitSummaryItem | DisplayHabitItem): 'completed' | 'behind' | null => (
+  'transientResolution' in item && item.transientResolution
+    ? item.transientResolution.targetBucket
+    : null
+);
 
 const completionGlowClass = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
-  isCompletionTransitionItem(item) ? 'home-habit-completion-overlay' : ''
+  transitionTargetBucket(item) === 'completed'
+    ? 'home-habit-resolution-ring home-habit-resolution-ring-success'
+    : transitionTargetBucket(item) === 'behind'
+      ? 'home-habit-resolution-ring home-habit-resolution-ring-error'
+      : ''
 );
 
 const completionStatusDotClass = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
-  isCompletionTransitionItem(item) ? 'home-habit-completion-dot' : ''
-);
-
-const completionCheckClass = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
-  isCompletionTransitionItem(item) ? 'opacity-100' : 'opacity-0'
+  transitionTargetBucket(item) === 'completed'
+    ? 'home-habit-completion-dot home-habit-completion-dot-success'
+    : transitionTargetBucket(item) === 'behind'
+      ? 'home-habit-completion-dot home-habit-completion-dot-error'
+      : ''
 );
 
 const sectionCountClass = (section: { key: SectionKey; count: number }) => {
@@ -268,18 +311,47 @@ const habitsCardStyle = computed<CSSProperties>(() => {
     }"
   >
     <template #header>
-      <button
-        type="button"
-        class="inline-flex min-h-6 items-center self-center gap-1.5 rounded-full -ml-1 px-1 py-0.5 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      <NuxtLink
+        :to="pageTo"
+        class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Habits"
-        @click="emit('openHabits')"
       >
-        <UIcon name="i-lucide-check-square" class="size-4 mr-1" />
+        <UIcon name="i-lucide-check-circle-2" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Habits</h2>
-      </button>
+      </NuxtLink>
     </template>
 
-    <div class="-mt-3">
+    <div v-if="summary.totalCount === 0 && !emptyDismissed" class="px-1 pb-2 pt-1">
+      <div class="rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4">
+        <div class="flex items-center justify-between gap-4">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="text-[0.94rem] font-semibold leading-snug text-default">No habits added yet</div>
+            <p class="text-sm leading-relaxed text-toned">Add one habit to start tracking today.</p>
+          </div>
+          <div class="flex shrink-0 items-center gap-3">
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="md"
+              class="app-soft-primary-action h-10 px-4"
+              @click="emit('addHabit')"
+            >
+              Add Habit
+            </UButton>
+            <button
+              type="button"
+              class="inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-muted/50 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              aria-label="Dismiss habits prompt"
+              @click="emit('dismissEmpty')"
+            >
+              <UIcon name="i-lucide-x" class="size-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="-mt-3">
       <section
         v-for="section in displaySections"
         :key="section.key"
@@ -287,7 +359,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
       >
         <button
           type="button"
-          class="group flex w-full h-full items-center gap-3 rounded-xl text-left transition-colors"
+          class="group flex w-full h-full items-center gap-3 rounded-sm text-left transition-colors"
           :class="section.count === 0
             ? 'cursor-default opacity-95'
             : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
@@ -316,28 +388,23 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         <div v-if="section.count > 0 && expanded[section.key]" class="pt-1.5">
             <TransitionGroup
               tag="div"
-              class="grid gap-4 pt-2"
-              :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
+              class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4 pt-2"
             >
 	              <button
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)] hover:shadow-md dark:shadow-lg dark:shadow-black/20 dark:hover:shadow-xl dark:hover:shadow-black/30"
+	                class="group relative isolate min-w-[15rem] overflow-hidden rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)] hover:shadow-md dark:shadow-lg dark:shadow-black/20 dark:hover:shadow-xl dark:hover:shadow-black/30"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
 	              >
-                  <div aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-sm" :class="completionGlowClass(item)" />
-                  <div class="pointer-events-none absolute right-2 top-2 flex items-center justify-center">
-                    <span
-                      class="inline-flex size-5 items-center justify-center rounded-full bg-[color:var(--habit-tile-success-bg)] text-[var(--journal-green-text)] shadow-sm transition-opacity duration-200"
-                      :class="completionCheckClass(item)"
-                      aria-hidden="true"
-                    >
-                      <UIcon name="i-lucide-check" class="size-3.5" />
-                    </span>
-                  </div>
+                  <div
+                    v-if="transitionTargetBucket(item)"
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-0 rounded-sm"
+                    :class="completionGlowClass(item)"
+                  />
 		                <div class="flex flex-col gap-1.5">
 		                  <div class="flex min-w-0 items-start gap-2">
                         <span
@@ -375,39 +442,76 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         </div>
       </section>
 
-      <div v-if="summary.totalCount === 0" class="space-y-5 pt-1">
-        <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">
-          Start with one habit you want visible every day.
-        </p>
-        <div class="flex justify-center">
-          <UButton color="neutral" variant="soft" size="sm" class="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none" @click="emit('openHabits')">
-            Add Habit
-          </UButton>
-        </div>
-      </div>
     </div>
   </UCard>
 </template>
 
 <style scoped>
-.home-habit-completion-overlay {
-  background:
-    radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--habit-tile-success-bg) 24%, transparent) 0%, transparent 72%),
-    linear-gradient(112deg, transparent 0%, color-mix(in srgb, white 54%, transparent) 44%, transparent 78%);
+.home-habit-resolution-ring {
+  --home-habit-resolution-ring-color: currentColor;
+  --home-habit-resolution-ring-width: 1.25px;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   opacity: 0;
-  animation:
-    homeHabitCompletionBloom 980ms ease-out forwards,
-    homeHabitCompletionSweep 980ms ease-out forwards;
+  animation: homeHabitResolutionRingFade 1680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.home-habit-resolution-ring-success {
+  --home-habit-resolution-ring-color: color-mix(in srgb, var(--habit-tile-success-bg) 82%, white 18%);
+}
+
+.home-habit-resolution-ring-error {
+  --home-habit-resolution-ring-color: color-mix(in srgb, var(--habit-tile-error-bg) 82%, white 18%);
+}
+
+.home-habit-resolution-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: var(--home-habit-resolution-ring-width) solid var(--home-habit-resolution-ring-color);
+  box-shadow:
+    0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
+    inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
+  opacity: 0;
+  animation: homeHabitResolutionBorderPulse 1480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.home-habit-resolution-ring::after {
+  content: '';
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  left: -34%;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    color-mix(in srgb, white 52%, transparent) 42%,
+    transparent 74%
+  );
+  opacity: 0;
+  transform: translateX(0) skewX(-16deg);
+  animation: homeHabitResolutionSheen 1120ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
 }
 
 .home-habit-completion-dot {
-  animation: homeHabitCompletionDotPulse 760ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: homeHabitCompletionDotPulse 1080ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
+.home-habit-completion-dot-success {
+  background: var(--home-habit-dot-success);
+}
+
+.home-habit-completion-dot-error {
+  background: var(--home-habit-dot-error);
+}
 .v-move,
 .v-enter-active,
 .v-leave-active {
-  transition: all 280ms ease;
+  transition: all 360ms ease;
 }
 
 .v-enter-from {
@@ -420,24 +524,59 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   transform: translateY(-4px) scale(0.985);
 }
 
-@keyframes homeHabitCompletionBloom {
+@keyframes homeHabitResolutionBorderPulse {
   0% {
     opacity: 0;
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
+      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
   }
-  18% {
-    opacity: 0.9;
+  16% {
+    opacity: 1;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--home-habit-resolution-ring-color) 22%, transparent),
+      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
+  }
+  62% {
+    opacity: 1;
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--home-habit-resolution-ring-color) 14%, transparent),
+      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
   }
   100% {
-    opacity: 0.22;
+    opacity: 0;
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
+      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
   }
 }
 
-@keyframes homeHabitCompletionSweep {
+@keyframes homeHabitResolutionSheen {
   0% {
-    transform: translateX(-118%) skewX(-16deg);
+    opacity: 0;
+    transform: translateX(0) skewX(-16deg);
+  }
+  18% {
+    opacity: 0.48;
   }
   100% {
-    transform: translateX(128%) skewX(-16deg);
+    opacity: 0;
+    transform: translateX(360%) skewX(-16deg);
+  }
+}
+
+@keyframes homeHabitResolutionRingFade {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 

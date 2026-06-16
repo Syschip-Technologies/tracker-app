@@ -1,4 +1,4 @@
 declare module 'libheif-js/wasm-bundle.js' {
-  const libheif: unknown
-  export default libheif
+  const libheif: any;
+  export default libheif;
 }

@@ -1,5 +1,6 @@
 import type { FetchOptions } from 'ofetch'
 import type { AppData, DayEntry } from '~~/lib/domain/appData'
+import { mergeJournalDayMetadata } from '~~/lib/domain/journal'
 import type { HabitCreateInput, Habit } from '~~/lib/domain/habits'
 import {
   loadDemoHabitsOverlay,
@@ -110,11 +111,19 @@ export default defineNuxtPlugin(() => {
           text: '',
           journalEntry: null,
           color: 'neutral',
+          statusSelections: {},
+          tagIds: [],
           completedHabits: [],
           mediaCount: 0,
           createdAt: now,
           updatedAt: now
         }
+
+    const metadata = mergeJournalDayMetadata(fallbackEntry, {
+      color: patch.color,
+      statusSelections: patch.statusSelections,
+      tagIds: patch.tagIds
+    })
 
     const completedHabits = patch.completedHabits !== undefined
       ? Array.from(new Set(patch.completedHabits.filter((habitId): habitId is string => typeof habitId === 'string' && habitId.length > 0)))
@@ -124,7 +133,9 @@ export default defineNuxtPlugin(() => {
       ...fallbackEntry,
       text: patch.text !== undefined ? patch.text : fallbackEntry.text ?? '',
       journalEntry: patch.journalEntry !== undefined ? patch.journalEntry : fallbackEntry.journalEntry ?? null,
-      color: patch.color ?? fallbackEntry.color ?? 'neutral',
+      color: metadata.color,
+      statusSelections: metadata.statusSelections,
+      tagIds: metadata.tagIds,
       completedHabits,
       createdAt: fallbackEntry.createdAt ?? now,
       updatedAt: now
@@ -134,7 +145,8 @@ export default defineNuxtPlugin(() => {
       updatedEntry.text.trim().length > 0 ||
       (updatedEntry.journalEntry ?? '').trim().length > 0 ||
       updatedEntry.completedHabits.length > 0 ||
-      updatedEntry.color !== 'neutral'
+      Object.keys(updatedEntry.statusSelections).length > 0 ||
+      updatedEntry.tagIds.length > 0
 
       if (!hasContent) {
       const existsInBase = journalBase.value?.days.some(day => day.date === dateKey)

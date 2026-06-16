@@ -1,9 +1,12 @@
 import type { DayColor } from '~~/lib/domain/appData';
+import type { JournalStatusSelections } from '~~/lib/domain/journal';
 
 type JournalDetailsDraft = {
   dateKey: string;
   text: string;
   color: DayColor;
+  statusSelections: JournalStatusSelections;
+  tagIds: string[];
   journalEntry?: string | null;
 };
 

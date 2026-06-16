@@ -1,9 +1,9 @@
 <script lang="ts" setup>
+import { defineShortcuts } from '#imports';
+import { useTodayDateParts } from '~/composables/useTodayState';
+
 const route = useRoute();
-const routePath = computed(() => {
-  const path = (route as { path?: unknown } | null | undefined)?.path;
-  return typeof path === 'string' && path.length > 0 ? path : '/app';
-});
+const routePath = computed(() => route?.path || '/app');
 const sidebar = useSidebarState();
 const pinned = sidebar.pinned;
 const sidebarWidth = sidebar.width;
@@ -12,12 +12,14 @@ const { theme, setTheme } = useUserPreferences();
 const { signOut, signingOut } = useSignOut();
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
 const menuSigningOut = computed(() => (isDemoMode.value ? exitingDemo.value : signingOut.value));
+const today = useTodayDateParts();
 const {
   year,
   month,
   showMonths,
   monthOptions,
   availableYears,
+  contentLoading: journalContentLoading,
   setYear,
   setMonth,
   setShowMonths,
@@ -35,10 +37,12 @@ const setHeaderVar = () => {
 
 const hoverHamburger = ref(false);
 const tooltipOpen = ref(false);
+const journalControlsMounted = ref(false);
 const onWindowFocus = () => { tooltipOpen.value = false; };
 const onVisibility = () => { if (document.visibilityState === 'visible') tooltipOpen.value = false; };
 
 onMounted(() => {
+  journalControlsMounted.value = true;
   setHeaderVar();
   window.addEventListener('resize', setHeaderVar);
   window.addEventListener('focus', onWindowFocus);
@@ -106,6 +110,7 @@ const currentView = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
   if (p.startsWith('/app/story')) return 'story';
   return 'home';
 });
+const showJournalControls = computed(() => currentView.value === 'journal' && journalControlsMounted.value && !journalContentLoading.value);
 
 const storyPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
 const toggleStoryPanel = () => {
@@ -132,11 +137,8 @@ const showEntireYearModel = computed({
 });
 		const monthItemsForYear = computed(() => {
 		  const items = monthOptions.slice();
-		  const now = new Date();
-		  const currentYear = now.getFullYear();
-		  const currentMonth = now.getMonth() + 1;
-		  if (year.value === currentYear) {
-		    return items.filter((m) => (m.value as number) <= currentMonth);
+		  if (year.value === today.value.year) {
+		    return items.filter((m) => (m.value as number) <= today.value.month);
 		  }
 		  return items;
 		});
@@ -160,8 +162,8 @@ const monthModel = computed({
   }
 });
 
-const currentYear = computed(() => new Date().getFullYear());
-const currentMonth = computed(() => new Date().getMonth() + 1);
+const currentYear = computed(() => today.value.year);
+const currentMonth = computed(() => today.value.month);
 const prevDisabled = computed(() => {
   if (!showMonths.value) {
     return year.value <= 1900;
@@ -192,6 +194,15 @@ const handleNext = () => {
   if (nextDisabled.value) return;
   setYear(year.value + 1);
 };
+
+defineShortcuts(computed(() => ({
+  arrowleft: showJournalControls.value && !prevDisabled.value
+    ? { usingInput: false, handler: handlePrev }
+    : false,
+  arrowright: showJournalControls.value && !nextDisabled.value
+    ? { usingInput: false, handler: handleNext }
+    : false
+})));
 
 const menuOpen = ref(false);
 const openOptionsModal = () => {
@@ -235,13 +246,20 @@ const darkThemeButtonClasses = computed(() => [
   resolvedTheme.value === 'dark' ? 'ring-1 ring-[var(--ui-color-neutral-700)] shadow-sm' : ''
 ]);
 
+const menuActionRowClass = 'w-full justify-start gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left text-muted transition-colors duration-150 hover:border-transparent hover:bg-[var(--sidebar-view-hover-bg)] hover:text-[var(--sidebar-view-hover-text)]';
+const menuStaticRowClass = 'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-muted';
+const menuIconClass = 'h-4.5 w-4.5 shrink-0';
+
 const journalControlsStyle = computed(() => ({
   transform: pinned.value ? `translateX(${sidebarWidth.value / 2}px)` : 'translateX(0px)'
 }));
 </script>
 
 <template>
-  <header ref="headerEl" class="sticky top-0 z-50 bg-default">
+  <header
+    ref="headerEl"
+    class="app-header-shell sticky top-0 z-50"
+  >
     <div class="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2">
       <div class="col-start-1 flex min-w-0 items-center gap-2">
         <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
@@ -249,7 +267,7 @@ const journalControlsStyle = computed(() => ({
           <UButton
             variant="ghost"
             color="neutral"
-            :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'i-lucide-pin' : 'i-lucide-menu')"
+            :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'solar:pin-bold' : 'i-lucide-menu')"
             size="sm"
             class="rounded-full"
             @mouseenter="openSidebarPreview"
@@ -274,7 +292,7 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div
-        v-if="routePath.startsWith('/app/journal')"
+        v-if="showJournalControls"
         class="col-start-2 flex items-center justify-self-center transition-transform duration-300 ease-in-out"
         :style="journalControlsStyle"
       >
@@ -287,29 +305,27 @@ const journalControlsStyle = computed(() => ({
             :disabled="prevDisabled"
             @click="handlePrev"
           />
-          <Transition name="fade">
-            <USelect
-              v-if="showMonths"
-              v-model="monthModel"
-              :items="monthItemsForYear"
-              placeholder="Month"
-              size="md"
-              class="w-fit min-w-0 font-medium text-left"
-              :ui="{ content: 'min-w-fit' }"
-              :style="{ '--month-select-extra': '0rem' }"
-            >
-              <template #default="{ modelValue, ui }">
-                <SelectWidestTrigger
-                  :model-value="modelValue"
-                  :ui="ui"
-                  placeholder=""
-                  :label="monthLabelForModelValue(modelValue)"
-                  :sizer-text="monthSelectSizerText"
-                  extra="var(--month-select-extra)"
-                />
-              </template>
-            </USelect>
-          </Transition>
+          <USelect
+            v-if="showMonths"
+            v-model="monthModel"
+            :items="monthItemsForYear"
+            placeholder="Month"
+            size="md"
+            class="w-fit min-w-0 font-medium text-left"
+            :ui="{ content: 'min-w-fit' }"
+            :style="{ '--month-select-extra': '0rem' }"
+          >
+            <template #default="{ modelValue, ui }">
+              <SelectWidestTrigger
+                :model-value="modelValue"
+                :ui="ui"
+                placeholder=""
+                :label="monthLabelForModelValue(modelValue)"
+                :sizer-text="monthSelectSizerText"
+                extra="var(--month-select-extra)"
+              />
+            </template>
+          </USelect>
           <USelect
             v-model="yearModel"
             :items="yearItems"
@@ -334,7 +350,7 @@ const journalControlsStyle = computed(() => ({
               :aria-expanded="showMonthsPopover"
             />
             <template #content>
-              <div class="w-fit mt-2 space-y-3 p-3">
+              <div class="mt-2 w-fit space-y-3 p-3">
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-sm font-medium">Show Entire Year</span>
                   <USwitch v-model="showEntireYearModel" />
@@ -370,22 +386,27 @@ const journalControlsStyle = computed(() => ({
           @click="toggleStoryPanel"
         />
 
-        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
+        <UPopover
+          v-model:open="menuOpen"
+          :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+          :ui="{ content: 'w-auto rounded-sm bg-[var(--app-sidebar-bg)] ring ring-default shadow-md' }"
+        >
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
-            <div class="grid grid-rows-3 w-48 p-2">
-              <div class="flex flex-row w-full items-center px-2.5 gap-2 justify-between transition-colors h-full ">
-                <div class="flex items-center gap-2">
-                  <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
-                  <span class="text-sm font-medium pt-0.5 ml-0.5">Theme</span>
+            <div class="inline-grid w-max min-w-0 grid-cols-1 gap-0.5 p-2">
+              <div :class="menuStaticRowClass">
+                <div class="flex items-center gap-3">
+                  <UIcon name="i-lucide-palette" :class="[menuIconClass, 'text-muted']" />
+                  <span class="text-sm font-medium leading-none">Theme</span>
                 </div>
-                <UFieldGroup size="xs" class="rounded-full h-3/4 bg-muted/60">
+                <UFieldGroup size="sm" class="flex items-stretch rounded-full bg-muted/60">
                   <UButton
                     variant="ghost"
                     color="neutral"
                     icon="i-lucide-sun"
                     size="xs"
                     :class="lightThemeButtonClasses"
+                    :ui="{ base: 'h-full min-h-0 rounded-none' }"
                     aria-label="Light theme"
                     @click="setTheme('light')"
                   />
@@ -395,6 +416,7 @@ const journalControlsStyle = computed(() => ({
                     icon="i-lucide-moon-star"
                     size="xs"
                     :class="darkThemeButtonClasses"
+                    :ui="{ base: 'h-full min-h-0 rounded-none' }"
                     aria-label="Dark theme"
                     @click="setTheme('dark')"
                   />
@@ -402,25 +424,27 @@ const journalControlsStyle = computed(() => ({
               </div>
 
               <UButton
-                label="Settings"
                 color="neutral"
                 variant="ghost"
-                class="w-full justify-start transition-colors hover:bg-neutral-700/30 h-full "
+                :class="menuActionRowClass"
                 size="md"
-                icon="i-lucide-settings-2"
                 @click="openOptionsModal"
-              />
+              >
+                <UIcon name="i-lucide-settings-2" :class="menuIconClass" />
+                <span class="text-sm font-medium">Settings</span>
+              </UButton>
               <UButton
                 v-if="!isDemoMode"
                 :loading="menuSigningOut"
-                label="Sign Out"
                 color="error"
                 variant="ghost"
-                class="w-full h-full justify-start transition-colors hover:bg-error/10 "
+                class="w-full justify-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-error/10"
                 size="md"
-                icon="i-lucide-log-out"
                 @click="handleSignOut"
-              />
+              >
+                <UIcon name="i-lucide-log-out" :class="menuIconClass" />
+                <span class="text-sm font-medium">Sign Out</span>
+              </UButton>
             </div>
           </template>
         </UPopover>
