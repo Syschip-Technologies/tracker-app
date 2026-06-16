@@ -71,21 +71,21 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Modularize code into manageable parts with separation of responsibilities. One clear purpose for each function.
 - Keep in mind project functionality in both local and cloud (deployed environments). Allow easy switching where possible.
 
-- DO NOT run pnpm dev yourself to run the local server. Assume the dev server is already running with HMR unless clear evidence shows otherwise; only instruct me when it needs a restart.
+- DO NOT run pnpm dev yourself to run the local server, its already running with hmr. Only instruct me when the dev server needs to be restarted.
+- In the dev/root checkout, do not run `pnpm -s typecheck` unless the user explicitly asks for it.
 - DO NOT correct linting errors or even check for them. Will be handled separately.
 - DO NOT git add files or check git status at the end of the turn, our ./agent-commit.sh handles atomic commits.
 - STRICTLY use the built in File edit tool to make changes.
 
 ### Nuxt usage
 
-- Use `useFetch` / `useAsyncData` for initial page data. Use `$fetch` for user-triggered actions, mutations, and client-only refreshes.
-- Use `NuxtLink` or Nuxt UI `to="..."` props for normal internal navigation. Use `navigateTo()` only for imperative navigation, redirects, or middleware.
-- Avoid hydration mismatches: do not put `window`, `document`, `localStorage`, `navigator`, random values, current-time values, or layout measurement directly in SSR render paths.
-- Move browser-only setup and DOM-dependent side effects into `onMounted`. Do not create timers or DOM listeners in root setup if they need cleanup.
-- Keep shared state SSR-safe: use `useState` / composables / stores, not module-scope `ref()` singletons.
-- Prefer composables and utilities over app plugins unless the concern is truly app-wide infrastructure.
-- Keep `definePageMeta` pure and static. Use route middleware or `validate` for route-level guards and checks.
-- Lazy-load non-critical UI and keep first render paths focused; do not load heavy secondary UI in the initial route payload unless it is needed immediately.
+- When changing page data, SSR render paths, routing, shared state, or plugins, follow these Nuxt rules. Only consult `LLM/nuxt-best-practices.md` if the right pattern is unclear.
+- Initial route/page data: use `useFetch` / `useAsyncData`. Use `$fetch` for user-triggered actions, mutations, and client-only refreshes.
+- Internal navigation: use `NuxtLink` or Nuxt UI `to="..."` props. Use `navigateTo()` only for imperative navigation, redirects, or middleware.
+- Hydration safety: do not put `window`, `document`, `localStorage`, `navigator`, random values, current-time values, or layout measurement directly in SSR render paths.
+- Browser-only setup: put DOM-dependent listeners, timers, and third-party setup in `onMounted` with cleanup in `onBeforeUnmount` when needed.
+- Shared state: use `useState` / composables / stores, not module-scope `ref()` singletons.
+- Plugins and page guards: prefer composables/utilities over app plugins; keep `definePageMeta` static/pure and use route middleware or `validate` for route-level checks.
 
 -----
 

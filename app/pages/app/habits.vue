@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import HabitChartModal from '~/components/habits/HabitChartModal.vue';
-import HabitDayModal from '~/components/habits/HabitDayModal.vue';
-import DeleteHabitConfirmModal from '~/components/habits/DeleteHabitConfirmModal.vue';
+import { useTodayKeyState } from '~/composables/useTodayState';
+import { defineAsyncComponent } from 'vue';
 import type {
   HabitCardSummary,
   HabitProgressLayout,
@@ -16,22 +15,29 @@ import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
-import { formatTimeSecondsSmart, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
-import { todayKey as makeTodayKey } from '~/utils/dates';
+import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 definePageMeta({ appView: 'habits' });
 
+const HabitChartModal = defineAsyncComponent(() => import('~/components/habits/HabitChartModal.vue'));
+const HabitDayModal = defineAsyncComponent(() => import('~/components/habits/HabitDayModal.vue'));
+const DeleteHabitConfirmModal = defineAsyncComponent(() => import('~/components/habits/DeleteHabitConfirmModal.vue'));
+
 const habitsApi = useHabitsApi();
-const { items: habits, loading: habitsLoading } = habitsApi;
+const { items: habits } = habitsApi;
+const { ready: authBootstrapReady } = useAuthBootstrap();
+const supabaseUser = useSupabaseUser();
+const supabaseSession = useSupabaseSession();
 const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
-const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
+const { isDemoMode } = useDemoMode();
 
 const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill, weekStartsOn } = useUserPreferences();
 
-const todayKey = computed(() => makeTodayKey());
+const todayKey = useTodayKeyState();
+const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
 
 const modalOpen = ref(false);
 const modalHabit = ref<Habit | null>(null);
@@ -41,9 +47,6 @@ const chartHabit = ref<Habit | null>(null);
 const deleteConfirmOpen = ref(false);
 const deleteConfirmHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
-const pageMounted = ref(false);
-const bootstrapped = ref(false);
-const initialEntriesReady = ref(false);
 const dueTodaySectionEl = ref<HTMLElement | null>(null);
 const inProgressSectionEl = ref<HTMLElement | null>(null);
 const completedSectionEl = ref<HTMLElement | null>(null);
@@ -53,51 +56,21 @@ const inProgressExpanded = useState('habits.section.in-progress.expanded', () =>
 const completedExpanded = useState('habits.section.completed.expanded', () => true);
 const behindExpanded = useState('habits.section.behind.expanded', () => true);
 
-const dayFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const dayFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const shortMonthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
-const activeHabitIds = computed(() => activeHabits.value.map((habit) => habit.id));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
   Object.fromEntries(activeHabits.value.map((habit) => [habit.id, habit])) as Record<string, Habit>
-);
-
-// Prime chart meta/config cache in the background so opening the default 3M chart
-// is instant once entries are loaded.
-const chartCachePrefetched = useState<Record<string, boolean>>('habits.chart.prefetched', () => ({}));
-watch(
-  () => activeHabitIds.value.join('|'),
-  () => {
-    if (!import.meta.client) return;
-    const ids = activeHabitIds.value;
-    if (!ids.length) return;
-    const missing = ids.filter((id) => !chartCachePrefetched.value[id]);
-    if (!missing.length) return;
-    chartCachePrefetched.value = {
-      ...chartCachePrefetched.value,
-      ...Object.fromEntries(missing.map((id) => [id, true]))
-    };
-    void (async () => {
-      const batchSize = 8;
-      for (let i = 0; i < missing.length; i += batchSize) {
-        const slice = missing.slice(i, i + batchSize);
-        await Promise.allSettled(slice.map((id) => ensureHabitChartCacheLoaded(id)));
-      }
-    })();
-  },
-  { immediate: true }
 );
 
 const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
 const entryPreloadRequests = computed(() =>
   buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value, weekStartsOn.value)
 );
-const entriesPrimedForHabits = computed(() => {
-  if (!activeHabitIds.value.length) return true;
-  return areRangesLoaded(entryPreloadRequests.value);
-});
+const entriesReadyForView = computed(() => areRangesLoaded(entryPreloadRequests.value));
 
 const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
   const next: Record<string, HabitEntry[]> = {};
@@ -107,10 +80,16 @@ const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
   return next;
 });
 
+const habitsPageResolved = computed(() => habitsPageStatus.value === 'success' || habitsPageStatus.value === 'error');
+const hasAuthenticatedSession = computed(() => !!supabaseUser.value || !!supabaseSession.value);
 const loading = computed(() => {
-  if (!pageMounted.value) return true;
-  if (!bootstrapped.value) return true;
-  return !initialEntriesReady.value;
+  if (!authBootstrapReady.value && activeHabits.value.length === 0) return true;
+  if (!habitsApi.hasLoaded.value && activeHabits.value.length === 0) return true;
+  if (!habitsPageResolved.value && activeHabits.value.length === 0) return true;
+  if (habitsApi.loading.value && activeHabits.value.length === 0) return true;
+  if (!activeHabits.value.length) return false;
+  if (isDemoMode.value) return false;
+  return !entriesReadyForView.value;
 });
 
 const confirmDeleting = computed(() => {
@@ -119,7 +98,9 @@ const confirmDeleting = computed(() => {
 });
 
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
+const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
+const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-8 xl:gap-9';
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -169,9 +150,9 @@ function formatRangeLabel(startKey: string, endKey: string): string {
   const end = parseDateKey(endKey);
   const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
   if (sameMonth) {
-    return `${shortMonthFormatter.format(end)} ${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)}`;
+    return `${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)} ${shortMonthFormatter.format(end)}`;
   }
-  return `${shortMonthFormatter.format(start)} ${formatShortDate(startKey, false)} - ${shortMonthFormatter.format(end)} ${formatShortDate(endKey, false)}`;
+  return `${formatShortDate(startKey, false)} ${shortMonthFormatter.format(start)} - ${formatShortDate(endKey, false)} ${shortMonthFormatter.format(end)}`;
 }
 
 function formatNumberCompact(value: number): string {
@@ -308,13 +289,7 @@ function formatScalarForHabit(habit: Habit, scalar: number): string {
     }
 
     if (measured.category === 'time') {
-      const format = String(measured.timeFormat || '').toLowerCase();
-      if (format === 'minutes' || format === 'hours') {
-        const unit = formatTimeUnitShort(measured.goalUnit || measured.unit || (format === 'minutes' ? 'min' : 'hr'));
-        const divisor = format === 'minutes' ? 60 : 3600;
-        return `${formatNumberCompact(scalar / divisor)} ${unit}`;
-      }
-      return formatTimeSecondsSmart(scalar, measured.timeFormat);
+      return formatTimeProgressDuration(scalar, measured.timeFormat, measured.goalUnit || measured.unit);
     }
 
     const unit = measured.goalUnit || measured.unit || '';
@@ -335,17 +310,6 @@ function formatProgressSummary(habit: Habit, actual: number, required: number | 
 
   if (actual >= required) return `${formatScalarForHabit(habit, actual)} complete`;
   return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} to go`;
-}
-
-function preferredTimeProgressUnit(
-  measured: NonNullable<Habit['currentConfig']>['measured'],
-  requiredSeconds: number
-): 'h' | 'm' | null {
-  const explicit = formatTimeUnitShort(measured?.goalUnit || measured?.unit || measured?.timeFormat || null);
-  if (explicit === 'h' || explicit === 'm') return explicit;
-  if (requiredSeconds >= 3600) return 'h';
-  if (requiredSeconds >= 60) return 'm';
-  return null;
 }
 
 function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null): { actual: number; required: number | null } {
@@ -415,15 +379,6 @@ function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null
 }
 
 function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
-  const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
-  if (measured?.category === 'time' && required != null) {
-    const preferredUnit = preferredTimeProgressUnit(measured, required);
-    if (preferredUnit) {
-      const divisor = preferredUnit === 'm' ? 60 : 3600;
-      return `${formatNumberCompact(actual / divisor)}/${formatNumberCompact(required / divisor)}${preferredUnit}`;
-    }
-  }
-
   const actualToken = compactValueTokenForHabit(habit, actual);
   const actualLabel = `${actualToken.text}${required == null && actualToken.hint ? actualToken.hint : ''}`;
   if (required == null) return actualLabel;
@@ -534,17 +489,8 @@ function compactValueTokenForHabit(habit: Habit, value: number): { text: string;
     const measured = config.measured;
 
     if (measured.category === 'time') {
-      const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || null);
-      if (preferredUnit === 'm' || preferredUnit === 'h') {
-        const divisor = preferredUnit === 'm' ? 60 : 3600;
-        return {
-          text: formatNumberCompact(value / divisor),
-          hint: preferredUnit
-        };
-      }
-
       return {
-        text: formatTimeSecondsSmart(value, measured.timeFormat),
+        text: formatTimeProgressDuration(value, measured.timeFormat, measured.goalUnit || measured.unit),
         hint: null
       };
     }
@@ -612,20 +558,6 @@ function ringDisplayForHabit(
     };
   }
 
-  const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
-  if (measured?.category === 'time') {
-    const preferredUnit = preferredTimeProgressUnit(measured, required);
-    if (preferredUnit) {
-      const divisor = preferredUnit === 'm' ? 60 : 3600;
-      return {
-        centerText: `${formatNumberCompact(actual / divisor)}/`,
-        centerHint: `${formatNumberCompact(required / divisor)}${preferredUnit}`,
-        showCheck: false,
-        textTone
-      };
-    }
-  }
-
   const actualToken = compactValueTokenForHabit(habit, actual);
   const requiredToken = compactValueTokenForHabit(habit, required);
   const requiredLabel = `${requiredToken.text}${requiredToken.hint ?? ''}`;
@@ -671,7 +603,6 @@ function markerVisualForDay(
   let overFill = 0;
   let tone: HabitCardTone = 'neutral';
   const isPastDay = dateKey < todayKey.value;
-  const isTodayDay = dateKey === todayKey.value;
   const outcomeCollapsed = decision.successDecided || decision.failureDecided;
 
   if (!isInactive && !isFuture) {
@@ -742,10 +673,8 @@ function markerVisualForDay(
 
     const noProgressOrFill = actual <= 0 && fill <= 0;
     if (outcomeCollapsed && noProgressOrFill) {
-      if (isPastDay) {
+      if (isPastDay || dateKey === todayKey.value) {
         tone = periodVisualTone;
-      } else if (isTodayDay) {
-        tone = 'neutral';
       }
     }
   }
@@ -813,6 +742,18 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     if (dateKey < habit.startDate) continue;
     if (habit.endDate && dateKey > habit.endDate) continue;
     const status = getHabitPeriodStatus(habit, entries, dateKey, periodOptions.value);
+    const decision = getPeriodDecisionState(habit, status);
+    const visualTone = getHabitPeriodVisualState(habit, entries, dateKey, todayKey.value, periodOptions.value).color;
+    const progress = progressDisplayForPeriod(
+      habit,
+      status.actual,
+      status.required,
+      status.start,
+      status.end,
+      decision,
+      status.hasReports,
+      visualTone
+    );
     const marker = markerVisualForDay(habit, dateKey, status);
     const isCurrent = marker.isToday;
     const tone = marker.tone;
@@ -827,7 +768,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
       tooltipDetail: tooltip.detail,
       tone,
       actualValue: status.actual,
-      progress: progressDisplayForDate(habit, dateKey),
+      progress,
       isCurrent,
       isUndecided: isCurrent && currentDecision.undecided,
       isPassed: tone === 'success',
@@ -866,6 +807,17 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
     const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
     const tone = visual?.color || 'neutral';
+    const decision = getPeriodDecisionState(habit, status);
+    const progress = progressDisplayForPeriod(
+      habit,
+      status.actual,
+      status.required,
+      bounds.start,
+      bounds.end,
+      decision,
+      status.hasReports,
+      tone
+    );
     const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
 
     items.push({
@@ -875,7 +827,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       tooltipDetail: tooltip.detail,
       tone,
       actualValue: status.actual,
-      progress: progressDisplayForDate(habit, bounds.end),
+      progress,
       isCurrent: false,
       isPassed: tone === 'success',
       isInactive: false
@@ -894,7 +846,16 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     tooltipDetail: currentTooltip.detail,
     tone: currentVisualTone,
     actualValue: currentStatus.actual,
-    progress: progressDisplayForDate(habit, todayKey.value),
+    progress: progressDisplayForPeriod(
+      habit,
+      currentStatus.actual,
+      currentStatus.required,
+      currentStatus.start,
+      currentStatus.end,
+      currentDecision,
+      currentStatus.hasReports,
+      currentVisualTone
+    ),
     isCurrent: true,
     isUndecided: currentDecision.undecided,
     isPassed: currentDecision.successDecided
@@ -1006,14 +967,6 @@ function progressDisplayForPeriod(
   };
 }
 
-function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgressDisplay {
-  const entries = entriesByHabit.value[habit.id] || [];
-  const status = getHabitPeriodStatus(habit, entries, referenceDate, periodOptions.value);
-  const decision = getPeriodDecisionState(habit, status);
-  const visualTone = getHabitPeriodVisualState(habit, entries, referenceDate, todayKey.value, periodOptions.value).color;
-  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports, visualTone);
-}
-
 function buildHabitCard(habit: Habit): HabitCardSummary {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
@@ -1030,7 +983,7 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentVisualTone
   );
   const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
-  const historyItems = buildHistory(habit, entries);
+  const historyItems = buildHistory(habit, entries).slice(-HABIT_HISTORY_VISIBLE_BARS);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
   const historyVisibleCount = historyItems.length;
@@ -1081,7 +1034,7 @@ const sectionCards = computed(() => ([
   { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, cards: inProgressCards.value },
   { key: 'completed' as const, title: 'Completed', tone: 'success' as const, cards: completedCards.value },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
-]).filter((section) => section.cards.length));
+]).filter((section) => Array.isArray(section.cards) && section.cards.length > 0));
 const bannerPills = computed(() => ([
   { key: 'due-today' as const, title: 'Due today', tone: 'warning' as const, count: dueTodayCards.value.length },
   { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: inProgressCards.value.length },
@@ -1119,40 +1072,33 @@ const expandedBySection = {
 
 function bannerCardToneClass(tone: HabitCardTone): string {
   if (tone === 'success') {
-    return 'border-[color:var(--habit-banner-success-outline)] bg-[color:var(--habit-glass-success-bg)]';
+    return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-success-bg)_72%,var(--tracker-card-bg))]';
   }
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-attention-outline)] bg-[color:var(--habit-glass-attention-bg)]';
+    return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-attention-bg)_84%,var(--tracker-card-bg))] dark:bg-[var(--habit-glass-attention-bg)]';
   }
   if (tone === 'error') {
-    return 'border-[color:var(--habit-banner-error-outline)] bg-[color:var(--habit-glass-error-bg)]';
+    return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-error-bg)_72%,var(--tracker-card-bg))]';
   }
-  return 'border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)]';
+  return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-in-progress-bg)_76%,var(--tracker-card-bg))]';
 }
 
-function sectionHeaderClass(tone: HabitCardTone): string {
-  if (tone === 'success') {
-    return 'text-[var(--habit-mark-success)]';
-  }
-  if (tone === 'warning') {
-    return 'text-[var(--habit-attention-text)]';
-  }
-  if (tone === 'error') {
-    return 'text-[var(--habit-mark-error)]';
-  }
-  return 'text-[var(--habit-in-progress-text)]';
+function sectionHeaderClass(_tone: HabitCardTone): string {
+  return 'text-default';
 }
 
 function sectionAccentClass(tone: HabitCardTone): string {
-  if (tone === 'success') return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
-  if (tone === 'warning') return 'border-[color:var(--habit-count-attention-border)] bg-[color:var(--habit-count-attention-bg)] text-[var(--habit-count-attention-text)]';
-  if (tone === 'error') return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
-  return 'border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
+  if (tone === 'success') return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-success-bg)_64%,var(--tracker-card-bg))] text-[var(--habit-mark-success)]';
+  if (tone === 'warning') return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-attention-bg)_84%,var(--tracker-card-bg))] text-[var(--habit-count-attention-text)]';
+  if (tone === 'error') return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-error-bg)_64%,var(--tracker-card-bg))] text-[var(--habit-count-error-text)]';
+  return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-in-progress-bg)_76%,var(--tracker-card-bg))] text-[var(--habit-in-progress-text)]';
 }
 
 watch(
-  () => entryPreloadRequests.value.map((request) => request.key).join('|'),
-  async () => {
+  () => [entryPreloadRequests.value.map((request) => request.key).join('|'), habitsPageStatus.value] as const,
+  async ([, status]) => {
+    if (isDemoMode.value) return;
+    if (status === 'pending') return;
     const requests = entryPreloadRequests.value;
     if (!requests.length) return;
     await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
@@ -1160,33 +1106,21 @@ watch(
   { immediate: true }
 );
 
-onMounted(async () => {
-  pageMounted.value = true;
-  const hasCachedHabits = activeHabits.value.length > 0;
-  if (hasCachedHabits) bootstrapped.value = true;
-  if (!hasCachedHabits) initialEntriesReady.value = true;
-
-  const refreshPromise = habitsApi.refresh({ silent: hasCachedHabits });
-  if (!hasCachedHabits) {
-    await refreshPromise;
-    bootstrapped.value = true;
-    return;
-  }
-
-  void refreshPromise;
-});
-
-watch(
-  () => [habitsLoading.value, entriesPrimedForHabits.value, activeHabits.value.length] as const,
-  ([isHabitsLoading, entriesPrimed, habitCount]) => {
-    if (!bootstrapped.value && !isHabitsLoading) bootstrapped.value = true;
-    if (activeHabits.value.length === 0 && !isHabitsLoading) bootstrapped.value = true;
-    if (!initialEntriesReady.value && !isHabitsLoading && (habitCount === 0 || entriesPrimed)) {
-      initialEntriesReady.value = true;
-    }
-  },
-  { immediate: true }
-);
+if (import.meta.client) {
+  watch(
+    [authBootstrapReady, hasAuthenticatedSession, () => habitsApi.hasLoaded.value, () => habitsPageStatus.value],
+    async ([ready, authenticated, loaded, status]) => {
+      if (!ready || !authenticated || loaded || isDemoMode.value) return;
+      if (status === 'pending') return;
+      try {
+        await habitsApi.refresh({ force: true });
+      } catch (error) {
+        console.warn('[Habits] auth-ready refresh failed', error);
+      }
+    },
+    { immediate: true }
+  );
+}
 
 function sectionRefFor(key: HabitSectionKey) {
   if (key === 'due-today') return dueTodaySectionEl;
@@ -1267,34 +1201,35 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+      <div v-if="loading" :class="habitCardGridClass">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
-          class="app-skeleton app-skeleton-card h-[18rem] w-full rounded-2xl"
+          class="app-skeleton app-skeleton-card h-[19rem] w-full rounded-2xl"
         />
       </div>
 
-      <div v-else-if="!activeHabits.length">
+      <div v-else-if="!activeHabits.length" class="flex min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)] items-center justify-center">
         <UCard
-          :ui="{ root: 'rounded-3xl border border-dashed border-default/80 bg-default/70', body: 'p-8 sm:p-10' }"
+          :ui="{ root: 'home-dashboard-card w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
         >
-          <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div class="max-w-xl space-y-3">
-              <h2 class="text-2xl font-semibold tracking-tight text-highlighted">
-                No habits yet
+          <div class="flex flex-col items-center space-y-5 text-center">
+            <div class="space-y-2">
+              <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
+                Create your first habit.
               </h2>
-              <p class="text-sm text-muted sm:text-base">
-                Add a habit to start tracking period progress and recent history from one place.
+              <p class="max-w-md text-sm leading-relaxed text-toned">
+                Add one repeatable action to start tracking progress.
               </p>
             </div>
 
             <UButton
-              label="Create your first habit"
+              label="Add Habit"
               icon="i-lucide-plus"
               color="neutral"
               variant="outline"
-              class="app-soft-primary-action"
+              size="lg"
+              class="app-soft-primary-action w-fit shrink-0 px-5"
               @click="openCreate()"
             />
           </div>
@@ -1325,7 +1260,7 @@ function handleSaved() {
                   class="flex w-full items-center rounded-md border px-2.5 py-0.5 text-left transition duration-150 sm:w-[7.55rem]"
                   :class="[
                     bannerCardToneClass(section.tone),
-                    sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-85'
+                    sectionEnabled && section.count ? 'cursor-pointer hover:brightness-[1.03]' : 'cursor-default opacity-85'
                   ]"
                   :disabled="!sectionEnabled || !section.count"
                   @click="scrollToSection(section.key)"
@@ -1334,7 +1269,7 @@ function handleSaved() {
                     <span class="flex whitespace-normal text-[10px] font-semibold uppercase leading-[1.28] tracking-[0.14em] text-muted">
                       {{ section.title }}
                     </span>
-                    <span class="text-[1.18rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                    <span class="text-[1.05rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
                   </div>
                 </button>
               </div>
@@ -1375,7 +1310,7 @@ function handleSaved() {
                   <div
                     v-else
                     class="grid items-center"
-                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots?.length || 0, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
                   >
                     <div
                       v-for="(filled, idx) in loggedTodayDots"
@@ -1395,7 +1330,7 @@ function handleSaved() {
         </div>
 
         <template v-if="!sectionEnabled">
-          <div class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+          <div :class="habitCardGridClass">
             <HabitSummaryCard
               v-for="card in flatCards"
               :key="card.habit.id"
@@ -1434,7 +1369,7 @@ function handleSaved() {
                   class="inline-flex items-center justify-center rounded-full text-sm font-semibold tabular-nums py-1.5 min-w-[1.75rem] leading-none"
                   :class="sectionAccentClass(section.tone)"
                 >
-                  {{ section.cards.length }}
+                  {{ section.cards?.length || 0 }}
                 </span>
                 <span
                   class="inline-flex size-7 items-center justify-center rounded-full border border-default/60 bg-[var(--ui-bg)] text-muted transition-transform duration-200"
@@ -1445,9 +1380,9 @@ function handleSaved() {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+            <div v-if="isSectionExpanded(section.key)" :class="habitCardGridClass">
               <HabitSummaryCard
-                v-for="card in section.cards"
+                v-for="card in section.cards || []"
                 :key="card.habit.id"
                 :summary="card"
                 :show-history-footer="habitsShowHistoryFooter"
@@ -1467,6 +1402,7 @@ function handleSaved() {
 
     <ClientOnly>
       <DeleteHabitConfirmModal
+        v-if="deleteConfirmOpen || !!deleteConfirmHabit"
         v-model:open="deleteConfirmOpen"
         :habit="deleteConfirmHabit"
         :loading="confirmDeleting"
@@ -1474,6 +1410,7 @@ function handleSaved() {
       />
 
       <HabitDayModal
+        v-if="modalOpen && !!modalHabit && !!modalDate"
         v-model:open="modalOpen"
         :habit="modalHabit"
         :date="modalDate"
@@ -1481,6 +1418,7 @@ function handleSaved() {
       />
 
       <HabitChartModal
+        v-if="chartOpen && !!chartHabit"
         v-model:open="chartOpen"
         :habit="chartHabit"
       />

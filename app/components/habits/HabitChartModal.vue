@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '~/composables/useTodayState';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
 import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
@@ -6,7 +7,6 @@ import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, g
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
-import { todayKey } from '~~/app/utils/dates';
 import { useHabitEntries } from '~/composables/useHabitEntries';
 import { useHabitChartCache } from '~/composables/useHabitChartCache';
 
@@ -50,7 +50,8 @@ const isOpen = computed({
 });
 
 const activeHabit = computed(() => props.habit);
-const today = computed(() => todayKey() as DateKey);
+const todayDateKey = useTodayKeyState();
+const today = computed(() => todayDateKey.value as DateKey);
 const { weekStartsOn, habitChartModalByHabitId, setHabitChartModalPreference } = useUserPreferences();
 const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
 
@@ -393,6 +394,7 @@ const pickCalendarYearPreference = (preferredYear?: number | null): number => {
 const applySavedChartPreference = () => {
   const saved = savedChartPreference.value;
   showGoalLine.value = saved?.showGoalLine ?? true;
+  showBarColors.value = saved?.showBarColors ?? true;
 
   if (saved?.mode === 'calendar') {
     range.value = {
@@ -426,7 +428,8 @@ const persistChartPreference = () => {
     calendarYear: range.value.kind === 'calendar'
       ? range.value.year
       : (saved?.calendarYear ?? pickCalendarYearPreference(null)),
-    showGoalLine: showGoalLine.value
+    showGoalLine: showGoalLine.value,
+    showBarColors: showBarColors.value
   });
 };
 
@@ -933,7 +936,14 @@ const recomputeBarLayout = () => {
       const el = scrollEl.value;
       if (!el) return;
       const effectiveWidth = Math.max(el.clientWidth, plotColumnEl.value?.clientWidth ?? 0);
-      const scrollable = el.scrollWidth > effectiveWidth + 1;
+      const trackWidth = plotTrackGridEl.value?.getBoundingClientRect().width
+        ?? ((plotPadPx.value * 2) + (n * barWidthPx.value) + (Math.max(0, n - 1) * barGapPx.value));
+      // X-axis labels can intentionally overflow their narrow tick columns at
+      // wider ranges (for example weekly cadence labels in 6M). Using the
+      // scroll container width here incorrectly treats label overflow as plot
+      // overflow and collapses the bars to the left. Guard only against the
+      // actual bar track width instead.
+      const scrollable = trackWidth > effectiveWidth + 1;
       if (scrollable) {
         barGapPx.value = MIN_BAR_GAP_PX;
         barJustify.value = 'start';
@@ -1336,6 +1346,7 @@ const xAxisTitleAnchorStyle = computed(() => {
 });
 
 const showGoalLine = ref(true);
+const showBarColors = ref(true);
 const hoveredGoalLineKey = ref<string | null>(null);
 const hoveredGoalLineSegment = computed(() => (
   goalLineSegments.value.find((segment) => segment.key === hoveredGoalLineKey.value && segment.hoverable) ?? null
@@ -1702,6 +1713,7 @@ const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
 };
 
 const barClass = (color: HabitTileColor) => {
+  if (!showBarColors.value) return 'bg-[var(--habit-chart-neutral-bar)]';
   if (color === 'success') return 'bg-[var(--habit-tile-success-bg)]';
   if (color === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
   if (color === 'error') return 'bg-[var(--habit-tile-error-bg)]';
@@ -2286,7 +2298,7 @@ watch(goalLineSegments, (segments) => {
 });
 
 watch(
-  [showGoalLine, () => range.value.kind, () => range.value.preset, () => range.value.kind === 'calendar' ? range.value.year : null],
+  [showGoalLine, showBarColors, () => range.value.kind, () => range.value.preset, () => range.value.kind === 'calendar' ? range.value.year : null],
   () => {
     if (!isOpen.value) return;
     if (initializing.value) return;
@@ -2337,7 +2349,7 @@ function cadenceTitle(cfg: HabitConfigVersion | null, habit: Habit): string {
 
 function formatDateCompact(key: DateKey): string {
   const [y = 1970, m = 1, d = 1] = key.split('-').map((p) => parseInt(p, 10));
-  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 function formatMonthShort(key: DateKey): string {
@@ -2349,7 +2361,12 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
   const fmt = String(cfg.timeFormat ?? '').toLowerCase();
   const unit = cfg.goalUnit || cfg.unit || '';
   if (fmt === 'minutes') return formatTimeValueShort(valueSeconds / 60, unit || 'm');
-  if (fmt === 'hours') return formatTimeValueShort(valueSeconds / 3600, unit || 'h');
+  if (fmt === 'hours') {
+    if (Math.round(valueSeconds) % 3600 === 0) {
+      return formatTimeValueShort(valueSeconds / 3600, unit || 'h');
+    }
+    return formatTimeSecondsSmart(valueSeconds, Math.round(valueSeconds) % 60 === 0 ? 'hh:mm' : 'hh:mm:ss');
+  }
   return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
 }
 
@@ -2361,8 +2378,11 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     return unit ? `${value}${unit}` : value;
   }
   if (fmt === 'hours') {
-    const value = formatNumberTrim(valueSeconds / 3600, 1);
-    return unit ? `${value}${unit}` : value;
+    if (Math.round(valueSeconds) % 3600 === 0) {
+      const value = formatNumberTrim(valueSeconds / 3600, 1);
+      return unit ? `${value}${unit}` : value;
+    }
+    return formatTimeSecondsSmart(valueSeconds, Math.round(valueSeconds) % 60 === 0 ? 'hh:mm' : 'hh:mm:ss');
   }
   return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
 }
@@ -2374,12 +2394,14 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     :dismissible="true"
     :close="false"
     :transition="false"
-    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)]' }"
+    :title="`${activeHabit?.title ?? 'Habit'} chart`"
+    :description="'Review progress history, trends, and goal performance for this habit.'"
+    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)] border-0 ring-0 shadow-none' }"
   >
     <template #content>
       <UCard
         :ui="{
-          root: 'h-full min-h-0 overflow-hidden flex flex-col',
+          root: 'h-full min-h-0 overflow-hidden flex flex-col border-0 ring-0 shadow-none',
           body: 'flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto px-4 py-3'
         }"
       >
@@ -2410,6 +2432,11 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               <div class="flex flex-col items-start gap-2">
                 <div class="text-xs uppercase tracking-widest">Show Goal Line</div>
                 <USwitch v-model="showGoalLine" size="sm" />
+              </div>
+
+              <div class="flex flex-col items-start gap-2">
+                <div class="text-xs uppercase tracking-widest">Color Bars</div>
+                <USwitch v-model="showBarColors" size="sm" />
               </div>
             </div>
           </div>

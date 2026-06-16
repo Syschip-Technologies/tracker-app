@@ -3,17 +3,31 @@ import { z } from 'zod';
 import { blob } from 'hub:blob';
 import { attachMediaToDay, listMediaForDay } from '~~/server/db/repositories/media';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
+import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
+import {
+  IMAGE_MEDIA_CONTENT_TYPES,
+  isImageMediaContentType,
+  isSupportedPreviewContentType,
+  isVideoMediaContentType,
+  maxOriginalBytesForMediaKind,
+  MEDIA_KIND_VALUES,
+  MEDIA_MAX_DIMENSION_PX,
+  MEDIA_PREVIEW_MAX_BYTES
+} from '~~/lib/domain/media';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 
 const BodySchema = z.object({
   mediaId: z.string().min(1),
+  mediaKind: z.enum(MEDIA_KIND_VALUES),
   originalPathname: z.string().min(1),
-  thumbPathname: z.string().min(1)
+  thumbPathname: z.string().min(1),
+  originalWidth: z.number().int().positive().max(MEDIA_MAX_DIMENSION_PX).nullable().optional(),
+  originalHeight: z.number().int().positive().max(MEDIA_MAX_DIMENSION_PX).nullable().optional(),
+  thumbWidth: z.number().int().positive().max(MEDIA_MAX_DIMENSION_PX).nullable().optional(),
+  thumbHeight: z.number().int().positive().max(MEDIA_MAX_DIMENSION_PX).nullable().optional(),
+  durationMs: z.number().int().positive().nullable().optional(),
+  posterTimeMs: z.number().int().nonnegative().nullable().optional()
 });
-
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const MAX_ORIGINAL_BYTES = 8 * 1024 * 1024;
-const MAX_THUMB_BYTES = 2 * 1024 * 1024;
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -41,36 +55,87 @@ export default defineEventHandler(async (event) => {
 
   const originalType = originalHead.contentType || '';
   const thumbType = thumbHead.contentType || '';
-
-  if (!ALLOWED_TYPES.has(originalType) || !ALLOWED_TYPES.has(thumbType)) {
-    await blob.delete([parsed.originalPathname, parsed.thumbPathname]).catch(() => {});
-    throw createError({ statusCode: 400, statusMessage: 'Unsupported content type' });
-  }
-
   const originalBytes = originalHead.size ?? null;
   const thumbBytes = thumbHead.size ?? null;
-  if ((typeof originalBytes === 'number' && originalBytes > MAX_ORIGINAL_BYTES) || (typeof thumbBytes === 'number' && thumbBytes > MAX_THUMB_BYTES)) {
+
+  const cleanupUploads = async () => {
     await blob.delete([parsed.originalPathname, parsed.thumbPathname]).catch(() => {});
+  };
+
+  if (!originalType || !thumbType) {
+    await cleanupUploads();
+    throw createError({ statusCode: 400, statusMessage: 'Missing content type' });
+  }
+
+  const originalMatchesKind = parsed.mediaKind === 'video'
+    ? isVideoMediaContentType(originalType)
+    : isImageMediaContentType(originalType);
+  if (!originalMatchesKind) {
+    await cleanupUploads();
+    throw createError({ statusCode: 400, statusMessage: 'Original file does not match media kind' });
+  }
+
+  if (!isSupportedPreviewContentType(thumbType)) {
+    await cleanupUploads();
+    throw createError({ statusCode: 400, statusMessage: 'Unsupported preview content type' });
+  }
+
+  if (parsed.mediaKind === 'video' && thumbType !== IMAGE_MEDIA_CONTENT_TYPES[0]) {
+    await cleanupUploads();
+    throw createError({ statusCode: 400, statusMessage: 'Video poster must be JPEG' });
+  }
+
+  if ((typeof originalBytes === 'number' && originalBytes <= 0) || (typeof thumbBytes === 'number' && thumbBytes <= 0)) {
+    await cleanupUploads();
+    throw createError({ statusCode: 400, statusMessage: 'Empty upload' });
+  }
+
+  if (
+    (typeof originalBytes === 'number' && originalBytes > maxOriginalBytesForMediaKind(parsed.mediaKind))
+    || (typeof thumbBytes === 'number' && thumbBytes > MEDIA_PREVIEW_MAX_BYTES)
+  ) {
+    await cleanupUploads();
     throw createError({ statusCode: 400, statusMessage: 'File too large' });
+  }
+
+  if (parsed.mediaKind === 'video') {
+    if (typeof parsed.durationMs !== 'number' || !Number.isFinite(parsed.durationMs) || parsed.durationMs <= 0) {
+      await cleanupUploads();
+      throw createError({ statusCode: 400, statusMessage: 'Invalid video duration' });
+    }
+
+    if (parsed.posterTimeMs !== null && parsed.posterTimeMs !== undefined) {
+      if (!Number.isFinite(parsed.posterTimeMs) || parsed.posterTimeMs < 0 || parsed.posterTimeMs > parsed.durationMs) {
+        await cleanupUploads();
+        throw createError({ statusCode: 400, statusMessage: 'Invalid poster time' });
+      }
+    }
   }
 
   await attachMediaToDay(userId, date, {
     mediaId: parsed.mediaId,
+    mediaKind: parsed.mediaKind,
     originalPathname: parsed.originalPathname,
     thumbPathname: parsed.thumbPathname,
     originalContentType: originalType,
     thumbContentType: thumbType,
     originalBytes,
     thumbBytes,
+    originalWidth: parsed.originalWidth ?? null,
+    originalHeight: parsed.originalHeight ?? null,
+    thumbWidth: parsed.thumbWidth ?? null,
+    thumbHeight: parsed.thumbHeight ?? null,
+    durationMs: parsed.mediaKind === 'video' ? parsed.durationMs ?? null : null,
+    posterTimeMs: parsed.mediaKind === 'video' ? parsed.posterTimeMs ?? null : null,
     source: 'desktop'
   });
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
+  invalidateHomeResurfacingCache(userId);
   disableCache(event);
   event.node.res.statusCode = 201;
 
   const items = await listMediaForDay(userId, date);
   return { items };
 });
-

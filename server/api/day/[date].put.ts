@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { upsertDayEntry } from '~~/server/db/repositories/appData';
 import { hasJournalLikeContent } from '~~/lib/domain/analytics';
+import { journalStatusSelectionsSchema, journalTagIdsSchema } from '~~/lib/domain/journal';
 import {
   captureServerAnalyticsEvent,
   countJournalEntries,
@@ -14,6 +15,8 @@ const PatchSchema = z.object({
   text: z.string().optional(),
   journalEntry: z.string().optional().nullable(),
   color: z.enum(['red', 'yellow', 'green', 'neutral']).optional(),
+  statusSelections: journalStatusSelectionsSchema.optional(),
+  tagIds: journalTagIdsSchema.optional(),
   completedHabits: z.array(z.string()).optional()
 });
 

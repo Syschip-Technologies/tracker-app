@@ -1,9 +1,24 @@
 import type { AppData, DayEntry } from '../../lib/domain/appData';
+import {
+  cloneJournalTags,
+  deriveLegacyColorFromStatusSelections,
+  mergeJournalDayMetadata,
+  normalizeJournalStatusSelections,
+  normalizeJournalTagIds,
+  pickAutoJournalTagSwatch
+} from '~~/lib/domain/journal';
+import {
+  readJsonFromStorage,
+  readStringFromStorage,
+  removeStorageKey,
+  writeJsonToStorage
+} from '~~/lib/utils/browserStorage';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
-const STORAGE_KEY_PREFIX = 'tracker.journal.v2';
-const STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v2';
-const STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v2';
+const STORAGE_KEY_PREFIX = 'tracker.journal.session.v1';
+const LEGACY_STORAGE_KEY_PREFIX = 'tracker.journal.v3';
+const LEGACY_STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v3';
+const LEGACY_STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v3';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 type JournalMeta = {
@@ -12,6 +27,11 @@ type JournalMeta = {
 };
 
 type DateRange = { from: string; to: string };
+type JournalSnapshot = {
+  data: AppData;
+  lastFetchedAt: number | null;
+  loadedRange: DateRange | null;
+};
 
 const isDateKey = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -22,6 +42,7 @@ export function useJournalData() {
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
+  const { journalTags, setJournalTags } = useUserPreferences();
 
   const authUserId = computed<string | null>(() => {
     const u = user.value as any;
@@ -44,81 +65,115 @@ export function useJournalData() {
   const lastAuthUid = useState<string | null>('journal:lastAuthUid', () => null);
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
+  type InFlightJournalLoad = {
+    promise: Promise<void>;
+    range: DateRange | null;
+    force: boolean;
+  };
   const inflightKey = '__trackerJournalInFlight';
-  const getInFlight = (): Promise<void> | null => ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<void> | null) ?? null;
-  const setInFlight = (p: Promise<void> | null) => {
-    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = p;
+  const getInFlight = (): InFlightJournalLoad | null => (
+    ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as InFlightJournalLoad | null) ?? null
+  );
+  const setInFlight = (value: InFlightJournalLoad | null) => {
+    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = value;
   };
 
   const isClient = import.meta.client;
 
-  const storageKeys = (uid: string) => ({
-    data: `${STORAGE_KEY_PREFIX}.${uid}`,
-    last: `${STORAGE_LAST_KEY_PREFIX}.${uid}`,
-    range: `${STORAGE_RANGE_KEY_PREFIX}.${uid}`
+  const ensureKnownJournalTags = (entries: Array<Pick<DayEntry, 'tagIds'>>) => {
+    const currentTags = cloneJournalTags(journalTags.value);
+    const existingIds = new Set(currentTags.map((tag) => tag.id));
+    const missingIds = new Set<string>();
+
+    for (const entry of entries) {
+      for (const tagId of normalizeJournalTagIds(entry.tagIds)) {
+        if (!existingIds.has(tagId)) {
+          missingIds.add(tagId);
+        }
+      }
+    }
+
+    if (missingIds.size === 0) return;
+
+    const nextTags = [...currentTags];
+    for (const tagId of missingIds) {
+      nextTags.push({
+        id: tagId,
+        label: tagId.replace(/[-_]+/g, ' ').trim().replace(/\b\w/g, (char) => char.toUpperCase()) || tagId,
+        swatch: pickAutoJournalTagSwatch(nextTags, tagId),
+        enabled: true,
+        sortOrder: nextTags.length
+      });
+    }
+
+    setJournalTags(nextTags);
+  };
+
+  const storageKey = (uid: string) => `${STORAGE_KEY_PREFIX}.${uid}`;
+  const legacyStorageKeys = (uid: string) => ({
+    data: `${LEGACY_STORAGE_KEY_PREFIX}.${uid}`,
+    last: `${LEGACY_STORAGE_LAST_KEY_PREFIX}.${uid}`,
+    range: `${LEGACY_STORAGE_RANGE_KEY_PREFIX}.${uid}`
   });
 
-  const readPersisted = (uid: string | null) => {
+  const readPersisted = (uid: string | null): JournalSnapshot | null => {
     if (!isClient || isDemoMode.value) return null;
     if (!uid) return null;
+
+    const snapshot = readJsonFromStorage<JournalSnapshot>('session', storageKey(uid));
+    if (
+      snapshot
+      && snapshot.data
+      && Array.isArray(snapshot.data.days)
+      && Array.isArray(snapshot.data.habits)
+    ) {
+      const range = snapshot.loadedRange;
+      return {
+        data: snapshot.data,
+        lastFetchedAt: Number.isFinite(snapshot.lastFetchedAt) ? snapshot.lastFetchedAt : null,
+        loadedRange: range && isDateKey(range.from) && isDateKey(range.to)
+          ? (range.from <= range.to ? range : { from: range.to, to: range.from })
+          : null
+      };
+    }
+
     try {
-      const raw = localStorage.getItem(storageKeys(uid).data);
+      const keys = legacyStorageKeys(uid);
+      const raw = readStringFromStorage('local', keys.data);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as AppData;
-      if (parsed && Array.isArray(parsed.days) && Array.isArray(parsed.habits)) {
-        return parsed;
+      if (!parsed || !Array.isArray(parsed.days) || !Array.isArray(parsed.habits)) {
+        return null;
       }
+
+      const rawLast = readStringFromStorage('local', keys.last);
+      const last = rawLast ? Number(rawLast) : null;
+      const range = readJsonFromStorage<Partial<DateRange>>('local', keys.range);
+
+      return {
+        data: parsed,
+        lastFetchedAt: Number.isFinite(last) ? last : null,
+        loadedRange: range && isDateKey(range.from) && isDateKey(range.to)
+          ? (range.from <= range.to ? { from: range.from, to: range.to } : { from: range.to, to: range.from })
+          : null
+      };
     } catch (err) {
       console.warn('[useJournalData] Failed to read cached journal data', err);
+      return null;
     }
-    return null;
-  };
-
-  const readLastFetched = (uid: string | null) => {
-    if (!isClient || isDemoMode.value) return null;
-    if (!uid) return null;
-    try {
-      const raw = localStorage.getItem(storageKeys(uid).last);
-      if (!raw) return null;
-      const n = Number(raw);
-      return Number.isFinite(n) ? n : null;
-    } catch (err) {
-      console.warn('[useJournalData] Failed to read journal cache timestamp', err);
-    }
-    return null;
-  };
-
-  const readPersistedRange = (uid: string | null): DateRange | null => {
-    if (!isClient || isDemoMode.value) return null;
-    if (!uid) return null;
-    try {
-      const raw = localStorage.getItem(storageKeys(uid).range);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as Partial<DateRange>;
-      if (parsed && isDateKey(parsed.from) && isDateKey(parsed.to)) {
-        return parsed.from <= parsed.to ? { from: parsed.from, to: parsed.to } : { from: parsed.to, to: parsed.from };
-      }
-    } catch (err) {
-      console.warn('[useJournalData] Failed to read journal cache range', err);
-    }
-    return null;
   };
 
   const persist = () => {
     if (!isClient || isDemoMode.value) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
-    try {
-      const keys = storageKeys(uid);
-      localStorage.setItem(keys.data, JSON.stringify(data.value));
-      if (lastFetchedAt.value != null) {
-        localStorage.setItem(keys.last, String(lastFetchedAt.value));
-      }
-      if (loadedRange.value) {
-        localStorage.setItem(keys.range, JSON.stringify(loadedRange.value));
-      }
-    } catch (err) {
-      console.warn('[useJournalData] Failed to persist journal cache', err);
+    const didPersist = writeJsonToStorage('session', storageKey(uid), {
+      data: data.value,
+      lastFetchedAt: lastFetchedAt.value,
+      loadedRange: loadedRange.value
+    } satisfies JournalSnapshot);
+    if (!didPersist) {
+      console.warn('[useJournalData] Failed to persist journal cache');
     }
   };
 
@@ -129,19 +184,24 @@ export function useJournalData() {
     lastFetchedAt.value = null;
     loadedRange.value = null;
     lastUnauthorizedAt.value = null;
+    hydratedForUid.value = null;
     if (isClient && !isDemoMode.value) {
-      const uid = uidOverride ?? authUserId.value;
+      const uid = uidOverride ?? authUserId.value ?? lastAuthUid.value;
       try {
         if (uid) {
-          const keys = storageKeys(uid);
-          localStorage.removeItem(keys.data);
-          localStorage.removeItem(keys.last);
-          localStorage.removeItem(keys.range);
+          removeStorageKey('session', storageKey(uid));
+          const legacyKeys = legacyStorageKeys(uid);
+          removeStorageKey('local', legacyKeys.data);
+          removeStorageKey('local', legacyKeys.last);
+          removeStorageKey('local', legacyKeys.range);
         }
         // Back-compat cleanup (old unscoped keys).
-        localStorage.removeItem('tracker.journal.v1');
-        localStorage.removeItem('tracker.journal.last.v1');
-        localStorage.removeItem('tracker.journal.range.v1');
+        removeStorageKey('local', 'tracker.journal.v1');
+        removeStorageKey('local', 'tracker.journal.last.v1');
+        removeStorageKey('local', 'tracker.journal.range.v1');
+        removeStorageKey('local', 'tracker.journal.v2');
+        removeStorageKey('local', 'tracker.journal.last.v2');
+        removeStorageKey('local', 'tracker.journal.range.v2');
       } catch (err) {
         console.warn('[useJournalData] Failed to clear journal cache', err);
       }
@@ -160,16 +220,19 @@ export function useJournalData() {
     hydratedForUid.value = uid;
     const cached = readPersisted(uid);
     if (cached) {
-      data.value = cached;
+      if (
+        initialLoaded.value
+        && lastFetchedAt.value != null
+        && cached.lastFetchedAt != null
+        && lastFetchedAt.value >= cached.lastFetchedAt
+      ) {
+        return;
+      }
+      data.value = cached.data;
+      ensureKnownJournalTags(cached.data.days);
       initialLoaded.value = true;
-    }
-    const ts = readLastFetched(uid);
-    if (ts) {
-      lastFetchedAt.value = ts;
-    }
-    const range = readPersistedRange(uid);
-    if (range) {
-      loadedRange.value = range;
+      lastFetchedAt.value = cached.lastFetchedAt;
+      loadedRange.value = cached.loadedRange;
     }
   };
 
@@ -250,6 +313,37 @@ export function useJournalData() {
     }
   };
 
+  const applyFetchedData = (
+    incoming: AppData,
+    options: { range?: DateRange | null; fetchedAt?: number; persistCache?: boolean } = {}
+  ) => {
+    const range = options.range ?? null;
+    const existingDays = Array.isArray(data.value.days) ? data.value.days : [];
+    const keepOutsideRange =
+      range?.from && range?.to
+        ? existingDays.filter((day) => day.date < range.from || day.date > range.to)
+        : [];
+    const mergedDays = [...keepOutsideRange, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const MAX_CACHED_DAYS = 1800;
+    const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
+
+    data.value = {
+      version: incoming.version ?? data.value.version ?? 1,
+      habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
+      days: prunedDays
+    };
+    ensureKnownJournalTags(prunedDays);
+    initialLoaded.value = true;
+    error.value = null;
+    lastFetchedAt.value = options.fetchedAt ?? Date.now();
+    if (range) {
+      loadedRange.value = range;
+    }
+    if (options.persistCache !== false) {
+      persist();
+    }
+  };
+
   const loadData = async (opts: { silent?: boolean; force?: boolean; range?: Partial<DateRange> | null } = {}) => {
     // Do not hard-block on client auth hydration. Server cookies may already be
     // valid even when `useSupabaseUser()` is momentarily null after refresh.
@@ -263,9 +357,6 @@ export function useJournalData() {
     ) {
       return Promise.resolve();
     }
-
-    const existing = getInFlight();
-    if (existing) return existing;
 
     // Avoid noisy retry loops if we recently received a 401 (e.g. stale user
     // state while auth middleware is redirecting).
@@ -291,6 +382,19 @@ export function useJournalData() {
     const mustFetch = !!opts.force || !initialLoaded.value || isStale() || rangeChanged;
     if (!mustFetch) {
       return Promise.resolve();
+    }
+
+    const existing = getInFlight();
+    if (existing) {
+      const sameRange =
+        (!existing.range && !nextRange)
+        || (existing.range?.from === nextRange?.from && existing.range?.to === nextRange?.to);
+      if (sameRange && (!!existing.force || !opts.force)) {
+        return existing.promise;
+      }
+
+      await existing.promise;
+      return loadData(opts);
     }
 
     const silent = initialLoaded.value || !!opts.silent;
@@ -334,6 +438,7 @@ export function useJournalData() {
           habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
           days: prunedDays
         };
+        ensureKnownJournalTags(prunedDays);
         initialLoaded.value = true;
         lastFetchedAt.value = Date.now();
         loadedRange.value = nextRange;
@@ -362,7 +467,11 @@ export function useJournalData() {
         setInFlight(null);
       }
     })();
-    setInFlight(p);
+    setInFlight({
+      promise: p,
+      range: nextRange,
+      force: !!opts.force
+    });
     await p;
   };
 
@@ -384,6 +493,7 @@ export function useJournalData() {
         if (evt === 'SIGNED_OUT') {
           const prevUid = lastAuthUid.value ?? authUserId.value;
           lastAuthUid.value = null;
+          hydratedForUid.value = null;
           resetLocal(prevUid ?? null);
           return;
         }
@@ -395,9 +505,12 @@ export function useJournalData() {
 
           // Only treat SIGNED_IN as a cache boundary when the user actually changed.
           if (prevUid && nextUid && prevUid !== nextUid) {
-            resetLocal();
+            resetLocal(prevUid);
           }
 
+          if (nextUid) {
+            hydrateFromStorage(nextUid);
+          }
           try {
             // On sign-in, always ensure we have a fresh snapshot for this user.
             await loadData({ silent: true, force: true });
@@ -429,11 +542,19 @@ export function useJournalData() {
           text: '',
           journalEntry: null,
           color: 'neutral',
+          statusSelections: {},
+          tagIds: [],
           completedHabits: [],
           mediaCount: 0,
           createdAt: now,
           updatedAt: now
         };
+
+    const metadata = mergeJournalDayMetadata(baseEntry, {
+      color: patch.color,
+      statusSelections: patch.statusSelections,
+      tagIds: patch.tagIds
+    });
 
     const completedHabits = patch.completedHabits !== undefined
       ? Array.from(new Set(patch.completedHabits.filter(
@@ -445,7 +566,9 @@ export function useJournalData() {
       ...baseEntry,
       text: patch.text !== undefined ? patch.text : baseEntry.text ?? '',
       journalEntry: patch.journalEntry !== undefined ? patch.journalEntry : baseEntry.journalEntry ?? null,
-      color: patch.color ?? baseEntry.color ?? 'neutral',
+      color: metadata.color,
+      statusSelections: metadata.statusSelections,
+      tagIds: metadata.tagIds,
       completedHabits,
       createdAt: baseEntry.createdAt ?? now,
       updatedAt: now
@@ -455,7 +578,8 @@ export function useJournalData() {
       optimisticEntry.text.trim().length > 0 ||
       (optimisticEntry.journalEntry ?? '').trim().length > 0 ||
       optimisticEntry.completedHabits.length > 0 ||
-      optimisticEntry.color !== 'neutral';
+      Object.keys(optimisticEntry.statusSelections).length > 0 ||
+      optimisticEntry.tagIds.length > 0;
 
     const applyDay = (entry: DayEntry | null, targetDate: string) => {
       const localDays = data.value.days;
@@ -480,6 +604,7 @@ export function useJournalData() {
     // until the server confirms.
     if (hasContent) {
       applyDay(optimisticEntry, dateKey);
+      ensureKnownJournalTags([optimisticEntry]);
     } else {
       applyDay(null, dateKey);
     }
@@ -506,7 +631,16 @@ export function useJournalData() {
         const responsePayload = res as { data?: unknown; _data?: unknown } | null | undefined;
         const saved = responsePayload?.data ?? responsePayload?._data ?? null;
         if (saved && typeof saved === 'object') {
-          applyDay(saved as DayEntry, (saved as DayEntry).date);
+          const savedEntry = saved as DayEntry;
+          const mergedSavedEntry: DayEntry = {
+            ...optimisticEntry,
+            ...savedEntry,
+            mediaCount: savedEntry.mediaCount ?? optimisticEntry.mediaCount ?? 0,
+            mediaThumbUrl: savedEntry.mediaThumbUrl ?? optimisticEntry.mediaThumbUrl ?? null,
+            mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null
+          };
+          applyDay(mergedSavedEntry, mergedSavedEntry.date);
+          ensureKnownJournalTags([mergedSavedEntry]);
         } else if (hasContent) {
           applyDay(optimisticEntry, dateKey);
         } else {
@@ -536,6 +670,56 @@ export function useJournalData() {
   // for normal writes.
   const setData = (next: AppData) => {
     data.value = next;
+    ensureKnownJournalTags(next.days);
+  };
+
+  const removeMetadataReferences = (payload: {
+    statusOptions?: Array<{ seriesId: string; optionId: string }>;
+    tagIds?: string[];
+  }) => {
+    const statusOptions = (payload.statusOptions ?? [])
+      .map((item) => ({
+        seriesId: item.seriesId.trim(),
+        optionId: item.optionId.trim()
+      }))
+      .filter((item) => item.seriesId && item.optionId);
+    const tagIdsToRemove = new Set(normalizeJournalTagIds(payload.tagIds ?? []));
+
+    if (statusOptions.length === 0 && tagIdsToRemove.size === 0) return;
+
+    let changed = false;
+    const nextDays = data.value.days.map((day) => {
+      let statusSelections = normalizeJournalStatusSelections(day.statusSelections);
+      const tagIds = normalizeJournalTagIds(day.tagIds);
+      let dayChanged = false;
+
+      for (const item of statusOptions) {
+        if (statusSelections[item.seriesId] === item.optionId) {
+          const { [item.seriesId]: _removed, ...rest } = statusSelections;
+          statusSelections = rest;
+          dayChanged = true;
+        }
+      }
+
+      const nextTagIds = tagIds.filter((tagId) => !tagIdsToRemove.has(tagId));
+      if (nextTagIds.length !== tagIds.length) {
+        dayChanged = true;
+      }
+
+      if (!dayChanged) return day;
+
+      changed = true;
+      return {
+        ...day,
+        color: deriveLegacyColorFromStatusSelections(statusSelections),
+        statusSelections,
+        tagIds: nextTagIds
+      };
+    });
+
+    if (!changed) return;
+    data.value = { ...data.value, days: nextDays };
+    persist();
   };
 
   return {
@@ -546,8 +730,10 @@ export function useJournalData() {
     dataReady,
     loadData,
     loadMeta,
+    applyFetchedData,
     getDay,
     upsertDay,
-    setData
+    setData,
+    removeMetadataReferences
   };
 }

@@ -1,7 +1,7 @@
 import type { Habit, HabitEntry } from './habits';
 import { getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from './habitProgress';
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeTone } from './home';
-import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort } from './timeDisplay';
+import { formatNumberTrim, formatTimeProgressDuration } from './timeDisplay';
 
 type PeriodOptions = {
   weekStartsOn?: number;
@@ -95,17 +95,8 @@ function compactValueTokenForHabit(habit: Habit, value: number): CompactValueTok
     const measured = config.measured;
 
     if (measured.category === 'time') {
-      const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || null);
-      if (preferredUnit === 'm' || preferredUnit === 'h') {
-        const divisor = preferredUnit === 'm' ? 60 : 3600;
-        return {
-          text: formatCompactNumber(value / divisor),
-          hint: preferredUnit
-        };
-      }
-
       return {
-        text: formatTimeSecondsSmart(value, measured.timeFormat),
+        text: formatTimeProgressDuration(value, measured.timeFormat, measured.goalUnit || measured.unit),
         hint: null
       };
     }
@@ -158,9 +149,6 @@ function progressToneForHabit(
   actual: number,
   tone: 'success' | 'warning' | 'error' | 'neutral'
 ): HomeTone {
-  if (normalizeHabitDirection(habit.currentConfig?.direction) === 'at-least' && actual <= 0) {
-    return 'neutral';
-  }
   return tone;
 }
 
@@ -396,21 +384,31 @@ export function getHomeHabitStatusSummary(
     : Math.max(0, currentStatus.required - currentStatus.actual);
   const remainingIncludingToday = remainingSchedulableDaysInWindow(habit, todayKey, currentBounds.start, currentBounds.end);
   const remainingAfterToday = remainingSchedulableDaysInWindow(habit, addDays(todayKey, 1), currentBounds.start, currentBounds.end);
+  const isBoundedBinaryAtLeast = isBoundedAtLeastBinaryGoal(habit);
+  const hasExplicitNegativeBinaryAtLeastReport = (
+    isBoundedBinaryAtLeast
+    && hasTodayReport
+    && currentStatus.actual <= 0
+    && !decision.successDecided
+    && !decision.failureDecided
+  );
   const dueTodayAtLeastBoundedBinary = (
-    isBoundedAtLeastBinaryGoal(habit)
+    isBoundedBinaryAtLeast
     && isHabitScheduledOnDate(habit, todayKey)
     && remainingNeeded > 0
     && remainingNeeded > remainingAfterToday
+    && !hasTodayReport
     && !decision.successDecided
     && !decision.failureDecided
   );
   const dueTodayAtLeastWindowEnd = (
-    isHabitScheduledOnDate(habit, todayKey)
+    !isBoundedBinaryAtLeast
+    && isHabitScheduledOnDate(habit, todayKey)
     && isLastSchedulableDay
     && !decision.successDecided
     && !decision.failureDecided
   );
-  const dueTodayAtLeast = isBoundedAtLeastBinaryGoal(habit) ? dueTodayAtLeastBoundedBinary : dueTodayAtLeastWindowEnd;
+  const dueTodayAtLeast = isBoundedBinaryAtLeast ? dueTodayAtLeastBoundedBinary : dueTodayAtLeastWindowEnd;
   const dueTodayAtMostBinary = (
     isBoundedAtMostBinaryGoal(habit)
     && isHabitScheduledOnDate(habit, todayKey)
@@ -458,19 +456,31 @@ export function getHomeHabitStatusSummary(
   });
 
   if (direction === 'at-most') {
+    const atMostWithinLimitWithReports = (
+      currentStatus.required != null
+      && currentStatus.hasReports
+      && currentStatus.actual <= currentStatus.required
+    );
+    const atMostWindowCanBeCompletedNow = atMostWithinLimitWithReports && isLastSchedulableDay;
+
     if (currentStatus.required != null && currentStatus.actual > currentStatus.required) {
       return makeSummary('behind-goal', 'Over limit', 'error', 'behind');
     }
     if (dueToday) {
       return makeSummary('not-logged-today', 'Due today', 'warning', 'due-today');
     }
+    // At-most windows should only show completed on their last schedulable day.
+    // Earlier in the window, keep progress as in-progress even if currently under cap.
+    if (atMostWindowCanBeCompletedNow) {
+      return makeSummary('completed', 'Completed', 'success', 'completed');
+    }
     if (decision.successDecided) {
       return makeSummary('completed', 'Completed', 'success', 'completed');
     }
-    if (currentStatus.actual > 0) {
-      return makeSummary('at-risk', 'In progress', 'neutral', 'in-progress');
+    if (currentStatus.hasReports) {
+      return makeSummary('under-cap', 'Within limit', 'neutral', 'in-progress');
     }
-    return makeSummary('under-cap', 'No entries', 'neutral', 'in-progress');
+    return makeSummary('open-period', 'No entries', 'neutral', 'in-progress');
   }
 
   if (decision.failureDecided) {
@@ -502,6 +512,10 @@ export function getHomeHabitStatusSummary(
 
   if (currentStatus.actual > 0) {
     return makeSummary('at-risk', 'In progress', 'neutral', 'in-progress');
+  }
+
+  if (hasExplicitNegativeBinaryAtLeastReport) {
+    return makeSummary('at-risk', 'Not done', 'neutral', 'in-progress');
   }
 
   if (isDaily && !hasTodayReport) {

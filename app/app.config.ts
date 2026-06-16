@@ -25,12 +25,18 @@ export default defineAppConfig({
         content: 'z-[95]'
       }
     },
+    modal: {
+      slots: {
+        overlay: 'app-modal-backdrop-anchor',
+        content: 'bg-[color:var(--app-modal-bg)]'
+      }
+    },
     icons: {
       loading: 'i-lucide-circle-dashed'
     },
     colors: {
       neutral: 'neutral',
-      primary: 'violet',
+      primary: 'blue',
       secondary: 'indigo',
     },
     button: {

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import type { AppData, DayEntry } from '~~/lib/domain/appData';
+import { useTodayKeyState } from '~/composables/useTodayState';
+import { appDataSchema, type DayEntry } from '~~/lib/domain/appData';
+import type { JournalSwatch } from '~~/lib/domain/journal';
+import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
 import { getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
@@ -16,11 +19,13 @@ const {
   mode,
   journalLayout,
   expandMonthsWithData,
-  weekStartsOn
+  weekStartsOn,
+  journalStatusSeries,
+  journalTags
 } = useUserPreferences();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
-const { data, meta, dataReady, loadData, getDay, upsertDay, setData } = useJournalData();
+const { data, meta, dataReady, loadData, applyFetchedData, getDay, upsertDay, setData } = useJournalData();
 const route = useRoute();
 const router = useRouter();
 const {
@@ -28,13 +33,12 @@ const {
   clearJournalDetailsDraft
 } = useHomeComposerDrafts();
 
-const { year, month, showMonths, setAvailableYears } = useJournalScope();
+const { year, month, showMonths, setAvailableYears, setContentLoading } = useJournalScope();
 const editDayInput = useState<string>('journal.editDayInput', () => '');
 
-const today = todayKey();
+const today = useTodayKeyState().value;
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
-const pendingGoToDay = ref<string | null>(null);
 const handledHomeComposeKey = ref<string | null>(null);
 
 // Accordion expansion state keyed by YYYY-MM
@@ -121,18 +125,24 @@ const modalEntry = computed<DayEntry | undefined>(() => {
     text: draft.text,
     journalEntry: draft.journalEntry ?? existing?.journalEntry ?? '',
     color: draft.color,
+    statusSelections: draft.statusSelections,
+    tagIds: draft.tagIds,
     completedHabits: existing?.completedHabits ?? [],
     mediaCount: existing?.mediaCount ?? 0,
+    mediaThumbUrl: existing?.mediaThumbUrl ?? null,
+    mediaThumbPreviewUrl: existing?.mediaThumbPreviewUrl ?? null,
     createdAt: existing?.createdAt ?? null,
     updatedAt: existing?.updatedAt ?? null
   };
 });
 
-const openDayFromSidebar = async (dateKey: string) => {
+const openDayFromSidebar = (dateKey: string) => {
   const normalized = dateKey.trim();
   if (!normalized) {
     return;
   }
+
+  let rangeToLoad: { from: string; to: string } | null = null;
 
   const match = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (match) {
@@ -155,36 +165,25 @@ const openDayFromSidebar = async (dateKey: string) => {
           })()
         : (`${y}-12-31` <= today ? `${y}-12-31` : today);
 
-      if (!dataReady.value) {
-        pendingGoToDay.value = normalized;
-        try {
-          await loadData({ silent: true, force: true, range: { from, to } });
-        } catch {
-          // ignore; we'll still open a blank day modal
-        }
-        return;
-      }
-
-      try {
-        await loadData({ silent: true, force: true, range: { from, to } });
-      } catch {
-        // ignore
-      }
+      rangeToLoad = { from, to };
     }
   }
 
-  if (!dataReady.value) {
-    pendingGoToDay.value = normalized;
+  handleCardClick(normalized);
+
+  if (!rangeToLoad) {
     return;
   }
 
-  handleCardClick(normalized);
+  void loadData({ silent: true, force: true, range: rangeToLoad }).catch(() => {
+    // Ignore background load failures; modal can still open on an empty draft state.
+  });
 };
 
 const handleGoToDayEvent = (event: Event) => {
   const detail = (event as CustomEvent<string>).detail;
   if (typeof detail === 'string') {
-    void openDayFromSidebar(detail);
+    openDayFromSidebar(detail);
   }
 };
 
@@ -207,8 +206,35 @@ type MonthSummary = {
   label: string;
   days: string[];
   visibleDays: string[];
-  counts: { green: number; yellow: number; red: number };
+  overview: {
+    capturedDays: number;
+    journalDays: number;
+    memoryDays: number;
+    topTags: Array<{ id: string; label: string; swatch: JournalSwatch; count: number }>;
+    statusSeries: Array<{
+      id: string;
+      label: string;
+      total: number;
+      options: Array<{ id: string; label: string; swatch: JournalSwatch; count: number }>;
+    }>;
+  };
   isEmpty: boolean;
+};
+
+const enabledMonthStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const monthTagLookup = computed(() => new Map(
+  cloneJournalTags(journalTags.value).map((tag) => [tag.id, tag] as const)
+));
+
+const hasMeaningfulMonthEntry = (entry: DayEntry | null | undefined) => {
+  if (!entry) return false;
+  const text = (entry.text ?? '').trim();
+  const journal = (entry.journalEntry ?? '').trim();
+  return text.length > 0
+    || journal.length > 0
+    || entry.completedHabits.length > 0
+    || Object.keys(entry.statusSelections ?? {}).length > 0
+    || (entry.tagIds?.length ?? 0) > 0;
 };
 
 const months = computed<MonthSummary[]>(() => {
@@ -237,24 +263,47 @@ const months = computed<MonthSummary[]>(() => {
       .map((dk) => getDay(dk))
       .filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
-    const hasEntries = entriesThisMonth.some((entry) => {
-      const text = (entry.text ?? '').trim();
-      const journal = (entry.journalEntry ?? '').trim();
-      return text.length > 0
-        || journal.length > 0
-        || entry.completedHabits.length > 0
-        || entry.color !== 'neutral';
-    });
+    const capturedEntries = entriesThisMonth.filter((entry) => hasMeaningfulMonthEntry(entry));
+    const hasEntries = capturedEntries.length > 0;
 
-    const counts = entriesThisMonth.reduce(
-      (acc, e) => {
-        if (e.color === 'green') acc.green++;
-        else if (e.color === 'yellow') acc.yellow++;
-        else if (e.color === 'red') acc.red++;
-        return acc;
-      },
-      { green: 0, yellow: 0, red: 0 }
-    );
+    const tagCounts = new Map<string, number>();
+    for (const entry of entriesThisMonth) {
+      for (const tagId of new Set(entry.tagIds ?? [])) {
+        tagCounts.set(tagId, (tagCounts.get(tagId) ?? 0) + 1);
+      }
+    }
+
+    const topTags = [...tagCounts.entries()]
+      .map(([tagId, count]) => {
+        const source = monthTagLookup.value.get(tagId);
+        return {
+          id: tagId,
+          label: source?.label ?? tagId,
+          swatch: source?.swatch ?? 'blue',
+          count
+        };
+      })
+      .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+
+    const statusSeries = enabledMonthStatusSeries.value
+      .map((series) => {
+        const options = series.options.map((option) => ({
+          id: option.id,
+          label: option.label,
+          swatch: option.swatch,
+          count: entriesThisMonth.reduce((sum, entry) => (
+            sum + (entry.statusSelections?.[series.id] === option.id ? 1 : 0)
+          ), 0)
+        }));
+        const total = options.reduce((sum, option) => sum + option.count, 0);
+        return {
+          id: series.id,
+          label: series.label,
+          total,
+          options
+        };
+      })
+      .filter((series) => series.total > 0);
 
     const label = monthLabel(ymYear, ymMonth);
     const isEmpty = !hasEntries;
@@ -265,7 +314,13 @@ const months = computed<MonthSummary[]>(() => {
       label,
       days,
       visibleDays,
-      counts,
+      overview: {
+        capturedDays: capturedEntries.length,
+        journalDays: entriesThisMonth.filter((entry) => (entry.journalEntry ?? '').trim().length > 0).length,
+        memoryDays: entriesThisMonth.filter((entry) => (entry.mediaCount ?? 0) > 0).length,
+        topTags,
+        statusSeries
+      },
       isEmpty
     };
   });
@@ -278,6 +333,10 @@ const availableYearsFromData = computed(() => {
 
 watch(availableYearsFromData, (years) => {
   setAvailableYears(years);
+}, { immediate: true });
+
+watch(dataReady, (ready) => {
+  setContentLoading(!ready);
 }, { immediate: true });
 
 const startOfMonthKey = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-01`;
@@ -302,19 +361,6 @@ const desiredRange = computed(() => {
 
 const prefetchedRanges = useState<Record<string, boolean>>('journal.prefetchedRanges', () => ({}));
 const prefetchKey = (range: { from: string; to: string }) => `${range.from}:${range.to}`;
-
-const mergeFetchedRange = (incoming: AppData, range: { from: string; to: string }) => {
-  const existingDays = Array.isArray(data.value.days) ? data.value.days : [];
-  const keepOutside = existingDays.filter((d) => d.date < range.from || d.date > range.to);
-  const mergedDays = [...keepOutside, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
-  const MAX_CACHED_DAYS = 1800;
-  const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
-  setData({
-    version: incoming.version ?? data.value.version ?? 1,
-    habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
-    days: prunedDays
-  });
-};
 
 const prevMonthRange = (y: number, m: number) => {
   let yy = y;
@@ -342,10 +388,10 @@ watch(
     prefetchedRanges.value[key] = true;
 
     try {
-      const payload = await $fetch<AppData>('/api/app-data', {
+      const payload = appDataSchema.parse(await $fetch('/api/app-data', {
         query: { from: prev.from, to: prev.to }
-      });
-      mergeFetchedRange(payload, prev);
+      }));
+      applyFetchedData(payload, { range: prev });
     } catch (err: any) {
       const status = (err as { response?: { status?: number }; statusCode?: number })?.response?.status ?? err?.statusCode;
       if (status !== 401) {
@@ -371,7 +417,13 @@ function ensureMonthSummary(targetYear: number, targetMonth: number): MonthSumma
     label,
     days,
     visibleDays: days,
-    counts: { green: 0, yellow: 0, red: 0 },
+    overview: {
+      capturedDays: 0,
+      journalDays: 0,
+      memoryDays: 0,
+      topTags: [],
+      statusSeries: []
+    },
     isEmpty: true
   };
 }
@@ -527,6 +579,7 @@ onBeforeUnmount(() => {
   if (import.meta.client) {
     window.removeEventListener('journal:go-to-day', handleGoToDayEvent as EventListener);
   }
+  setContentLoading(false);
 });
 
 const clearHomeComposeQuery = async () => {
@@ -549,7 +602,7 @@ watch(
     if (handledHomeComposeKey.value === key) return;
     handledHomeComposeKey.value = key;
 
-    await openDayFromSidebar(date);
+    openDayFromSidebar(date);
     await clearHomeComposeQuery();
   },
   { immediate: true }
@@ -563,13 +616,6 @@ watch(journalLayout, async () => {
       top: document.documentElement.scrollHeight,
       behavior: 'smooth'
     });
-  }
-});
-
-watch(dataReady, (ready) => {
-  if (ready && pendingGoToDay.value) {
-    handleCardClick(pendingGoToDay.value);
-    pendingGoToDay.value = null;
   }
 });
 
@@ -607,12 +653,18 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   }
 };
 
-const handleModalMediaCountChange = (count: number) => {
+const handleModalMediaCountChange = (payload: {
+  count: number;
+  firstThumbUrl: string | null;
+  firstThumbKind: 'image' | 'video' | null;
+  firstThumbDurationMs: number | null;
+}) => {
   if (!selectedEntry.value) {
     return;
   }
 
   const dateKey = selectedEntry.value;
+  const { count, firstThumbUrl, firstThumbKind, firstThumbDurationMs } = payload;
   const existing = getDay(dateKey);
   const now = new Date().toISOString();
 
@@ -628,8 +680,14 @@ const handleModalMediaCountChange = (count: number) => {
           text: '',
           journalEntry: null,
           color: 'neutral',
+          statusSelections: {},
+          tagIds: [],
           completedHabits: [],
           mediaCount: count,
+          mediaThumbUrl: firstThumbUrl,
+          mediaThumbPreviewUrl: null,
+          mediaThumbKind: firstThumbKind,
+          mediaThumbDurationMs: firstThumbDurationMs,
           createdAt: now,
           updatedAt: now
         }
@@ -642,7 +700,8 @@ const handleModalMediaCountChange = (count: number) => {
     (existing.text ?? '').trim().length > 0 ||
     (existing.journalEntry ?? '').trim().length > 0 ||
     existing.completedHabits.length > 0 ||
-    existing.color !== 'neutral';
+    Object.keys(existing.statusSelections ?? {}).length > 0 ||
+    (existing.tagIds?.length ?? 0) > 0;
 
   if (count <= 0 && !hasOtherContent) {
     setData({
@@ -654,7 +713,20 @@ const handleModalMediaCountChange = (count: number) => {
 
   setData({
     ...data.value,
-    days: data.value.days.map((day) => day.date === dateKey ? { ...day, mediaCount: count } : day)
+    days: data.value.days.map((day) => (
+      day.date === dateKey
+        ? {
+            ...day,
+            mediaCount: count,
+            mediaThumbUrl: firstThumbUrl,
+            mediaThumbPreviewUrl: count > 0 && firstThumbUrl === day.mediaThumbUrl
+              ? day.mediaThumbPreviewUrl ?? null
+              : null,
+            mediaThumbKind: count > 0 ? firstThumbKind : null,
+            mediaThumbDurationMs: count > 0 ? firstThumbDurationMs : null
+          }
+        : day
+    ))
   });
 };
 
@@ -671,9 +743,9 @@ const handleModalMediaCountChange = (count: number) => {
               <USkeleton class="app-skeleton h-6 w-36" />
               <USkeleton class="app-skeleton h-6 w-20" />
             </div>
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-md" />
           </div>
         </div>
       </template>
@@ -684,12 +756,12 @@ const handleModalMediaCountChange = (count: number) => {
             <USkeleton class="app-skeleton h-6 w-36" />
             <USkeleton class="app-skeleton h-4 w-20" />
           </div>
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-md" />
         </div>
       </div>
-      <div>
+      <div v-else>
         
         <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center" style="min-height: calc(100vh - var(--app-header-h, 48px));">
           <UCard class="w-full max-w-md text-center">
@@ -728,7 +800,7 @@ const handleModalMediaCountChange = (count: number) => {
           >
             <MonthAccordionHeader
               :label="monthSummary.label"
-              :counts="monthSummary.counts"
+              :overview="monthSummary.overview"
               :is-empty="monthSummary.isEmpty"
               :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
               :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
@@ -756,7 +828,7 @@ const handleModalMediaCountChange = (count: number) => {
           >
             <MonthAccordionHeader
               :label="monthSummary.label"
-              :counts="monthSummary.counts"
+              :overview="monthSummary.overview"
               :is-empty="monthSummary.isEmpty"
               :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
               :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
@@ -814,7 +886,7 @@ const handleModalMediaCountChange = (count: number) => {
           >
             <MonthAccordionHeader
               :label="monthSummary.label"
-              :counts="monthSummary.counts"
+              :overview="monthSummary.overview"
               :is-empty="monthSummary.isEmpty"
               :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
               :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"

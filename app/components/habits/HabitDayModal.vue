@@ -1,10 +1,10 @@
 <script setup lang="ts">
+		import { useTodayKeyState } from '~/composables/useTodayState';
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
-		import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
   open: boolean
@@ -24,7 +24,11 @@ const MAX_ENTRIES_PER_DAY = 10;
 const entries = ref<number[]>([0]);
 const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh: 0, mm: 0, ss: 0 }]);
 const showAnimation = ref(false);
-const today = computed(() => todayKey());
+const today = useTodayKeyState();
+
+function handleCloseAutoFocus(event: Event) {
+  event.preventDefault();
+}
 
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
 
@@ -105,7 +109,7 @@ const isTimePartsFormat = computed(() => {
   return fmt === 'hh:mm:ss' || fmt === 'hh:mm' || fmt === 'mm:ss';
 });
 
-const { map: entriesMap, upsertLocal } = useHabitEntries();
+const { map: entriesMap, upsertLocal, removeLocal } = useHabitEntries();
 const { noteEntry: noteChartEntry } = useHabitChartCache();
 
 const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
@@ -304,7 +308,7 @@ const recordedDidText = computed(() => {
 
 watch(() => props.open, (v) => {
   if (v) initDefaults();
-});
+}, { immediate: true });
 
 function initDefaults() {
   showAnimation.value = false;
@@ -502,6 +506,64 @@ async function confirm() {
     }
   }
 
+  const shouldClearEntry =
+    !isOncePerDay.value
+    && (
+      (trackingMode.value === 'boolean' && (basePayload.valueCount ?? 0) <= 0)
+      || (
+        trackingMode.value === 'measured'
+        && (
+          (
+            config.measured?.category === 'count'
+            && (basePayload.valueCount ?? 0) <= 0
+          )
+          || (
+            config.measured?.category !== 'count'
+            && (basePayload.valueNumber ?? 0) <= 0
+          )
+        )
+      )
+    );
+
+  const optimisticEntryId = `${habitId}:${dateKey}`;
+  const hasPersistedExisting = Boolean(existing?.id && existing.id !== optimisticEntryId);
+  const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  const key = `${habitId}:${dateKey}`;
+  saveTokens.set(key, token);
+
+  if (shouldClearEntry) {
+    if (existing) {
+      removeLocal(habitId, dateKey);
+      noteChartEntry(habitId, dateKey);
+      emit('optimistic');
+    }
+
+    showAnimation.value = false;
+    emit('update:open', false);
+    saving.value = false;
+
+    void (async () => {
+      try {
+        if (hasPersistedExisting && existing) {
+          await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
+        }
+        if (saveTokens.get(key) !== token) return;
+        emit('saved');
+      } catch (err) {
+        if (saveTokens.get(key) !== token) return;
+        if (existing) {
+          upsertLocal(existing);
+          emit('optimistic');
+        }
+        console.error('[HabitDayModal] failed to clear empty entry', err);
+        toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
+      } finally {
+        if (saveTokens.get(key) === token) saveTokens.delete(key);
+      }
+    })();
+    return;
+  }
+
   // Build an optimistic entry for immediate UI feedback.
   const optimistic: HabitEntry = {
     id: existing?.id ?? `${habitId}:${dateKey}`,
@@ -517,12 +579,6 @@ async function confirm() {
 
   // Track the latest mutation for this habit/day to avoid stale rollback
   // clobbering a newer save if the modal is reopened quickly.
-  const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-  const key = `${habitId}:${dateKey}`;
-  const optimisticEntryId = `${habitId}:${dateKey}`;
-  const hasPersistedExisting = Boolean(existing?.id && existing.id !== optimisticEntryId);
-  saveTokens.set(key, token);
-
   upsertLocal(optimistic);
   noteChartEntry(habitId, dateKey);
   emit('optimistic');
@@ -576,11 +632,12 @@ async function confirm() {
     :dismissible="true"
     :title="habitTitle"
     :description="modalDescription"
-    :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90]' }"
+    :content="{ onCloseAutoFocus: handleCloseAutoFocus }"
+    :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90] border-0 ring-0 shadow-none' }"
     @update:open="emit('update:open', $event)"
   >
 	    <template #content>
-	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
+	      <UCard :ui="{ root: 'border-0 ring-0 shadow-none', body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
 	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
 	          <div class="flex items-center gap-4 min-w-0">
@@ -777,7 +834,7 @@ async function confirm() {
 	        </div>
 
 	        <div class="flex items-center justify-end gap-2 pt-3">
-	          <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
+	          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" :disabled="saving" @click="reset">
 	            Reset
 	          </UButton>
 	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="confirm">

@@ -55,9 +55,14 @@ const sentryDist =
 const sentryOrg = process.env.SENTRY_ORG || 'dayweave'
 const sentryProject = process.env.SENTRY_PROJECT || 'javascript-nuxt'
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN || ''
-const sentrySourceMapsUploadEnabled =
+const sentrySourceMapsConfigured =
   sentryEnabled && !isLocalDev && Boolean(sentryAuthToken && sentryOrg && sentryProject)
-const sentryBuildSourceMapsEnabled = sentrySourceMapsUploadEnabled
+// Cloudflare CI builds can OOM when generating/uploading large client sourcemaps.
+// Keep this opt-in so default preview/prod pipelines stay stable.
+const sentryClientSourceMapsOptIn =
+  process.env.NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS === '1'
+  || process.env.NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS === 'true'
+const sentryBuildSourceMapsEnabled = sentrySourceMapsConfigured && sentryClientSourceMapsOptIn
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
@@ -194,8 +199,45 @@ export default defineNuxtConfig({
     dirs: ['app/composables', 'app/utils']
   },
   css: ['~/assets/css/main.css'],
+  vue: {
+    compilerOptions: {
+      isCustomElement: (tag) => tag.startsWith('media-')
+    }
+  },
   ui: {
     fonts: false
+  },
+  icon: {
+    clientBundle: {
+      scan: false,
+      icons: [
+        'lucide:arrow-right',
+        'lucide:calendar',
+        'lucide:calendar-fold',
+        'lucide:check-circle-2',
+        'lucide:chevron-down',
+        'lucide:chevron-left',
+        'lucide:chevron-right',
+        'lucide:flask-conical',
+        'lucide:house',
+        'lucide:layout-panel-top',
+        'lucide:log-out',
+        'lucide:menu',
+        'lucide:moon-star',
+        'lucide:more-vertical',
+        'lucide:notebook-pen',
+        'lucide:palette',
+        'lucide:panel-right-close',
+        'lucide:panel-right-open',
+        'lucide:pin',
+        'lucide:pencil-line',
+        'lucide:plus-circle',
+        'lucide:search',
+        'lucide:settings-2',
+        'lucide:sliders-horizontal',
+        'lucide:sun'
+      ]
+    }
   },
   colorMode: {
     preference: 'system',
@@ -206,7 +248,14 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      link: [],
+      link: [
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
+        { rel: 'shortcut icon', href: '/favicon.ico' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png' },
+        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/icon-512.png' }
+      ],
       script: []
     }
   },
@@ -220,7 +269,7 @@ export default defineNuxtConfig({
       ? { name: sentryRelease }
       : undefined,
     sourcemaps: {
-      disable: !sentrySourceMapsUploadEnabled,
+      disable: !sentryBuildSourceMapsEnabled,
       filesToDeleteAfterUpload: ['.output/**/public/**/*.map']
     }
   },
@@ -408,7 +457,7 @@ export default defineNuxtConfig({
           throwError: true
         },
         allowedMethodsRestricter: {
-          methods: ['GET', 'POST'],
+          methods: ['GET', 'POST', 'PUT', 'DELETE'],
           throwError: true
         }
       }
@@ -485,9 +534,7 @@ export default defineNuxtConfig({
         flowType: 'pkce',
         detectSessionInUrl: true,
         persistSession: true,
-        // Disable auto refresh on boot to avoid noisy refresh attempts with stale tokens in dev.
-        // We re-enable it manually after confirming a valid session in supabase-session.client.ts
-        autoRefreshToken: false,
+        autoRefreshToken: true,
       },
     },
   },
@@ -554,7 +601,31 @@ export default defineNuxtConfig({
     }
   },
   vite: {
+    cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : 'node_modules/.cache/vite',
     server: disableHmr ? { hmr: false } : undefined,
+    optimizeDeps: {
+      include: [
+        '@internationalized/date',
+        '@sentry/browser',
+        '@sentry/nuxt',
+        '@nuxt/ui > prosemirror-state',
+        '@nuxt/ui > prosemirror-transform',
+        '@nuxt/ui > prosemirror-model',
+        '@nuxt/ui > prosemirror-view',
+        '@nuxt/ui > prosemirror-gapcursor',
+        '@supabase/supabase-js',
+        '@vueuse/core',
+        'cookie',
+        'html-to-image',
+        'prosemirror-state',
+        'prosemirror-transform',
+        'prosemirror-model',
+        'prosemirror-view',
+        'prosemirror-gapcursor',
+        'uqr',
+        'zod',
+      ]
+    },
     plugins: [
       {
         name: 'fix-cookie-cjs-in-browser',

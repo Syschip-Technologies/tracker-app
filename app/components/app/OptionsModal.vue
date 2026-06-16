@@ -1,6 +1,16 @@
 <script setup lang="ts">
-import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn } from '~~/lib/domain/userPreferences';
+import { useTodayKeyState } from '~/composables/useTodayState';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
+import {
+  JOURNAL_PRESET_SWATCH_VALUES,
+  JOURNAL_STATUS_MAX_OPTIONS,
+  JOURNAL_MOOD_SERIES_ID,
+  cloneJournalStatusSeries,
+  createDefaultJournalStatusSeries,
+  getEnabledJournalStatusSeries,
+} from '~~/lib/domain/journal';
 
 const props = defineProps<{
   open: boolean;
@@ -16,14 +26,23 @@ const user = useSupabaseUser()
 const { signOut, signingOut } = useSignOut()
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 
-const activeCategory = ref<string>('general');
+type TopSection = 'appearance' | 'views' | 'profile' | 'account';
+type ViewSection = 'journal' | 'habits' | 'story';
 
-const categories = [
-  { value: 'general', label: 'General' },
+const topSections = [
   { value: 'appearance', label: 'Appearance' },
-  { value: 'view', label: 'View' },
+  { value: 'profile', label: 'Profile' },
   { value: 'account', label: 'Account' }
 ] as const;
+
+const viewSections = [
+  { value: 'journal', label: 'Journal' },
+  { value: 'habits', label: 'Habits' },
+  { value: 'story', label: 'My Story' }
+] as const;
+
+const activeSection = ref<TopSection>('views');
+const activeViewSection = ref<ViewSection>('journal');
 
 const {
   mode,
@@ -42,14 +61,41 @@ const {
   setWeekStartsOn,
   storyBirthDate,
   setStoryBirthDate,
+  storyShowStats,
+  setStoryShowStats,
   bodyFont,
   setBodyFont,
   titleFont,
   setTitleFont,
   neutralPalette,
+  displayName,
+  setDisplayName,
+  journalCardStatusColoringMode,
+  setJournalCardStatusColoringMode,
+  journalCardTintStatusSeriesId,
+  setJournalCardTintStatusSeriesId,
+  journalStatusSeries,
+  setJournalStatusSeries,
   setNeutralPalette,
   persistNow
 } = useUserPreferences();
+const { removeMetadataReferences } = useJournalData();
+
+const resetJournalMetadataOpen = ref(false);
+const statusGroupError = ref<string | null>(null);
+const expandedStatusGroupId = ref<string | null>(null);
+const statusGroupDragIndex = ref<number | null>(null);
+const statusOptionDrag = ref<{ seriesId: string; index: number } | null>(null);
+const statusGroupRowRefs = ref<Record<string, HTMLElement | null>>({});
+const statusGroupDraft = ref<JournalStatusSeries | null>(null);
+const deletedStatusOptionIds = ref<Array<{ seriesId: string; optionId: string }>>([]);
+const statusGroupSaving = ref(false);
+
+type StatusDeleteTarget =
+  | { kind: 'option'; seriesId: string; optionId: string; label: string }
+  | { kind: 'group'; seriesId: string; label: string; optionIds: string[] };
+
+const pendingStatusDelete = ref<StatusDeleteTarget | null>(null);
 
 const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
 const effectiveTheme = computed<'light' | 'dark'>(() => (
@@ -79,15 +125,20 @@ const titleFontOptions = [
 
 // View-specific options moved to QuickViewOptions popover
 
+const commitOption = (apply: () => void) => {
+  apply();
+  void persistNow();
+};
+
 // Bridge USelect v-model to our preference setters to avoid update glitches
 const bodyFontModel = computed<BodyFont>({
   get: () => bodyFont.value as BodyFont,
-  set: (val) => setBodyFont(val)
+  set: (val) => commitOption(() => setBodyFont(val))
 });
 
 const titleFontModel = computed<TitleFont>({
   get: () => titleFont.value as TitleFont,
-  set: (val) => setTitleFont(val)
+  set: (val) => commitOption(() => setTitleFont(val))
 });
 
 const baseNeutralPaletteOptions = [
@@ -111,16 +162,496 @@ const neutralPaletteModel = computed({
   ),
   set: (val) => {
     if (effectiveTheme.value === 'light' && val === 'neutral') return;
-    setNeutralPalette(val as any);
+    commitOption(() => setNeutralPalette(val as any));
   }
 });
 
 const weekStartsOnModel = computed<WeekStartsOn>({
   get: () => weekStartsOn.value as WeekStartsOn,
-  set: (value) => setWeekStartsOn(value)
+  set: (value) => commitOption(() => setWeekStartsOn(value))
 });
 
-const todayKey = new Date().toISOString().slice(0, 10);
+const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCardStatusColoringMode }> = [
+  { label: 'Dots', value: 'dots' },
+  { label: 'Tint', value: 'tint' },
+  { label: 'Dots + Tint', value: 'both' },
+  { label: 'Neither', value: 'none' }
+];
+
+const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
+  get: () => journalCardStatusColoringMode.value as JournalCardStatusColoringMode,
+  set: (value) => commitOption(() => setJournalCardStatusColoringMode(value))
+});
+
+const journalCardUsesTint = computed(() => (
+  journalCardStatusColoringMode.value === 'tint'
+  || journalCardStatusColoringMode.value === 'both'
+));
+const enabledJournalStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const journalTintStatusOptions = computed(() => enabledJournalStatusSeries.value.map((series) => ({
+  label: series.label,
+  value: series.id
+})));
+const effectiveJournalTintStatusSeriesId = computed(() => {
+  const selected = journalCardTintStatusSeriesId.value;
+  if (selected && enabledJournalStatusSeries.value.some((series) => series.id === selected)) {
+    return selected;
+  }
+  return enabledJournalStatusSeries.value[0]?.id ?? JOURNAL_MOOD_SERIES_ID;
+});
+const journalTintStatusSeriesModel = computed<string>({
+  get: () => effectiveJournalTintStatusSeriesId.value,
+  set: (value) => commitOption(() => setJournalCardTintStatusSeriesId(value))
+});
+
+const makeJournalMetadataId = (prefix: string) => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`.slice(0, 48);
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.round(Math.random() * 1000)}`.slice(0, 48);
+};
+
+const normalizeStatusGroupLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+const normalizeStatusOptionLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+
+const reorderList = <T,>(items: T[], fromIndex: number, toIndex: number): T[] => {
+  if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= items.length || toIndex >= items.length) {
+    return items;
+  }
+  const next = [...items];
+  const [moved] = next.splice(fromIndex, 1);
+  if (moved === undefined) return items;
+  next.splice(toIndex, 0, moved);
+  return next;
+};
+
+const uniqueStatusGroupLabel = () => {
+  const existing = new Set(journalStatusSeries.value.map((series) => normalizeStatusGroupLabel(series.label).toLocaleLowerCase()));
+  let index = journalStatusSeries.value.length + 1;
+  let candidate = `Status Group #${index}`;
+  while (existing.has(candidate.toLocaleLowerCase())) {
+    index += 1;
+    candidate = `Status Group #${index}`;
+  }
+  return candidate;
+};
+
+const pickStatusOptionSwatch = (seed: number): JournalStatusOption['swatch'] =>
+  JOURNAL_PRESET_SWATCH_VALUES[seed % JOURNAL_PRESET_SWATCH_VALUES.length] ?? 'blue';
+
+const buildDefaultStatusOption = (
+  label: string,
+  swatch: JournalStatusOption['swatch'],
+  sortOrder: number
+): JournalStatusOption => ({
+  id: makeJournalMetadataId('option'),
+  label,
+  swatch,
+  sortOrder
+});
+
+const validateStatusSeries = (nextSeries: JournalStatusSeries[]) => {
+  const groupLabels = new Set<string>();
+  for (const series of nextSeries) {
+    const groupLabel = normalizeStatusGroupLabel(series.label);
+    if (!groupLabel) return 'Status group names cannot be empty.';
+    const groupKey = groupLabel.toLocaleLowerCase();
+    if (groupLabels.has(groupKey)) return `A status group named ${groupLabel} already exists.`;
+    groupLabels.add(groupKey);
+
+    if (series.options.length < 2) return `${groupLabel} needs at least two options.`;
+    if (series.options.length > JOURNAL_STATUS_MAX_OPTIONS) {
+      return `${groupLabel} can have at most ${JOURNAL_STATUS_MAX_OPTIONS} options.`;
+    }
+
+    const optionLabels = new Set<string>();
+    for (const option of series.options) {
+      const optionLabel = normalizeStatusOptionLabel(option.label);
+      if (!optionLabel) return `${groupLabel} has an empty status option.`;
+      const optionKey = optionLabel.toLocaleLowerCase();
+      if (optionLabels.has(optionKey)) return `${groupLabel} already has a status named ${optionLabel}.`;
+      optionLabels.add(optionKey);
+    }
+  }
+  return null;
+};
+
+const normalizeStatusSeriesForCommit = (nextSeries: JournalStatusSeries[]) => nextSeries.map((series) => ({
+  ...series,
+  label: normalizeStatusGroupLabel(series.label),
+  options: series.options.map((option, optionIndex) => ({
+    ...option,
+    label: normalizeStatusOptionLabel(option.label),
+    sortOrder: optionIndex
+  }))
+}));
+
+const commitJournalStatusSeries = (nextSeries: JournalStatusSeries[]) => {
+  const normalized = normalizeStatusSeriesForCommit(nextSeries);
+  const validationError = validateStatusSeries(normalized);
+  if (validationError) {
+    statusGroupError.value = validationError;
+    return false;
+  }
+  setJournalStatusSeries(normalized);
+  statusGroupError.value = null;
+  void persistNow();
+  return true;
+};
+
+const cleanupDeletedStatusOptions = async (items: Array<{ seriesId: string; optionId: string }>) => {
+  if (items.length === 0) return true;
+  try {
+    await $fetch('/api/journal/metadata-cleanup', {
+      method: 'POST',
+      body: { statusOptions: items, tagIds: [] }
+    });
+    return true;
+  } catch {
+    statusGroupError.value = 'Could not clean up existing entries for that status. Try again.';
+    return false;
+  }
+};
+
+const hasConfirmedStatusUsage = async (seriesId: string, optionId: string) => {
+  try {
+    const result = await $fetch<{ usedDays: number }>('/api/journal/metadata-usage', {
+      query: { kind: 'status', seriesId, optionId }
+    });
+    return Number(result.usedDays) > 0;
+  } catch {
+    return true;
+  }
+};
+
+const hasConfirmedStatusGroupUsage = async (series: JournalStatusSeries) => {
+  const usages = await Promise.all(series.options.map((option) => hasConfirmedStatusUsage(series.id, option.id)));
+  return usages.some(Boolean);
+};
+
+const updateStatusGroup = (
+  seriesId: string,
+  transform: (series: JournalStatusSeries) => JournalStatusSeries
+) => commitJournalStatusSeries(journalStatusSeries.value.map((series) => (
+  series.id === seriesId ? transform(series) : series
+)));
+
+const resetStatusGroupDraft = () => {
+  statusGroupDraft.value = null;
+  deletedStatusOptionIds.value = [];
+  statusOptionDrag.value = null;
+  statusGroupSaving.value = false;
+};
+
+const beginStatusGroupDraft = (seriesId: string) => {
+  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
+  if (!target) return;
+  statusGroupDraft.value = cloneJournalStatusSeries([target])[0] ?? null;
+  deletedStatusOptionIds.value = [];
+  statusOptionDrag.value = null;
+  statusGroupSaving.value = false;
+  statusGroupError.value = null;
+};
+
+const setStatusGroupEditorOpen = (seriesId: string, open: boolean) => {
+  expandedStatusGroupId.value = open ? seriesId : expandedStatusGroupId.value === seriesId ? null : expandedStatusGroupId.value;
+  if (open) {
+    beginStatusGroupDraft(seriesId);
+    return;
+  }
+  if (statusGroupDraft.value?.id === seriesId) {
+    resetStatusGroupDraft();
+  }
+};
+
+const setStatusGroupRowRef = (seriesId: string, element: Element | { $el?: Element } | null) => {
+  const resolved = element instanceof HTMLElement
+    ? element
+    : element && '$el' in element && element.$el instanceof HTMLElement
+      ? element.$el
+      : null;
+  statusGroupRowRefs.value[seriesId] = resolved;
+};
+
+const commitStatusGroupEnabled = (seriesId: string, enabled: boolean) => {
+  updateStatusGroup(seriesId, (series) => ({ ...series, enabled }));
+};
+
+const addStatusGroup = () => {
+  const label = uniqueStatusGroupLabel();
+
+  const nextGroup: JournalStatusSeries = {
+    id: makeJournalMetadataId('series'),
+    label,
+    source: 'custom',
+    enabled: true,
+    options: [
+      buildDefaultStatusOption('Option 1', 'blue', 0),
+      buildDefaultStatusOption('Option 2', 'amber', 1)
+    ]
+  };
+
+  if (!commitJournalStatusSeries([...journalStatusSeries.value, nextGroup])) return;
+  setStatusGroupEditorOpen(nextGroup.id, true);
+};
+
+const applyDeleteStatusGroup = async (seriesId: string, cleanupExistingEntries = false) => {
+  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
+  if (!target) return;
+  if (cleanupExistingEntries) {
+    const cleanupItems = target.options.map((option) => ({ seriesId: target.id, optionId: option.id }));
+    if (!await cleanupDeletedStatusOptions(cleanupItems)) return;
+  }
+  if (commitJournalStatusSeries(journalStatusSeries.value.filter((series) => series.id !== seriesId)) && expandedStatusGroupId.value === seriesId) {
+    expandedStatusGroupId.value = null;
+    resetStatusGroupDraft();
+  }
+};
+
+const deleteStatusGroup = async (seriesId: string) => {
+  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
+  if (!target) return;
+  if (await hasConfirmedStatusGroupUsage(target)) {
+    pendingStatusDelete.value = {
+      kind: 'group',
+      seriesId,
+      label: target.label,
+      optionIds: target.options.map((option) => option.id)
+    };
+    return;
+  }
+  await applyDeleteStatusGroup(seriesId);
+};
+
+const applyDeleteStatusOption = async (seriesId: string, optionId: string, cleanupExistingEntries = false) => {
+  if (cleanupExistingEntries && !await cleanupDeletedStatusOptions([{ seriesId, optionId }])) return;
+  updateStatusGroup(seriesId, (series) => ({
+    ...series,
+    options: series.options.filter((option) => option.id !== optionId)
+  }));
+};
+
+const applyDeleteDraftStatusOption = (seriesId: string, optionId: string) => {
+  const draft = statusGroupDraft.value;
+  if (!draft || draft.id !== seriesId) return;
+  draft.options = draft.options.filter((option) => option.id !== optionId);
+  statusGroupError.value = null;
+  const persisted = journalStatusSeries.value
+    .find((series) => series.id === seriesId)
+    ?.options.some((option) => option.id === optionId);
+  if (persisted && !deletedStatusOptionIds.value.some((item) => item.seriesId === seriesId && item.optionId === optionId)) {
+    deletedStatusOptionIds.value = [...deletedStatusOptionIds.value, { seriesId, optionId }];
+  }
+};
+
+const deleteDraftStatusOption = async (seriesId: string, optionId: string) => {
+  const draft = statusGroupDraft.value;
+  if (!draft || draft.id !== seriesId) return;
+  if (draft.options.length <= 2) {
+    statusGroupError.value = `${draft.label} needs at least two options.`;
+    return;
+  }
+  const option = draft.options.find((item) => item.id === optionId);
+  if (!option) return;
+  if (await hasConfirmedStatusUsage(seriesId, optionId)) {
+    pendingStatusDelete.value = { kind: 'option', seriesId, optionId, label: option.label };
+    return;
+  }
+  applyDeleteDraftStatusOption(seriesId, optionId);
+};
+
+const confirmDeleteStatusTarget = async () => {
+  const target = pendingStatusDelete.value;
+  if (!target) return;
+  pendingStatusDelete.value = null;
+  if (target.kind === 'group') {
+    await applyDeleteStatusGroup(target.seriesId, true);
+    return;
+  }
+  if (statusGroupDraft.value?.id === target.seriesId) {
+    applyDeleteDraftStatusOption(target.seriesId, target.optionId);
+    return;
+  }
+  await applyDeleteStatusOption(target.seriesId, target.optionId, true);
+};
+
+const startStatusGroupDrag = (index: number, event: DragEvent) => {
+  statusGroupDragIndex.value = index;
+  event.dataTransfer?.setData('text/plain', `status-group:${index}`);
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+  }
+};
+
+const dropStatusGroup = (toIndex: number) => {
+  const fromIndex = statusGroupDragIndex.value;
+  statusGroupDragIndex.value = null;
+  if (fromIndex === null) return;
+  commitJournalStatusSeries(reorderList(journalStatusSeries.value, fromIndex, toIndex));
+};
+
+const startStatusOptionDrag = (seriesId: string, index: number, event: DragEvent) => {
+  statusOptionDrag.value = { seriesId, index };
+  event.dataTransfer?.setData('text/plain', `status-option:${seriesId}:${index}`);
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+  }
+};
+
+const dropStatusOption = (seriesId: string, toIndex: number) => {
+  const drag = statusOptionDrag.value;
+  statusOptionDrag.value = null;
+  const draft = statusGroupDraft.value;
+  if (!drag || drag.seriesId !== seriesId || !draft || draft.id !== seriesId) return;
+  draft.options = reorderList(draft.options, drag.index, toIndex)
+    .map((option, index) => ({ ...option, sortOrder: index }));
+};
+
+const addDraftStatusOption = () => {
+  const draft = statusGroupDraft.value;
+  if (!draft) return;
+  if (draft.options.length >= JOURNAL_STATUS_MAX_OPTIONS) return;
+  const nextIndex = draft.options.length;
+  const existingLabels = new Set(draft.options.map((option) => option.label.toLocaleLowerCase()));
+  let optionIndex = nextIndex + 1;
+  let label = `Option ${optionIndex}`;
+  while (existingLabels.has(label.toLocaleLowerCase())) {
+    optionIndex += 1;
+    label = `Option ${optionIndex}`;
+  }
+  draft.options = [
+    ...draft.options,
+    buildDefaultStatusOption(label, pickStatusOptionSwatch(nextIndex), nextIndex)
+  ];
+  statusGroupError.value = null;
+};
+
+const saveStatusGroupDraft = async () => {
+  const draft = statusGroupDraft.value;
+  if (!draft) return;
+  statusGroupSaving.value = true;
+  statusGroupError.value = null;
+  try {
+    const normalizedDraft: JournalStatusSeries = {
+      ...draft,
+      label: normalizeStatusGroupLabel(draft.label),
+      options: draft.options.map((option, index) => ({
+        ...option,
+        label: normalizeStatusOptionLabel(option.label),
+        sortOrder: index
+      }))
+    };
+    const nextSeries = journalStatusSeries.value.map((series) => (
+      series.id === normalizedDraft.id ? normalizedDraft : series
+    ));
+    const validationError = validateStatusSeries(normalizeStatusSeriesForCommit(nextSeries));
+    if (validationError) {
+      statusGroupError.value = validationError;
+      return;
+    }
+    if (!await cleanupDeletedStatusOptions(deletedStatusOptionIds.value)) return;
+    const committed = commitJournalStatusSeries(nextSeries);
+    if (!committed) return;
+    setStatusGroupEditorOpen(normalizedDraft.id, false);
+  } finally {
+    statusGroupSaving.value = false;
+  }
+};
+
+const resetJournalMetadataDefaults = async () => {
+  const defaultSeries = createDefaultJournalStatusSeries();
+  const preservedOptionKeys = new Set(
+    defaultSeries.flatMap((series) => series.options.map((option) => `${series.id}::${option.id}`))
+  );
+  const orphanStatusOptions = journalStatusSeries.value.flatMap((series) => series.options
+    .filter((option) => !preservedOptionKeys.has(`${series.id}::${option.id}`))
+    .map((option) => ({ seriesId: series.id, optionId: option.id })));
+
+  statusGroupError.value = null;
+  if (!await cleanupDeletedStatusOptions(orphanStatusOptions)) return;
+
+  setJournalStatusSeries(defaultSeries);
+  removeMetadataReferences({ statusOptions: orphanStatusOptions });
+  await persistNow();
+  resetJournalMetadataOpen.value = false;
+  expandedStatusGroupId.value = null;
+  resetStatusGroupDraft();
+};
+
+const commitTheme = (value: ThemePreference) => commitOption(() => setTheme(value));
+const commitMode = (value: ViewMode) => commitOption(() => setMode(value));
+const commitHabitsUsePartialFill = (value: boolean) => commitOption(() => setHabitsUsePartialFill(value));
+const commitHabitsShowStreakPill = (value: boolean) => commitOption(() => setHabitsShowStreakPill(value));
+const commitHabitsShowHistoryFooter = (value: boolean) => commitOption(() => setHabitsShowHistoryFooter(value));
+const commitHabitsSectionCollapse = (value: boolean) => commitOption(() => setHabitsSectionCollapse(value));
+const commitStoryShowStats = (value: boolean) => commitOption(() => setStoryShowStats(value));
+const loginDefaultDisplayName = computed(() => {
+  const currentUser = user.value as any;
+  const fullName = String(currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim();
+  if (fullName) return fullName.split(/\s+/)[0];
+  const email = String(currentUser?.email || '').trim();
+  if (email.includes('@')) return email.split('@')[0];
+  return 'there';
+});
+const currentDisplayName = computed(() => displayName.value ?? loginDefaultDisplayName.value);
+const displayNameDraft = ref('');
+const displayNameSaveState = ref<'idle' | 'saving' | 'saved'>('idle');
+let displayNameSavedTimer: ReturnType<typeof setTimeout> | null = null;
+const normalizedDisplayNameDraft = computed(() => displayNameDraft.value.replace(/\s+/g, ' ').trim());
+const displayNameHasChanges = computed(() => normalizedDisplayNameDraft.value !== currentDisplayName.value.trim());
+const displayNameCanSave = computed(() => (
+  displayNameHasChanges.value
+  && normalizedDisplayNameDraft.value.length > 0
+  && displayNameSaveState.value !== 'saving'
+));
+const displayNameSaveButtonLabel = computed(() => displayNameSaveState.value === 'saved' ? 'Saved' : 'Save');
+const displayNameSaveButtonIcon = computed(() => displayNameSaveState.value === 'saved' ? 'i-lucide-check' : undefined);
+
+const resetDisplayNameDraft = () => {
+  displayNameDraft.value = currentDisplayName.value;
+  displayNameSaveState.value = 'idle';
+};
+
+const saveDisplayName = async () => {
+  if (!displayNameCanSave.value) return;
+  const savedName = normalizedDisplayNameDraft.value;
+  if (displayNameSavedTimer) {
+    clearTimeout(displayNameSavedTimer);
+    displayNameSavedTimer = null;
+  }
+  displayNameSaveState.value = 'saving';
+  setDisplayName(savedName);
+  await persistNow();
+  displayNameDraft.value = savedName;
+  displayNameSaveState.value = 'saved';
+  displayNameSavedTimer = setTimeout(() => {
+    displayNameSaveState.value = 'idle';
+    displayNameSavedTimer = null;
+  }, 1600);
+};
+
+watch(
+  () => [props.open, activeSection.value, currentDisplayName.value] as const,
+  ([isOpen, section]) => {
+    if (!isOpen) return;
+    if (displayNameSaveState.value !== 'idle') return;
+    if (section === 'profile' || !displayNameHasChanges.value) {
+      resetDisplayNameDraft();
+    }
+  },
+  { immediate: true }
+);
+
+const openTopSection = (section: TopSection) => {
+  activeSection.value = section;
+};
+
+const openViewSection = (section: ViewSection) => {
+  activeSection.value = 'views';
+  activeViewSection.value = section;
+};
+
+const todayDateKey = useTodayKeyState();
 const isEditingStoryDob = ref(false);
 const isConfirmingStoryDob = ref(false);
 const storyDobDraft = ref<string>('');
@@ -153,7 +684,7 @@ const storyDobInvalid = computed(() => {
   if (!storyDobTouched.value) return false;
   const parsed = dateKeySchema.safeParse(storyDobDraft.value);
   if (!parsed.success) return true;
-  return storyDobDraft.value > todayKey;
+  return storyDobDraft.value > todayDateKey.value;
 });
 
 const validateStoryDobDraft = () => {
@@ -165,7 +696,7 @@ const validateStoryDobDraft = () => {
     storyDobError.value = 'Enter a valid date';
     return { ok: false as const };
   }
-  if (storyDobDraft.value > todayKey) {
+  if (storyDobDraft.value > todayDateKey.value) {
     storyDobError.value = 'Birth date cannot be in the future';
     return { ok: false as const };
   }
@@ -190,7 +721,7 @@ const confirmStoryDobEditor = () => {
   const validation = validateStoryDobDraft();
   if (!validation.ok) return;
 
-  setStoryBirthDate(storyDobDraft.value);
+  commitOption(() => setStoryBirthDate(storyDobDraft.value));
   isEditingStoryDob.value = false;
   isConfirmingStoryDob.value = false;
 };
@@ -231,10 +762,10 @@ const open = computed({
     v-model:open="open"
     title="Settings"
     description="Update your tracker preferences."
-    :ui="{ header: 'sr-only', content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg shadow-lg ring ring-default overflow-hidden' }"
+    :ui="{ header: 'sr-only', content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg border-0 ring-0 shadow-none overflow-hidden' }"
   >
     <template #content>
-      <UCard :ui="{ root: 'flex flex-col w-full h-full min-h-0', header: 'p-3', body: 'flex-1 min-h-0 p-0' }">
+      <UCard :ui="{ root: 'flex flex-col w-full h-full min-h-0 border-0 ring-0 shadow-none', header: 'p-3', body: 'flex-1 min-h-0 p-0' }">
         <template #header>
           <div class="flex items-center justify-between px-2 py-2">
             <h2 class="text-xl font-semibold">Settings</h2>
@@ -249,30 +780,47 @@ const open = computed({
         </template>
 
         <div class="flex h-full min-h-0">
-          <!-- Sidebar navigation -->
-          <nav class="w-36 h-full shrink-0 border-r border-default pr-6 space-y-1.5 overflow-y-auto min-h-0">
-            <button
-              v-for="category in categories"
-              :key="category.value"
-              :class="[
-                'w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                activeCategory === category.value
-                  ? 'bg-muted text-default'
-                  : 'text-muted hover:bg-muted/60'
-              ]"
-              @click="activeCategory = category.value"
-            >
-              {{ category.label }}
-            </button>
-          </nav>
-
-          <!-- Content area -->
-          <div class="flex-1 h-full pl-8 pr-2 pt-2 overflow-y-auto min-h-0">
-            <div v-if="activeCategory === 'general'" class="max-w-4xl">
-              <div class="text-sm text-gray-500">General settings coming soon...</div>
+          <nav class="flex pr-8 h-full w-max shrink-0 flex-col overflow-y-auto border-r border-default min-h-0">
+            <div class="space-y-1">
+              <button
+                v-for="section in topSections"
+                :key="section.value"
+                :class="[
+                  'block w-fit rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted text-left transition-colors',
+                  activeSection === section.value
+                    ? 'bg-muted text-default'
+                    : 'text-muted hover:bg-muted/60'
+                ]"
+                @click="openTopSection(section.value)"
+              >
+                {{ section.label }}
+              </button>
             </div>
 
-            <div v-else-if="activeCategory === 'appearance'">
+            <div class="pt-3">
+              <div class="px-3 pb-2 text-xs font-semibold uppercase tracking-widest text-muted">
+                Views
+              </div>
+              <div class="ml-4 mt-1 space-y-1 border-l border-default/70 pl-2">
+                <button
+                  v-for="view in viewSections"
+                  :key="view.value"
+                  :class="[
+                    'block w-fit rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-muted transition-colors',
+                    activeSection === 'views' && activeViewSection === view.value
+                      ? 'bg-muted text-default font-medium'
+                      : 'text-muted hover:bg-muted/50 hover:text-default'
+                  ]"
+                  @click="openViewSection(view.value)"
+                >
+                  {{ view.label }}
+                </button>
+              </div>
+            </div>
+          </nav>
+
+          <div class="flex-1 h-full overflow-y-auto pl-8 pr-2 pt-2 min-h-0">
+            <div v-if="activeSection === 'appearance'">
               <div class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Theme</label>
@@ -285,7 +833,7 @@ const open = computed({
                       { label: 'Dark', value: 'dark' }
                     ]"
                     :ui="{ wrapper: 'flex gap-4' }"
-                    @update:model-value="(val) => setTheme(val as ThemePreference)"
+                    @update:model-value="(val) => commitTheme(val as ThemePreference)"
                   />
                 </div>
 
@@ -321,159 +869,418 @@ const open = computed({
                     class="w-fit min-w-0"
                   />
                 </div>
-
               </div>
             </div>
 
-            <div v-else-if="activeCategory === 'view'">
-              <div class="space-y-0">
-                <div class="pb-6 space-y-4">
-                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">Journal</div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <label class="text-sm font-medium">Default Scroll</label>
-                    <URadioGroup
-                      :model-value="mode"
-                      orientation="horizontal"
-                      :items="[
-                        { label: 'Most Recent', value: 'recent' },
-                        { label: 'No Scroll', value: 'none' }
-                      ]"
-                      :ui="{ wrapper: 'flex gap-4' }"
-                      @update:model-value="(val) => setMode(val as ViewMode)"
-                    />
+            <div v-else-if="activeSection === 'views'">
+              <div v-if="activeViewSection === 'journal'" class="space-y-6">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <label class="text-sm font-medium">Default Scroll</label>
+                  <URadioGroup
+                    :model-value="mode"
+                    orientation="horizontal"
+                    :items="[
+                      { label: 'Most Recent', value: 'recent' },
+                      { label: 'No Scroll', value: 'none' }
+                    ]"
+                    :ui="{ wrapper: 'flex gap-4' }"
+                    @update:model-value="(val) => commitMode(val as ViewMode)"
+                  />
+                </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <label class="text-sm font-medium">Week Starts On</label>
+                  <URadioGroup
+                    v-model="weekStartsOnModel"
+                    orientation="horizontal"
+                    :items="[
+                      { label: 'Monday', value: 1 },
+                      { label: 'Sunday', value: 0 }
+                    ]"
+                    :ui="{ wrapper: 'flex gap-4' }"
+                  />
+                </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Status Coloring</label>
+                    <UTooltip text="Choose whether journal cards show status dots, a status-based card tint, both, or neither." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
                   </div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <label class="text-sm font-medium">Week Starts On</label>
-                    <URadioGroup
-                      v-model="weekStartsOnModel"
-                      orientation="horizontal"
-                      :items="[
-                        { label: 'Monday', value: 1 },
-                        { label: 'Sunday', value: 0 }
-                      ]"
-                      :ui="{ wrapper: 'flex gap-4' }"
+                  <USelect
+                    v-model="journalCardStatusColoringModel"
+                    :items="journalCardStatusColoringOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-fit min-w-0"
+                  />
+                </div>
+                <div v-if="journalCardUsesTint" class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Tint Source</label>
+                    <UTooltip text="This status determines the tint color for journal cards on both Journal and Home." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USelect
+                    v-if="journalTintStatusOptions.length > 0"
+                    v-model="journalTintStatusSeriesModel"
+                    :items="journalTintStatusOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-fit min-w-0"
+                  />
+                  <span v-else class="text-sm text-muted">Enable a journal status to use card tinting.</span>
+                </div>
+                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                  <div class="flex items-center gap-1.5 pt-2">
+                    <label class="text-sm font-medium">Status Groups</label>
+                    <UTooltip text="Enable, reorder, and edit the status groups used by Journal and Home." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <div class="space-y-3">
+                    <div class="space-y-2">
+                      <div
+                        v-for="(series, seriesIndex) in journalStatusSeries"
+                        :key="series.id"
+                        class="overflow-hidden rounded-md border border-default/60 bg-default/45"
+                        @dragover.prevent
+                        @drop.prevent="dropStatusGroup(seriesIndex)"
+                      >
+                        <div
+                          :ref="(element) => setStatusGroupRowRef(series.id, element)"
+                          class="flex min-h-12 items-center gap-2 px-2.5 py-2"
+                        >
+                          <button
+                            type="button"
+                            draggable="true"
+                            class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted transition-colors hover:bg-muted/25 hover:text-default"
+                            aria-label="Drag to reorder status group"
+                            @dragstart="startStatusGroupDrag(seriesIndex, $event)"
+                            @dragend="statusGroupDragIndex = null"
+                          >
+                            <UIcon name="i-lucide-grip-vertical" class="size-4" />
+                          </button>
+                          <USwitch
+                            :model-value="series.enabled"
+                            :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                            @update:model-value="(value) => commitStatusGroupEnabled(series.id, Boolean(value))"
+                          />
+                          <button
+                            type="button"
+                            class="min-w-0 flex-1 pl-2 text-left"
+                          >
+                            <span class="block truncate text-sm font-medium text-default">{{ series.label }}</span>
+                          </button>
+                          <UButton
+                            color="error"
+                            variant="soft"
+                            size="sm"
+                            @click="deleteStatusGroup(series.id)"
+                          >
+                            Delete
+                          </UButton>
+                          <UPopover
+                            :open="expandedStatusGroupId === series.id"
+                            :reference="statusGroupRowRefs[series.id] ?? undefined"
+                            :content="{
+                              side: 'bottom',
+                              align: 'end',
+                              sideOffset: 6,
+                              collisionPadding: 12,
+                              onOpenAutoFocus: (event: Event) => event.preventDefault()
+                            }"
+                            @update:open="setStatusGroupEditorOpen(series.id, $event)"
+                          >
+                            <UButton
+                              color="primary"
+                              variant="soft"
+                              size="sm"
+                              :aria-label="expandedStatusGroupId === series.id ? 'Close status group editor' : 'Open status group editor'"
+                            >
+                              Edit
+                            </UButton>
+
+                            <template #content>
+                              <div class="w-[min(28rem,calc(100vw-2rem))] space-y-3 rounded-md bg-default p-3 shadow-lg ring ring-default">
+                                <div class="flex justify-center">
+                                  <UInput
+                                    v-if="statusGroupDraft?.id === series.id"
+                                    v-model="statusGroupDraft.label"
+                                    placeholder="Status group"
+                                    class="w-[14rem] max-w-full"
+                                    :ui="{ base: 'h-9 text-center font-medium', trailing: 'hidden' }"
+                                  />
+                                </div>
+                                <div class="border-t border-dotted border-default/70" />
+
+                                <div
+                                  v-if="statusGroupDraft?.id === series.id"
+                                  class="max-h-80 space-y-2 overflow-y-auto overscroll-contain"
+                                >
+                                  <div
+                                    v-for="(option, optionIndex) in statusGroupDraft.options"
+                                    :key="option.id"
+                                    class="flex items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
+                                    @dragover.prevent
+                                    @drop.prevent="dropStatusOption(series.id, optionIndex)"
+                                  >
+                                    <JournalSwatchPicker
+                                      v-model="option.swatch"
+                                    />
+                                    <UInput
+                                      v-model="option.label"
+                                      placeholder="Option name"
+                                      class="min-w-0 flex-1"
+                                      :ui="{ base: 'h-9' }"
+                                    />
+                                    <UButton
+                                      color="error"
+                                      variant="ghost"
+                                      size="xs"
+                                      icon="i-lucide-x"
+                                      aria-label="Delete option"
+                                      :disabled="statusGroupDraft.options.length <= 2"
+                                      @click="deleteDraftStatusOption(series.id, option.id)"
+                                    />
+                                    <button
+                                      type="button"
+                                      draggable="true"
+                                      class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted transition-colors hover:bg-muted/25 hover:text-default"
+                                      aria-label="Drag to reorder option"
+                                      @dragstart="startStatusOptionDrag(series.id, optionIndex, $event)"
+                                      @dragend="statusOptionDrag = null"
+                                    >
+                                      <UIcon name="i-lucide-grip-vertical" class="size-4" />
+                                    </button>
+                                  </div>
+                                </div>
+                                <UAlert v-if="statusGroupError" color="error" variant="soft" :title="statusGroupError" />
+
+                                <div class="flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] pt-2">
+                                  <UTooltip
+                                    text="Only 10 options allowed per status group"
+                                    :disabled="(statusGroupDraft?.id === series.id ? statusGroupDraft.options.length : 0) < JOURNAL_STATUS_MAX_OPTIONS"
+                                    :content="{ side: 'top' }"
+                                  >
+                                    <span class="inline-flex">
+                                      <UButton
+                                        color="primary"
+                                        variant="subtle"
+                                        size="sm"
+                                        class="text-sm"
+                                        :disabled="(statusGroupDraft?.id === series.id ? statusGroupDraft.options.length : 0) >= JOURNAL_STATUS_MAX_OPTIONS"
+                                        @click="addDraftStatusOption"
+                                      >
+                                        Add Option
+                                      </UButton>
+                                    </span>
+                                  </UTooltip>
+                                  <div class="flex items-center gap-1.5">
+                                    <UButton color="neutral" variant="ghost" size="sm" class="text-sm" @click="setStatusGroupEditorOpen(series.id, false)">
+                                      Cancel
+                                    </UButton>
+                                    <UButton
+                                      color="primary"
+                                      variant="solid"
+                                      size="sm"
+                                      class="text-sm"
+                                      :loading="statusGroupSaving"
+                                      @click="saveStatusGroupDraft"
+                                    >
+                                      Save
+                                    </UButton>
+                                  </div>
+                                </div>
+                              </div>
+                            </template>
+                          </UPopover>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                      <UButton color="neutral" variant="outline" size="md" @click="resetJournalMetadataOpen = true">
+                        Reset to Defaults
+                      </UButton>
+                      <UButton color="primary" variant="soft" size="md" @click="addStatusGroup">
+                        Add Status Group
+                      </UButton>
+                    </div>
+                    <UAlert v-if="statusGroupError && !expandedStatusGroupId" color="error" variant="soft" :title="statusGroupError" />
+                  </div>
+                </div>
+              </div>
+
+              <div v-else-if="activeViewSection === 'habits'" class="space-y-6">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Partial Fill</label>
+                    <UTooltip text="Use proportional fill in cadence/day tiles. Turn off for simpler full-fill states." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsUsePartialFill"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="commitHabitsUsePartialFill"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Streak Pill</label>
+                    <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsShowStreakPill"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="commitHabitsShowStreakPill"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Card Footer</label>
+                    <UTooltip text="Show the history footer at the bottom of each habit card" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsShowHistoryFooter"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="commitHabitsShowHistoryFooter"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Divide Into Sections</label>
+                    <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsSectionCollapse"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="commitHabitsSectionCollapse"
+                  />
+                </div>
+              </div>
+
+              <div v-else-if="activeViewSection === 'story'" class="space-y-6">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Life Progress</label>
+                    <UTooltip text="Show the life progress bar in the My Story Year panel" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="storyShowStats"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="commitStoryShowStats"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div v-else-if="activeSection === 'profile'" class="max-w-5xl">
+              <div class="space-y-6">
+                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                  <label class="pt-2 text-sm font-medium">Display Name</label>
+                  <div class="flex max-w-xl flex-col gap-2">
+                    <UInput
+                      v-model="displayNameDraft"
+                      placeholder="Display name"
+                      maxlength="80"
+                      @keydown.enter.prevent="saveDisplayName"
                     />
+                    <div class="flex items-center justify-end gap-2">
+                      <UButton
+                        size="sm"
+                        variant="outline"
+                        color="neutral"
+                        class="app-soft-secondary-action"
+                        :disabled="!displayNameHasChanges || displayNameSaveState === 'saving'"
+                        @click="resetDisplayNameDraft"
+                      >
+                        Reset
+                      </UButton>
+                      <UButton
+                        size="sm"
+                        color="neutral"
+                        variant="outline"
+                        class="app-soft-primary-action min-w-20 justify-center"
+                        :loading="displayNameSaveState === 'saving'"
+                        :icon="displayNameSaveButtonIcon"
+                        :disabled="!displayNameCanSave"
+                        @click="saveDisplayName"
+                      >
+                        {{ displayNameSaveButtonLabel }}
+                      </UButton>
+                    </div>
                   </div>
                 </div>
 
-                <div class="py-6 border-t border-default space-y-4">
-                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">Habits</div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-[160px_1fr] gap-4">
+                  <div class="space-y-1">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Partial Fill</label>
-                      <UTooltip text="Use proportional fill in cadence/day tiles. Turn off for simpler full-fill states." :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
+                      <label class="text-sm font-medium">Birth Date</label>
                     </div>
-                    <USwitch
-                      :model-value="habitsUsePartialFill"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setHabitsUsePartialFill"
-                    />
+                    <div class="text-xs text-muted">
+                      Current: {{ storyBirthDate || 'Not set' }}
+                    </div>
                   </div>
 
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Streak Pill</label>
-                      <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
+                  <div class="flex flex-col gap-2">
+                    <div v-if="!isEditingStoryDob" class="flex items-center justify-start">
+                      <UButton size="sm" variant="soft" color="neutral" @click="openStoryDobEditor">
+                        Change
+                      </UButton>
                     </div>
-                    <USwitch
-                      :model-value="habitsShowStreakPill"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setHabitsShowStreakPill"
-                    />
-                  </div>
 
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Card Footer</label>
-                      <UTooltip text="Show the history footer at the bottom of each habit card" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="habitsShowHistoryFooter"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setHabitsShowHistoryFooter"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Divide Into Sections</label>
-                      <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="habitsSectionCollapse"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setHabitsSectionCollapse"
-                    />
-                  </div>
-                </div>
-
-                <div class="py-6 border-t border-default space-y-4">
-                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">My Story</div>
-                  <div class="grid grid-cols-[160px_1fr] gap-4">
-                    <div class="space-y-1">
-                      <div class="flex items-center gap-1.5">
-                        <label class="text-sm font-medium">Birth Date</label>
+                    <div v-else class="space-y-2">
+                      <UInput
+                        v-model="storyDobDraft"
+                        type="date"
+                        :ui="storyDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
+                      />
+                      <div v-if="storyDobError" class="text-xs text-error">
+                        {{ storyDobError }}
                       </div>
-                      <div class="text-xs text-muted">
-                        Current: {{ storyBirthDate || 'Not set' }}
-                      </div>
-                    </div>
 
-                    <div class="flex flex-col gap-2">
-                      <div v-if="!isEditingStoryDob" class="flex items-center justify-start">
-                        <UButton size="sm" variant="soft" color="neutral" @click="openStoryDobEditor">
-                          Change
+                      <div v-if="isConfirmingStoryDob" class="space-y-2">
+                        <div class="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted">
+                          This will re-anchor the life-weeks grid. Existing story data is not deleted.
+                        </div>
+                        <div class="flex items-center gap-2">
+                          <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmStoryDobEditor">
+                            Confirm change
+                          </UButton>
+                          <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="backStoryDobEditor">
+                            Back
+                          </UButton>
+                        </div>
+                      </div>
+
+                      <div v-else class="flex items-center gap-2">
+                        <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="startConfirmStoryDobEditor">
+                          Continue
+                        </UButton>
+                        <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="cancelStoryDobEditor">
+                          Cancel
                         </UButton>
                       </div>
-
-                      <div v-else class="space-y-2">
-                        <UInput
-                          v-model="storyDobDraft"
-                          type="date"
-                          :ui="storyDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
-                        />
-                        <div v-if="storyDobError" class="text-xs text-error">
-                          {{ storyDobError }}
-                        </div>
-
-                        <div v-if="isConfirmingStoryDob" class="space-y-2">
-                          <div class="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted">
-                            This will re-anchor the life-weeks grid. Existing story data is not deleted.
-                          </div>
-                          <div class="flex items-center gap-2">
-                            <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmStoryDobEditor">
-                              Confirm change
-                            </UButton>
-                            <UButton size="sm" variant="ghost" color="neutral" @click="backStoryDobEditor">
-                              Back
-                            </UButton>
-                          </div>
-                        </div>
-
-                        <div v-else class="flex items-center gap-2">
-                          <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="startConfirmStoryDobEditor">
-                            Continue
-                          </UButton>
-                          <UButton size="sm" variant="ghost" color="neutral" @click="cancelStoryDobEditor">
-                            Cancel
-                          </UButton>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div v-else-if="activeCategory === 'account'" class="max-w-5xl">
+            <div v-else-if="activeSection === 'account'" class="max-w-5xl">
               <div class="space-y-6">
                 <div v-if="user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Email</label>
@@ -498,6 +1305,71 @@ const open = computed({
           </div>
         </div>
       </UCard>
+    </template>
+  </UModal>
+
+  <UModal
+    :open="!!pendingStatusDelete"
+    :title="pendingStatusDelete?.kind === 'group' ? 'Delete status group?' : 'Delete journal option?'"
+    :description="pendingStatusDelete?.kind === 'group' ? 'Confirm status group deletion.' : 'Confirm journal option deletion.'"
+    :ui="{
+      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-lg',
+      header: 'p-4',
+      body: 'p-4',
+      footer: 'p-4'
+    }"
+    @update:open="(value) => { if (!value) pendingStatusDelete = null }"
+  >
+    <template #body>
+      <p class="text-sm leading-6 text-muted">
+        <template v-if="pendingStatusDelete?.kind === 'group'">
+          The {{ pendingStatusDelete.label }} status group has been used in previous entries.
+          Deleting it will remove its options from those entries.
+        </template>
+        <template v-else>
+          The {{ pendingStatusDelete?.label }} option has been used in previous entries.
+          Deleting it will remove it from those entries.
+        </template>
+      </p>
+    </template>
+
+    <template #footer>
+      <div class="flex w-full items-center justify-end gap-2">
+        <UButton color="neutral" variant="outline" @click="pendingStatusDelete = null">
+          Cancel
+        </UButton>
+        <UButton color="error" variant="soft" icon="i-lucide-trash-2" @click="confirmDeleteStatusTarget">
+          Delete
+        </UButton>
+      </div>
+    </template>
+  </UModal>
+
+  <UModal
+    v-model:open="resetJournalMetadataOpen"
+    title="Reset status groups"
+    :ui="{
+      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-lg',
+      header: 'p-4',
+      body: 'p-4',
+      footer: 'p-4'
+    }"
+  >
+    <template #body>
+      <p class="text-sm leading-6 text-muted">
+        This will reset status groups to preset defaults. Journal data that maps to the defaults will be preserved, but the rest will be deleted.
+      </p>
+    </template>
+
+    <template #footer>
+      <div class="flex w-full items-center justify-end gap-2">
+        <UButton color="neutral" variant="outline" @click="resetJournalMetadataOpen = false">
+          Cancel
+        </UButton>
+        <UButton color="primary" variant="solid" @click="resetJournalMetadataDefaults">
+          Confirm
+        </UButton>
+      </div>
     </template>
   </UModal>
 </template>

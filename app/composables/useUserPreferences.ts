@@ -1,8 +1,10 @@
 import { useDebounceFn } from '@vueuse/core';
+import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
+  coerceJournalCardStatusColoringMode,
   habitChartModalPreferenceSchema,
   type UserPreferences,
   type ViewMode,
@@ -12,8 +14,11 @@ import {
   type TitleFont,
   type NeutralPalette,
   type WeekStartsOn,
+  type JournalCardStatusColoringMode,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
+import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
+import { cloneJournalStatusSeries, cloneJournalTags } from '~~/lib/domain/journal';
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
 const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
@@ -166,8 +171,19 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
 
 export function useUserPreferences() {
   const nuxtApp = useNuxtApp();
-  const serverMode = import.meta.server ? (useCookie<string | null>('nuxt-color-mode').value as ('light' | 'dark' | null)) : null;
-  const colorMode = import.meta.client ? useColorMode() : ({ preference: 'system' as const, value: serverMode ?? 'light' } as const);
+  const normalizeThemeMode = (value: string | null | undefined): 'light' | 'dark' | null => {
+    return value === 'light' || value === 'dark' ? value : null;
+  };
+  const serverModeRaw = import.meta.server ? useCookie<string | null>('nuxt-color-mode').value : null;
+  const serverResolvedThemeRaw = import.meta.server ? useCookie<string | null>('tracker-theme-resolved').value : null;
+  const serverMode = normalizeThemeMode(serverModeRaw);
+  const serverResolvedTheme = normalizeThemeMode(serverResolvedThemeRaw);
+  const colorMode = import.meta.client
+    ? useColorMode()
+    : ({
+        preference: 'system' as const,
+        value: serverMode ?? serverResolvedTheme ?? 'light'
+      } as const);
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
   const authUserId = computed<string | null>(() => {
@@ -178,9 +194,9 @@ export function useUserPreferences() {
   const baseDefaults: UserPreferences = {
     ...schemaDefaults
   };
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
+  const today = useTodayDateParts();
+  const currentYear = today.value.year;
+  const currentMonth = today.value.month;
 
   const clampYear = (value: number) => {
     if (Number.isNaN(value)) return currentYear;
@@ -269,7 +285,7 @@ export function useUserPreferences() {
   }
   if (monthCookie) {
     const m = Number(monthCookie);
-    if (Number.isFinite(m)) cookieDefaults.journalMonth = clampMonth(m, cookieDefaults.journalYear ?? clampYear(new Date().getFullYear()));
+    if (Number.isFinite(m)) cookieDefaults.journalMonth = clampMonth(m, cookieDefaults.journalYear ?? currentYear);
   }
   if (weekStartsOnCookie != null) {
     const raw = String(weekStartsOnCookie).trim().toLowerCase();
@@ -292,7 +308,9 @@ export function useUserPreferences() {
       return preference;
     }
 
-    return serverMode === 'dark' ? 'dark' : 'light';
+    if (serverMode) return serverMode;
+    if (serverResolvedTheme) return serverResolvedTheme;
+    return 'light';
   };
 
   const resolveNeutralPalette = (palette: NeutralPalette) => (
@@ -354,17 +372,30 @@ export function useUserPreferences() {
     } catch { /* ignore */ }
   };
 
+  const getCurrentConfiguredNeutral = () => {
+    if (!import.meta.client) return null;
+    const app = useAppConfig() as { ui?: { colors?: Record<string, string> } };
+    return typeof app.ui?.colors?.neutral === 'string' ? app.ui.colors.neutral : null;
+  };
+
   const applyNeutralPalette = (palette: NeutralPalette) => {
     if (!import.meta.client) return;
     const app = useAppConfig() as any;
     if (!app.ui) app.ui = {};
     const effectivePalette = resolveNeutralPalette(palette);
+    const currentConfiguredNeutral = getCurrentConfiguredNeutral();
+    const currentHtmlNeutral = document.documentElement.getAttribute('data-neutral') || null;
+
+    if (currentConfiguredNeutral !== effectivePalette) {
+      app.ui.colors = { ...(app.ui.colors || {}), neutral: effectivePalette };
+    }
     // In light mode, "neutral" intentionally falls back to slate so the
     // light theme keeps sufficient hierarchy while dark can still use true neutral.
-    app.ui.colors = { ...(app.ui.colors || {}), neutral: effectivePalette };
     // Keep SSR and pre-paint in sync (but do not persist cookies in demo mode)
     try {
-      document.documentElement.setAttribute('data-neutral', effectivePalette as unknown as string);
+      if (currentHtmlNeutral !== effectivePalette) {
+        document.documentElement.setAttribute('data-neutral', effectivePalette as unknown as string);
+      }
       if (!isDemoMode.value) {
         document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
       }
@@ -393,9 +424,16 @@ export function useUserPreferences() {
       const currentDisplay = html.style.getPropertyValue('--font-display');
       const effectiveNeutral = resolveNeutralPalette(merged.neutralPalette);
       const currentNeutral = html.getAttribute('data-neutral') || 'neutral';
+      const currentConfiguredNeutral = getCurrentConfiguredNeutral();
 
       if (typeof colorMode === 'object' && 'preference' in colorMode && colorMode.preference !== merged.theme) {
         (colorMode as { preference: ThemePreference }).preference = merged.theme;
+      }
+      if (!isDemoMode.value) {
+        const resolvedTheme = (colorMode as any).value === 'dark' ? 'dark' : 'light';
+        try {
+          document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
+        } catch { /* ignore */ }
       }
       // Always ensure the active fonts are requested, even when CSS vars match,
       // otherwise the browser can remain on fallback until a user-triggered change.
@@ -404,7 +442,7 @@ export function useUserPreferences() {
       if (currentSans.trim() !== expectedBody || currentDisplay.trim() !== expectedTitle) {
         applyFonts(merged.bodyFont, merged.titleFont);
       }
-      if (currentNeutral !== effectiveNeutral) {
+      if (currentNeutral !== effectiveNeutral || currentConfiguredNeutral !== effectiveNeutral) {
         applyNeutralPalette(merged.neutralPalette);
       }
       if (!isDemoMode.value) {
@@ -448,7 +486,12 @@ export function useUserPreferences() {
     applyStorySetupCache(authUserId.value ?? null);
     // Apply neutral palette immediately so tokens reflect the user's selection on first load,
     // even before theme toggles or any settings interaction.
-    applyNeutralPalette(state.value.neutralPalette);
+    const effectiveNeutral = resolveNeutralPalette(state.value.neutralPalette);
+    const currentNeutral = document.documentElement.getAttribute('data-neutral') || null;
+    const currentConfiguredNeutral = getCurrentConfiguredNeutral();
+    if (currentNeutral !== effectiveNeutral || currentConfiguredNeutral !== effectiveNeutral) {
+      applyNeutralPalette(state.value.neutralPalette);
+    }
     // On a true first load there may be no cache yet, and we still want the selected
     // fonts to be requested immediately (and set CSS vars for consistent rendering).
     try {
@@ -714,6 +757,12 @@ export function useUserPreferences() {
       () => (colorMode as any).value,
       (mode) => {
         if (!mode || isApplying.value) return;
+        if (!isDemoMode.value) {
+          const resolvedTheme = mode === 'dark' ? 'dark' : 'light';
+          try {
+            document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
+          } catch { /* ignore */ }
+        }
         // Keep theme state and re-apply neutral palette scoped to dark only
         const pref = (colorMode as any).preference as ThemePreference | undefined;
         if (pref && state.value.theme !== pref) {
@@ -728,6 +777,16 @@ export function useUserPreferences() {
   const setMode = (value: ViewMode) => {
     if (state.value.mode === value) return;
     state.value = { ...state.value, mode: value };
+  };
+
+  const setDisplayName = (value: string | null) => {
+    let next: string | null = null;
+    if (typeof value === 'string') {
+      const normalized = value.replace(/\s+/g, ' ').slice(0, 80);
+      next = normalized.trim().length > 0 ? normalized : null;
+    }
+    if (state.value.displayName === next) return;
+    state.value = { ...state.value, displayName: next };
   };
 
   const coerceJournalLayout = (value: unknown): JournalLayout => {
@@ -857,6 +916,46 @@ export function useUserPreferences() {
     }
   };
 
+  const setTintJournalCards = (value: boolean) => {
+    const nextMode = value ? 'both' : 'dots';
+    if (state.value.journalCardStatusColoringMode === nextMode) return;
+    state.value = {
+      ...state.value,
+      journalCardStatusColoringMode: nextMode
+    };
+  };
+
+  const setJournalCardStatusColoringMode = (value: JournalCardStatusColoringMode) => {
+    const next = coerceJournalCardStatusColoringMode(value);
+    if (state.value.journalCardStatusColoringMode === next) return;
+    state.value = {
+      ...state.value,
+      journalCardStatusColoringMode: next
+    };
+  };
+
+  const setJournalCardTintStatusSeriesId = (value: string | null) => {
+    const next = value && value.trim().length > 0 ? value.trim() : null;
+    if (state.value.journalCardTintStatusSeriesId === next) return;
+    state.value = { ...state.value, journalCardTintStatusSeriesId: next };
+  };
+
+  const setJournalStatusSeries = (value: JournalStatusSeries[]) => {
+    const next = cloneJournalStatusSeries(value);
+    state.value = {
+      ...state.value,
+      journalStatusSeries: next
+    };
+  };
+
+  const setJournalTags = (value: JournalTag[]) => {
+    const next = cloneJournalTags(value);
+    state.value = {
+      ...state.value,
+      journalTags: next
+    };
+  };
+
   const setJournalYear = (value: number) => {
     const nextYear = clampYear(value);
     const nextMonth = clampMonth(state.value.journalMonth, nextYear);
@@ -929,6 +1028,7 @@ export function useUserPreferences() {
       && currentValue.recentPreset === nextValue.recentPreset
       && currentValue.calendarYear === nextValue.calendarYear
       && currentValue.showGoalLine === nextValue.showGoalLine
+      && currentValue.showBarColors === nextValue.showBarColors
     ) {
       return;
     }
@@ -988,6 +1088,7 @@ export function useUserPreferences() {
 
   return {
     mode: computed(() => state.value.mode),
+    displayName: computed(() => state.value.displayName),
     journalLayout: computed(() => state.value.journalLayout),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     weekStartsOn: computed(() => state.value.weekStartsOn),
@@ -1003,16 +1104,24 @@ export function useUserPreferences() {
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
     neutralPalette: computed(() => state.value.neutralPalette),
+    tintJournalCards: computed(() => state.value.journalCardStatusColoringMode === 'tint' || state.value.journalCardStatusColoringMode === 'both'),
+    journalCardStatusColoringMode: computed(() => state.value.journalCardStatusColoringMode),
+    journalCardTintStatusSeriesId: computed(() => state.value.journalCardTintStatusSeriesId),
+    journalStatusSeries: computed(() => state.value.journalStatusSeries),
+    journalTags: computed(() => state.value.journalTags),
     journalYear: computed(() => state.value.journalYear),
     journalMonth: computed(() => state.value.journalMonth),
     journalShowMonths: computed(() => state.value.journalShowMonths),
     habitChartModalByHabitId: computed(() => state.value.habitChartModalByHabitId),
     // neutralColor removed
+    hydrated: computed(() => isHydrated.value),
+    applying: computed(() => isApplying.value),
     loading: computed(() => isFetching.value),
     saving: computed(() => isSaving.value),
     lastSyncedAt: computed(() => manualUpdatedAt.value),
     refresh: loadFromServer,
     persistNow,
+    setDisplayName,
     setMode,
     setJournalLayout,
     setSidebarPinned,
@@ -1029,6 +1138,11 @@ export function useUserPreferences() {
     setBodyFont,
     setTitleFont,
     setNeutralPalette,
+    setTintJournalCards,
+    setJournalCardStatusColoringMode,
+    setJournalCardTintStatusSeriesId,
+    setJournalStatusSeries,
+    setJournalTags,
     setJournalYear,
     setJournalMonth,
     setJournalShowMonths,
