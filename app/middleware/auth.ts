@@ -1,6 +1,6 @@
 import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
 
-export default defineNuxtRouteMiddleware(() => {
+export default defineNuxtRouteMiddleware(async () => {
   const user = useSupabaseUser()
   const { ready: authBootstrapReady } = useAuthBootstrap()
   const demoFlag = useCookie<string | null>(DEMO_MODE_COOKIE)
@@ -9,6 +9,18 @@ export default defineNuxtRouteMiddleware(() => {
 
   if (import.meta.client && !authBootstrapReady.value) {
     return
+  }
+
+  if (import.meta.client && !user.value && !isDemo) {
+    try {
+      const supabase = useSupabaseClient()
+      const { data } = await supabase.auth.getSession()
+      if (data?.session?.user) {
+        return
+      }
+    } catch {
+      // Fall through to the normal login redirect only after direct session resolution fails.
+    }
   }
 
   if (!user.value && !isDemo) {
