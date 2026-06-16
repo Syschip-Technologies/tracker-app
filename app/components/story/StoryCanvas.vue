@@ -153,9 +153,9 @@ const EVENT_CARD_TEXT_CHROME_HEIGHT_PX = 58;
 const EVENT_CARD_DESC_DIVIDER_HEIGHT_PX = 22;
 const EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES = 2;
 const EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES = 0;
-const EVENT_MEDIA_STRIP_GAP_PX = 8;
+const EVENT_MEDIA_STRIP_GAP_PX = 10;
 const EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX = 16;
-const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 8;
+const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 16;
 const EVENT_MEDIA_VISIBLE_WINDOW_RADIUS = 2;
 const PHASE_MARKER_WIDTH_PX = 210;
 const PHASE_MARKER_MIN_WIDTH_PX = 172;
@@ -801,11 +801,7 @@ const setEventMediaStripIndex = (eventId: string, nextIndex: number, totalCount:
   if (index === clampedNextIndex) return;
   eventMediaStripStateById[eventId] = { index: clampedNextIndex };
 };
-const eventMediaActiveItem = (layout: EventCardLayout) => {
-  const index = eventMediaStripIndex(layout.entry.event.id, layout.previewPlan.mediaItems.length);
-  return layout.previewPlan.mediaItems[index] ?? layout.previewPlan.mediaItems[0] ?? null;
-};
-const eventMediaActiveTileUrl = (layout: EventCardLayout) => eventMediaUrl(eventMediaActiveItem(layout));
+const eventMediaBleedUrl = (layout: EventCardLayout) => eventMediaUrl(layout.previewPlan.mediaItems[0]);
 const scrollEventMedia = (eventId: string, direction: 'previous' | 'next') => {
   const layout = eventCardLayouts.value.find((item) => item.entry.event.id === eventId);
   const totalCount = layout?.previewPlan.mediaItems.length ?? 0;
@@ -1428,8 +1424,8 @@ const baseRailD = computed(() => {
             :style="{ height: `${layout.previewPlan.mediaHeight}px` }"
           >
             <img
-              v-if="eventMediaActiveTileUrl(layout)"
-              :src="eventMediaActiveTileUrl(layout)!"
+              v-if="eventMediaBleedUrl(layout)"
+              :src="eventMediaBleedUrl(layout)!"
               alt=""
               class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl saturate-110"
               loading="lazy"
@@ -1441,7 +1437,7 @@ const baseRailD = computed(() => {
               aria-hidden="true"
             />
             <div
-              class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-1"
+              class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2"
             >
               <div
                 class="flex h-full snap-x snap-proximity transition-transform duration-300 ease-out"
