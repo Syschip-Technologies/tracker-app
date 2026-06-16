@@ -356,22 +356,22 @@
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 55%, var(--ui-bg));
 
-  /* Event card — light mode: neutral parchment surface, separate from the canvas without hue tint. */
-  --story-event-card-body-bg: oklch(88.5% 0.008 265);
-  --story-event-card-border: oklch(68% 0.014 265 / 0.70);
-  --story-event-card-border-hover: color-mix(in srgb, var(--ui-primary) 30%, oklch(58% 0.018 265));
+  /* Event card — light mode: sleek palette-aware plate, distinct from the canvas. */
+  --story-event-card-body-bg: color-mix(in srgb, var(--light-palette-100) 74%, white 26%);
+  --story-event-card-border: color-mix(in srgb, var(--light-palette-400) 42%, white 58%);
+  --story-event-card-border-hover: color-mix(in srgb, var(--ui-primary) 28%, var(--light-palette-400) 72%);
   --story-event-card-title: var(--ui-text-highlighted);
   --story-event-card-muted: var(--ui-text-toned);
   --story-event-card-kicker: var(--ui-text-muted);
-  --story-event-card-divider: oklch(72% 0.01 265 / 0.60);
-  --story-event-card-media-bg: oklch(82.5% 0.008 265);
+  --story-event-card-divider: color-mix(in srgb, var(--light-palette-300) 72%, white 28%);
+  --story-event-card-media-bg: color-mix(in srgb, var(--light-palette-200) 80%, white 20%);
   --story-event-card-overlay: rgba(0 0 0 / 0.38);
-  --story-event-card-pill-bg: oklch(95% 0.006 265 / 0.88);
-  --story-event-card-pill-border: oklch(70% 0.012 265 / 0.64);
+  --story-event-card-pill-bg: color-mix(in srgb, var(--light-palette-50) 62%, white 38%);
+  --story-event-card-pill-border: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
   --story-event-card-shadow:
     0 32px 78px -34px rgb(15 23 42 / 0.34),
     0 16px 34px -20px rgb(15 23 42 / 0.20),
-    inset 0 1px 0 rgb(255 255 255 / 0.62);
+    inset 0 1px 0 rgb(255 255 255 / 0.78);
 }
 .dark {
   /* Color scheme */
@@ -700,18 +700,18 @@
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 22%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
-  /* Event card — dark mode: low-chroma lifted graphite, not blue/slate. */
-  --story-event-card-body-bg: oklch(26% 0.008 265);
-  --story-event-card-border: oklch(50% 0.01 265 / 0.42);
-  --story-event-card-border-hover: oklch(68% 0.012 265 / 0.56);
+  /* Event card — dark mode: palette-sensitive graphite plate. */
+  --story-event-card-body-bg: color-mix(in srgb, var(--ui-bg-muted) 72%, var(--ui-bg) 28%);
+  --story-event-card-border: color-mix(in srgb, var(--ui-text-muted) 18%, var(--ui-border) 82%);
+  --story-event-card-border-hover: color-mix(in srgb, var(--ui-text-muted) 34%, var(--ui-border) 66%);
   --story-event-card-title: var(--color-white);
   --story-event-card-muted: var(--ui-color-neutral-400);
   --story-event-card-kicker: var(--ui-color-neutral-500);
-  --story-event-card-divider: oklch(54% 0.008 265 / 0.22);
-  --story-event-card-media-bg: oklch(17.5% 0.006 265);
+  --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 11%, var(--ui-border) 89%);
+  --story-event-card-media-bg: color-mix(in srgb, var(--ui-bg) 82%, black 18%);
   --story-event-card-overlay: rgba(0 0 0 / 0.52);
-  --story-event-card-pill-bg: oklch(32% 0.008 265 / 0.78);
-  --story-event-card-pill-border: oklch(55% 0.01 265 / 0.34);
+  --story-event-card-pill-bg: color-mix(in srgb, var(--ui-bg-muted) 74%, transparent);
+  --story-event-card-pill-border: color-mix(in srgb, var(--ui-text-muted) 16%, var(--ui-border) 84%);
   --story-event-card-shadow:
     0 34px 82px -32px rgb(0 0 0 / 0.82),
     0 16px 34px -18px rgb(0 0 0 / 0.56),
