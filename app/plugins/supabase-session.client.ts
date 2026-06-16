@@ -8,7 +8,9 @@ export default defineNuxtPlugin(async () => {
 
     const isNetworkSessionError = (value: unknown) => {
       const msg = String((value as any)?.message || value || '');
-      return /fetch failed|network|timed out|etimedout|econn/i.test(msg);
+      const name = String((value as any)?.name || '');
+      return /abort|AbortError/i.test(name)
+        || /fetch failed|network|timed out|etimedout|econn|signal.*aborted|aborted/i.test(msg);
     };
 
     const syncAuthState = async (sessionOverride?: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']) => {

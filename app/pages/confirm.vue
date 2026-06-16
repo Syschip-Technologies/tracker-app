@@ -21,16 +21,35 @@ const isInvalidSessionError = (value: unknown) => {
   return /Unexpected token\s*</i.test(haystack) || /not valid JSON/i.test(haystack);
 };
 
+const isTransientSessionError = (value: unknown) => {
+  const message = String((value as any)?.message ?? value ?? '');
+  const name = String((value as any)?.name ?? '');
+  return /abort|AbortError/i.test(name)
+    || /fetch failed|network|timed out|etimedout|econn|failed to fetch|signal.*aborted|aborted/i.test(message);
+};
+
 const safeGetSession = async () => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     return session ?? null;
   } catch (error) {
-    if (isInvalidSessionError(error)) {
+    if (isInvalidSessionError(error) || isTransientSessionError(error)) {
       return null;
     }
     throw error;
   }
+};
+
+const waitForSession = async (timeoutMs = 5000) => {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    const session = await safeGetSession();
+    if (session) return session;
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+
+  return await safeGetSession();
 };
 
 // Use unified auth flow composable
@@ -225,48 +244,11 @@ const handleLinkVerification = async () => {
     }
     // Handle PKCE code exchange
     else if (route.query.code) {
-      console.log('PKCE code detected, attempting to exchange code for session...');
-
-      // First, wait briefly for Nuxt Supabase auto-exchange
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Check if we now have an active session
-      let session = await safeGetSession();
-
-      // If no session yet, try manual exchange as fallback
-      if (!session) {
-        console.log('No session from auto-exchange, trying manual exchange...');
-
-        try {
-          const { data: exchangeData, error: exchangeError } = await supabase.auth.exchangeCodeForSession(
-            window.location.search
-          );
-
-          if (exchangeError) {
-            console.error('Manual exchange error:', exchangeError);
-          } else if (exchangeData?.session) {
-            console.log('Manual PKCE exchange successful!');
-            session = exchangeData.session;
-          }
-        } catch (exchangeErr) {
-          console.error('Manual exchange exception:', exchangeErr);
-        }
-      } else {
-        console.log('PKCE auto-exchange successful!');
-      }
+      const session = await waitForSession();
 
       // Check final session status
       if (session) {
         const verifiedUserId = (session.user as { id?: string } | undefined)?.id;
-        // Ensure session is persisted in this window
-        try {
-          if (session.refresh_token) {
-            await supabase.auth.setSession({
-              access_token: session.access_token,
-              refresh_token: session.refresh_token
-            });
-          }
-        } catch { /* ignore */ }
         trackSignupCompleted(verifiedUserId);
         isVerified.value = true;
         isProcessing.value = false;
@@ -288,10 +270,7 @@ const handleLinkVerification = async () => {
           }
         }
       } else {
-        // PKCE exchange failed - email might be confirmed but no session
-        // User should sign in manually
-        console.log('PKCE exchange failed - no session created');
-        throw new Error('Email verification link has been used or expired. Please sign in with your password.');
+        throw new Error('Sign-in did not finish. Please try again.');
       }
     }
   } catch (err: any) {

@@ -101,7 +101,9 @@ export function useAuthFlow() {
 
   const isNetworkAuthError = (error: unknown) => {
     const message = String((error as any)?.message || error || '');
-    return /fetch failed|network|timed out|etimedout|econn|failed to fetch/i.test(message);
+    const name = String((error as any)?.name || '');
+    return /abort|AbortError/i.test(name)
+      || /fetch failed|network|timed out|etimedout|econn|failed to fetch|signal.*aborted|aborted/i.test(message);
   };
 
   const normalizeAuthError = (error: unknown, fallback: string) => {
