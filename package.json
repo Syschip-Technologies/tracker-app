@@ -41,7 +41,7 @@
     "posthog-js": "^1.364.0",
     "unstorage": "^1.17.4",
     "uqr": "^0.1.2",
-    "vue": "^3.5.12",
+    "vue": "3.5.27",
     "zod": "^4.1.12"
   },
   "devDependencies": {
@@ -66,7 +66,9 @@
     "@supabase/postgrest-js": "2.90.1",
     "@supabase/supabase-js": "2.90.1",
     "nitropack": "2.13.1",
-    "@nuxt/vite-builder": "4.2.2"
+    "@nuxt/vite-builder": "4.2.2",
+    "vue": "3.5.27",
+    "@vue/server-renderer": "3.5.27"
   },
   "pnpm": {
     "overrides": {
@@ -77,7 +79,9 @@
       "@supabase/supabase-js": "2.90.1",
       "nitropack": "2.13.1",
       "@nuxt/vite-builder": "4.2.2",
-      "@vercel/nft": "^0.27.4"
+      "@vercel/nft": "^0.27.4",
+      "vue": "3.5.27",
+      "@vue/server-renderer": "3.5.27"
     }
   }
 }
