@@ -149,12 +149,13 @@ const EVENT_CARD_MAX_HEIGHT_RATIO = 0.56;
 const EVENT_CARD_MAX_HEIGHT_PX = 560;
 const EVENT_CARD_MIN_MEDIA_HEIGHT_PX = 160;
 const EVENT_CARD_DESC_LINE_HEIGHT_PX = 22;
-const EVENT_CARD_TEXT_CHROME_HEIGHT_PX = 90;
+const EVENT_CARD_TEXT_CHROME_HEIGHT_PX = 58;
 const EVENT_CARD_DESC_DIVIDER_HEIGHT_PX = 22;
 const EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES = 2;
 const EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES = 0;
-const EVENT_MEDIA_STRIP_GAP_PX = 12;
-const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 32;
+const EVENT_MEDIA_STRIP_GAP_PX = 8;
+const EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX = 16;
+const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 0;
 const EVENT_MEDIA_VISIBLE_WINDOW_RADIUS = 2;
 const PHASE_MARKER_WIDTH_PX = 210;
 const PHASE_MARKER_MIN_WIDTH_PX = 172;
@@ -1134,7 +1135,7 @@ const eventPreviewPlanById = computed(() => {
   return map;
 });
 const eventPreviewPlan = (event: StoryEvent) => eventPreviewPlanById.value.get(event.id) ?? buildEventPreviewPlan(event, eventCardWidthPx.value);
-const eventMediaViewportWidth = (layout: EventCardLayout) => Math.max(1, layout.cardWidth - 32);
+const eventMediaViewportWidth = (layout: EventCardLayout) => Math.max(1, layout.cardWidth - EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX);
 const eventMediaItemHeight = (layout: EventCardLayout) => Math.max(96, layout.previewPlan.mediaHeight - EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX);
 const eventMediaItemWidth = (layout: EventCardLayout, media: StoryEventMediaItem) => {
   const itemHeight = eventMediaItemHeight(layout);
@@ -1434,7 +1435,7 @@ const baseRailD = computed(() => {
               aria-hidden="true"
             />
             <div
-              class="story-event-media-strip relative z-10 h-full overflow-hidden px-4 py-4"
+              class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-0"
             >
               <div
                 class="flex h-full snap-x snap-proximity transition-transform duration-300 ease-out"
@@ -1486,39 +1487,17 @@ const baseRailD = computed(() => {
 
           <!-- Text body: distinct surface bg -->
           <div
-            class="px-4 pb-4 pt-3.5"
+            class="px-4 pb-4 pt-3"
             :style="{ background: 'var(--story-event-card-body-bg)' }"
           >
-            <!-- Row 1: category pill (left) + date (right) -->
-            <div class="mb-3 flex items-center justify-between gap-3">
-              <!-- Category pill -->
-              <div
-                v-if="eventCategoryLabel(layout.entry.event)"
-                class="inline-flex items-center rounded-md px-2 py-0.5"
-                :style="{
-                  background: `color-mix(in srgb, ${phaseColor(eventColorKey(layout.entry))} 18%, var(--story-event-card-pill-bg))`,
-                  border: '1px solid var(--story-event-card-pill-border)'
-                }"
-              >
-                <span
-                  class="text-[10px] font-bold uppercase tracking-[0.15em]"
-                  :style="{ color: phaseColor(eventColorKey(layout.entry)) }"
-                >
-                  {{ eventCategoryLabel(layout.entry.event) }}
-                </span>
-              </div>
-              <div v-else class="h-5" />
-
-              <!-- Date -->
-              <span class="shrink-0 text-[11px] font-medium tabular-nums text-[color:var(--story-event-card-kicker)]">
+            <div class="flex items-baseline justify-between gap-3">
+              <h3 class="min-w-0 truncate text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-title)]">
+                {{ layout.entry.event.title }}
+              </h3>
+              <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] tabular-nums text-[color:var(--story-event-card-kicker)]">
                 {{ eventDateLabel(layout.entry.event.eventDate) }}
               </span>
             </div>
-
-            <!-- Row 2: title only -->
-            <h3 class="text-[1.14rem] font-bold leading-[1.22] tracking-[-0.02em] text-[color:var(--story-event-card-title)]">
-              {{ layout.entry.event.title }}
-            </h3>
 
             <!-- Divider -->
             <div
