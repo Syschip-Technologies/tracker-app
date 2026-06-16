@@ -52,6 +52,45 @@ const waitForSession = async (timeoutMs = 5000) => {
   return await safeGetSession();
 };
 
+const getCallbackCode = () => {
+  const rawCode = route.query.code;
+  return Array.isArray(rawCode) ? rawCode[0] : rawCode;
+};
+
+const isCodeExchangeRaceError = (value: unknown) => {
+  const message = String((value as any)?.message ?? value ?? '');
+  return /already.*used|invalid.*code|code.*expired|flow state|code verifier/i.test(message);
+};
+
+const resolveCodeCallbackSession = async () => {
+  const autoDetectedSession = await waitForSession(1200);
+  if (autoDetectedSession) {
+    return autoDetectedSession;
+  }
+
+  const code = getCallbackCode();
+  if (!code) {
+    return null;
+  }
+
+  try {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    return data.session ?? await waitForSession(1000);
+  } catch (error) {
+    const recoveredSession = await waitForSession(1000);
+    if (recoveredSession) {
+      return recoveredSession;
+    }
+
+    if (isCodeExchangeRaceError(error) || isTransientSessionError(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+};
+
 // Use unified auth flow composable
 const { authError, checkUrlErrors, normalizeAuthError, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
 
@@ -244,7 +283,7 @@ const handleLinkVerification = async () => {
     }
     // Handle PKCE code exchange
     else if (route.query.code) {
-      const session = await waitForSession();
+      const session = await resolveCodeCallbackSession();
 
       // Check final session status
       if (session) {
