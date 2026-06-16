@@ -700,18 +700,18 @@
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 22%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
-  /* Event card — dark mode: palette-sensitive graphite plate. */
-  --story-event-card-body-bg: color-mix(in srgb, var(--ui-bg-muted) 84%, var(--ui-bg) 16%);
-  --story-event-card-border: color-mix(in srgb, var(--ui-text-muted) 18%, var(--ui-border) 82%);
-  --story-event-card-border-hover: color-mix(in srgb, var(--ui-text-muted) 34%, var(--ui-border) 66%);
+  /* Event card — dark mode: blackened neutral plate with subtle palette sensitivity. */
+  --story-event-card-body-bg: color-mix(in srgb, black 42%, var(--ui-bg-muted) 58%);
+  --story-event-card-border: color-mix(in srgb, black 20%, var(--ui-border) 80%);
+  --story-event-card-border-hover: color-mix(in srgb, var(--ui-text-muted) 26%, var(--ui-border) 74%);
   --story-event-card-title: var(--color-white);
   --story-event-card-muted: var(--ui-color-neutral-400);
   --story-event-card-kicker: var(--ui-color-neutral-500);
-  --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 11%, var(--ui-border) 89%);
-  --story-event-card-media-bg: color-mix(in srgb, var(--ui-bg) 82%, black 18%);
+  --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 9%, black 91%);
+  --story-event-card-media-bg: color-mix(in srgb, black 58%, var(--ui-bg) 42%);
   --story-event-card-overlay: rgba(0 0 0 / 0.52);
-  --story-event-card-pill-bg: color-mix(in srgb, var(--ui-bg-muted) 74%, transparent);
-  --story-event-card-pill-border: color-mix(in srgb, var(--ui-text-muted) 16%, var(--ui-border) 84%);
+  --story-event-card-pill-bg: color-mix(in srgb, black 32%, var(--ui-bg-muted) 68%);
+  --story-event-card-pill-border: color-mix(in srgb, var(--ui-text-muted) 12%, var(--ui-border) 88%);
   --story-event-card-shadow:
     0 34px 82px -32px rgb(0 0 0 / 0.82),
     0 16px 34px -18px rgb(0 0 0 / 0.56),
