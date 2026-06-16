@@ -701,7 +701,7 @@
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
   /* Event card — dark mode: palette-sensitive graphite plate. */
-  --story-event-card-body-bg: color-mix(in srgb, var(--ui-bg-muted) 72%, var(--ui-bg) 28%);
+  --story-event-card-body-bg: color-mix(in srgb, var(--ui-bg-muted) 84%, var(--ui-bg) 16%);
   --story-event-card-border: color-mix(in srgb, var(--ui-text-muted) 18%, var(--ui-border) 82%);
   --story-event-card-border-hover: color-mix(in srgb, var(--ui-text-muted) 34%, var(--ui-border) 66%);
   --story-event-card-title: var(--color-white);
