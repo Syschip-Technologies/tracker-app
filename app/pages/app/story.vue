@@ -403,34 +403,21 @@ const handleConfirm = () => {
     </div>
 
     <div>
+      <div v-if="prefsLoading && !birthDateReady" class="px-4 sm:px-6 lg:px-8 py-8">
+        <div class="space-y-4">
+          <USkeleton class="app-skeleton h-6 w-44" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+        </div>
+      </div>
+
         <div
-          v-if="!birthDateReady"
+          v-else-if="!birthDateReady"
           class="flex items-center justify-center"
           style="min-height: calc(100dvh - var(--app-header-h, 56px) - 1.5rem);"
         >
-          <UCard v-if="prefsLoading" class="w-full max-w-xl">
-            <template #header>
-              <div class="space-y-2">
-                <USkeleton class="app-skeleton h-6 w-44" />
-                <USkeleton class="app-skeleton h-4 w-80 max-w-full" />
-              </div>
-            </template>
-            <div class="space-y-4">
-              <div class="space-y-2">
-                <div class="space-y-2">
-                  <USkeleton class="app-skeleton h-4 w-28" />
-                  <USkeleton class="app-skeleton h-9 w-36 rounded-lg" />
-                </div>
-              </div>
-            </div>
-            <template #footer>
-              <div class="flex justify-end">
-                <USkeleton class="app-skeleton h-9 w-24 rounded-lg" />
-              </div>
-            </template>
-          </UCard>
-
-          <UCard v-else class="w-full max-w-xl">
+          <UCard class="w-full max-w-xl">
             <template #header>
               <div class="space-y-2">
                 <h1 class="font-display text-lg font-semibold tracking-tight">Set up My Story</h1>
