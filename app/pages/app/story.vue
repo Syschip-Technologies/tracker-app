@@ -390,27 +390,42 @@ const handleConfirm = () => {
 
 <template>
   <section>
-    <div v-if="loading && !dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
-      <div class="space-y-4">
-        <div class="flex items-center gap-3">
-          <USkeleton class="app-skeleton h-6 w-36" />
-          <USkeleton class="app-skeleton h-6 w-20" />
+    <ClientOnly>
+      <template #fallback>
+        <div class="px-4 sm:px-6 lg:px-8 py-8">
+          <div class="space-y-4">
+            <div class="flex items-center gap-3">
+              <USkeleton class="app-skeleton h-6 w-36" />
+              <USkeleton class="app-skeleton h-6 w-20" />
+            </div>
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+          </div>
         </div>
-        <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-        <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-        <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
-      </div>
-    </div>
+      </template>
 
-    <div>
-      <div v-if="prefsLoading && !birthDateReady" class="px-4 sm:px-6 lg:px-8 py-8">
+      <div v-if="loading && !dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
         <div class="space-y-4">
-          <USkeleton class="app-skeleton h-6 w-44" />
+          <div class="flex items-center gap-3">
+            <USkeleton class="app-skeleton h-6 w-36" />
+            <USkeleton class="app-skeleton h-6 w-20" />
+          </div>
           <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
           <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
           <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
         </div>
       </div>
+
+      <div>
+        <div v-if="prefsLoading && !birthDateReady" class="px-4 sm:px-6 lg:px-8 py-8">
+          <div class="space-y-4">
+            <USkeleton class="app-skeleton h-6 w-44" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+          </div>
+        </div>
 
         <div
           v-else-if="!birthDateReady"
@@ -458,10 +473,10 @@ const handleConfirm = () => {
         </div>
 
         <div
-            v-else
-            class="relative transition-[margin-right] duration-300 ease"
-            :style="{ marginRight: canvasReservedRight }"
-          >
+          v-else
+          class="relative transition-[margin-right] duration-300 ease"
+          :style="{ marginRight: canvasReservedRight }"
+        >
           <StoryCanvas
             :birth-date="birthDateForCanvas"
             :time-zone="storyTimeZone"
@@ -482,38 +497,37 @@ const handleConfirm = () => {
       </div>
 
       <!-- Right-side My Story panel (sidebar-like) -->
-        <Transition name="sidebar-slide-right">
-          <div v-if="birthDateReady" v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
-            <div
-              class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
-              :style="{
-                width: rightPanelWidthClamped + 'px',
-                backgroundColor: 'var(--story-right-panel-bg)'
-              }"
-            >
-              <div class="h-full flex flex-col">
-                <div class="flex-1 overflow-y-auto">
-                  <StoryRightPanel
-                    :phases="phases"
-                    :events="events"
-                    :hovered-phase-id="hoveredPhaseId"
-                    :hovered-month-key="hoveredMonthKey"
-                    :section-mode="sectionMode"
-                    @hover-phase="hoveredPhaseId = $event"
-                    @hover-month="hoveredMonthKey = $event"
-                    @update:section-mode="sectionMode = $event"
-                    @create-phase="openCreatePhase"
-                    @edit-phase="openEditPhase"
-                    @create-event="openCreateEvent"
-                    @edit-event="openEditEvent"
-                  />
-                </div>
+      <Transition name="sidebar-slide-right">
+        <div v-if="birthDateReady" v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
+          <div
+            class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
+            :style="{
+              width: rightPanelWidthClamped + 'px',
+              backgroundColor: 'var(--story-right-panel-bg)'
+            }"
+          >
+            <div class="h-full flex flex-col">
+              <div class="flex-1 overflow-y-auto">
+                <StoryRightPanel
+                  :phases="phases"
+                  :events="events"
+                  :hovered-phase-id="hoveredPhaseId"
+                  :hovered-month-key="hoveredMonthKey"
+                  :section-mode="sectionMode"
+                  @hover-phase="hoveredPhaseId = $event"
+                  @hover-month="hoveredMonthKey = $event"
+                  @update:section-mode="sectionMode = $event"
+                  @create-phase="openCreatePhase"
+                  @edit-phase="openEditPhase"
+                  @create-event="openCreateEvent"
+                  @edit-event="openEditEvent"
+                />
               </div>
             </div>
           </div>
-        </Transition>
+        </div>
+      </Transition>
 
-    <ClientOnly>
       <PhaseModal
         v-model:open="phaseModalOpen"
         :mode="phaseModalMode"
