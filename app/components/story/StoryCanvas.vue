@@ -1492,6 +1492,11 @@ const baseRailD = computed(() => {
             class="px-4 pb-4 pt-3"
             :style="{ background: 'var(--story-event-card-body-bg)' }"
           >
+            <div
+              v-if="layout.previewPlan.mediaItems.length"
+              class="-mx-4 mb-3 h-px"
+              :style="{ background: 'var(--story-event-card-divider)' }"
+            />
             <div class="flex items-center justify-between gap-3">
               <h3 class="min-w-0 truncate text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-title)]">
                 {{ layout.entry.event.title }}
