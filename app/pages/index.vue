@@ -149,6 +149,66 @@ const personas = [
   }
 ]
 
+type HeroStar = {
+  id: number
+  className: string
+  style: Record<`--${string}`, string>
+}
+
+const createHeroStars = (): HeroStar[] => {
+  let seed = 230617
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  return Array.from({ length: 96 }, (_, index) => {
+    const depth = index % 3
+    const size = depth === 0
+      ? 0.85 + random() * 0.45
+      : depth === 1
+        ? 1.05 + random() * 0.65
+        : 1.35 + random() * 0.95
+    const duration = depth === 0
+      ? 40 + random() * 22
+      : depth === 1
+        ? 28 + random() * 18
+        : 16 + random() * 14
+    const opacity = depth === 0
+      ? 0.12 + random() * 0.16
+      : depth === 1
+        ? 0.2 + random() * 0.22
+        : 0.32 + random() * 0.28
+    const glow = depth === 0
+      ? 2 + random() * 4
+      : depth === 1
+        ? 5 + random() * 7
+        : 9 + random() * 12
+    const drift = (random() - 0.5) * (depth === 2 ? 92 : depth === 1 ? 62 : 36)
+    const pulseDuration = 2.4 + random() * 4.8
+
+    return {
+      id: index,
+      className: `hero-star hero-star-depth-${depth}`,
+      style: {
+        '--star-x': `${(random() * 100).toFixed(3)}%`,
+        '--star-size': `${size.toFixed(2)}px`,
+        '--star-duration': `${duration.toFixed(2)}s`,
+        '--star-delay': `${(-random() * duration).toFixed(2)}s`,
+        '--star-opacity': opacity.toFixed(3),
+        '--star-opacity-dim': (opacity * 0.58).toFixed(3),
+        '--star-glow': `${glow.toFixed(2)}px`,
+        '--star-glow-dim': `${(glow * 0.45).toFixed(2)}px`,
+        '--star-drift': `${drift.toFixed(2)}px`,
+        '--star-pulse-duration': `${pulseDuration.toFixed(2)}s`,
+        '--star-pulse-delay': `${(-random() * pulseDuration).toFixed(2)}s`
+      }
+    }
+  })
+}
+
+const heroStars = createHeroStars()
+
 const handleScroll = () => {
   isScrolled.value = window.scrollY > 12
 }
@@ -317,9 +377,12 @@ onBeforeUnmount(() => {
     <main>
       <section class="hero">
         <div class="stars" aria-hidden="true">
-          <span class="stars-layer stars-layer-far" />
-          <span class="stars-layer stars-layer-mid" />
-          <span class="stars-layer stars-layer-near" />
+          <span
+            v-for="star in heroStars"
+            :key="star.id"
+            :class="star.className"
+            :style="star.style"
+          />
         </div>
 
         <div class="hero-inner">
@@ -814,69 +877,52 @@ onBeforeUnmount(() => {
     linear-gradient(90deg, rgba(10, 10, 12, 0.16), transparent 26%, transparent 74%, rgba(10, 10, 12, 0.2));
 }
 
-.stars-layer {
+.hero-star {
   position: absolute;
-  inset: -35%;
   display: block;
-  background-repeat: repeat;
-  will-change: transform;
-  transform: translate3d(0, 0, 0);
+  top: calc(100% + 28px);
+  left: var(--star-x);
+  width: var(--star-size);
+  height: var(--star-size);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 var(--star-glow) rgba(255, 255, 255, 0.74);
+  opacity: var(--star-opacity);
+  will-change: transform, opacity;
+  animation:
+    star-rise var(--star-duration) linear var(--star-delay) infinite,
+    star-glow var(--star-pulse-duration) ease-in-out var(--star-pulse-delay) infinite alternate;
 }
 
-.stars-layer-far {
-  opacity: 0.34;
-  background-image:
-    radial-gradient(circle, rgba(255, 255, 255, 0.28) 0 1px, transparent 1.7px),
-    radial-gradient(circle, rgba(255, 255, 255, 0.18) 0 0.9px, transparent 1.6px);
-  background-position: 18px 24px, 76px 92px;
-  background-size: 142px 142px, 211px 211px;
-  animation: stars-drift-far 34s linear infinite;
+.hero-star-depth-0 {
+  filter: blur(0.15px);
 }
 
-.stars-layer-mid {
-  opacity: 0.46;
-  background-image:
-    radial-gradient(circle, rgba(255, 255, 255, 0.34) 0 1.15px, transparent 1.9px),
-    radial-gradient(circle, rgba(255, 255, 255, 0.22) 0 1px, transparent 1.8px);
-  background-position: 42px 18px, 10px 116px;
-  background-size: 118px 118px, 184px 184px;
-  animation: stars-drift-mid 24s linear infinite;
+.hero-star-depth-1 {
+  filter: blur(0.05px);
 }
 
-.stars-layer-near {
-  opacity: 0.52;
-  background-image:
-    radial-gradient(circle, rgba(255, 255, 255, 0.42) 0 1.35px, transparent 2.1px),
-    radial-gradient(circle, rgba(255, 255, 255, 0.28) 0 1px, transparent 1.8px);
-  background-position: 8px 62px, 94px 14px;
-  background-size: 96px 96px, 157px 157px;
-  animation: stars-drift-near 17s linear infinite;
+.hero-star-depth-2 {
+  background: rgba(255, 255, 255, 0.96);
 }
 
-@keyframes stars-drift-far {
+@keyframes star-rise {
   from {
     transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate3d(-142px, -142px, 0);
+    transform: translate3d(var(--star-drift), -132vh, 0);
   }
 }
 
-@keyframes stars-drift-mid {
+@keyframes star-glow {
   from {
-    transform: translate3d(0, 0, 0);
+    opacity: var(--star-opacity-dim);
+    box-shadow: 0 0 var(--star-glow-dim) rgba(255, 255, 255, 0.46);
   }
   to {
-    transform: translate3d(-118px, -150px, 0);
-  }
-}
-
-@keyframes stars-drift-near {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-96px, -164px, 0);
+    opacity: var(--star-opacity);
+    box-shadow: 0 0 var(--star-glow) rgba(255, 255, 255, 0.78);
   }
 }
 
@@ -2050,8 +2096,9 @@ onBeforeUnmount(() => {
     transform: none;
   }
 
-  .stars-layer {
+  .hero-star {
     animation: none !important;
+    transform: translate3d(0, -52vh, 0);
   }
 }
 </style>
