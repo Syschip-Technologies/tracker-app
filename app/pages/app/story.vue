@@ -70,6 +70,17 @@ const storyLoading = computed(() => (
   (storyStoreLoading.value || storyPageData.pending.value)
   && !dataReady.value
 ));
+const storyLoadError = computed(() => {
+  const pageError = storyPageData.error.value;
+  if (pageError) {
+    return pageError instanceof Error
+      ? pageError.message
+      : String((pageError as { message?: string })?.message ?? pageError);
+  }
+  return null;
+});
+const storyCanvasReady = computed(() => birthDateReady.value && dataReady.value && !storyLoading.value);
+const storyWaitingForData = computed(() => birthDateReady.value && !dataReady.value && !storyLoadError.value);
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -403,18 +414,6 @@ const handleConfirm = () => {
         </div>
       </template>
 
-      <div v-if="storyLoading" class="px-4 sm:px-6 lg:px-8 py-8">
-        <div class="space-y-4">
-          <div class="flex items-center gap-3">
-            <USkeleton class="app-skeleton h-6 w-36" />
-            <USkeleton class="app-skeleton h-6 w-20" />
-          </div>
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
-        </div>
-      </div>
-
       <div>
         <div v-if="prefsLoading && !birthDateReady" class="px-4 sm:px-6 lg:px-8 py-8">
           <div class="space-y-4">
@@ -471,7 +470,34 @@ const handleConfirm = () => {
         </div>
 
         <div
-          v-else
+          v-else-if="storyLoading || storyWaitingForData"
+          class="px-4 sm:px-6 lg:px-8 py-8"
+        >
+          <div class="space-y-4">
+            <div class="flex items-center gap-3">
+              <USkeleton class="app-skeleton h-6 w-36" />
+              <USkeleton class="app-skeleton h-6 w-20" />
+            </div>
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+          </div>
+        </div>
+
+        <div
+          v-else-if="storyLoadError"
+          class="px-4 sm:px-6 lg:px-8 py-8"
+        >
+          <UAlert
+            color="error"
+            variant="soft"
+            title="Could not load My Story"
+            :description="storyLoadError"
+          />
+        </div>
+
+        <div
+          v-else-if="storyCanvasReady"
           class="relative transition-[margin-right] duration-300 ease"
           :style="{ marginRight: canvasReservedRight }"
         >
@@ -496,7 +522,7 @@ const handleConfirm = () => {
 
       <!-- Right-side My Story panel (sidebar-like) -->
       <Transition name="sidebar-slide-right">
-        <div v-if="birthDateReady" v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
+        <div v-if="storyCanvasReady" v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
           <div
             class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
             :style="{

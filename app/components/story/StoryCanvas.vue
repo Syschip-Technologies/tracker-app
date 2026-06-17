@@ -11,6 +11,7 @@ import {
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 import {
   buildStoryRibbonModel,
+  STORY_RIBBON_BAND_THICKNESS_PX,
   type StoryRibbonDateAnchor,
   type StoryRibbonFillPath,
   type StoryRibbonPhaseStartAnchor,
@@ -514,7 +515,7 @@ const phaseDisplayColorKey = (phaseId: string | null | undefined) => {
   return `${baseKey}-500`;
 };
 const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(phaseDisplayColorKey(phaseId));
-const spineTargetRingOuterRadiusPx = computed(() => ribbonModel.value.bandThickness / 2);
+const spineTargetRingOuterRadiusPx = computed(() => STORY_RIBBON_BAND_THICKNESS_PX / 2);
 const spineTargetRingRadiusPx = computed(() => Math.max(1, spineTargetRingOuterRadiusPx.value - (SPINE_TARGET_RING_STROKE_PX / 2)));
 
 const canvasEl = ref<HTMLElement | null>(null);
@@ -529,7 +530,7 @@ const storyFieldWidthPx = computed(() => Math.max(1, storyFieldRightPx.value - s
 const centerlineX = computed(() => Math.round(storyFieldLeftPx.value + (storyFieldWidthPx.value / 2)));
 const eventCardMinLeftPx = computed(() => storyFieldLeftPx.value);
 const spineCorridorHalfWidthPx = computed(() => Math.max(48, Math.min(72, Math.round(storyFieldWidthPx.value * 0.046))));
-const spineOuterGapPx = computed(() => CARD_SPINE_MIN_GAP_PX + Math.ceil(ribbonModel.value.bandThickness / 2));
+const spineOuterGapPx = computed(() => CARD_SPINE_MIN_GAP_PX + Math.ceil(STORY_RIBBON_BAND_THICKNESS_PX / 2));
 const eventCardWidthPx = computed(() => {
   const leftAvailableWidth = centerlineX.value - spineOuterGapPx.value - eventCardMinLeftPx.value;
   const rightAvailableWidth = storyFieldRightPx.value - rightCardMinLeftPx();
@@ -970,7 +971,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         const cardEdgeX = side === 'left' ? cardLeft + markerWidth : cardLeft;
         const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
         const phaseSideSign = phaseSide === 'left' ? -1 : 1;
-        const ribbonContactX = item.anchor.connectorTargetX + (phaseSideSign * (ribbonModel.value.bandThickness / 2));
+        const ribbonContactX = item.anchor.connectorTargetX + (phaseSideSign * (STORY_RIBBON_BAND_THICKNESS_PX / 2));
         const targetX = ribbonContactX;
         const connectorEndX = ribbonContactX;
         const targetY = item.anchor.connectorTargetY;
@@ -1328,7 +1329,7 @@ const quickNavRightOffset = computed(() => {
   if (!rightPanelOpen.value) return '1rem';
   return `${Math.max(16, rightPanelWidthPx.value + 12)}px`;
 });
-const baseRailStrokeWidth = computed(() => ribbonModel.value.bandThickness + 2);
+const baseRailStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX + 2);
 const baseRailD = computed(() => {
   if (ribbonModel.value.routeEndY <= ribbonModel.value.routeStartY) return '';
   return `M ${centerlineX.value} ${ribbonModel.value.routeStartY} L ${centerlineX.value} ${ribbonModel.value.routeEndY}`;
