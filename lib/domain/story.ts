@@ -138,6 +138,7 @@ export type StoryPhase = z.infer<typeof storyPhaseSchema>;
 export type StoryEvent = z.infer<typeof storyEventSchema>;
 export type StoryBucketItem = z.infer<typeof storyBucketItemSchema>;
 export type StoryPlan = z.infer<typeof storyPlanSchema>;
+export type StoryPayload = z.infer<typeof storyPayloadSchema>;
 export type StoryEventCategory = z.infer<typeof storyEventCategorySchema>;
 export type StoryEventMediaItem = z.infer<typeof storyEventMediaItemSchema>;
 export type StoryPhaseCreateInput = z.infer<typeof storyPhaseCreateSchema>;

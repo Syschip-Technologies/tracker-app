@@ -45,9 +45,8 @@ const toast = useToast();
 const {
   phases,
   events,
-  loading,
+  loading: storyStoreLoading,
   dataReady,
-  load,
   createPhase,
   updatePhase,
   deletePhase,
@@ -66,6 +65,11 @@ const {
 
 const birthDateReady = computed(() => !!storyBirthDate.value);
 const birthDateForCanvas = computed(() => storyBirthDate.value ?? '1970-01-01');
+const storyPageData = useStoryPageData(storyBirthDate);
+const storyLoading = computed(() => (
+  (storyStoreLoading.value || storyPageData.pending.value)
+  && !dataReady.value
+));
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -360,12 +364,6 @@ const setupSchema = z.object({
   })
 });
 
-watch(birthDateReady, (ready) => {
-  if (!ready) return;
-  // When setup completes, load story data once.
-  load({ silent: dataReady.value });
-}, { immediate: true });
-
 const birthDateInvalid = computed(() => {
   if (!didAttemptSubmit.value) return false;
   return !setupSchema.shape.birthDate.safeParse(formBirthDate.value).success;
@@ -405,7 +403,7 @@ const handleConfirm = () => {
         </div>
       </template>
 
-      <div v-if="loading && !dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
+      <div v-if="storyLoading" class="px-4 sm:px-6 lg:px-8 py-8">
         <div class="space-y-4">
           <div class="flex items-center gap-3">
             <USkeleton class="app-skeleton h-6 w-36" />

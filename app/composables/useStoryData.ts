@@ -3,13 +3,14 @@ import type {
   StoryEventCreateInput,
   StoryEventMediaItem,
   StoryEventUpdateInput,
+  StoryPayload,
   StoryPhase,
   StoryPhaseCreateInput,
   StoryPhaseUpdateInput
 } from '~~/lib/domain/story';
 import { storyPayloadSchema } from '~~/lib/domain/story';
 
-type LoadOptions = { silent?: boolean };
+type LoadOptions = { force?: boolean; silent?: boolean; throwOnError?: boolean };
 
 type StoryEventMediaAttachInput = {
   mediaId: string;
@@ -22,11 +23,34 @@ type StoryEventMediaAttachInput = {
 type StoryEventMediaResponse = { items: StoryEventMediaItem[] };
 
 export function useStoryData() {
+  const nuxtApp = useNuxtApp();
   const phases = useState<StoryPhase[]>('story.phases', () => []);
   const events = useState<StoryEvent[]>('story.events', () => []);
   const isLoading = useState<boolean>('story.loading', () => false);
   const isReady = useState<boolean>('story.ready', () => false);
   const error = useState<string | null>('story.error', () => null);
+  const lastFetchedAt = useState<number | null>('story.lastFetchedAt', () => null);
+  const inflightKey = '__trackerStoryInFlight';
+
+  const getInFlight = (): Promise<StoryPayload | null> | null =>
+    ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<StoryPayload | null> | null) ?? null;
+  const setInFlight = (next: Promise<StoryPayload | null> | null) => {
+    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = next;
+  };
+
+  const isStale = (now = Date.now()) => {
+    const ts = lastFetchedAt.value ?? 0;
+    return now - ts > 30_000;
+  };
+
+  const setPayload = (payload: StoryPayload, options: { fetchedAt?: number } = {}) => {
+    phases.value = payload.phases;
+    events.value = payload.events;
+    isReady.value = true;
+    isLoading.value = false;
+    error.value = null;
+    lastFetchedAt.value = options.fetchedAt ?? Date.now();
+  };
 
   const replaceEventMedia = (eventId: string, items: StoryEventMediaItem[]) => {
     const idx = events.value.findIndex((e) => e.id === eventId);
@@ -39,24 +63,42 @@ export function useStoryData() {
   };
 
   const load = async (options: LoadOptions = {}) => {
-    const silent = !!options.silent;
+    const existing = getInFlight();
+    if (existing) return existing;
+
+    const mustFetch = options.force || !isReady.value || isStale();
+    if (!mustFetch) {
+      return storyPayloadSchema.parse({ phases: phases.value, events: events.value });
+    }
+
+    const silent = !!options.silent || isReady.value;
     if (!silent) {
       isLoading.value = true;
     }
     error.value = null;
 
-    try {
-      const payload = await $fetch('/api/story');
-      const parsed = storyPayloadSchema.parse(payload ?? {});
-      phases.value = parsed.phases;
-      events.value = parsed.events;
-      isReady.value = true;
-    } catch (err: any) {
-      error.value = err?.message ? String(err.message) : 'Failed to load My Story';
-      throw err;
-    } finally {
-      isLoading.value = false;
-    }
+    const request = (async () => {
+      try {
+        const payload = await $fetch('/api/story');
+        const parsed = storyPayloadSchema.parse(payload ?? {});
+        setPayload(parsed);
+        return parsed;
+      } catch (err: any) {
+        error.value = err?.message ? String(err.message) : 'Failed to load My Story';
+        if (options.throwOnError) {
+          throw err;
+        }
+        return null;
+      } finally {
+        if (!silent) {
+          isLoading.value = false;
+        }
+        setInFlight(null);
+      }
+    })();
+
+    setInFlight(request);
+    return request;
   };
 
   const createPhase = async (payload: StoryPhaseCreateInput) => {
@@ -244,6 +286,7 @@ export function useStoryData() {
     dataReady: isReady,
     error,
     load,
+    setPayload,
     createPhase,
     updatePhase,
     deletePhase,
