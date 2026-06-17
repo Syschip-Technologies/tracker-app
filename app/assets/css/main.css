@@ -383,6 +383,12 @@
   --story-event-card-divider: color-mix(in srgb, var(--light-palette-400) 34%, white 66%);
   --story-event-card-media-bg: color-mix(in srgb, var(--light-palette-200) 80%, white 20%);
   --story-event-card-overlay: rgba(0 0 0 / 0.38);
+  --story-event-media-control-bg: rgba(255 255 255 / 0.9);
+  --story-event-media-control-fg: rgb(10 12 16);
+  --story-event-media-control-border: rgba(0 0 0 / 0.4);
+  --story-event-media-control-shadow:
+    0 0 0 1px rgba(255 255 255 / 0.42),
+    0 12px 30px rgba(0 0 0 / 0.38);
   --story-event-card-pill-bg: color-mix(in srgb, var(--light-palette-50) 62%, white 38%);
   --story-event-card-pill-border: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
   --story-event-card-shadow:
@@ -744,6 +750,12 @@
   --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 24%, var(--story-event-card-body-bg) 76%);
   --story-event-card-media-bg: color-mix(in srgb, black 58%, var(--ui-bg) 42%);
   --story-event-card-overlay: rgba(0 0 0 / 0.52);
+  --story-event-media-control-bg: rgba(255 255 255 / 0.9);
+  --story-event-media-control-fg: rgb(8 10 14);
+  --story-event-media-control-border: rgba(0 0 0 / 0.46);
+  --story-event-media-control-shadow:
+    0 0 0 1px rgba(255 255 255 / 0.48),
+    0 12px 32px rgba(0 0 0 / 0.62);
   --story-event-card-pill-bg: color-mix(in srgb, black 32%, var(--ui-bg-muted) 68%);
   --story-event-card-pill-border: color-mix(in srgb, var(--ui-text-muted) 12%, var(--ui-border) 88%);
   --story-event-card-shadow:
