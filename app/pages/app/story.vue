@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod';
+import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { StoryEventCategory, StoryEventMediaItem } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
@@ -46,6 +47,14 @@ type PhaseModalSavePayload = {
   phoneDraftId?: string | null;
   removeMediaIds?: string[];
 };
+
+type StoryDeleteTarget = {
+  kind: 'phase' | 'event';
+  id: string;
+  title: string;
+};
+
+const StoryDeleteConfirmModal = defineAsyncComponent(() => import('~/components/story/StoryDeleteConfirmModal.vue'));
 
 definePageMeta({
   middleware: 'auth',
@@ -133,6 +142,9 @@ const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
 const handledHomeComposeKey = ref<string | null>(null);
+const deleteConfirmOpen = ref(false);
+const pendingDeleteTarget = ref<StoryDeleteTarget | null>(null);
+const deleteConfirmLoading = ref(false);
 
 const editingPhase = computed(() => phases.value.find((p) => p.id === editingPhaseId.value) ?? null);
 const editingEvent = computed(() => events.value.find((e) => e.id === editingEventId.value) ?? null);
@@ -207,8 +219,11 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
     phaseModalSaving.value = false;
   }
 };
-const handleDeletePhase = async (id: string) => {
-  await deletePhase(id);
+const requestDeletePhase = (id: string) => {
+  const phase = phases.value.find((item) => item.id === id);
+  if (!phase) return;
+  pendingDeleteTarget.value = { kind: 'phase', id, title: phase.title };
+  deleteConfirmOpen.value = true;
 };
 
 watch(phaseModalOpen, (isOpen) => {
@@ -421,9 +436,49 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
   }
 };
 
-const handleDeleteEvent = async (id: string) => {
-  await deleteEvent(id);
+const requestDeleteEvent = (id: string) => {
+  const event = events.value.find((item) => item.id === id);
+  if (!event) return;
+  pendingDeleteTarget.value = { kind: 'event', id, title: event.title };
+  deleteConfirmOpen.value = true;
 };
+
+const confirmStoryDelete = async (target: StoryDeleteTarget) => {
+  if (deleteConfirmLoading.value) return;
+  deleteConfirmLoading.value = true;
+
+  try {
+    if (target.kind === 'phase') {
+      await deletePhase(target.id);
+      if (editingPhaseId.value === target.id) {
+        phaseModalOpen.value = false;
+        editingPhaseId.value = null;
+      }
+    } else {
+      await deleteEvent(target.id);
+      if (editingEventId.value === target.id) {
+        eventModalOpen.value = false;
+        editingEventId.value = null;
+      }
+    }
+    deleteConfirmOpen.value = false;
+    pendingDeleteTarget.value = null;
+  } catch (error: any) {
+    toast.add({
+      title: target.kind === 'phase' ? 'Could not delete phase' : 'Could not delete memory',
+      description: error?.statusMessage ?? error?.message ?? 'Please try again.',
+      color: 'error'
+    });
+  } finally {
+    deleteConfirmLoading.value = false;
+  }
+};
+
+watch(deleteConfirmOpen, (isOpen) => {
+  if (isOpen) return;
+  if (deleteConfirmLoading.value) return;
+  pendingDeleteTarget.value = null;
+});
 
 watch(eventModalOpen, (isOpen) => {
   if (isOpen) return;
@@ -636,7 +691,7 @@ const handleConfirm = () => {
         :saving="phaseModalSaving"
         :submit-error="phaseModalSubmitError"
         @save="handleSavePhase"
-        @delete="handleDeletePhase"
+        @delete="requestDeletePhase"
       />
 
       <EventModal
@@ -646,7 +701,15 @@ const handleConfirm = () => {
         :default-date="eventModalDefaultDate"
         :default-draft="eventModalDraft"
         @save="handleSaveEvent"
-        @delete="handleDeleteEvent"
+        @delete="requestDeleteEvent"
+      />
+
+      <StoryDeleteConfirmModal
+        v-if="deleteConfirmOpen || !!pendingDeleteTarget"
+        v-model:open="deleteConfirmOpen"
+        :target="pendingDeleteTarget"
+        :loading="deleteConfirmLoading"
+        @confirm="confirmStoryDelete"
       />
     </ClientOnly>
   </section>
