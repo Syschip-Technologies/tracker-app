@@ -21,7 +21,7 @@ useHead({
 
 const isScrolled = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
-const starsReady = ref(false)
+const starsCanvas = ref<HTMLCanvasElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
 let connectorFrameId: number | null = null
@@ -154,83 +154,26 @@ const personas = [
   }
 ]
 
-type HeroStar = {
-  id: number
-  depthClass: string
-  xRatio: number
-  yRatio: number
-  size: number
+type CanvasHeroStar = {
+  baseX: number
+  y: number
+  radius: number
   speed: number
-  drift: number
+  opacity: number
   glow: number
-  baseOpacity: number
+  drift: number
+  driftRate: number
   twinkleRate: number
-  twinklePhase: number
+  phase: number
 }
 
-const createHeroStars = (): HeroStar[] => {
-  let seed = 230617
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0
-    return seed / 4294967296
-  }
+let heroStarSeed = 230617
+let canvasHeroStars: CanvasHeroStar[] = []
 
-  return Array.from({ length: 96 }, (_, index) => {
-    const depthRoll = random()
-    const depth = depthRoll < 0.42 ? 0 : depthRoll < 0.78 ? 1 : 2
-
-    const size = depth === 0
-      ? 0.7 + random() * 0.45
-      : depth === 1
-        ? 1 + random() * 0.7
-        : 1.45 + random() * 1.05
-    const speed = depth === 0
-      ? 7 + random() * 8
-      : depth === 1
-        ? 14 + random() * 13
-        : 24 + random() * 22
-    const baseOpacity = depth === 0
-      ? 0.1 + random() * 0.12
-      : depth === 1
-        ? 0.18 + random() * 0.2
-        : 0.3 + random() * 0.26
-    const glow = depth === 0
-      ? 2 + random() * 3.5
-      : depth === 1
-        ? 4 + random() * 6
-        : 7 + random() * 10
-    const drift = depth === 0
-      ? 1 + random() * 2
-      : depth === 1
-        ? 2 + random() * 4
-        : 4 + random() * 7
-
-    return {
-      id: index,
-      depthClass: `hero-star-depth-${depth}`,
-      xRatio: random(),
-      yRatio: random(),
-      size,
-      speed,
-      drift,
-      glow,
-      baseOpacity,
-      twinkleRate: 0.7 + random() * 1.6,
-      twinklePhase: random() * Math.PI * 2
-    }
-  })
+const seededRandom = () => {
+  heroStarSeed = (heroStarSeed * 1664525 + 1013904223) >>> 0
+  return heroStarSeed / 4294967296
 }
-
-const heroStars = createHeroStars()
-
-type AnimatedHeroStar = HeroStar & {
-  element: HTMLElement
-  xPx: number
-  yPx: number
-  heroHeight: number
-}
-
-let animatedHeroStars: AnimatedHeroStar[] = []
 
 const handleScroll = () => {
   isScrolled.value = window.scrollY > 12
@@ -367,69 +310,113 @@ const stopHeroStarAnimation = () => {
   lastStarFrameTime = 0
 }
 
-const syncHeroStarElements = () => {
-  const starsRoot = pageEl.value?.querySelector<HTMLElement>('.stars')
-  if (!starsRoot) return
+const makeCanvasHeroStar = (width: number, height: number, startBelow = false): CanvasHeroStar => {
+  const depthRoll = seededRandom()
+  const depth = depthRoll < 0.42 ? 0 : depthRoll < 0.78 ? 1 : 2
 
-  const starElements = Array.from(starsRoot.querySelectorAll<HTMLElement>('.hero-star'))
-  const heroWidth = starsRoot.clientWidth
-  const heroHeight = starsRoot.clientHeight
-
-  animatedHeroStars = heroStars.map((star, index) => {
-    const element = starElements[index]
-    if (!element) return null
-
-    const existing = animatedHeroStars[index]
-
-    return {
-      ...star,
-      element,
-      xPx: heroWidth * star.xRatio,
-      yPx: existing?.yPx ?? heroHeight * star.yRatio,
-      heroHeight
-    }
-  }).filter((star): star is AnimatedHeroStar => star !== null)
-
-  starsReady.value = animatedHeroStars.length > 0
+  return {
+    baseX: seededRandom() * width,
+    y: startBelow ? height + seededRandom() * height * 0.28 : seededRandom() * height,
+    radius: depth === 0
+      ? 0.75 + seededRandom() * 0.45
+      : depth === 1
+        ? 1 + seededRandom() * 0.7
+        : 1.45 + seededRandom() * 1.1,
+    speed: depth === 0
+      ? 24 + seededRandom() * 18
+      : depth === 1
+        ? 48 + seededRandom() * 30
+        : 78 + seededRandom() * 48,
+    opacity: depth === 0
+      ? 0.12 + seededRandom() * 0.14
+      : depth === 1
+        ? 0.24 + seededRandom() * 0.22
+        : 0.4 + seededRandom() * 0.32,
+    glow: depth === 0
+      ? 2 + seededRandom() * 3
+      : depth === 1
+        ? 5 + seededRandom() * 7
+        : 10 + seededRandom() * 14,
+    drift: depth === 0
+      ? 2 + seededRandom() * 3
+      : depth === 1
+        ? 4 + seededRandom() * 6
+        : 7 + seededRandom() * 10,
+    driftRate: 0.2 + seededRandom() * 0.45,
+    twinkleRate: 0.7 + seededRandom() * 1.9,
+    phase: seededRandom() * Math.PI * 2
+  }
 }
 
-const paintHeroStars = (time: number, moveStars: boolean) => {
-  const deltaSeconds = lastStarFrameTime === 0 ? 0 : Math.min(0.05, (time - lastStarFrameTime) / 1000)
+const resizeHeroStarCanvas = () => {
+  const canvas = starsCanvas.value
+  const context = canvas?.getContext('2d')
+  if (!canvas || !context) return false
 
-  animatedHeroStars.forEach((star) => {
+  const rect = canvas.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return false
+
+  const ratio = window.devicePixelRatio || 1
+  canvas.width = Math.max(1, Math.floor(rect.width * ratio))
+  canvas.height = Math.max(1, Math.floor(rect.height * ratio))
+  context.setTransform(ratio, 0, 0, ratio, 0, 0)
+
+  heroStarSeed = 230617
+  canvasHeroStars = Array.from({ length: 96 }, () => makeCanvasHeroStar(rect.width, rect.height))
+  return true
+}
+
+const paintHeroStarCanvas = (time: number, moveStars: boolean) => {
+  const canvas = starsCanvas.value
+  const context = canvas?.getContext('2d')
+  if (!canvas || !context) return
+
+  const rect = canvas.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return
+
+  const deltaSeconds = lastStarFrameTime === 0 ? 0 : Math.min(0.05, (time - lastStarFrameTime) / 1000)
+  context.clearRect(0, 0, rect.width, rect.height)
+
+  canvasHeroStars.forEach((star, index) => {
+    let drawableStar = star
+
     if (moveStars) {
-      star.yPx -= star.speed * deltaSeconds
-      if (star.yPx < -star.size * 3) {
-        star.yPx = star.heroHeight + star.size * 3
+      drawableStar.y -= drawableStar.speed * deltaSeconds
+      if (drawableStar.y < -drawableStar.radius - drawableStar.glow) {
+        drawableStar = makeCanvasHeroStar(rect.width, rect.height, true)
+        canvasHeroStars[index] = drawableStar
       }
     }
 
-    const glowWave = (Math.sin(time * 0.0012 * star.twinkleRate + star.twinklePhase) + 1) / 2
-    const driftOffset = Math.sin(time * 0.00032 * star.twinkleRate + star.twinklePhase) * star.drift
-    const opacity = star.baseOpacity * (0.58 + glowWave * 0.64)
-    const glow = star.glow * (0.72 + glowWave * 0.8)
+    const glowWave = (Math.sin(time * 0.001 * drawableStar.twinkleRate + drawableStar.phase) + 1) / 2
+    const x = drawableStar.baseX + Math.sin(time * 0.001 * drawableStar.driftRate + drawableStar.phase) * drawableStar.drift
+    const opacity = drawableStar.opacity * (0.52 + glowWave * 0.58)
+    const glow = drawableStar.glow * (0.55 + glowWave * 0.95)
 
-    star.element.style.transform = `translate3d(${(star.xPx + driftOffset).toFixed(2)}px, ${star.yPx.toFixed(2)}px, 0)`
-    star.element.style.opacity = opacity.toFixed(3)
-    star.element.style.boxShadow = `0 0 ${glow.toFixed(2)}px rgba(255,255,255,${Math.min(0.94, opacity + 0.18).toFixed(3)})`
+    context.save()
+    context.shadowBlur = glow
+    context.shadowColor = `rgba(255,255,255,${Math.min(0.88, opacity + 0.22)})`
+    context.fillStyle = `rgba(255,255,255,${Math.min(0.82, opacity)})`
+    context.beginPath()
+    context.arc(x, drawableStar.y, drawableStar.radius, 0, Math.PI * 2)
+    context.fill()
+    context.restore()
   })
 
   lastStarFrameTime = time
 }
 
 const stepHeroStars = (time: number) => {
-  paintHeroStars(time, true)
+  paintHeroStarCanvas(time, true)
   starFrameId = requestAnimationFrame(stepHeroStars)
 }
 
 const startHeroStarAnimation = () => {
   stopHeroStarAnimation()
-  syncHeroStarElements()
-
-  if (!animatedHeroStars.length) return
+  if (!resizeHeroStarCanvas()) return
 
   if (starMotionQuery?.matches) {
-    paintHeroStars(0, false)
+    paintHeroStarCanvas(0, false)
     return
   }
 
@@ -488,18 +475,7 @@ onBeforeUnmount(() => {
 
     <main>
       <section class="hero">
-        <div class="stars" :class="{ 'stars-ready': starsReady }" aria-hidden="true">
-          <span
-            v-for="star in heroStars"
-            :key="star.id"
-            class="hero-star"
-            :class="star.depthClass"
-            :style="{
-              width: `${star.size.toFixed(2)}px`,
-              height: `${star.size.toFixed(2)}px`
-            }"
-          />
-        </div>
+        <canvas ref="starsCanvas" class="stars" aria-hidden="true" />
 
         <div class="hero-inner">
           <div>
@@ -980,47 +956,18 @@ onBeforeUnmount(() => {
   z-index: 0;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease;
 }
 
-.stars.stars-ready {
-  opacity: 1;
-}
-
-.stars::after {
+.hero::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 1;
+  pointer-events: none;
   background:
     radial-gradient(circle at 50% 45%, transparent 0 34%, rgba(10, 10, 12, 0.42) 72%),
     linear-gradient(90deg, rgba(10, 10, 12, 0.16), transparent 26%, transparent 74%, rgba(10, 10, 12, 0.2));
-}
-
-.hero-star {
-  position: absolute;
-  display: block;
-  top: 0;
-  left: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  opacity: 0;
-  will-change: transform, opacity, box-shadow;
-  transform: translate3d(0, 0, 0);
-}
-
-.hero-star-depth-0 {
-  filter: blur(0.15px);
-}
-
-.hero-star-depth-1 {
-  filter: blur(0.05px);
-}
-
-.hero-star-depth-2 {
-  background: rgba(255, 255, 255, 0.96);
 }
 
 .hero-inner {
