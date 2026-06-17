@@ -810,6 +810,42 @@ export async function attachEventDraftMediaToEvent(
   return await listMediaForEvent(userId, eventId);
 }
 
+export async function attachEventDraftMediaToPhase(
+  userId: string,
+  draftId: string,
+  phaseId: string
+): Promise<StoryEventMediaItem[]> {
+  await ensurePhaseExists(userId, phaseId);
+  const db = getDb();
+  const rows = await db
+    .select({ mediaId: storyEventMediaDrafts.mediaId })
+    .from(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
+    .orderBy(asc(storyEventMediaDrafts.sortOrder), asc(storyEventMediaDrafts.createdAt))
+    .all() as Array<{ mediaId: string }>;
+
+  for (const row of rows) {
+    const sortOrder = await nextSortOrderForPhase(userId, phaseId);
+    await db.insert(storyPhaseMedia)
+      .values({
+        userId,
+        phaseId,
+        mediaId: row.mediaId,
+        sortOrder,
+        createdAt: nowIso()
+      })
+      .onConflictDoNothing({ target: [storyPhaseMedia.userId, storyPhaseMedia.phaseId, storyPhaseMedia.mediaId] })
+      .run();
+  }
+
+  await db
+    .delete(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
+    .run();
+
+  return await listMediaForPhase(userId, phaseId);
+}
+
 export async function detachMediaFromEventDraft(
   userId: string,
   draftId: string,

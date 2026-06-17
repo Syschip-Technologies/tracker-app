@@ -3,11 +3,13 @@ import { z } from 'zod';
 import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
 import { storyEventCategoryMeta, type StoryEventCategory } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
-import { IMAGE_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
+import type { MediaKind } from '~~/lib/domain/media';
+import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 
 type DraftMediaFile = {
   id: string;
   file: File;
+  mediaKind: MediaKind;
   previewUrl: string;
 };
 
@@ -96,11 +98,34 @@ const existingMedia = computed(() => props.event?.media ?? []);
 const visibleExistingMedia = computed(() => existingMedia.value.filter((item) => !mediaMarkedForRemoval(item.id)));
 const mediaPreviewCount = computed(() => visibleExistingMedia.value.length + draftFiles.value.length + phoneDraftMedia.value.length);
 const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
-const modalContentClass = computed(() => [
-  '!p-0 overflow-hidden !ring-0 !border-0',
-  hasMediaRail.value ? 'sm:max-w-[48rem]' : 'sm:max-w-[36rem]'
-].join(' '));
+const modalContentClass = computed(() => (
+  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
+    hasMediaRail.value
+      ? 'sm:w-[min(72rem,calc(100vw-1.5rem))]'
+      : 'sm:w-[min(27rem,calc(100vw-1.5rem))]'
+  }`
+));
+const modalShellClass = computed(() => (
+  hasMediaRail.value
+    ? 'grid w-full grid-cols-1 gap-0 md:grid-cols-[27rem_minmax(0,1fr)] md:items-start'
+    : 'grid w-full grid-cols-1 gap-0 md:grid-cols-[27rem] md:items-start'
+));
+const coreSurfaceClass = computed(() => (
+  hasMediaRail.value
+    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+    : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+));
+const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 const eventCategoryColor = (value: StoryEventCategory) => `var(--story-phase-${storyEventCategoryMeta[value].colorKey}-500)`;
+const draftMediaKind = (file: File): MediaKind | null => {
+  const type = (file.type || '').toLowerCase();
+  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('video/')) return 'video';
+  const name = (file.name || '').toLowerCase();
+  if (/\.(heic|heif|jpe?g|png|webp)$/.test(name)) return 'image';
+  if (/\.(mp4|webm|mov)$/.test(name)) return 'video';
+  return null;
+};
 
 function normalizePhoneBaseUrl(base: string) {
   try {
@@ -181,9 +206,10 @@ const onFilesPicked = (event: Event) => {
 
   const next: DraftMediaFile[] = [];
   for (const file of files) {
-    if (!file.type.startsWith('image/')) continue;
+    const mediaKind = draftMediaKind(file);
+    if (!mediaKind) continue;
     const previewUrl = URL.createObjectURL(file);
-    next.push({ id: encodeFileId(), file, previewUrl });
+    next.push({ id: encodeFileId(), file, mediaKind, previewUrl });
   }
 
   if (!next.length) return;
@@ -429,147 +455,177 @@ watch(
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
     <template #body>
-      <div class="max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
-        <div class="p-0 pb-3" :class="hasMediaRail ? 'md:grid md:grid-cols-2 md:gap-3' : ''">
-          <div class="min-w-0">
-            <div class="border-b border-default pb-3 pt-3">
-              <div class="flex items-start justify-between gap-4">
-                <div>
-                  <div class="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Memory</div>
-                  <h3 class="mt-1 text-xl font-semibold tracking-tight text-default">{{ mode === 'edit' ? 'Edit memory' : 'New memory' }}</h3>
-                  <p class="mt-1 text-sm text-muted">Capture what happened, when it happened, and the photos that belong with it.</p>
+      <div class="w-full overflow-visible">
+        <input
+          ref="uploadInputEl"
+          type="file"
+          class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
+          :accept="MEDIA_UPLOAD_ACCEPT"
+          multiple
+          tabindex="-1"
+          aria-hidden="true"
+          @change="onFilesPicked"
+        >
+
+        <div :class="modalShellClass">
+          <div class="relative w-full md:w-[27rem] md:self-start">
+            <div :class="coreSurfaceClass">
+              <div class="relative overflow-hidden bg-default/95">
+                <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
+                  <div class="min-w-0">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Memory</p>
+                    <h3 class="truncate text-base font-semibold text-default">{{ mode === 'edit' ? 'Edit memory' : 'New memory' }}</h3>
+                  </div>
+                  <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="open = false" />
                 </div>
-                <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
-              </div>
-            </div>
-
-            <input
-              ref="uploadInputEl"
-              type="file"
-              class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
-              :accept="IMAGE_UPLOAD_ACCEPT"
-              multiple
-              tabindex="-1"
-              aria-hidden="true"
-              @change="onFilesPicked"
-            >
-            <div class="space-y-4 py-3">
-              <div class="space-y-2">
-                <label class="block text-sm font-medium text-default">Title</label>
-                <UInput v-model="title" autofocus class="w-full" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
               </div>
 
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
                 <div class="space-y-2">
-                  <label class="block text-sm font-medium text-default">Date</label>
-                  <DatePopoverPicker
-                    v-model="eventDate"
-                    :week-starts-on="weekStartsOn"
-                    size="md"
-                    trigger-class="w-full"
-                    :invalid="dateInvalid"
-                    aria-label="Select date"
-                  />
+                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
+                  <UInput v-model="title" autofocus class="w-full" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
                 </div>
-                <div class="space-y-2">
-                  <label class="block text-sm font-medium text-default">Category</label>
-                  <USelectMenu v-model="category" :items="categoryOptions" value-key="value" label-key="label" :search-input="false" :content="dropdownContent" class="w-full">
-                    <template #leading>
-                      <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: eventCategoryColor(category) }" />
-                    </template>
-                    <template #item-leading="{ item }">
-                      <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: eventCategoryColor(item.value) }" />
-                    </template>
-                  </USelectMenu>
-                </div>
-              </div>
 
-              <div class="space-y-2">
-                <label class="block text-sm font-medium text-default">Description</label>
-                <UTextarea v-model="description" :rows="7" autoresize class="w-full" placeholder="Add context, detail, or the part you want to remember." />
-              </div>
-
-              <div class="rounded-xl bg-muted/20 p-3">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div class="text-sm font-medium text-default">Add Photos</div>
-                  <div class="flex flex-wrap gap-2">
-                    <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-computer" class="app-soft-primary-action" @click="uploadInputEl?.click()">
-                      From Computer
-                    </UButton>
-                    <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-smartphone" @click="openPhoneUploadDialog">
-                      From Phone
-                    </UButton>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Date</label>
+                    <DatePopoverPicker
+                      v-model="eventDate"
+                      :week-starts-on="weekStartsOn"
+                      size="md"
+                      trigger-class="w-full"
+                      :invalid="dateInvalid"
+                      aria-label="Select date"
+                    />
+                  </div>
+                  <div class="space-y-2">
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
+                    <USelectMenu v-model="category" :items="categoryOptions" value-key="value" label-key="label" :search-input="false" :content="dropdownContent" class="w-full">
+                      <template #leading>
+                        <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: eventCategoryColor(category) }" />
+                      </template>
+                      <template #item-leading="{ item }">
+                        <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: eventCategoryColor(item.value) }" />
+                      </template>
+                    </USelectMenu>
                   </div>
                 </div>
+
+                <div class="space-y-2">
+                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Description</label>
+                  <UTextarea v-model="description" :rows="7" autoresize class="w-full" placeholder="Add context, detail, or the part you want to remember." />
+                </div>
+
+                <div class="rounded-md bg-muted/15 p-3">
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="text-sm font-medium text-default">Add media</div>
+                    <div class="flex flex-wrap gap-2">
+                      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-computer" class="app-soft-primary-action" @click="uploadInputEl?.click()">
+                        From computer
+                      </UButton>
+                      <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-smartphone" @click="openPhoneUploadDialog">
+                        From phone
+                      </UButton>
+                    </div>
+                  </div>
+                </div>
+
+                <UAlert v-if="error" color="error" variant="soft" :title="error" />
               </div>
 
-              <UAlert v-if="error" color="error" variant="soft" :title="error" />
+              <div class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
+                <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
+                <div v-else />
+                <div class="flex items-center gap-2">
+                  <UButton variant="ghost" color="neutral" @click="open = false">Cancel</UButton>
+                  <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
+                    {{ mode === 'edit' ? 'Save' : 'Create' }}
+                  </UButton>
+                </div>
+              </div>
             </div>
           </div>
 
-          <aside v-if="hasMediaRail" class="pt-0">
-            <div class="space-y-3 rounded-xl border border-default bg-muted/10 p-3 md:sticky md:top-0">
-              <div class="flex items-center justify-between">
-                <div class="text-sm font-medium text-default">Photos</div>
-                <div class="text-xs text-muted">{{ mediaPreviewCount }}</div>
+          <section v-if="hasMediaRail" :class="extensionPanelClass">
+            <div class="relative flex h-16 items-center justify-between gap-3 bg-default/95 px-4 sm:px-5">
+              <div class="flex min-w-[8rem]" />
+              <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
+                  <span>Media</span>
+                  <span class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary">
+                    {{ mediaPreviewCount }}
+                  </span>
+                </div>
               </div>
+              <div class="flex min-w-[8rem] justify-end gap-2">
+                <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-computer" class="app-soft-primary-action" @click="uploadInputEl?.click()">
+                  Add
+                </UButton>
+              </div>
+            </div>
 
-              <div class="grid grid-cols-2 gap-2">
+            <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+              <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
                 <div v-for="item in existingMedia" :key="item.id" class="group relative">
-                  <div class="aspect-square overflow-hidden rounded-lg bg-muted/20" :class="mediaMarkedForRemoval(item.id) ? 'opacity-35 grayscale' : ''">
+                  <div class="aspect-square overflow-hidden rounded-md bg-muted/20" :class="mediaMarkedForRemoval(item.id) ? 'opacity-35 grayscale' : ''">
                     <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+                    <div v-if="item.mediaKind === 'video'" class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
+                      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
+                        <UIcon name="i-lucide-play" class="ml-0.5 h-4 w-4 fill-current" />
+                      </span>
+                    </div>
                   </div>
                   <button
                     type="button"
-                    class="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
-                    :aria-label="mediaMarkedForRemoval(item.id) ? 'Restore photo' : 'Remove photo'"
+                    class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
+                    :aria-label="mediaMarkedForRemoval(item.id) ? 'Restore media' : 'Remove media'"
                     @click="toggleRemoveExistingMedia(item.id)"
                   >
-                    <UIcon :name="mediaMarkedForRemoval(item.id) ? 'i-lucide-undo-2' : 'i-lucide-x'" class="h-3.5 w-3.5" />
+                    <UIcon :name="mediaMarkedForRemoval(item.id) ? 'i-lucide-undo-2' : 'i-lucide-x'" class="h-4 w-4" />
                   </button>
                 </div>
 
                 <div v-for="item in draftFiles" :key="item.id" class="group relative">
-                  <div class="aspect-square overflow-hidden rounded-lg bg-muted/20 ring-1 ring-primary/25">
-                    <img :src="item.previewUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+                  <div class="aspect-square overflow-hidden rounded-md bg-muted/20 ring-1 ring-primary/25">
+                    <img v-if="item.mediaKind === 'image'" :src="item.previewUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+                    <video v-else :src="item.previewUrl" class="h-full w-full object-cover" muted playsinline preload="metadata" />
+                    <div v-if="item.mediaKind === 'video'" class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
+                      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
+                        <UIcon name="i-lucide-play" class="ml-0.5 h-4 w-4 fill-current" />
+                      </span>
+                    </div>
                   </div>
                   <button
                     type="button"
-                    class="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
-                    aria-label="Remove pending photo"
+                    class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
+                    aria-label="Remove pending media"
                     @click="removeDraftFile(item.id)"
                   >
-                    <UIcon name="i-lucide-x" class="h-3.5 w-3.5" />
+                    <UIcon name="i-lucide-x" class="h-4 w-4" />
                   </button>
                 </div>
 
                 <div v-for="item in phoneDraftMedia" :key="item.id" class="group relative">
-                  <div class="aspect-square overflow-hidden rounded-lg bg-muted/20 ring-1 ring-primary/25">
+                  <div class="aspect-square overflow-hidden rounded-md bg-muted/20 ring-1 ring-primary/25">
                     <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+                    <div v-if="item.mediaKind === 'video'" class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
+                      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
+                        <UIcon name="i-lucide-play" class="ml-0.5 h-4 w-4 fill-current" />
+                      </span>
+                    </div>
                   </div>
                   <button
                     type="button"
-                    class="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
-                    aria-label="Remove pending phone photo"
+                    class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
+                    aria-label="Remove pending phone media"
                     @click="removePhoneDraftMedia(item.id)"
                   >
-                    <UIcon name="i-lucide-x" class="h-3.5 w-3.5" />
+                    <UIcon name="i-lucide-x" class="h-4 w-4" />
                   </button>
                 </div>
               </div>
             </div>
-          </aside>
-        </div>
-
-        <div class="flex items-center justify-between border-t border-default bg-default py-3">
-          <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
-          <div v-else />
-          <div class="flex items-center gap-2">
-            <UButton variant="ghost" color="neutral" @click="open = false">Cancel</UButton>
-            <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
-              {{ mode === 'edit' ? 'Save' : 'Create' }}
-            </UButton>
-          </div>
+          </section>
         </div>
       </div>
     </template>
