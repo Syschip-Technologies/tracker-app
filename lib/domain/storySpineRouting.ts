@@ -196,7 +196,8 @@ type EndCapMode = 'none' | 'full';
 
 const MAX_PHASE_PIPES = STORY_PHASE_MAX_SIMULTANEOUS;
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
-const BAND_THICKNESS_PX = 12;
+export const STORY_RIBBON_BAND_THICKNESS_PX = 12;
+const BAND_THICKNESS_PX = STORY_RIBBON_BAND_THICKNESS_PX;
 // Independent SVG strokes that touch exactly edge-to-edge can reveal a subpixel
 // background seam. Use a tiny geometric overlap while keeping the visual lane
 // width constant.
