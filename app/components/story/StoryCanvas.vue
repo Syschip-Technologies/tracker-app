@@ -306,20 +306,30 @@ const lightboxIndex = ref(0);
 const lightboxEventTitle = ref('');
 
 const nowKey = computed(() => todayKey());
+const safeEvents = computed<StoryEvent[]>(() => (
+  Array.isArray(props.events)
+    ? props.events.filter((event): event is StoryEvent => !!event && typeof event.id === 'string')
+    : []
+));
+const safePhases = computed<StoryPhase[]>(() => (
+  Array.isArray(props.phases)
+    ? props.phases.filter((phase): phase is StoryPhase => !!phase && typeof phase.id === 'string')
+    : []
+));
 
 const sortedEventsDesc = computed(() => {
-  return [...(props.events ?? [])].sort((a, b) => {
+  return [...safeEvents.value].sort((a, b) => {
     if (a.eventDate !== b.eventDate) return a.eventDate < b.eventDate ? 1 : -1;
     return a.title.localeCompare(b.title);
   });
 });
 
 const phaseById = computed(() => {
-  return new Map((props.phases ?? []).map((phase) => [phase.id, phase]));
+  return new Map(safePhases.value.map((phase) => [phase.id, phase]));
 });
 const phaseStartRankById = computed(() => {
   return new Map(
-    [...(props.phases ?? [])]
+    [...safePhases.value]
       .sort((left, right) => {
         if (left.startDate !== right.startDate) return left.startDate < right.startDate ? 1 : -1;
         if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
@@ -357,8 +367,8 @@ const dateFractionWithinSection = (section: StoryTimelineSection, dateKey: strin
 
 const groupedRows = computed(() => {
   const baseRows = buildStoryTimelineRows({
-    events: props.events ?? [],
-    phases: props.phases ?? [],
+    events: safeEvents.value,
+    phases: safePhases.value,
     birthDate: props.birthDate,
     todayDate: nowKey.value
   });
@@ -367,8 +377,13 @@ const groupedRows = computed(() => {
   for (const row of baseRows) {
     const section = sectionByDate(row.dateKey);
     if (!section) continue;
+    const normalizedRow = {
+      dateKey: row.dateKey,
+      events: Array.isArray(row.events) ? row.events : [],
+      phaseStarts: Array.isArray(row.phaseStarts) ? row.phaseStarts : []
+    };
     const list = bySection.get(section.key) ?? [];
-    list.push(row);
+    list.push(normalizedRow);
     bySection.set(section.key, list);
   }
 
@@ -387,12 +402,14 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
     const draftRows: DraftTimelineEntry[] = [];
 
     for (const row of sourceRows) {
-      if (row.events.length === 0) {
+      const rowEvents = Array.isArray(row.events) ? row.events : [];
+      const rowPhaseStarts = Array.isArray(row.phaseStarts) ? row.phaseStarts : [];
+      if (rowEvents.length === 0) {
         draftRows.push({
           id: `marker-${section.key}-${row.dateKey}`,
           kind: 'marker',
           dateKey: row.dateKey,
-          phaseStarts: row.phaseStarts,
+          phaseStarts: rowPhaseStarts,
           sectionKey: section.key,
           sectionLabel: section.label,
           height: MARKER_ROW_HEIGHT
@@ -400,14 +417,14 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
         continue;
       }
 
-      row.events.forEach((event, eventIndex) => {
+      rowEvents.forEach((event, eventIndex) => {
         const measuredCardHeight = eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
         draftRows.push({
           id: `event-${event.id}`,
           kind: 'event',
           dateKey: row.dateKey,
           event,
-          phaseStarts: eventIndex === 0 ? row.phaseStarts : [],
+          phaseStarts: eventIndex === 0 ? rowPhaseStarts : [],
           sectionKey: section.key,
           sectionLabel: section.label,
           height: Math.max(EVENT_ROW_HEIGHT, measuredCardHeight + (EVENT_CARD_SECTION_CLEARANCE_PX * 2))
@@ -590,7 +607,7 @@ const ribbonModel = computed(() => {
   return buildStoryRibbonModel({
     birthDate: props.birthDate,
     todayDate: nowKey.value,
-    phases: props.phases ?? [],
+    phases: safePhases.value,
     anchors: ribbonAnchors.value,
     collapseZones: [],
     visibleDateRanges: ribbonVisibleDateRanges.value,
@@ -827,7 +844,7 @@ const pathHoveredPhaseId = ref<string | null>(null);
 const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? pathHoveredPhaseId.value ?? props.hoveredPhaseId);
 const hoveredEventId = ref<string | null>(null);
 const phaseStartAnchorById = computed(() => {
-  return new Map(ribbonModel.value.phaseStartAnchors.map((anchor) => [anchor.phaseId, anchor]));
+  return new Map((ribbonModel.value.phaseStartAnchors ?? []).map((anchor) => [anchor.phaseId, anchor]));
 });
 const phaseMarkerMinLeftPx = computed(() => storyFieldLeftPx.value);
 const phaseMarkerCandidateTops = (args: {
@@ -881,8 +898,9 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const placedMarkerRects: LayoutRect[] = [];
 
   expandedEntries.value.forEach((entry) => {
-    if (!entry.phaseStarts.length) return;
-    entry.phaseStarts.forEach((phase) => {
+    const entryPhaseStarts = Array.isArray(entry.phaseStarts) ? entry.phaseStarts : [];
+    if (!entryPhaseStarts.length) return;
+    entryPhaseStarts.forEach((phase) => {
       const anchor = phaseStartAnchorById.value.get(phase.id);
       if (!anchor) return;
       if (seenPhaseIds.has(phase.id)) return;
@@ -1124,7 +1142,7 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
 };
 const eventPreviewPlanById = computed(() => {
   const map = new Map<string, EventMediaPreviewPlan>();
-  for (const event of props.events ?? []) {
+  for (const event of safeEvents.value) {
     map.set(event.id, buildEventPreviewPlan(event, eventCardWidthPx.value));
   }
   return map;
