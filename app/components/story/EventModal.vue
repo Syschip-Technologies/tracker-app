@@ -82,6 +82,7 @@ const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
+const categoryPickerOpen = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 
@@ -93,11 +94,9 @@ const categoryOptions = [
   { label: storyEventCategoryMeta.none.label, value: 'none' as const }
 ];
 
-const dropdownContent = { align: 'start' as const, style: { width: 'var(--reka-combobox-trigger-width)', minWidth: 'var(--reka-combobox-trigger-width)' } };
 const existingMedia = computed(() => props.event?.media ?? []);
-const visibleExistingMedia = computed(() => existingMedia.value.filter((item) => !mediaMarkedForRemoval(item.id)));
-const mediaPreviewCount = computed(() => visibleExistingMedia.value.length + draftFiles.value.length + phoneDraftMedia.value.length);
 const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
+const modalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const modalContentClass = computed(() => (
   `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
     hasMediaRail.value
@@ -117,6 +116,7 @@ const coreSurfaceClass = computed(() => (
 ));
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 const eventCategoryColor = (value: StoryEventCategory) => `var(--story-phase-${storyEventCategoryMeta[value].colorKey}-500)`;
+const selectedCategoryLabel = computed(() => categoryOptions.find((item) => item.value === category.value)?.label ?? storyEventCategoryMeta.none.label);
 const draftMediaKind = (file: File): MediaKind | null => {
   const type = (file.type || '').toLowerCase();
   if (type.startsWith('image/')) return 'image';
@@ -232,9 +232,11 @@ const toggleRemoveExistingMedia = (mediaId: string) => {
   removeMediaIds.value = Array.from(set);
 };
 
-const mediaMarkedForRemoval = (mediaId: string) => removeMediaIds.value.includes(mediaId);
-
 const resolveColorKey = (value: StoryEventCategory) => storyEventCategoryMeta[value].colorKey;
+const selectCategory = (value: StoryEventCategory) => {
+  category.value = value;
+  categoryPickerOpen.value = false;
+};
 
 const phoneSessionExpired = computed(() => {
   const s = phoneSession.value;
@@ -411,9 +413,7 @@ const handleSave = () => {
 
 const handleDelete = () => {
   if (!props.event) return;
-  if (!confirm('Delete this memory?')) return;
   emit('delete', props.event.id);
-  emit('update:open', false);
 };
 
 watch(
@@ -452,6 +452,7 @@ watch(
     :title="mode === 'edit' ? 'Edit Memory' : 'New Memory'"
     :description="mode === 'edit' ? 'Update memory details and media.' : 'Capture a memory with optional media.'"
     :close="false"
+    :content="modalContentOptions"
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
     <template #body>
@@ -483,7 +484,11 @@ watch(
               <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
                 <div class="space-y-2">
                   <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
-                  <UInput v-model="title" autofocus class="w-full" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
+                  <UInput
+                    v-model="title"
+                    class="w-full"
+                    :ui="{ base: ['h-10 min-h-10', titleInvalid ? 'ring-2 ring-error' : undefined].filter(Boolean).join(' ') }"
+                  />
                 </div>
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -500,14 +505,37 @@ watch(
                   </div>
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
-                    <USelectMenu v-model="category" :items="categoryOptions" value-key="value" label-key="label" :search-input="false" :content="dropdownContent" class="w-full">
-                      <template #leading>
-                        <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: eventCategoryColor(category) }" />
+                    <UPopover
+                      v-model:open="categoryPickerOpen"
+                      :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12 }"
+                    >
+                      <button
+                        type="button"
+                        class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                      >
+                        <span class="flex min-w-0 items-center gap-2 truncate">
+                          <span class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="{ backgroundColor: eventCategoryColor(category) }" />
+                          <span class="truncate">{{ selectedCategoryLabel }}</span>
+                        </span>
+                        <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                      </button>
+
+                      <template #content>
+                        <div class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default">
+                          <button
+                            v-for="item in categoryOptions"
+                            :key="item.value"
+                            type="button"
+                            class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+                            @click="selectCategory(item.value)"
+                          >
+                            <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="{ backgroundColor: eventCategoryColor(item.value) }" />
+                            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ item.label }}</span>
+                            <UIcon v-if="category === item.value" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
+                          </button>
+                        </div>
                       </template>
-                      <template #item-leading="{ item }">
-                        <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: eventCategoryColor(item.value) }" />
-                      </template>
-                    </USelectMenu>
+                    </UPopover>
                   </div>
                 </div>
 
@@ -546,86 +574,19 @@ watch(
             </div>
           </div>
 
-          <section v-if="hasMediaRail" :class="extensionPanelClass">
-            <div class="relative flex h-16 items-center justify-between gap-3 bg-default/95 px-4 sm:px-5">
-              <div class="flex min-w-[8rem]" />
-              <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
-                  <span>Media</span>
-                  <span class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary">
-                    {{ mediaPreviewCount }}
-                  </span>
-                </div>
-              </div>
-              <div class="flex min-w-[8rem] justify-end gap-2">
-                <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-computer" class="app-soft-primary-action" @click="uploadInputEl?.click()">
-                  Add
-                </UButton>
-              </div>
-            </div>
-
-            <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-              <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
-                <div v-for="item in existingMedia" :key="item.id" class="group relative">
-                  <div class="aspect-square overflow-hidden rounded-md bg-muted/20" :class="mediaMarkedForRemoval(item.id) ? 'opacity-35 grayscale' : ''">
-                    <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
-                    <div v-if="item.mediaKind === 'video'" class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
-                        <UIcon name="i-lucide-play" class="ml-0.5 h-4 w-4 fill-current" />
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
-                    :aria-label="mediaMarkedForRemoval(item.id) ? 'Restore media' : 'Remove media'"
-                    @click="toggleRemoveExistingMedia(item.id)"
-                  >
-                    <UIcon :name="mediaMarkedForRemoval(item.id) ? 'i-lucide-undo-2' : 'i-lucide-x'" class="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div v-for="item in draftFiles" :key="item.id" class="group relative">
-                  <div class="aspect-square overflow-hidden rounded-md bg-muted/20 ring-1 ring-primary/25">
-                    <img v-if="item.mediaKind === 'image'" :src="item.previewUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
-                    <video v-else :src="item.previewUrl" class="h-full w-full object-cover" muted playsinline preload="metadata" />
-                    <div v-if="item.mediaKind === 'video'" class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
-                        <UIcon name="i-lucide-play" class="ml-0.5 h-4 w-4 fill-current" />
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
-                    aria-label="Remove pending media"
-                    @click="removeDraftFile(item.id)"
-                  >
-                    <UIcon name="i-lucide-x" class="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div v-for="item in phoneDraftMedia" :key="item.id" class="group relative">
-                  <div class="aspect-square overflow-hidden rounded-md bg-muted/20 ring-1 ring-primary/25">
-                    <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
-                    <div v-if="item.mediaKind === 'video'" class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
-                        <UIcon name="i-lucide-play" class="ml-0.5 h-4 w-4 fill-current" />
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
-                    aria-label="Remove pending phone media"
-                    @click="removePhoneDraftMedia(item.id)"
-                  >
-                    <UIcon name="i-lucide-x" class="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
+          <StoryMediaRail
+            v-if="hasMediaRail"
+            :panel-class="extensionPanelClass"
+            :existing-media="existingMedia"
+            :draft-files="draftFiles"
+            :phone-draft-media="phoneDraftMedia"
+            :marked-remove-ids="removeMediaIds"
+            @add-computer="uploadInputEl?.click()"
+            @add-phone="openPhoneUploadDialog"
+            @toggle-existing="toggleRemoveExistingMedia"
+            @remove-draft="removeDraftFile"
+            @remove-phone="removePhoneDraftMedia"
+          />
         </div>
       </div>
     </template>
