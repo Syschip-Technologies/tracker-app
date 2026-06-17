@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { StoryEventCategory, StoryEventMediaItem } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
-import { extForType, makeJpegThumbnail, normalizeOriginalImage } from '~~/app/utils/mediaClient';
+import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
 
 type EventModalSavePayload = {
   id?: string;
@@ -18,6 +18,27 @@ type EventModalSavePayload = {
     title?: string;
     eventDate?: string;
     category?: StoryEventCategory;
+    colorKey?: string;
+    description?: string | null;
+  };
+  addMediaFiles?: File[];
+  phoneDraftId?: string | null;
+  removeMediaIds?: string[];
+};
+
+type PhaseModalSavePayload = {
+  id?: string;
+  create?: {
+    title: string;
+    startDate: string;
+    endDate: string | null;
+    colorKey: string;
+    description: string | null;
+  };
+  patch?: {
+    title?: string;
+    startDate?: string;
+    endDate?: string | null;
     colorKey?: string;
     description?: string | null;
   };
@@ -54,7 +75,9 @@ const {
   updateEvent,
   deleteEvent,
   attachEventMedia,
-  detachEventMedia
+  detachEventMedia,
+  attachPhaseMedia,
+  detachPhaseMedia
 } = useStoryData();
 const route = useRoute();
 const router = useRouter();
@@ -129,20 +152,55 @@ const openEditPhase = (id: string) => {
   phaseModalOpen.value = true;
 };
 
-const handleSavePhase = async (payload: any) => {
+const handleSavePhase = async (payload: PhaseModalSavePayload) => {
   phaseModalSaving.value = true;
   phaseModalSubmitError.value = null;
 
   try {
+    let savedPhaseId: string | null = null;
+
     if (payload?.id && payload?.patch) {
-      await updatePhase(payload.id, payload.patch);
-      phaseModalOpen.value = false;
-      return;
+      const updated = await updatePhase(payload.id, payload.patch);
+      savedPhaseId = updated?.id ?? payload.id;
+    } else if (payload?.create) {
+      const created = await createPhase(payload.create);
+      savedPhaseId = created?.id ?? null;
     }
-    if (payload?.create) {
-      await createPhase(payload.create);
-      phaseModalOpen.value = false;
+
+    if (!savedPhaseId) {
+      throw new Error('Could not save phase');
     }
+
+    const removeIds = (payload.removeMediaIds ?? []).filter((id): id is string => !!id);
+    for (const mediaId of removeIds) {
+      await detachPhaseMedia(savedPhaseId, mediaId);
+    }
+
+    const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
+    for (const file of files) {
+      await uploadAndAttachStoryMedia({
+        target: 'phase',
+        targetId: savedPhaseId,
+        file
+      });
+    }
+
+    if (payload.phoneDraftId) {
+      const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
+        method: 'POST',
+        body: { phaseId: savedPhaseId }
+      });
+      const mediaItems = res.items ?? [];
+      const idx = phases.value.findIndex((phase) => phase.id === savedPhaseId);
+      if (idx !== -1) {
+        const next = [...phases.value];
+        const existing = next[idx];
+        if (existing) next.splice(idx, 1, { ...existing, media: mediaItems });
+        phases.value = next;
+      }
+    }
+
+    phaseModalOpen.value = false;
   } catch (error: any) {
     phaseModalSubmitError.value = error?.statusMessage ?? error?.message ?? 'Could not save phase.';
   } finally {
@@ -240,27 +298,28 @@ const cleanupUploadedPaths = async (pathnames: Array<string | null | undefined>)
   }));
 };
 
-const uploadAndAttachEventMedia = async (eventId: string, file: File) => {
+const uploadAndAttachStoryMedia = async (args: {
+  target: 'event' | 'phase';
+  targetId: string;
+  file: File;
+}) => {
   const userId = authUserId.value;
   if (!userId) {
     throw new Error('Uploads are unavailable. Please sign in again.');
   }
 
-  const normalizedOriginal = await normalizeOriginalImage(file);
-  if (normalizedOriginal.size > 8 * 1024 * 1024) {
-    throw new Error('Original is larger than 8MB');
-  }
-  const thumb = await makeJpegThumbnail(normalizedOriginal);
+  const normalized = await normalizeMediaFile(args.file);
   const mediaId = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
 
-  const originalExt = extForType(normalizedOriginal.type || 'image/jpeg');
-  const originalFile = new File([normalizedOriginal], `original.${originalExt}`, {
-    type: normalizedOriginal.type || 'image/jpeg',
-    lastModified: normalizedOriginal.lastModified
+  const originalExt = extForType(normalized.originalFile.type || (normalized.mediaKind === 'video' ? 'video/mp4' : 'image/jpeg'));
+  const originalFile = new File([normalized.originalFile], `original.${originalExt}`, {
+    type: normalized.originalFile.type || (normalized.mediaKind === 'video' ? 'video/mp4' : 'image/jpeg'),
+    lastModified: normalized.originalFile.lastModified
   });
-  const thumbFile = new File([thumb], 'thumb.jpg', {
-    type: 'image/jpeg',
-    lastModified: Date.now()
+  const thumbExt = extForType(normalized.previewFile.type || 'image/jpeg');
+  const thumbFile = new File([normalized.previewFile], `thumb.${thumbExt}`, {
+    type: normalized.previewFile.type || 'image/jpeg',
+    lastModified: normalized.previewFile.lastModified || Date.now()
   });
 
   const prefix = `users/${userId}/media/${mediaId}`;
@@ -277,17 +336,28 @@ const uploadAndAttachEventMedia = async (eventId: string, file: File) => {
     originalPathname = originalRes?.pathname ?? null;
     thumbPathname = thumbRes?.pathname ?? null;
     if (!originalPathname || !thumbPathname) {
-      throw new Error('Photo upload failed');
+      throw new Error('Media upload failed');
     }
 
-    await attachEventMedia(eventId, {
+    const payload = {
       mediaId,
-      mediaKind: 'image',
+      mediaKind: normalized.mediaKind,
       originalPathname,
       thumbPathname,
-      originalFilename: file.name || null,
-      source: 'desktop'
-    });
+      originalWidth: normalized.originalWidth,
+      originalHeight: normalized.originalHeight,
+      thumbWidth: normalized.previewWidth,
+      thumbHeight: normalized.previewHeight,
+      durationMs: normalized.durationMs,
+      posterTimeMs: normalized.posterTimeMs,
+      originalFilename: args.file.name || null,
+      source: 'desktop' as const
+    };
+    if (args.target === 'event') {
+      await attachEventMedia(args.targetId, payload);
+    } else {
+      await attachPhaseMedia(args.targetId, payload);
+    }
   } catch (error) {
     await cleanupUploadedPaths([originalPathname, thumbPathname]);
     throw error;
@@ -317,7 +387,11 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
 
     const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
     for (const file of files) {
-      await uploadAndAttachEventMedia(savedEventId, file);
+      await uploadAndAttachStoryMedia({
+        target: 'event',
+        targetId: savedEventId,
+        file
+      });
     }
 
     if (payload.phoneDraftId) {
