@@ -296,16 +296,19 @@ const setupStars = () => {
     size: number
     opacity: number
     vx: number
+    phase: number
+    twinkle: number
     layer: StarLayer
   }
 
   const layers: StarLayer[] = [
-    { count: 28, speed: 0.18, size: 1.35, opacity: 0.3 },
-    { count: 22, speed: 0.1, size: 1.05, opacity: 0.16 },
-    { count: 14, speed: 0.05, size: 0.75, opacity: 0.07 }
+    { count: 30, speed: 0.3, size: 1.35, opacity: 0.34 },
+    { count: 24, speed: 0.17, size: 1.05, opacity: 0.18 },
+    { count: 18, speed: 0.08, size: 0.75, opacity: 0.08 }
   ]
 
   let stars: Star[] = []
+  let lastFrameTime = 0
 
   const resize = () => {
     const ratio = window.devicePixelRatio || 1
@@ -323,6 +326,8 @@ const setupStars = () => {
     size: layer.size,
     opacity: layer.opacity * (0.7 + Math.random() * 0.6),
     vx: (Math.random() - 0.5) * 0.025,
+    phase: Math.random() * Math.PI * 2,
+    twinkle: 0.4 + Math.random() * 0.8,
     layer
   })
 
@@ -335,21 +340,24 @@ const setupStars = () => {
     })
   }
 
-  const draw = (moveStars: boolean) => {
+  const draw = (moveStars: boolean, time = 0) => {
     const width = canvas.offsetWidth
     const height = canvas.offsetHeight
     context.clearRect(0, 0, width, height)
+    const delta = lastFrameTime ? Math.min(48, time - lastFrameTime) / 16.67 : 1
+    lastFrameTime = time
 
     stars.forEach((star) => {
+      const twinkle = 0.82 + Math.sin(time * 0.001 * star.twinkle + star.phase) * 0.18
       context.beginPath()
       context.arc(star.x, star.y, star.size, 0, Math.PI * 2)
-      context.fillStyle = `rgba(255,255,255,${star.opacity})`
+      context.fillStyle = `rgba(255,255,255,${star.opacity * twinkle})`
       context.fill()
 
       if (!moveStars) return
 
-      star.y -= star.speed
-      star.x += star.vx
+      star.y -= star.speed * delta
+      star.x += star.vx * delta
 
       if (star.y < -2) {
         star.y = height + 2
@@ -361,14 +369,15 @@ const setupStars = () => {
   }
 
   const frame = () => {
-    draw(true)
+    draw(true, performance.now())
     animationFrameId = requestAnimationFrame(frame)
   }
 
   const reset = () => {
+    lastFrameTime = 0
     resize()
     init()
-    draw(reducedMotionQuery?.matches !== true)
+    draw(false)
   }
 
   cleanupStarsResize = () => window.removeEventListener('resize', reset)
@@ -421,12 +430,7 @@ onBeforeUnmount(() => {
   <div ref="pageEl" class="landing-page">
     <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
       <NuxtLink to="/" class="nav-logo" aria-label="All My Days home">
-        <span class="logo-mark" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </span>
+        <img class="logo-mark" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
         All My Days
       </NuxtLink>
       <div class="nav-links" aria-label="Page sections">
@@ -707,12 +711,7 @@ onBeforeUnmount(() => {
     <footer class="footer">
       <div class="footer-inner">
         <div class="footer-logo">
-          <span class="logo-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-          </span>
+          <img class="logo-mark" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
           All My Days
         </div>
         <nav class="footer-nav" aria-label="Footer">
@@ -843,21 +842,12 @@ onBeforeUnmount(() => {
 }
 
 .logo-mark {
-  display: grid;
   width: 28px;
   height: 28px;
   flex-shrink: 0;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 7px;
-  border-radius: 8px;
-  background: var(--lp-primary);
-}
-
-.logo-mark span {
   display: block;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  object-fit: contain;
 }
 
 .nav-links {
@@ -897,9 +887,9 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 20px;
+  padding: 7px 15px;
   border: 0;
-  border-radius: 40px;
+  border-radius: 12px;
   font-family: var(--lp-sans);
   font-size: 13.5px;
   font-weight: 500;
@@ -969,13 +959,14 @@ onBeforeUnmount(() => {
 }
 
 .hero-body {
-  max-width: 440px;
+  max-width: 500px;
   margin-bottom: 40px;
   color: var(--lp-t2);
-  font-family: var(--lp-body);
-  font-size: 15px;
+  font-family: var(--lp-display);
+  font-size: clamp(15px, 1.5vw, 19px);
+  font-style: italic;
   font-weight: 300;
-  line-height: 1.75;
+  line-height: 1.6;
 }
 
 .platform-block {
@@ -1827,8 +1818,6 @@ onBeforeUnmount(() => {
 .footer-logo .logo-mark {
   width: 24px;
   height: 24px;
-  gap: 3px;
-  padding: 6px;
   border-radius: 7px;
 }
 
@@ -2036,7 +2025,7 @@ onBeforeUnmount(() => {
   }
 
   .btn {
-    padding: 8px 14px;
+    padding: 7px 12px;
     font-size: 12.5px;
   }
 
