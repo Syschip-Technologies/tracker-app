@@ -324,10 +324,10 @@ const makeCanvasHeroStar = (width: number, height: number, startBelow = false): 
         ? 1 + seededRandom() * 0.7
         : 1.45 + seededRandom() * 1.1,
     speed: depth === 0
-      ? 260 + seededRandom() * 90
+      ? 18 + seededRandom() * 10
       : depth === 1
-        ? 420 + seededRandom() * 160
-        : 680 + seededRandom() * 260,
+        ? 28 + seededRandom() * 16
+        : 42 + seededRandom() * 24,
     opacity: depth === 0
       ? 0.12 + seededRandom() * 0.14
       : depth === 1
@@ -416,7 +416,7 @@ const startHeroStarAnimation = () => {
   stopHeroStarAnimation()
   if (!resizeHeroStarCanvas()) return
 
-  starMotionScale = starMotionQuery?.matches ? 0.35 : 1
+  starMotionScale = starMotionQuery?.matches ? 0.22 : 1
 
   starFrameId = requestAnimationFrame(stepHeroStars)
 }
