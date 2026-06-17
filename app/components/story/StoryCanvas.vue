@@ -1484,40 +1484,37 @@ const baseRailD = computed(() => {
             <button
               v-if="eventMediaCanGoPrevious(layout)"
               type="button"
-              class="absolute left-3 top-1/2 z-20 flex h-[30px] w-[30px] -translate-y-1/2 items-center justify-center rounded-full border opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
               :style="{
                 background: 'var(--story-event-media-control-bg)',
                 color: 'var(--story-event-media-control-fg)',
-                borderColor: 'var(--story-event-media-control-border)',
                 boxShadow: 'var(--story-event-media-control-shadow)'
               }"
               aria-label="Previous photo"
               @click.stop="scrollEventMedia(layout.entry.event.id, 'previous')"
             >
-              <UIcon name="i-lucide-chevron-left" class="h-3.5 w-3.5" />
+              <UIcon name="i-lucide-chevron-left" class="h-3 w-3" />
             </button>
             <button
               v-if="eventMediaCanGoNext(layout)"
               type="button"
-              class="absolute right-3 top-1/2 z-20 flex h-[30px] w-[30px] -translate-y-1/2 items-center justify-center rounded-full border opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="absolute right-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
               :style="{
                 background: 'var(--story-event-media-control-bg)',
                 color: 'var(--story-event-media-control-fg)',
-                borderColor: 'var(--story-event-media-control-border)',
                 boxShadow: 'var(--story-event-media-control-shadow)'
               }"
               aria-label="Next photo"
               @click.stop="scrollEventMedia(layout.entry.event.id, 'next')"
             >
-              <UIcon name="i-lucide-chevron-right" class="h-3.5 w-3.5" />
+              <UIcon name="i-lucide-chevron-right" class="h-3 w-3" />
             </button>
             <div
               v-if="eventMediaCanNavigate(layout)"
-              class="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full px-2.5 py-1.5 text-[11px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
               :style="{
                 background: 'var(--story-event-media-control-bg)',
                 color: 'var(--story-event-media-control-fg)',
-                borderColor: 'var(--story-event-media-control-border)',
                 boxShadow: 'var(--story-event-media-control-shadow)'
               }"
             >
