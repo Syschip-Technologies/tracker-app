@@ -1511,7 +1511,7 @@ const baseRailD = computed(() => {
             </button>
             <div
               v-if="eventMediaCanNavigate(layout)"
-              class="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full px-2.5 py-1.5 text-[11px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="pointer-events-none absolute bottom-3 right-3 z-20 rounded-full px-2.5 py-1.5 text-[11px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
               :style="{
                 background: 'var(--story-event-media-control-bg)',
                 color: 'var(--story-event-media-control-fg)',
