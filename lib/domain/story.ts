@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
+import { MEDIA_KIND_VALUES } from './media';
 
 const isoDateTimeSchema = z.string().datetime({ offset: true }).or(z.string().datetime());
 const storyEventCategoryValues = ['career', 'relationship', 'health', 'milestone', 'none'] as const;
@@ -21,6 +22,7 @@ export const storyEventCategoryMeta = {
 
 export const storyEventMediaItemSchema = z.object({
   id: z.string().min(1),
+  mediaKind: z.enum(MEDIA_KIND_VALUES).default('image'),
   source: z.enum(['desktop', 'phone']),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema.optional().default('1970-01-01T00:00:00.000Z'),
@@ -28,7 +30,12 @@ export const storyEventMediaItemSchema = z.object({
   thumbContentType: z.string().min(1),
   originalFilename: z.string().nullable().default(null),
   originalUrl: z.string().min(1),
-  thumbUrl: z.string().min(1)
+  thumbUrl: z.string().min(1),
+  width: z.number().positive().nullable().default(null),
+  height: z.number().positive().nullable().default(null),
+  aspectRatio: z.number().positive().nullable().default(null),
+  durationMs: z.number().int().nonnegative().nullable().default(null),
+  posterTimeMs: z.number().int().nonnegative().nullable().default(null)
 });
 
 export const storyPhaseSchema = z.object({
@@ -38,6 +45,7 @@ export const storyPhaseSchema = z.object({
   endDate: dateKeySchema.nullable(),
   colorKey: storyColorKeySchema,
   description: z.string().max(2000).nullable(),
+  media: z.array(storyEventMediaItemSchema).default([]),
   sortOrder: z.number().int().min(0),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema

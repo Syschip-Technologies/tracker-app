@@ -9,13 +9,21 @@ import type {
   StoryPhaseUpdateInput
 } from '~~/lib/domain/story';
 import { storyPayloadSchema } from '~~/lib/domain/story';
+import type { MediaKind } from '~~/lib/domain/media';
 
 type LoadOptions = { force?: boolean; silent?: boolean; throwOnError?: boolean };
 
 type StoryEventMediaAttachInput = {
   mediaId: string;
+  mediaKind: MediaKind;
   originalPathname: string;
   thumbPathname: string;
+  originalWidth?: number | null;
+  originalHeight?: number | null;
+  thumbWidth?: number | null;
+  thumbHeight?: number | null;
+  durationMs?: number | null;
+  posterTimeMs?: number | null;
   originalFilename?: string | null;
   source?: 'desktop' | 'phone';
 };
@@ -60,6 +68,16 @@ export function useStoryData() {
     const next = [...events.value];
     next.splice(idx, 1, { ...existing, media: items });
     events.value = next;
+  };
+
+  const replacePhaseMedia = (phaseId: string, items: StoryEventMediaItem[]) => {
+    const idx = phases.value.findIndex((p) => p.id === phaseId);
+    if (idx === -1) return;
+    const existing = phases.value[idx];
+    if (!existing) return;
+    const next = [...phases.value];
+    next.splice(idx, 1, { ...existing, media: items });
+    phases.value = next;
   };
 
   const load = async (options: LoadOptions = {}) => {
@@ -114,6 +132,7 @@ export function useStoryData() {
       endDate: payload.endDate ?? null,
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
+      media: [],
       sortOrder: payload.sortOrder ?? nextSortOrder,
       createdAt: nowIso,
       updatedAt: nowIso
@@ -279,6 +298,32 @@ export function useStoryData() {
     return items;
   };
 
+  const listPhaseMedia = async (phaseId: string) => {
+    const res = await $fetch<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media`);
+    const items = res.items ?? [];
+    replacePhaseMedia(phaseId, items);
+    return items;
+  };
+
+  const attachPhaseMedia = async (phaseId: string, payload: StoryEventMediaAttachInput) => {
+    const res = await $fetch<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media`, {
+      method: 'POST',
+      body: payload
+    });
+    const items = res.items ?? [];
+    replacePhaseMedia(phaseId, items);
+    return items;
+  };
+
+  const detachPhaseMedia = async (phaseId: string, mediaId: string) => {
+    const res = await $fetch<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media/${mediaId}`, {
+      method: 'DELETE'
+    });
+    const items = res.items ?? [];
+    replacePhaseMedia(phaseId, items);
+    return items;
+  };
+
   return {
     phases,
     events,
@@ -295,6 +340,9 @@ export function useStoryData() {
     deleteEvent,
     listEventMedia,
     attachEventMedia,
-    detachEventMedia
+    detachEventMedia,
+    listPhaseMedia,
+    attachPhaseMedia,
+    detachPhaseMedia
   };
 }
