@@ -21,13 +21,9 @@ useHead({
 
 const isScrolled = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
-const starsCanvas = ref<HTMLCanvasElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
-let animationFrameId: number | null = null
 let connectorFrameId: number | null = null
-let reducedMotionQuery: MediaQueryList | null = null
-let cleanupStarsResize: (() => void) | null = null
 
 const navLinks = [
   { label: "Why it's different", to: '#story' },
@@ -280,135 +276,12 @@ const updateConnectorLines = () => {
   })
 }
 
-const setupStars = () => {
-  cleanupStarsResize?.()
-  cleanupStarsResize = null
-
-  const canvas = starsCanvas.value
-  const context = canvas?.getContext('2d')
-  if (!canvas || !context) return
-
-  type StarLayer = { count: number, speed: number, size: number, opacity: number }
-  type Star = {
-    x: number
-    y: number
-    speed: number
-    size: number
-    opacity: number
-    vx: number
-    phase: number
-    twinkle: number
-    layer: StarLayer
-  }
-
-  const layers: StarLayer[] = [
-    { count: 30, speed: 0.3, size: 1.35, opacity: 0.34 },
-    { count: 24, speed: 0.17, size: 1.05, opacity: 0.18 },
-    { count: 18, speed: 0.08, size: 0.75, opacity: 0.08 }
-  ]
-
-  let stars: Star[] = []
-  let lastFrameTime = 0
-
-  const resize = () => {
-    const ratio = window.devicePixelRatio || 1
-    const width = canvas.offsetWidth
-    const height = canvas.offsetHeight
-    canvas.width = Math.max(1, Math.floor(width * ratio))
-    canvas.height = Math.max(1, Math.floor(height * ratio))
-    context.setTransform(ratio, 0, 0, ratio, 0, 0)
-  }
-
-  const makeStar = (layer: StarLayer, y?: number): Star => ({
-    x: Math.random() * canvas.offsetWidth,
-    y: y ?? Math.random() * canvas.offsetHeight,
-    speed: layer.speed + (Math.random() - 0.5) * layer.speed * 0.4,
-    size: layer.size,
-    opacity: layer.opacity * (0.7 + Math.random() * 0.6),
-    vx: (Math.random() - 0.5) * 0.025,
-    phase: Math.random() * Math.PI * 2,
-    twinkle: 0.4 + Math.random() * 0.8,
-    layer
-  })
-
-  const init = () => {
-    stars = []
-    layers.forEach((layer) => {
-      for (let index = 0; index < layer.count; index += 1) {
-        stars.push(makeStar(layer))
-      }
-    })
-  }
-
-  const draw = (moveStars: boolean, time = 0) => {
-    const width = canvas.offsetWidth
-    const height = canvas.offsetHeight
-    context.clearRect(0, 0, width, height)
-    const delta = lastFrameTime ? Math.min(48, time - lastFrameTime) / 16.67 : 1
-    lastFrameTime = time
-
-    stars.forEach((star) => {
-      const twinkle = 0.82 + Math.sin(time * 0.001 * star.twinkle + star.phase) * 0.18
-      context.beginPath()
-      context.arc(star.x, star.y, star.size, 0, Math.PI * 2)
-      context.fillStyle = `rgba(255,255,255,${star.opacity * twinkle})`
-      context.fill()
-
-      if (!moveStars) return
-
-      star.y -= star.speed * delta
-      star.x += star.vx * delta
-
-      if (star.y < -2) {
-        star.y = height + 2
-        star.x = Math.random() * width
-      }
-      if (star.x < 0) star.x = width
-      if (star.x > width) star.x = 0
-    })
-  }
-
-  const frame = () => {
-    draw(true, performance.now())
-    animationFrameId = requestAnimationFrame(frame)
-  }
-
-  const reset = () => {
-    lastFrameTime = 0
-    resize()
-    init()
-    draw(false)
-  }
-
-  cleanupStarsResize = () => window.removeEventListener('resize', reset)
-  window.addEventListener('resize', reset, { passive: true })
-
-  reset()
-
-  if (reducedMotionQuery?.matches) {
-    draw(false)
-  } else {
-    animationFrameId = requestAnimationFrame(frame)
-  }
-}
-
-const handleReducedMotionChange = () => {
-  if (animationFrameId !== null) {
-    cancelAnimationFrame(animationFrameId)
-    animationFrameId = null
-  }
-  setupStars()
-}
-
 onMounted(async () => {
-  reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })
-  reducedMotionQuery.addEventListener('change', handleReducedMotionChange)
 
   setupRevealObserver()
-  setupStars()
 
   await nextTick()
   scheduleConnectorUpdate()
@@ -417,11 +290,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
   window.removeEventListener('resize', scheduleConnectorUpdate)
-  reducedMotionQuery?.removeEventListener('change', handleReducedMotionChange)
   revealObserver?.disconnect()
-  cleanupStarsResize?.()
 
-  if (animationFrameId !== null) cancelAnimationFrame(animationFrameId)
   if (connectorFrameId !== null) cancelAnimationFrame(connectorFrameId)
 })
 </script>
@@ -446,7 +316,11 @@ onBeforeUnmount(() => {
 
     <main>
       <section class="hero">
-        <canvas ref="starsCanvas" class="stars" aria-hidden="true" />
+        <div class="stars" aria-hidden="true">
+          <span class="stars-layer stars-layer-far" />
+          <span class="stars-layer stars-layer-mid" />
+          <span class="stars-layer stars-layer-near" />
+        </div>
 
         <div class="hero-inner">
           <div>
@@ -927,7 +801,83 @@ onBeforeUnmount(() => {
   z-index: 0;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.stars::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 45%, transparent 0 34%, rgba(10, 10, 12, 0.42) 72%),
+    linear-gradient(90deg, rgba(10, 10, 12, 0.16), transparent 26%, transparent 74%, rgba(10, 10, 12, 0.2));
+}
+
+.stars-layer {
+  position: absolute;
+  inset: -35%;
+  display: block;
+  background-repeat: repeat;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.stars-layer-far {
+  opacity: 0.34;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.28) 0 1px, transparent 1.7px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.18) 0 0.9px, transparent 1.6px);
+  background-position: 18px 24px, 76px 92px;
+  background-size: 142px 142px, 211px 211px;
+  animation: stars-drift-far 34s linear infinite;
+}
+
+.stars-layer-mid {
+  opacity: 0.46;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.34) 0 1.15px, transparent 1.9px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.22) 0 1px, transparent 1.8px);
+  background-position: 42px 18px, 10px 116px;
+  background-size: 118px 118px, 184px 184px;
+  animation: stars-drift-mid 24s linear infinite;
+}
+
+.stars-layer-near {
+  opacity: 0.52;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.42) 0 1.35px, transparent 2.1px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.28) 0 1px, transparent 1.8px);
+  background-position: 8px 62px, 94px 14px;
+  background-size: 96px 96px, 157px 157px;
+  animation: stars-drift-near 17s linear infinite;
+}
+
+@keyframes stars-drift-far {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-142px, -142px, 0);
+  }
+}
+
+@keyframes stars-drift-mid {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-118px, -150px, 0);
+  }
+}
+
+@keyframes stars-drift-near {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-96px, -164px, 0);
+  }
 }
 
 .hero-inner {
@@ -2098,6 +2048,10 @@ onBeforeUnmount(() => {
   .reveal {
     opacity: 1;
     transform: none;
+  }
+
+  .stars-layer {
+    animation: none !important;
   }
 }
 </style>
