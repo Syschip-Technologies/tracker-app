@@ -21,9 +21,14 @@ useHead({
 
 const isScrolled = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
+const starsReady = ref(false)
 
 let revealObserver: IntersectionObserver | null = null
 let connectorFrameId: number | null = null
+let starFrameId: number | null = null
+let lastStarFrameTime = 0
+let starMotionQuery: MediaQueryList | null = null
+let cleanupStarResize: (() => void) | null = null
 
 const navLinks = [
   { label: "Why it's different", to: '#story' },
@@ -151,8 +156,16 @@ const personas = [
 
 type HeroStar = {
   id: number
-  className: string
-  style: Record<`--${string}`, string>
+  depthClass: string
+  xRatio: number
+  yRatio: number
+  size: number
+  speed: number
+  drift: number
+  glow: number
+  baseOpacity: number
+  twinkleRate: number
+  twinklePhase: number
 }
 
 const createHeroStars = (): HeroStar[] => {
@@ -163,51 +176,61 @@ const createHeroStars = (): HeroStar[] => {
   }
 
   return Array.from({ length: 96 }, (_, index) => {
-    const depth = index % 3
+    const depthRoll = random()
+    const depth = depthRoll < 0.42 ? 0 : depthRoll < 0.78 ? 1 : 2
+
     const size = depth === 0
-      ? 0.85 + random() * 0.45
+      ? 0.7 + random() * 0.45
       : depth === 1
-        ? 1.05 + random() * 0.65
-        : 1.35 + random() * 0.95
-    const duration = depth === 0
-      ? 40 + random() * 22
+        ? 1 + random() * 0.7
+        : 1.45 + random() * 1.05
+    const speed = depth === 0
+      ? 7 + random() * 8
       : depth === 1
-        ? 28 + random() * 18
-        : 16 + random() * 14
-    const opacity = depth === 0
-      ? 0.12 + random() * 0.16
+        ? 14 + random() * 13
+        : 24 + random() * 22
+    const baseOpacity = depth === 0
+      ? 0.1 + random() * 0.12
       : depth === 1
-        ? 0.2 + random() * 0.22
-        : 0.32 + random() * 0.28
+        ? 0.18 + random() * 0.2
+        : 0.3 + random() * 0.26
     const glow = depth === 0
-      ? 2 + random() * 4
+      ? 2 + random() * 3.5
       : depth === 1
-        ? 5 + random() * 7
-        : 9 + random() * 12
-    const drift = (random() - 0.5) * (depth === 2 ? 92 : depth === 1 ? 62 : 36)
-    const pulseDuration = 2.4 + random() * 4.8
+        ? 4 + random() * 6
+        : 7 + random() * 10
+    const drift = depth === 0
+      ? 1 + random() * 2
+      : depth === 1
+        ? 2 + random() * 4
+        : 4 + random() * 7
 
     return {
       id: index,
-      className: `hero-star hero-star-depth-${depth}`,
-      style: {
-        '--star-x': `${(random() * 100).toFixed(3)}%`,
-        '--star-size': `${size.toFixed(2)}px`,
-        '--star-duration': `${duration.toFixed(2)}s`,
-        '--star-delay': `${(-random() * duration).toFixed(2)}s`,
-        '--star-opacity': opacity.toFixed(3),
-        '--star-opacity-dim': (opacity * 0.58).toFixed(3),
-        '--star-glow': `${glow.toFixed(2)}px`,
-        '--star-glow-dim': `${(glow * 0.45).toFixed(2)}px`,
-        '--star-drift': `${drift.toFixed(2)}px`,
-        '--star-pulse-duration': `${pulseDuration.toFixed(2)}s`,
-        '--star-pulse-delay': `${(-random() * pulseDuration).toFixed(2)}s`
-      }
+      depthClass: `hero-star-depth-${depth}`,
+      xRatio: random(),
+      yRatio: random(),
+      size,
+      speed,
+      drift,
+      glow,
+      baseOpacity,
+      twinkleRate: 0.7 + random() * 1.6,
+      twinklePhase: random() * Math.PI * 2
     }
   })
 }
 
 const heroStars = createHeroStars()
+
+type AnimatedHeroStar = HeroStar & {
+  element: HTMLElement
+  xPx: number
+  yPx: number
+  heroHeight: number
+}
+
+let animatedHeroStars: AnimatedHeroStar[] = []
 
 const handleScroll = () => {
   isScrolled.value = window.scrollY > 12
@@ -336,21 +359,110 @@ const updateConnectorLines = () => {
   })
 }
 
+const stopHeroStarAnimation = () => {
+  if (starFrameId !== null) {
+    cancelAnimationFrame(starFrameId)
+    starFrameId = null
+  }
+  lastStarFrameTime = 0
+}
+
+const syncHeroStarElements = () => {
+  const starsRoot = pageEl.value?.querySelector<HTMLElement>('.stars')
+  if (!starsRoot) return
+
+  const starElements = Array.from(starsRoot.querySelectorAll<HTMLElement>('.hero-star'))
+  const heroWidth = starsRoot.clientWidth
+  const heroHeight = starsRoot.clientHeight
+
+  animatedHeroStars = heroStars.map((star, index) => {
+    const element = starElements[index]
+    if (!element) return null
+
+    const existing = animatedHeroStars[index]
+
+    return {
+      ...star,
+      element,
+      xPx: heroWidth * star.xRatio,
+      yPx: existing?.yPx ?? heroHeight * star.yRatio,
+      heroHeight
+    }
+  }).filter((star): star is AnimatedHeroStar => star !== null)
+
+  starsReady.value = animatedHeroStars.length > 0
+}
+
+const paintHeroStars = (time: number, moveStars: boolean) => {
+  const deltaSeconds = lastStarFrameTime === 0 ? 0 : Math.min(0.05, (time - lastStarFrameTime) / 1000)
+
+  animatedHeroStars.forEach((star) => {
+    if (moveStars) {
+      star.yPx -= star.speed * deltaSeconds
+      if (star.yPx < -star.size * 3) {
+        star.yPx = star.heroHeight + star.size * 3
+      }
+    }
+
+    const glowWave = (Math.sin(time * 0.0012 * star.twinkleRate + star.twinklePhase) + 1) / 2
+    const driftOffset = Math.sin(time * 0.00032 * star.twinkleRate + star.twinklePhase) * star.drift
+    const opacity = star.baseOpacity * (0.58 + glowWave * 0.64)
+    const glow = star.glow * (0.72 + glowWave * 0.8)
+
+    star.element.style.transform = `translate3d(${(star.xPx + driftOffset).toFixed(2)}px, ${star.yPx.toFixed(2)}px, 0)`
+    star.element.style.opacity = opacity.toFixed(3)
+    star.element.style.boxShadow = `0 0 ${glow.toFixed(2)}px rgba(255,255,255,${Math.min(0.94, opacity + 0.18).toFixed(3)})`
+  })
+
+  lastStarFrameTime = time
+}
+
+const stepHeroStars = (time: number) => {
+  paintHeroStars(time, true)
+  starFrameId = requestAnimationFrame(stepHeroStars)
+}
+
+const startHeroStarAnimation = () => {
+  stopHeroStarAnimation()
+  syncHeroStarElements()
+
+  if (!animatedHeroStars.length) return
+
+  if (starMotionQuery?.matches) {
+    paintHeroStars(0, false)
+    return
+  }
+
+  starFrameId = requestAnimationFrame(stepHeroStars)
+}
+
+const handleHeroStarMotionChange = () => {
+  startHeroStarAnimation()
+}
+
 onMounted(async () => {
+  starMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })
+  starMotionQuery.addEventListener('change', handleHeroStarMotionChange)
+  cleanupStarResize = () => window.removeEventListener('resize', startHeroStarAnimation)
+  window.addEventListener('resize', startHeroStarAnimation, { passive: true })
 
   setupRevealObserver()
 
   await nextTick()
   scheduleConnectorUpdate()
+  startHeroStarAnimation()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
   window.removeEventListener('resize', scheduleConnectorUpdate)
+  starMotionQuery?.removeEventListener('change', handleHeroStarMotionChange)
   revealObserver?.disconnect()
+  cleanupStarResize?.()
+  stopHeroStarAnimation()
 
   if (connectorFrameId !== null) cancelAnimationFrame(connectorFrameId)
 })
@@ -376,12 +488,16 @@ onBeforeUnmount(() => {
 
     <main>
       <section class="hero">
-        <div class="stars" aria-hidden="true">
+        <div class="stars" :class="{ 'stars-ready': starsReady }" aria-hidden="true">
           <span
             v-for="star in heroStars"
             :key="star.id"
-            :class="star.className"
-            :style="star.style"
+            class="hero-star"
+            :class="star.depthClass"
+            :style="{
+              width: `${star.size.toFixed(2)}px`,
+              height: `${star.size.toFixed(2)}px`
+            }"
           />
         </div>
 
@@ -865,7 +981,13 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.stars.stars-ready {
+  opacity: 1;
 }
 
 .stars::after {
@@ -880,18 +1002,13 @@ onBeforeUnmount(() => {
 .hero-star {
   position: absolute;
   display: block;
-  top: calc(100% + 28px);
-  left: var(--star-x);
-  width: var(--star-size);
-  height: var(--star-size);
+  top: 0;
+  left: 0;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 0 var(--star-glow) rgba(255, 255, 255, 0.74);
-  opacity: var(--star-opacity);
-  will-change: transform, opacity;
-  animation:
-    star-rise var(--star-duration) linear var(--star-delay) infinite,
-    star-glow var(--star-pulse-duration) ease-in-out var(--star-pulse-delay) infinite alternate;
+  opacity: 0;
+  will-change: transform, opacity, box-shadow;
+  transform: translate3d(0, 0, 0);
 }
 
 .hero-star-depth-0 {
@@ -904,26 +1021,6 @@ onBeforeUnmount(() => {
 
 .hero-star-depth-2 {
   background: rgba(255, 255, 255, 0.96);
-}
-
-@keyframes star-rise {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(var(--star-drift), -132vh, 0);
-  }
-}
-
-@keyframes star-glow {
-  from {
-    opacity: var(--star-opacity-dim);
-    box-shadow: 0 0 var(--star-glow-dim) rgba(255, 255, 255, 0.46);
-  }
-  to {
-    opacity: var(--star-opacity);
-    box-shadow: 0 0 var(--star-glow) rgba(255, 255, 255, 0.78);
-  }
 }
 
 .hero-inner {
@@ -2096,9 +2193,8 @@ onBeforeUnmount(() => {
     transform: none;
   }
 
-  .hero-star {
-    animation: none !important;
-    transform: translate3d(0, -52vh, 0);
+  .stars {
+    transition: none;
   }
 }
 </style>
