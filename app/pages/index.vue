@@ -323,10 +323,10 @@ const makeCanvasHeroStar = (width: number, height: number, startBelow = false): 
         ? 1 + seededRandom() * 0.7
         : 1.45 + seededRandom() * 1.1,
     speed: depth === 0
-      ? 24 + seededRandom() * 18
+      ? 260 + seededRandom() * 90
       : depth === 1
-        ? 48 + seededRandom() * 30
-        : 78 + seededRandom() * 48,
+        ? 420 + seededRandom() * 160
+        : 680 + seededRandom() * 260,
     opacity: depth === 0
       ? 0.12 + seededRandom() * 0.14
       : depth === 1
