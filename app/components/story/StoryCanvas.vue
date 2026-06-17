@@ -67,6 +67,8 @@ type PhaseStartMarkerLayout = {
   cardLeft: number;
   cardTop: number;
   cardWidth: number;
+  cardHeight: number;
+  previewPlan: PhaseMediaPreviewPlan;
   targetX: number;
   targetY: number;
   connectorPath: string;
@@ -100,6 +102,14 @@ type EventMediaStripView = {
   contentStyle: Record<string, string>;
 };
 
+type MediaStripModel = {
+  id: string;
+  cardWidth: number;
+  mediaHeight: number;
+  mediaItems: StoryEventMediaItem[];
+  stripStyle: Record<string, string>;
+};
+
 type EventMediaPreviewPlan = {
   maxCardHeight: number;
   estimatedCardHeight: number;
@@ -107,6 +117,13 @@ type EventMediaPreviewPlan = {
   stripStyle: Record<string, string>;
   mediaItems: StoryEventMediaItem[];
   descriptionLines: number;
+};
+
+type PhaseMediaPreviewPlan = {
+  estimatedCardHeight: number;
+  mediaHeight: number;
+  stripStyle: Record<string, string>;
+  mediaItems: StoryEventMediaItem[];
 };
 
 type LayoutRect = { left: number; top: number; right: number; bottom: number };
@@ -158,9 +175,11 @@ const EVENT_MEDIA_STRIP_GAP_PX = 10;
 const EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX = 16;
 const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 16;
 const EVENT_MEDIA_VISIBLE_WINDOW_RADIUS = 2;
-const PHASE_MARKER_WIDTH_PX = 210;
-const PHASE_MARKER_MIN_WIDTH_PX = 172;
-const PHASE_MARKER_HEIGHT_PX = 48;
+const PHASE_MARKER_WIDTH_PX = 300;
+const PHASE_MARKER_MIN_WIDTH_PX = 206;
+const PHASE_MARKER_TEXT_CHROME_HEIGHT_PX = 62;
+const PHASE_MARKER_MEDIA_MIN_HEIGHT_PX = 112;
+const PHASE_MARKER_MEDIA_MAX_HEIGHT_PX = 152;
 const PHASE_MARKER_GAP_PX = 8;
 const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
@@ -672,11 +691,11 @@ onMounted(() => {
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
 const eventCardHeightPx = (event: StoryEvent) => eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
-const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'cardTop' | 'cardWidth'>): LayoutRect => ({
+const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'cardTop' | 'cardWidth' | 'cardHeight'>): LayoutRect => ({
   left: layout.cardLeft - EVENT_CARD_MARKER_CLEARANCE_PX,
   top: layout.cardTop - EVENT_CARD_MARKER_CLEARANCE_PX,
   right: layout.cardLeft + layout.cardWidth + EVENT_CARD_MARKER_CLEARANCE_PX,
-  bottom: layout.cardTop + PHASE_MARKER_HEIGHT_PX + EVENT_CARD_MARKER_CLEARANCE_PX
+  bottom: layout.cardTop + layout.cardHeight + EVENT_CARD_MARKER_CLEARANCE_PX
 });
 const eventCardTopPx = (
   entry: EventTimelineEntry,
@@ -809,26 +828,25 @@ const setEventMediaAspectRatio = (mediaId: string, event: Event) => {
     eventMediaAspectRatioById[mediaId] = nextRatio;
   }
 };
-const eventMediaStripIndex = (eventId: string, totalCount: number) => {
+const mediaStripIndex = (stripId: string, totalCount: number) => {
   if (totalCount <= 0) return 0;
-  return clampNumber(eventMediaStripStateById[eventId]?.index ?? 0, 0, totalCount - 1);
+  return clampNumber(eventMediaStripStateById[stripId]?.index ?? 0, 0, totalCount - 1);
 };
-const setEventMediaStripIndex = (eventId: string, nextIndex: number, totalCount: number) => {
-  const index = eventMediaStripIndex(eventId, totalCount);
+const setMediaStripIndex = (stripId: string, nextIndex: number, totalCount: number) => {
+  const index = mediaStripIndex(stripId, totalCount);
   const clampedNextIndex = clampNumber(nextIndex, 0, Math.max(0, totalCount - 1));
   if (index === clampedNextIndex) return;
-  eventMediaStripStateById[eventId] = { index: clampedNextIndex };
+  eventMediaStripStateById[stripId] = { index: clampedNextIndex };
 };
 const eventMediaBleedUrl = (layout: EventCardLayout) => eventMediaUrl(layout.previewPlan.mediaItems[0]);
-const scrollEventMedia = (eventId: string, direction: 'previous' | 'next') => {
-  const layout = eventCardLayouts.value.find((item) => item.entry.event.id === eventId);
-  const totalCount = layout?.previewPlan.mediaItems.length ?? 0;
-  if (!layout || totalCount <= 1) return;
-  const currentIndex = eventMediaStripIndex(eventId, totalCount);
-  const firstOverflowIndex = eventMediaFirstOverflowIndex(layout);
+const scrollMediaStrip = (strip: MediaStripModel, direction: 'previous' | 'next') => {
+  const totalCount = strip.mediaItems.length;
+  if (totalCount <= 1) return;
+  const currentIndex = mediaStripIndex(strip.id, totalCount);
+  const firstOverflowIndex = mediaStripFirstOverflowIndex(strip);
   if (direction === 'previous') {
-    setEventMediaStripIndex(
-      eventId,
+    setMediaStripIndex(
+      strip.id,
       firstOverflowIndex > 0 && currentIndex <= firstOverflowIndex ? 0 : currentIndex - 1,
       totalCount
     );
@@ -838,7 +856,27 @@ const scrollEventMedia = (eventId: string, direction: 'previous' | 'next') => {
   const nextIndex = currentIndex === 0 && firstOverflowIndex > 0
     ? firstOverflowIndex
     : currentIndex + 1;
-  setEventMediaStripIndex(eventId, nextIndex, totalCount);
+  setMediaStripIndex(strip.id, nextIndex, totalCount);
+};
+const eventMediaStripModel = (layout: EventCardLayout): MediaStripModel => ({
+  id: `event:${layout.entry.event.id}`,
+  cardWidth: layout.cardWidth,
+  mediaHeight: layout.previewPlan.mediaHeight,
+  mediaItems: layout.previewPlan.mediaItems,
+  stripStyle: layout.previewPlan.stripStyle
+});
+const phaseMediaStripModel = (marker: PhaseStartMarkerLayout): MediaStripModel => ({
+  id: `phase:${marker.phase.id}`,
+  cardWidth: marker.cardWidth,
+  mediaHeight: marker.previewPlan.mediaHeight,
+  mediaItems: marker.previewPlan.mediaItems,
+  stripStyle: marker.previewPlan.stripStyle
+});
+const eventMediaStripIndex = (eventId: string, totalCount: number) => mediaStripIndex(`event:${eventId}`, totalCount);
+const scrollEventMedia = (eventId: string, direction: 'previous' | 'next') => {
+  const layout = eventCardLayouts.value.find((item) => item.entry.event.id === eventId);
+  if (!layout) return;
+  scrollMediaStrip(eventMediaStripModel(layout), direction);
 };
 const markerHoveredPhaseId = ref<string | null>(null);
 const pathHoveredPhaseId = ref<string | null>(null);
@@ -850,6 +888,7 @@ const phaseStartAnchorById = computed(() => {
 const phaseMarkerMinLeftPx = computed(() => storyFieldLeftPx.value);
 const phaseMarkerCandidateTops = (args: {
   desiredTop: number;
+  markerHeight: number;
   minTop: number;
   maxTop: number;
   blockers: LayoutRect[];
@@ -872,7 +911,7 @@ const phaseMarkerCandidateTops = (args: {
   ].forEach((offset) => add(args.desiredTop + offset));
 
   args.blockers.forEach((blocker) => {
-    add(blocker.top - PHASE_MARKER_HEIGHT_PX - PHASE_MARKER_CLEARANCE_PX);
+    add(blocker.top - args.markerHeight - PHASE_MARKER_CLEARANCE_PX);
     add(blocker.bottom + PHASE_MARKER_CLEARANCE_PX);
   });
 
@@ -885,6 +924,34 @@ const phaseConnectorSide = (anchor: StoryRibbonPhaseStartAnchor): 'left' | 'righ
   // connectorSide is derived from the actual phase start offset and is the
   // invariant we need for no-crossing marker connectors.
   return anchor.connectorSide;
+};
+const phaseMediaItems = (phase: StoryPhase | null | undefined) => {
+  return Array.isArray(phase?.media) ? phase.media.filter((media) => eventMediaUrl(media)) : [];
+};
+const buildPhasePreviewPlan = (phase: StoryPhase, cardWidth: number): PhaseMediaPreviewPlan => {
+  const mediaItems = phaseMediaItems(phase);
+  if (!mediaItems.length) {
+    return {
+      estimatedCardHeight: PHASE_MARKER_TEXT_CHROME_HEIGHT_PX,
+      mediaHeight: 0,
+      stripStyle: {},
+      mediaItems: []
+    };
+  }
+
+  const mediaHeight = clampNumber(
+    Math.round(cardWidth * 0.42),
+    PHASE_MARKER_MEDIA_MIN_HEIGHT_PX,
+    PHASE_MARKER_MEDIA_MAX_HEIGHT_PX
+  );
+  return {
+    estimatedCardHeight: PHASE_MARKER_TEXT_CHROME_HEIGHT_PX + mediaHeight,
+    mediaHeight,
+    stripStyle: {
+      gap: `${EVENT_MEDIA_STRIP_GAP_PX}px`
+    },
+    mediaItems
+  };
 };
 const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const layouts: PhaseStartMarkerLayout[] = [];
@@ -934,25 +1001,29 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       rect: LayoutRect;
       blocked: boolean;
       cardWidth: number;
+      cardHeight: number;
+      previewPlan: PhaseMediaPreviewPlan;
     } = null;
 
     for (const [sideIndex, side] of sideOrder.entries()) {
       const markerWidth = phaseMarkerWidthForSide(side);
+      const previewPlan = buildPhasePreviewPlan(item.phase, markerWidth);
+      const markerHeight = previewPlan.estimatedCardHeight;
       const rightLimit = Math.max(phaseMarkerMinLeftPx.value, storyFieldRightPx.value - markerWidth);
       const leftCorridorLimit = leftCardMaxLeftPx(markerWidth);
       const sideGapViolation = Math.max(0, PHASE_MARKER_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
       const sectionLayout = sectionLayoutByKey.value.get(item.sectionKey);
-      const desiredTop = item.anchor.y - (PHASE_MARKER_HEIGHT_PX / 2);
+      const desiredTop = item.anchor.y - (markerHeight / 2);
       const minTop = Math.max(
         (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_BOUNDARY_CLEARANCE_PX,
         nextChronologicalMarkerTop
       );
       const sectionMaxTop = sectionLayout
-        ? sectionLayout.end - PHASE_MARKER_BOUNDARY_CLEARANCE_PX - PHASE_MARKER_HEIGHT_PX
-        : canvasHeight.value - PHASE_MARKER_HEIGHT_PX - 8;
+        ? sectionLayout.end - PHASE_MARKER_BOUNDARY_CLEARANCE_PX - markerHeight
+        : canvasHeight.value - markerHeight - 8;
       const maxTop = Math.max(minTop, sectionMaxTop);
       const blockers = [...placedMarkerRects];
-      const topCandidates = phaseMarkerCandidateTops({ desiredTop, minTop, maxTop, blockers });
+      const topCandidates = phaseMarkerCandidateTops({ desiredTop, markerHeight, minTop, maxTop, blockers });
 
       for (const [topIndex, cardTop] of topCandidates.entries()) {
         const baseLeft = side === 'left'
@@ -965,11 +1036,11 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           left: cardLeft - PHASE_MARKER_CLEARANCE_PX,
           top: cardTop - PHASE_MARKER_CLEARANCE_PX,
           right: cardLeft + markerWidth + PHASE_MARKER_CLEARANCE_PX,
-          bottom: cardTop + PHASE_MARKER_HEIGHT_PX + PHASE_MARKER_CLEARANCE_PX
+          bottom: cardTop + markerHeight + PHASE_MARKER_CLEARANCE_PX
         };
         const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
         const cardEdgeX = side === 'left' ? cardLeft + markerWidth : cardLeft;
-        const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
+        const cardMidY = cardTop + (markerHeight / 2);
         const phaseSideSign = phaseSide === 'left' ? -1 : 1;
         const ribbonContactX = item.anchor.connectorTargetX + (phaseSideSign * (STORY_RIBBON_BAND_THICKNESS_PX / 2));
         const targetX = ribbonContactX;
@@ -998,6 +1069,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
             cardLeft,
             cardTop,
             cardWidth: markerWidth,
+            cardHeight: markerHeight,
+            previewPlan,
             targetX,
             targetY,
             connectorPath,
@@ -1015,7 +1088,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
 
     if (!bestCandidate) return;
     placedMarkerRects.push(bestCandidate.rect);
-    nextChronologicalMarkerTop = bestCandidate.cardTop + PHASE_MARKER_HEIGHT_PX + PHASE_MARKER_CLEARANCE_PX;
+    nextChronologicalMarkerTop = bestCandidate.cardTop + bestCandidate.cardHeight + PHASE_MARKER_CLEARANCE_PX;
     layouts.push({
       phase: item.phase,
       anchor: item.anchor,
@@ -1024,6 +1097,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       cardLeft: bestCandidate.cardLeft,
       cardTop: bestCandidate.cardTop,
       cardWidth: bestCandidate.cardWidth,
+      cardHeight: bestCandidate.cardHeight,
+      previewPlan: bestCandidate.previewPlan,
       targetX: bestCandidate.targetX,
       targetY: bestCandidate.targetY,
       connectorPath: bestCandidate.connectorPath,
@@ -1149,45 +1224,56 @@ const eventPreviewPlanById = computed(() => {
   return map;
 });
 const eventPreviewPlan = (event: StoryEvent) => eventPreviewPlanById.value.get(event.id) ?? buildEventPreviewPlan(event, eventCardWidthPx.value);
-const eventMediaViewportWidth = (layout: EventCardLayout) => Math.max(1, layout.cardWidth - EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX);
-const eventMediaItemHeight = (layout: EventCardLayout) => Math.max(96, layout.previewPlan.mediaHeight - EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX);
-const eventMediaItemWidth = (layout: EventCardLayout, media: StoryEventMediaItem) => {
-  const itemHeight = eventMediaItemHeight(layout);
+const mediaStripViewportWidth = (strip: MediaStripModel) => Math.max(1, strip.cardWidth - EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX);
+const mediaStripItemHeight = (strip: MediaStripModel) => Math.max(86, strip.mediaHeight - EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX);
+const mediaStripItemWidth = (strip: MediaStripModel, media: StoryEventMediaItem) => {
+  const itemHeight = mediaStripItemHeight(strip);
   const naturalWidth = itemHeight * eventMediaAspectRatio(media);
-  return Math.round(clampNumber(naturalWidth, Math.min(92, layout.cardWidth), layout.cardWidth));
+  return Math.round(clampNumber(naturalWidth, Math.min(92, strip.cardWidth), strip.cardWidth));
 };
-const eventMediaFirstOverflowIndex = (layout: EventCardLayout) => {
-  const viewportWidth = eventMediaViewportWidth(layout);
+const mediaStripFirstOverflowIndex = (strip: MediaStripModel) => {
+  const viewportWidth = mediaStripViewportWidth(strip);
   let cursor = 0;
-  for (let index = 0; index < layout.previewPlan.mediaItems.length; index += 1) {
+  for (let index = 0; index < strip.mediaItems.length; index += 1) {
     if (index > 0) cursor += EVENT_MEDIA_STRIP_GAP_PX;
-    cursor += eventMediaItemWidth(layout, layout.previewPlan.mediaItems[index]!);
+    cursor += mediaStripItemWidth(strip, strip.mediaItems[index]!);
     if (cursor > viewportWidth + 1) return index;
   }
   return -1;
 };
-const eventMediaTotalStripWidth = (layout: EventCardLayout) => {
-  return layout.previewPlan.mediaItems.reduce((sum, media, index) => {
-    return sum + eventMediaItemWidth(layout, media) + (index > 0 ? EVENT_MEDIA_STRIP_GAP_PX : 0);
+const mediaStripTotalWidth = (strip: MediaStripModel) => {
+  return strip.mediaItems.reduce((sum, media, index) => {
+    return sum + mediaStripItemWidth(strip, media) + (index > 0 ? EVENT_MEDIA_STRIP_GAP_PX : 0);
   }, 0);
 };
-const eventMediaCanNavigate = (layout: EventCardLayout) => {
-  return layout.previewPlan.mediaItems.length > 1
-    && eventMediaTotalStripWidth(layout) > eventMediaViewportWidth(layout) + 1;
+const mediaStripCanNavigate = (strip: MediaStripModel) => {
+  return strip.mediaItems.length > 1
+    && mediaStripTotalWidth(strip) > mediaStripViewportWidth(strip) + 1;
 };
 const eventMediaCanGoPrevious = (layout: EventCardLayout) => {
-  return eventMediaCanNavigate(layout)
+  const strip = eventMediaStripModel(layout);
+  return mediaStripCanNavigate(strip)
     && eventMediaStripIndex(layout.entry.event.id, layout.previewPlan.mediaItems.length) > 0;
 };
 const eventMediaCanGoNext = (layout: EventCardLayout) => {
-  return eventMediaCanNavigate(layout)
+  const strip = eventMediaStripModel(layout);
+  return mediaStripCanNavigate(strip)
     && eventMediaStripIndex(layout.entry.event.id, layout.previewPlan.mediaItems.length) < layout.previewPlan.mediaItems.length - 1;
 };
-const eventMediaStripView = (layout: EventCardLayout): EventMediaStripView => {
-  const mediaItems = layout.previewPlan.mediaItems;
+const eventMediaCanNavigate = (layout: EventCardLayout) => mediaStripCanNavigate(eventMediaStripModel(layout));
+const mediaStripCanGoPrevious = (strip: MediaStripModel) => {
+  return mediaStripCanNavigate(strip)
+    && mediaStripIndex(strip.id, strip.mediaItems.length) > 0;
+};
+const mediaStripCanGoNext = (strip: MediaStripModel) => {
+  return mediaStripCanNavigate(strip)
+    && mediaStripIndex(strip.id, strip.mediaItems.length) < strip.mediaItems.length - 1;
+};
+const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
+  const mediaItems = strip.mediaItems;
   if (!mediaItems.length) return { tiles: [], contentStyle: {} };
-  const activeIndex = eventMediaStripIndex(layout.entry.event.id, mediaItems.length);
-  const isOverflowing = eventMediaCanNavigate(layout);
+  const activeIndex = mediaStripIndex(strip.id, mediaItems.length);
+  const isOverflowing = mediaStripCanNavigate(strip);
   const targetCount = isOverflowing
     ? Math.min(mediaItems.length, (EVENT_MEDIA_VISIBLE_WINDOW_RADIUS * 2) + 1)
     : mediaItems.length;
@@ -1199,7 +1285,7 @@ const eventMediaStripView = (layout: EventCardLayout): EventMediaStripView => {
   const end = Math.min(mediaItems.length, start + targetCount);
 
   const tiles = mediaItems.slice(start, end).map((media, index) => {
-    const itemWidth = eventMediaItemWidth(layout, media);
+    const itemWidth = mediaStripItemWidth(strip, media);
     return {
       media,
       originalIndex: start + index,
@@ -1210,10 +1296,10 @@ const eventMediaStripView = (layout: EventCardLayout): EventMediaStripView => {
   });
 
   if (activeIndex === 0) {
-    const stripWidth = eventMediaTotalStripWidth(layout);
+    const stripWidth = mediaStripTotalWidth(strip);
     const translateX = isOverflowing
       ? 0
-      : Math.max(0, Math.round((eventMediaViewportWidth(layout) - stripWidth) / 2));
+      : Math.max(0, Math.round((mediaStripViewportWidth(strip) - stripWidth) / 2));
     return { tiles, contentStyle: { transform: `translateX(${translateX}px)` } };
   }
 
@@ -1225,7 +1311,7 @@ const eventMediaStripView = (layout: EventCardLayout): EventMediaStripView => {
     }
     return sum;
   }, 0) + ((Number.parseFloat(tiles[activeTileIndex]?.itemStyle.width || '0') || 0) / 2);
-  const translateX = Math.round((eventMediaViewportWidth(layout) / 2) - activeCenter);
+  const translateX = Math.round((mediaStripViewportWidth(strip) / 2) - activeCenter);
 
   return {
     tiles,
@@ -1234,6 +1320,13 @@ const eventMediaStripView = (layout: EventCardLayout): EventMediaStripView => {
     }
   };
 };
+const eventMediaStripView = (layout: EventCardLayout): EventMediaStripView => mediaStripView(eventMediaStripModel(layout));
+const phaseMediaBleedUrl = (marker: PhaseStartMarkerLayout) => eventMediaUrl(marker.previewPlan.mediaItems[0]);
+const phaseMediaStripIndex = (marker: PhaseStartMarkerLayout) => {
+  const strip = phaseMediaStripModel(marker);
+  return mediaStripIndex(strip.id, strip.mediaItems.length);
+};
+const phaseMediaStripView = (marker: PhaseStartMarkerLayout): EventMediaStripView => mediaStripView(phaseMediaStripModel(marker));
 
 const setSectionRef = (key: string, el: Element | null) => {
   if (el instanceof HTMLElement) sectionElementByKey.set(key, el);
@@ -1287,27 +1380,15 @@ const openLightbox = (eventTitle: string, items: StoryEventMediaItem[] | null | 
   lightboxOpen.value = true;
 };
 
-const closeLightbox = () => {
-  lightboxOpen.value = false;
-  lightboxItems.value = [];
-  lightboxIndex.value = 0;
-  lightboxEventTitle.value = '';
-};
-
-const openPrevLightbox = () => {
-  if (!lightboxItems.value.length) return;
-  lightboxIndex.value = (lightboxIndex.value - 1 + lightboxItems.value.length) % lightboxItems.value.length;
-};
-
-const openNextLightbox = () => {
-  if (!lightboxItems.value.length) return;
-  lightboxIndex.value = (lightboxIndex.value + 1) % lightboxItems.value.length;
-};
-
-const lightboxItem = computed(() => {
-  if (!lightboxItems.value.length) return null;
-  return lightboxItems.value[lightboxIndex.value] ?? null;
-});
+const lightboxSlideshowItems = computed(() => lightboxItems.value.map((item) => ({
+  id: item.id,
+  url: item.originalUrl,
+  posterUrl: item.thumbUrl,
+  kind: item.mediaKind,
+  contentType: item.originalContentType,
+  durationMs: item.durationMs,
+  alt: lightboxEventTitle.value
+})));
 
 const monthHoverEnter = (dateKey: string) => {
   emit('hover-month', monthKeyForDate(dateKey));
@@ -1478,6 +1559,14 @@ const baseRailD = computed(() => {
                     decoding="async"
                     @load="setEventMediaAspectRatio(tile.media.id, $event)"
                   >
+                  <span
+                    v-if="tile.media.mediaKind === 'video'"
+                    class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                  >
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md">
+                      <UIcon name="i-lucide-play" class="ml-0.5 h-3.5 w-3.5 fill-current" />
+                    </span>
+                  </span>
                 </button>
               </div>
             </div>
@@ -1511,7 +1600,7 @@ const baseRailD = computed(() => {
             </button>
             <div
               v-if="eventMediaCanNavigate(layout)"
-              class="pointer-events-none absolute bottom-2 right-3 z-20 rounded-full px-2 py-1 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="flex flex-col justify-center items-center pointer-events-none absolute bottom-1 right-3 z-20 rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md aspect-square transition-opacity duration-150 group-hover/card:opacity-100"
               :style="{
                 background: 'var(--story-event-media-control-bg)',
                 color: 'var(--story-event-media-control-fg)',
@@ -1591,20 +1680,23 @@ const baseRailD = computed(() => {
         </template>
       </svg>
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
-        <button
-          type="button"
-          class="pointer-events-auto absolute overflow-hidden rounded-[15px] border px-3.5 py-2 text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+        <div
+          role="button"
+          tabindex="0"
+          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-[15px] border text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
           @focus="setMarkerHover(marker.phase.id)"
           @blur="setMarkerHover(null)"
           @click="emit('edit-phase', marker.phase.id)"
+          @keydown.enter.prevent="emit('edit-phase', marker.phase.id)"
+          @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
-          <div class="min-w-0 text-center">
+          <div class="min-w-0 px-3.5 py-2.5 text-center">
             <div class="flex min-w-0 items-center justify-center gap-1.5">
               <span
-                class="h-2 w-2 shrink-0 rounded-full"
+                class="h-2.5 w-2.5 shrink-0 rounded-full"
                 :style="phaseMarkerDotStyle(marker)"
               />
               <span class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em]">
@@ -1615,7 +1707,100 @@ const baseRailD = computed(() => {
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
-        </button>
+          <div
+            v-if="marker.previewPlan.mediaItems.length"
+            class="relative overflow-hidden bg-[color:var(--story-event-card-body-bg)]"
+            :style="{
+              height: `${marker.previewPlan.mediaHeight}px`,
+              borderTop: `1px solid color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 18%, var(--story-event-card-divider) 82%)`
+            }"
+          >
+            <img
+              v-if="phaseMediaBleedUrl(marker)"
+              :src="phaseMediaBleedUrl(marker)!"
+              alt=""
+              class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-2xl saturate-150"
+              loading="lazy"
+              decoding="async"
+              aria-hidden="true"
+            >
+            <div
+              class="pointer-events-none absolute inset-0 story-event-media-edge-shade"
+              aria-hidden="true"
+            />
+            <div class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2">
+              <div
+                class="flex h-full snap-x snap-proximity transition-transform duration-300 ease-out"
+                :style="[marker.previewPlan.stripStyle, phaseMediaStripView(marker).contentStyle]"
+              >
+                <button
+                  v-for="tile in phaseMediaStripView(marker).tiles"
+                  :key="tile.media.id"
+                  type="button"
+                  class="relative h-full shrink-0 snap-center overflow-hidden rounded-[10px] bg-[color:var(--story-event-card-media-bg)] shadow-[0_10px_28px_rgba(0,0,0,0.18)]"
+                  :style="tile.itemStyle"
+                  @click.stop="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
+                >
+                  <img
+                    :src="eventMediaUrl(tile.media)!"
+                    alt=""
+                    class="h-full w-full object-contain"
+                    loading="lazy"
+                    decoding="async"
+                    @load="setEventMediaAspectRatio(tile.media.id, $event)"
+                  >
+                  <span
+                    v-if="tile.media.mediaKind === 'video'"
+                    class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                  >
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md">
+                      <UIcon name="i-lucide-play" class="ml-0.5 h-3.5 w-3.5 fill-current" />
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            <button
+              v-if="mediaStripCanGoPrevious(phaseMediaStripModel(marker))"
+              type="button"
+              class="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              :style="{
+                background: 'var(--story-event-media-control-bg)',
+                color: 'var(--story-event-media-control-fg)',
+                boxShadow: 'var(--story-event-media-control-shadow)'
+              }"
+              aria-label="Previous phase media"
+              @click.stop="scrollMediaStrip(phaseMediaStripModel(marker), 'previous')"
+            >
+              <UIcon name="i-lucide-chevron-left" class="h-3 w-3" />
+            </button>
+            <button
+              v-if="mediaStripCanGoNext(phaseMediaStripModel(marker))"
+              type="button"
+              class="absolute right-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              :style="{
+                background: 'var(--story-event-media-control-bg)',
+                color: 'var(--story-event-media-control-fg)',
+                boxShadow: 'var(--story-event-media-control-shadow)'
+              }"
+              aria-label="Next phase media"
+              @click.stop="scrollMediaStrip(phaseMediaStripModel(marker), 'next')"
+            >
+              <UIcon name="i-lucide-chevron-right" class="h-3 w-3" />
+            </button>
+            <div
+              v-if="mediaStripCanNavigate(phaseMediaStripModel(marker))"
+              class="pointer-events-none absolute bottom-1 right-3 z-20 flex aspect-square items-center justify-center rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              :style="{
+                background: 'var(--story-event-media-control-bg)',
+                color: 'var(--story-event-media-control-fg)',
+                boxShadow: 'var(--story-event-media-control-shadow)'
+              }"
+            >
+              {{ phaseMediaStripIndex(marker) + 1 }} / {{ marker.previewPlan.mediaItems.length }}
+            </div>
+          </div>
+        </div>
       </template>
     </div>
 
@@ -1747,41 +1932,12 @@ const baseRailD = computed(() => {
       </div>
     </div>
 
-    <UModal
+    <AppPhotoSlideshowModal
       v-model:open="lightboxOpen"
-      fullscreen
-      title="Memory Photos"
+      v-model:index="lightboxIndex"
+      title="Story media"
       :description="lightboxEventTitle"
-      :ui="{ content: 'max-w-none h-screen w-screen rounded-none' }"
-    >
-      <template #content>
-        <UCard class="h-full w-full rounded-none border-0 bg-[color-mix(in_srgb,var(--ui-bg)_88%,black)] text-white">
-          <div class="relative mx-auto flex h-full w-full max-w-6xl flex-col justify-center">
-            <img
-              v-if="lightboxItem"
-              :src="lightboxItem.originalUrl"
-              alt=""
-              class="max-h-[72vh] w-full rounded-md object-contain"
-            >
-            <div class="mt-4 flex items-center justify-between">
-              <UButton size="sm" variant="ghost" color="neutral" icon="i-lucide-chevron-left" class="text-white" @click="openPrevLightbox">
-                Previous
-              </UButton>
-              <div class="text-xs text-white/80">{{ lightboxIndex + 1 }} / {{ lightboxItems.length }}</div>
-              <UButton size="sm" variant="ghost" color="neutral" icon="i-lucide-chevron-right" class="text-white" @click="openNextLightbox">
-                Next
-              </UButton>
-            </div>
-          </div>
-          <template #footer>
-            <div class="flex justify-end">
-              <UButton color="neutral" variant="outline" class="app-soft-primary-action border-white/40 text-white" @click="closeLightbox">
-                Close
-              </UButton>
-            </div>
-          </template>
-        </UCard>
-      </template>
-    </UModal>
+      :items="lightboxSlideshowItems"
+    />
   </div>
 </template>
