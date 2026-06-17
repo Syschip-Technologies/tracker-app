@@ -282,6 +282,7 @@ const uploadAndAttachEventMedia = async (eventId: string, file: File) => {
 
     await attachEventMedia(eventId, {
       mediaId,
+      mediaKind: 'image',
       originalPathname,
       thumbPathname,
       originalFilename: file.name || null,

@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
-import { dayMedia, media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhases } from '../schema';
+import { dayMedia, media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
 import {
   normalizeStoryEventCategory,
   storyBucketItemCreateSchema,
@@ -32,6 +32,7 @@ import {
   type StoryPlanCreateInput,
   type StoryPlanUpdateInput
 } from '~~/lib/domain/story';
+import type { MediaKind } from '~~/lib/domain/media';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 
 type StoryPhaseRow = InferSelectModel<typeof storyPhases>;
@@ -45,17 +46,36 @@ type DeletedMediaPaths = { originalPathname: string; thumbPathname: string } | n
 
 type AttachStoryEventMediaInput = {
   mediaId: string;
+  mediaKind: MediaKind;
   originalPathname: string;
   thumbPathname: string;
   originalContentType: string;
   thumbContentType: string;
   originalBytes?: number | null;
   thumbBytes?: number | null;
+  originalWidth?: number | null;
+  originalHeight?: number | null;
+  thumbWidth?: number | null;
+  thumbHeight?: number | null;
+  durationMs?: number | null;
+  posterTimeMs?: number | null;
   source: 'desktop' | 'phone';
   originalFilename?: string | null;
 };
 
-function mapPhase(row: StoryPhaseRow): StoryPhase {
+const normalizeDimension = (value: number | null | undefined) => (
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null
+);
+
+const normalizeAspectRatio = (width: number | null, height: number | null) => (
+  width && height ? width / height : null
+);
+
+const normalizeDuration = (value: number | null | undefined) => (
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : null
+);
+
+function mapPhase(row: StoryPhaseRow, mediaItems: StoryEventMediaItem[] = []): StoryPhase {
   return storyPhaseSchema.parse({
     id: row.id,
     title: row.title,
@@ -63,6 +83,7 @@ function mapPhase(row: StoryPhaseRow): StoryPhase {
     endDate: row.endDate ?? null,
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
+    media: mediaItems,
     sortOrder: row.sortOrder ?? 0,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
@@ -110,17 +131,39 @@ async function ensureEventExists(userId: string, eventId: string) {
   }
 }
 
+async function ensurePhaseExists(userId: string, phaseId: string) {
+  const db = getDb();
+  const row = await db
+    .select({ id: storyPhases.id })
+    .from(storyPhases)
+    .where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, phaseId)))
+    .limit(1)
+    .get() as { id: string } | undefined;
+
+  if (!row?.id) {
+    throw createError({ statusCode: 404, statusMessage: 'Phase not found' });
+  }
+}
+
 function mapEventMediaRow(row: {
   id: string;
+  mediaKind: MediaKind;
   source: 'desktop' | 'phone';
   createdAt: string;
   updatedAt: string;
   originalContentType: string;
   thumbContentType: string;
   originalFilename: string | null;
+  originalWidth: number | null;
+  originalHeight: number | null;
+  durationMs: number | null;
+  posterTimeMs: number | null;
 }): StoryEventMediaItem {
+  const width = normalizeDimension(row.originalWidth);
+  const height = normalizeDimension(row.originalHeight);
   return storyEventMediaItemSchema.parse({
     id: row.id,
+    mediaKind: row.mediaKind ?? 'image',
     source: row.source,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -128,7 +171,12 @@ function mapEventMediaRow(row: {
     thumbContentType: row.thumbContentType,
     originalFilename: row.originalFilename ?? null,
     originalUrl: `/api/media/${row.id}`,
-    thumbUrl: `/api/media/${row.id}/thumb`
+    thumbUrl: `/api/media/${row.id}/thumb`,
+    width,
+    height,
+    aspectRatio: normalizeAspectRatio(width, height),
+    durationMs: normalizeDuration(row.durationMs),
+    posterTimeMs: normalizeDuration(row.posterTimeMs)
   });
 }
 
@@ -138,6 +186,16 @@ async function nextSortOrderForEvent(userId: string, eventId: string) {
     .select({ maxOrder: sql<number | null>`max(${storyEventMedia.sortOrder})` })
     .from(storyEventMedia)
     .where(and(eq(storyEventMedia.userId, userId), eq(storyEventMedia.eventId, eventId)));
+
+  return (row?.maxOrder ?? -1) + 1;
+}
+
+async function nextSortOrderForPhase(userId: string, phaseId: string) {
+  const db = getDb();
+  const [row] = await db
+    .select({ maxOrder: sql<number | null>`max(${storyPhaseMedia.sortOrder})` })
+    .from(storyPhaseMedia)
+    .where(and(eq(storyPhaseMedia.userId, userId), eq(storyPhaseMedia.phaseId, phaseId)));
 
   return (row?.maxOrder ?? -1) + 1;
 }
@@ -162,6 +220,15 @@ async function maybeDeleteOrphanMedia(userId: string, mediaId: string): Promise<
     .get() as { id: string } | undefined;
 
   if (stillReferencedByStoryEvent?.id) return null;
+
+  const stillReferencedByStoryPhase = await db
+    .select({ id: storyPhaseMedia.mediaId })
+    .from(storyPhaseMedia)
+    .where(and(eq(storyPhaseMedia.userId, userId), eq(storyPhaseMedia.mediaId, mediaId)))
+    .limit(1)
+    .get() as { id: string } | undefined;
+
+  if (stillReferencedByStoryPhase?.id) return null;
 
   const stillReferencedByStoryDraft = await db
     .select({ id: storyEventMediaDrafts.mediaId })
@@ -199,7 +266,52 @@ export async function listPhases(userId: string): Promise<StoryPhase[]> {
     .orderBy(asc(storyPhases.sortOrder), asc(storyPhases.startDate), asc(storyPhases.title))
     .all()) as StoryPhaseRow[];
 
-  return rows.map(mapPhase);
+  if (!rows.length) return [];
+
+  const mediaRows = await db
+    .select({
+      phaseId: storyPhaseMedia.phaseId,
+      id: media.id,
+      mediaKind: media.mediaKind,
+      source: media.source,
+      createdAt: storyPhaseMedia.createdAt,
+      updatedAt: media.updatedAt,
+      originalContentType: media.originalContentType,
+      thumbContentType: media.thumbContentType,
+      originalFilename: media.originalFilename,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight,
+      durationMs: media.durationMs,
+      posterTimeMs: media.posterTimeMs
+    })
+    .from(storyPhaseMedia)
+    .innerJoin(media, and(eq(storyPhaseMedia.userId, media.userId), eq(storyPhaseMedia.mediaId, media.id)))
+    .where(eq(storyPhaseMedia.userId, userId))
+    .orderBy(asc(storyPhaseMedia.phaseId), asc(storyPhaseMedia.sortOrder), asc(storyPhaseMedia.createdAt))
+    .all() as Array<{
+    phaseId: string;
+    id: string;
+    mediaKind: MediaKind;
+    source: 'desktop' | 'phone';
+    createdAt: string;
+    updatedAt: string;
+    originalContentType: string;
+    thumbContentType: string;
+    originalFilename: string | null;
+    originalWidth: number | null;
+    originalHeight: number | null;
+    durationMs: number | null;
+    posterTimeMs: number | null;
+  }>;
+
+  const mediaByPhaseId = new Map<string, StoryEventMediaItem[]>();
+  for (const row of mediaRows) {
+    const list = mediaByPhaseId.get(row.phaseId) ?? [];
+    list.push(mapEventMediaRow(row));
+    mediaByPhaseId.set(row.phaseId, list);
+  }
+
+  return rows.map((row) => mapPhase(row, mediaByPhaseId.get(row.id) ?? []));
 }
 
 export async function createPhase(userId: string, input: StoryPhaseCreateInput): Promise<StoryPhase> {
@@ -250,7 +362,7 @@ export async function createPhase(userId: string, input: StoryPhaseCreateInput):
 
   await db.insert(storyPhases).values(insert).run();
 
-  return mapPhase(insert as unknown as StoryPhaseRow);
+  return mapPhase(insert as unknown as StoryPhaseRow, []);
 }
 
 export async function updatePhase(userId: string, phaseId: string, patch: StoryPhaseUpdateInput): Promise<StoryPhase> {
@@ -311,7 +423,8 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
   if (!row) {
     throw createError({ statusCode: 404, statusMessage: 'Phase not found' });
   }
-  return mapPhase(row);
+  const mediaItems = await listMediaForPhase(userId, row.id);
+  return mapPhase(row, mediaItems);
 }
 
 export async function deletePhase(userId: string, phaseId: string): Promise<void> {
@@ -329,12 +442,17 @@ export async function listMediaForEvent(userId: string, eventId: string): Promis
   const rows = await db
     .select({
       id: media.id,
+      mediaKind: media.mediaKind,
       source: media.source,
       createdAt: storyEventMedia.createdAt,
       updatedAt: media.updatedAt,
       originalContentType: media.originalContentType,
       thumbContentType: media.thumbContentType,
-      originalFilename: media.originalFilename
+      originalFilename: media.originalFilename,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight,
+      durationMs: media.durationMs,
+      posterTimeMs: media.posterTimeMs
     })
     .from(storyEventMedia)
     .innerJoin(media, and(eq(storyEventMedia.userId, media.userId), eq(storyEventMedia.mediaId, media.id)))
@@ -342,12 +460,17 @@ export async function listMediaForEvent(userId: string, eventId: string): Promis
     .orderBy(asc(storyEventMedia.sortOrder), asc(storyEventMedia.createdAt))
     .all() as Array<{
     id: string;
+    mediaKind: MediaKind;
     source: 'desktop' | 'phone';
     createdAt: string;
     updatedAt: string;
     originalContentType: string;
     thumbContentType: string;
     originalFilename: string | null;
+    originalWidth: number | null;
+    originalHeight: number | null;
+    durationMs: number | null;
+    posterTimeMs: number | null;
   }>;
 
   return rows.map(mapEventMediaRow);
@@ -368,12 +491,19 @@ export async function attachMediaToEvent(
     .values({
       userId,
       id: input.mediaId,
+      mediaKind: input.mediaKind,
       originalPathname: input.originalPathname,
       thumbPathname: input.thumbPathname,
       originalContentType: input.originalContentType,
       thumbContentType: input.thumbContentType,
       originalBytes: input.originalBytes ?? null,
       thumbBytes: input.thumbBytes ?? null,
+      originalWidth: normalizeDimension(input.originalWidth),
+      originalHeight: normalizeDimension(input.originalHeight),
+      thumbWidth: normalizeDimension(input.thumbWidth),
+      thumbHeight: normalizeDimension(input.thumbHeight),
+      durationMs: normalizeDuration(input.durationMs),
+      posterTimeMs: normalizeDuration(input.posterTimeMs),
       source: input.source,
       originalFilename: input.originalFilename ?? null,
       createdAt: now,
@@ -382,12 +512,19 @@ export async function attachMediaToEvent(
     .onConflictDoUpdate({
       target: [media.userId, media.id],
       set: {
+        mediaKind: input.mediaKind,
         originalPathname: input.originalPathname,
         thumbPathname: input.thumbPathname,
         originalContentType: input.originalContentType,
         thumbContentType: input.thumbContentType,
         originalBytes: input.originalBytes ?? null,
         thumbBytes: input.thumbBytes ?? null,
+        originalWidth: normalizeDimension(input.originalWidth),
+        originalHeight: normalizeDimension(input.originalHeight),
+        thumbWidth: normalizeDimension(input.thumbWidth),
+        thumbHeight: normalizeDimension(input.thumbHeight),
+        durationMs: normalizeDuration(input.durationMs),
+        posterTimeMs: normalizeDuration(input.posterTimeMs),
         source: input.source,
         originalFilename: input.originalFilename ?? null,
         updatedAt: now
@@ -409,6 +546,117 @@ export async function attachMediaToEvent(
   return await listMediaForEvent(userId, eventId);
 }
 
+export async function listMediaForPhase(userId: string, phaseId: string): Promise<StoryEventMediaItem[]> {
+  await ensurePhaseExists(userId, phaseId);
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: media.id,
+      mediaKind: media.mediaKind,
+      source: media.source,
+      createdAt: storyPhaseMedia.createdAt,
+      updatedAt: media.updatedAt,
+      originalContentType: media.originalContentType,
+      thumbContentType: media.thumbContentType,
+      originalFilename: media.originalFilename,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight,
+      durationMs: media.durationMs,
+      posterTimeMs: media.posterTimeMs
+    })
+    .from(storyPhaseMedia)
+    .innerJoin(media, and(eq(storyPhaseMedia.userId, media.userId), eq(storyPhaseMedia.mediaId, media.id)))
+    .where(and(eq(storyPhaseMedia.userId, userId), eq(storyPhaseMedia.phaseId, phaseId)))
+    .orderBy(asc(storyPhaseMedia.sortOrder), asc(storyPhaseMedia.createdAt))
+    .all() as Array<{
+    id: string;
+    mediaKind: MediaKind;
+    source: 'desktop' | 'phone';
+    createdAt: string;
+    updatedAt: string;
+    originalContentType: string;
+    thumbContentType: string;
+    originalFilename: string | null;
+    originalWidth: number | null;
+    originalHeight: number | null;
+    durationMs: number | null;
+    posterTimeMs: number | null;
+  }>;
+
+  return rows.map(mapEventMediaRow);
+}
+
+export async function attachMediaToPhase(
+  userId: string,
+  phaseId: string,
+  input: AttachStoryEventMediaInput
+): Promise<StoryEventMediaItem[]> {
+  await ensurePhaseExists(userId, phaseId);
+
+  const db = getDb();
+  const now = nowIso();
+  const sortOrder = await nextSortOrderForPhase(userId, phaseId);
+
+  await db.insert(media)
+    .values({
+      userId,
+      id: input.mediaId,
+      mediaKind: input.mediaKind,
+      originalPathname: input.originalPathname,
+      thumbPathname: input.thumbPathname,
+      originalContentType: input.originalContentType,
+      thumbContentType: input.thumbContentType,
+      originalBytes: input.originalBytes ?? null,
+      thumbBytes: input.thumbBytes ?? null,
+      originalWidth: normalizeDimension(input.originalWidth),
+      originalHeight: normalizeDimension(input.originalHeight),
+      thumbWidth: normalizeDimension(input.thumbWidth),
+      thumbHeight: normalizeDimension(input.thumbHeight),
+      durationMs: normalizeDuration(input.durationMs),
+      posterTimeMs: normalizeDuration(input.posterTimeMs),
+      source: input.source,
+      originalFilename: input.originalFilename ?? null,
+      createdAt: now,
+      updatedAt: now
+    })
+    .onConflictDoUpdate({
+      target: [media.userId, media.id],
+      set: {
+        mediaKind: input.mediaKind,
+        originalPathname: input.originalPathname,
+        thumbPathname: input.thumbPathname,
+        originalContentType: input.originalContentType,
+        thumbContentType: input.thumbContentType,
+        originalBytes: input.originalBytes ?? null,
+        thumbBytes: input.thumbBytes ?? null,
+        originalWidth: normalizeDimension(input.originalWidth),
+        originalHeight: normalizeDimension(input.originalHeight),
+        thumbWidth: normalizeDimension(input.thumbWidth),
+        thumbHeight: normalizeDimension(input.thumbHeight),
+        durationMs: normalizeDuration(input.durationMs),
+        posterTimeMs: normalizeDuration(input.posterTimeMs),
+        source: input.source,
+        originalFilename: input.originalFilename ?? null,
+        updatedAt: now
+      }
+    })
+    .run();
+
+  await db.insert(storyPhaseMedia)
+    .values({
+      userId,
+      phaseId,
+      mediaId: input.mediaId,
+      sortOrder,
+      createdAt: now
+    })
+    .onConflictDoNothing({ target: [storyPhaseMedia.userId, storyPhaseMedia.phaseId, storyPhaseMedia.mediaId] })
+    .run();
+
+  return await listMediaForPhase(userId, phaseId);
+}
+
 async function nextSortOrderForDraft(userId: string, draftId: string) {
   const db = getDb();
   const [row] = await db
@@ -424,12 +672,17 @@ export async function listMediaForEventDraft(userId: string, draftId: string): P
   const rows = await db
     .select({
       id: media.id,
+      mediaKind: media.mediaKind,
       source: media.source,
       createdAt: storyEventMediaDrafts.createdAt,
       updatedAt: media.updatedAt,
       originalContentType: media.originalContentType,
       thumbContentType: media.thumbContentType,
-      originalFilename: media.originalFilename
+      originalFilename: media.originalFilename,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight,
+      durationMs: media.durationMs,
+      posterTimeMs: media.posterTimeMs
     })
     .from(storyEventMediaDrafts)
     .innerJoin(media, and(eq(storyEventMediaDrafts.userId, media.userId), eq(storyEventMediaDrafts.mediaId, media.id)))
@@ -437,12 +690,17 @@ export async function listMediaForEventDraft(userId: string, draftId: string): P
     .orderBy(asc(storyEventMediaDrafts.sortOrder), asc(storyEventMediaDrafts.createdAt))
     .all() as Array<{
     id: string;
+    mediaKind: MediaKind;
     source: 'desktop' | 'phone';
     createdAt: string;
     updatedAt: string;
     originalContentType: string;
     thumbContentType: string;
     originalFilename: string | null;
+    originalWidth: number | null;
+    originalHeight: number | null;
+    durationMs: number | null;
+    posterTimeMs: number | null;
   }>;
 
   return rows.map(mapEventMediaRow);
@@ -461,12 +719,19 @@ export async function attachMediaToEventDraft(
     .values({
       userId,
       id: input.mediaId,
+      mediaKind: input.mediaKind,
       originalPathname: input.originalPathname,
       thumbPathname: input.thumbPathname,
       originalContentType: input.originalContentType,
       thumbContentType: input.thumbContentType,
       originalBytes: input.originalBytes ?? null,
       thumbBytes: input.thumbBytes ?? null,
+      originalWidth: normalizeDimension(input.originalWidth),
+      originalHeight: normalizeDimension(input.originalHeight),
+      thumbWidth: normalizeDimension(input.thumbWidth),
+      thumbHeight: normalizeDimension(input.thumbHeight),
+      durationMs: normalizeDuration(input.durationMs),
+      posterTimeMs: normalizeDuration(input.posterTimeMs),
       source: input.source,
       originalFilename: input.originalFilename ?? null,
       createdAt: now,
@@ -475,12 +740,19 @@ export async function attachMediaToEventDraft(
     .onConflictDoUpdate({
       target: [media.userId, media.id],
       set: {
+        mediaKind: input.mediaKind,
         originalPathname: input.originalPathname,
         thumbPathname: input.thumbPathname,
         originalContentType: input.originalContentType,
         thumbContentType: input.thumbContentType,
         originalBytes: input.originalBytes ?? null,
         thumbBytes: input.thumbBytes ?? null,
+        originalWidth: normalizeDimension(input.originalWidth),
+        originalHeight: normalizeDimension(input.originalHeight),
+        thumbWidth: normalizeDimension(input.thumbWidth),
+        thumbHeight: normalizeDimension(input.thumbHeight),
+        durationMs: normalizeDuration(input.durationMs),
+        posterTimeMs: normalizeDuration(input.posterTimeMs),
         source: input.source,
         originalFilename: input.originalFilename ?? null,
         updatedAt: now
@@ -600,6 +872,28 @@ export async function detachMediaFromEvent(
   return { items, deleted };
 }
 
+export async function detachMediaFromPhase(
+  userId: string,
+  phaseId: string,
+  mediaId: string
+): Promise<{ items: StoryEventMediaItem[]; deleted: DeletedMediaPaths }> {
+  await ensurePhaseExists(userId, phaseId);
+  const db = getDb();
+
+  await db
+    .delete(storyPhaseMedia)
+    .where(and(
+      eq(storyPhaseMedia.userId, userId),
+      eq(storyPhaseMedia.phaseId, phaseId),
+      eq(storyPhaseMedia.mediaId, mediaId)
+    ))
+    .run();
+
+  const deleted = await maybeDeleteOrphanMedia(userId, mediaId);
+  const items = await listMediaForPhase(userId, phaseId);
+  return { items, deleted };
+}
+
 export async function listEvents(userId: string): Promise<StoryEvent[]> {
   const db = getDb();
   const rows = (await db
@@ -615,12 +909,17 @@ export async function listEvents(userId: string): Promise<StoryEvent[]> {
     .select({
       eventId: storyEventMedia.eventId,
       id: media.id,
+      mediaKind: media.mediaKind,
       source: media.source,
       createdAt: storyEventMedia.createdAt,
       updatedAt: media.updatedAt,
       originalContentType: media.originalContentType,
       thumbContentType: media.thumbContentType,
-      originalFilename: media.originalFilename
+      originalFilename: media.originalFilename,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight,
+      durationMs: media.durationMs,
+      posterTimeMs: media.posterTimeMs
     })
     .from(storyEventMedia)
     .innerJoin(media, and(eq(storyEventMedia.userId, media.userId), eq(storyEventMedia.mediaId, media.id)))
@@ -629,12 +928,17 @@ export async function listEvents(userId: string): Promise<StoryEvent[]> {
     .all() as Array<{
     eventId: string;
     id: string;
+    mediaKind: MediaKind;
     source: 'desktop' | 'phone';
     createdAt: string;
     updatedAt: string;
     originalContentType: string;
     thumbContentType: string;
     originalFilename: string | null;
+    originalWidth: number | null;
+    originalHeight: number | null;
+    durationMs: number | null;
+    posterTimeMs: number | null;
   }>;
 
   const mediaByEventId = new Map<string, StoryEventMediaItem[]>();

@@ -202,6 +202,28 @@ export const storyEventMedia = sqliteTable('story_event_media', {
   mediaIdx: index('idx_story_event_media_media').on(table.userId, table.mediaId)
 }));
 
+export const storyPhaseMedia = sqliteTable('story_phase_media', {
+  userId: text('user_id').notNull(),
+  phaseId: text('phase_id').notNull(),
+  mediaId: text('media_id').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.phaseId, table.mediaId] }),
+  fkPhase: foreignKey(() => ({
+    columns: [table.userId, table.phaseId],
+    foreignColumns: [storyPhases.userId, storyPhases.id],
+    name: 'fk_story_phase_media_phase'
+  })).onDelete('cascade'),
+  fkMedia: foreignKey(() => ({
+    columns: [table.userId, table.mediaId],
+    foreignColumns: [media.userId, media.id],
+    name: 'fk_story_phase_media_media'
+  })).onDelete('cascade'),
+  phaseSortIdx: index('idx_story_phase_media_phase_sort').on(table.userId, table.phaseId, table.sortOrder, table.createdAt),
+  mediaIdx: index('idx_story_phase_media_media').on(table.userId, table.mediaId)
+}));
+
 export const storyEventMediaDrafts = sqliteTable('story_event_media_drafts', {
   userId: text('user_id').notNull(),
   draftId: text('draft_id').notNull(),
@@ -309,7 +331,8 @@ export const dayHabitsRelations = relations(dayHabits, ({ one }) => ({
 
 export const mediaRelations = relations(media, ({ many }) => ({
   days: many(dayMedia),
-  storyEvents: many(storyEventMedia)
+  storyEvents: many(storyEventMedia),
+  storyPhases: many(storyPhaseMedia)
 }));
 
 export const dayMediaRelations = relations(dayMedia, ({ one }) => ({
@@ -330,6 +353,17 @@ export const storyEventMediaRelations = relations(storyEventMedia, ({ one }) => 
   }),
   media: one(media, {
     fields: [storyEventMedia.userId, storyEventMedia.mediaId],
+    references: [media.userId, media.id]
+  })
+}));
+
+export const storyPhaseMediaRelations = relations(storyPhaseMedia, ({ one }) => ({
+  phase: one(storyPhases, {
+    fields: [storyPhaseMedia.userId, storyPhaseMedia.phaseId],
+    references: [storyPhases.userId, storyPhases.id]
+  }),
+  media: one(media, {
+    fields: [storyPhaseMedia.userId, storyPhaseMedia.mediaId],
     references: [media.userId, media.id]
   })
 }));
