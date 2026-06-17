@@ -27,6 +27,7 @@ let revealObserver: IntersectionObserver | null = null
 let connectorFrameId: number | null = null
 let starFrameId: number | null = null
 let lastStarFrameTime = 0
+let starMotionScale = 1
 let starMotionQuery: MediaQueryList | null = null
 let cleanupStarResize: (() => void) | null = null
 
@@ -381,7 +382,7 @@ const paintHeroStarCanvas = (time: number, moveStars: boolean) => {
     let drawableStar = star
 
     if (moveStars) {
-      drawableStar.y -= drawableStar.speed * deltaSeconds
+      drawableStar.y -= drawableStar.speed * starMotionScale * deltaSeconds
       if (drawableStar.y < -drawableStar.radius - drawableStar.glow) {
         drawableStar = makeCanvasHeroStar(rect.width, rect.height, true)
         canvasHeroStars[index] = drawableStar
@@ -415,10 +416,7 @@ const startHeroStarAnimation = () => {
   stopHeroStarAnimation()
   if (!resizeHeroStarCanvas()) return
 
-  if (starMotionQuery?.matches) {
-    paintHeroStarCanvas(0, false)
-    return
-  }
+  starMotionScale = starMotionQuery?.matches ? 0.35 : 1
 
   starFrameId = requestAnimationFrame(stepHeroStars)
 }
