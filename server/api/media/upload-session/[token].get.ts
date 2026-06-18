@@ -21,6 +21,7 @@ export default defineEventHandler(async (event) => {
     draftId: session.draftId,
     targetKind: session.targetKind ?? 'memory',
     targetTitle: session.targetTitle ?? null,
+    targetId: session.targetId ?? null,
     expiresAt: session.expiresAt,
     uploadPrefix: `users/${session.userId}/media`
   };

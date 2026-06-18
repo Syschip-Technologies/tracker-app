@@ -12,7 +12,8 @@ const BodySchema = z.discriminatedUnion('scope', [
     scope: z.literal('story-event-draft'),
     draftId: z.string().regex(/^[A-Za-z0-9_-]{8,96}$/),
     targetKind: z.enum(['memory', 'phase']).optional(),
-    targetTitle: z.string().trim().max(120).optional()
+    targetTitle: z.string().trim().max(120).optional(),
+    targetId: z.string().trim().min(1).max(128).optional()
   })
 ]);
 
@@ -24,7 +25,8 @@ export default defineEventHandler(async (event) => {
   const { token, expiresAt } = parsed.scope === 'story-event-draft'
     ? await createStoryEventDraftMediaUploadSession(userId, parsed.draftId, {
         targetKind: parsed.targetKind,
-        targetTitle: parsed.targetTitle
+        targetTitle: parsed.targetTitle,
+        targetId: parsed.targetId
       })
     : await createJournalMediaUploadSession(userId, parsed.dayDate, parsed.maxDayDate);
 
