@@ -1643,8 +1643,8 @@ function mediaDragEdgeClass(item: DayMediaItem) {
   const current = mediaDragState.value;
   if (!current || current.overId !== item.id) return '';
   return current.after
-    ? 'after:absolute after:inset-x-1 after:-bottom-1.5 after:h-1 after:rounded-full after:bg-primary'
-    : 'before:absolute before:inset-x-1 before:-top-1.5 before:h-1 before:rounded-full before:bg-primary';
+    ? 'after:pointer-events-none after:absolute after:inset-x-1 after:bottom-0 after:z-20 after:h-1 after:rounded-full after:bg-primary'
+    : 'before:pointer-events-none before:absolute before:inset-x-1 before:top-0 before:z-20 before:h-1 before:rounded-full before:bg-primary';
 }
 
 function autoScrollMediaGrid(event: DragEvent) {
@@ -2730,8 +2730,10 @@ onBeforeUnmount(() => {
                       <div
                         v-for="{ item: m, index } in columnItems"
                         :key="m.id"
-                        class="group relative"
+                        draggable="true"
+                        class="group relative cursor-grab active:cursor-grabbing"
                         :class="[mediaDragEdgeClass(m), mediaDragState?.id === m.id ? 'opacity-55' : '']"
+                        @dragstart="startMediaDrag(m, $event)"
                         @dragover="updateMediaDragTarget(m, $event)"
                         @drop="dropMediaItem(m, $event)"
                         @dragend="endMediaDrag"
@@ -2778,20 +2780,15 @@ onBeforeUnmount(() => {
                         </button>
 
                         <div
-                          role="button"
-                          tabindex="0"
-                          draggable="true"
-                          class="absolute left-2 top-2 flex h-7 w-7 cursor-grab items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow-sm transition-opacity hover:bg-black/80 active:cursor-grabbing group-hover:opacity-100"
-                          aria-label="Drag to reorder media"
-                          @dragstart.stop="startMediaDrag(m, $event)"
-                          @dragend="endMediaDrag"
-                          @click.stop
+                          aria-hidden="true"
+                          class="pointer-events-none absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
                         >
                           <UIcon name="i-lucide-grip-vertical" class="h-4 w-4" />
                         </div>
 
                         <button
                           type="button"
+                          draggable="false"
                           class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
                           :aria-label="`Remove media ${index + 1}`"
                           @click.stop="removeMedia(m.id)"
