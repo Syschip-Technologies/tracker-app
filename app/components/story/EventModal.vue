@@ -369,6 +369,10 @@ const discardPhoneDraft = async () => {
   phoneDraftMedia.value = [];
 };
 
+const handleClose = () => {
+  open.value = false;
+};
+
 const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
@@ -472,7 +476,7 @@ watch(
           @change="onFilesPicked"
         >
 
-        <div :class="modalShellClass">
+        <div :class="modalShellClass" @click.self="handleClose">
           <div class="relative w-full md:w-[27rem] md:self-start">
             <div :class="coreSurfaceClass">
               <div class="relative overflow-hidden bg-default/95">
@@ -481,7 +485,7 @@ watch(
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Memory</p>
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
-                  <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="open = false" />
+                  <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="handleClose" />
                 </div>
               </div>
 
@@ -580,7 +584,7 @@ watch(
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
-                  <UButton variant="ghost" color="neutral" @click="open = false">Cancel</UButton>
+                  <UButton variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
                     {{ mode === 'edit' ? 'Save' : 'Create' }}
                   </UButton>
