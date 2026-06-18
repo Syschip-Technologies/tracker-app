@@ -119,7 +119,7 @@ const eventCategoryColor = (value: StoryEventCategory) => `var(--story-phase-${s
 const selectedCategoryLabel = computed(() => categoryOptions.find((item) => item.value === category.value)?.label ?? storyEventCategoryMeta.none.label);
 const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
-  return value ? `Memory: ${value}` : 'New Memory';
+  return value || 'New Memory';
 });
 const draftMediaKind = (file: File): MediaKind | null => {
   const type = (file.type || '').toLowerCase();
@@ -478,6 +478,7 @@ watch(
               <div class="relative overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Memory</p>
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
                   <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="open = false" />
