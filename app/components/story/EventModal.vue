@@ -95,6 +95,7 @@ let isApplyingEventState = false;
 const EDIT_AUTOSAVE_DELAY_MS = 650;
 const PHONE_POLL_INTERVAL_MS = 1000;
 let phoneRefreshInFlight = false;
+let appliedFormKey: string | null = null;
 
 const categoryOptions = [
   { label: storyEventCategoryMeta.career.label, value: 'career' as const },
@@ -106,6 +107,17 @@ const categoryOptions = [
 
 const existingMedia = computed(() => liveMedia.value ?? props.event?.media ?? []);
 const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
+const formKey = computed(() => (
+  props.mode === 'edit'
+    ? `edit:${props.event?.id ?? 'pending'}`
+    : [
+        'create',
+        props.defaultDate ?? '',
+        props.defaultDraft?.title ?? '',
+        props.defaultDraft?.eventDate ?? '',
+        props.defaultDraft?.description ?? ''
+      ].join(':')
+));
 const modalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const modalContentClass = computed(() => (
   `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
@@ -173,17 +185,15 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => [
-    props.open,
-    props.mode,
-    props.event?.id,
-    props.defaultDate,
-    props.defaultDraft?.title,
-    props.defaultDraft?.eventDate,
-    props.defaultDraft?.description
-  ] as const,
-  ([isOpen]) => {
-    if (!isOpen) return;
+  [() => props.open, () => formKey.value],
+  ([isOpen, key]) => {
+    if (!isOpen) {
+      appliedFormKey = null;
+      return;
+    }
+    if (appliedFormKey === key) return;
+    appliedFormKey = key;
+
     isApplyingEventState = true;
     didAttemptSubmit.value = false;
     error.value = null;
