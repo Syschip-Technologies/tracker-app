@@ -492,7 +492,7 @@ watch(
                     v-model="title"
                     variant="ghost"
                     class="w-full"
-                    :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
+                    :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
                   />
                 </div>
 
@@ -506,7 +506,7 @@ watch(
                       trigger-class="w-full"
                       input-variant="ghost"
                       input-class="h-10 min-h-10"
-                      input-ui-base-class="rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none transition-colors hover:bg-muted/20 focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30"
+                      input-ui-base-class="h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none transition-colors hover:bg-muted/20 focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30"
                       :invalid="dateInvalid"
                       aria-label="Select date"
                     />
@@ -555,7 +555,7 @@ watch(
                     autoresize
                     variant="ghost"
                     class="w-full"
-                    :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                    :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0' }"
                   />
                 </div>
 
