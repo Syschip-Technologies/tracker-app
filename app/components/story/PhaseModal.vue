@@ -81,7 +81,7 @@ let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let isApplyingPhaseState = false;
 const EDIT_AUTOSAVE_DELAY_MS = 650;
 const PHONE_POLL_INTERVAL_MS = 1000;
-let phoneRefreshInFlight = false;
+let phoneRefreshRequestId = 0;
 let appliedFormKey: string | null = null;
 
 onBeforeUnmount(() => {
@@ -106,6 +106,16 @@ const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
   return value || 'New Phase';
 });
+
+const mediaSignature = (items: StoryEventMediaItem[]) => (
+  items.map((item) => `${item.id}:${item.updatedAt}:${item.thumbUrl}`).join('|')
+);
+
+const applyExistingMedia = (phaseId: string, items: StoryEventMediaItem[]) => {
+  if (mediaSignature(existingMedia.value) === mediaSignature(items)) return;
+  liveMedia.value = items;
+  emit('phone-media-attached', phaseId, items);
+};
 const modalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const modalContentClass = computed(() => (
   `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
@@ -349,38 +359,45 @@ const phoneSessionExpired = computed(() => {
 
 const refreshPhoneDraftMedia = async () => {
   const draftId = phoneDraftId.value;
-  if (!draftId || phoneRefreshInFlight) return;
-  phoneRefreshInFlight = true;
-  try {
-    if (props.mode === 'edit' && props.phase?.id) {
-      const draftRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`);
-      const draftItems = draftRes.items ?? [];
+  if (!draftId) return;
+  const requestId = ++phoneRefreshRequestId;
+  const isCurrentRequest = () => requestId === phoneRefreshRequestId && open.value;
+
+  if (props.mode === 'edit' && props.phase?.id) {
+    const phaseId = props.phase.id;
+    const [targetResult, draftResult] = await Promise.allSettled([
+      $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media`),
+      $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`)
+    ]);
+    if (!isCurrentRequest()) return;
+
+    if (targetResult.status === 'fulfilled') {
+      applyExistingMedia(phaseId, targetResult.value.items ?? []);
+    }
+
+    if (draftResult.status === 'fulfilled') {
+      const draftItems = draftResult.value.items ?? [];
       if (draftItems.length > 0) {
         const attachRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
           method: 'POST',
-          body: { phaseId: props.phase.id }
+          body: { phaseId }
         });
+        if (!isCurrentRequest()) return;
         phoneDraftMedia.value = [];
         const items = attachRes.items ?? [];
-        liveMedia.value = items;
-        emit('phone-media-attached', props.phase.id, items);
-        return;
+        applyExistingMedia(phaseId, items);
       }
-
-      const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(props.phase.id)}/media`);
-      const items = res.items ?? [];
-      liveMedia.value = items;
-      emit('phone-media-attached', props.phase.id, items);
-      return;
     }
+    return;
+  }
 
+  try {
     const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`);
     const items = res.items ?? [];
+    if (!isCurrentRequest()) return;
     phoneDraftMedia.value = items;
   } catch {
     // Draft refresh is best-effort while the phone upload page is active.
-  } finally {
-    phoneRefreshInFlight = false;
   }
 };
 
