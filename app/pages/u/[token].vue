@@ -6,13 +6,24 @@ definePageMeta({
   layout: false
 });
 
-type SessionInfo = {
+type JournalSessionInfo = {
   scope: 'journal';
   dayDate: string;
   maxDayDate: string;
   expiresAt: number;
   uploadPrefix: string;
 };
+
+type StorySessionInfo = {
+  scope: 'story-event-draft';
+  draftId: string;
+  targetKind: 'memory' | 'phase';
+  targetTitle: string | null;
+  expiresAt: number;
+  uploadPrefix: string;
+};
+
+type SessionInfo = JournalSessionInfo | StorySessionInfo;
 
 type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'done' | 'failed';
 
@@ -227,7 +238,7 @@ function onPicked(e: Event) {
         file,
         name: file.name || 'media',
         mediaKind: null,
-        targetDayDate: selectedDayDate.value || session.value?.dayDate || '',
+        targetDayDate: isJournalSession.value ? selectedDayDate.value : '',
         status: 'queued',
         progress: 0,
         error: null,
@@ -401,7 +412,7 @@ async function uploadVideoDirectOnce(item: UploadItem) {
         method: 'POST',
         body: {
           mediaId: item.mediaId,
-          dayDate: item.targetDayDate,
+          ...(isJournalSession.value ? { dayDate: item.targetDayDate } : {}),
           mediaKind: item.mediaKind,
           originalPathname,
           thumbPathname,
@@ -455,7 +466,9 @@ async function uploadOne(item: UploadItem) {
         res = await uploadVideoDirectOnce(item);
       } else {
         const form = new FormData();
-        form.append('dayDate', item.targetDayDate);
+        if (isJournalSession.value) {
+          form.append('dayDate', item.targetDayDate);
+        }
         form.append('mediaKind', item.mediaKind);
         form.append('original', original, original.name);
         form.append('thumb', thumb, thumb.name);
@@ -569,13 +582,27 @@ const expiresLabel = computed(() => {
   return new Date(s.expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 });
 
+const isJournalSession = computed(() => session.value?.scope === 'journal');
+const journalMaxDayDate = computed(() => {
+  const s = session.value;
+  return s?.scope === 'journal' ? s.maxDayDate : undefined;
+});
 const selectedDateLabel = computed(() => selectedDayDate.value ? formatLongDate(selectedDayDate.value) : '');
+const storyDestinationLabel = computed(() => {
+  const s = session.value;
+  if (!s || s.scope !== 'story-event-draft') return '';
+  const kind = s.targetKind === 'phase' ? 'Phase' : 'Memory';
+  const title = s.targetTitle?.trim();
+  return title ? `Uploading to ${kind}: ${title}` : `Uploading to ${kind}`;
+});
 
 watch(
   () => session.value,
   (value) => {
     if (!value) return;
-    selectedDayDate.value = value.dayDate;
+    if (value.scope === 'journal') {
+      selectedDayDate.value = value.dayDate;
+    }
   },
   { immediate: true }
 );
@@ -590,8 +617,8 @@ onBeforeUnmount(() => {
     <div class="max-w-xl mx-auto px-4 py-6">
       <div class="space-y-1">
         <div class="text-xl font-semibold">Upload media</div>
-        <div v-if="session?.dayDate" class="text-sm text-muted">
-          Journal upload • Link expires at {{ expiresLabel }}
+        <div v-if="session" class="text-sm text-muted">
+          {{ isJournalSession ? 'Journal upload' : 'Story upload' }} • Link expires at {{ expiresLabel }}
         </div>
       </div>
 
@@ -607,17 +634,21 @@ onBeforeUnmount(() => {
 
         <div v-else class="space-y-4">
           <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3">
-            <div class="space-y-1">
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to</div>
+            <div v-if="isJournalSession" class="space-y-1">
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to Journal</div>
               <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
+            </div>
+            <div v-else class="space-y-1">
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to</div>
+              <div class="text-sm font-medium text-default">{{ storyDestinationLabel }}</div>
             </div>
 
             <DatePopoverPicker
-              v-if="session"
+              v-if="session && isJournalSession"
               v-model="selectedDayDate"
               size="md"
               trigger-class="w-full"
-              :max="session.maxDayDate"
+              :max="journalMaxDayDate"
               aria-label="Select upload date"
             />
           </div>
@@ -673,7 +704,7 @@ onBeforeUnmount(() => {
                   <div class="text-sm truncate">{{ u.name }}</div>
                   <div class="mt-0.5 text-xs text-muted">
                     <span>{{ uploadStatusLabel(u) }}</span>
-                    <span> • {{ formatLongDate(u.targetDayDate) }}</span>
+                    <span v-if="isJournalSession"> • {{ formatLongDate(u.targetDayDate) }}</span>
                     <span v-if="u.status === 'uploading' && u.attempts > 1"> • attempt {{ u.attempts }}/3</span>
                   </div>
                 </div>

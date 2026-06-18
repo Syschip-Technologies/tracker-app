@@ -365,7 +365,9 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
       method: 'POST',
       body: {
         scope: 'story-event-draft',
-        draftId
+        draftId,
+        targetKind: 'phase',
+        targetTitle: title.value.trim() || undefined
       }
     });
 

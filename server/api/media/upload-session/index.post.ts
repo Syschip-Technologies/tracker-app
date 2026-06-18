@@ -10,7 +10,9 @@ const BodySchema = z.discriminatedUnion('scope', [
   }),
   z.object({
     scope: z.literal('story-event-draft'),
-    draftId: z.string().regex(/^[A-Za-z0-9_-]{8,96}$/)
+    draftId: z.string().regex(/^[A-Za-z0-9_-]{8,96}$/),
+    targetKind: z.enum(['memory', 'phase']).optional(),
+    targetTitle: z.string().trim().max(160).optional()
   })
 ]);
 
@@ -20,7 +22,10 @@ export default defineEventHandler(async (event) => {
   const parsed = BodySchema.parse({ scope: 'journal', ...(body ?? {}) });
 
   const { token, expiresAt } = parsed.scope === 'story-event-draft'
-    ? await createStoryEventDraftMediaUploadSession(userId, parsed.draftId)
+    ? await createStoryEventDraftMediaUploadSession(userId, parsed.draftId, {
+        targetKind: parsed.targetKind,
+        targetTitle: parsed.targetTitle
+      })
     : await createJournalMediaUploadSession(userId, parsed.dayDate, parsed.maxDayDate);
 
   disableCache(event);

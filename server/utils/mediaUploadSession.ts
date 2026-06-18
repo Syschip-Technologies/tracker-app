@@ -18,6 +18,8 @@ export type StoryEventDraftMediaUploadSession = {
   userId: string;
   scope: 'story-event-draft';
   draftId: string;
+  targetKind?: 'memory' | 'phase';
+  targetTitle?: string;
   expiresAt: number; // epoch ms
   version: number;
 };
@@ -69,11 +71,18 @@ export async function createJournalMediaUploadSession(userId: string, dayDate: s
   return { token: `${payload}.${sig}`, expiresAt: session.expiresAt };
 }
 
-export async function createStoryEventDraftMediaUploadSession(userId: string, draftId: string, now = Date.now()) {
+export async function createStoryEventDraftMediaUploadSession(
+  userId: string,
+  draftId: string,
+  opts: { targetKind?: 'memory' | 'phase'; targetTitle?: string } = {},
+  now = Date.now()
+) {
   const session: StoryEventDraftMediaUploadSession = {
     userId,
     scope: 'story-event-draft',
     draftId,
+    targetKind: opts.targetKind,
+    targetTitle: opts.targetTitle?.trim() || undefined,
     expiresAt: now + MEDIA_UPLOAD_TTL_MS,
     version: MEDIA_UPLOAD_VERSION
   };
@@ -106,6 +115,8 @@ export async function verifyMediaUploadToken(token: string | null | undefined, n
     if (decoded.scope === 'story-event-draft') {
       if (!decoded.draftId || typeof decoded.draftId !== 'string') return null;
       if (!/^[A-Za-z0-9_-]{8,96}$/.test(decoded.draftId)) return null;
+      if (decoded.targetKind !== undefined && decoded.targetKind !== 'memory' && decoded.targetKind !== 'phase') return null;
+      if (decoded.targetTitle !== undefined && typeof decoded.targetTitle !== 'string') return null;
       return decoded as StoryEventDraftMediaUploadSession;
     }
     return null;
