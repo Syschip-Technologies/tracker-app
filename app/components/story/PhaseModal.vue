@@ -357,7 +357,9 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   const draftId = phoneDraftId.value;
   if (!draftId) return;
   const force = !!opts.force;
-  if (!force && phoneSession.value && Date.now() < phoneSession.value.expiresAt - 10_000) return;
+  const existingSession = phoneSession.value;
+  const hasPackedToken = existingSession?.token.startsWith('1~') ?? false;
+  if (!force && hasPackedToken && existingSession && Date.now() < existingSession.expiresAt - 10_000) return;
 
   phoneSessionCreating.value = true;
   try {

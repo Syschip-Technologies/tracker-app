@@ -47,6 +47,8 @@ type CompactStoryEventDraftMediaUploadSession = {
 
 type CompactMediaUploadSession = CompactJournalMediaUploadSession | CompactStoryEventDraftMediaUploadSession;
 
+const PACKED_TOKEN_DELIMITER = '~';
+
 function encodeBase64UrlUtf8(value: string) {
   return Buffer.from(value, 'utf8').toString('base64url');
 }
@@ -78,18 +80,75 @@ function safeEqual(a: string, b: string) {
   return mismatch === 0;
 }
 
+function compactExpirySeconds(expiresAt: number) {
+  return Math.floor(expiresAt / 1000).toString(36);
+}
+
+function parseCompactExpirySeconds(value: string) {
+  const seconds = Number.parseInt(value, 36);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
+}
+
+function encodePackedTokenPayload(parts: string[]) {
+  if (parts.some((part) => !part || part.includes(PACKED_TOKEN_DELIMITER) || part.includes('.'))) {
+    throw createError({ statusCode: 500, statusMessage: 'Invalid upload session payload' });
+  }
+  return parts.join(PACKED_TOKEN_DELIMITER);
+}
+
+function decodePackedSession(payload: string, now: number): MediaUploadSession | null {
+  const parts = payload.split(PACKED_TOKEN_DELIMITER);
+  if (parts[0] !== String(MEDIA_UPLOAD_VERSION)) return null;
+
+  if (parts[1] === 'j') {
+    const [, , userId, dayDate, maxDayDate, expiresAtRaw] = parts;
+    if (parts.length !== 6) return null;
+    if (!userId || !dayDate || !maxDayDate || !expiresAtRaw) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayDate)) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(maxDayDate)) return null;
+    const expiresAt = parseCompactExpirySeconds(expiresAtRaw);
+    if (!expiresAt || expiresAt <= now) return null;
+    return {
+      userId,
+      scope: 'journal',
+      dayDate,
+      maxDayDate,
+      expiresAt,
+      version: MEDIA_UPLOAD_VERSION
+    };
+  }
+
+  if (parts[1] === 'd') {
+    const [, , userId, draftId, targetKindRaw, expiresAtRaw] = parts;
+    if (parts.length !== 6) return null;
+    if (!userId || !draftId || !expiresAtRaw) return null;
+    if (!/^[A-Za-z0-9_-]{8,96}$/.test(draftId)) return null;
+    if (targetKindRaw !== 'm' && targetKindRaw !== 'p' && targetKindRaw !== '-') return null;
+    const expiresAt = parseCompactExpirySeconds(expiresAtRaw);
+    if (!expiresAt || expiresAt <= now) return null;
+    return {
+      userId,
+      scope: 'story-event-draft',
+      draftId,
+      targetKind: targetKindRaw === 'p' ? 'phase' : targetKindRaw === 'm' ? 'memory' : undefined,
+      expiresAt,
+      version: MEDIA_UPLOAD_VERSION
+    };
+  }
+
+  return null;
+}
+
 export async function createJournalMediaUploadSession(userId: string, dayDate: string, maxDayDate: string, now = Date.now()) {
   const expiresAt = now + MEDIA_UPLOAD_TTL_MS;
-  const session: CompactJournalMediaUploadSession = {
-    v: MEDIA_UPLOAD_VERSION,
-    s: 'j',
-    u: userId,
-    d: dayDate,
-    m: maxDayDate,
-    e: Math.floor(expiresAt / 1000)
-  };
-
-  const payload = encodeBase64UrlUtf8(JSON.stringify(session));
+  const payload = encodePackedTokenPayload([
+    String(MEDIA_UPLOAD_VERSION),
+    'j',
+    userId,
+    dayDate,
+    maxDayDate,
+    compactExpirySeconds(expiresAt)
+  ]);
   const sig = await signPayload(payload, MEDIA_UPLOAD_SIGNATURE_BYTES);
   return { token: `${payload}.${sig}`, expiresAt };
 }
@@ -102,16 +161,14 @@ export async function createStoryEventDraftMediaUploadSession(
 ) {
   const expiresAt = now + MEDIA_UPLOAD_TTL_MS;
   const targetKind = opts.targetKind === 'phase' ? 'p' : opts.targetKind === 'memory' ? 'm' : undefined;
-  const session: CompactStoryEventDraftMediaUploadSession = {
-    v: MEDIA_UPLOAD_VERSION,
-    s: 'd',
-    u: userId,
-    d: draftId,
-    k: targetKind,
-    e: Math.floor(expiresAt / 1000)
-  };
-
-  const payload = encodeBase64UrlUtf8(JSON.stringify(session));
+  const payload = encodePackedTokenPayload([
+    String(MEDIA_UPLOAD_VERSION),
+    'd',
+    userId,
+    draftId,
+    targetKind ?? '-',
+    compactExpirySeconds(expiresAt)
+  ]);
   const sig = await signPayload(payload, MEDIA_UPLOAD_SIGNATURE_BYTES);
   return { token: `${payload}.${sig}`, expiresAt };
 }
@@ -182,6 +239,9 @@ export async function verifyMediaUploadToken(token: string | null | undefined, n
   const expectedCompact = await signPayload(payload, MEDIA_UPLOAD_SIGNATURE_BYTES);
   const expectedLegacy = await signPayload(payload);
   if (!safeEqual(expectedCompact, sig) && !safeEqual(expectedLegacy, sig)) return null;
+
+  const packed = decodePackedSession(payload, now);
+  if (packed) return packed;
 
   try {
     const decoded = JSON.parse(decodeBase64UrlUtf8(payload)) as Partial<MediaUploadSession> | Partial<CompactMediaUploadSession>;
