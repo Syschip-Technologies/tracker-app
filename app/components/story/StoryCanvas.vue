@@ -683,6 +683,8 @@ const phaseMarkerElementById = new Map<string, HTMLElement>();
 const phaseMarkerHeightById = shallowReactive<Record<string, number>>({});
 const eventMediaAspectRatioById = shallowReactive<Record<string, number>>({});
 const eventMediaStripStateById = shallowReactive<Record<string, { index: number }>>({});
+const transitioningMediaStripId = ref<string | null>(null);
+let mediaStripTransitionTimer: ReturnType<typeof setTimeout> | null = null;
 let eventCardResizeObserver: ResizeObserver | null = null;
 let phaseMarkerResizeObserver: ResizeObserver | null = null;
 
@@ -876,8 +878,29 @@ const scrollMediaStrip = (strip: MediaStripModel, direction: 'previous' | 'next'
   const totalCount = strip.mediaItems.length;
   if (totalCount <= 1) return;
   const currentIndex = mediaStripIndex(strip.id, totalCount);
-  setMediaStripIndex(strip.id, direction === 'previous' ? currentIndex - 1 : currentIndex + 1, totalCount);
+  const nextIndex = clampNumber(
+    direction === 'previous' ? currentIndex - 1 : currentIndex + 1,
+    0,
+    totalCount - 1
+  );
+  if (nextIndex === currentIndex) return;
+
+  transitioningMediaStripId.value = strip.id;
+  if (mediaStripTransitionTimer) clearTimeout(mediaStripTransitionTimer);
+  mediaStripTransitionTimer = setTimeout(() => {
+    transitioningMediaStripId.value = null;
+    mediaStripTransitionTimer = null;
+  }, 340);
+  setMediaStripIndex(strip.id, nextIndex, totalCount);
 };
+const mediaStripTransitionClass = (stripId: string) => (
+  transitioningMediaStripId.value === stripId
+    ? 'transition-transform duration-300 ease-out'
+    : ''
+);
+onBeforeUnmount(() => {
+  if (mediaStripTransitionTimer) clearTimeout(mediaStripTransitionTimer);
+});
 const eventMediaStripModel = (layout: EventCardLayout): MediaStripModel => ({
   id: `event:${layout.entry.event.id}`,
   cardWidth: layout.cardWidth,
@@ -1667,7 +1690,8 @@ const baseRailD = computed(() => {
               class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2"
             >
               <div
-                class="flex h-full snap-x snap-proximity transition-transform duration-300 ease-out"
+                class="flex h-full snap-x snap-proximity"
+                :class="mediaStripTransitionClass(`event:${layout.entry.event.id}`)"
                 :style="[layout.previewPlan.stripStyle, eventMediaStripView(layout).contentStyle]"
               >
                 <button
@@ -1851,7 +1875,8 @@ const baseRailD = computed(() => {
             >
             <div class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2">
               <div
-                class="flex h-full snap-x snap-proximity transition-transform duration-300 ease-out"
+                class="flex h-full snap-x snap-proximity"
+                :class="mediaStripTransitionClass(`phase:${marker.phase.id}`)"
                 :style="[marker.previewPlan.stripStyle, phaseMediaStripView(marker).contentStyle]"
               >
                 <button
