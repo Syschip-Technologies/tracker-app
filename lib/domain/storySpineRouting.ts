@@ -1909,11 +1909,6 @@ export function buildStoryRibbonModel(params: {
       if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
     }
     if (rangeSlices.length) {
-      enforceMinimumLaneRegionLengths(
-        rangeSlices,
-        rangeSlices[0]!.startY,
-        rangeSlices[rangeSlices.length - 1]!.endY
-      );
       slices.push(...rangeSlices);
     }
   });
