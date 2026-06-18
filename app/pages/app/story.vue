@@ -202,14 +202,7 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
         method: 'POST',
         body: { phaseId: savedPhaseId }
       });
-      const mediaItems = res.items ?? [];
-      const idx = phases.value.findIndex((phase) => phase.id === savedPhaseId);
-      if (idx !== -1) {
-        const next = [...phases.value];
-        const existing = next[idx];
-        if (existing) next.splice(idx, 1, { ...existing, media: mediaItems });
-        phases.value = next;
-      }
+      handlePhasePhoneMediaAttached(savedPhaseId, res.items ?? []);
     }
 
     phaseModalOpen.value = false;
@@ -224,6 +217,15 @@ const requestDeletePhase = (id: string) => {
   if (!phase) return;
   pendingDeleteTarget.value = { kind: 'phase', id, title: phase.title };
   deleteConfirmOpen.value = true;
+};
+
+const handlePhasePhoneMediaAttached = (phaseId: string, items: StoryEventMediaItem[]) => {
+  const idx = phases.value.findIndex((phase) => phase.id === phaseId);
+  if (idx === -1) return;
+  const next = [...phases.value];
+  const existing = next[idx];
+  if (existing) next.splice(idx, 1, { ...existing, media: items });
+  phases.value = next;
 };
 
 watch(phaseModalOpen, (isOpen) => {
@@ -692,6 +694,7 @@ const handleConfirm = () => {
         :submit-error="phaseModalSubmitError"
         @save="handleSavePhase"
         @delete="requestDeletePhase"
+        @phone-media-attached="handlePhasePhoneMediaAttached"
       />
 
       <EventModal
