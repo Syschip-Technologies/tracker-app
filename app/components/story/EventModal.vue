@@ -478,7 +478,6 @@ watch(
               <div class="relative overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
-                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Memory</p>
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
                   <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="open = false" />
@@ -490,8 +489,9 @@ watch(
                   <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
                   <UInput
                     v-model="title"
+                    variant="ghost"
                     class="w-full"
-                    :ui="{ base: ['h-10 min-h-10', titleInvalid ? 'ring-2 ring-error' : undefined].filter(Boolean).join(' ') }"
+                    :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
                   />
                 </div>
 
@@ -546,7 +546,14 @@ watch(
 
                 <div class="space-y-2">
                   <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Description</label>
-                  <UTextarea v-model="description" :rows="4" autoresize class="w-full"/>
+                  <UTextarea
+                    v-model="description"
+                    :rows="4"
+                    autoresize
+                    variant="ghost"
+                    class="w-full"
+                    :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                  />
                 </div>
 
                 <div class="rounded-md bg-muted/95 p-3">
