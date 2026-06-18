@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
@@ -787,6 +787,7 @@ export async function attachEventDraftMediaToEvent(
     .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
     .orderBy(asc(storyEventMediaDrafts.sortOrder), asc(storyEventMediaDrafts.createdAt))
     .all() as Array<{ mediaId: string }>;
+  const selectedMediaIds = rows.map((row) => row.mediaId);
 
   for (const row of rows) {
     const sortOrder = await nextSortOrderForEvent(userId, eventId);
@@ -802,10 +803,16 @@ export async function attachEventDraftMediaToEvent(
       .run();
   }
 
-  await db
-    .delete(storyEventMediaDrafts)
-    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
-    .run();
+  if (selectedMediaIds.length > 0) {
+    await db
+      .delete(storyEventMediaDrafts)
+      .where(and(
+        eq(storyEventMediaDrafts.userId, userId),
+        eq(storyEventMediaDrafts.draftId, draftId),
+        inArray(storyEventMediaDrafts.mediaId, selectedMediaIds)
+      ))
+      .run();
+  }
 
   return await listMediaForEvent(userId, eventId);
 }
@@ -823,6 +830,7 @@ export async function attachEventDraftMediaToPhase(
     .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
     .orderBy(asc(storyEventMediaDrafts.sortOrder), asc(storyEventMediaDrafts.createdAt))
     .all() as Array<{ mediaId: string }>;
+  const selectedMediaIds = rows.map((row) => row.mediaId);
 
   for (const row of rows) {
     const sortOrder = await nextSortOrderForPhase(userId, phaseId);
@@ -838,10 +846,16 @@ export async function attachEventDraftMediaToPhase(
       .run();
   }
 
-  await db
-    .delete(storyEventMediaDrafts)
-    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
-    .run();
+  if (selectedMediaIds.length > 0) {
+    await db
+      .delete(storyEventMediaDrafts)
+      .where(and(
+        eq(storyEventMediaDrafts.userId, userId),
+        eq(storyEventMediaDrafts.draftId, draftId),
+        inArray(storyEventMediaDrafts.mediaId, selectedMediaIds)
+      ))
+      .run();
+  }
 
   return await listMediaForPhase(userId, phaseId);
 }
