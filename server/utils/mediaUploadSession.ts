@@ -42,6 +42,7 @@ type CompactStoryEventDraftMediaUploadSession = {
   u: string;
   d: string;
   k?: 'm' | 'p';
+  t?: string;
   e: number; // epoch seconds
 };
 
@@ -119,11 +120,14 @@ function decodePackedSession(payload: string, now: number): MediaUploadSession |
   }
 
   if (parts[1] === 'd') {
-    const [, , userId, draftId, targetKindRaw, expiresAtRaw] = parts;
-    if (parts.length !== 6) return null;
+    if (parts.length !== 6 && parts.length !== 7) return null;
+    const [, , userId, draftId, targetKindRaw] = parts;
+    const targetTitleRaw = parts.length === 7 ? parts[5] : undefined;
+    const expiresAtRaw = parts.length === 7 ? parts[6] : parts[5];
     if (!userId || !draftId || !expiresAtRaw) return null;
     if (!/^[A-Za-z0-9_-]{8,96}$/.test(draftId)) return null;
     if (targetKindRaw !== 'm' && targetKindRaw !== 'p' && targetKindRaw !== '-') return null;
+    const targetTitle = targetTitleRaw && targetTitleRaw !== '-' ? decodeBase64UrlUtf8(targetTitleRaw).trim() : undefined;
     const expiresAt = parseCompactExpirySeconds(expiresAtRaw);
     if (!expiresAt || expiresAt <= now) return null;
     return {
@@ -131,6 +135,7 @@ function decodePackedSession(payload: string, now: number): MediaUploadSession |
       scope: 'story-event-draft',
       draftId,
       targetKind: targetKindRaw === 'p' ? 'phase' : targetKindRaw === 'm' ? 'memory' : undefined,
+      targetTitle,
       expiresAt,
       version: MEDIA_UPLOAD_VERSION
     };
@@ -156,17 +161,19 @@ export async function createJournalMediaUploadSession(userId: string, dayDate: s
 export async function createStoryEventDraftMediaUploadSession(
   userId: string,
   draftId: string,
-  opts: { targetKind?: 'memory' | 'phase' } = {},
+  opts: { targetKind?: 'memory' | 'phase'; targetTitle?: string | null } = {},
   now = Date.now()
 ) {
   const expiresAt = now + MEDIA_UPLOAD_TTL_MS;
   const targetKind = opts.targetKind === 'phase' ? 'p' : opts.targetKind === 'memory' ? 'm' : undefined;
+  const targetTitle = opts.targetTitle?.trim() ? encodeBase64UrlUtf8(opts.targetTitle.trim()) : undefined;
   const payload = encodePackedTokenPayload([
     String(MEDIA_UPLOAD_VERSION),
     'd',
     userId,
     draftId,
     targetKind ?? '-',
+    targetTitle ?? '-',
     compactExpirySeconds(expiresAt)
   ]);
   const sig = await signPayload(payload, MEDIA_UPLOAD_SIGNATURE_BYTES);
@@ -202,6 +209,7 @@ function decodeCompactSession(decoded: Partial<CompactMediaUploadSession>, now: 
       scope: 'story-event-draft',
       draftId: decoded.d,
       targetKind: decoded.k === 'p' ? 'phase' : decoded.k === 'm' ? 'memory' : undefined,
+      targetTitle: typeof decoded.t === 'string' ? decoded.t : undefined,
       expiresAt: decoded.e * 1000,
       version: decoded.v
     };
