@@ -68,6 +68,7 @@ const draftFiles = ref<DraftMediaFile[]>([]);
 const removeMediaIds = ref<string[]>([]);
 const uploadInputEl = ref<HTMLInputElement | null>(null);
 const toast = useToast();
+const liveMedia = ref<StoryEventMediaItem[] | null>(null);
 
 type PhoneSession = {
   token: string;
@@ -92,6 +93,8 @@ let phoneLocalhostHintShown = false;
 let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let isApplyingEventState = false;
 const EDIT_AUTOSAVE_DELAY_MS = 650;
+const PHONE_POLL_INTERVAL_MS = 1000;
+let phoneRefreshInFlight = false;
 
 const categoryOptions = [
   { label: storyEventCategoryMeta.career.label, value: 'career' as const },
@@ -101,7 +104,7 @@ const categoryOptions = [
   { label: storyEventCategoryMeta.none.label, value: 'none' as const }
 ];
 
-const existingMedia = computed(() => props.event?.media ?? []);
+const existingMedia = computed(() => liveMedia.value ?? props.event?.media ?? []);
 const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
 const modalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const modalContentClass = computed(() => (
@@ -187,6 +190,7 @@ watch(
     completedSave.value = false;
     clearDraftFiles();
     removeMediaIds.value = [];
+    liveMedia.value = null;
     phoneDraftId.value = encodeFileId();
     phoneDraftMedia.value = [];
     phoneSession.value = null;
@@ -271,11 +275,28 @@ const phoneSessionExpired = computed(() => {
 
 const refreshPhoneDraftMedia = async () => {
   const draftId = phoneDraftId.value;
-  if (!draftId) return;
+  if (!draftId || phoneRefreshInFlight) return;
+  phoneRefreshInFlight = true;
   try {
     if (props.mode === 'edit' && props.event?.id) {
+      const draftRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`);
+      const draftItems = draftRes.items ?? [];
+      if (draftItems.length > 0) {
+        const attachRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
+          method: 'POST',
+          body: { eventId: props.event.id }
+        });
+        phoneDraftMedia.value = [];
+        const items = attachRes.items ?? [];
+        liveMedia.value = items;
+        emit('phone-media-attached', props.event.id, items);
+        return;
+      }
+
       const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/events/${encodeURIComponent(props.event.id)}/media`);
-      emit('phone-media-attached', props.event.id, res.items ?? []);
+      const items = res.items ?? [];
+      liveMedia.value = items;
+      emit('phone-media-attached', props.event.id, items);
       return;
     }
 
@@ -283,6 +304,8 @@ const refreshPhoneDraftMedia = async () => {
     phoneDraftMedia.value = res.items ?? [];
   } catch {
     // Draft refresh is best-effort while the phone upload page is active.
+  } finally {
+    phoneRefreshInFlight = false;
   }
 };
 
@@ -298,7 +321,7 @@ function startPhonePolling() {
       return;
     }
     void refreshPhoneDraftMedia();
-  }, 2500);
+  }, PHONE_POLL_INTERVAL_MS);
 }
 
 function stopPhonePolling() {
