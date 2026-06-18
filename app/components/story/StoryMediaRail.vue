@@ -270,6 +270,12 @@ function autoScrollMediaRail(event: DragEvent) {
     viewport.scrollTop += Math.max(3, Math.round((edge - distanceBottom) / 4));
   }
 }
+
+function handleRailDragOver(event: DragEvent) {
+  if (!dragState.value) return;
+  event.preventDefault();
+  autoScrollMediaRail(event);
+}
 </script>
 
 <template>
@@ -321,7 +327,12 @@ function autoScrollMediaRail(event: DragEvent) {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
-      <div v-if="railItems.length > 0" ref="railViewportRef" class="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div
+        v-if="railItems.length > 0"
+        ref="railViewportRef"
+        class="min-h-0 flex-1 overflow-y-auto pr-1"
+        @dragover="handleRailDragOver"
+      >
         <div class="flex items-start gap-3">
           <div
             v-for="(columnItems, columnIndex) in masonryColumns"
@@ -333,15 +344,13 @@ function autoScrollMediaRail(event: DragEvent) {
               :key="item.key"
               class="group relative"
               :class="[dragEdgeClass(item), dragState?.key === item.key ? 'opacity-55' : '']"
-              draggable="true"
-              @dragstart="startMediaDrag(item, $event)"
               @dragover="updateMediaDragTarget(item, $event)"
               @drop="dropMediaItem(item, $event)"
               @dragend="endMediaDrag"
             >
               <button
                 type="button"
-                class="relative block w-full cursor-grab overflow-hidden rounded-md border text-left active:cursor-grabbing"
+                class="relative block w-full overflow-hidden rounded-md border text-left"
                 :class="[
                   isLoaded(item) ? 'border-default bg-default' : 'border-transparent bg-transparent'
                 ]"
@@ -356,6 +365,7 @@ function autoScrollMediaRail(event: DragEvent) {
                   v-if="item.mediaKind === 'image' || item.source !== 'draft'"
                   :src="item.src"
                   alt=""
+                  draggable="false"
                   class="absolute inset-0 block h-full w-full object-cover"
                   :class="isLoaded(item) ? 'opacity-100' : 'opacity-0'"
                   loading="lazy"
@@ -366,6 +376,7 @@ function autoScrollMediaRail(event: DragEvent) {
                 <video
                   v-else
                   :src="item.src"
+                  draggable="false"
                   class="absolute inset-0 block h-full w-full object-cover"
                   :class="isLoaded(item) ? 'opacity-100' : 'opacity-0'"
                   muted
@@ -390,6 +401,19 @@ function autoScrollMediaRail(event: DragEvent) {
                   {{ durationLabel(item) }}
                 </div>
               </button>
+
+              <div
+                role="button"
+                tabindex="0"
+                draggable="true"
+                class="absolute left-2 top-2 flex h-7 w-7 cursor-grab items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow-sm transition-opacity hover:bg-black/80 active:cursor-grabbing group-hover:opacity-100"
+                aria-label="Drag to reorder media"
+                @dragstart.stop="startMediaDrag(item, $event)"
+                @dragend="endMediaDrag"
+                @click.stop
+              >
+                <UIcon name="i-lucide-grip-vertical" class="h-4 w-4" />
+              </div>
 
               <button
                 type="button"
