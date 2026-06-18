@@ -1661,6 +1661,12 @@ function autoScrollMediaGrid(event: DragEvent) {
   }
 }
 
+function handleMediaGridDragOver(event: DragEvent) {
+  if (!mediaDragState.value) return;
+  event.preventDefault();
+  autoScrollMediaGrid(event);
+}
+
 function startPhonePolling() {
   if (phonePollTimer) clearInterval(phonePollTimer);
   void refreshMedia({ silent: true, force: true });
@@ -2713,6 +2719,7 @@ onBeforeUnmount(() => {
                   ref="captureGridViewportRef"
                   class="min-h-0 flex-1"
                   :class="captureGridWrapClass"
+                  @dragover="handleMediaGridDragOver"
                 >
                   <div class="flex items-start gap-3" :class="captureGridContentClass">
                     <div
@@ -2725,8 +2732,6 @@ onBeforeUnmount(() => {
                         :key="m.id"
                         class="group relative"
                         :class="[mediaDragEdgeClass(m), mediaDragState?.id === m.id ? 'opacity-55' : '']"
-                        draggable="true"
-                        @dragstart="startMediaDrag(m, $event)"
                         @dragover="updateMediaDragTarget(m, $event)"
                         @drop="dropMediaItem(m, $event)"
                         @dragend="endMediaDrag"
@@ -2747,6 +2752,7 @@ onBeforeUnmount(() => {
                           <img
                             :src="memoryGalleryTileSrc(m)"
                             alt=""
+                            draggable="false"
                             class="absolute inset-0 block h-full w-full object-cover"
                             :class="isMemoryOriginalResolved(m) ? 'opacity-100' : 'opacity-0'"
                             loading="lazy"
@@ -2770,6 +2776,19 @@ onBeforeUnmount(() => {
                             {{ mediaDurationLabel(m.durationMs) }}
                           </div>
                         </button>
+
+                        <div
+                          role="button"
+                          tabindex="0"
+                          draggable="true"
+                          class="absolute left-2 top-2 flex h-7 w-7 cursor-grab items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow-sm transition-opacity hover:bg-black/80 active:cursor-grabbing group-hover:opacity-100"
+                          aria-label="Drag to reorder media"
+                          @dragstart.stop="startMediaDrag(m, $event)"
+                          @dragend="endMediaDrag"
+                          @click.stop
+                        >
+                          <UIcon name="i-lucide-grip-vertical" class="h-4 w-4" />
+                        </div>
 
                         <button
                           type="button"
