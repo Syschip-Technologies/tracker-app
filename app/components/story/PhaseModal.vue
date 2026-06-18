@@ -694,18 +694,37 @@ watch(
                   />
                 </div>
 
-                <div class="rounded-md bg-muted/95 p-3">
-                  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="text-sm font-medium text-default">Add media</div>
-                    <div class="flex flex-wrap gap-2">
-                      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-computer" class="app-soft-primary-action" @click="uploadInputEl?.click()">
-                        From computer
-                      </UButton>
-                      <UButton size="sm" color="neutral" variant="ghost" class="app-soft-primary-action" icon="i-lucide-smartphone" @click="openPhoneUploadDialog">
-                        From phone
-                      </UButton>
-                    </div>
-                  </div>
+                <div class="flex justify-center">
+                  <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
+                    <UButton
+                      color="neutral"
+                      variant="outline"
+                      trailing-icon="i-lucide-chevron-down"
+                      class="app-soft-primary-action"
+                    >
+                      Add media
+                    </UButton>
+                    <template #content>
+                      <div class="w-44 space-y-1 p-1.5">
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
+                          @click="openPhoneUploadDialog"
+                        >
+                          <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
+                          <span>From phone</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
+                          @click="uploadInputEl?.click()"
+                        >
+                          <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
+                          <span>From computer</span>
+                        </button>
+                      </div>
+                    </template>
+                  </UPopover>
                 </div>
 
                 <UAlert v-if="visibleError" color="error" variant="soft" :title="visibleError" />
