@@ -468,6 +468,67 @@ const removeExistingMedia = async (mediaId: string) => {
   }
 };
 
+function orderByIds<T extends { id: string }>(items: T[], ids: string[]) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const seen = new Set<string>();
+  const ordered: T[] = [];
+  for (const id of ids) {
+    const item = byId.get(id);
+    if (!item || seen.has(id)) continue;
+    seen.add(id);
+    ordered.push(item);
+  }
+  return [
+    ...ordered,
+    ...items.filter((item) => !seen.has(item.id))
+  ];
+}
+
+const reorderDraftFiles = (ids: string[]) => {
+  draftFiles.value = orderByIds(draftFiles.value, ids);
+};
+
+const reorderPhoneDraftMedia = async (ids: string[]) => {
+  const draftId = phoneDraftId.value;
+  if (!draftId) return;
+  const previous = phoneDraftMedia.value;
+  phoneDraftMedia.value = orderByIds(previous, ids);
+  try {
+    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/order`, {
+      method: 'PUT',
+      body: { mediaIds: ids }
+    });
+    phoneDraftMedia.value = res.items ?? [];
+  } catch (err: any) {
+    phoneDraftMedia.value = previous;
+    toast.add({ title: 'Could not reorder media', description: err?.statusMessage ?? err?.message ?? '' });
+  }
+};
+
+const reorderExistingMedia = async (ids: string[]) => {
+  const eventId = props.event?.id;
+  if (props.mode !== 'edit' || !eventId) return;
+
+  const previous = existingMedia.value;
+  const optimistic = orderByIds(previous, ids);
+  liveMedia.value = optimistic;
+  emit('phone-media-attached', eventId, optimistic);
+
+  try {
+    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/events/${encodeURIComponent(eventId)}/media/order`, {
+      method: 'PUT',
+      body: { mediaIds: ids }
+    });
+    const items = res.items ?? [];
+    liveMedia.value = items;
+    emit('phone-media-attached', eventId, items);
+  } catch (err: any) {
+    liveMedia.value = previous;
+    emit('phone-media-attached', eventId, previous);
+    toast.add({ title: 'Could not reorder media', description: err?.statusMessage ?? err?.message ?? '' });
+  }
+};
+
 const discardPhoneDraft = async () => {
   const draftId = phoneDraftId.value;
   if (!draftId || completedSave.value) return;
@@ -767,6 +828,9 @@ watch(
             @remove-existing="removeExistingMedia"
             @remove-draft="removeDraftFile"
             @remove-phone="removePhoneDraftMedia"
+            @reorder-existing="reorderExistingMedia"
+            @reorder-draft="reorderDraftFiles"
+            @reorder-phone="reorderPhoneDraftMedia"
           />
         </div>
       </div>

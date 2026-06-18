@@ -546,6 +546,37 @@ export async function attachMediaToEvent(
   return await listMediaForEvent(userId, eventId);
 }
 
+export async function reorderMediaForEvent(userId: string, eventId: string, mediaIds: string[]): Promise<StoryEventMediaItem[]> {
+  await ensureEventExists(userId, eventId);
+  const db = getDb();
+  const current = await listMediaForEvent(userId, eventId);
+  const currentIds = new Set(current.map((item) => item.id));
+  const seen = new Set<string>();
+  const requested = mediaIds.filter((id) => {
+    if (!currentIds.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const finalOrder = [
+    ...requested,
+    ...current.map((item) => item.id).filter((id) => !seen.has(id))
+  ];
+
+  for (let index = 0; index < finalOrder.length; index += 1) {
+    const mediaId = finalOrder[index]!;
+    await db.update(storyEventMedia)
+      .set({ sortOrder: index })
+      .where(and(
+        eq(storyEventMedia.userId, userId),
+        eq(storyEventMedia.eventId, eventId),
+        eq(storyEventMedia.mediaId, mediaId)
+      ))
+      .run();
+  }
+
+  return await listMediaForEvent(userId, eventId);
+}
+
 export async function listMediaForPhase(userId: string, phaseId: string): Promise<StoryEventMediaItem[]> {
   await ensurePhaseExists(userId, phaseId);
 
@@ -653,6 +684,37 @@ export async function attachMediaToPhase(
     })
     .onConflictDoNothing({ target: [storyPhaseMedia.userId, storyPhaseMedia.phaseId, storyPhaseMedia.mediaId] })
     .run();
+
+  return await listMediaForPhase(userId, phaseId);
+}
+
+export async function reorderMediaForPhase(userId: string, phaseId: string, mediaIds: string[]): Promise<StoryEventMediaItem[]> {
+  await ensurePhaseExists(userId, phaseId);
+  const db = getDb();
+  const current = await listMediaForPhase(userId, phaseId);
+  const currentIds = new Set(current.map((item) => item.id));
+  const seen = new Set<string>();
+  const requested = mediaIds.filter((id) => {
+    if (!currentIds.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const finalOrder = [
+    ...requested,
+    ...current.map((item) => item.id).filter((id) => !seen.has(id))
+  ];
+
+  for (let index = 0; index < finalOrder.length; index += 1) {
+    const mediaId = finalOrder[index]!;
+    await db.update(storyPhaseMedia)
+      .set({ sortOrder: index })
+      .where(and(
+        eq(storyPhaseMedia.userId, userId),
+        eq(storyPhaseMedia.phaseId, phaseId),
+        eq(storyPhaseMedia.mediaId, mediaId)
+      ))
+      .run();
+  }
 
   return await listMediaForPhase(userId, phaseId);
 }
@@ -770,6 +832,36 @@ export async function attachMediaToEventDraft(
     })
     .onConflictDoNothing({ target: [storyEventMediaDrafts.userId, storyEventMediaDrafts.draftId, storyEventMediaDrafts.mediaId] })
     .run();
+
+  return await listMediaForEventDraft(userId, draftId);
+}
+
+export async function reorderMediaForEventDraft(userId: string, draftId: string, mediaIds: string[]): Promise<StoryEventMediaItem[]> {
+  const db = getDb();
+  const current = await listMediaForEventDraft(userId, draftId);
+  const currentIds = new Set(current.map((item) => item.id));
+  const seen = new Set<string>();
+  const requested = mediaIds.filter((id) => {
+    if (!currentIds.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const finalOrder = [
+    ...requested,
+    ...current.map((item) => item.id).filter((id) => !seen.has(id))
+  ];
+
+  for (let index = 0; index < finalOrder.length; index += 1) {
+    const mediaId = finalOrder[index]!;
+    await db.update(storyEventMediaDrafts)
+      .set({ sortOrder: index })
+      .where(and(
+        eq(storyEventMediaDrafts.userId, userId),
+        eq(storyEventMediaDrafts.draftId, draftId),
+        eq(storyEventMediaDrafts.mediaId, mediaId)
+      ))
+      .run();
+  }
 
   return await listMediaForEventDraft(userId, draftId);
 }

@@ -39,11 +39,21 @@ const emit = defineEmits<{
   'remove-existing': [id: string];
   'remove-draft': [id: string];
   'remove-phone': [id: string];
+  'reorder-existing': [ids: string[]];
+  'reorder-draft': [ids: string[]];
+  'reorder-phone': [ids: string[]];
 }>();
 
 const loadedByKey = ref<Record<string, boolean>>({});
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
+const railViewportRef = ref<HTMLElement | null>(null);
+const dragState = ref<{
+  key: string;
+  source: RailItem['source'];
+  overKey: string | null;
+  after: boolean;
+} | null>(null);
 
 function aspectForMedia(item: Pick<StoryEventMediaItem, 'aspectRatio' | 'width' | 'height'>) {
   if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
@@ -153,6 +163,7 @@ function removeItem(item: RailItem) {
 }
 
 function openSlideshow(item: RailItem) {
+  if (dragState.value) return;
   const index = railItems.value.findIndex((candidate) => candidate.key === item.key);
   if (index === -1) return;
   slideshowIndex.value = index;
@@ -167,6 +178,97 @@ function tileStyle(item: RailItem) {
 
 function durationLabel(item: RailItem) {
   return formatMediaDuration(item.durationMs);
+}
+
+function orderedIdsForSource(source: RailItem['source']) {
+  return railItems.value
+    .filter((item) => item.source === source)
+    .map((item) => item.id);
+}
+
+function emitReorder(source: RailItem['source'], ids: string[]) {
+  if (source === 'existing') emit('reorder-existing', ids);
+  else if (source === 'draft') emit('reorder-draft', ids);
+  else emit('reorder-phone', ids);
+}
+
+function startMediaDrag(item: RailItem, event: DragEvent) {
+  dragState.value = {
+    key: item.key,
+    source: item.source,
+    overKey: item.key,
+    after: false
+  };
+  event.dataTransfer?.setData('text/plain', item.key);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+}
+
+function updateMediaDragTarget(item: RailItem, event: DragEvent) {
+  const current = dragState.value;
+  if (!current || current.source !== item.source) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+
+  const target = event.currentTarget as HTMLElement | null;
+  const rect = target?.getBoundingClientRect();
+  const after = rect ? event.clientY > rect.top + rect.height / 2 : false;
+  dragState.value = { ...current, overKey: item.key, after };
+  autoScrollMediaRail(event);
+}
+
+function dropMediaItem(item: RailItem, event: DragEvent) {
+  const current = dragState.value;
+  if (!current || current.source !== item.source) return;
+  event.preventDefault();
+  const sourceItems = railItems.value.filter((candidate) => candidate.source === current.source);
+  const fromIndex = sourceItems.findIndex((candidate) => candidate.key === current.key);
+  const targetIndex = sourceItems.findIndex((candidate) => candidate.key === item.key);
+  if (fromIndex === -1 || targetIndex === -1) {
+    dragState.value = null;
+    return;
+  }
+
+  const next = [...sourceItems];
+  const [moved] = next.splice(fromIndex, 1);
+  if (!moved) {
+    dragState.value = null;
+    return;
+  }
+  let insertIndex = targetIndex + (current.after ? 1 : 0);
+  if (fromIndex < insertIndex) insertIndex -= 1;
+  next.splice(Math.max(0, Math.min(next.length, insertIndex)), 0, moved);
+
+  const nextIds = next.map((candidate) => candidate.id);
+  if (nextIds.join('|') !== orderedIdsForSource(current.source).join('|')) {
+    emitReorder(current.source, nextIds);
+  }
+  dragState.value = null;
+}
+
+function endMediaDrag() {
+  dragState.value = null;
+}
+
+function dragEdgeClass(item: RailItem) {
+  const current = dragState.value;
+  if (!current || current.source !== item.source || current.overKey !== item.key) return '';
+  return current.after
+    ? 'after:absolute after:inset-x-1 after:-bottom-1.5 after:h-1 after:rounded-full after:bg-primary'
+    : 'before:absolute before:inset-x-1 before:-top-1.5 before:h-1 before:rounded-full before:bg-primary';
+}
+
+function autoScrollMediaRail(event: DragEvent) {
+  const viewport = railViewportRef.value;
+  if (!viewport) return;
+  const rect = viewport.getBoundingClientRect();
+  const edge = 72;
+  const distanceTop = event.clientY - rect.top;
+  const distanceBottom = rect.bottom - event.clientY;
+  if (distanceTop < edge) {
+    viewport.scrollTop -= Math.max(3, Math.round((edge - distanceTop) / 4));
+  } else if (distanceBottom < edge) {
+    viewport.scrollTop += Math.max(3, Math.round((edge - distanceBottom) / 4));
+  }
 }
 </script>
 
@@ -219,17 +321,27 @@ function durationLabel(item: RailItem) {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
-      <div v-if="railItems.length > 0" class="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div v-if="railItems.length > 0" ref="railViewportRef" class="min-h-0 flex-1 overflow-y-auto pr-1">
         <div class="flex items-start gap-3">
           <div
             v-for="(columnItems, columnIndex) in masonryColumns"
             :key="`story-media-column-${columnIndex}`"
             class="flex min-w-0 flex-1 flex-col gap-3"
           >
-            <div v-for="item in columnItems" :key="item.key" class="group relative">
+            <div
+              v-for="item in columnItems"
+              :key="item.key"
+              class="group relative"
+              :class="[dragEdgeClass(item), dragState?.key === item.key ? 'opacity-55' : '']"
+              draggable="true"
+              @dragstart="startMediaDrag(item, $event)"
+              @dragover="updateMediaDragTarget(item, $event)"
+              @drop="dropMediaItem(item, $event)"
+              @dragend="endMediaDrag"
+            >
               <button
                 type="button"
-                class="relative block w-full overflow-hidden rounded-md border text-left"
+                class="relative block w-full cursor-grab overflow-hidden rounded-md border text-left active:cursor-grabbing"
                 :class="[
                   isLoaded(item) ? 'border-default bg-default' : 'border-transparent bg-transparent'
                 ]"
