@@ -294,8 +294,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
       body: {
         scope: 'story-event-draft',
         draftId,
-        targetKind: 'memory',
-        targetTitle: title.value.trim() || undefined
+        targetKind: 'memory'
       }
     });
 
