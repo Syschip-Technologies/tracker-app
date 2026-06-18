@@ -231,6 +231,11 @@ const captureGridWrapClass = computed(() => 'overflow-y-auto pr-1');
 const captureGridContentClass = computed(() => (
   captureGridLayoutReady.value ? 'opacity-100' : 'pointer-events-none opacity-0'
 ));
+const mediaDragState = ref<{
+  id: string;
+  overId: string | null;
+  after: boolean;
+} | null>(null);
 
 let captureGridMeasureRaf: number | null = null;
 let activeMediaRequestId = 0;
@@ -1548,6 +1553,114 @@ async function removeMedia(id: string) {
   }
 }
 
+function orderMediaByIds(items: DayMediaItem[], ids: string[]) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const seen = new Set<string>();
+  const ordered: DayMediaItem[] = [];
+  for (const id of ids) {
+    const item = byId.get(id);
+    if (!item || seen.has(id)) continue;
+    seen.add(id);
+    ordered.push(item);
+  }
+  return [
+    ...ordered,
+    ...items.filter((item) => !seen.has(item.id))
+  ];
+}
+
+async function reorderMediaItems(ids: string[]) {
+  const previous = mediaItems.value;
+  const optimistic = orderMediaByIds(previous, ids);
+  if (optimistic.map((item) => item.id).join('|') === previous.map((item) => item.id).join('|')) return;
+
+  mediaItems.value = optimistic;
+  upsertMediaCache(props.dateKey, optimistic);
+  mediaError.value = null;
+
+  try {
+    const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
+      method: 'PUT',
+      body: { mediaIds: ids }
+    });
+    const nextItems = res.items ?? optimistic;
+    mediaItems.value = nextItems;
+    upsertMediaCache(props.dateKey, nextItems);
+  } catch (err: any) {
+    mediaItems.value = previous;
+    upsertMediaCache(props.dateKey, previous);
+    mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to reorder media';
+  }
+}
+
+function startMediaDrag(item: DayMediaItem, event: DragEvent) {
+  mediaDragState.value = { id: item.id, overId: item.id, after: false };
+  event.dataTransfer?.setData('text/plain', item.id);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+}
+
+function updateMediaDragTarget(item: DayMediaItem, event: DragEvent) {
+  const current = mediaDragState.value;
+  if (!current) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  const target = event.currentTarget as HTMLElement | null;
+  const rect = target?.getBoundingClientRect();
+  const after = rect ? event.clientY > rect.top + rect.height / 2 : false;
+  mediaDragState.value = { ...current, overId: item.id, after };
+  autoScrollMediaGrid(event);
+}
+
+function dropMediaItem(item: DayMediaItem, event: DragEvent) {
+  const current = mediaDragState.value;
+  if (!current) return;
+  event.preventDefault();
+  const fromIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.id);
+  const targetIndex = mediaItems.value.findIndex((candidate) => candidate.id === item.id);
+  if (fromIndex === -1 || targetIndex === -1) {
+    mediaDragState.value = null;
+    return;
+  }
+
+  const next = [...mediaItems.value];
+  const [moved] = next.splice(fromIndex, 1);
+  if (!moved) {
+    mediaDragState.value = null;
+    return;
+  }
+  let insertIndex = targetIndex + (current.after ? 1 : 0);
+  if (fromIndex < insertIndex) insertIndex -= 1;
+  next.splice(Math.max(0, Math.min(next.length, insertIndex)), 0, moved);
+  mediaDragState.value = null;
+  void reorderMediaItems(next.map((candidate) => candidate.id));
+}
+
+function endMediaDrag() {
+  mediaDragState.value = null;
+}
+
+function mediaDragEdgeClass(item: DayMediaItem) {
+  const current = mediaDragState.value;
+  if (!current || current.overId !== item.id) return '';
+  return current.after
+    ? 'after:absolute after:inset-x-1 after:-bottom-1.5 after:h-1 after:rounded-full after:bg-primary'
+    : 'before:absolute before:inset-x-1 before:-top-1.5 before:h-1 before:rounded-full before:bg-primary';
+}
+
+function autoScrollMediaGrid(event: DragEvent) {
+  const viewport = captureGridViewportRef.value;
+  if (!viewport) return;
+  const rect = viewport.getBoundingClientRect();
+  const edge = 72;
+  const distanceTop = event.clientY - rect.top;
+  const distanceBottom = rect.bottom - event.clientY;
+  if (distanceTop < edge) {
+    viewport.scrollTop -= Math.max(3, Math.round((edge - distanceTop) / 4));
+  } else if (distanceBottom < edge) {
+    viewport.scrollTop += Math.max(3, Math.round((edge - distanceBottom) / 4));
+  }
+}
+
 function startPhonePolling() {
   if (phonePollTimer) clearInterval(phonePollTimer);
   void refreshMedia({ silent: true, force: true });
@@ -1786,6 +1899,7 @@ function primeSlideshowAround(index: number) {
 }
 
 function openSlideshow(index: number) {
+  if (mediaDragState.value) return;
   if (!mediaItems.value.length) return;
   const max = mediaItems.value.length - 1;
   slideshowIndex.value = Math.min(max, Math.max(0, index));
@@ -2606,10 +2720,20 @@ onBeforeUnmount(() => {
                       :key="`capture-column-${columnIndex}`"
                       class="flex min-w-0 flex-1 flex-col gap-3"
                     >
-                      <div v-for="{ item: m, index } in columnItems" :key="m.id" class="group relative">
+                      <div
+                        v-for="{ item: m, index } in columnItems"
+                        :key="m.id"
+                        class="group relative"
+                        :class="[mediaDragEdgeClass(m), mediaDragState?.id === m.id ? 'opacity-55' : '']"
+                        draggable="true"
+                        @dragstart="startMediaDrag(m, $event)"
+                        @dragover="updateMediaDragTarget(m, $event)"
+                        @drop="dropMediaItem(m, $event)"
+                        @dragend="endMediaDrag"
+                      >
                         <button
                           type="button"
-                          class="relative block w-full overflow-hidden rounded-md border"
+                          class="relative block w-full cursor-grab overflow-hidden rounded-md border active:cursor-grabbing"
                           :class="isMemoryOriginalResolved(m) ? 'border-default bg-default' : 'border-transparent bg-transparent'"
                           :style="captureTileAspectStyle(m)"
                           @click="openSlideshow(index)"

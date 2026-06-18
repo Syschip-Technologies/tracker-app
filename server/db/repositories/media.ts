@@ -306,3 +306,29 @@ export async function detachMediaFromDay(userId: string, dayDate: string, mediaI
 
   return { deleted };
 }
+
+export async function reorderMediaForDay(userId: string, dayDate: string, mediaIds: string[]): Promise<DayMediaItem[]> {
+  const db = getDb();
+  const current = await listMediaForDay(userId, dayDate);
+  const currentIds = new Set(current.map((item) => item.id));
+  const seen = new Set<string>();
+  const requested = mediaIds.filter((id) => {
+    if (!currentIds.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const finalOrder = [
+    ...requested,
+    ...current.map((item) => item.id).filter((id) => !seen.has(id))
+  ];
+
+  for (let index = 0; index < finalOrder.length; index += 1) {
+    const mediaId = finalOrder[index]!;
+    await db.update(dayMedia)
+      .set({ sortOrder: index })
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate), eq(dayMedia.mediaId, mediaId)))
+      .run();
+  }
+
+  return await listMediaForDay(userId, dayDate);
+}
