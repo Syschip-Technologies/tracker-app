@@ -127,6 +127,54 @@ type PhaseMediaPreviewPlan = {
 };
 
 type LayoutRect = { left: number; top: number; right: number; bottom: number };
+type StoryCardPlacementSide = 'left' | 'right';
+type StoryCardPlacementCandidate =
+  | {
+    kind: 'event';
+    id: string;
+    entry: EventTimelineEntry;
+    targetY: number;
+    preferredSide: StoryCardPlacementSide;
+    sideOptions: StoryCardPlacementSide[];
+    sectionKey: string;
+    sortRank: number;
+  }
+  | {
+    kind: 'phase';
+    id: string;
+    phase: StoryPhase;
+    anchor: StoryRibbonPhaseStartAnchor;
+    sectionKey: string;
+    sectionLabel: string;
+    targetY: number;
+    preferredSide: StoryCardPlacementSide;
+    sideOptions: StoryCardPlacementSide[];
+    sortRank: number;
+  };
+type StoryCardPlacementResult =
+  | {
+    kind: 'event';
+    id: string;
+    candidate: Extract<StoryCardPlacementCandidate, { kind: 'event' }>;
+    side: StoryCardPlacementSide;
+    cardLeft: number;
+    cardTop: number;
+    cardWidth: number;
+    cardHeight: number;
+    targetY: number;
+  }
+  | {
+    kind: 'phase';
+    id: string;
+    candidate: Extract<StoryCardPlacementCandidate, { kind: 'phase' }>;
+    side: StoryCardPlacementSide;
+    cardLeft: number;
+    cardTop: number;
+    cardWidth: number;
+    cardHeight: number;
+    targetY: number;
+    previewPlan: PhaseMediaPreviewPlan;
+  };
 type DistributiveOmit<T, K extends keyof any> = T extends unknown ? Omit<T, K> : never;
 type DraftTimelineEntry = DistributiveOmit<TimelineEntry, 'spacerBefore' | 'top' | 'centerY'>;
 
@@ -192,10 +240,6 @@ const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
 const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const rectsIntersect = (
-  left: LayoutRect,
-  right: LayoutRect
-) => left.left < right.right && left.right > right.left && left.top < right.bottom && left.bottom > right.top;
 const rectOverlapArea = (left: LayoutRect, right: LayoutRect) => {
   const width = Math.max(0, Math.min(left.right, right.right) - Math.max(left.left, right.left));
   const height = Math.max(0, Math.min(left.bottom, right.bottom) - Math.max(left.top, right.top));
@@ -722,119 +766,6 @@ onMounted(() => {
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
 const eventCardHeightPx = (event: StoryEvent) => eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
-const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'cardTop' | 'cardWidth' | 'cardHeight'>): LayoutRect => ({
-  left: layout.cardLeft - EVENT_CARD_MARKER_CLEARANCE_PX,
-  top: layout.cardTop - EVENT_CARD_MARKER_CLEARANCE_PX,
-  right: layout.cardLeft + layout.cardWidth + EVENT_CARD_MARKER_CLEARANCE_PX,
-  bottom: layout.cardTop + layout.cardHeight + EVENT_CARD_MARKER_CLEARANCE_PX
-});
-const eventCardTopPx = (
-  entry: EventTimelineEntry,
-  cardLeft: number,
-  cardWidth: number,
-  targetY: number,
-  extraBlockers: LayoutRect[] = []
-) => {
-  const cardHeight = eventCardHeightPx(entry.event);
-  const desiredTop = targetY - (cardHeight / 2);
-  const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
-  const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_BOUNDARY_CLEARANCE_PX;
-  const maxTop = sectionLayout
-    ? Math.max(minTop, sectionLayout.end - EVENT_CARD_BOUNDARY_CLEARANCE_PX - cardHeight)
-    : Number.POSITIVE_INFINITY;
-  const blockers = [...phaseMarkerLayouts.value.map(phaseMarkerRect), ...extraBlockers];
-  const candidates = new Set<number>();
-  const addCandidate = (value: number) => {
-    candidates.add(Math.round(clampNumber(value, minTop, maxTop)));
-  };
-
-  addCandidate(desiredTop);
-  blockers.forEach((blocker) => {
-    addCandidate(blocker.top - EVENT_CARD_MARKER_CLEARANCE_PX - cardHeight);
-    addCandidate(blocker.bottom + EVENT_CARD_MARKER_CLEARANCE_PX);
-  });
-
-  let bestTop = Math.round(clampNumber(desiredTop, minTop, maxTop));
-  let bestScore = Number.POSITIVE_INFINITY;
-  const topConstrained = desiredTop < minTop;
-  [...candidates].forEach((candidateTop) => {
-    const rect = {
-      left: cardLeft,
-      top: candidateTop,
-      right: cardLeft + cardWidth,
-      bottom: candidateTop + cardHeight
-    };
-    const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
-    const displacement = Math.abs(candidateTop - desiredTop);
-    const score = (overlapArea * 100_000)
-      + (topConstrained ? candidateTop : displacement);
-    if (score < bestScore) {
-      bestScore = score;
-      bestTop = candidateTop;
-    }
-  });
-
-  return bestTop;
-};
-const eventCardLeftPx = (entry: EventTimelineEntry) => {
-  const width = eventCardWidthPx.value;
-  if (eventCardSide(entry.event.id) === 'left') {
-    return Math.max(eventCardMinLeftPx.value, leftCardMaxLeftPx(width));
-  }
-  return rightCardMinLeftPx();
-};
-const eventCardLayouts = computed<EventCardLayout[]>(() => {
-  const placedEventRects: LayoutRect[] = [];
-  return expandedEntries.value
-    .filter((entry): entry is EventTimelineEntry => entry.kind === 'event')
-    .map((entry) => {
-      const side = eventCardSide(entry.event.id);
-      const cardLeft = eventCardLeftPx(entry);
-      const cardWidth = eventCardWidthPx.value;
-      const previewPlan = eventPreviewPlan(entry.event);
-      const cardHeight = eventCardHeightPx(entry.event);
-      const targetY = eventTargetYOnSpine(entry);
-      const cardTop = eventCardTopPx(entry, cardLeft, cardWidth, targetY, placedEventRects);
-      const cardCenterY = cardTop + (cardHeight / 2);
-      const cardEdgeX = side === 'left' ? cardLeft + cardWidth : cardLeft;
-      const connectorEndX = centerlineX.value + (
-        (side === 'left' ? -1 : 1) * (spineTargetRingRadiusPx.value + EVENT_CONNECTOR_ARROW_GAP_PX)
-      );
-      const connectorLineEndX = connectorEndX + (
-        (side === 'left' ? -1 : 1) * (spineTargetRingOuterRadiusPx.value * 2.25)
-      );
-      const connectorPath = connectorPathToTarget({
-        targetX: connectorLineEndX,
-        targetY,
-        cardEdgeX,
-        cardMidY: cardCenterY,
-        side,
-        minInset: 16,
-        maxInset: 64
-      });
-      placedEventRects.push({
-        left: cardLeft - EVENT_CARD_MARKER_CLEARANCE_PX,
-        top: cardTop - EVENT_CARD_MARKER_CLEARANCE_PX,
-        right: cardLeft + cardWidth + EVENT_CARD_MARKER_CLEARANCE_PX,
-        bottom: cardTop + cardHeight + EVENT_CARD_MARKER_CLEARANCE_PX
-      });
-
-      return {
-        entry,
-        side,
-        cardLeft,
-        cardTop,
-        cardWidth,
-        cardHeight,
-        previewPlan,
-        targetY,
-        cardCenterY,
-        connectorPath,
-        connectorEndX,
-        isDisplaced: Math.abs(cardCenterY - targetY) > 4
-      };
-    });
-});
 const setEventCardRef = (eventId: string, el: Element | null) => {
   const existing = eventCardElementById.get(eventId);
   if (existing && existing !== el) {
@@ -919,12 +850,13 @@ const phaseStartAnchorById = computed(() => {
   return new Map((ribbonModel.value.phaseStartAnchors ?? []).map((anchor) => [anchor.phaseId, anchor]));
 });
 const phaseMarkerMinLeftPx = computed(() => storyFieldLeftPx.value);
-const phaseMarkerCandidateTops = (args: {
+const storyCardCandidateTops = (args: {
   desiredTop: number;
-  markerHeight: number;
+  cardHeight: number;
   minTop: number;
   maxTop: number;
   blockers: LayoutRect[];
+  clearancePx: number;
 }) => {
   const values = new Set<number>();
   const add = (value: number) => values.add(Math.round(clampNumber(value, args.minTop, args.maxTop)));
@@ -944,8 +876,8 @@ const phaseMarkerCandidateTops = (args: {
   ].forEach((offset) => add(args.desiredTop + offset));
 
   args.blockers.forEach((blocker) => {
-    add(blocker.top - args.markerHeight - PHASE_MARKER_CLEARANCE_PX);
-    add(blocker.bottom + PHASE_MARKER_CLEARANCE_PX);
+    add(blocker.top - args.clearancePx - args.cardHeight);
+    add(blocker.bottom + args.clearancePx);
   });
 
   if (args.desiredTop < args.minTop) return [...values].sort((left, right) => left - right);
@@ -982,9 +914,23 @@ const buildPhasePreviewPlan = (phase: StoryPhase, cardWidth: number): PhaseMedia
     mediaItems
   };
 };
-const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
-  const layouts: PhaseStartMarkerLayout[] = [];
-  const rightCorridorLimit = rightCardMinLeftPx();
+const storyCardLeftForSide = (side: StoryCardPlacementSide, width: number) => {
+  if (side === 'left') return Math.max(phaseMarkerMinLeftPx.value, leftCardMaxLeftPx(width));
+  return rightCardMinLeftPx();
+};
+const storyCardRect = (args: {
+  cardLeft: number;
+  cardTop: number;
+  cardWidth: number;
+  cardHeight: number;
+  clearancePx: number;
+}): LayoutRect => ({
+  left: args.cardLeft - args.clearancePx,
+  top: args.cardTop - args.clearancePx,
+  right: args.cardLeft + args.cardWidth + args.clearancePx,
+  bottom: args.cardTop + args.cardHeight + args.clearancePx
+});
+const phaseMarkerCandidates = computed<Extract<StoryCardPlacementCandidate, { kind: 'phase' }>[]>(() => {
   const markerItems: Array<{
     phase: StoryPhase;
     anchor: StoryRibbonPhaseStartAnchor;
@@ -992,7 +938,6 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
     sectionLabel: string;
   }> = [];
   const seenPhaseIds = new Set<string>();
-  const placedMarkerRects: LayoutRect[] = [];
 
   expandedEntries.value.forEach((entry) => {
     const entryPhaseStarts = Array.isArray(entry.phaseStarts) ? entry.phaseStarts : [];
@@ -1012,131 +957,248 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
     if (Math.abs(left.anchor.x - right.anchor.x) > 0.01) return left.anchor.x - right.anchor.x;
     return left.phase.title.localeCompare(right.phase.title);
   });
-  let nextChronologicalMarkerTop = -Infinity;
-
-  orderedItems.forEach((item) => {
+  return orderedItems.map((item) => {
     const phaseSide = phaseConnectorSide(item.anchor);
-    const sideOrder: Array<'left' | 'right'> = [phaseSide];
-    let bestCandidate: null | {
-      side: 'left' | 'right';
-      cardLeft: number;
-      cardTop: number;
-      targetX: number;
-      targetY: number;
-      connectorPath: string;
-      connectorEndX: number;
-      isConnected: boolean;
-      score: number;
-      rect: LayoutRect;
-      blocked: boolean;
-      cardWidth: number;
-      cardHeight: number;
-      previewPlan: PhaseMediaPreviewPlan;
-    } = null;
-
-    for (const [sideIndex, side] of sideOrder.entries()) {
-      const markerWidth = phaseMarkerWidthForSide(item.phase, side);
-      const previewPlan = buildPhasePreviewPlan(item.phase, markerWidth);
-      const markerHeight = phaseMarkerHeightById[item.phase.id] ?? previewPlan.estimatedCardHeight;
-      const rightLimit = Math.max(phaseMarkerMinLeftPx.value, storyFieldRightPx.value - markerWidth);
-      const leftCorridorLimit = leftCardMaxLeftPx(markerWidth);
-      const sideGapViolation = Math.max(0, PHASE_MARKER_TITLE_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
-      const sectionLayout = sectionLayoutByKey.value.get(item.sectionKey);
-      const desiredTop = item.anchor.y - (markerHeight / 2);
-      const minTop = Math.max(
-        (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_BOUNDARY_CLEARANCE_PX,
-        nextChronologicalMarkerTop
-      );
-      const sectionMaxTop = sectionLayout
-        ? sectionLayout.end - PHASE_MARKER_BOUNDARY_CLEARANCE_PX - markerHeight
-        : canvasHeight.value - markerHeight - 8;
-      const maxTop = Math.max(minTop, sectionMaxTop);
-      const blockers = [...placedMarkerRects];
-      const topCandidates = phaseMarkerCandidateTops({ desiredTop, markerHeight, minTop, maxTop, blockers });
-
-      for (const [topIndex, cardTop] of topCandidates.entries()) {
-        const baseLeft = side === 'left'
-          ? item.anchor.x - PHASE_MARKER_GAP_PX - markerWidth
-          : item.anchor.x + PHASE_MARKER_GAP_PX;
-        const cardLeft = side === 'left'
-          ? clampNumber(baseLeft, phaseMarkerMinLeftPx.value, Math.max(phaseMarkerMinLeftPx.value, leftCorridorLimit))
-          : clampNumber(baseLeft, Math.min(rightLimit, rightCorridorLimit), rightLimit);
-        const rect = {
-          left: cardLeft - PHASE_MARKER_CLEARANCE_PX,
-          top: cardTop - PHASE_MARKER_CLEARANCE_PX,
-          right: cardLeft + markerWidth + PHASE_MARKER_CLEARANCE_PX,
-          bottom: cardTop + markerHeight + PHASE_MARKER_CLEARANCE_PX
-        };
-        const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
-        const cardEdgeX = side === 'left' ? cardLeft + markerWidth : cardLeft;
-        const cardMidY = cardTop + (markerHeight / 2);
-        const phaseSideSign = phaseSide === 'left' ? -1 : 1;
-        const ribbonContactX = item.anchor.connectorTargetX + (phaseSideSign * (STORY_RIBBON_BAND_THICKNESS_PX / 2));
-        const targetX = ribbonContactX;
-        const connectorEndX = ribbonContactX;
-        const targetY = item.anchor.connectorTargetY;
-        const connectorPath = connectorPathToTarget({
-          targetX: connectorEndX,
-          targetY,
-          cardEdgeX,
-          cardMidY,
-          side,
-          minInset: 14,
-          maxInset: 56
-        });
-        const blocked = overlapArea > 0.01;
-        const isConnected = blocked || sideIndex > 0 || topIndex > 0;
-        const score = (blocked ? 100_000 + overlapArea : 0)
-          + (sideGapViolation * 3_000)
-          + (sideIndex * 1_200)
-          + (topIndex * 18)
-          + Math.abs(cardTop - desiredTop);
-
-        if (!bestCandidate || score < bestCandidate.score) {
-          bestCandidate = {
-            side,
-            cardLeft,
-            cardTop,
-            cardWidth: markerWidth,
-            cardHeight: markerHeight,
-            previewPlan,
-            targetX,
-            targetY,
-            connectorPath,
-            connectorEndX,
-            isConnected,
-            score,
-            rect,
-            blocked
-          };
-        }
-
-        if (!blocked && sideIndex === 0) break;
-      }
-    }
-
-    if (!bestCandidate) return;
-    placedMarkerRects.push(bestCandidate.rect);
-    nextChronologicalMarkerTop = bestCandidate.cardTop + bestCandidate.cardHeight + PHASE_MARKER_CLEARANCE_PX;
-    layouts.push({
+    return {
+      kind: 'phase' as const,
+      id: item.phase.id,
       phase: item.phase,
       anchor: item.anchor,
-      side: bestCandidate.side,
+      sectionKey: item.sectionKey,
       sectionLabel: item.sectionLabel,
-      cardLeft: bestCandidate.cardLeft,
-      cardTop: bestCandidate.cardTop,
-      cardWidth: bestCandidate.cardWidth,
-      cardHeight: bestCandidate.cardHeight,
-      previewPlan: bestCandidate.previewPlan,
-      targetX: bestCandidate.targetX,
-      targetY: bestCandidate.targetY,
-      connectorPath: bestCandidate.connectorPath,
-      connectorEndX: bestCandidate.connectorEndX,
-      isConnected: bestCandidate.isConnected
+      targetY: item.anchor.connectorTargetY,
+      preferredSide: phaseSide,
+      sideOptions: [phaseSide],
+      sortRank: phaseStartRankById.value.get(item.phase.id) ?? 0
+    };
+  });
+});
+const eventCardCandidates = computed<Extract<StoryCardPlacementCandidate, { kind: 'event' }>[]>(() => {
+  return expandedEntries.value
+    .filter((entry): entry is EventTimelineEntry => entry.kind === 'event')
+    .map((entry) => {
+      const preferredSide = eventCardSide(entry.event.id);
+      return {
+        kind: 'event' as const,
+        id: entry.event.id,
+        entry,
+        targetY: eventTargetYOnSpine(entry),
+        preferredSide,
+        sideOptions: preferredSide === 'left' ? ['left', 'right'] : ['right', 'left'],
+        sectionKey: entry.sectionKey,
+        sortRank: eventOrderById.value.get(entry.event.id) ?? 0
+      };
+    });
+});
+const storyCardPlacementCandidates = computed<StoryCardPlacementCandidate[]>(() => {
+  return [...phaseMarkerCandidates.value, ...eventCardCandidates.value].sort((left, right) => {
+    if (Math.abs(left.targetY - right.targetY) > 0.01) return left.targetY - right.targetY;
+    if (left.kind !== right.kind) return left.kind === 'phase' ? -1 : 1;
+    return left.sortRank - right.sortRank;
+  });
+});
+const storyCardPlacementSize = (
+  candidate: StoryCardPlacementCandidate,
+  side: StoryCardPlacementSide
+) => {
+  if (candidate.kind === 'event') {
+    const cardWidth = eventCardWidthPx.value;
+    return {
+      cardWidth,
+      cardHeight: eventCardHeightPx(candidate.entry.event),
+      previewPlan: null
+    };
+  }
+  const cardWidth = phaseMarkerWidthForSide(candidate.phase, side);
+  const previewPlan = buildPhasePreviewPlan(candidate.phase, cardWidth);
+  return {
+    cardWidth,
+    cardHeight: phaseMarkerHeightById[candidate.phase.id] ?? previewPlan.estimatedCardHeight,
+    previewPlan
+  };
+};
+const placeStoryCardCandidate = (
+  candidate: StoryCardPlacementCandidate,
+  placedRectsBySide: Record<StoryCardPlacementSide, LayoutRect[]>
+): StoryCardPlacementResult | null => {
+  const sectionLayout = sectionLayoutByKey.value.get(candidate.sectionKey);
+  let best: null | {
+    side: StoryCardPlacementSide;
+    cardLeft: number;
+    cardTop: number;
+    cardWidth: number;
+    cardHeight: number;
+    previewPlan: PhaseMediaPreviewPlan | null;
+    score: number;
+    rect: LayoutRect;
+  } = null;
+
+  candidate.sideOptions.forEach((side, sideIndex) => {
+    const { cardWidth, cardHeight, previewPlan } = storyCardPlacementSize(candidate, side);
+    const clearancePx = candidate.kind === 'phase' ? PHASE_MARKER_CLEARANCE_PX : EVENT_CARD_MARKER_CLEARANCE_PX;
+    const cardLeft = storyCardLeftForSide(side, cardWidth);
+    const desiredTop = candidate.targetY - (cardHeight / 2);
+    const boundaryClearance = candidate.kind === 'phase' ? PHASE_MARKER_BOUNDARY_CLEARANCE_PX : EVENT_CARD_BOUNDARY_CLEARANCE_PX;
+    const minTop = (sectionLayout?.bodyTop ?? 0) + boundaryClearance;
+    const sectionMaxTop = sectionLayout
+      ? sectionLayout.end - boundaryClearance - cardHeight
+      : canvasHeight.value - cardHeight - 8;
+    const maxTop = Math.max(minTop, sectionMaxTop);
+    const blockers = placedRectsBySide[side];
+    const sideGapViolation = Math.max(0, PHASE_MARKER_TITLE_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
+    const topCandidates = storyCardCandidateTops({
+      desiredTop,
+      cardHeight,
+      minTop,
+      maxTop,
+      blockers,
+      clearancePx
+    });
+
+    topCandidates.forEach((cardTop, topIndex) => {
+      const rect = storyCardRect({ cardLeft, cardTop, cardWidth, cardHeight, clearancePx });
+      const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
+      const displacement = Math.abs(cardTop - desiredTop);
+      const sidePenalty = side === candidate.preferredSide ? 0 : 700;
+      const score = (overlapArea * 100_000)
+        + displacement
+        + sidePenalty
+        + (sideGapViolation * 3_000)
+        + (topIndex * 18)
+        + (sideIndex * 40);
+
+      if (!best || score < best.score) {
+        best = {
+          side,
+          cardLeft,
+          cardTop,
+          cardWidth,
+          cardHeight,
+          previewPlan,
+          score,
+          rect
+        };
+      }
     });
   });
 
-  return layouts;
+  if (!best) return null;
+  placedRectsBySide[best.side].push(best.rect);
+  if (candidate.kind === 'event') {
+    return {
+      kind: 'event',
+      id: candidate.id,
+      candidate,
+      side: best.side,
+      cardLeft: best.cardLeft,
+      cardTop: best.cardTop,
+      cardWidth: best.cardWidth,
+      cardHeight: best.cardHeight,
+      targetY: candidate.targetY
+    };
+  }
+  return {
+    kind: 'phase',
+    id: candidate.id,
+    candidate,
+    side: best.side,
+    cardLeft: best.cardLeft,
+    cardTop: best.cardTop,
+    cardWidth: best.cardWidth,
+    cardHeight: best.cardHeight,
+    targetY: candidate.targetY,
+    previewPlan: best.previewPlan ?? buildPhasePreviewPlan(candidate.phase, best.cardWidth)
+  };
+};
+const storyCardPlacements = computed(() => {
+  const placedRectsBySide: Record<StoryCardPlacementSide, LayoutRect[]> = {
+    left: [],
+    right: []
+  };
+  const placements: StoryCardPlacementResult[] = [];
+  storyCardPlacementCandidates.value.forEach((candidate) => {
+    const placement = placeStoryCardCandidate(candidate, placedRectsBySide);
+    if (placement) placements.push(placement);
+  });
+  return placements;
+});
+const eventCardLayouts = computed<EventCardLayout[]>(() => {
+  return storyCardPlacements.value
+    .filter((placement): placement is Extract<StoryCardPlacementResult, { kind: 'event' }> => placement.kind === 'event')
+    .map((placement) => {
+      const { entry } = placement.candidate;
+      const side = placement.side;
+      const cardCenterY = placement.cardTop + (placement.cardHeight / 2);
+      const cardEdgeX = side === 'left' ? placement.cardLeft + placement.cardWidth : placement.cardLeft;
+      const connectorEndX = centerlineX.value + (
+        (side === 'left' ? -1 : 1) * (spineTargetRingRadiusPx.value + EVENT_CONNECTOR_ARROW_GAP_PX)
+      );
+      const connectorLineEndX = connectorEndX + (
+        (side === 'left' ? -1 : 1) * (spineTargetRingOuterRadiusPx.value * 2.25)
+      );
+      const connectorPath = connectorPathToTarget({
+        targetX: connectorLineEndX,
+        targetY: placement.targetY,
+        cardEdgeX,
+        cardMidY: cardCenterY,
+        side,
+        minInset: 16,
+        maxInset: 64
+      });
+      return {
+        entry,
+        side,
+        cardLeft: placement.cardLeft,
+        cardTop: placement.cardTop,
+        cardWidth: placement.cardWidth,
+        cardHeight: placement.cardHeight,
+        previewPlan: eventPreviewPlan(entry.event),
+        targetY: placement.targetY,
+        cardCenterY,
+        connectorPath,
+        connectorEndX,
+        isDisplaced: Math.abs(cardCenterY - placement.targetY) > 4
+      };
+    });
+});
+const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
+  return storyCardPlacements.value
+    .filter((placement): placement is Extract<StoryCardPlacementResult, { kind: 'phase' }> => placement.kind === 'phase')
+    .map((placement) => {
+      const { phase, anchor, sectionLabel, preferredSide } = placement.candidate;
+      const phaseSideSign = preferredSide === 'left' ? -1 : 1;
+      const ribbonContactX = anchor.connectorTargetX + (phaseSideSign * (STORY_RIBBON_BAND_THICKNESS_PX / 2));
+      const cardEdgeX = placement.side === 'left'
+        ? placement.cardLeft + placement.cardWidth
+        : placement.cardLeft;
+      const cardMidY = placement.cardTop + (placement.cardHeight / 2);
+      const connectorPath = connectorPathToTarget({
+        targetX: ribbonContactX,
+        targetY: anchor.connectorTargetY,
+        cardEdgeX,
+        cardMidY,
+        side: placement.side,
+        minInset: 14,
+        maxInset: 56
+      });
+      const isConnected = Math.abs(cardMidY - anchor.connectorTargetY) > 4;
+      return {
+        phase,
+        anchor,
+        side: placement.side,
+        sectionLabel,
+        cardLeft: placement.cardLeft,
+        cardTop: placement.cardTop,
+        cardWidth: placement.cardWidth,
+        cardHeight: placement.cardHeight,
+        previewPlan: placement.previewPlan,
+        targetX: ribbonContactX,
+        targetY: anchor.connectorTargetY,
+        connectorPath,
+        connectorEndX: ribbonContactX,
+        isConnected
+      };
+    });
 });
 const setMarkerHover = (phaseId: string | null) => {
   markerHoveredPhaseId.value = phaseId;
