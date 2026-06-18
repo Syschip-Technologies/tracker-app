@@ -39,6 +39,7 @@ const emit = defineEmits<{
     addMediaFiles?: File[];
     phoneDraftId?: string | null;
     removeMediaIds?: string[];
+    close?: boolean;
   }];
   delete: [id: string];
   'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
@@ -76,10 +77,14 @@ const phoneDraftAttachInFlight = ref(false);
 const categoryPickerOpen = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
+let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let isApplyingPhaseState = false;
+const EDIT_AUTOSAVE_DELAY_MS = 650;
 
 onBeforeUnmount(() => {
   clearDraftFiles();
   stopPhonePolling();
+  clearEditAutosaveTimer();
 });
 
 const categoryOptions = [
@@ -135,6 +140,12 @@ const clearDraftFiles = () => {
   draftFiles.value = [];
 };
 
+function clearEditAutosaveTimer() {
+  if (!editAutosaveTimer) return;
+  clearTimeout(editAutosaveTimer);
+  editAutosaveTimer = null;
+}
+
 const dateKeyToUTC = (key: string) => {
   const [yStr = '0', mStr = '1', dStr = '1'] = key.split('-');
   const y = Number.parseInt(yStr, 10);
@@ -175,6 +186,7 @@ watch(
   () => [props.open, props.mode, props.phase?.id] as const,
   ([isOpen]) => {
     if (!isOpen) return;
+    isApplyingPhaseState = true;
     didAttemptSubmit.value = false;
     error.value = null;
     completedSave.value = false;
@@ -195,6 +207,9 @@ watch(
       isOngoing.value = !props.phase.endDate;
       colorKey.value = props.phase.colorKey || 'violet';
       description.value = props.phase.description ?? '';
+      queueMicrotask(() => {
+        isApplyingPhaseState = false;
+      });
     } else {
       title.value = '';
       startDate.value = props.defaultStartDate ?? '';
@@ -207,6 +222,9 @@ watch(
       }
       colorKey.value = 'violet';
       description.value = '';
+      queueMicrotask(() => {
+        isApplyingPhaseState = false;
+      });
     }
   },
   { immediate: true }
@@ -490,54 +508,93 @@ watch(endDate, (value) => {
 });
 
 const handleClose = () => {
+  clearEditAutosaveTimer();
+  if (props.mode === 'edit') {
+    void emitPhaseSave({ close: false, includeMedia: true });
+  }
   open.value = false;
 };
 
-const handleSave = () => {
-  didAttemptSubmit.value = true;
-  error.value = null;
-
+function buildPhasePayload() {
   const parsed = schema.safeParse({
     title: title.value.trim(),
     startDate: startDate.value,
     endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
   });
-  if (!parsed.success) {
-    error.value = parsed.error.issues[0]?.message ?? 'Invalid values';
-    return;
-  }
-  if (phaseRuleEvaluation.value.blockingMessage) {
-    error.value = phaseRuleEvaluation.value.blockingMessage;
-    return;
-  }
+  if (!parsed.success || phaseRuleEvaluation.value.blockingMessage) return null;
 
-  const payload = {
+  return {
     title: parsed.data.title,
     startDate: parsed.data.startDate,
     endDate: parsed.data.endDate,
     colorKey: colorKey.value,
     description: description.value.trim() ? description.value.trim() : null
   };
+}
+
+function emitPhaseSave(options: { close: boolean; includeMedia: boolean }) {
+  const payload = buildPhasePayload();
+  if (!payload) return false;
   const addMediaFiles = draftFiles.value.map((item) => item.file);
   const removeIds = [...removeMediaIds.value];
   const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
-  completedSave.value = true;
+  if (options.includeMedia) completedSave.value = true;
 
   if (props.mode === 'edit' && props.phase) {
     emit('save', {
       id: props.phase.id,
       patch: payload,
-      addMediaFiles,
-      phoneDraftId: draftId,
-      removeMediaIds: removeIds
+      addMediaFiles: options.includeMedia ? addMediaFiles : [],
+      phoneDraftId: options.includeMedia ? draftId : null,
+      removeMediaIds: options.includeMedia ? removeIds : [],
+      close: options.close
     });
   } else {
     emit('save', {
       create: payload,
       addMediaFiles,
       phoneDraftId: draftId,
-      removeMediaIds: []
+      removeMediaIds: [],
+      close: true
     });
+  }
+  return true;
+}
+
+function emitPhaseAutosave() {
+  if (props.mode !== 'edit') return;
+  void emitPhaseSave({ close: false, includeMedia: false });
+}
+
+function queuePhaseAutosave() {
+  if (props.mode !== 'edit' || isApplyingPhaseState) return;
+  clearEditAutosaveTimer();
+  editAutosaveTimer = setTimeout(() => {
+    editAutosaveTimer = null;
+    emitPhaseAutosave();
+  }, EDIT_AUTOSAVE_DELAY_MS);
+}
+
+const handleSave = () => {
+  didAttemptSubmit.value = true;
+  error.value = null;
+
+  if (!buildPhasePayload()) {
+    const parsed = schema.safeParse({
+      title: title.value.trim(),
+      startDate: startDate.value,
+      endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
+    });
+    error.value = parsed.success
+      ? phaseRuleEvaluation.value.blockingMessage ?? 'Invalid values'
+      : parsed.error.issues[0]?.message ?? 'Invalid values';
+    return;
+  }
+
+  const didEmit = emitPhaseSave({ close: props.mode !== 'edit', includeMedia: true });
+  if (!didEmit) return;
+  if (props.mode === 'edit') {
+    emit('update:open', false);
   }
 };
 
@@ -573,6 +630,11 @@ watch(
       void discardPhoneDraft();
     }
   }
+);
+
+watch(
+  [title, startDate, endDate, isOngoing, colorKey, description],
+  () => queuePhaseAutosave()
 );
 </script>
 
@@ -755,9 +817,9 @@ watch(
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
-                  <UButton variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
+                  <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <UButton color="neutral" variant="outline" class="app-soft-primary-action" :loading="!!saving" :disabled="!!saving || !!phaseRuleEvaluation.blockingMessage" @click="handleSave">
-                    {{ mode === 'edit' ? 'Save' : 'Create' }}
+                    {{ mode === 'edit' ? 'Done' : 'Create' }}
                   </UButton>
                 </div>
               </div>

@@ -25,6 +25,7 @@ type EventModalSavePayload = {
   addMediaFiles?: File[];
   phoneDraftId?: string | null;
   removeMediaIds?: string[];
+  close?: boolean;
 };
 
 type PhaseModalSavePayload = {
@@ -46,6 +47,7 @@ type PhaseModalSavePayload = {
   addMediaFiles?: File[];
   phoneDraftId?: string | null;
   removeMediaIds?: string[];
+  close?: boolean;
 };
 
 type StoryDeleteTarget = {
@@ -205,7 +207,9 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
       handlePhasePhoneMediaAttached(savedPhaseId, res.items ?? []);
     }
 
-    phaseModalOpen.value = false;
+    if (payload.close !== false) {
+      phaseModalOpen.value = false;
+    }
   } catch (error: any) {
     phaseModalSubmitError.value = error?.statusMessage ?? error?.message ?? 'Could not save phase.';
   } finally {
@@ -428,6 +432,9 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
 
     clearMemoryDetailsDraft();
     eventModalDraft.value = null;
+    if (payload.close !== false) {
+      eventModalOpen.value = false;
+    }
   } catch (error: any) {
     toast.add({
       title: 'Could not save memory',
