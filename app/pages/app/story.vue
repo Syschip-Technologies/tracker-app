@@ -232,6 +232,15 @@ const handlePhasePhoneMediaAttached = (phaseId: string, items: StoryEventMediaIt
   phases.value = next;
 };
 
+const handleEventPhoneMediaAttached = (eventId: string, items: StoryEventMediaItem[]) => {
+  const idx = events.value.findIndex((event) => event.id === eventId);
+  if (idx === -1) return;
+  const next = [...events.value];
+  const existing = next[idx];
+  if (existing) next.splice(idx, 1, { ...existing, media: items });
+  events.value = next;
+};
+
 watch(phaseModalOpen, (isOpen) => {
   if (isOpen) return;
   phaseModalSaving.value = false;
@@ -712,6 +721,7 @@ const handleConfirm = () => {
         :default-draft="eventModalDraft"
         @save="handleSaveEvent"
         @delete="requestDeleteEvent"
+        @phone-media-attached="handleEventPhoneMediaAttached"
       />
 
       <StoryDeleteConfirmModal

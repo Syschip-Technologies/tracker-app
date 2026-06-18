@@ -19,6 +19,7 @@ type StorySessionInfo = {
   draftId: string;
   targetKind: 'memory' | 'phase';
   targetTitle: string | null;
+  targetId: string | null;
   expiresAt: number;
   uploadPrefix: string;
 };

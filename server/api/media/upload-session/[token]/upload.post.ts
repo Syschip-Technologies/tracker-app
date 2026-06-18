@@ -2,7 +2,7 @@ import { createError } from 'h3';
 import { blob } from 'hub:blob';
 import { randomUUID } from 'node:crypto';
 import { attachMediaToDay } from '~~/server/db/repositories/media';
-import { attachMediaToEventDraft } from '~~/server/db/repositories/story';
+import { attachMediaToEvent, attachMediaToEventDraft, attachMediaToPhase } from '~~/server/db/repositories/story';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
 import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import {
@@ -152,7 +152,13 @@ export default defineEventHandler(async (event) => {
     };
 
     if (session.scope === 'story-event-draft') {
-      await attachMediaToEventDraft(session.userId, session.draftId, mediaInput);
+      if (session.targetId && session.targetKind === 'phase') {
+        await attachMediaToPhase(session.userId, session.targetId, mediaInput);
+      } else if (session.targetId && session.targetKind === 'memory') {
+        await attachMediaToEvent(session.userId, session.targetId, mediaInput);
+      } else {
+        await attachMediaToEventDraft(session.userId, session.draftId, mediaInput);
+      }
     } else {
       await attachMediaToDay(session.userId, requestedDayDate, mediaInput);
     }
