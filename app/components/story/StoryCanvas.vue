@@ -214,8 +214,10 @@ const SECTION_GAP = 0;
 const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
 const MIN_SECTION_ANCHOR_SPAN = 14;
-const BASE_SECTION_PX_PER_DAY = MIN_SECTION_BODY_HEIGHT / (365 * 4);
-const MIN_SECTION_SCALE_DAYS = 365;
+const BASE_SECTION_PX_PER_DAY = MIN_SECTION_BODY_HEIGHT / (365 * 7);
+const MIN_SECTION_SCALE_DAYS = 365 * 3;
+const CONTENT_SECTION_SCALE_WEIGHT = 0.38;
+const MAX_SECTION_PX_PER_DAY = BASE_SECTION_PX_PER_DAY * 2.1;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
 const STORY_FIELD_RIGHT_INSET_PX = 9;
@@ -534,11 +536,16 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
     };
   });
 
-  const pixelsPerDay = Math.max(
+  const contentDrivenScales = sectionDrafts
+    .filter((draft) => draft.requiredBodyHeight > 0)
+    .map((draft) => {
+      const rawScale = draft.requiredBodyHeight / Math.max(MIN_SECTION_SCALE_DAYS, draft.durationDays);
+      return BASE_SECTION_PX_PER_DAY + (Math.max(0, rawScale - BASE_SECTION_PX_PER_DAY) * CONTENT_SECTION_SCALE_WEIGHT);
+    });
+  const pixelsPerDay = clampNumber(
+    Math.max(BASE_SECTION_PX_PER_DAY, ...contentDrivenScales),
     BASE_SECTION_PX_PER_DAY,
-    ...sectionDrafts
-      .filter((draft) => draft.requiredBodyHeight > 0)
-      .map((draft) => draft.requiredBodyHeight / Math.max(MIN_SECTION_SCALE_DAYS, draft.durationDays))
+    MAX_SECTION_PX_PER_DAY
   );
   const layouts: SectionLayout[] = [];
   let cursor = 0;
