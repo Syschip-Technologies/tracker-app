@@ -181,8 +181,6 @@ const PHASE_MARKER_TITLE_MAX_WIDTH_PX = 330;
 const PHASE_MARKER_TITLE_CHAR_WIDTH_PX = 8.4;
 const PHASE_MARKER_TITLE_CHROME_WIDTH_PX = 76;
 const PHASE_MARKER_TEXT_CHROME_HEIGHT_PX = 62;
-const PHASE_MARKER_MEDIA_MIN_HEIGHT_PX = 112;
-const PHASE_MARKER_MEDIA_MAX_HEIGHT_PX = 152;
 const PHASE_MARKER_GAP_PX = 8;
 const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
@@ -892,20 +890,7 @@ const scrollMediaStrip = (strip: MediaStripModel, direction: 'previous' | 'next'
   const totalCount = strip.mediaItems.length;
   if (totalCount <= 1) return;
   const currentIndex = mediaStripIndex(strip.id, totalCount);
-  const firstOverflowIndex = mediaStripFirstOverflowIndex(strip);
-  if (direction === 'previous') {
-    setMediaStripIndex(
-      strip.id,
-      firstOverflowIndex > 0 && currentIndex <= firstOverflowIndex ? 0 : currentIndex - 1,
-      totalCount
-    );
-    return;
-  }
-
-  const nextIndex = currentIndex === 0 && firstOverflowIndex > 0
-    ? firstOverflowIndex
-    : currentIndex + 1;
-  setMediaStripIndex(strip.id, nextIndex, totalCount);
+  setMediaStripIndex(strip.id, direction === 'previous' ? currentIndex - 1 : currentIndex + 1, totalCount);
 };
 const eventMediaStripModel = (layout: EventCardLayout): MediaStripModel => ({
   id: `event:${layout.entry.event.id}`,
@@ -988,11 +973,7 @@ const buildPhasePreviewPlan = (phase: StoryPhase, cardWidth: number): PhaseMedia
     };
   }
 
-  const mediaHeight = clampNumber(
-    Math.round(cardWidth * 0.42),
-    PHASE_MARKER_MEDIA_MIN_HEIGHT_PX,
-    PHASE_MARKER_MEDIA_MAX_HEIGHT_PX
-  );
+  const mediaHeight = storyMediaStripHeightPx(cardWidth);
   return {
     estimatedCardHeight: PHASE_MARKER_TEXT_CHROME_HEIGHT_PX + mediaHeight,
     mediaHeight,
@@ -1213,6 +1194,14 @@ const eventCardMaxHeightPx = () => Math.min(
   EVENT_CARD_MAX_HEIGHT_PX,
   Math.max(320, Math.floor(viewportHeightPx.value * EVENT_CARD_MAX_HEIGHT_RATIO))
 );
+const storyMediaStripHeightPx = (cardWidth: number) => {
+  const maxCardHeight = eventCardMaxHeightPx();
+  const mediaBudget = Math.max(
+    EVENT_CARD_MIN_MEDIA_HEIGHT_PX,
+    maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX
+  );
+  return clampNumber(cardWidth * 0.46, EVENT_CARD_MIN_MEDIA_HEIGHT_PX, Math.min(320, mediaBudget));
+};
 const eventMediaUrl = (media: StoryEventMediaItem | null | undefined) => {
   const candidate = media?.thumbUrl || media?.originalUrl;
   return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
@@ -1245,11 +1234,7 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
     };
   }
 
-  const mediaBudget = Math.max(
-    EVENT_CARD_MIN_MEDIA_HEIGHT_PX,
-    maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX
-  );
-  const mediaHeight = clampNumber(cardWidth * 0.46, EVENT_CARD_MIN_MEDIA_HEIGHT_PX, Math.min(320, mediaBudget));
+  const mediaHeight = storyMediaStripHeightPx(cardWidth);
   const descriptionLines = eventDescriptionLinesForPlan(event, mediaHeight, maxCardHeight);
 
   return {
@@ -1279,16 +1264,6 @@ const mediaStripItemWidth = (strip: MediaStripModel, media: StoryEventMediaItem)
   const itemHeight = mediaStripItemHeight(strip);
   const naturalWidth = itemHeight * eventMediaAspectRatio(media);
   return Math.round(clampNumber(naturalWidth, Math.min(92, strip.cardWidth), strip.cardWidth));
-};
-const mediaStripFirstOverflowIndex = (strip: MediaStripModel) => {
-  const viewportWidth = mediaStripViewportWidth(strip);
-  let cursor = 0;
-  for (let index = 0; index < strip.mediaItems.length; index += 1) {
-    if (index > 0) cursor += EVENT_MEDIA_STRIP_GAP_PX;
-    cursor += mediaStripItemWidth(strip, strip.mediaItems[index]!);
-    if (cursor > viewportWidth + 1) return index;
-  }
-  return -1;
 };
 const mediaStripTotalWidth = (strip: MediaStripModel) => {
   return strip.mediaItems.reduce((sum, media, index) => {
@@ -1771,10 +1746,6 @@ const baseRailD = computed(() => {
               decoding="async"
               aria-hidden="true"
             >
-            <div
-              class="pointer-events-none absolute inset-0 story-event-media-edge-shade"
-              aria-hidden="true"
-            />
             <div class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2">
               <div
                 class="flex h-full snap-x snap-proximity transition-transform duration-300 ease-out"
