@@ -73,6 +73,7 @@ type PhoneSession = {
   uploadUrl: string;
   absoluteUrl: string;
   expiresAt: number;
+  targetTitle: string | null;
 };
 
 const phoneDraftId = ref<string | null>(null);
@@ -304,8 +305,9 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!draftId) return;
   const force = !!opts.force;
   const existingSession = phoneSession.value;
+  const targetTitle = title.value.trim() || null;
   const hasPackedToken = existingSession?.token.startsWith('1~') ?? false;
-  if (!force && hasPackedToken && existingSession && Date.now() < existingSession.expiresAt - 10_000) return;
+  if (!force && hasPackedToken && existingSession && existingSession.targetTitle === targetTitle && Date.now() < existingSession.expiresAt - 10_000) return;
 
   phoneSessionCreating.value = true;
   try {
@@ -314,7 +316,8 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
       body: {
         scope: 'story-event-draft',
         draftId,
-        targetKind: 'memory'
+        targetKind: 'memory',
+        targetTitle: targetTitle ?? undefined
       }
     });
 
@@ -337,7 +340,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
     const base = normalizePhoneBaseUrl(configuredBase || window.location.origin);
     const abs = new URL(res.uploadUrl, base).toString();
-    phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs };
+    phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs, targetTitle };
     phoneQr.value = null;
     phoneNowTick.value = Date.now();
     try {

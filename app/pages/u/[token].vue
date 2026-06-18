@@ -633,32 +633,13 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-else class="space-y-4">
-          <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3">
-            <div v-if="isJournalSession" class="space-y-1">
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to Journal</div>
-              <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
-            </div>
-            <div v-else>
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ storyDestinationLabel }}</div>
-            </div>
-
-            <DatePopoverPicker
-              v-if="session && isJournalSession"
-              v-model="selectedDayDate"
-              size="md"
-              trigger-class="w-full"
-              :max="journalMaxDayDate"
-              aria-label="Select upload date"
-            />
-          </div>
-
-          <p class="text-sm text-muted">
+          <p class="text-center text-sm text-muted">
             Choose photos or videos and keep this tab open until uploads finish.
           </p>
 
-          <p v-if="banner" class="text-sm text-amber-700 dark:text-amber-300">{{ banner }}</p>
+          <p v-if="banner" class="text-center text-sm text-amber-700 dark:text-amber-300">{{ banner }}</p>
 
-          <div class="flex items-center gap-3">
+          <div class="flex flex-col items-center justify-center gap-2">
             <input
               ref="picker"
               type="file"
@@ -676,6 +657,25 @@ onBeforeUnmount(() => {
               Choose media
             </button>
             <div v-if="queueRunning" class="text-xs font-medium text-primary">Uploading… keep this tab open</div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 text-center">
+            <div v-if="isJournalSession" class="space-y-1">
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to Journal</div>
+              <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
+            </div>
+            <div v-else>
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ storyDestinationLabel }}</div>
+            </div>
+
+            <DatePopoverPicker
+              v-if="session && isJournalSession"
+              v-model="selectedDayDate"
+              size="md"
+              trigger-class="w-full"
+              :max="journalMaxDayDate"
+              aria-label="Select upload date"
+            />
           </div>
 
           <div ref="uploadsAnchor" />
