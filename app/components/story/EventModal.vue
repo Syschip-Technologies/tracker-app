@@ -208,11 +208,19 @@ watch(
     completedSave.value = false;
     clearDraftFiles();
     liveMedia.value = null;
-    phoneDraftId.value = encodeFileId();
+    const targetId = props.mode === 'edit' ? props.event?.id ?? null : null;
+    const shouldPreservePhoneSession = !!targetId
+      && !!phoneSession.value
+      && phoneSession.value.targetId === targetId
+      && Date.now() < phoneSession.value.expiresAt;
+    phoneDraftId.value = shouldPreservePhoneSession ? phoneDraftId.value : encodeFileId();
     phoneDraftMedia.value = [];
-    phoneSession.value = null;
-    phoneQr.value = null;
+    if (!shouldPreservePhoneSession) {
+      phoneSession.value = null;
+      phoneQr.value = null;
+    }
     phoneDialogOpen.value = false;
+    phoneNowTick.value = Date.now();
 
     if (props.mode === 'edit' && props.event) {
       title.value = props.event.title;
