@@ -24,7 +24,6 @@ type EventModalSavePayload = {
   };
   addMediaFiles?: File[];
   phoneDraftId?: string | null;
-  removeMediaIds?: string[];
   close?: boolean;
 };
 
@@ -46,7 +45,6 @@ type PhaseModalSavePayload = {
   };
   addMediaFiles?: File[];
   phoneDraftId?: string | null;
-  removeMediaIds?: string[];
   close?: boolean;
 };
 
@@ -86,9 +84,7 @@ const {
   updateEvent,
   deleteEvent,
   attachEventMedia,
-  detachEventMedia,
-  attachPhaseMedia,
-  detachPhaseMedia
+  attachPhaseMedia
 } = useStoryData();
 const route = useRoute();
 const router = useRouter();
@@ -183,11 +179,6 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
 
     if (!savedPhaseId) {
       throw new Error('Could not save phase');
-    }
-
-    const removeIds = (payload.removeMediaIds ?? []).filter((id): id is string => !!id);
-    for (const mediaId of removeIds) {
-      await detachPhaseMedia(savedPhaseId, mediaId);
     }
 
     const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
@@ -408,11 +399,6 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
 
     if (!savedEventId) {
       throw new Error('Could not save memory');
-    }
-
-    const removeIds = (payload.removeMediaIds ?? []).filter((id): id is string => !!id);
-    for (const mediaId of removeIds) {
-      await detachEventMedia(savedEventId, mediaId);
     }
 
     const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);

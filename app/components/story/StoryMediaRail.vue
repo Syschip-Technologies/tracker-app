@@ -17,7 +17,6 @@ type RailItem = {
   src: string;
   aspectRatio: number;
   durationMs: number | null;
-  removed: boolean;
 };
 
 const props = withDefaults(defineProps<{
@@ -26,23 +25,20 @@ const props = withDefaults(defineProps<{
   existingMedia: StoryEventMediaItem[];
   draftFiles: DraftMediaFile[];
   phoneDraftMedia: StoryEventMediaItem[];
-  markedRemoveIds?: string[];
 }>(), {
   panelClass: '',
-  title: 'Media',
-  markedRemoveIds: () => []
+  title: 'Media'
 });
 
 const emit = defineEmits<{
   'add-computer': [];
   'add-phone': [];
-  'toggle-existing': [id: string];
+  'remove-existing': [id: string];
   'remove-draft': [id: string];
   'remove-phone': [id: string];
 }>();
 
 const loadedByKey = ref<Record<string, boolean>>({});
-const removedIdSet = computed(() => new Set(props.markedRemoveIds));
 
 function aspectForMedia(item: Pick<StoryEventMediaItem, 'aspectRatio' | 'width' | 'height'>) {
   if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
@@ -67,8 +63,7 @@ const railItems = computed<RailItem[]>(() => [
     mediaKind: item.mediaKind,
     src: item.thumbUrl,
     aspectRatio: aspectForMedia(item),
-    durationMs: item.durationMs,
-    removed: removedIdSet.value.has(item.id)
+    durationMs: item.durationMs
   })),
   ...props.draftFiles.map((item) => ({
     key: `draft:${item.id}`,
@@ -77,8 +72,7 @@ const railItems = computed<RailItem[]>(() => [
     mediaKind: item.mediaKind,
     src: item.previewUrl,
     aspectRatio: 1,
-    durationMs: null,
-    removed: false
+    durationMs: null
   })),
   ...props.phoneDraftMedia.map((item) => ({
     key: `phone:${item.id}`,
@@ -87,8 +81,7 @@ const railItems = computed<RailItem[]>(() => [
     mediaKind: item.mediaKind,
     src: item.thumbUrl,
     aspectRatio: aspectForMedia(item),
-    durationMs: item.durationMs,
-    removed: false
+    durationMs: item.durationMs
   }))
 ]);
 
@@ -126,12 +119,12 @@ function isLoaded(item: RailItem) {
 }
 
 function removeLabel(item: RailItem) {
-  if (item.source === 'existing') return item.removed ? 'Restore media' : 'Remove media';
+  if (item.source === 'existing') return 'Remove media';
   return 'Remove pending media';
 }
 
 function removeItem(item: RailItem) {
-  if (item.source === 'existing') emit('toggle-existing', item.id);
+  if (item.source === 'existing') emit('remove-existing', item.id);
   else if (item.source === 'draft') emit('remove-draft', item.id);
   else emit('remove-phone', item.id);
 }
@@ -207,7 +200,6 @@ function durationLabel(item: RailItem) {
               <div
                 class="relative block w-full overflow-hidden rounded-md border"
                 :class="[
-                  item.removed ? 'opacity-35 grayscale' : '',
                   isLoaded(item) ? 'border-default bg-default' : 'border-transparent bg-transparent'
                 ]"
                 :style="tileStyle(item)"
@@ -261,7 +253,7 @@ function durationLabel(item: RailItem) {
                 :aria-label="removeLabel(item)"
                 @click.stop="removeItem(item)"
               >
-                <UIcon :name="item.source === 'existing' && item.removed ? 'i-lucide-undo-2' : 'i-lucide-x'" class="h-4 w-4" />
+                <UIcon name="i-lucide-x" class="h-4 w-4" />
               </button>
             </div>
           </div>
