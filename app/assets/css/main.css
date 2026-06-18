@@ -300,14 +300,14 @@
 
   /* My Story canvas (light) */
   --story-divider: color-mix(in srgb, var(--ui-border) 86%, var(--ui-text-muted) 14%);
-  --story-connector-line: color-mix(in srgb, var(--ui-text-muted) 50%, var(--ui-bg) 50%);
-  --story-connector-line-active: color-mix(in srgb, var(--ui-text-highlighted) 58%, var(--ui-primary) 42%);
-  --story-connector-arrow-color: var(--story-connector-line);
-  --story-connector-arrow-active-color: var(--story-connector-line-active);
-  --story-connector-arrow-opacity: 0.58;
-  --story-connector-arrow-stroke-opacity: 0.78;
-  --story-connector-arrow-active-opacity: 0.72;
-  --story-connector-arrow-active-stroke-opacity: 0.92;
+  --story-connector-line: color-mix(in srgb, var(--ui-color-neutral-800) 78%, transparent);
+  --story-connector-line-active: var(--ui-color-neutral-950);
+  --story-connector-arrow-color: var(--ui-color-neutral-950);
+  --story-connector-arrow-active-color: var(--ui-color-neutral-950);
+  --story-connector-arrow-opacity: 0.86;
+  --story-connector-arrow-stroke-opacity: 0.9;
+  --story-connector-arrow-active-opacity: 0.94;
+  --story-connector-arrow-active-stroke-opacity: 1;
   --story-phase-marker-bg-base: color-mix(in srgb, white 24%, var(--light-palette-100) 76%);
   --story-phase-marker-bg-strong: color-mix(in srgb, white 16%, var(--light-palette-200) 84%);
   --story-phase-marker-text: var(--ui-text-highlighted);
@@ -663,14 +663,14 @@
 
   /* My Story canvas (dark) */
   --story-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
-  --story-connector-line: color-mix(in srgb, var(--ui-text-muted) 62%, var(--ui-bg) 38%);
-  --story-connector-line-active: color-mix(in srgb, white 72%, var(--ui-primary) 28%);
-  --story-connector-arrow-color: rgb(0 0 0);
-  --story-connector-arrow-active-color: rgb(0 0 0);
-  --story-connector-arrow-opacity: 0.6;
-  --story-connector-arrow-stroke-opacity: 0.8;
-  --story-connector-arrow-active-opacity: 0.76;
-  --story-connector-arrow-active-stroke-opacity: 0.94;
+  --story-connector-line: color-mix(in srgb, var(--ui-color-neutral-300) 80%, transparent);
+  --story-connector-line-active: var(--ui-color-neutral-50);
+  --story-connector-arrow-color: var(--ui-color-neutral-50);
+  --story-connector-arrow-active-color: var(--ui-color-neutral-50);
+  --story-connector-arrow-opacity: 0.88;
+  --story-connector-arrow-stroke-opacity: 0.92;
+  --story-connector-arrow-active-opacity: 0.96;
+  --story-connector-arrow-active-stroke-opacity: 1;
   --story-phase-marker-bg-base: color-mix(in srgb, var(--ui-bg-elevated) 88%, black 12%);
   --story-phase-marker-bg-strong: color-mix(in srgb, var(--ui-bg-muted) 84%, black 16%);
   --story-phase-marker-text: var(--color-white);

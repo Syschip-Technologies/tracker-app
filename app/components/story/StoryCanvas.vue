@@ -639,6 +639,7 @@ const spineTargetRingRadiusPx = computed(() => Math.max(1, spineTargetRingOuterR
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
+const canvasMetricsReady = ref(false);
 const viewportHeightPx = ref(900);
 const canvasPaddingLeftPx = ref(0);
 const canvasPaddingRightPx = ref(0);
@@ -681,8 +682,18 @@ const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 const phaseMarkerElementById = new Map<string, HTMLElement>();
 const phaseMarkerHeightById = shallowReactive<Record<string, number>>({});
-const eventMediaAspectRatioById = shallowReactive<Record<string, number>>({});
 const eventMediaStripStateById = shallowReactive<Record<string, { index: number }>>({});
+const mediaControlStyle = {
+  background: 'var(--story-event-media-control-bg)',
+  color: 'var(--story-event-media-control-fg)',
+  boxShadow: 'var(--story-event-media-control-shadow)'
+};
+const mediaCounterStyle = {
+  background: 'var(--story-event-media-control-bg)',
+  color: 'var(--story-event-media-control-fg)',
+  border: 'none',
+  boxShadow: 'none'
+};
 const transitioningMediaStripId = ref<string | null>(null);
 let mediaStripTransitionTimer: ReturnType<typeof setTimeout> | null = null;
 let eventCardResizeObserver: ResizeObserver | null = null;
@@ -765,6 +776,7 @@ const updateCanvasMetrics = () => {
   canvasPaddingLeftPx.value = Math.round(paddingLeft);
   canvasPaddingRightPx.value = Math.round(paddingRight);
   canvasWidth.value = Math.max(320, Math.floor(el.clientWidth - paddingLeft - paddingRight));
+  canvasMetricsReady.value = true;
 };
 
 const ribbonSvgHeight = computed(() => Math.max(canvasHeight.value, 1));
@@ -853,15 +865,6 @@ const setPhaseMarkerRef = (phaseId: string, el: Element | null) => {
     phaseMarkerHeightById[phaseId] = nextHeight;
   }
   phaseMarkerResizeObserver?.observe(el);
-};
-const setEventMediaAspectRatio = (mediaId: string, event: Event) => {
-  const target = event.target;
-  if (!(target instanceof HTMLImageElement) || target.naturalWidth <= 0 || target.naturalHeight <= 0) return;
-  const nextRatio = target.naturalWidth / target.naturalHeight;
-  const currentRatio = eventMediaAspectRatioById[mediaId];
-  if (currentRatio === undefined || Math.abs(currentRatio - nextRatio) > 0.03) {
-    eventMediaAspectRatioById[mediaId] = nextRatio;
-  }
 };
 const mediaStripIndex = (stripId: string, totalCount: number) => {
   if (totalCount <= 0) return 0;
@@ -1248,8 +1251,11 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         ? placement.cardLeft + placement.cardWidth
         : placement.cardLeft;
       const cardMidY = placement.cardTop + (placement.cardHeight / 2);
+      const connectorLineEndX = ribbonContactX + (
+        (placement.side === 'left' ? -1 : 1) * (spineTargetRingOuterRadiusPx.value * 2.25)
+      );
       const connectorPath = connectorPathToTarget({
-        targetX: ribbonContactX,
+        targetX: connectorLineEndX,
         targetY: anchor.connectorTargetY,
         cardEdgeX,
         cardMidY,
@@ -1344,7 +1350,20 @@ const eventMediaUrl = (media: StoryEventMediaItem | null | undefined) => {
   return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
 };
 const eventMediaItems = (event: StoryEvent | null | undefined) => Array.isArray(event?.media) ? event.media : [];
-const eventMediaAspectRatio = (media: StoryEventMediaItem) => eventMediaAspectRatioById[media.id] ?? 1.18;
+const eventMediaAspectRatio = (media: StoryEventMediaItem) => {
+  if (typeof media.aspectRatio === 'number' && Number.isFinite(media.aspectRatio) && media.aspectRatio > 0) {
+    return media.aspectRatio;
+  }
+  if (
+    typeof media.width === 'number'
+    && typeof media.height === 'number'
+    && media.width > 0
+    && media.height > 0
+  ) {
+    return media.width / media.height;
+  }
+  return 1.18;
+};
 const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, maxCardHeight: number) => {
   if (!eventHasDescription(event)) return 0;
   const available = maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - mediaHeight - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX;
@@ -1571,6 +1590,7 @@ const baseRailD = computed(() => {
   <div
     ref="canvasEl"
     class="relative w-full my-6 text-default"
+    :style="{ visibility: canvasMetricsReady ? 'visible' : 'hidden' }"
   >
     <div class="relative z-20">
       <div
@@ -1645,7 +1665,10 @@ const baseRailD = computed(() => {
             v-if="hoveredEventId === layout.entry.event.id"
             :d="eventConnectorTrianglePath(layout)"
             class="transition-colors duration-150"
-            :style="{ fill: 'var(--story-event-target-fill-active)' }"
+            :style="{
+              fill: 'var(--story-connector-arrow-active-color)',
+              fillOpacity: 'var(--story-connector-arrow-active-opacity)'
+            }"
           />
         </template>
       </svg>
@@ -1708,7 +1731,6 @@ const baseRailD = computed(() => {
                     class="h-full w-full object-cover"
                     loading="lazy"
                     decoding="async"
-                    @load="setEventMediaAspectRatio(tile.media.id, $event)"
                   >
                   <span
                     v-if="tile.media.mediaKind === 'video'"
@@ -1725,11 +1747,7 @@ const baseRailD = computed(() => {
               v-if="eventMediaCanGoPrevious(layout)"
               type="button"
               class="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
-              :style="{
-                background: 'var(--story-event-media-control-bg)',
-                color: 'var(--story-event-media-control-fg)',
-                boxShadow: 'var(--story-event-media-control-shadow)'
-              }"
+              :style="mediaControlStyle"
               aria-label="Previous photo"
               @click.stop="scrollEventMedia(layout.entry.event.id, 'previous')"
             >
@@ -1739,11 +1757,7 @@ const baseRailD = computed(() => {
               v-if="eventMediaCanGoNext(layout)"
               type="button"
               class="absolute right-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
-              :style="{
-                background: 'var(--story-event-media-control-bg)',
-                color: 'var(--story-event-media-control-fg)',
-                boxShadow: 'var(--story-event-media-control-shadow)'
-              }"
+              :style="mediaControlStyle"
               aria-label="Next photo"
               @click.stop="scrollEventMedia(layout.entry.event.id, 'next')"
             >
@@ -1752,11 +1766,7 @@ const baseRailD = computed(() => {
             <div
               v-if="eventMediaCanNavigate(layout)"
               class="flex flex-col justify-center items-center pointer-events-none absolute bottom-1 right-3 z-20 rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md aspect-square transition-opacity duration-150 group-hover/card:opacity-100"
-              :style="{
-                background: 'var(--story-event-media-control-bg)',
-                color: 'var(--story-event-media-control-fg)',
-                boxShadow: 'var(--story-event-media-control-shadow)'
-              }"
+              :style="mediaCounterStyle"
             >
               {{ eventMediaStripIndex(layout.entry.event.id, layout.previewPlan.mediaItems.length) + 1 }} / {{ layout.previewPlan.mediaItems.length }}
             </div>
@@ -1824,9 +1834,14 @@ const baseRailD = computed(() => {
           <path
             :d="phaseConnectorTrianglePath(marker)"
             class="transition-colors duration-150"
-            :style="{ fill: highlightedPhaseId === marker.phase.id
-              ? 'var(--story-phase-target-fill-active)'
-              : 'var(--story-phase-target-fill)' }"
+            :style="{
+              fill: highlightedPhaseId === marker.phase.id
+                ? 'var(--story-connector-arrow-active-color)'
+                : 'var(--story-connector-arrow-color)',
+              fillOpacity: highlightedPhaseId === marker.phase.id
+                ? 'var(--story-connector-arrow-active-opacity)'
+                : 'var(--story-connector-arrow-opacity)'
+            }"
           />
         </template>
       </svg>
@@ -1893,7 +1908,6 @@ const baseRailD = computed(() => {
                     class="h-full w-full object-cover"
                     loading="lazy"
                     decoding="async"
-                    @load="setEventMediaAspectRatio(tile.media.id, $event)"
                   >
                   <span
                     v-if="tile.media.mediaKind === 'video'"
@@ -1910,11 +1924,7 @@ const baseRailD = computed(() => {
               v-if="mediaStripCanGoPrevious(phaseMediaStripModel(marker))"
               type="button"
               class="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
-              :style="{
-                background: 'var(--story-event-media-control-bg)',
-                color: 'var(--story-event-media-control-fg)',
-                boxShadow: 'var(--story-event-media-control-shadow)'
-              }"
+              :style="mediaControlStyle"
               aria-label="Previous phase media"
               @click.stop="scrollMediaStrip(phaseMediaStripModel(marker), 'previous')"
             >
@@ -1924,11 +1934,7 @@ const baseRailD = computed(() => {
               v-if="mediaStripCanGoNext(phaseMediaStripModel(marker))"
               type="button"
               class="absolute right-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
-              :style="{
-                background: 'var(--story-event-media-control-bg)',
-                color: 'var(--story-event-media-control-fg)',
-                boxShadow: 'var(--story-event-media-control-shadow)'
-              }"
+              :style="mediaControlStyle"
               aria-label="Next phase media"
               @click.stop="scrollMediaStrip(phaseMediaStripModel(marker), 'next')"
             >
@@ -1937,11 +1943,7 @@ const baseRailD = computed(() => {
             <div
               v-if="mediaStripCanNavigate(phaseMediaStripModel(marker))"
               class="pointer-events-none absolute bottom-1 right-3 z-20 flex aspect-square items-center justify-center rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
-              :style="{
-                background: 'var(--story-event-media-control-bg)',
-                color: 'var(--story-event-media-control-fg)',
-                boxShadow: 'var(--story-event-media-control-shadow)'
-              }"
+              :style="mediaCounterStyle"
             >
               {{ phaseMediaStripIndex(marker) + 1 }} / {{ marker.previewPlan.mediaItems.length }}
             </div>
