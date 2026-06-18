@@ -591,9 +591,9 @@ const selectedDateLabel = computed(() => selectedDayDate.value ? formatLongDate(
 const storyDestinationLabel = computed(() => {
   const s = session.value;
   if (!s || s.scope !== 'story-event-draft') return '';
-  const kind = s.targetKind === 'phase' ? 'Phase' : 'Memory';
+  const kind = s.targetKind === 'phase' ? 'PHASE' : 'MEMORY';
   const title = s.targetTitle?.trim();
-  return title ? `Uploading to ${kind}: ${title}` : `Uploading to ${kind}`;
+  return title ? `UPLOADING TO ${kind}: ${title}` : `UPLOADING TO ${kind}`;
 });
 
 watch(
@@ -618,7 +618,7 @@ onBeforeUnmount(() => {
       <div class="space-y-1">
         <div class="text-xl font-semibold">Upload media</div>
         <div v-if="session" class="text-sm text-muted">
-          {{ isJournalSession ? 'Journal upload' : 'Story upload' }} • Link expires at {{ expiresLabel }}
+          Link expires at {{ expiresLabel }}
         </div>
       </div>
 
@@ -638,9 +638,8 @@ onBeforeUnmount(() => {
               <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to Journal</div>
               <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
             </div>
-            <div v-else class="space-y-1">
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to</div>
-              <div class="text-sm font-medium text-default">{{ storyDestinationLabel }}</div>
+            <div v-else>
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ storyDestinationLabel }}</div>
             </div>
 
             <DatePopoverPicker
