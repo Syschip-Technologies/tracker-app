@@ -378,12 +378,10 @@ type CaptureMasonryItem = { item: DayMediaItem; index: number };
 
 function buildCaptureMasonryColumns(items: DayMediaItem[], columnCount: number) {
   const columns: CaptureMasonryItem[][] = Array.from({ length: columnCount }, () => []);
-  const estimatedHeights = Array.from({ length: columnCount }, () => 0);
 
   items.forEach((item, index) => {
-    const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
+    const nextColumn = index % columnCount;
     columns[nextColumn].push({ item, index });
-    estimatedHeights[nextColumn] += 1 / displayedCaptureAspectRatio(item);
   });
 
   return columns;
@@ -399,14 +397,14 @@ function estimateCaptureMasonryHeight(width: number, columnCount: number) {
   const columnWidth = (width - CAPTURE_GRID_GAP_PX * (columnCount - 1)) / columnCount;
   const estimatedHeights = Array.from({ length: columnCount }, () => 0);
 
-  for (const item of mediaItems.value) {
-    const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
+  mediaItems.value.forEach((item, index) => {
+    const nextColumn = index % columnCount;
     const itemHeight = columnWidth / displayedCaptureAspectRatio(item);
     estimatedHeights[nextColumn] += itemHeight;
     if (estimatedHeights[nextColumn] > itemHeight) {
       estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
     }
-  }
+  });
 
   return Math.max(...estimatedHeights);
 }
@@ -1641,8 +1639,21 @@ function endMediaDrag() {
 
 function mediaDragIndicatorPosition(item: DayMediaItem) {
   const current = mediaDragState.value;
-  if (!current || current.overId !== item.id) return null;
-  return current.after ? 'bottom-0' : 'top-0';
+  if (!current || current.overId == null) return null;
+
+  const fromIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.id);
+  const targetIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.overId);
+  if (fromIndex === -1 || targetIndex === -1) return null;
+
+  let insertIndex = targetIndex + (current.after ? 1 : 0);
+  if (fromIndex < insertIndex) insertIndex -= 1;
+  if (insertIndex === fromIndex) return null;
+
+  const remaining = mediaItems.value.filter((candidate) => candidate.id !== current.id);
+  const nextItem = remaining[insertIndex];
+  if (nextItem) return nextItem.id === item.id ? 'top-0' : null;
+
+  return remaining.at(-1)?.id === item.id ? 'bottom-0' : null;
 }
 
 function autoScrollMediaGrid(event: DragEvent) {
@@ -2740,10 +2751,7 @@ onBeforeUnmount(() => {
                           v-if="mediaDragIndicatorPosition(m)"
                           class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
                           :class="mediaDragIndicatorPosition(m)"
-                        >
-                          <span class="absolute left-0 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
-                          <span class="absolute right-0 top-1/2 size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
-                        </div>
+                        />
 
                         <button
                           type="button"

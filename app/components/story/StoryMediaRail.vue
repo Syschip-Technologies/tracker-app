@@ -122,13 +122,10 @@ const slideshowItems = computed(() => railItems.value.map((item) => ({
 
 const masonryColumns = computed(() => {
   const columns: RailItem[][] = [[], []];
-  const heights = [0, 0];
 
-  for (const item of railItems.value) {
-    const columnIndex = heights[0] <= heights[1] ? 0 : 1;
-    columns[columnIndex]!.push(item);
-    heights[columnIndex] += 1 / Math.max(0.72, item.aspectRatio);
-  }
+  railItems.value.forEach((item, index) => {
+    columns[index % columns.length]!.push(item);
+  });
 
   return columns;
 });
@@ -251,8 +248,22 @@ function endMediaDrag() {
 
 function dragIndicatorPosition(item: RailItem) {
   const current = dragState.value;
-  if (!current || current.source !== item.source || current.overKey !== item.key) return null;
-  return current.after ? 'bottom-0' : 'top-0';
+  if (!current || current.source !== item.source || current.overKey == null) return null;
+
+  const sourceItems = railItems.value.filter((candidate) => candidate.source === current.source);
+  const fromIndex = sourceItems.findIndex((candidate) => candidate.key === current.key);
+  const targetIndex = sourceItems.findIndex((candidate) => candidate.key === current.overKey);
+  if (fromIndex === -1 || targetIndex === -1) return null;
+
+  let insertIndex = targetIndex + (current.after ? 1 : 0);
+  if (fromIndex < insertIndex) insertIndex -= 1;
+  if (insertIndex === fromIndex) return null;
+
+  const remaining = sourceItems.filter((candidate) => candidate.key !== current.key);
+  const nextItem = remaining[insertIndex];
+  if (nextItem) return nextItem.key === item.key ? 'top-0' : null;
+
+  return remaining.at(-1)?.key === item.key ? 'bottom-0' : null;
 }
 
 function autoScrollMediaRail(event: DragEvent) {
@@ -352,10 +363,7 @@ function handleRailDragOver(event: DragEvent) {
                 v-if="dragIndicatorPosition(item)"
                 class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
                 :class="dragIndicatorPosition(item)"
-              >
-                <span class="absolute left-0 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
-                <span class="absolute right-0 top-1/2 size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
-              </div>
+              />
 
               <button
                 type="button"
