@@ -103,13 +103,7 @@ const VITE_OPTIMIZE_DEPS_INCLUDE = [
   '@nuxt/ui > prosemirror-gapcursor',
   '@supabase/supabase-js',
   '@vueuse/core',
-  'cookie',
   'html-to-image',
-  'prosemirror-state',
-  'prosemirror-transform',
-  'prosemirror-model',
-  'prosemirror-view',
-  'prosemirror-gapcursor',
   'uqr',
   'vidstack/player',
   'vidstack/player/layouts/plyr',
@@ -626,12 +620,26 @@ export default defineNuxtConfig({
     }
   },
   vite: {
-    cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : 'node_modules/.cache/vite',
+    cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : '.cache/vite',
     server: disableHmr ? { hmr: false } : undefined,
     optimizeDeps: {
-      include: VITE_OPTIMIZE_DEPS_INCLUDE
+      include: VITE_OPTIMIZE_DEPS_INCLUDE,
     },
     plugins: [
+      {
+        name: 'tracker:optimize-client-dependencies',
+        configEnvironment: {
+          order: 'post',
+          handler(name, config) {
+            if (name !== 'client') return
+            config.optimizeDeps ||= {}
+            config.optimizeDeps.include = Array.from(new Set([
+              ...(config.optimizeDeps.include ?? []),
+              ...VITE_OPTIMIZE_DEPS_INCLUDE,
+            ]))
+          },
+        },
+      },
       {
         name: 'fix-cookie-cjs-in-browser',
         enforce: 'pre',
@@ -653,16 +661,6 @@ export default defineNuxtConfig({
     ssr: {
       noExternal: ['picomatch'],
     },
-  },
-  hooks: {
-    'vite:extendConfig'(config, { isClient }) {
-      if (!isClient) return
-      config.optimizeDeps ||= {}
-      config.optimizeDeps.include = Array.from(new Set([
-        ...(config.optimizeDeps.include ?? []),
-        ...VITE_OPTIMIZE_DEPS_INCLUDE
-      ]))
-    }
   },
   // Development
   devtools: false,
