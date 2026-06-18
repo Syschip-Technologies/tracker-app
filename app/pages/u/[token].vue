@@ -639,6 +639,25 @@ onBeforeUnmount(() => {
 
           <p v-if="banner" class="text-center text-sm text-amber-700 dark:text-amber-300">{{ banner }}</p>
 
+          <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 text-center">
+            <div v-if="isJournalSession" class="space-y-1">
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to Journal</div>
+              <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
+            </div>
+            <div v-else>
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ storyDestinationLabel }}</div>
+            </div>
+
+            <DatePopoverPicker
+              v-if="session && isJournalSession"
+              v-model="selectedDayDate"
+              size="md"
+              trigger-class="w-full"
+              :max="journalMaxDayDate"
+              aria-label="Select upload date"
+            />
+          </div>
+
           <div class="flex flex-col items-center justify-center gap-2">
             <input
               ref="picker"
@@ -657,25 +676,6 @@ onBeforeUnmount(() => {
               Choose media
             </button>
             <div v-if="queueRunning" class="text-xs font-medium text-primary">Uploading… keep this tab open</div>
-          </div>
-
-          <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 text-center">
-            <div v-if="isJournalSession" class="space-y-1">
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to Journal</div>
-              <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
-            </div>
-            <div v-else>
-              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ storyDestinationLabel }}</div>
-            </div>
-
-            <DatePopoverPicker
-              v-if="session && isJournalSession"
-              v-model="selectedDayDate"
-              size="md"
-              trigger-class="w-full"
-              :max="journalMaxDayDate"
-              aria-label="Select upload date"
-            />
           </div>
 
           <div ref="uploadsAnchor" />
