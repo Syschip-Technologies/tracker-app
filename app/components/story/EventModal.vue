@@ -117,6 +117,10 @@ const coreSurfaceClass = computed(() => (
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 const eventCategoryColor = (value: StoryEventCategory) => `var(--story-phase-${storyEventCategoryMeta[value].colorKey}-500)`;
 const selectedCategoryLabel = computed(() => categoryOptions.find((item) => item.value === category.value)?.label ?? storyEventCategoryMeta.none.label);
+const modalHeaderTitle = computed(() => {
+  const value = title.value.trim();
+  return value ? `Memory: ${value}` : 'New Memory';
+});
 const draftMediaKind = (file: File): MediaKind | null => {
   const type = (file.type || '').toLowerCase();
   if (type.startsWith('image/')) return 'image';
@@ -475,7 +479,7 @@ watch(
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Memory</p>
-                    <h3 class="truncate text-base font-semibold text-default">{{ mode === 'edit' ? 'Edit memory' : 'New memory' }}</h3>
+                    <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
                   <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="open = false" />
                 </div>
@@ -499,6 +503,7 @@ watch(
                       :week-starts-on="weekStartsOn"
                       size="md"
                       trigger-class="w-full"
+                      input-class="h-10 min-h-10 border-default/70"
                       :invalid="dateInvalid"
                       aria-label="Select date"
                     />
@@ -511,7 +516,7 @@ watch(
                     >
                       <button
                         type="button"
-                        class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium leading-5 shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                       >
                         <span class="flex min-w-0 items-center gap-2 truncate">
                           <span class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="{ backgroundColor: eventCategoryColor(category) }" />

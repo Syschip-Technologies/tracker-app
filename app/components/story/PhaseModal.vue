@@ -92,6 +92,10 @@ const phaseCategoryColor = (value: string) => `var(--story-phase-${value}-500)`;
 const existingMedia = computed(() => props.phase?.media ?? []);
 const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
 const selectedCategoryLabel = computed(() => categoryOptions.find((item) => item.value === colorKey.value)?.label ?? 'Learning');
+const modalHeaderTitle = computed(() => {
+  const value = title.value.trim();
+  return value ? `Phase: ${value}` : 'New Phase';
+});
 const modalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const modalContentClass = computed(() => (
   `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
@@ -577,7 +581,7 @@ watch(
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Phase</p>
-                    <h3 class="truncate text-base font-semibold text-default">{{ mode === 'edit' ? 'Edit phase' : 'New phase' }}</h3>
+                    <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
                   <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close phase composer" @click="open = false" />
                 </div>
@@ -602,7 +606,7 @@ watch(
                     >
                       <button
                         type="button"
-                        class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium leading-5 shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                       >
                         <span class="flex min-w-0 items-center gap-2 truncate">
                           <span class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="{ backgroundColor: phaseCategoryColor(colorKey) }" />
@@ -640,7 +644,7 @@ watch(
                       :week-starts-on="weekStartsOn"
                       size="md"
                       trigger-class="w-full"
-                      input-class="h-10 min-h-10"
+                      input-class="h-10 min-h-10 border-default/70"
                       :invalid="startInvalid"
                       aria-label="Select start date"
                       @update:model-value="handleStartDateUpdate"
@@ -660,7 +664,7 @@ watch(
                         :week-starts-on="weekStartsOn"
                         size="md"
                         trigger-class="w-full"
-                        input-class="h-10 min-h-10"
+                        input-class="h-10 min-h-10 border-default/70"
                         :invalid="endInvalid"
                         aria-label="Select end date"
                         @update:model-value="handleEndDateUpdate"
