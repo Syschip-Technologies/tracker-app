@@ -15,6 +15,9 @@ type RailItem = {
   source: 'existing' | 'draft' | 'phone';
   mediaKind: MediaKind;
   src: string;
+  viewUrl: string;
+  posterUrl: string | null;
+  contentType: string | null;
   aspectRatio: number;
   durationMs: number | null;
 };
@@ -39,6 +42,8 @@ const emit = defineEmits<{
 }>();
 
 const loadedByKey = ref<Record<string, boolean>>({});
+const slideshowOpen = ref(false);
+const slideshowIndex = ref(0);
 
 function aspectForMedia(item: Pick<StoryEventMediaItem, 'aspectRatio' | 'width' | 'height'>) {
   if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
@@ -62,6 +67,9 @@ const railItems = computed<RailItem[]>(() => [
     source: 'existing' as const,
     mediaKind: item.mediaKind,
     src: item.thumbUrl,
+    viewUrl: item.originalUrl,
+    posterUrl: item.thumbUrl,
+    contentType: item.originalContentType,
     aspectRatio: aspectForMedia(item),
     durationMs: item.durationMs
   })),
@@ -71,6 +79,9 @@ const railItems = computed<RailItem[]>(() => [
     source: 'draft' as const,
     mediaKind: item.mediaKind,
     src: item.previewUrl,
+    viewUrl: item.previewUrl,
+    posterUrl: null,
+    contentType: null,
     aspectRatio: 1,
     durationMs: null
   })),
@@ -80,12 +91,24 @@ const railItems = computed<RailItem[]>(() => [
     source: 'phone' as const,
     mediaKind: item.mediaKind,
     src: item.thumbUrl,
+    viewUrl: item.originalUrl,
+    posterUrl: item.thumbUrl,
+    contentType: item.originalContentType,
     aspectRatio: aspectForMedia(item),
     durationMs: item.durationMs
   }))
 ]);
 
 const mediaCount = computed(() => railItems.value.length);
+const slideshowItems = computed(() => railItems.value.map((item) => ({
+  id: item.key,
+  url: item.viewUrl,
+  posterUrl: item.posterUrl ?? undefined,
+  kind: item.mediaKind,
+  contentType: item.contentType,
+  durationMs: item.durationMs,
+  alt: props.title
+})));
 
 const masonryColumns = computed(() => {
   const columns: RailItem[][] = [[], []];
@@ -127,6 +150,13 @@ function removeItem(item: RailItem) {
   if (item.source === 'existing') emit('remove-existing', item.id);
   else if (item.source === 'draft') emit('remove-draft', item.id);
   else emit('remove-phone', item.id);
+}
+
+function openSlideshow(item: RailItem) {
+  const index = railItems.value.findIndex((candidate) => candidate.key === item.key);
+  if (index === -1) return;
+  slideshowIndex.value = index;
+  slideshowOpen.value = true;
 }
 
 function tileStyle(item: RailItem) {
@@ -197,12 +227,14 @@ function durationLabel(item: RailItem) {
             class="flex min-w-0 flex-1 flex-col gap-3"
           >
             <div v-for="item in columnItems" :key="item.key" class="group relative">
-              <div
-                class="relative block w-full overflow-hidden rounded-md border"
+              <button
+                type="button"
+                class="relative block w-full overflow-hidden rounded-md border text-left"
                 :class="[
                   isLoaded(item) ? 'border-default bg-default' : 'border-transparent bg-transparent'
                 ]"
                 :style="tileStyle(item)"
+                @click="openSlideshow(item)"
               >
                 <div v-if="!isLoaded(item)" class="absolute inset-0 overflow-hidden rounded-md">
                   <div class="app-skeleton app-skeleton-card h-full w-full rounded-md" />
@@ -245,7 +277,7 @@ function durationLabel(item: RailItem) {
                 >
                   {{ durationLabel(item) }}
                 </div>
-              </div>
+              </button>
 
               <button
                 type="button"
@@ -263,5 +295,13 @@ function durationLabel(item: RailItem) {
         No media yet.
       </div>
     </div>
+
+    <AppPhotoSlideshowModal
+      v-model:open="slideshowOpen"
+      v-model:index="slideshowIndex"
+      :items="slideshowItems"
+      title="Media viewer"
+      :description="title"
+    />
   </section>
 </template>
