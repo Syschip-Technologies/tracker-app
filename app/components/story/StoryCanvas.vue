@@ -1696,7 +1696,7 @@ const baseRailD = computed(() => {
           :ref="(el) => setPhaseMarkerRef(marker.phase.id, el as Element | null)"
           role="button"
           tabindex="0"
-          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-[15px] border text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-[15px] text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
@@ -1706,17 +1706,17 @@ const baseRailD = computed(() => {
           @keydown.enter.prevent="emit('edit-phase', marker.phase.id)"
           @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
-          <div class="min-w-0 px-3.5 py-2.5 text-center">
+          <div class="flex flex-col min-w-0 px-3.5 py-4 gap-1 text-center">
             <div class="flex min-w-0 items-center justify-center gap-1.5">
               <span
-                class="h-2.5 w-2.5 shrink-0 rounded-full"
+                class="h-2 w-2 shrink-0 rounded-full"
                 :style="phaseMarkerDotStyle(marker)"
               />
               <span class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em]">
                 {{ marker.phase.title }}
               </span>
             </div>
-            <div class="mt-1 whitespace-nowrap text-[12px] font-medium leading-none text-[color:var(--story-phase-marker-muted)]">
+            <div class="mt-1 whitespace-nowrap uppercase text-[13px] font-medium leading-none text-[color:var(--story-phase-marker-muted)]">
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
