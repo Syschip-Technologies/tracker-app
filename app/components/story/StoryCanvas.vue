@@ -174,7 +174,6 @@ const EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES = 0;
 const EVENT_MEDIA_STRIP_GAP_PX = 10;
 const EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX = 16;
 const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 16;
-const EVENT_MEDIA_VISIBLE_WINDOW_RADIUS = 2;
 const PHASE_MARKER_MEDIA_MAX_WIDTH_PX = 640;
 const PHASE_MARKER_TITLE_MIN_WIDTH_PX = 206;
 const PHASE_MARKER_TITLE_MAX_WIDTH_PX = 330;
@@ -1298,21 +1297,11 @@ const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
   if (!mediaItems.length) return { tiles: [], contentStyle: {} };
   const activeIndex = mediaStripIndex(strip.id, mediaItems.length);
   const isOverflowing = mediaStripCanNavigate(strip);
-  const targetCount = isOverflowing
-    ? Math.min(mediaItems.length, (EVENT_MEDIA_VISIBLE_WINDOW_RADIUS * 2) + 1)
-    : mediaItems.length;
-  const start = clampNumber(
-    activeIndex === 0 ? 0 : activeIndex - EVENT_MEDIA_VISIBLE_WINDOW_RADIUS,
-    0,
-    Math.max(0, mediaItems.length - targetCount)
-  );
-  const end = Math.min(mediaItems.length, start + targetCount);
-
-  const tiles = mediaItems.slice(start, end).map((media, index) => {
+  const tiles = mediaItems.map((media, index) => {
     const itemWidth = mediaStripItemWidth(strip, media);
     return {
       media,
-      originalIndex: start + index,
+      originalIndex: index,
       itemStyle: {
         width: `${itemWidth}px`
       }
@@ -1327,14 +1316,13 @@ const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
     return { tiles, contentStyle: { transform: `translateX(${translateX}px)` } };
   }
 
-  const activeTileIndex = activeIndex - start;
   const activeCenter = tiles.reduce((sum, tile, index) => {
-    if (index < activeTileIndex) {
+    if (index < activeIndex) {
       const width = Number.parseFloat(tile.itemStyle.width) || 0;
       return sum + width + EVENT_MEDIA_STRIP_GAP_PX;
     }
     return sum;
-  }, 0) + ((Number.parseFloat(tiles[activeTileIndex]?.itemStyle.width || '0') || 0) / 2);
+  }, 0) + ((Number.parseFloat(tiles[activeIndex]?.itemStyle.width || '0') || 0) / 2);
   const translateX = Math.round((mediaStripViewportWidth(strip) / 2) - activeCenter);
 
   return {
