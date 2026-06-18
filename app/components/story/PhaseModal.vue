@@ -41,6 +41,7 @@ const emit = defineEmits<{
     removeMediaIds?: string[];
   }];
   delete: [id: string];
+  'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
 }>();
 
 const open = computed({
@@ -71,6 +72,7 @@ const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
+const phoneDraftAttachInFlight = ref(false);
 const categoryPickerOpen = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
@@ -183,6 +185,7 @@ watch(
     phoneSession.value = null;
     phoneQr.value = null;
     phoneDialogOpen.value = false;
+    phoneDraftAttachInFlight.value = false;
 
     if (props.mode === 'edit' && props.phase) {
       title.value = props.phase.title;
@@ -325,7 +328,21 @@ const refreshPhoneDraftMedia = async () => {
   if (!draftId) return;
   try {
     const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`);
-    phoneDraftMedia.value = res.items ?? [];
+    const items = res.items ?? [];
+    phoneDraftMedia.value = items;
+    if (props.mode !== 'edit' || !props.phase?.id || items.length === 0 || phoneDraftAttachInFlight.value) return;
+
+    phoneDraftAttachInFlight.value = true;
+    try {
+      const attachRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
+        method: 'POST',
+        body: { phaseId: props.phase.id }
+      });
+      phoneDraftMedia.value = [];
+      emit('phone-media-attached', props.phase.id, attachRes.items ?? []);
+    } finally {
+      phoneDraftAttachInFlight.value = false;
+    }
   } catch {
     // Draft refresh is best-effort while the phone upload page is active.
   }
@@ -438,7 +455,7 @@ const removePhoneDraftMedia = async (mediaId: string) => {
 
 const discardPhoneDraft = async () => {
   const draftId = phoneDraftId.value;
-  if (!draftId || completedSave.value) return;
+  if (!draftId || completedSave.value || phoneDraftAttachInFlight.value) return;
   if (!phoneDraftMedia.value.length && !phoneSession.value) return;
   await $fetch(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' }).catch(() => {});
   phoneDraftMedia.value = [];
