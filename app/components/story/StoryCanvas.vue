@@ -59,6 +59,13 @@ type SectionLayout = {
   end: number;
 };
 
+type SectionDraftLayout = {
+  section: StoryTimelineSection;
+  draftRows: DraftTimelineEntry[];
+  requiredBodyHeight: number;
+  durationDays: number;
+};
+
 type PhaseStartMarkerLayout = {
   phase: StoryPhase;
   anchor: StoryRibbonPhaseStartAnchor;
@@ -203,10 +210,12 @@ const MARKER_ROW_HEIGHT = 92;
 const SECTION_HEADER_HEIGHT = 0;
 const CANVAS_CONTENT_TOP_PX = 0;
 const ROW_GAP = 32;
-const SECTION_GAP = 30;
+const SECTION_GAP = 0;
 const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
 const MIN_SECTION_ANCHOR_SPAN = 14;
+const BASE_SECTION_PX_PER_DAY = MIN_SECTION_BODY_HEIGHT / (365 * 4);
+const MIN_SECTION_SCALE_DAYS = 365;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
 const STORY_FIELD_RIGHT_INSET_PX = 9;
@@ -429,6 +438,12 @@ const dateFractionWithinSection = (section: StoryTimelineSection, dateKey: strin
   return Math.min(1, Math.max(0, (endMs - targetMs) / span));
 };
 
+const sectionDurationDays = (section: StoryTimelineSection) => {
+  const startMs = parseDateKeyToUTC(section.startDate).getTime();
+  const endMs = parseDateKeyToUTC(section.endDate).getTime();
+  return Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
+};
+
 const phaseMarkerEstimatedHeightForLayout = (phase: StoryPhase) => {
   const leftWidth = phaseMarkerWidthForSide(phase, 'left');
   const rightWidth = phaseMarkerWidthForSide(phase, 'right');
@@ -470,14 +485,8 @@ const groupedRows = computed(() => {
 });
 
 const sectionLayouts = computed<SectionLayout[]>(() => {
-  const layouts: SectionLayout[] = [];
-  let cursor = 0;
-
-  for (const section of sections.value) {
+  const sectionDrafts: SectionDraftLayout[] = sections.value.map((section) => {
     const sourceRows = groupedRows.value.get(section.key) ?? [];
-    const rows: TimelineEntry[] = [];
-    const bodyTop = cursor + SECTION_HEADER_HEIGHT;
-
     const draftRows: DraftTimelineEntry[] = [];
 
     for (const row of sourceRows) {
@@ -517,7 +526,29 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
     }
 
     const packedHeight = draftRows.reduce((sum, row, index) => sum + row.height + (index === 0 ? 0 : ROW_GAP), 0);
-    const draftBodyHeight = draftRows.length ? Math.max(MIN_SECTION_BODY_HEIGHT, packedHeight) : 0;
+    return {
+      section,
+      draftRows,
+      requiredBodyHeight: draftRows.length ? Math.max(MIN_SECTION_BODY_HEIGHT, packedHeight) : 0,
+      durationDays: sectionDurationDays(section)
+    };
+  });
+
+  const pixelsPerDay = Math.max(
+    BASE_SECTION_PX_PER_DAY,
+    ...sectionDrafts
+      .filter((draft) => draft.requiredBodyHeight > 0)
+      .map((draft) => draft.requiredBodyHeight / Math.max(MIN_SECTION_SCALE_DAYS, draft.durationDays))
+  );
+  const layouts: SectionLayout[] = [];
+  let cursor = 0;
+
+  for (const draft of sectionDrafts) {
+    const { section, draftRows } = draft;
+    const rows: TimelineEntry[] = [];
+    const bodyTop = cursor + SECTION_HEADER_HEIGHT;
+    const proportionalBodyHeight = Math.ceil(draft.durationDays * pixelsPerDay);
+    const draftBodyHeight = Math.max(draft.requiredBodyHeight, proportionalBodyHeight);
     const bodyBottom = bodyTop + draftBodyHeight;
     const axisSpan = Math.max(16, draftBodyHeight - (SECTION_BODY_EDGE_INSET * 2));
     const remainingHeights = draftRows.map((_, index) => {
@@ -543,12 +574,10 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
       flowCursor = top + row.height;
     });
 
-    const bodyHeight = rows.length === 0
-      ? 0
-      : Math.max(
-          MIN_SECTION_BODY_HEIGHT,
-          rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop
-        );
+    const bodyHeight = Math.max(
+      draftBodyHeight,
+      rows.length > 0 ? rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop : 0
+    );
     const end = bodyTop + bodyHeight;
 
     layouts.push({
@@ -651,8 +680,8 @@ let eventCardResizeObserver: ResizeObserver | null = null;
 let phaseMarkerResizeObserver: ResizeObserver | null = null;
 
 const sectionAnchorBand = (layout: SectionLayout) => {
-  const topY = layout.bodyTop + SECTION_BODY_EDGE_INSET;
-  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end - SECTION_BODY_EDGE_INSET);
+  const topY = layout.bodyTop;
+  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end);
   return { topY, bottomY };
 };
 
