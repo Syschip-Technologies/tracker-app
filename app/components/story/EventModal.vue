@@ -504,7 +504,9 @@ watch(
                       :week-starts-on="weekStartsOn"
                       size="md"
                       trigger-class="w-full"
-                      input-class="h-10 min-h-10 border-default/70"
+                      input-variant="ghost"
+                      input-class="h-10 min-h-10"
+                      input-ui-base-class="rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none transition-colors hover:bg-muted/20 focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30"
                       :invalid="dateInvalid"
                       aria-label="Select date"
                     />

@@ -14,6 +14,7 @@ const props = withDefaults(defineProps<{
   fitContent?: boolean
   triggerClass?: string
   inputClass?: string
+  inputUiBaseClass?: string
   inputVariant?: PickerInputVariant
   overlayGapClass?: string
   overlayTextClass?: string
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<{
   fitContent: false,
   triggerClass: undefined,
   inputClass: undefined,
+  inputUiBaseClass: undefined,
   inputVariant: 'outline',
   overlayGapClass: 'gap-2',
   overlayTextClass: 'text-sm',
@@ -273,6 +275,7 @@ const focusInput = async () => {
         :class="[props.fitContent ? 'w-fit tabular-nums font-normal' : 'w-full tabular-nums font-normal', props.inputClass]"
         :ui="{
           base: [
+            props.inputUiBaseClass,
             effectiveInvalid ? 'ring-2 ring-error' : undefined,
             isEditing
               ? 'text-center placeholder:text-center'
