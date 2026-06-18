@@ -175,8 +175,11 @@ const EVENT_MEDIA_STRIP_GAP_PX = 10;
 const EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX = 16;
 const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 16;
 const EVENT_MEDIA_VISIBLE_WINDOW_RADIUS = 2;
-const PHASE_MARKER_WIDTH_PX = 300;
-const PHASE_MARKER_MIN_WIDTH_PX = 206;
+const PHASE_MARKER_MEDIA_MAX_WIDTH_PX = 640;
+const PHASE_MARKER_TITLE_MIN_WIDTH_PX = 206;
+const PHASE_MARKER_TITLE_MAX_WIDTH_PX = 330;
+const PHASE_MARKER_TITLE_CHAR_WIDTH_PX = 8.4;
+const PHASE_MARKER_TITLE_CHROME_WIDTH_PX = 76;
 const PHASE_MARKER_TEXT_CHROME_HEIGHT_PX = 62;
 const PHASE_MARKER_MEDIA_MIN_HEIGHT_PX = 112;
 const PHASE_MARKER_MEDIA_MAX_HEIGHT_PX = 152;
@@ -561,15 +564,30 @@ const rightCardMinLeftPx = () => centerlineX.value + spineOuterGapPx.value;
 const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
   : storyFieldRightPx.value - rightCardMinLeftPx();
-const phaseMarkerWidthForSide = (side: 'left' | 'right') => Math.max(
-  PHASE_MARKER_MIN_WIDTH_PX,
-  Math.min(PHASE_MARKER_WIDTH_PX, Math.floor(phaseMarkerAvailableWidth(side)))
-);
+const phaseMarkerWidthForSide = (phase: StoryPhase, side: 'left' | 'right') => {
+  const availableWidth = Math.max(1, Math.floor(phaseMarkerAvailableWidth(side)));
+  const hasMedia = phaseMediaItems(phase).length > 0;
+  if (hasMedia) {
+    return Math.max(
+      PHASE_MARKER_TITLE_MIN_WIDTH_PX,
+      Math.min(PHASE_MARKER_MEDIA_MAX_WIDTH_PX, eventCardWidthPx.value, availableWidth)
+    );
+  }
+
+  const titleDrivenWidth = Math.ceil((phase.title.trim().length * PHASE_MARKER_TITLE_CHAR_WIDTH_PX) + PHASE_MARKER_TITLE_CHROME_WIDTH_PX);
+  return Math.max(
+    Math.min(PHASE_MARKER_TITLE_MIN_WIDTH_PX, availableWidth),
+    Math.min(PHASE_MARKER_TITLE_MAX_WIDTH_PX, titleDrivenWidth, availableWidth)
+  );
+};
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
+const phaseMarkerElementById = new Map<string, HTMLElement>();
+const phaseMarkerHeightById = shallowReactive<Record<string, number>>({});
 const eventMediaAspectRatioById = shallowReactive<Record<string, number>>({});
 const eventMediaStripStateById = shallowReactive<Record<string, { index: number }>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
+let phaseMarkerResizeObserver: ResizeObserver | null = null;
 
 const sectionAnchorBand = (layout: SectionLayout) => {
   const topY = layout.bodyTop + SECTION_BODY_EDGE_INSET;
@@ -686,7 +704,23 @@ onMounted(() => {
   });
 
   eventCardElementById.forEach((cardEl) => eventCardResizeObserver?.observe(cardEl));
-  onBeforeUnmount(() => eventCardResizeObserver?.disconnect());
+  phaseMarkerResizeObserver = new ResizeObserver((entries) => {
+    entries.forEach((entry) => {
+      const target = entry.target as HTMLElement;
+      const phaseId = target.dataset.storyPhaseId;
+      if (!phaseId) return;
+      const nextHeight = Math.ceil(entry.contentRect.height);
+      if (phaseMarkerHeightById[phaseId] !== nextHeight) {
+        phaseMarkerHeightById[phaseId] = nextHeight;
+      }
+    });
+  });
+
+  phaseMarkerElementById.forEach((cardEl) => phaseMarkerResizeObserver?.observe(cardEl));
+  onBeforeUnmount(() => {
+    eventCardResizeObserver?.disconnect();
+    phaseMarkerResizeObserver?.disconnect();
+  });
 });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
@@ -818,6 +852,21 @@ const setEventCardRef = (eventId: string, el: Element | null) => {
     eventCardHeightById[eventId] = nextHeight;
   }
   eventCardResizeObserver?.observe(el);
+};
+const setPhaseMarkerRef = (phaseId: string, el: Element | null) => {
+  const existing = phaseMarkerElementById.get(phaseId);
+  if (existing && existing !== el) {
+    phaseMarkerResizeObserver?.unobserve(existing);
+    phaseMarkerElementById.delete(phaseId);
+  }
+  if (!(el instanceof HTMLElement)) return;
+  el.dataset.storyPhaseId = phaseId;
+  phaseMarkerElementById.set(phaseId, el);
+  const nextHeight = Math.ceil(el.getBoundingClientRect().height);
+  if (phaseMarkerHeightById[phaseId] !== nextHeight) {
+    phaseMarkerHeightById[phaseId] = nextHeight;
+  }
+  phaseMarkerResizeObserver?.observe(el);
 };
 const setEventMediaAspectRatio = (mediaId: string, event: Event) => {
   const target = event.target;
@@ -1006,12 +1055,12 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
     } = null;
 
     for (const [sideIndex, side] of sideOrder.entries()) {
-      const markerWidth = phaseMarkerWidthForSide(side);
+      const markerWidth = phaseMarkerWidthForSide(item.phase, side);
       const previewPlan = buildPhasePreviewPlan(item.phase, markerWidth);
-      const markerHeight = previewPlan.estimatedCardHeight;
+      const markerHeight = phaseMarkerHeightById[item.phase.id] ?? previewPlan.estimatedCardHeight;
       const rightLimit = Math.max(phaseMarkerMinLeftPx.value, storyFieldRightPx.value - markerWidth);
       const leftCorridorLimit = leftCardMaxLeftPx(markerWidth);
-      const sideGapViolation = Math.max(0, PHASE_MARKER_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
+      const sideGapViolation = Math.max(0, PHASE_MARKER_TITLE_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
       const sectionLayout = sectionLayoutByKey.value.get(item.sectionKey);
       const desiredTop = item.anchor.y - (markerHeight / 2);
       const minTop = Math.max(
@@ -1547,14 +1596,14 @@ const baseRailD = computed(() => {
                   v-for="tile in eventMediaStripView(layout).tiles"
                   :key="tile.media.id"
                   type="button"
-                  class="relative h-full shrink-0 snap-center overflow-hidden rounded-[10px] bg-[color:var(--story-event-card-media-bg)] shadow-[0_10px_28px_rgba(0,0,0,0.18)]"
+                  class="relative h-full shrink-0 snap-center overflow-hidden rounded-[10px] bg-transparent"
                   :style="tile.itemStyle"
                   @click.stop="openLightbox(layout.entry.event.title, layout.previewPlan.mediaItems, tile.originalIndex)"
                 >
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-full object-contain"
+                    class="h-full w-full object-cover"
                     loading="lazy"
                     decoding="async"
                     @load="setEventMediaAspectRatio(tile.media.id, $event)"
@@ -1681,6 +1730,7 @@ const baseRailD = computed(() => {
       </svg>
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
         <div
+          :ref="(el) => setPhaseMarkerRef(marker.phase.id, el as Element | null)"
           role="button"
           tabindex="0"
           class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-[15px] border text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
@@ -1710,10 +1760,7 @@ const baseRailD = computed(() => {
           <div
             v-if="marker.previewPlan.mediaItems.length"
             class="relative overflow-hidden bg-[color:var(--story-event-card-body-bg)]"
-            :style="{
-              height: `${marker.previewPlan.mediaHeight}px`,
-              borderTop: `1px solid color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 18%, var(--story-event-card-divider) 82%)`
-            }"
+            :style="{ height: `${marker.previewPlan.mediaHeight}px` }"
           >
             <img
               v-if="phaseMediaBleedUrl(marker)"
@@ -1737,14 +1784,14 @@ const baseRailD = computed(() => {
                   v-for="tile in phaseMediaStripView(marker).tiles"
                   :key="tile.media.id"
                   type="button"
-                  class="relative h-full shrink-0 snap-center overflow-hidden rounded-[10px] bg-[color:var(--story-event-card-media-bg)] shadow-[0_10px_28px_rgba(0,0,0,0.18)]"
+                  class="relative h-full shrink-0 snap-center overflow-hidden rounded-[10px] bg-transparent"
                   :style="tile.itemStyle"
                   @click.stop="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
                 >
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-full object-contain"
+                    class="h-full w-full object-cover"
                     loading="lazy"
                     decoding="async"
                     @load="setEventMediaAspectRatio(tile.media.id, $event)"
