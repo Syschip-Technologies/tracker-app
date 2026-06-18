@@ -675,17 +675,17 @@ watch(
 
                 <div class="space-y-2">
                   <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Description</label>
-                  <UTextarea v-model="description" :rows="7" autoresize class="w-full" placeholder="Optional notes about this period." />
+                  <UTextarea v-model="description" :rows="4" autoresize class="w-full"/>
                 </div>
 
-                <div class="rounded-md bg-muted/15 p-3">
+                <div class="rounded-md bg-muted/95 p-3">
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="text-sm font-medium text-default">Add media</div>
                     <div class="flex flex-wrap gap-2">
                       <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-computer" class="app-soft-primary-action" @click="uploadInputEl?.click()">
                         From computer
                       </UButton>
-                      <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-smartphone" @click="openPhoneUploadDialog">
+                      <UButton size="sm" color="neutral" variant="ghost" class="app-soft-primary-action" icon="i-lucide-smartphone" @click="openPhoneUploadDialog">
                         From phone
                       </UButton>
                     </div>
