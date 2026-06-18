@@ -84,6 +84,7 @@ let isApplyingPhaseState = false;
 const EDIT_AUTOSAVE_DELAY_MS = 650;
 const PHONE_POLL_INTERVAL_MS = 1000;
 let phoneRefreshInFlight = false;
+let appliedFormKey: string | null = null;
 
 onBeforeUnmount(() => {
   clearDraftFiles();
@@ -128,6 +129,11 @@ const coreSurfaceClass = computed(() => (
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
 
 const encodeFileId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
+const formKey = computed(() => (
+  props.mode === 'edit'
+    ? `edit:${props.phase?.id ?? 'pending'}`
+    : `create:${props.defaultStartDate ?? ''}`
+));
 const draftMediaKind = (file: File): MediaKind | null => {
   const type = (file.type || '').toLowerCase();
   if (type.startsWith('image/')) return 'image';
@@ -187,9 +193,15 @@ const setAutoEndDateForStart = (startKey: string) => {
 };
 
 watch(
-  () => [props.open, props.mode, props.phase?.id] as const,
-  ([isOpen]) => {
-    if (!isOpen) return;
+  [() => props.open, () => formKey.value],
+  ([isOpen, key]) => {
+    if (!isOpen) {
+      appliedFormKey = null;
+      return;
+    }
+    if (appliedFormKey === key) return;
+    appliedFormKey = key;
+
     isApplyingPhaseState = true;
     didAttemptSubmit.value = false;
     error.value = null;
