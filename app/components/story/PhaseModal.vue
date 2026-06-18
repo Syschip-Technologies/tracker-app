@@ -40,7 +40,6 @@ const emit = defineEmits<{
     patch?: { title?: string; startDate?: string; endDate?: string | null; colorKey?: string; description?: string | null };
     addMediaFiles?: File[];
     phoneDraftId?: string | null;
-    removeMediaIds?: string[];
     close?: boolean;
   }];
   delete: [id: string];
@@ -64,7 +63,6 @@ const error = ref<string | null>(null);
 const lastAutoEndDate = ref<string | null>(null);
 let isApplyingAutoEndDate = false;
 const draftFiles = ref<DraftMediaFile[]>([]);
-const removeMediaIds = ref<string[]>([]);
 const uploadInputEl = ref<HTMLInputElement | null>(null);
 const toast = useToast();
 const liveMedia = ref<StoryEventMediaItem[] | null>(null);
@@ -207,7 +205,6 @@ watch(
     error.value = null;
     completedSave.value = false;
     clearDraftFiles();
-    removeMediaIds.value = [];
     liveMedia.value = null;
     phoneDraftId.value = encodeFileId();
     phoneDraftMedia.value = [];
@@ -327,13 +324,6 @@ const removeDraftFile = (id: string) => {
   if (removed) {
     try { URL.revokeObjectURL(removed.previewUrl); } catch { /* ignore */ }
   }
-};
-
-const toggleRemoveExistingMedia = (mediaId: string) => {
-  const set = new Set(removeMediaIds.value);
-  if (set.has(mediaId)) set.delete(mediaId);
-  else set.add(mediaId);
-  removeMediaIds.value = Array.from(set);
 };
 
 const selectCategory = (value: string) => {
@@ -503,6 +493,31 @@ const removePhoneDraftMedia = async (mediaId: string) => {
   phoneDraftMedia.value = res.items ?? [];
 };
 
+const removeExistingMedia = async (mediaId: string) => {
+  const phaseId = props.phase?.id;
+  if (props.mode !== 'edit' || !phaseId) return;
+
+  const previous = existingMedia.value;
+  if (!previous.some((item) => item.id === mediaId)) return;
+
+  const optimistic = previous.filter((item) => item.id !== mediaId);
+  liveMedia.value = optimistic;
+  emit('phone-media-attached', phaseId, optimistic);
+
+  try {
+    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media/${encodeURIComponent(mediaId)}`, {
+      method: 'DELETE'
+    });
+    const items = res.items ?? [];
+    liveMedia.value = items;
+    emit('phone-media-attached', phaseId, items);
+  } catch (err: any) {
+    liveMedia.value = previous;
+    emit('phone-media-attached', phaseId, previous);
+    toast.add({ title: 'Could not remove media', description: err?.statusMessage ?? err?.message ?? '' });
+  }
+};
+
 const discardPhoneDraft = async () => {
   const draftId = phoneDraftId.value;
   if (!draftId || completedSave.value) return;
@@ -568,7 +583,6 @@ function emitPhaseSave(options: { close: boolean; includeMedia: boolean }) {
   const payload = buildPhasePayload();
   if (!payload) return false;
   const addMediaFiles = draftFiles.value.map((item) => item.file);
-  const removeIds = [...removeMediaIds.value];
   const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
   if (options.includeMedia) completedSave.value = true;
 
@@ -578,7 +592,6 @@ function emitPhaseSave(options: { close: boolean; includeMedia: boolean }) {
       patch: payload,
       addMediaFiles: options.includeMedia ? addMediaFiles : [],
       phoneDraftId: options.includeMedia ? draftId : null,
-      removeMediaIds: options.includeMedia ? removeIds : [],
       close: options.close
     });
   } else {
@@ -586,7 +599,6 @@ function emitPhaseSave(options: { close: boolean; includeMedia: boolean }) {
       create: payload,
       addMediaFiles,
       phoneDraftId: draftId,
-      removeMediaIds: [],
       close: true
     });
   }
@@ -864,10 +876,9 @@ watch(
             :existing-media="existingMedia"
             :draft-files="draftFiles"
             :phone-draft-media="phoneDraftMedia"
-            :marked-remove-ids="removeMediaIds"
             @add-computer="uploadInputEl?.click()"
             @add-phone="openPhoneUploadDialog"
-            @toggle-existing="toggleRemoveExistingMedia"
+            @remove-existing="removeExistingMedia"
             @remove-draft="removeDraftFile"
             @remove-phone="removePhoneDraftMedia"
           />
