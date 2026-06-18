@@ -94,7 +94,7 @@ const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles
 const selectedCategoryLabel = computed(() => categoryOptions.find((item) => item.value === colorKey.value)?.label ?? 'Learning');
 const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
-  return value ? `Phase: ${value}` : 'New Phase';
+  return value || 'New Phase';
 });
 const modalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const modalContentClass = computed(() => (
@@ -580,6 +580,7 @@ watch(
               <div class="relative overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="min-w-0">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Phase</p>
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
                   <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close phase composer" @click="open = false" />
