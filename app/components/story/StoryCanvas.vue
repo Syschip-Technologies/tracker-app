@@ -429,6 +429,21 @@ const dateFractionWithinSection = (section: StoryTimelineSection, dateKey: strin
   return Math.min(1, Math.max(0, (endMs - targetMs) / span));
 };
 
+const phaseMarkerEstimatedHeightForLayout = (phase: StoryPhase) => {
+  const leftWidth = phaseMarkerWidthForSide(phase, 'left');
+  const rightWidth = phaseMarkerWidthForSide(phase, 'right');
+  const estimatedHeight = buildPhasePreviewPlan(phase, Math.max(leftWidth, rightWidth)).estimatedCardHeight;
+  return phaseMarkerHeightById[phase.id] ?? estimatedHeight;
+};
+
+const phaseMarkerRowHeightForLayout = (phases: StoryPhase[]) => {
+  if (!phases.length) return MARKER_ROW_HEIGHT;
+  const stackHeight = phases.reduce((sum, phase, index) => {
+    return sum + phaseMarkerEstimatedHeightForLayout(phase) + (index === 0 ? 0 : PHASE_MARKER_CLEARANCE_PX);
+  }, 0);
+  return Math.max(MARKER_ROW_HEIGHT, stackHeight + (PHASE_MARKER_SECTION_CLEARANCE_PX * 2));
+};
+
 const groupedRows = computed(() => {
   const baseRows = buildStoryTimelineRows({
     events: safeEvents.value,
@@ -476,13 +491,14 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
           phaseStarts: rowPhaseStarts,
           sectionKey: section.key,
           sectionLabel: section.label,
-          height: MARKER_ROW_HEIGHT
+          height: phaseMarkerRowHeightForLayout(rowPhaseStarts)
         });
         continue;
       }
 
       rowEvents.forEach((event, eventIndex) => {
         const measuredCardHeight = eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
+        const phaseStartRowHeight = eventIndex === 0 ? phaseMarkerRowHeightForLayout(rowPhaseStarts) : 0;
         draftRows.push({
           id: `event-${event.id}`,
           kind: 'event',
@@ -491,7 +507,11 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
           phaseStarts: eventIndex === 0 ? rowPhaseStarts : [],
           sectionKey: section.key,
           sectionLabel: section.label,
-          height: Math.max(EVENT_ROW_HEIGHT, measuredCardHeight + (EVENT_CARD_SECTION_CLEARANCE_PX * 2))
+          height: Math.max(
+            EVENT_ROW_HEIGHT,
+            measuredCardHeight + (EVENT_CARD_SECTION_CLEARANCE_PX * 2),
+            phaseStartRowHeight
+          )
         });
       });
     }
@@ -1019,7 +1039,7 @@ const storyCardPlacementSize = (
 };
 const placeStoryCardCandidate = (
   candidate: StoryCardPlacementCandidate,
-  placedRectsBySide: Record<StoryCardPlacementSide, LayoutRect[]>
+  placedRects: LayoutRect[]
 ): StoryCardPlacementResult | null => {
   const sectionLayout = sectionLayoutByKey.value.get(candidate.sectionKey);
   let best: null | {
@@ -1044,7 +1064,7 @@ const placeStoryCardCandidate = (
       ? sectionLayout.end - boundaryClearance - cardHeight
       : canvasHeight.value - cardHeight - 8;
     const maxTop = Math.max(minTop, sectionMaxTop);
-    const blockers = placedRectsBySide[side];
+    const blockers = placedRects;
     const sideGapViolation = Math.max(0, PHASE_MARKER_TITLE_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
     const topCandidates = storyCardCandidateTops({
       desiredTop,
@@ -1083,7 +1103,7 @@ const placeStoryCardCandidate = (
   });
 
   if (!best) return null;
-  placedRectsBySide[best.side].push(best.rect);
+  placedRects.push(best.rect);
   if (candidate.kind === 'event') {
     return {
       kind: 'event',
@@ -1111,13 +1131,10 @@ const placeStoryCardCandidate = (
   };
 };
 const storyCardPlacements = computed(() => {
-  const placedRectsBySide: Record<StoryCardPlacementSide, LayoutRect[]> = {
-    left: [],
-    right: []
-  };
+  const placedRects: LayoutRect[] = [];
   const placements: StoryCardPlacementResult[] = [];
   storyCardPlacementCandidates.value.forEach((candidate) => {
-    const placement = placeStoryCardCandidate(candidate, placedRectsBySide);
+    const placement = placeStoryCardCandidate(candidate, placedRects);
     if (placement) placements.push(placement);
   });
   return placements;
