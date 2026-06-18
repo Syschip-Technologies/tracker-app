@@ -2555,9 +2555,8 @@ onBeforeUnmount(() => {
 	                  </span>
                 </div>
               </div>
-              <ClientOnly>
-                <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <UEditor
+              <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <UEditor
                     v-slot="{ editor }"
                     v-model="journalEntry"
                     content-type="markdown"
@@ -2586,12 +2585,8 @@ onBeforeUnmount(() => {
                         />
                       </div>
                     </div>
-                  </UEditor>
-                </div>
-                <template #fallback>
-                  <div class="app-skeleton app-skeleton-card min-h-0 flex-1 rounded-lg" />
-                </template>
-              </ClientOnly>
+                </UEditor>
+              </div>
             </section>
 
             <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
