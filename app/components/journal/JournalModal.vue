@@ -1639,12 +1639,10 @@ function endMediaDrag() {
   mediaDragState.value = null;
 }
 
-function mediaDragEdgeClass(item: DayMediaItem) {
+function mediaDragIndicatorPosition(item: DayMediaItem) {
   const current = mediaDragState.value;
-  if (!current || current.overId !== item.id) return '';
-  return current.after
-    ? 'after:pointer-events-none after:absolute after:inset-x-1 after:bottom-0 after:z-20 after:h-1 after:rounded-full after:bg-primary'
-    : 'before:pointer-events-none before:absolute before:inset-x-1 before:top-0 before:z-20 before:h-1 before:rounded-full before:bg-primary';
+  if (!current || current.overId !== item.id) return null;
+  return current.after ? 'bottom-0' : 'top-0';
 }
 
 function autoScrollMediaGrid(event: DragEvent) {
@@ -2732,12 +2730,21 @@ onBeforeUnmount(() => {
                         :key="m.id"
                         draggable="true"
                         class="group relative cursor-grab active:cursor-grabbing"
-                        :class="[mediaDragEdgeClass(m), mediaDragState?.id === m.id ? 'opacity-55' : '']"
+                        :class="mediaDragState?.id === m.id ? 'opacity-55' : ''"
                         @dragstart="startMediaDrag(m, $event)"
                         @dragover="updateMediaDragTarget(m, $event)"
                         @drop="dropMediaItem(m, $event)"
                         @dragend="endMediaDrag"
                       >
+                        <div
+                          v-if="mediaDragIndicatorPosition(m)"
+                          class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
+                          :class="mediaDragIndicatorPosition(m)"
+                        >
+                          <span class="absolute left-0 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
+                          <span class="absolute right-0 top-1/2 size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
+                        </div>
+
                         <button
                           type="button"
                           class="relative block w-full cursor-grab overflow-hidden rounded-md border active:cursor-grabbing"

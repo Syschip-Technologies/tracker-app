@@ -249,12 +249,10 @@ function endMediaDrag() {
   dragState.value = null;
 }
 
-function dragEdgeClass(item: RailItem) {
+function dragIndicatorPosition(item: RailItem) {
   const current = dragState.value;
-  if (!current || current.source !== item.source || current.overKey !== item.key) return '';
-  return current.after
-    ? 'after:pointer-events-none after:absolute after:inset-x-1 after:bottom-0 after:z-20 after:h-1 after:rounded-full after:bg-primary'
-    : 'before:pointer-events-none before:absolute before:inset-x-1 before:top-0 before:z-20 before:h-1 before:rounded-full before:bg-primary';
+  if (!current || current.source !== item.source || current.overKey !== item.key) return null;
+  return current.after ? 'bottom-0' : 'top-0';
 }
 
 function autoScrollMediaRail(event: DragEvent) {
@@ -344,12 +342,21 @@ function handleRailDragOver(event: DragEvent) {
               :key="item.key"
               draggable="true"
               class="group relative cursor-grab active:cursor-grabbing"
-              :class="[dragEdgeClass(item), dragState?.key === item.key ? 'opacity-55' : '']"
+              :class="dragState?.key === item.key ? 'opacity-55' : ''"
               @dragstart="startMediaDrag(item, $event)"
               @dragover="updateMediaDragTarget(item, $event)"
               @drop="dropMediaItem(item, $event)"
               @dragend="endMediaDrag"
             >
+              <div
+                v-if="dragIndicatorPosition(item)"
+                class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
+                :class="dragIndicatorPosition(item)"
+              >
+                <span class="absolute left-0 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
+                <span class="absolute right-0 top-1/2 size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
+              </div>
+
               <button
                 type="button"
                 class="relative block w-full overflow-hidden rounded-md border text-left"
