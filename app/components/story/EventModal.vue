@@ -46,6 +46,7 @@ const emit = defineEmits<{
     addMediaFiles?: File[];
     phoneDraftId?: string | null;
     removeMediaIds?: string[];
+    close?: boolean;
   }];
   delete: [id: string];
 }>();
@@ -85,6 +86,9 @@ const completedSave = ref(false);
 const categoryPickerOpen = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
+let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let isApplyingEventState = false;
+const EDIT_AUTOSAVE_DELAY_MS = 650;
 
 const categoryOptions = [
   { label: storyEventCategoryMeta.career.label, value: 'career' as const },
@@ -148,11 +152,18 @@ const clearDraftFiles = () => {
   draftFiles.value = [];
 };
 
+function clearEditAutosaveTimer() {
+  if (!editAutosaveTimer) return;
+  clearTimeout(editAutosaveTimer);
+  editAutosaveTimer = null;
+}
+
 const encodeFileId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
 
 onBeforeUnmount(() => {
   clearDraftFiles();
   stopPhonePolling();
+  clearEditAutosaveTimer();
 });
 
 watch(
@@ -167,6 +178,7 @@ watch(
   ] as const,
   ([isOpen]) => {
     if (!isOpen) return;
+    isApplyingEventState = true;
     didAttemptSubmit.value = false;
     error.value = null;
     completedSave.value = false;
@@ -183,6 +195,9 @@ watch(
       eventDate.value = props.event.eventDate;
       category.value = props.event.category ?? 'none';
       description.value = props.event.description ?? '';
+      queueMicrotask(() => {
+        isApplyingEventState = false;
+      });
       return;
     }
 
@@ -190,6 +205,9 @@ watch(
     eventDate.value = props.defaultDraft?.eventDate ?? props.defaultDate ?? '';
     category.value = 'none';
     description.value = props.defaultDraft?.description?.trim() ?? '';
+    queueMicrotask(() => {
+      isApplyingEventState = false;
+    });
   },
   { immediate: true }
 );
@@ -372,7 +390,70 @@ const discardPhoneDraft = async () => {
   phoneDraftMedia.value = [];
 };
 
+function buildEventPayload() {
+  const parsed = schema.safeParse({
+    title: title.value.trim(),
+    eventDate: eventDate.value
+  });
+  if (!parsed.success) return null;
+
+  return {
+    title: parsed.data.title,
+    eventDate: parsed.data.eventDate,
+    category: category.value,
+    colorKey: resolveColorKey(category.value),
+    description: description.value.trim() ? description.value.trim() : null
+  };
+}
+
+function emitEventSave(options: { close: boolean; includeMedia: boolean }) {
+  const payload = buildEventPayload();
+  if (!payload) return false;
+  const addMediaFiles = draftFiles.value.map((item) => item.file);
+  const removeIds = [...removeMediaIds.value];
+  const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
+  if (options.includeMedia) completedSave.value = true;
+
+  if (props.mode === 'edit' && props.event) {
+    emit('save', {
+      id: props.event.id,
+      patch: payload,
+      addMediaFiles: options.includeMedia ? addMediaFiles : [],
+      phoneDraftId: options.includeMedia ? draftId : null,
+      removeMediaIds: options.includeMedia ? removeIds : [],
+      close: options.close
+    });
+  } else {
+    emit('save', {
+      create: payload,
+      addMediaFiles,
+      phoneDraftId: draftId,
+      removeMediaIds: [],
+      close: true
+    });
+  }
+  return true;
+}
+
+function emitEventAutosave() {
+  if (props.mode !== 'edit') return;
+  void emitEventSave({ close: false, includeMedia: false });
+}
+
+function queueEventAutosave() {
+  if (props.mode !== 'edit' || isApplyingEventState) return;
+  clearEditAutosaveTimer();
+  editAutosaveTimer = setTimeout(() => {
+    editAutosaveTimer = null;
+    emitEventAutosave();
+  }, EDIT_AUTOSAVE_DELAY_MS);
+}
+
 const handleClose = () => {
+  clearEditAutosaveTimer();
+  if (props.mode === 'edit') {
+    void emitEventSave({ close: false, includeMedia: true });
+  }
   open.value = false;
 };
 
@@ -380,46 +461,18 @@ const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
 
-  const parsed = schema.safeParse({
-    title: title.value.trim(),
-    eventDate: eventDate.value
-  });
-  if (!parsed.success) {
-    error.value = parsed.error.issues[0]?.message ?? 'Invalid values';
+  if (!buildEventPayload()) {
+    const parsed = schema.safeParse({ title: title.value.trim(), eventDate: eventDate.value });
+    error.value = parsed.success ? 'Invalid values' : parsed.error.issues[0]?.message ?? 'Invalid values';
     return;
   }
 
-  const payload = {
-    title: parsed.data.title,
-    eventDate: parsed.data.eventDate,
-    category: category.value,
-    colorKey: resolveColorKey(category.value),
-    description: description.value.trim() ? description.value.trim() : null
-  };
+  const didEmit = emitEventSave({ close: props.mode !== 'edit', includeMedia: true });
+  if (!didEmit) return;
 
-  const addMediaFiles = draftFiles.value.map((item) => item.file);
-  const removeIds = [...removeMediaIds.value];
-  const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
-  completedSave.value = true;
-
-  if (props.mode === 'edit' && props.event) {
-    emit('save', {
-      id: props.event.id,
-      patch: payload,
-      addMediaFiles,
-      phoneDraftId: draftId,
-      removeMediaIds: removeIds
-    });
-  } else {
-    emit('save', {
-      create: payload,
-      addMediaFiles,
-      phoneDraftId: draftId,
-      removeMediaIds: []
-    });
+  if (props.mode === 'edit') {
+    emit('update:open', false);
   }
-
-  emit('update:open', false);
 };
 
 const handleDelete = () => {
@@ -454,6 +507,11 @@ watch(
       void discardPhoneDraft();
     }
   }
+);
+
+watch(
+  [title, eventDate, category, description],
+  () => queueEventAutosave()
 );
 </script>
 
@@ -606,9 +664,9 @@ watch(
                 <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
                 <div v-else />
                 <div class="flex items-center gap-2">
-                  <UButton variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
+                  <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
                   <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
-                    {{ mode === 'edit' ? 'Save' : 'Create' }}
+                    {{ mode === 'edit' ? 'Done' : 'Create' }}
                   </UButton>
                 </div>
               </div>
