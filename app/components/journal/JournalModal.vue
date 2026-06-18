@@ -110,6 +110,7 @@ type PhoneSession = {
   uploadUrl: string;
   absoluteUrl: string;
   expiresAt: number;
+  dayDate: string;
 };
 
 const authUserId = computed<string | null>(() => {
@@ -1572,7 +1573,7 @@ function stopPhonePolling() {
 async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!canUpload.value) return;
   const force = !!opts.force;
-  if (!force && phoneSession.value && Date.now() < phoneSession.value.expiresAt - 10_000) {
+  if (!force && phoneSession.value && phoneSession.value.dayDate === props.dateKey && Date.now() < phoneSession.value.expiresAt - 10_000) {
     return;
   }
 
@@ -1613,7 +1614,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
     const base = normalizePhoneBaseUrl(configuredBase || window.location.origin);
     const abs = new URL(res.uploadUrl, base).toString();
-    phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs };
+    phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs, dayDate: props.dateKey };
     phoneQr.value = null;
     phoneNowTick.value = Date.now();
 
@@ -1816,6 +1817,11 @@ watch(
     if (!openNow) return;
     const [previousOpen, previousDateKey] = previous ?? [false, ''];
     if (!previousOpen || previousDateKey !== dateKey) {
+      if (phoneSession.value && phoneSession.value.dayDate !== dateKey) {
+        phoneSession.value = null;
+        phoneQr.value = null;
+        phoneDialogOpen.value = false;
+      }
       if (previousDateKey !== dateKey) {
         resetMemoryOriginalPreloadState();
       }
