@@ -296,7 +296,7 @@ const journalControlsStyle = computed(() => ({
           />
         </UTooltip>
 
-        <Logo class="h-8 w-8 flex-none" />
+        <Logo class="h-7 -m-1 flex-none" />
         <UBreadcrumb
           :key="routePath"
           :items="breadcrumbItems"
