@@ -56,6 +56,8 @@ type SectionLayout = {
   headerHeight: number;
   bodyTop: number;
   bodyHeight: number;
+  axisTop: number;
+  axisBottom: number;
   end: number;
 };
 
@@ -555,9 +557,13 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
     const rows: TimelineEntry[] = [];
     const bodyTop = cursor + SECTION_HEADER_HEIGHT;
     const proportionalBodyHeight = Math.ceil(draft.durationDays * pixelsPerDay);
-    const draftBodyHeight = Math.max(draft.requiredBodyHeight, proportionalBodyHeight);
-    const bodyBottom = bodyTop + draftBodyHeight;
-    const axisSpan = Math.max(16, draftBodyHeight - (SECTION_BODY_EDGE_INSET * 2));
+    // Keep the date axis proportional. Card/media collision space can expand the
+    // section body, but that extra visual space must not become extra phase time.
+    const layoutBodyHeight = Math.max(draft.requiredBodyHeight, proportionalBodyHeight);
+    const bodyBottom = bodyTop + layoutBodyHeight;
+    const axisTop = bodyTop;
+    const axisBottom = bodyTop + proportionalBodyHeight;
+    const axisSpan = Math.max(16, proportionalBodyHeight - (SECTION_BODY_EDGE_INSET * 2));
     const remainingHeights = draftRows.map((_, index) => {
       return draftRows.slice(index).reduce((sum, row, remainingIndex) => {
         return sum + row.height + (remainingIndex === 0 ? 0 : ROW_GAP);
@@ -582,7 +588,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
     });
 
     const bodyHeight = Math.max(
-      draftBodyHeight,
+      layoutBodyHeight,
       rows.length > 0 ? rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop : 0
     );
     const end = bodyTop + bodyHeight;
@@ -595,6 +601,8 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
       headerHeight: SECTION_HEADER_HEIGHT,
       bodyTop,
       bodyHeight,
+      axisTop,
+      axisBottom,
       end
     });
 
@@ -700,8 +708,8 @@ let eventCardResizeObserver: ResizeObserver | null = null;
 let phaseMarkerResizeObserver: ResizeObserver | null = null;
 
 const sectionAnchorBand = (layout: SectionLayout) => {
-  const topY = layout.bodyTop;
-  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end);
+  const topY = layout.axisTop;
+  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.axisBottom);
   return { topY, bottomY };
 };
 
@@ -731,24 +739,20 @@ const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
 });
 
 const ribbonVisibleDateRanges = computed<StoryRibbonVisibleDateRange[]>(() => {
-  const firstLayout = sectionLayouts.value[0];
-  const lastLayout = sectionLayouts.value.at(-1);
-  if (!firstLayout || !lastLayout) return [];
-
-  const { topY } = sectionAnchorBand(firstLayout);
-  const { bottomY } = sectionAnchorBand(lastLayout);
-
-  return [{
-    id: 'visible-story-spine',
-    startDate: lastLayout.section.startDate,
-    endDate: firstLayout.section.endDate,
-    topY,
-    bottomY,
-    clipTopY: topY,
-    clipBottomY: bottomY,
-    collapsedNewerNeighbor: false,
-    collapsedOlderNeighbor: false
-  }];
+  return sectionLayouts.value.map((layout) => {
+    const { topY, bottomY } = sectionAnchorBand(layout);
+    return {
+      id: `visible-${layout.section.key}`,
+      startDate: layout.section.startDate,
+      endDate: layout.section.endDate,
+      topY,
+      bottomY,
+      clipTopY: topY,
+      clipBottomY: bottomY,
+      collapsedNewerNeighbor: false,
+      collapsedOlderNeighbor: false
+    };
+  });
 });
 
 const ribbonModel = computed(() => {
