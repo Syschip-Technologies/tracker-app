@@ -218,7 +218,7 @@ const PATH_JOIN_OVERLAP_PX = 0.9;
 const STABLE_SEAM_COVER_PX = Math.max(1.25, BAND_THICKNESS_PX * 0.12);
 const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 const LANE_TRANSITION_HALF_PX = Math.max(2.5, BAND_THICKNESS_PX * 0.24);
-const MIN_DEFAULT_VISUAL_GAP_PX = Math.max(1, BAND_THICKNESS_PX * 0.1);
+const MIN_DEFAULT_VISUAL_GAP_PX = Math.max(2, BAND_THICKNESS_PX * 0.16);
 const MIN_PHASE_BOUNDARY_GAP_PX = BAND_THICKNESS_PX * 1.25;
 const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
 const MIN_STABLE_BODY_PX = BAND_THICKNESS_PX * 1.2;
@@ -1990,6 +1990,16 @@ export function buildStoryRibbonModel(params: {
       const exitsAtBottom = nextSlice && !nextSlice.orderIds.includes(phaseId);
       const movesAtTop = previousOffset != null && Math.abs(previousOffset - baseOffset) > 0.01;
       const movesAtBottom = nextOffset != null && Math.abs(nextOffset - baseOffset) > 0.01;
+      const disjointActiveTop = Boolean(
+        previousSlice
+        && previousSlice.orderIds.length > 0
+        && !previousSlice.orderIds.some((id) => slice.orderIds.includes(id))
+      );
+      const disjointActiveBottom = Boolean(
+        nextSlice
+        && nextSlice.orderIds.length > 0
+        && !slice.orderIds.some((id) => nextSlice.orderIds.includes(id))
+      );
 
       let topTrim = previousSlice && (entersAtTop || movesAtTop)
         ? Math.max(0, boundaryTransitionHalfPx(previousSlice, slice) - OVERLAY_SEAM_OVERLAP_PX)
@@ -2013,6 +2023,14 @@ export function buildStoryRibbonModel(params: {
       if (defaultBottomReserve > 0) {
         bottomTrim = Math.max(bottomTrim, defaultBottomReserve);
         overlayBottomTrim = Math.max(overlayBottomTrim, defaultBottomReserve);
+      }
+      if (disjointActiveTop) {
+        topTrim = Math.max(topTrim, MIN_DEFAULT_VISUAL_GAP_PX / 2);
+        overlayTopTrim = Math.max(overlayTopTrim, MIN_DEFAULT_VISUAL_GAP_PX / 2);
+      }
+      if (disjointActiveBottom) {
+        bottomTrim = Math.max(bottomTrim, MIN_DEFAULT_VISUAL_GAP_PX / 2);
+        overlayBottomTrim = Math.max(overlayBottomTrim, MIN_DEFAULT_VISUAL_GAP_PX / 2);
       }
 
       const sliceHeight = Math.max(0, slice.endY - slice.startY);
@@ -2051,13 +2069,13 @@ export function buildStoryRibbonModel(params: {
         && visibleRange
         && visibleRange.collapsedNewerNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })
-      );
+      ) || disjointActiveTop;
       const buttEnd = Boolean(
         !nextSlice
         && visibleRange
         && visibleRange.collapsedOlderNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
-      );
+      ) || disjointActiveBottom;
       // At a topology-changing boundary the transition stroke owns the junction pill.
       // Keep the stable overlay rounded, but move its endpoint inward by one cap radius
       // so the cap's outer edge lands on the transition join instead of protruding past it.
