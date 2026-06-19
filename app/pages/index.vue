@@ -33,7 +33,7 @@ const navLinks = [
   { label: "Why it's different", to: '#story' },
   { label: 'Timeline', to: '#timeline' },
   { label: 'Features', to: '#features' },
-  { label: "Who it's for", to: '#for' }
+  { label: 'Privacy', to: '#for' }
 ]
 
 const storyNodes = [
@@ -83,6 +83,18 @@ const storyNodes = [
 
 const features = [
   {
+    number: '04',
+    titleStart: 'Rediscover what',
+    titleEm: 'mattered.',
+    desc:
+      'From Your Journey brings back journal entries, habit milestones, media memories, and My Story moments when they are worth seeing again.',
+    tag: 'From Your Journey',
+    tagClass: 'tag-r',
+    preview: 'Resurfacing Card Preview',
+    reverse: false,
+    icon: 'journey'
+  },
+  {
     number: '01',
     titleStart: 'Capture today',
     titleEm: 'quickly.',
@@ -117,51 +129,39 @@ const features = [
     preview: 'Habits View Preview',
     reverse: false,
     icon: 'pulse'
-  },
-  {
-    number: '04',
-    titleStart: 'Rediscover what',
-    titleEm: 'mattered.',
-    desc:
-      'From Your Journey brings back journal entries, habit milestones, media memories, and My Story moments when they are worth seeing again.',
-    tag: 'From Your Journey',
-    tagClass: 'tag-r',
-    preview: 'Resurfacing Card Preview',
-    reverse: true,
-    icon: 'journey'
   }
 ]
 
-const personas = [
+const privacyGuarantees = [
   {
-    number: '01',
-    icon: 'pencil',
-    title: 'The Reflective Journaler',
+    icon: 'i-lucide-lock-keyhole',
+    title: 'Private by default',
     desc:
-      'You write to understand yourself. You want entries that connect into chapters, not scatter into the void of an endless scroll.',
-    tag: 'Daily capture',
-    accentClass: 'persona-accent-p',
-    tagClass: 'ptag-p'
+      'Your journal, memories, habits, and life timeline are visible only to you.'
   },
   {
-    number: '02',
-    icon: 'chart',
-    title: 'The Self-Tracker',
+    icon: 'i-lucide-database-backup',
+    title: 'Your data is yours',
     desc:
-      'Habits and patterns matter to you — but you need the context behind the numbers, not just streaks. Data with a story.',
-    tag: 'Habits + patterns',
-    accentClass: 'persona-accent-g',
-    tagClass: 'ptag-g'
+      'Export your data, delete your account, and leave without being trapped.'
   },
   {
-    number: '03',
-    icon: 'film',
-    title: 'The Memory-Keeper',
+    icon: 'i-lucide-badge-x',
+    title: 'No ads or selling',
     desc:
-      'You care about remembering — the trips, turning points, ordinary weeks that somehow mattered. Your life deserves an archive.',
-    tag: 'Timeline + memories',
-    accentClass: 'persona-accent-r',
-    tagClass: 'ptag-r'
+      'Personal entries and photos are not sold, used for targeted ads, or used to train models.'
+  },
+  {
+    icon: 'i-lucide-image',
+    title: 'Protected media',
+    desc:
+      'Photos and videos stay private. Shared access links are temporary, not public.'
+  },
+  {
+    icon: 'i-lucide-sparkles',
+    title: 'Optional AI',
+    desc:
+      'AI insights are opt-in and only process the data needed for the feature.'
   }
 ]
 
@@ -642,36 +642,34 @@ onBeforeUnmount(() => {
 
       <section id="for" class="for-section">
         <div class="for-inner">
-          <div class="for-header">
+          <div class="trust-header reveal">
             <h2 class="section-h reveal">
-              Built for people who take<br><em>their inner life seriously.</em>
+              Your life data should<br><em>stay yours.</em>
             </h2>
+            <p class="section-sub reveal d1">
+              All My Days is designed around the privacy guarantees a personal life archive should have from day one.
+            </p>
           </div>
-          <div class="persona-list reveal d2">
-            <div v-for="persona in personas" :key="persona.number" class="persona-item">
-              <div class="persona-accent" :class="persona.accentClass" />
-              <div class="persona-index">
-                <span class="persona-num">{{ persona.number }}</span>
-                <div class="persona-icon-wrap" aria-hidden="true">
-                  <svg v-if="persona.icon === 'pencil'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                  </svg>
-                  <svg v-else-if="persona.icon === 'chart'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 3v18h18" />
-                    <path d="m19 9-5 5-4-4-3 3" />
-                  </svg>
-                  <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="5" width="18" height="14" rx="2" />
-                    <path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4" />
-                  </svg>
+          <div class="trust-panel reveal d2">
+            <div class="trust-anchor">
+              <div class="trust-seal" aria-hidden="true">
+                <UIcon name="i-lucide-shield-check" class="trust-seal-icon" />
+              </div>
+              <div>
+                <div class="trust-anchor-title">Private life archive</div>
+                <p class="trust-anchor-copy">
+                  Built for journal entries, photos, habits, and timeline moments that deserve a higher bar than a social feed.
+                </p>
+              </div>
+            </div>
+            <div class="trust-list">
+              <article v-for="guarantee in privacyGuarantees" :key="guarantee.title" class="trust-item">
+                <UIcon :name="guarantee.icon" class="trust-icon" />
+                <div>
+                  <h3>{{ guarantee.title }}</h3>
+                  <p>{{ guarantee.desc }}</p>
                 </div>
-              </div>
-              <div class="persona-body">
-                <div class="persona-title">{{ persona.title }}</div>
-                <div class="persona-desc">{{ persona.desc }}</div>
-              </div>
-              <span class="persona-tag" :class="persona.tagClass">{{ persona.tag }}</span>
+              </article>
             </div>
           </div>
         </div>
@@ -1569,6 +1567,9 @@ onBeforeUnmount(() => {
   font-family: var(--lp-body);
   font-size: clamp(15.5px, 1.25vw, 17px);
   line-height: 1.7;
+  text-align: justify;
+  text-align-last: left;
+  text-wrap: pretty;
 }
 
 .feature-ph {
@@ -1609,15 +1610,13 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.tag-p,
-.ptag-p {
+.tag-p {
   background: var(--lp-primary-d);
   color: var(--lp-primary);
   font-size: 12px;
 }
 
-.tag-g,
-.ptag-g {
+.tag-g {
   background: rgba(82, 201, 122, 0.1);
   color: var(--lp-green);
   font-size: 12px;
@@ -1629,8 +1628,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-.tag-r,
-.ptag-r {
+.tag-r {
   background: rgba(224, 92, 122, 0.1);
   color: var(--lp-rose);
   font-size: 12px;
@@ -1641,133 +1639,119 @@ onBeforeUnmount(() => {
   background: var(--lp-bg);
 }
 
-.for-header {
-  margin-bottom: 48px;
+.trust-header {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(280px, 0.7fr);
+  align-items: end;
+  gap: 56px;
+  margin-bottom: 44px;
 }
 
-.persona-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+.trust-header .section-h,
+.trust-header .section-sub {
+  margin-bottom: 0;
+}
+
+.trust-panel {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.75fr) minmax(0, 1.25fr);
   overflow: hidden;
   border: 1px solid var(--lp-b);
   border-radius: var(--lp-rxl);
-}
-
-.persona-item {
-  position: relative;
-  display: grid;
-  align-items: center;
-  grid-template-columns: 80px 1fr auto;
-  gap: 32px;
-  padding: 32px 36px;
   background: var(--lp-card);
-  cursor: default;
-  transition: background 0.25s;
 }
 
-.persona-item:hover {
-  background: var(--lp-card2);
-}
-
-.persona-item + .persona-item {
-  border-top: 1px solid var(--lp-b);
-}
-
-.persona-accent {
-  position: absolute;
-  top: 20%;
-  bottom: 20%;
-  left: 0;
-  width: 2px;
-  border-radius: 0 2px 2px 0;
-  transition: opacity 0.25s;
-}
-
-.persona-item:hover .persona-accent {
-  opacity: 1;
-}
-
-.persona-accent-p {
-  background: var(--lp-primary);
-  opacity: 0.4;
-}
-
-.persona-accent-g {
-  background: var(--lp-green);
-  opacity: 0.4;
-}
-
-.persona-accent-r {
-  background: var(--lp-rose);
-  opacity: 0.4;
-}
-
-.persona-index {
+.trust-anchor {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 36px;
+  min-height: 100%;
+  padding: 34px;
+  border-right: 1px solid var(--lp-b);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.11), transparent 38%),
+    rgba(255, 255, 255, 0.015);
 }
 
-.persona-num {
-  color: var(--lp-t3);
-  font-family: var(--lp-display);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
+.trust-seal {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border: 1px solid rgba(59, 130, 246, 0.24);
+  border-radius: 14px;
+  background: var(--lp-primary-d);
+  color: var(--lp-primary);
 }
 
-.persona-icon-wrap {
-  display: flex;
-  width: 44px;
-  height: 44px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--lp-b);
-  border-radius: 12px;
-  background: var(--lp-raise);
-  color: color-mix(in srgb, var(--lp-primary) 62%, var(--lp-t2));
+.trust-seal-icon {
+  width: 25px;
+  height: 25px;
 }
 
-.persona-icon-wrap svg {
-  width: 20px;
-  height: 20px;
-}
-
-.persona-title {
-  margin-bottom: 6px;
+.trust-anchor-title {
+  margin-bottom: 10px;
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 20px;
+  font-size: clamp(22px, 2.2vw, 30px);
   font-weight: 500;
   letter-spacing: -0.02em;
+  line-height: 1.12;
 }
 
-.persona-desc {
-  max-width: 540px;
+.trust-anchor-copy {
   color: var(--lp-t2);
   font-family: var(--lp-body);
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
-.persona-tag {
-  display: inline-block;
-  align-self: center;
-  padding: 5px 12px;
-  border-radius: 6px;
-  font-family: var(--lp-sans);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
+.trust-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.ptag-r {
-  background: rgba(224, 92, 122, 0.1);
-  color: var(--lp-rose);
+.trust-item {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 14px;
+  min-height: 140px;
+  padding: 28px;
+  border-left: 1px solid transparent;
+  border-top: 1px solid var(--lp-b);
+}
+
+.trust-item:nth-child(1),
+.trust-item:nth-child(2) {
+  border-top: 0;
+}
+
+.trust-item:nth-child(2n) {
+  border-left-color: var(--lp-b);
+}
+
+.trust-icon {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--lp-primary);
+}
+
+.trust-item h3 {
+  margin-bottom: 8px;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.trust-item p {
+  color: var(--lp-t2);
+  font-family: var(--lp-body);
+  font-size: 13.5px;
+  line-height: 1.55;
 }
 
 .final-cta {
@@ -2006,6 +1990,10 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
   }
 
+  .feature-desc {
+    text-align: left;
+  }
+
   .tl-top,
   .tl-top .section-sub {
     justify-self: start;
@@ -2031,20 +2019,36 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 700px) {
-  .persona-item {
+@media (max-width: 760px) {
+  .trust-header,
+  .trust-panel,
+  .trust-list {
     grid-template-columns: 1fr;
-    gap: 14px;
   }
 
-  .persona-index {
-    flex-direction: row;
-    align-items: center;
+  .trust-header {
+    gap: 18px;
+    margin-bottom: 30px;
   }
 
-  .persona-tag {
-    align-self: auto;
-    width: fit-content;
+  .trust-panel {
+    border-radius: 20px;
+  }
+
+  .trust-anchor {
+    border-right: 0;
+    border-bottom: 1px solid var(--lp-b);
+  }
+
+  .trust-item,
+  .trust-item:nth-child(2n) {
+    min-height: 0;
+    border-left: 0;
+    border-top: 1px solid var(--lp-b);
+  }
+
+  .trust-item:first-child {
+    border-top: 0;
   }
 }
 
@@ -2115,11 +2119,8 @@ onBeforeUnmount(() => {
     height: 280px;
   }
 
-  .persona-list {
-    border-radius: 20px;
-  }
-
-  .persona-item {
+  .trust-anchor,
+  .trust-item {
     padding: 24px;
   }
 
