@@ -969,6 +969,13 @@ const phaseConnectorSide = (anchor: StoryRibbonPhaseStartAnchor): 'left' | 'righ
   // invariant we need for no-crossing marker connectors.
   return anchor.connectorSide;
 };
+const oppositeStoryCardSide = (side: StoryCardPlacementSide): StoryCardPlacementSide => side === 'left' ? 'right' : 'left';
+const phaseMarkerSideOptions = (anchor: StoryRibbonPhaseStartAnchor): StoryCardPlacementSide[] => {
+  const preferredSide = phaseConnectorSide(anchor);
+  const branchOffset = Math.abs(anchor.connectorTargetX - centerlineX.value);
+  const isOuterLaneStart = branchOffset >= STORY_RIBBON_BAND_THICKNESS_PX * 0.45;
+  return isOuterLaneStart ? [preferredSide] : [preferredSide, oppositeStoryCardSide(preferredSide)];
+};
 const phaseMediaItems = (phase: StoryPhase | null | undefined) => {
   return Array.isArray(phase?.media) ? phase.media.filter((media) => eventMediaUrl(media)) : [];
 };
@@ -1009,6 +1016,10 @@ const storyCardRect = (args: {
   right: args.cardLeft + args.cardWidth + args.clearancePx,
   bottom: args.cardTop + args.cardHeight + args.clearancePx
 });
+const storyCardRectSide = (rect: LayoutRect): StoryCardPlacementSide => {
+  const rectCenterX = (rect.left + rect.right) / 2;
+  return rectCenterX < centerlineX.value ? 'left' : 'right';
+};
 const phaseMarkerCandidates = computed<Extract<StoryCardPlacementCandidate, { kind: 'phase' }>[]>(() => {
   const markerItems: Array<{
     phase: StoryPhase;
@@ -1038,6 +1049,7 @@ const phaseMarkerCandidates = computed<Extract<StoryCardPlacementCandidate, { ki
   });
   return orderedItems.map((item) => {
     const phaseSide = phaseConnectorSide(item.anchor);
+    const sideOptions = phaseMarkerSideOptions(item.anchor);
     return {
       kind: 'phase' as const,
       id: item.phase.id,
@@ -1047,7 +1059,7 @@ const phaseMarkerCandidates = computed<Extract<StoryCardPlacementCandidate, { ki
       sectionLabel: item.sectionLabel,
       targetY: item.anchor.connectorTargetY,
       preferredSide: phaseSide,
-      sideOptions: [phaseSide],
+      sideOptions,
       sortRank: phaseStartRankById.value.get(item.phase.id) ?? 0
     };
   });
@@ -1125,6 +1137,14 @@ const placeStoryCardCandidate = (
     const maxTop = Math.max(minTop, sectionMaxTop);
     const blockers = placedRects;
     const sideGapViolation = Math.max(0, PHASE_MARKER_TITLE_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
+    const isFlexiblePhaseSide = candidate.kind === 'phase' && candidate.sideOptions.length > 1;
+    const nearbySameSideCount = isFlexiblePhaseSide
+      ? blockers.filter((blocker) => {
+        const blockerCenterY = (blocker.top + blocker.bottom) / 2;
+        const nearbyThreshold = Math.max(cardHeight + clearancePx, PHASE_MARKER_VERTICAL_CLUSTER_PX * 2);
+        return storyCardRectSide(blocker) === side && Math.abs(blockerCenterY - candidate.targetY) <= nearbyThreshold;
+      }).length
+      : 0;
     const topCandidates = storyCardCandidateTops({
       desiredTop,
       cardHeight,
@@ -1138,10 +1158,11 @@ const placeStoryCardCandidate = (
       const rect = storyCardRect({ cardLeft, cardTop, cardWidth, cardHeight, clearancePx });
       const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
       const displacement = Math.abs(cardTop - desiredTop);
-      const sidePenalty = side === candidate.preferredSide ? 0 : 700;
+      const sidePenalty = side === candidate.preferredSide ? 0 : (isFlexiblePhaseSide ? 90 : 700);
       const score = (overlapArea * 100_000)
         + displacement
         + sidePenalty
+        + (nearbySameSideCount * 520)
         + (sideGapViolation * 3_000)
         + (topIndex * 18)
         + (sideIndex * 40);
