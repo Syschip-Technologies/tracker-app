@@ -1579,7 +1579,8 @@ const quickNavRightOffset = computed(() => {
   if (!rightPanelOpen.value) return '1rem';
   return `${Math.max(16, rightPanelWidthPx.value + 12)}px`;
 });
-const baseRailStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX + 2);
+const baseRailBackingStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX + 2);
+const baseRailStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX);
 const baseRailD = computed(() => {
   if (ribbonModel.value.routeEndY <= ribbonModel.value.routeStartY) return '';
   return `M ${centerlineX.value} ${ribbonModel.value.routeStartY} L ${centerlineX.value} ${ribbonModel.value.routeEndY}`;
@@ -1728,7 +1729,7 @@ const baseRailD = computed(() => {
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-full object-cover"
+                    class="h-full w-full object-contain"
                     loading="lazy"
                     decoding="async"
                   >
@@ -1905,7 +1906,7 @@ const baseRailD = computed(() => {
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-full object-cover"
+                    class="h-full w-full object-contain"
                     loading="lazy"
                     decoding="async"
                   >
@@ -1994,16 +1995,16 @@ const baseRailD = computed(() => {
         fill="none"
         stroke="color-mix(in_srgb,var(--ui-bg)_72%,black)"
         stroke-linecap="butt"
-        :stroke-width="baseRailStrokeWidth"
+        :stroke-width="baseRailBackingStrokeWidth"
         pointer-events="none"
       />
       <path
         v-if="baseRailD"
         :d="baseRailD"
         fill="none"
-        stroke="color-mix(in_srgb,white_10%,transparent)"
+        stroke="var(--story-default-time-phase)"
         stroke-linecap="butt"
-        stroke-width="1"
+        :stroke-width="baseRailStrokeWidth"
         pointer-events="none"
       />
       <template
