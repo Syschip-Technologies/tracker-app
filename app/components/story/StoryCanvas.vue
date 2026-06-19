@@ -17,7 +17,7 @@ import {
   type StoryRibbonPhaseStartAnchor,
   type StoryRibbonVisibleDateRange
 } from '~~/lib/domain/storySpineRouting';
-import { formatStoryPhaseDateSummary } from '~~/app/utils/storyPhaseDateDisplay';
+import { formatStoryPhaseDurationLabel } from '~~/app/utils/storyPhaseDateDisplay';
 
 type TimelineEntry =
   | {
@@ -217,6 +217,7 @@ const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const BASE_SECTION_PX_PER_DAY = MIN_SECTION_BODY_HEIGHT / (365 * 7);
+const STORY_TIME_SCALE_MULTIPLIER = 0.7;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
 const STORY_FIELD_RIGHT_INSET_PX = 9;
@@ -538,7 +539,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
   const contentDrivenScales = sectionDrafts
     .filter((draft) => draft.requiredBodyHeight > 0)
     .map((draft) => draft.requiredBodyHeight / Math.max(1, draft.durationDays));
-  const pixelsPerDay = Math.max(BASE_SECTION_PX_PER_DAY, ...contentDrivenScales);
+  const pixelsPerDay = Math.max(BASE_SECTION_PX_PER_DAY, ...contentDrivenScales) * STORY_TIME_SCALE_MULTIPLIER;
   const layouts: SectionLayout[] = [];
   let cursor = 0;
 
@@ -1291,9 +1292,37 @@ const eventDateLabel = (dateKey: string) => {
     timeZone: 'UTC'
   }).format(parsed);
 };
+const shortPhaseMonthFormatter = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  timeZone: 'UTC'
+});
+const shortPhaseDateParts = (dateKey: string) => {
+  const parsed = parseDateKeyToUTC(dateKey);
+  const month = shortPhaseMonthFormatter.format(parsed);
+  return {
+    month: month === 'Sep' ? 'Sept' : month,
+    year: parsed.getUTCFullYear()
+  };
+};
+const shortPhaseYear = (year: number) => `'${String(year).slice(-2)}`;
+const shortPhaseRangeLabel = (startDate: string, endDate: string | null) => {
+  const start = shortPhaseDateParts(startDate);
+  if (!endDate) return `${start.month} ${shortPhaseYear(start.year)} - Present`;
+
+  const end = shortPhaseDateParts(endDate);
+  if (start.year === end.year) {
+    return start.month === end.month
+      ? `${start.month} ${shortPhaseYear(start.year)}`
+      : `${start.month} - ${end.month} ${shortPhaseYear(end.year)}`;
+  }
+
+  return `${start.month} ${shortPhaseYear(start.year)} - ${end.month} ${shortPhaseYear(end.year)}`;
+};
 const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
-  if (typeof phase === 'string') return formatStoryPhaseDateSummary({ startDate: phase, endDate: phase }, nowKey.value);
-  return formatStoryPhaseDateSummary(phase, nowKey.value);
+  const startDate = typeof phase === 'string' ? phase : phase.startDate;
+  const endDate = typeof phase === 'string' ? phase : phase.endDate;
+  const effectiveEndDate = endDate ?? nowKey.value;
+  return `${shortPhaseRangeLabel(startDate, endDate)} | ${formatStoryPhaseDurationLabel(startDate, effectiveEndDate)}`;
 };
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);
@@ -1304,8 +1333,8 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     width: `${marker.cardWidth}px`,
     borderColor: 'transparent',
     background: active
-      ? `linear-gradient(135deg, color-mix(in srgb, ${color} 32%, var(--story-phase-marker-bg-strong) 68%), color-mix(in srgb, ${color} 18%, var(--story-phase-marker-bg-base) 82%))`
-      : `linear-gradient(135deg, color-mix(in srgb, ${color} 22%, var(--story-phase-marker-bg-strong) 78%), color-mix(in srgb, ${color} 12%, var(--story-phase-marker-bg-base) 88%))`,
+      ? `linear-gradient(135deg, color-mix(in srgb, ${color} 52%, var(--story-phase-marker-bg-strong) 48%), color-mix(in srgb, ${color} 34%, var(--story-phase-marker-bg-base) 66%))`
+      : `linear-gradient(135deg, color-mix(in srgb, ${color} 42%, var(--story-phase-marker-bg-strong) 58%), color-mix(in srgb, ${color} 26%, var(--story-phase-marker-bg-base) 74%))`,
     boxShadow: active
       ? `0 0 0 1px color-mix(in srgb, ${color} 22%, transparent), 0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
       : 'none',
@@ -1987,7 +2016,7 @@ const baseRailD = computed(() => {
         :d="baseRailD"
         fill="none"
         stroke="color-mix(in_srgb,var(--ui-bg)_72%,black)"
-        stroke-linecap="butt"
+        stroke-linecap="round"
         :stroke-width="baseRailBackingStrokeWidth"
         pointer-events="none"
       />
@@ -1996,7 +2025,7 @@ const baseRailD = computed(() => {
         :d="baseRailD"
         fill="none"
         stroke="var(--story-default-time-phase)"
-        stroke-linecap="butt"
+        stroke-linecap="round"
         :stroke-width="baseRailStrokeWidth"
         pointer-events="none"
       />
