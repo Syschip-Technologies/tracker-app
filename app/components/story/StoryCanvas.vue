@@ -1722,14 +1722,14 @@ const baseRailD = computed(() => {
                   v-for="tile in eventMediaStripView(layout).tiles"
                   :key="tile.media.id"
                   type="button"
-                  class="relative h-full shrink-0 snap-center overflow-hidden rounded-[10px] bg-transparent"
+                  class="relative h-full shrink-0 snap-center overflow-visible bg-transparent"
                   :style="tile.itemStyle"
                   @click.stop="openLightbox(layout.entry.event.title, layout.previewPlan.mediaItems, tile.originalIndex)"
                 >
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-full rounded-[10px] object-cover"
+                    class="h-full w-auto max-w-none rounded-[10px]"
                     loading="lazy"
                     decoding="async"
                   >
@@ -1899,14 +1899,14 @@ const baseRailD = computed(() => {
                   v-for="tile in phaseMediaStripView(marker).tiles"
                   :key="tile.media.id"
                   type="button"
-                  class="relative h-full shrink-0 snap-center overflow-hidden rounded-[10px] bg-transparent"
+                  class="relative h-full shrink-0 snap-center overflow-visible bg-transparent"
                   :style="tile.itemStyle"
                   @click.stop="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
                 >
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-full rounded-[10px] object-cover"
+                    class="h-full w-auto max-w-none rounded-[10px]"
                     loading="lazy"
                     decoding="async"
                   >
