@@ -1419,7 +1419,7 @@ const mediaStripItemHeight = (strip: MediaStripModel) => Math.max(86, strip.medi
 const mediaStripItemWidth = (strip: MediaStripModel, media: StoryEventMediaItem) => {
   const itemHeight = mediaStripItemHeight(strip);
   const naturalWidth = itemHeight * eventMediaAspectRatio(media);
-  return Math.round(clampNumber(naturalWidth, Math.min(92, strip.cardWidth), strip.cardWidth));
+  return Math.max(1, Math.round(naturalWidth));
 };
 const mediaStripTotalWidth = (strip: MediaStripModel) => {
   return strip.mediaItems.reduce((sum, media, index) => {
@@ -1729,7 +1729,7 @@ const baseRailD = computed(() => {
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-full object-contain"
+                    class="h-full w-full rounded-[10px] object-cover"
                     loading="lazy"
                     decoding="async"
                   >
@@ -1906,7 +1906,7 @@ const baseRailD = computed(() => {
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-full object-contain"
+                    class="h-full w-full rounded-[10px] object-cover"
                     loading="lazy"
                     decoding="async"
                   >
