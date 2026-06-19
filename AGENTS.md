@@ -47,12 +47,12 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 
 ## Principles
 
+- You have access to a large repository of skills, that are to be used liberally. Use them extensively for any decision or question of importance - including strategic, architectural, UI/UX, coding approach etc. 
 - Propose and implement the most suitable approach - the one that optimally balances low code complexity and simplicity with meeting user requirements and goals optimally in production (even unstated ones). If the choice is non-obvious, discuss with the user before making a choice.
 - Build up a thorough and clear understanding of the repo before making any changes. Read files extensively whenever needed.
 - Always write precise, concise, efficient code that effectively fulfills requirements.
 - Use libraries/imports where useful over extensive custom code.
 - Modularize code into manageable parts with separation of responsibilities. One clear purpose for each function.
-- Keep in mind project functionality in both local and cloud (deployed environments). Allow easy switching where possible.
 
 ## Working Method
 
@@ -60,7 +60,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - DO NOT run type or lint check unless the user explicitly asks for it.
 - DO NOT git add files or check git status at the end of the turn, our ./agent-commit.sh handles atomic commits.
 - STRICTLY use the built in File edit tool to make changes.
-- ALWAYS  prefix shell commands with `rtk`.
+- ALWAYS prefix shell commands with `rtk`.
     - Example:
     ```bash
     rtk git status
