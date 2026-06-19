@@ -117,6 +117,18 @@ const features = [
     preview: 'Habits View Preview',
     reverse: false,
     icon: 'pulse'
+  },
+  {
+    number: '04',
+    titleStart: 'Rediscover what',
+    titleEm: 'mattered.',
+    desc:
+      'From Your Journey brings back journal entries, habit milestones, media memories, and My Story moments when they are worth seeing again.',
+    tag: 'From Your Journey',
+    tagClass: 'tag-r',
+    preview: 'Resurfacing Card Preview',
+    reverse: true,
+    icon: 'journey'
   }
 ]
 
@@ -557,7 +569,7 @@ onBeforeUnmount(() => {
               points arranged across decades.
             </p>
             <div>
-              <h2 class="section-h reveal">The <em>Life Timeline.</em></h2>
+              <h2 class="section-h reveal mr-6">The <em>Life Timeline.</em></h2>
             </div>
           </div>
           <div class="ph-block ph-wide reveal d2">
@@ -610,6 +622,12 @@ onBeforeUnmount(() => {
                   <svg v-else-if="feature.icon === 'journal'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                     <path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
+                  <svg v-else-if="feature.icon === 'journey'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <path d="M4 6.5C6.8 4.1 9.7 4 12 6.1s5.2 2 8-.4" />
+                    <path d="M4 12c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
+                    <path d="M4 17.5c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
+                    <circle cx="12" cy="12" r="2.2" />
                   </svg>
                   <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
                     <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
@@ -1465,7 +1483,7 @@ onBeforeUnmount(() => {
 
 .tl-top .section-sub {
   justify-self: end;
-  text-align: right;
+  text-align: left;
 }
 
 .ph-block {
@@ -1531,7 +1549,7 @@ onBeforeUnmount(() => {
 .feature-title-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
+  align-items: center;
   gap: 16px;
   margin-bottom: 10px;
 }
@@ -1578,6 +1596,7 @@ onBeforeUnmount(() => {
 
 .feature-tag {
   display: inline-block;
+  align-self: center;
   justify-self: end;
   padding: 4px 10px;
   border-radius: 4px;
@@ -1607,6 +1626,13 @@ onBeforeUnmount(() => {
 .tag-a {
   background: rgba(230, 162, 60, 0.1);
   color: var(--lp-amber);
+  font-size: 12px;
+}
+
+.tag-r,
+.ptag-r {
+  background: rgba(224, 92, 122, 0.1);
+  color: var(--lp-rose);
   font-size: 12px;
 }
 
