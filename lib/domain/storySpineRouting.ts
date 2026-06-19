@@ -218,6 +218,7 @@ const PATH_JOIN_OVERLAP_PX = 0.9;
 const STABLE_SEAM_COVER_PX = Math.max(1.25, BAND_THICKNESS_PX * 0.12);
 const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 const LANE_TRANSITION_HALF_PX = Math.max(2.5, BAND_THICKNESS_PX * 0.24);
+const MIN_DEFAULT_VISUAL_GAP_PX = Math.max(1, BAND_THICKNESS_PX * 0.1);
 const MIN_PHASE_BOUNDARY_GAP_PX = BAND_THICKNESS_PX * 1.25;
 const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
 const MIN_STABLE_BODY_PX = BAND_THICKNESS_PX * 1.2;
@@ -1223,12 +1224,12 @@ function reserveDefaultGapPx(slice: RibbonSlice) {
   if (slice.orderIds.length > 0) return 0;
   const span = Math.max(0, slice.endY - slice.startY);
   if (span <= 0.01) return 0;
-  return Math.min(span * 0.42, Math.max(1.5, BAND_THICKNESS_PX * 0.18));
+  return Math.min(span * 0.5, MIN_DEFAULT_VISUAL_GAP_PX);
 }
 
 function reserveDefaultCapBoundaryPx(slice: RibbonSlice | undefined) {
   if (!slice || slice.orderIds.length > 0) return 0;
-  return (BAND_THICKNESS_PX / 2) + reserveDefaultGapPx(slice);
+  return reserveDefaultGapPx(slice);
 }
 
 function boundaryTransitionBounds(newerSlice: RibbonSlice, olderSlice: RibbonSlice) {
@@ -2266,7 +2267,7 @@ export function buildStoryRibbonModel(params: {
       zIndex: 50,
       render: 'stroke',
       strokeWidth: BAND_THICKNESS_PX,
-      linecap: 'round',
+      linecap: 'butt',
       linejoin: 'round',
       fillOpacity: 1
     });
@@ -2300,7 +2301,7 @@ export function buildStoryRibbonModel(params: {
       zIndex: 49.5,
       render: 'stroke',
       strokeWidth: BAND_THICKNESS_PX,
-      linecap: 'round',
+      linecap: 'butt',
       linejoin: 'round',
       fillOpacity: 1
     });

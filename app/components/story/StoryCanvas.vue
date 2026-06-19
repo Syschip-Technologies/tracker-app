@@ -1583,8 +1583,10 @@ const quickNavRightOffset = computed(() => {
 const baseRailBackingStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX + 2);
 const baseRailStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX);
 const baseRailD = computed(() => {
-  if (ribbonModel.value.routeEndY <= ribbonModel.value.routeStartY) return '';
-  return `M ${centerlineX.value} ${ribbonModel.value.routeStartY} L ${centerlineX.value} ${ribbonModel.value.routeEndY}`;
+  return ribbonVisibleDateRanges.value
+    .filter((range) => range.bottomY > range.topY + 0.01)
+    .map((range) => `M ${centerlineX.value} ${range.topY} L ${centerlineX.value} ${range.bottomY}`)
+    .join(' ');
 });
 </script>
 
@@ -2052,9 +2054,10 @@ const baseRailD = computed(() => {
         :stroke-width="path.strokeWidth"
         stroke-linecap="round"
         stroke-linejoin="round"
-        class="pointer-events-auto"
+        class="pointer-events-auto cursor-pointer"
         @mouseenter="handlePhasePathEnter(path.phaseId)"
         @mouseleave="clearPhaseHover"
+        @click="emit('edit-phase', path.phaseId)"
       />
     </svg>
 
