@@ -1455,31 +1455,28 @@ const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
   const activeIndex = mediaStripIndex(strip.id, mediaItems.length);
   const isOverflowing = mediaStripCanNavigate(strip);
   const tiles = mediaItems.map((media, index) => {
-    const itemWidth = mediaStripItemWidth(strip, media);
     return {
       media,
       originalIndex: index,
-      itemStyle: {
-        width: `${itemWidth}px`
-      }
+      itemStyle: {}
     };
   });
 
   if (activeIndex === 0) {
-    const stripWidth = mediaStripTotalWidth(strip);
-    const translateX = isOverflowing
-      ? 0
-      : Math.max(0, Math.round((mediaStripViewportWidth(strip) - stripWidth) / 2));
-    return { tiles, contentStyle: { transform: `translateX(${translateX}px)` } };
+    return {
+      tiles,
+      contentStyle: isOverflowing
+        ? { transform: 'translateX(0px)' }
+        : { justifyContent: 'center' }
+    };
   }
 
-  const activeCenter = tiles.reduce((sum, tile, index) => {
+  const activeCenter = mediaItems.reduce((sum, media, index) => {
     if (index < activeIndex) {
-      const width = Number.parseFloat(tile.itemStyle.width) || 0;
-      return sum + width + EVENT_MEDIA_STRIP_GAP_PX;
+      return sum + mediaStripItemWidth(strip, media) + EVENT_MEDIA_STRIP_GAP_PX;
     }
     return sum;
-  }, 0) + ((Number.parseFloat(tiles[activeIndex]?.itemStyle.width || '0') || 0) / 2);
+  }, 0) + (mediaStripItemWidth(strip, mediaItems[activeIndex]!) / 2);
   const translateX = Math.round((mediaStripViewportWidth(strip) / 2) - activeCenter);
 
   return {
@@ -1729,7 +1726,7 @@ const baseRailD = computed(() => {
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-auto max-w-none rounded-[10px]"
+                    class="block h-full w-auto max-w-none rounded-[10px]"
                     loading="lazy"
                     decoding="async"
                   >
@@ -1906,7 +1903,7 @@ const baseRailD = computed(() => {
                   <img
                     :src="eventMediaUrl(tile.media)!"
                     alt=""
-                    class="h-full w-auto max-w-none rounded-[10px]"
+                    class="block h-full w-auto max-w-none rounded-[10px]"
                     loading="lazy"
                     decoding="async"
                   >
