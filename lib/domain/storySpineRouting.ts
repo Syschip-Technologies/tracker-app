@@ -2069,13 +2069,13 @@ export function buildStoryRibbonModel(params: {
         && visibleRange
         && visibleRange.collapsedNewerNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })
-      ) || disjointActiveTop;
+      );
       const buttEnd = Boolean(
         !nextSlice
         && visibleRange
         && visibleRange.collapsedOlderNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
-      ) || disjointActiveBottom;
+      );
       // At a topology-changing boundary the transition stroke owns the junction pill.
       // Keep the stable overlay rounded, but move its endpoint inward by one cap radius
       // so the cap's outer edge lands on the transition join instead of protruding past it.
