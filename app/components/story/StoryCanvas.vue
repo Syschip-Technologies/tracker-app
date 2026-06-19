@@ -217,9 +217,6 @@ const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const BASE_SECTION_PX_PER_DAY = MIN_SECTION_BODY_HEIGHT / (365 * 7);
-const MIN_SECTION_SCALE_DAYS = 365 * 3;
-const CONTENT_SECTION_SCALE_WEIGHT = 0.38;
-const MAX_SECTION_PX_PER_DAY = BASE_SECTION_PX_PER_DAY * 2.1;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
 const STORY_FIELD_RIGHT_INSET_PX = 9;
@@ -540,15 +537,8 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
 
   const contentDrivenScales = sectionDrafts
     .filter((draft) => draft.requiredBodyHeight > 0)
-    .map((draft) => {
-      const rawScale = draft.requiredBodyHeight / Math.max(MIN_SECTION_SCALE_DAYS, draft.durationDays);
-      return BASE_SECTION_PX_PER_DAY + (Math.max(0, rawScale - BASE_SECTION_PX_PER_DAY) * CONTENT_SECTION_SCALE_WEIGHT);
-    });
-  const pixelsPerDay = clampNumber(
-    Math.max(BASE_SECTION_PX_PER_DAY, ...contentDrivenScales),
-    BASE_SECTION_PX_PER_DAY,
-    MAX_SECTION_PX_PER_DAY
-  );
+    .map((draft) => draft.requiredBodyHeight / Math.max(1, draft.durationDays));
+  const pixelsPerDay = Math.max(BASE_SECTION_PX_PER_DAY, ...contentDrivenScales);
   const layouts: SectionLayout[] = [];
   let cursor = 0;
 
@@ -557,9 +547,9 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
     const rows: TimelineEntry[] = [];
     const bodyTop = cursor + SECTION_HEADER_HEIGHT;
     const proportionalBodyHeight = Math.ceil(draft.durationDays * pixelsPerDay);
-    // Keep the date axis proportional. Card/media collision space can expand the
-    // section body, but that extra visual space must not become extra phase time.
-    const layoutBodyHeight = Math.max(draft.requiredBodyHeight, proportionalBodyHeight);
+    // Keep one model for time: content can raise the global px/day scale, but it
+    // must not create extra non-time body space inside a section.
+    const layoutBodyHeight = proportionalBodyHeight;
     const bodyBottom = bodyTop + layoutBodyHeight;
     const axisTop = bodyTop;
     const axisBottom = bodyTop + proportionalBodyHeight;
@@ -739,20 +729,22 @@ const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
 });
 
 const ribbonVisibleDateRanges = computed<StoryRibbonVisibleDateRange[]>(() => {
-  return sectionLayouts.value.map((layout) => {
-    const { topY, bottomY } = sectionAnchorBand(layout);
-    return {
-      id: `visible-${layout.section.key}`,
-      startDate: layout.section.startDate,
-      endDate: layout.section.endDate,
-      topY,
-      bottomY,
-      clipTopY: topY,
-      clipBottomY: bottomY,
-      collapsedNewerNeighbor: false,
-      collapsedOlderNeighbor: false
-    };
-  });
+  const newestLayout = sectionLayouts.value[0];
+  const oldestLayout = sectionLayouts.value.at(-1);
+  if (!newestLayout || !oldestLayout) return [];
+  const topBand = sectionAnchorBand(newestLayout);
+  const bottomBand = sectionAnchorBand(oldestLayout);
+  return [{
+    id: 'visible-full-story',
+    startDate: oldestLayout.section.startDate,
+    endDate: newestLayout.section.endDate,
+    topY: topBand.topY,
+    bottomY: bottomBand.bottomY,
+    clipTopY: topBand.topY,
+    clipBottomY: bottomBand.bottomY,
+    collapsedNewerNeighbor: false,
+    collapsedOlderNeighbor: false
+  }];
 });
 
 const ribbonModel = computed(() => {
@@ -1583,10 +1575,8 @@ const quickNavRightOffset = computed(() => {
 const baseRailBackingStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX + 2);
 const baseRailStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX);
 const baseRailD = computed(() => {
-  return ribbonVisibleDateRanges.value
-    .filter((range) => range.bottomY > range.topY + 0.01)
-    .map((range) => `M ${centerlineX.value} ${range.topY} L ${centerlineX.value} ${range.bottomY}`)
-    .join(' ');
+  if (ribbonModel.value.routeEndY <= ribbonModel.value.routeStartY) return '';
+  return `M ${centerlineX.value} ${ribbonModel.value.routeStartY} L ${centerlineX.value} ${ribbonModel.value.routeEndY}`;
 });
 </script>
 
