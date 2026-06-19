@@ -44,42 +44,42 @@ const storyNodes = [
     sideClass: 'spoke-l1',
     label: 'Timeline',
     note: 'Your life across years',
-    icon: 'clock'
+    iconName: 'i-lucide-calendar-heart'
   },
   {
     key: 'l2',
     sideClass: 'spoke-l2',
     label: 'Habits',
     note: 'Streaks with context',
-    icon: 'habit'
+    iconName: 'i-lucide-check-circle-2'
   },
   {
     key: 'l3',
     sideClass: 'spoke-l3',
     label: 'Mood',
     note: 'How you felt',
-    icon: 'heart'
+    iconName: 'i-lucide-heart'
   },
   {
     key: 'r1',
     sideClass: 'spoke-r1',
     label: 'Milestones',
     note: 'Moments that mattered',
-    icon: 'star'
+    iconName: 'i-lucide-milestone'
   },
   {
     key: 'r2',
     sideClass: 'spoke-r2',
     label: 'Media',
     note: 'Photos & videos',
-    icon: 'image'
+    iconName: 'i-lucide-image'
   },
   {
     key: 'r3',
     sideClass: 'spoke-r3',
     label: 'Journal',
     note: 'Daily reflections',
-    icon: 'pen'
+    iconName: 'i-lucide-notebook-pen'
   }
 ]
 
@@ -217,45 +217,28 @@ const updateConnectorLines = () => {
 
   const cRect = container.getBoundingClientRect()
   const hRect = hub.getBoundingClientRect()
-
-  const placements: Record<string, { startX: number, startY: number }> = {
-    l1: {
-      startX: hRect.left - cRect.left + hRect.width * 0.25,
-      startY: hRect.top - cRect.top + 8
-    },
-    l2: {
-      startX: hRect.left - cRect.left + 8,
-      startY: hRect.top - cRect.top + hRect.height / 2
-    },
-    l3: {
-      startX: hRect.left - cRect.left + hRect.width * 0.25,
-      startY: hRect.bottom - cRect.top - 8
-    },
-    r1: {
-      startX: hRect.left - cRect.left + hRect.width * 0.75,
-      startY: hRect.top - cRect.top + 8
-    },
-    r2: {
-      startX: hRect.right - cRect.left - 8,
-      startY: hRect.top - cRect.top + hRect.height / 2
-    },
-    r3: {
-      startX: hRect.left - cRect.left + hRect.width * 0.75,
-      startY: hRect.bottom - cRect.top - 8
-    }
-  }
+  const hubLineGap = 28
+  const hubCenterX = hRect.left - cRect.left + hRect.width / 2
+  const hubCenterY = hRect.top - cRect.top + hRect.height / 2
+  const hubHalfWidth = hRect.width / 2 + hubLineGap
+  const hubHalfHeight = hRect.height / 2 + hubLineGap
 
   storyNodes.forEach(({ key }) => {
     const tile = pageEl.value?.querySelector<HTMLElement>(`#tile-${key}`)
     const line = pageEl.value?.querySelector<SVGLineElement>(`#line-${key}`)
-    const placement = placements[key]
-    if (!tile || !line || !placement) return
+    if (!tile || !line) return
 
     const tRect = tile.getBoundingClientRect()
-    const sx = placement.startX
-    const sy = placement.startY
     const tcx = tRect.left - cRect.left + tRect.width / 2
     const tcy = tRect.top - cRect.top + tRect.height / 2
+    const hubDx = tcx - hubCenterX
+    const hubDy = tcy - hubCenterY
+    const hubScale = Math.min(
+      Math.abs(hubDx) > 1e-6 ? hubHalfWidth / Math.abs(hubDx) : Infinity,
+      Math.abs(hubDy) > 1e-6 ? hubHalfHeight / Math.abs(hubDy) : Infinity
+    )
+    const sx = hubCenterX + hubDx * hubScale
+    const sy = hubCenterY + hubDy * hubScale
     const dx = tcx - sx
     const dy = tcy - sy
     const tileL = tRect.left - cRect.left
@@ -457,7 +440,7 @@ onBeforeUnmount(() => {
   <div ref="pageEl" class="landing-page">
     <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
       <NuxtLink to="/" class="nav-logo" aria-label="All My Days home">
-        <img class="logo-mark" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
+        <img class="logo-mark -mx-1" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
         All My Days
       </NuxtLink>
       <div class="nav-links" aria-label="Page sections">
@@ -467,7 +450,12 @@ onBeforeUnmount(() => {
       </div>
       <div class="nav-right">
         <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
-        <NuxtLink to="/login?tab=signup" class="btn btn-p">Start Free →</NuxtLink>
+        <NuxtLink to="/login?tab=signup" class="btn btn-p">
+          <span>Start Free</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+        </NuxtLink>
       </div>
     </nav>
 
@@ -487,10 +475,10 @@ onBeforeUnmount(() => {
             </p>
             <div class="platform-block reveal d2">
               <NuxtLink to="/login?tab=signup" class="cta-primary">
+                <span>Start Free</span>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                   <path d="M5 12h14M12 5l7 7-7 7" />
                 </svg>
-                Start Free
               </NuxtLink>
               <div class="platform-or">or download the app</div>
               <div class="app-btns">
@@ -551,30 +539,7 @@ onBeforeUnmount(() => {
               :class="node.sideClass"
             >
               <div class="node-icon-wrap" aria-hidden="true">
-                <svg v-if="node.icon === 'clock'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-                <svg v-else-if="node.icon === 'habit'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
-                  <path d="M12 6v6l4 2" />
-                  <path d="M16.24 7.76a6 6 0 1 0 0 8.49" />
-                </svg>
-                <svg v-else-if="node.icon === 'heart'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                </svg>
-                <svg v-else-if="node.icon === 'star'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-                <svg v-else-if="node.icon === 'image'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                  <circle cx="8.5" cy="8.5" r="1.5" />
-                  <polyline points="21 15 16 10 5 21" />
-                </svg>
-                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                </svg>
+                <UIcon :name="node.iconName" class="node-icon" />
               </div>
               <div class="node-content">
                 <div class="capture-label">{{ node.label }}</div>
@@ -598,13 +563,13 @@ onBeforeUnmount(() => {
       <section id="timeline" class="timeline-section">
         <div class="tl-inner">
           <div class="tl-top">
+            <p class="section-sub reveal d2">
+              Zoom out from the daily noise. See your memories, phases, milestones, and turning
+              points arranged across decades.
+            </p>
             <div>
               <h2 class="section-h reveal">The <em>Life Timeline.</em></h2>
             </div>
-            <p class="section-sub reveal d2">
-              Zoom out from the daily noise. See your memories, phases, milestones, and turning
-              points arranged across decades — not a feed, but a story with chapters.
-            </p>
           </div>
           <div class="ph-block ph-wide reveal d2">
             <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
@@ -638,7 +603,6 @@ onBeforeUnmount(() => {
               :class="{ reverse: feature.reverse }"
             >
               <div class="feature-copy">
-                <span class="feature-num">{{ feature.number }}</span>
                 <div class="feature-title">
                   {{ feature.titleStart }} <em>{{ feature.titleEm }}</em>
                 </div>
@@ -712,10 +676,10 @@ onBeforeUnmount(() => {
           </p>
           <div class="final-btns reveal d2">
             <NuxtLink to="/login?tab=signup" class="cta-primary final-primary">
+              <span>Start Free</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                 <path d="M5 12h14M12 5l7 7-7 7" />
               </svg>
-              Start Free
             </NuxtLink>
             <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
               <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -868,6 +832,16 @@ onBeforeUnmount(() => {
   letter-spacing: -0.01em;
 }
 
+.nav-logo {
+  font-family: var(--lp-body);
+  letter-spacing: 0;
+}
+
+.nav-logo .logo-mark {
+  width: 32px;
+  height: 32px;
+}
+
 .logo-mark {
   width: 28px;
   height: 28px;
@@ -914,7 +888,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 15px;
+  padding: 6px 12px;
   border: 0;
   border-radius: 12px;
   font-family: var(--lp-sans);
@@ -1026,6 +1000,11 @@ onBeforeUnmount(() => {
   font-size: 15px;
   font-weight: 500;
   transition: all 0.22s var(--lp-ease);
+}
+
+.btn svg,
+.cta-primary svg {
+  flex-shrink: 0;
 }
 
 .cta-primary:hover,
@@ -1326,24 +1305,31 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 3;
   display: grid;
-  width: 216px;
-  grid-template-columns: 32px 1fr;
+  width: 236px;
+  grid-template-columns: 40px 1fr;
   align-items: center;
-  column-gap: 16px;
+  column-gap: 14px;
   overflow: hidden;
-  padding: 16px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-top-width: 2.5px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  padding: 16px 18px 16px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-left: 2px solid var(--nc);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.026)),
+    rgba(255, 255, 255, 0.018);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.055);
   cursor: default;
-  transition: transform 0.26s var(--lp-ease), box-shadow 0.26s var(--lp-ease), background 0.26s var(--lp-ease);
+  transition: border-color 0.2s var(--lp-ease), background 0.2s var(--lp-ease);
 }
 
 .capture-node:hover {
-  background: var(--ng);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  transform: translateY(-4px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.064), rgba(255, 255, 255, 0.03)),
+    var(--ng);
+  border-color: rgba(255, 255, 255, 0.13);
+  border-left-color: var(--nc);
 }
 
 .spoke-l1 {
@@ -1352,7 +1338,6 @@ onBeforeUnmount(() => {
   --mobile-order: 1;
   --nc: var(--lp-primary);
   --ng: rgba(59, 130, 246, 0.13);
-  border-top-color: var(--lp-primary);
 }
 
 .spoke-l2 {
@@ -1361,7 +1346,6 @@ onBeforeUnmount(() => {
   --mobile-order: 2;
   --nc: var(--lp-amber);
   --ng: rgba(230, 162, 60, 0.13);
-  border-top-color: var(--lp-amber);
   transform: translateY(-50%);
 }
 
@@ -1371,7 +1355,6 @@ onBeforeUnmount(() => {
   --mobile-order: 3;
   --nc: var(--lp-teal);
   --ng: rgba(61, 191, 168, 0.13);
-  border-top-color: var(--lp-teal);
 }
 
 .spoke-r1 {
@@ -1380,7 +1363,6 @@ onBeforeUnmount(() => {
   --mobile-order: 5;
   --nc: var(--lp-green);
   --ng: rgba(82, 201, 122, 0.13);
-  border-top-color: var(--lp-green);
 }
 
 .spoke-r2 {
@@ -1389,7 +1371,6 @@ onBeforeUnmount(() => {
   --mobile-order: 6;
   --nc: var(--lp-rose);
   --ng: rgba(224, 92, 122, 0.13);
-  border-top-color: var(--lp-rose);
   transform: translateY(-50%);
 }
 
@@ -1399,31 +1380,24 @@ onBeforeUnmount(() => {
   --mobile-order: 7;
   --nc: var(--lp-gold);
   --ng: rgba(201, 169, 110, 0.13);
-  border-top-color: var(--lp-gold);
-}
-
-.spoke-l2:hover,
-.spoke-r2:hover {
-  transform: translateY(calc(-50% - 4px));
 }
 
 .node-icon-wrap {
   display: flex;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--nc) 15%, rgba(255, 255, 255, 0.035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
-.node-icon-wrap svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: var(--nc);
-  stroke-width: 1.9;
+.node-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--nc);
 }
 
 .node-content {
@@ -1436,7 +1410,7 @@ onBeforeUnmount(() => {
 .capture-label {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: -0.015em;
   line-height: 1.2;
@@ -1446,7 +1420,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   color: rgba(240, 238, 233, 0.55);
   font-family: var(--lp-body);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.3;
   text-overflow: ellipsis;
@@ -1491,7 +1465,7 @@ onBeforeUnmount(() => {
 
 .tl-top {
   display: grid;
-  align-items: end;
+  align-items: center;
   grid-template-columns: 1fr 1fr;
   gap: 60px;
   margin-bottom: 52px;
@@ -1557,17 +1531,6 @@ onBeforeUnmount(() => {
   direction: ltr;
 }
 
-.feature-num {
-  display: block;
-  margin-bottom: 16px;
-  color: var(--lp-sand);
-  font-family: var(--lp-display);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  opacity: 0.5;
-}
-
 .feature-title {
   margin-bottom: 10px;
   color: var(--lp-t1);
@@ -1581,8 +1544,8 @@ onBeforeUnmount(() => {
 .feature-desc {
   color: var(--lp-t2);
   font-family: var(--lp-body);
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: clamp(15.5px, 1.25vw, 17px);
+  line-height: 1.7;
 }
 
 .feature-ph {
@@ -1971,31 +1934,26 @@ onBeforeUnmount(() => {
     position: static;
     display: flex;
     width: 100%;
-    max-width: 340px;
+    max-width: 360px;
     align-items: center;
     gap: 14px;
     margin: 0 auto;
-    padding: 12px 16px;
-    border-top-width: 1px;
-    border-left-width: 2.5px;
+    padding: 14px 16px;
+    border-left-width: 2px;
     order: var(--mobile-order);
     transform: none !important;
   }
 
-  .node-icon-wrap {
-    opacity: 0.5;
-  }
-
   .node-content {
-    gap: 2px;
+    gap: 4px;
   }
 
   .capture-label {
-    font-size: 13.5px;
+    font-size: 15px;
   }
 
   .capture-note {
-    font-size: 11px;
+    font-size: 12.5px;
     white-space: normal;
   }
 
