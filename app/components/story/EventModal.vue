@@ -64,6 +64,7 @@ const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
 const draftFiles = ref<DraftMediaFile[]>([]);
+const queuedDesktopDraftIds = ref<Set<string>>(new Set());
 const uploadInputEl = ref<HTMLInputElement | null>(null);
 const toast = useToast();
 const liveMedia = ref<StoryEventMediaItem[] | null>(null);
@@ -176,6 +177,22 @@ const clearDraftFiles = () => {
     try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
   }
   draftFiles.value = [];
+  queuedDesktopDraftIds.value = new Set();
+};
+
+const removeQueuedDesktopDraftFiles = () => {
+  if (!queuedDesktopDraftIds.value.size) return;
+  const queuedIds = queuedDesktopDraftIds.value;
+  const remaining: DraftMediaFile[] = [];
+  for (const item of draftFiles.value) {
+    if (queuedIds.has(item.id)) {
+      try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
+    } else {
+      remaining.push(item);
+    }
+  }
+  draftFiles.value = remaining;
+  queuedDesktopDraftIds.value = new Set();
 };
 
 function clearEditAutosaveTimer() {
@@ -268,6 +285,17 @@ const onFilesPicked = (event: Event) => {
 
   if (!next.length) return;
   draftFiles.value = [...draftFiles.value, ...next];
+  if (props.mode === 'edit' && props.event && buildEventPayload()) {
+    queuedDesktopDraftIds.value = new Set([
+      ...queuedDesktopDraftIds.value,
+      ...next.map((item) => item.id)
+    ]);
+    void emitEventSave({
+      close: false,
+      includeMedia: true,
+      mediaFiles: next.map((item) => item.file)
+    });
+  }
 };
 
 const removeDraftFile = (id: string) => {
@@ -553,10 +581,13 @@ function buildEventPayload() {
   };
 }
 
-function emitEventSave(options: { close: boolean; includeMedia: boolean }) {
+function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
   const payload = buildEventPayload();
   if (!payload) return false;
-  const addMediaFiles = draftFiles.value.map((item) => item.file);
+  const addMediaFiles = options.mediaFiles
+    ?? draftFiles.value
+      .filter((item) => props.mode !== 'edit' || !queuedDesktopDraftIds.value.has(item.id))
+      .map((item) => item.file);
   const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
   if (options.includeMedia) completedSave.value = true;
 
@@ -656,6 +687,15 @@ watch(
 watch(
   [title, eventDate, category, description],
   () => queueEventAutosave()
+);
+
+watch(
+  () => mediaSignature(props.event?.media ?? []),
+  () => {
+    if (props.mode === 'edit') {
+      removeQueuedDesktopDraftFiles();
+    }
+  }
 );
 </script>
 
