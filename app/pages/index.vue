@@ -27,8 +27,6 @@ let revealObserver: IntersectionObserver | null = null
 let connectorFrameId: number | null = null
 let starFrameId: number | null = null
 let lastStarFrameTime = 0
-let starMotionScale = 1
-let starMotionQuery: MediaQueryList | null = null
 let cleanupStarResize: (() => void) | null = null
 
 const navLinks = [
@@ -89,8 +87,8 @@ const features = [
     titleStart: 'Capture today',
     titleEm: 'quickly.',
     desc:
-      'A command center for your life. Log anything in seconds — journal entry, habit check, or a moment worth keeping. One calm screen, every morning.',
-    tag: 'Daily Command Center',
+      'A command center for your life. Log anything in seconds — journal entry, habit completion, or a moment worth keeping. One calm screen, every morning.',
+    tag: 'Daily Dashboard',
     tagClass: 'tag-p',
     preview: 'Dashboard Preview',
     reverse: false,
@@ -101,7 +99,7 @@ const features = [
     titleStart: 'Write. Reflect.',
     titleEm: 'Revisit.',
     desc:
-      "A calendar view of your entries — every day a tile, every month a chapter. Your thoughts become a living archive you'll actually want to return to.",
+      "A journal that captures the shape of your days - moods, tags, photos, videos and, of course, a focused space to just write.",
     tag: 'Journal',
     tagClass: 'tag-g',
     preview: 'Journal View Preview',
@@ -110,8 +108,8 @@ const features = [
   },
   {
     number: '03',
-    titleStart: 'See your life',
-    titleEm: 'in chapters.',
+    titleStart: 'Build a better',
+    titleEm: 'you.',
     desc:
       'Track what matters with context. Streaks and history — with the story behind the data. Habits become part of your narrative, not just numbers.',
     tag: 'Habits & Patterns',
@@ -307,10 +305,10 @@ const makeCanvasHeroStar = (width: number, height: number, startBelow = false): 
         ? 1 + seededRandom() * 0.7
         : 1.45 + seededRandom() * 1.1,
     speed: depth === 0
-      ? 18 + seededRandom() * 10
+      ? 4 + seededRandom() * 2.2
       : depth === 1
-        ? 28 + seededRandom() * 16
-        : 42 + seededRandom() * 24,
+        ? 6.2 + seededRandom() * 3.5
+        : 9.2 + seededRandom() * 5.3,
     opacity: depth === 0
       ? 0.12 + seededRandom() * 0.14
       : depth === 1
@@ -365,7 +363,7 @@ const paintHeroStarCanvas = (time: number, moveStars: boolean) => {
     let drawableStar = star
 
     if (moveStars) {
-      drawableStar.y -= drawableStar.speed * starMotionScale * deltaSeconds
+      drawableStar.y -= drawableStar.speed * deltaSeconds
       if (drawableStar.y < -drawableStar.radius - drawableStar.glow) {
         drawableStar = makeCanvasHeroStar(rect.width, rect.height, true)
         canvasHeroStars[index] = drawableStar
@@ -399,21 +397,13 @@ const startHeroStarAnimation = () => {
   stopHeroStarAnimation()
   if (!resizeHeroStarCanvas()) return
 
-  starMotionScale = starMotionQuery?.matches ? 0.22 : 1
-
   starFrameId = requestAnimationFrame(stepHeroStars)
 }
 
-const handleHeroStarMotionChange = () => {
-  startHeroStarAnimation()
-}
-
 onMounted(async () => {
-  starMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })
-  starMotionQuery.addEventListener('change', handleHeroStarMotionChange)
   cleanupStarResize = () => window.removeEventListener('resize', startHeroStarAnimation)
   window.addEventListener('resize', startHeroStarAnimation, { passive: true })
 
@@ -427,7 +417,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
   window.removeEventListener('resize', scheduleConnectorUpdate)
-  starMotionQuery?.removeEventListener('change', handleHeroStarMotionChange)
   revealObserver?.disconnect()
   cleanupStarResize?.()
   stopHeroStarAnimation()
@@ -603,11 +592,13 @@ onBeforeUnmount(() => {
               :class="{ reverse: feature.reverse }"
             >
               <div class="feature-copy">
-                <div class="feature-title">
-                  {{ feature.titleStart }} <em>{{ feature.titleEm }}</em>
+                <div class="feature-title-row">
+                  <div class="feature-title">
+                    {{ feature.titleStart }} <em>{{ feature.titleEm }}</em>
+                  </div>
+                  <span class="feature-tag" :class="feature.tagClass">{{ feature.tag }}</span>
                 </div>
                 <div class="feature-desc">{{ feature.desc }}</div>
-                <span class="feature-tag" :class="feature.tagClass">{{ feature.tag }}</span>
               </div>
               <div class="feature-ph">
                 <div class="feature-ph-inner">
@@ -1469,6 +1460,12 @@ onBeforeUnmount(() => {
   grid-template-columns: 1fr 1fr;
   gap: 60px;
   margin-bottom: 52px;
+  text-align: right;
+}
+
+.tl-top .section-sub {
+  justify-self: end;
+  text-align: right;
 }
 
 .ph-block {
@@ -1531,8 +1528,16 @@ onBeforeUnmount(() => {
   direction: ltr;
 }
 
-.feature-title {
+.feature-title-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 16px;
   margin-bottom: 10px;
+}
+
+.feature-title {
+  min-width: 0;
   color: var(--lp-t1);
   font-family: var(--lp-display);
   font-size: clamp(20px, 2.2vw, 28px);
@@ -1573,31 +1578,36 @@ onBeforeUnmount(() => {
 
 .feature-tag {
   display: inline-block;
-  margin-top: 12px;
-  padding: 3px 9px;
+  justify-self: end;
+  padding: 4px 10px;
   border-radius: 4px;
   font-family: var(--lp-sans);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.12em;
+  line-height: 1.2;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .tag-p,
 .ptag-p {
   background: var(--lp-primary-d);
   color: var(--lp-primary);
+  font-size: 12px;
 }
 
 .tag-g,
 .ptag-g {
   background: rgba(82, 201, 122, 0.1);
   color: var(--lp-green);
+  font-size: 12px;
 }
 
 .tag-a {
   background: rgba(230, 162, 60, 0.1);
   color: var(--lp-amber);
+  font-size: 12px;
 }
 
 .for-section {
@@ -1970,6 +1980,12 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
   }
 
+  .tl-top,
+  .tl-top .section-sub {
+    justify-self: start;
+    text-align: left;
+  }
+
   .feature-row.reverse {
     direction: ltr;
   }
@@ -2043,6 +2059,16 @@ onBeforeUnmount(() => {
 
   .hero-h1 {
     font-size: clamp(42px, 13vw, 54px);
+  }
+
+  .feature-title-row {
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: 8px;
+  }
+
+  .feature-tag {
+    justify-self: start;
   }
 
   .app-btns,
