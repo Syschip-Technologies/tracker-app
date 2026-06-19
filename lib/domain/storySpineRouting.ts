@@ -1219,6 +1219,37 @@ function boundaryTransitionHalfPx(newerSlice: RibbonSlice, olderSlice: RibbonSli
   );
 }
 
+function reserveDefaultGapPx(slice: RibbonSlice) {
+  if (slice.orderIds.length > 0) return 0;
+  const span = Math.max(0, slice.endY - slice.startY);
+  if (span <= 0.01) return 0;
+  return Math.min(span * 0.42, Math.max(1.5, BAND_THICKNESS_PX * 0.18));
+}
+
+function reserveDefaultCapBoundaryPx(slice: RibbonSlice | undefined) {
+  if (!slice || slice.orderIds.length > 0) return 0;
+  return (BAND_THICKNESS_PX / 2) + reserveDefaultGapPx(slice);
+}
+
+function boundaryTransitionBounds(newerSlice: RibbonSlice, olderSlice: RibbonSlice) {
+  const transitionHalf = boundaryTransitionHalfPx(newerSlice, olderSlice);
+  if (transitionHalf <= 0.01) return null;
+
+  const newerDefaultReserve = reserveDefaultGapPx(newerSlice);
+  const olderDefaultReserve = reserveDefaultGapPx(olderSlice);
+  const startY = Math.max(
+    newerSlice.startY,
+    newerSlice.endY - transitionHalf - OVERLAY_SEAM_OVERLAP_PX + newerDefaultReserve
+  );
+  const endY = Math.min(
+    olderSlice.endY,
+    olderSlice.startY + transitionHalf + OVERLAY_SEAM_OVERLAP_PX - olderDefaultReserve
+  );
+
+  if (endY - startY <= 0.01) return null;
+  return { startY, endY, transitionHalf };
+}
+
 function appendCenterlinePoint(points: RibbonCenterlinePoint[], point: RibbonCenterlinePoint) {
   const previous = points[points.length - 1];
   if (
@@ -1972,6 +2003,17 @@ export function buildStoryRibbonModel(params: {
         ? Math.max(0, boundaryTransitionHalfPx(slice, nextSlice) - OVERLAY_SEAM_OVERLAP_PX)
         : bottomTrim;
 
+      const defaultTopReserve = reserveDefaultCapBoundaryPx(previousSlice);
+      const defaultBottomReserve = reserveDefaultCapBoundaryPx(nextSlice);
+      if (defaultTopReserve > 0) {
+        topTrim = Math.max(topTrim, defaultTopReserve);
+        overlayTopTrim = Math.max(overlayTopTrim, defaultTopReserve);
+      }
+      if (defaultBottomReserve > 0) {
+        bottomTrim = Math.max(bottomTrim, defaultBottomReserve);
+        overlayBottomTrim = Math.max(overlayBottomTrim, defaultBottomReserve);
+      }
+
       const sliceHeight = Math.max(0, slice.endY - slice.startY);
       const maxTrim = Math.max(0, sliceHeight - Math.min(MIN_STABLE_BODY_PX, sliceHeight * 0.72));
       const totalTrim = topTrim + bottomTrim;
@@ -2092,12 +2134,9 @@ export function buildStoryRibbonModel(params: {
     if (newerSlice.rangeId !== olderSlice.rangeId) continue;
     if (!newerSlice.orderIds.length || !olderSlice.orderIds.length) continue;
 
-    const transitionHalf = boundaryTransitionHalfPx(newerSlice, olderSlice);
-    if (transitionHalf <= 0.01) continue;
-
-    const startY = Math.max(newerSlice.startY, newerSlice.endY - transitionHalf - OVERLAY_SEAM_OVERLAP_PX);
-    const endY = Math.min(olderSlice.endY, olderSlice.startY + transitionHalf + OVERLAY_SEAM_OVERLAP_PX);
-    if (endY - startY <= 0.01) continue;
+    const transitionBounds = boundaryTransitionBounds(newerSlice, olderSlice);
+    if (!transitionBounds) continue;
+    const { startY, endY } = transitionBounds;
 
     const sharedPhaseIds = newerSlice.orderIds.filter((phaseId) => olderSlice.orderIds.includes(phaseId));
     const newerOnlyPhaseIds = newerSlice.orderIds.filter((phaseId) => !olderSlice.orderIds.includes(phaseId));
@@ -2240,12 +2279,9 @@ export function buildStoryRibbonModel(params: {
     if (newerSlice.orderIds.length === olderSlice.orderIds.length) continue;
     if (newerSlice.orderIds.length > 0 && olderSlice.orderIds.length > 0) continue;
 
-    const transitionHalf = boundaryTransitionHalfPx(newerSlice, olderSlice);
-    if (transitionHalf <= 0.01) continue;
-
-    const startY = Math.max(newerSlice.startY, newerSlice.endY - transitionHalf - OVERLAY_SEAM_OVERLAP_PX);
-    const endY = Math.min(olderSlice.endY, olderSlice.startY + transitionHalf + OVERLAY_SEAM_OVERLAP_PX);
-    if (endY - startY <= 0.01) continue;
+    const transitionBounds = boundaryTransitionBounds(newerSlice, olderSlice);
+    if (!transitionBounds) continue;
+    const { startY, endY } = transitionBounds;
 
     const points = samplePipeSpanPoints({
       startY,
