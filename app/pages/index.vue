@@ -2,2589 +2,1223 @@
 definePageMeta({ layout: false, ssr: true })
 
 useHead({
-  title: 'All My Days — Your life, visualized through time',
+  title: 'All My Days — Your private life archive',
   meta: [
-    {
-      name: 'description',
-      content:
-        'All My Days captures your thoughts, habits, media, and milestones in a private visual timeline.'
-    },
-    { property: 'og:title', content: 'All My Days — Your life, visualized through time' },
-    {
-      property: 'og:description',
-      content:
-        'A calm private archive for the beautiful moments of your life, woven into a visual narrative across years.'
-    },
+    { name: 'description', content: 'Log your mood, tick a habit, write one line — in under 20 seconds. All My Days turns daily moments into a private visual archive that gets better over time.' },
+    { property: 'og:title', content: 'All My Days — Your private life archive' },
+    { property: 'og:description', content: 'For people who believe their days are worth remembering. A private archive for everything worth keeping.' },
     { property: 'og:type', content: 'website' }
   ]
 })
 
 const isScrolled = ref(false)
-const pageEl = ref<HTMLElement | null>(null)
 const starsCanvas = ref<HTMLCanvasElement | null>(null)
+const pageEl = ref<HTMLElement | null>(null)
 
-let revealObserver: IntersectionObserver | null = null
-let connectorFrameId: number | null = null
 let starFrameId: number | null = null
 let lastStarFrameTime = 0
-let cleanupStarResize: (() => void) | null = null
-
-const navLinks = [
-  { label: "Why it's different", to: '#story' },
-  { label: 'Timeline', to: '#timeline' },
-  { label: 'Features', to: '#features' },
-  { label: 'Privacy', to: '#for' },
-  { label: 'Pricing', to: '/pricing' }
-]
-
-const storyNodes = [
-  {
-    key: 'l1',
-    sideClass: 'spoke-l1',
-    label: 'Timeline',
-    note: 'Your life across years',
-    iconName: 'i-lucide-calendar-heart'
-  },
-  {
-    key: 'l2',
-    sideClass: 'spoke-l2',
-    label: 'Habits',
-    note: 'Streaks with context',
-    iconName: 'i-lucide-check-circle-2'
-  },
-  {
-    key: 'l3',
-    sideClass: 'spoke-l3',
-    label: 'Mood',
-    note: 'How you felt',
-    iconName: 'i-lucide-heart'
-  },
-  {
-    key: 'r1',
-    sideClass: 'spoke-r1',
-    label: 'Milestones',
-    note: 'Moments that mattered',
-    iconName: 'i-lucide-milestone'
-  },
-  {
-    key: 'r2',
-    sideClass: 'spoke-r2',
-    label: 'Media',
-    note: 'Photos & videos',
-    iconName: 'i-lucide-image'
-  },
-  {
-    key: 'r3',
-    sideClass: 'spoke-r3',
-    label: 'Journal',
-    note: 'Daily reflections',
-    iconName: 'i-lucide-notebook-pen'
-  }
-]
-
-const features = [
-  {
-    number: '01',
-    titleStart: 'Rediscover what',
-    titleEm: 'mattered.',
-    desc:
-      'From Your Journey brings back journal entries, habit milestones, media memories, and My Story moments when they are worth seeing again. The longer your archive grows, the more this surprises you. This is what Plus unlocks.',
-    tag: 'From Your Journey',
-    tagClass: 'tag-r',
-    preview: 'Resurfacing · App Screenshot',
-    reverse: false,
-    icon: 'journey'
-  },
-  {
-    number: '02',
-    titleStart: 'Capture today',
-    titleEm: 'quickly.',
-    desc:
-      'A command center for your life. Log anything in seconds — journal entry, habit completion, or a moment worth keeping. One calm screen, every morning.',
-    tag: 'Daily Dashboard',
-    tagClass: 'tag-p',
-    preview: 'Dashboard · App Screenshot',
-    reverse: true,
-    icon: 'dashboard'
-  },
-  {
-    number: '03',
-    titleStart: 'Write. Reflect.',
-    titleEm: 'Revisit.',
-    desc:
-      "A journal that captures the shape of your days - moods, tags, photos, videos and, of course, a focused space to just write.",
-    tag: 'Journal',
-    tagClass: 'tag-g',
-    preview: 'Journal · App Screenshot',
-    reverse: false,
-    icon: 'journal'
-  },
-  {
-    number: '04',
-    titleStart: 'Build a better',
-    titleEm: 'you.',
-    desc:
-      'Track what matters with context. Streaks and history — with the story behind the data. Habits become part of your narrative, not just numbers.',
-    tag: 'Habits & Patterns',
-    tagClass: 'tag-a',
-    preview: 'Habits · App Screenshot',
-    reverse: true,
-    icon: 'pulse'
-  }
-]
-
-const privacyGuarantees = [
-  {
-    icon: 'i-lucide-lock-keyhole',
-    title: 'Private by default',
-    desc:
-      'Your journal, memories, habits, and life timeline are visible only to you.'
-  },
-  {
-    icon: 'i-lucide-database-backup',
-    title: 'Your data is yours',
-    desc:
-      'Export your data, delete your account, and leave without being trapped.'
-  },
-  {
-    icon: 'i-lucide-badge-x',
-    title: 'No ads or selling',
-    desc:
-      'Personal entries and photos are not sold, used for targeted ads, or used to train models.'
-  },
-  {
-    icon: 'i-lucide-image',
-    title: 'Protected media',
-    desc:
-      'Photos and videos stay private. Shared access links are temporary, not public.'
-  },
-  {
-    icon: 'i-lucide-sparkles',
-    title: 'Optional AI',
-    desc:
-      'AI insights are opt-in and only process the data needed for the feature.'
-  }
-]
-
-type CanvasHeroStar = {
-  baseX: number
-  y: number
-  radius: number
-  speed: number
-  opacity: number
-  glow: number
-  drift: number
-  driftRate: number
-  twinkleRate: number
-  phase: number
-}
-
 let heroStarSeed = 230617
-let canvasHeroStars: CanvasHeroStar[] = []
+
+type Star = {
+  x: number; y: number; r: number; speed: number
+  opacity: number; glow: number; drift: number
+  driftRate: number; twinkleRate: number; phase: number
+}
+let stars: Star[] = []
 
 const seededRandom = () => {
   heroStarSeed = (heroStarSeed * 1664525 + 1013904223) >>> 0
   return heroStarSeed / 4294967296
 }
 
-const handleScroll = () => {
-  isScrolled.value = window.scrollY > 12
-}
-
-const setupRevealObserver = () => {
-  if (!pageEl.value || !('IntersectionObserver' in window)) {
-    pageEl.value?.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'))
-    return
-  }
-
-  revealObserver = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return
-        entry.target.classList.add('in')
-        revealObserver?.unobserve(entry.target)
-      })
-    },
-    { threshold: 0.07, rootMargin: '0px 0px -36px 0px' }
-  )
-
-  pageEl.value.querySelectorAll('.reveal').forEach((el) => revealObserver?.observe(el))
-}
-
-const scheduleConnectorUpdate = () => {
-  if (connectorFrameId !== null) cancelAnimationFrame(connectorFrameId)
-  connectorFrameId = requestAnimationFrame(() => {
-    connectorFrameId = null
-    updateConnectorLines()
-  })
-}
-
-const updateConnectorLines = () => {
-  if (!pageEl.value || window.innerWidth <= 860) return
-
-  const container = pageEl.value.querySelector<HTMLElement>('.story-inner')
-  const hub = pageEl.value.querySelector<HTMLElement>('#hub-element')
-  if (!container || !hub) return
-
-  const cRect = container.getBoundingClientRect()
-  const hRect = hub.getBoundingClientRect()
-  const hubLineGap = 28
-  const hubCenterX = hRect.left - cRect.left + hRect.width / 2
-  const hubCenterY = hRect.top - cRect.top + hRect.height / 2
-  const hubHalfWidth = hRect.width / 2 + hubLineGap
-  const hubHalfHeight = hRect.height / 2 + hubLineGap
-
-  storyNodes.forEach(({ key }) => {
-    const tile = pageEl.value?.querySelector<HTMLElement>(`#tile-${key}`)
-    const line = pageEl.value?.querySelector<SVGLineElement>(`#line-${key}`)
-    if (!tile || !line) return
-
-    const tRect = tile.getBoundingClientRect()
-    const tcx = tRect.left - cRect.left + tRect.width / 2
-    const tcy = tRect.top - cRect.top + tRect.height / 2
-    const hubDx = tcx - hubCenterX
-    const hubDy = tcy - hubCenterY
-    const hubScale = Math.min(
-      Math.abs(hubDx) > 1e-6 ? hubHalfWidth / Math.abs(hubDx) : Infinity,
-      Math.abs(hubDy) > 1e-6 ? hubHalfHeight / Math.abs(hubDy) : Infinity
-    )
-    const sx = hubCenterX + hubDx * hubScale
-    const sy = hubCenterY + hubDy * hubScale
-    const dx = tcx - sx
-    const dy = tcy - sy
-    const tileL = tRect.left - cRect.left
-    const tileR = tRect.right - cRect.left
-    const tileT = tRect.top - cRect.top
-    const tileB = tRect.bottom - cRect.top
-    let bestT = Infinity
-    const eps = 1e-6
-
-    if (Math.abs(dx) > eps) {
-      const leftT = (tileL - sx) / dx
-      if (leftT > 0) {
-        const iy = sy + leftT * dy
-        if (iy >= tileT && iy <= tileB && leftT < bestT) bestT = leftT
-      }
-
-      const rightT = (tileR - sx) / dx
-      if (rightT > 0) {
-        const iy = sy + rightT * dy
-        if (iy >= tileT && iy <= tileB && rightT < bestT) bestT = rightT
-      }
-    }
-
-    if (Math.abs(dy) > eps) {
-      const topT = (tileT - sy) / dy
-      if (topT > 0) {
-        const ix = sx + topT * dx
-        if (ix >= tileL && ix <= tileR && topT < bestT) bestT = topT
-      }
-
-      const bottomT = (tileB - sy) / dy
-      if (bottomT > 0) {
-        const ix = sx + bottomT * dx
-        if (ix >= tileL && ix <= tileR && bottomT < bestT) bestT = bottomT
-      }
-    }
-
-    const ex = bestT < Infinity ? sx + bestT * dx : tcx
-    const ey = bestT < Infinity ? sy + bestT * dy : tcy
-
-    line.setAttribute('x1', String(sx))
-    line.setAttribute('y1', String(sy))
-    line.setAttribute('x2', String(ex))
-    line.setAttribute('y2', String(ey))
-  })
-}
-
-const stopHeroStarAnimation = () => {
-  if (starFrameId !== null) {
-    cancelAnimationFrame(starFrameId)
-    starFrameId = null
-  }
-  lastStarFrameTime = 0
-}
-
-const makeCanvasHeroStar = (width: number, height: number, startBelow = false): CanvasHeroStar => {
-  const depthRoll = seededRandom()
-  const depth = depthRoll < 0.42 ? 0 : depthRoll < 0.78 ? 1 : 2
-
+const makeStar = (w: number, h: number, below = false): Star => {
+  const d = seededRandom() < 0.45 ? 0 : seededRandom() < 0.75 ? 1 : 2
   return {
-    baseX: seededRandom() * width,
-    y: startBelow ? height + seededRandom() * height * 0.28 : seededRandom() * height,
-    radius: depth === 0
-      ? 0.75 + seededRandom() * 0.45
-      : depth === 1
-        ? 1 + seededRandom() * 0.7
-        : 1.45 + seededRandom() * 1.1,
-    speed: depth === 0
-      ? 4 + seededRandom() * 2.2
-      : depth === 1
-        ? 6.2 + seededRandom() * 3.5
-        : 9.2 + seededRandom() * 5.3,
-    opacity: depth === 0
-      ? 0.12 + seededRandom() * 0.14
-      : depth === 1
-        ? 0.24 + seededRandom() * 0.22
-        : 0.4 + seededRandom() * 0.32,
-    glow: depth === 0
-      ? 2 + seededRandom() * 3
-      : depth === 1
-        ? 5 + seededRandom() * 7
-        : 10 + seededRandom() * 14,
-    drift: depth === 0
-      ? 2 + seededRandom() * 3
-      : depth === 1
-        ? 4 + seededRandom() * 6
-        : 7 + seededRandom() * 10,
-    driftRate: 0.2 + seededRandom() * 0.45,
-    twinkleRate: 0.7 + seededRandom() * 1.9,
+    x: seededRandom() * w,
+    y: below ? h + seededRandom() * h * 0.3 : seededRandom() * h,
+    r: d === 0 ? 0.6 + seededRandom() * 0.4 : d === 1 ? 0.9 + seededRandom() * 0.7 : 1.3 + seededRandom() * 1.1,
+    speed: d === 0 ? 3.5 + seededRandom() * 2 : d === 1 ? 5.5 + seededRandom() * 3 : 8 + seededRandom() * 5,
+    opacity: d === 0 ? 0.1 + seededRandom() * 0.12 : d === 1 ? 0.2 + seededRandom() * 0.2 : 0.35 + seededRandom() * 0.3,
+    glow: d === 0 ? 2 + seededRandom() * 3 : d === 1 ? 4 + seededRandom() * 6 : 8 + seededRandom() * 12,
+    drift: d === 0 ? 2 + seededRandom() * 2 : d === 1 ? 3 + seededRandom() * 5 : 6 + seededRandom() * 9,
+    driftRate: 0.18 + seededRandom() * 0.4,
+    twinkleRate: 0.6 + seededRandom() * 1.8,
     phase: seededRandom() * Math.PI * 2
   }
 }
 
-const resizeHeroStarCanvas = () => {
-  const canvas = starsCanvas.value
-  const context = canvas?.getContext('2d')
-  if (!canvas || !context) return false
-
-  const rect = canvas.getBoundingClientRect()
+const resizeCanvas = () => {
+  const c = starsCanvas.value
+  const ctx = c?.getContext('2d')
+  if (!c || !ctx) return false
+  const rect = c.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return false
-
   const ratio = window.devicePixelRatio || 1
-  canvas.width = Math.max(1, Math.floor(rect.width * ratio))
-  canvas.height = Math.max(1, Math.floor(rect.height * ratio))
-  context.setTransform(ratio, 0, 0, ratio, 0, 0)
-
+  c.width = Math.floor(rect.width * ratio)
+  c.height = Math.floor(rect.height * ratio)
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   heroStarSeed = 230617
-  canvasHeroStars = Array.from({ length: 96 }, () => makeCanvasHeroStar(rect.width, rect.height))
+  stars = Array.from({ length: 88 }, () => makeStar(rect.width, rect.height))
   return true
 }
 
-const paintHeroStarCanvas = (time: number, moveStars: boolean) => {
-  const canvas = starsCanvas.value
-  const context = canvas?.getContext('2d')
-  if (!canvas || !context) return
-
-  const rect = canvas.getBoundingClientRect()
+const paintStars = (t: number) => {
+  const c = starsCanvas.value
+  const ctx = c?.getContext('2d')
+  if (!c || !ctx) return
+  const rect = c.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return
-
-  const deltaSeconds = lastStarFrameTime === 0 ? 0 : Math.min(0.05, (time - lastStarFrameTime) / 1000)
-  context.clearRect(0, 0, rect.width, rect.height)
-
-  canvasHeroStars.forEach((star, index) => {
-    let drawableStar = star
-
-    if (moveStars) {
-      drawableStar.y -= drawableStar.speed * deltaSeconds
-      if (drawableStar.y < -drawableStar.radius - drawableStar.glow) {
-        drawableStar = makeCanvasHeroStar(rect.width, rect.height, true)
-        canvasHeroStars[index] = drawableStar
-      }
-    }
-
-    const glowWave = (Math.sin(time * 0.001 * drawableStar.twinkleRate + drawableStar.phase) + 1) / 2
-    const x = drawableStar.baseX + Math.sin(time * 0.001 * drawableStar.driftRate + drawableStar.phase) * drawableStar.drift
-    const opacity = drawableStar.opacity * (0.52 + glowWave * 0.58)
-    const glow = drawableStar.glow * (0.55 + glowWave * 0.95)
-
-    context.save()
-    context.shadowBlur = glow
-    context.shadowColor = `rgba(255,255,255,${Math.min(0.88, opacity + 0.22)})`
-    context.fillStyle = `rgba(255,255,255,${Math.min(0.82, opacity)})`
-    context.beginPath()
-    context.arc(x, drawableStar.y, drawableStar.radius, 0, Math.PI * 2)
-    context.fill()
-    context.restore()
+  const dt = lastStarFrameTime === 0 ? 0 : Math.min(0.05, (t - lastStarFrameTime) / 1000)
+  ctx.clearRect(0, 0, rect.width, rect.height)
+  stars.forEach((s, i) => {
+    s.y -= s.speed * dt
+    if (s.y < -s.r - s.glow) { stars[i] = makeStar(rect.width, rect.height, true); return }
+    const wave = (Math.sin(t * 0.001 * s.twinkleRate + s.phase) + 1) / 2
+    const sx = s.x + Math.sin(t * 0.001 * s.driftRate + s.phase) * s.drift
+    const op = s.opacity * (0.5 + wave * 0.6)
+    const gl = s.glow * (0.5 + wave * 1.0)
+    ctx.save()
+    ctx.shadowBlur = gl
+    ctx.shadowColor = `rgba(255,255,255,${Math.min(0.9, op + 0.2)})`
+    ctx.fillStyle = `rgba(255,255,255,${Math.min(0.85, op)})`
+    ctx.beginPath()
+    ctx.arc(sx, s.y, s.r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
   })
-
-  lastStarFrameTime = time
+  lastStarFrameTime = t
 }
 
-const stepHeroStars = (time: number) => {
-  paintHeroStarCanvas(time, true)
-  starFrameId = requestAnimationFrame(stepHeroStars)
+const tick = (t: number) => { paintStars(t); starFrameId = requestAnimationFrame(tick) }
+
+const startStars = () => {
+  if (starFrameId !== null) cancelAnimationFrame(starFrameId)
+  lastStarFrameTime = 0
+  if (resizeCanvas()) starFrameId = requestAnimationFrame(tick)
 }
 
-const startHeroStarAnimation = () => {
-  stopHeroStarAnimation()
-  if (!resizeHeroStarCanvas()) return
-
-  starFrameId = requestAnimationFrame(stepHeroStars)
-}
+let revealObs: IntersectionObserver | null = null
 
 onMounted(async () => {
-  handleScroll()
-  window.addEventListener('scroll', handleScroll, { passive: true })
-  window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })
-  cleanupStarResize = () => window.removeEventListener('resize', startHeroStarAnimation)
-  window.addEventListener('resize', startHeroStarAnimation, { passive: true })
-
-  setupRevealObserver()
-
+  window.addEventListener('scroll', () => { isScrolled.value = window.scrollY > 10 }, { passive: true })
+  window.addEventListener('resize', startStars, { passive: true })
   await nextTick()
-  scheduleConnectorUpdate()
-  startHeroStarAnimation()
+  startStars()
+
+  if ('IntersectionObserver' in window) {
+    revealObs = new IntersectionObserver(
+      (entries) => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealObs?.unobserve(e.target) } }),
+      { threshold: 0.06, rootMargin: '0px 0px -32px 0px' }
+    )
+    pageEl.value?.querySelectorAll('.reveal').forEach(el => revealObs?.observe(el))
+  } else {
+    pageEl.value?.querySelectorAll('.reveal').forEach(el => el.classList.add('in'))
+  }
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', handleScroll)
-  window.removeEventListener('resize', scheduleConnectorUpdate)
-  revealObserver?.disconnect()
-  cleanupStarResize?.()
-  stopHeroStarAnimation()
-
-  if (connectorFrameId !== null) cancelAnimationFrame(connectorFrameId)
+  if (starFrameId !== null) cancelAnimationFrame(starFrameId)
+  revealObs?.disconnect()
 })
+
+const privacyItems = [
+  { icon: 'i-lucide-lock-keyhole', title: 'Private by default', body: 'Your journal, habits, memories, and timeline are visible only to you. Always.' },
+  { icon: 'i-lucide-database-backup', title: 'Your data is yours', body: 'Export everything, delete your account, and leave — no lock-in.' },
+  { icon: 'i-lucide-badge-x', title: 'No ads, ever', body: 'Your entries are never sold, used for targeting, or used to train AI models.' },
+  { icon: 'i-lucide-sparkles', title: 'Optional AI', body: 'AI features are opt-in. We never train on your personal data.' },
+]
 </script>
 
 <template>
-  <div ref="pageEl" class="landing-page">
-    <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
-      <NuxtLink to="/" class="nav-logo" aria-label="All My Days home">
-        <img class="logo-mark -mx-1" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
-        All My Days
+  <div ref="pageEl" class="lp">
+
+    <!-- ── NAV ─────────────────────────────────────────────────────── -->
+    <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary navigation">
+      <NuxtLink to="/" class="nav-brand" aria-label="All My Days home">
+        <img src="/icon-192.png" alt="" width="32" height="32" class="nav-logo-img" aria-hidden="true">
+        <span>All My Days</span>
       </NuxtLink>
-      <div class="nav-links" aria-label="Page sections">
-        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">
-          {{ link.label }}
-        </NuxtLink>
+
+      <div class="nav-links">
+        <NuxtLink to="#features">Features</NuxtLink>
+        <NuxtLink to="#privacy">Privacy</NuxtLink>
+        <NuxtLink to="/pricing">Pricing</NuxtLink>
       </div>
-      <div class="nav-right">
+
+      <div class="nav-actions">
         <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
-        <NuxtLink to="/login?tab=signup" class="btn btn-p">
-          <span>Start Free</span>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
+        <NuxtLink to="/login?tab=signup" class="nav-cta">
+          Start Free
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </NuxtLink>
       </div>
     </nav>
 
     <main>
+
+      <!-- ── HERO ───────────────────────────────────────────────────── -->
       <section class="hero">
-        <canvas ref="starsCanvas" class="stars" aria-hidden="true" />
+        <canvas ref="starsCanvas" class="hero-stars" aria-hidden="true"/>
+
+        <!-- Ambient glow -->
+        <div class="hero-glow" aria-hidden="true"/>
 
         <div class="hero-inner">
-          <div>
+          <!-- Left: copy -->
+          <div class="hero-copy">
+            <p class="hero-eyebrow reveal">Private life archive</p>
             <h1 class="hero-h1 reveal">
               You're already living<br>
-              <em>a remarkable story.</em>
+              <em>a remarkable story.</em><br>
+              You just can't see it yet.
             </h1>
             <p class="hero-body reveal d1">
-              Log your mood, tick a habit, write one line — in under 20 seconds. Watch your days
-              become a story you can actually revisit.
+              Log your mood, tick a habit, write one line —<br class="br-d">
+              in under 20 seconds. Watch your days become<br class="br-d">
+              a story you can actually revisit.
             </p>
-            <p class="hero-tribe reveal d1">
-              For people who believe their days are worth remembering.
-            </p>
-            <div class="platform-block reveal d2">
-              <NuxtLink to="/login?tab=signup" class="cta-primary">
-                <span>Start Free</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                  <path d="M5 12h14M12 5l7 7-7 7" />
-                </svg>
+            <p class="hero-tribe reveal d1">For people who believe their days are worth remembering.</p>
+
+            <div class="hero-cta-row reveal d2">
+              <NuxtLink to="/login?tab=signup" class="btn-primary">
+                Start Free
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
               </NuxtLink>
-              <div class="platform-or">or download the app</div>
-              <div class="app-btns">
-                <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
-                  <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-                  </svg>
-                  iOS
-                </a>
-                <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
-                  <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M3.18 23.76c.33.18.7.2 1.06.04l12.26-6.89-2.54-2.54-10.78 9.39zM.32 1.5C.12 1.85 0 2.28 0 2.78v18.44c0 .5.12.92.33 1.27L12.18 11 .32 1.5zM20.49 10.28l-2.76-1.55-2.84 2.83 2.84 2.83 2.78-1.56c.79-.45.79-1.55-.02-2.55zM4.24.21L16.5 7.1l-2.54 2.54L4.24.21z" />
-                  </svg>
-                  Android
-                </a>
-              </div>
-              <span class="coming-soon-note">macOS & Windows apps coming soon</span>
+              <NuxtLink to="/pricing" class="btn-ghost">See pricing</NuxtLink>
+            </div>
+
+            <div class="hero-apps reveal d2">
+              <a href="#" class="app-pill" aria-disabled="true" @click.prevent>
+                <svg class="app-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+                iOS
+              </a>
+              <a href="#" class="app-pill" aria-disabled="true" @click.prevent>
+                <svg class="app-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.18 23.76c.33.18.7.2 1.06.04l12.26-6.89-2.54-2.54-10.78 9.39zM.32 1.5C.12 1.85 0 2.28 0 2.78v18.44c0 .5.12.92.33 1.27L12.18 11 .32 1.5zM20.49 10.28l-2.76-1.55-2.84 2.83 2.84 2.83 2.78-1.56c.79-.45.79-1.55-.02-2.55zM4.24.21L16.5 7.1l-2.54 2.54L4.24.21z"/></svg>
+                Android
+              </a>
+              <span class="apps-soon">macOS &amp; Windows coming soon</span>
             </div>
           </div>
 
-          <div class="hero-visual reveal d1">
-            <div class="hero-ph" aria-hidden="true">
-              <!-- Dashboard mockup -->
-              <div class="mock-dash">
-                <div class="mock-dash-header">
-                  <span class="mock-dash-date">Mon · Jun 22</span>
-                  <span class="mock-dash-streak">47 🔥</span>
-                </div>
-                <div class="mock-dash-mood">
-                  <span class="mock-mood-label">How are you feeling?</span>
-                  <div class="mock-mood-pills">
-                    <span class="mock-mood-pill active">😌 Calm</span>
-                    <span class="mock-mood-pill">😄 Happy</span>
-                    <span class="mock-mood-pill">😔 Low</span>
-                  </div>
-                </div>
-                <div class="mock-dash-entry">
-                  <span class="mock-entry-label">One line about today</span>
-                  <div class="mock-entry-box">
-                    <span class="mock-entry-cursor">Finished the chapter I kept putting off</span>
-                  </div>
-                </div>
-                <div class="mock-dash-habits">
-                  <div class="mock-habit done">
-                    <span class="mock-habit-check">✓</span>
-                    <span>Morning walk</span>
-                  </div>
-                  <div class="mock-habit done">
-                    <span class="mock-habit-check">✓</span>
-                    <span>Read 20 min</span>
-                  </div>
-                  <div class="mock-habit">
-                    <span class="mock-habit-empty"></span>
-                    <span>Meditate</span>
-                  </div>
-                </div>
+          <!-- Right: screenshot placeholder -->
+          <div class="hero-visual reveal d1" aria-hidden="true">
+            <div class="screenshot-ph hero-ph">
+              <span>App screenshot</span>
+            </div>
+            <!-- Floating memory badge -->
+            <div class="float-badge float-memory">
+              <div class="float-badge-dot"></div>
+              <div>
+                <div class="float-title">From 1 year ago</div>
+                <div class="float-sub">A memory resurfaced</div>
               </div>
             </div>
-            <div class="hero-badge-float2">
-              <div class="streak-wrap">
-                <div class="streak-num">47</div>
-                <div class="streak-label">day streak 🔥</div>
-              </div>
-            </div>
-            <div class="hero-badge-float">
-              <div class="badge-icon" aria-hidden="true"></div>
-              <div class="badge-copy">
-                <div class="badge-label">From 1 year ago</div>
-                <div class="badge-sub">A memory resurfaced</div>
-              </div>
+            <!-- Floating streak badge -->
+            <div class="float-badge float-streak">
+              <div class="streak-num">47</div>
+              <div class="streak-label">day streak 🔥</div>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="story" class="story-section">
-        <div class="story-inner">
-          <svg class="spoke-connectors" aria-hidden="true">
-            <line v-for="node in storyNodes" :id="`line-${node.key}`" :key="node.key" />
-          </svg>
+      <!-- ── CONVERGENCE ─────────────────────────────────────────────
+           "You already have the tools. We're where they become a story."
+      ──────────────────────────────────────────────────────────────── -->
+      <section class="converge">
+        <div class="converge-inner">
+          <div class="converge-copy reveal">
+            <h2>You already have a camera roll,<br>a notes app, and a habit tracker.</h2>
+            <p>Those tools capture. <strong>All My Days is where they become a story.</strong></p>
+          </div>
 
-          <div class="hub-spoke-container">
-            <div
-              v-for="node in storyNodes"
-              :id="`tile-${node.key}`"
-              :key="node.key"
-              class="capture-node"
-              :class="node.sideClass"
-            >
-              <div class="node-icon-wrap" aria-hidden="true">
-                <UIcon :name="node.iconName" class="node-icon" />
+          <div class="converge-diagram reveal d1" aria-hidden="true">
+            <!-- Scattered inputs -->
+            <div class="fragment-grid">
+              <div class="fragment">
+                <UIcon name="i-lucide-image" class="frag-icon"/>
+                <span>Camera roll</span>
               </div>
-              <div class="node-content">
-                <div class="capture-label">{{ node.label }}</div>
-                <div class="capture-note">{{ node.note }}</div>
+              <div class="fragment">
+                <UIcon name="i-lucide-notebook-pen" class="frag-icon"/>
+                <span>Notes</span>
+              </div>
+              <div class="fragment">
+                <UIcon name="i-lucide-check-circle-2" class="frag-icon"/>
+                <span>Habit app</span>
+              </div>
+              <div class="fragment">
+                <UIcon name="i-lucide-heart" class="frag-icon"/>
+                <span>Mood</span>
+              </div>
+              <div class="fragment">
+                <UIcon name="i-lucide-milestone" class="frag-icon"/>
+                <span>Milestones</span>
               </div>
             </div>
 
-            <div id="hub-element" class="story-hub">
-              <h2 class="section-h reveal">
-                You're already living<br><em>a remarkable story.</em>
-              </h2>
-              <p class="section-sub reveal d2">
-                You already have a camera roll, a notes app, and a habit tracker.
-                All My Days is where they become a story.
+            <!-- Arrow -->
+            <div class="converge-arrow">
+              <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><path d="M20 4v28M12 26l8 8 8-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+
+            <!-- Result -->
+            <div class="converge-result">
+              <UIcon name="i-lucide-calendar-heart" class="result-icon"/>
+              <span>All My Days</span>
+              <span class="result-tag">Your private archive</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── FEATURES ────────────────────────────────────────────────
+           Order: Resurfacing (paid seed) → Dashboard → Journal → Habits
+      ──────────────────────────────────────────────────────────────── -->
+      <section id="features" class="features">
+        <div class="features-inner">
+
+          <div class="features-intro reveal">
+            <h2>Everything you need.<br><em>Nothing you don't.</em></h2>
+            <p>A calm, intentional tool — not another productivity system.</p>
+          </div>
+
+          <!-- Feature 1: Resurfacing (lead with the paid hook) -->
+          <div class="feat reveal">
+            <div class="feat-copy">
+              <span class="feat-tag tag-rose">From Your Journey</span>
+              <h3>Rediscover what<br><em>mattered.</em></h3>
+              <p>
+                Resurfaces journal entries, habit milestones, and memories
+                exactly when they're worth seeing again. The longer your
+                archive grows, the more this surprises you.
+              </p>
+              <p class="feat-plus-note">This is what Plus unlocks.</p>
+            </div>
+            <div class="feat-visual">
+              <div class="screenshot-ph feat-ph">
+                <span>Resurfacing screen</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Feature 2: Dashboard -->
+          <div class="feat feat-flip reveal">
+            <div class="feat-copy">
+              <span class="feat-tag tag-blue">Daily Dashboard</span>
+              <h3>Capture today<br><em>quickly.</em></h3>
+              <p>
+                One calm screen every morning. Log your mood, tick habits,
+                write one line. Done in under 20 seconds — then get on with
+                your day.
               </p>
             </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="timeline" class="timeline-section">
-        <div class="tl-inner">
-          <div class="tl-top">
-            <p class="section-sub reveal d2">
-              Zoom out from the daily noise. See your memories, phases, milestones, and turning
-              points arranged across decades.
-            </p>
-            <div>
-              <h2 class="section-h reveal mr-6">The <em>Life Timeline.</em></h2>
+            <div class="feat-visual">
+              <div class="screenshot-ph feat-ph">
+                <span>Dashboard screen</span>
+              </div>
             </div>
           </div>
-          <div class="ph-block ph-wide reveal d2">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-              <line x1="12" y1="2" x2="12" y2="22" />
-              <circle cx="12" cy="5" r="2.2" />
-              <circle cx="12" cy="12" r="2.2" />
-              <circle cx="12" cy="19" r="2.2" />
-              <line x1="12" y1="5" x2="19" y2="5" />
-              <line x1="12" y1="12" x2="5" y2="12" />
-              <line x1="12" y1="19" x2="19" y2="19" />
-            </svg>
-            <span class="ph-block-label">Timeline · "My Story" View</span>
+
+          <!-- Feature 3: Journal -->
+          <div class="feat reveal">
+            <div class="feat-copy">
+              <span class="feat-tag tag-green">Journal</span>
+              <h3>Write. Reflect.<br><em>Revisit.</em></h3>
+              <p>
+                A journal that captures the shape of your days — moods,
+                tags, photos, and a focused space to just write.
+              </p>
+            </div>
+            <div class="feat-visual">
+              <div class="screenshot-ph feat-ph">
+                <span>Journal screen</span>
+              </div>
+            </div>
           </div>
+
+          <!-- Feature 4: Habits -->
+          <div class="feat feat-flip reveal">
+            <div class="feat-copy">
+              <span class="feat-tag tag-amber">Habits &amp; Patterns</span>
+              <h3>Build a better<br><em>you.</em></h3>
+              <p>
+                Streaks and history — with the story behind the data.
+                Habits become part of your narrative, not just numbers
+                on a tracker.
+              </p>
+            </div>
+            <div class="feat-visual">
+              <div class="screenshot-ph feat-ph">
+                <span>Habits screen</span>
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
 
-      <section id="features" class="features-section">
-        <div class="features-inner">
-          <div class="features-header">
-            <h2 class="section-h reveal">
-              Everything you need,<br><em>nothing you don't.</em>
-            </h2>
-            <p class="section-sub reveal d2">A calm, intentional tool — not another productivity system.</p>
+      <!-- ── TIMELINE TEASER ─────────────────────────────────────────── -->
+      <section class="timeline-teaser">
+        <div class="tt-inner">
+          <div class="tt-copy reveal">
+            <span class="feat-tag tag-blue" style="display:inline-block;margin-bottom:16px">My Story · Timeline</span>
+            <h2>See your whole life<br><em>at a glance.</em></h2>
+            <p>
+              Zoom out from the daily noise. Your memories, phases,
+              milestones and turning points — arranged across years.
+            </p>
           </div>
-
-          <div class="feature-rows">
-            <div
-              v-for="feature in features"
-              :key="feature.number"
-              class="feature-row reveal"
-              :class="{ reverse: feature.reverse }"
-            >
-              <div class="feature-copy">
-                <div class="feature-title-row">
-                  <div class="feature-title">
-                    {{ feature.titleStart }} <em>{{ feature.titleEm }}</em>
-                  </div>
-                  <span class="feature-tag" :class="feature.tagClass">{{ feature.tag }}</span>
-                </div>
-                <div class="feature-desc">{{ feature.desc }}</div>
-              </div>
-              <div class="feature-ph">
-                <div class="feature-ph-inner">
-                  <!-- Journey / Resurfacing mockup -->
-                  <template v-if="feature.icon === 'journey'">
-                    <div class="mock-journey">
-                      <div class="mock-journey-tag">From Your Journey · 1 year ago</div>
-                      <div class="mock-journey-card">
-                        <div class="mock-journey-date">Jun 22, 2025</div>
-                        <div class="mock-journey-body">"Started something I'd been afraid to start. Feels different today."</div>
-                        <div class="mock-journey-meta">
-                          <span class="mock-j-mood">😌 Calm</span>
-                          <span class="mock-j-habit">✓ Morning walk</span>
-                        </div>
-                      </div>
-                      <div class="mock-journey-label">{{ feature.preview }}</div>
-                    </div>
-                  </template>
-                  <!-- Dashboard mockup -->
-                  <template v-else-if="feature.icon === 'dashboard'">
-                    <div class="mock-feat-dash">
-                      <div class="mock-feat-row">
-                        <span class="mock-feat-dot blue"></span>
-                        <span class="mock-feat-text">Today's mood logged</span>
-                        <span class="mock-feat-check">✓</span>
-                      </div>
-                      <div class="mock-feat-row">
-                        <span class="mock-feat-dot green"></span>
-                        <span class="mock-feat-text">Morning walk</span>
-                        <span class="mock-feat-check">✓</span>
-                      </div>
-                      <div class="mock-feat-row">
-                        <span class="mock-feat-dot amber"></span>
-                        <span class="mock-feat-text">One-line entry</span>
-                        <span class="mock-feat-check">✓</span>
-                      </div>
-                      <div class="mock-feat-row dim">
-                        <span class="mock-feat-dot"></span>
-                        <span class="mock-feat-text">Meditate</span>
-                        <span></span>
-                      </div>
-                    </div>
-                    <div class="mock-journey-label">{{ feature.preview }}</div>
-                  </template>
-                  <!-- Journal mockup -->
-                  <template v-else-if="feature.icon === 'journal'">
-                    <div class="mock-journal">
-                      <div class="mock-j-header">
-                        <span class="mock-j-title">Jun 22</span>
-                        <span class="mock-j-pill">😌 Calm</span>
-                      </div>
-                      <div class="mock-j-lines">
-                        <div class="mock-j-line full"></div>
-                        <div class="mock-j-line full"></div>
-                        <div class="mock-j-line half"></div>
-                      </div>
-                    </div>
-                    <div class="mock-journey-label">{{ feature.preview }}</div>
-                  </template>
-                  <!-- Habits / Pulse mockup -->
-                  <template v-else>
-                    <div class="mock-habits">
-                      <div class="mock-habits-row" v-for="h in ['Morning walk', 'Read 20 min', 'Meditate']" :key="h">
-                        <span class="mock-habits-bar" :style="{ width: h === 'Morning walk' ? '88%' : h === 'Read 20 min' ? '74%' : '52%' }"></span>
-                        <span class="mock-habits-name">{{ h }}</span>
-                      </div>
-                    </div>
-                    <div class="mock-journey-label">{{ feature.preview }}</div>
-                  </template>
-                </div>
-              </div>
+          <div class="tt-visual reveal d1" aria-hidden="true">
+            <div class="screenshot-ph tt-ph">
+              <span>Timeline / My Story screen</span>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="for" class="for-section">
-        <div class="for-inner">
-          <div class="trust-header reveal">
-            <h2 class="section-h reveal">
-              Your life data should<br><em>stay yours.</em>
-            </h2>
-            <p class="section-sub reveal d1">
-              All My Days is designed around the privacy guarantees a personal life archive should have from day one.
+      <!-- ── PRIVACY ─────────────────────────────────────────────────── -->
+      <section id="privacy" class="privacy">
+        <div class="privacy-inner">
+
+          <div class="privacy-header reveal">
+            <h2>Your life data<br><em>stays yours.</em></h2>
+            <p>
+              All My Days is designed around the privacy guarantees
+              a personal life archive deserves from day one.
             </p>
           </div>
-          <div class="trust-panel reveal d2">
-            <div class="trust-anchor">
-              <div class="trust-seal" aria-hidden="true">
-                <UIcon name="i-lucide-shield-check" class="trust-seal-icon" />
-              </div>
+
+          <div class="privacy-grid reveal d1">
+            <article v-for="item in privacyItems" :key="item.title" class="priv-item">
+              <UIcon :name="item.icon" class="priv-icon"/>
               <div>
-                <div class="trust-anchor-title">Private life archive</div>
-                <p class="trust-anchor-copy">
-                  Built for journal entries, photos, habits, and timeline moments that deserve a higher bar than a social feed.
-                </p>
+                <h3>{{ item.title }}</h3>
+                <p>{{ item.body }}</p>
               </div>
-            </div>
-            <div class="trust-list">
-              <article v-for="guarantee in privacyGuarantees" :key="guarantee.title" class="trust-item">
-                <UIcon :name="guarantee.icon" class="trust-icon" />
-                <div>
-                  <h3>{{ guarantee.title }}</h3>
-                  <p>{{ guarantee.desc }}</p>
-                </div>
-              </article>
-            </div>
+            </article>
           </div>
+
         </div>
       </section>
 
-      <section class="final-cta">
-        <div class="final-cta-inner">
+      <!-- ── FINAL CTA ───────────────────────────────────────────────── -->
+      <section class="final">
+        <div class="final-glow" aria-hidden="true"/>
+        <div class="final-inner">
           <h2 class="reveal">Begin your <em>timeline.</em></h2>
-          <p class="sub reveal d1">
+          <p class="final-sub reveal d1">
             Your days are passing. The best time to start recording them was yesterday.
           </p>
-          <div class="final-btns reveal d2">
-            <NuxtLink to="/login?tab=signup" class="cta-primary final-primary">
-              <span>Start Free</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
+          <div class="final-ctas reveal d2">
+            <NuxtLink to="/login?tab=signup" class="btn-primary btn-lg">
+              Start Free
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </NuxtLink>
-            <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
-              <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-              </svg>
-              iOS App
+            <a href="#" class="app-pill" aria-disabled="true" @click.prevent>
+              <svg class="app-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+              iOS
             </a>
-            <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
-              <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M3.18 23.76c.33.18.7.2 1.06.04l12.26-6.89-2.54-2.54-10.78 9.39zM.32 1.5C.12 1.85 0 2.28 0 2.78v18.44c0 .5.12.92.33 1.27L12.18 11 .32 1.5zM20.49 10.28l-2.76-1.55-2.84 2.83 2.84 2.83 2.78-1.56c.79-.45.79-1.55-.02-2.55zM4.24.21L16.5 7.1l-2.54 2.54L4.24.21z" />
-              </svg>
-              Android App
+            <a href="#" class="app-pill" aria-disabled="true" @click.prevent>
+              <svg class="app-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.18 23.76c.33.18.7.2 1.06.04l12.26-6.89-2.54-2.54-10.78 9.39zM.32 1.5C.12 1.85 0 2.28 0 2.78v18.44c0 .5.12.92.33 1.27L12.18 11 .32 1.5zM20.49 10.28l-2.76-1.55-2.84 2.83 2.84 2.83 2.78-1.56c.79-.45.79-1.55-.02-2.55zM4.24.21L16.5 7.1l-2.54 2.54L4.24.21z"/></svg>
+              Android
             </a>
           </div>
           <div class="final-pricing reveal d2">
-            Free to start. Plus from $5/month. Lifetime from $140.
-            <NuxtLink to="/pricing" class="final-compare">Compare plans →</NuxtLink>
+            Free to start &nbsp;·&nbsp; Plus from $5/month &nbsp;·&nbsp; Lifetime from $140
+            <NuxtLink to="/pricing" class="pricing-link">Compare plans →</NuxtLink>
           </div>
-          <p class="final-coming reveal d3">macOS &amp; Windows apps coming soon</p>
+          <p class="final-soon reveal d3">macOS &amp; Windows coming soon</p>
         </div>
       </section>
+
     </main>
 
+    <!-- ── FOOTER ─────────────────────────────────────────────────── -->
     <footer class="footer">
       <div class="footer-inner">
-        <div class="footer-logo">
-          <img class="logo-mark" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
+        <div class="footer-brand">
+          <img src="/icon-192.png" alt="" width="28" height="28" class="footer-logo-img" aria-hidden="true">
           All My Days
         </div>
-        <nav class="footer-nav" aria-label="Footer">
+        <nav class="footer-links" aria-label="Footer">
           <NuxtLink to="#features">Features</NuxtLink>
+          <NuxtLink to="/pricing">Pricing</NuxtLink>
           <NuxtLink to="/privacy">Privacy</NuxtLink>
           <NuxtLink to="/terms">Terms</NuxtLink>
-          <NuxtLink to="/login?tab=signup">Contact</NuxtLink>
         </nav>
-        <div class="footer-r">
+        <div class="footer-copy">
           <span>© 2026 All My Days</span>
           <span>Private by default. Your data stays yours.</span>
         </div>
       </div>
     </footer>
+
   </div>
 </template>
 
 <style scoped>
-:global(html) {
-  scroll-behavior: smooth;
-}
+/* ─── Reset & base ───────────────────────────────────────────────── */
+:global(html) { scroll-behavior: smooth; }
 
-.landing-page,
-.landing-page *,
-.landing-page *::before,
-.landing-page *::after {
-  box-sizing: border-box;
-}
+.lp, .lp *, .lp *::before, .lp *::after { box-sizing: border-box; }
 
-.landing-page {
-  --lp-bg: #0a0a0c;
-  --lp-card: #111114;
-  --lp-card2: #17171b;
-  --lp-raise: #1e1e23;
-  --lp-input: #0d0d10;
-  --lp-b: rgba(255, 255, 255, 0.055);
-  --lp-bm: rgba(255, 255, 255, 0.09);
-  --lp-bh: rgba(59, 130, 246, 0.3);
-  --lp-t1: #f0eee9;
-  --lp-t2: #8a8880;
-  --lp-t3: #3e3d3a;
-  --lp-primary: #3b82f6;
-  --lp-primary-b: #60a5fa;
-  --lp-primary-d: rgba(59, 130, 246, 0.1);
-  --lp-primary-g: rgba(59, 130, 246, 0.2);
-  --lp-sand: #7a7670;
-  --lp-green: #52c97a;
-  --lp-amber: #e6a23c;
-  --lp-rose: #e05c7a;
-  --lp-teal: #3dbfa8;
-  --lp-gold: #c9a96e;
-  --lp-max: 1160px;
-  --lp-r: 12px;
-  --lp-rl: 20px;
-  --lp-rxl: 28px;
-  --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --lp-display: 'IBM Plex Sans', var(--font-title, system-ui), sans-serif;
-  --lp-sans: 'Source Sans 3', var(--font-sans, system-ui), sans-serif;
-  --lp-body: 'Outfit', var(--font-display, system-ui), sans-serif;
+.lp {
+  /* Palette */
+  --c-bg:      #080809;
+  --c-surface: #111114;
+  --c-raise:   #18181c;
+  --c-border:  rgba(255,255,255,0.06);
+  --c-border-m:rgba(255,255,255,0.10);
+  --c-t1:      #ededea;
+  --c-t2:      #888680;
+  --c-t3:      #3c3b38;
+  --c-blue:    #3b82f6;
+  --c-blue-l:  #60a5fa;
+  --c-blue-d:  rgba(59,130,246,0.12);
+  --c-blue-g:  rgba(59,130,246,0.22);
+  --c-green:   #4ade80;
+  --c-amber:   #fbbf24;
+  --c-rose:    #fb7185;
+  --c-teal:    #2dd4bf;
+  --c-gold:    #c9a96e;
+
+  /* Layout */
+  --max: 1120px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Fonts */
+  --f-display: 'IBM Plex Sans', system-ui, sans-serif;
+  --f-body:    'Source Sans 3', system-ui, sans-serif;
+
   position: relative;
   min-height: 100vh;
   overflow-x: hidden;
-  background: var(--lp-bg);
-  color: var(--lp-t1);
-  font-family: var(--lp-body);
+  background: var(--c-bg);
+  color: var(--c-t1);
+  font-family: var(--f-body);
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
-.landing-page::after {
+/* Film grain overlay */
+.lp::after {
   content: '';
   position: fixed;
   inset: 0;
-  z-index: 998;
+  z-index: 999;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-  opacity: 0.45;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity: 0.38;
 }
 
-.landing-page a {
-  color: inherit;
-  text-decoration: none;
-}
+.lp a { color: inherit; text-decoration: none; }
+.lp h1, .lp h2, .lp h3 { font-family: var(--f-display); font-weight: 400; line-height: 1.1; }
+.lp em { font-style: italic; color: var(--c-blue); }
+.lp strong { color: var(--c-t1); font-weight: 600; }
 
-.landing-page h1,
-.landing-page h2,
-.landing-page h3,
-.landing-page h4 {
-  font-family: var(--lp-display);
-  font-weight: 400;
-  line-height: 1.12;
+/* ─── Reveal animations ──────────────────────────────────────────── */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
 }
+.reveal.in { opacity: 1; transform: none; }
+.d1 { transition-delay: 0.1s; }
+.d2 { transition-delay: 0.2s; }
+.d3 { transition-delay: 0.3s; }
 
-.landing-page em {
-  font-style: italic;
-}
-
+/* ─── NAV ────────────────────────────────────────────────────────── */
 .nav {
   position: fixed;
   inset: 0 0 auto;
-  z-index: 400;
+  z-index: 500;
   display: flex;
-  height: 60px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 36px;
+  height: 58px;
+  padding: 0 40px;
   border-bottom: 1px solid transparent;
-  transition: background 0.4s, border-color 0.4s;
+  transition: background 0.35s, border-color 0.35s, backdrop-filter 0.35s;
 }
-
 .nav.scrolled {
-  border-bottom-color: var(--lp-b);
-  background: rgba(10, 10, 12, 0.9);
-  backdrop-filter: blur(22px) saturate(120%);
+  background: rgba(8,8,9,0.88);
+  backdrop-filter: blur(20px) saturate(140%);
+  border-bottom-color: var(--c-border);
 }
-
-.nav-logo,
-.footer-logo {
+.nav-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 17px;
+  gap: 9px;
+  font-family: var(--f-display);
+  font-size: 16px;
   font-weight: 500;
+  color: var(--c-t1);
   letter-spacing: -0.01em;
 }
-
-.nav-logo {
-  font-family: var(--lp-body);
-  letter-spacing: 0;
-}
-
-.nav-logo .logo-mark {
-  width: 32px;
-  height: 32px;
-}
-
-.logo-mark {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  display: block;
-  border-radius: 8px;
+.nav-logo-img {
+  width: 28px; height: 28px;
+  border-radius: 7px;
   object-fit: contain;
 }
-
 .nav-links {
   display: flex;
-  gap: 28px;
-  color: var(--lp-t2);
-  font-family: var(--lp-sans);
+  gap: 32px;
+  font-family: var(--f-body);
   font-size: 13.5px;
+  color: var(--c-t2);
 }
-
-.nav-links a,
-.nav-signin,
-.footer-nav a {
-  transition: color 0.2s;
-}
-
-.nav-links a:hover,
-.nav-links a:focus-visible,
-.nav-signin:hover,
-.nav-signin:focus-visible {
-  color: var(--lp-t1);
-}
-
-.nav-right {
+.nav-links a { transition: color 0.18s; }
+.nav-links a:hover { color: var(--c-t1); }
+.nav-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.nav-signin {
-  color: var(--lp-t2);
-  font-family: var(--lp-sans);
-  font-size: 13.5px;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 12px;
-  font-family: var(--lp-sans);
-  font-size: 13.5px;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.2s var(--lp-ease);
-}
-
-.btn-p {
-  background: var(--lp-primary);
-  color: #fff;
-}
-
-.btn-p:hover,
-.btn-p:focus-visible {
-  background: var(--lp-primary-b);
-  box-shadow: 0 0 24px var(--lp-primary-g);
-  transform: translateY(-1px);
-}
-
-.hero {
-  position: relative;
-  display: flex;
-  min-height: 100vh;
-  align-items: center;
-  overflow: hidden;
-  padding: 100px 36px 72px;
-  background: var(--lp-bg);
-}
-
-.stars {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.hero::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 45%, transparent 0 34%, rgba(10, 10, 12, 0.42) 72%),
-    linear-gradient(90deg, rgba(10, 10, 12, 0.16), transparent 26%, transparent 74%, rgba(10, 10, 12, 0.2));
-}
-
-.hero-inner {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  width: 100%;
-  max-width: var(--lp-max);
-  align-items: center;
-  grid-template-columns: 1fr 1fr;
-  gap: 72px;
-  margin: 0 auto;
-}
-
-.hero-h1 {
-  margin-bottom: 20px;
-  color: var(--lp-t1);
-  font-size: clamp(44px, 5vw, 74px);
-  font-weight: 400;
-  letter-spacing: -0.025em;
-  line-height: 1.07;
-}
-
-.hero-h1 em,
-.section-h em,
-.feature-title em,
-.final-cta h2 em {
-  color: var(--lp-primary);
-}
-
-.hero-body {
-  max-width: 500px;
-  margin-bottom: 40px;
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: clamp(15px, 1.5vw, 19px);
-  font-style: italic;
-  font-weight: 300;
-  line-height: 1.6;
-}
-
-.platform-block {
-  display: flex;
-  flex-direction: column;
   gap: 14px;
 }
-
-.cta-primary {
+.nav-signin {
+  font-family: var(--f-body);
+  font-size: 13.5px;
+  color: var(--c-t2);
+  transition: color 0.18s;
+}
+.nav-signin:hover { color: var(--c-t1); }
+.nav-cta {
   display: inline-flex;
-  width: fit-content;
   align-items: center;
-  gap: 10px;
-  padding: 13px 26px;
-  border-radius: 12px;
-  background: var(--lp-primary);
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--c-blue);
   color: #fff;
-  font-family: var(--lp-sans);
-  font-size: 15px;
+  font-family: var(--f-body);
+  font-size: 13.5px;
   font-weight: 500;
-  transition: all 0.22s var(--lp-ease);
+  transition: all 0.2s var(--ease);
 }
+.nav-cta:hover { background: var(--c-blue-l); box-shadow: 0 0 24px var(--c-blue-g); transform: translateY(-1px); }
 
-.btn svg,
-.cta-primary svg {
-  flex-shrink: 0;
-}
-
-.cta-primary:hover,
-.cta-primary:focus-visible {
-  background: var(--lp-primary-b);
-  box-shadow: 0 0 32px var(--lp-primary-g);
-  transform: translateY(-1px);
-}
-
-.platform-or {
-  display: flex;
-  max-width: 300px;
-  align-items: center;
-  gap: 12px;
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.platform-or::before,
-.platform-or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--lp-b);
-}
-
-.app-btns,
-.final-btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.store-btn {
+/* ─── SHARED BUTTON STYLES ───────────────────────────────────────── */
+.btn-primary {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  padding: 9px 15px;
-  border: 1px solid var(--lp-bm);
+  padding: 13px 28px;
   border-radius: 10px;
-  background: var(--lp-card);
-  color: var(--lp-t1);
-  font-family: var(--lp-sans);
-  font-size: 13px;
-  transition: border-color 0.2s, background 0.2s;
+  background: var(--c-blue);
+  color: #fff;
+  font-family: var(--f-body);
+  font-size: 15px;
+  font-weight: 500;
+  transition: all 0.22s var(--ease);
 }
+.btn-primary:hover { background: var(--c-blue-l); box-shadow: 0 0 36px var(--c-blue-g); transform: translateY(-1px); }
+.btn-primary.btn-lg { padding: 15px 36px; border-radius: 50px; font-size: 16px; }
 
-.store-btn:hover,
-.store-btn:focus-visible {
-  border-color: var(--lp-bh);
-  background: var(--lp-card2);
-}
-
-.store-btn[aria-disabled='true'] {
-  cursor: default;
-}
-
-.store-icon {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  opacity: 0.65;
-}
-
-.coming-soon-note,
-.final-coming {
-  display: flex;
+.btn-ghost {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11.5px;
+  padding: 13px 24px;
+  border-radius: 10px;
+  border: 1px solid var(--c-border-m);
+  background: transparent;
+  color: var(--c-t2);
+  font-family: var(--f-body);
+  font-size: 15px;
+  transition: all 0.2s var(--ease);
+}
+.btn-ghost:hover { border-color: var(--c-border-m); background: var(--c-surface); color: var(--c-t1); }
+
+.app-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border: 1px solid var(--c-border-m);
+  border-radius: 8px;
+  background: var(--c-surface);
+  color: var(--c-t2);
+  font-family: var(--f-body);
+  font-size: 13px;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+  cursor: default;
+}
+.app-icon { width: 15px; height: 15px; opacity: 0.55; flex-shrink: 0; }
+
+/* ─── SCREENSHOT PLACEHOLDER ─────────────────────────────────────── */
+.screenshot-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--c-border-m);
+  border-radius: 16px;
+  background: var(--c-surface);
+  color: var(--c-t3);
+  font-family: var(--f-body);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow: hidden;
+}
+.screenshot-ph::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(59,130,246,0.04) 0%, transparent 60%);
+  pointer-events: none;
+}
+.hero-ph   { position: relative; width: 100%; aspect-ratio: 4/3; box-shadow: 0 48px 96px rgba(0,0,0,0.55); animation: float 7s ease-in-out infinite; }
+.feat-ph   { position: relative; width: 100%; aspect-ratio: 16/10; }
+.tt-ph     { position: relative; width: 100%; aspect-ratio: 21/9; }
+
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(0.3deg); }
+  50%       { transform: translateY(-10px) rotate(0.3deg); }
 }
 
-.coming-soon-note::before,
-.final-coming::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  flex-shrink: 0;
+/* ─── HERO ───────────────────────────────────────────────────────── */
+.hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 100px 40px 80px;
+  overflow: hidden;
+}
+.hero-stars {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+.hero-glow {
+  position: absolute;
+  top: -10%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 900px;
+  height: 600px;
   border-radius: 50%;
-  background: var(--lp-gold);
+  background: radial-gradient(ellipse, rgba(59,130,246,0.06) 0%, transparent 66%);
+  pointer-events: none;
+  z-index: 0;
+}
+.hero-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 80px;
+  align-items: center;
+  max-width: var(--max);
+  width: 100%;
+  margin: 0 auto;
+}
+.hero-eyebrow {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 1px solid rgba(59,130,246,0.3);
+  border-radius: 20px;
+  background: rgba(59,130,246,0.08);
+  color: var(--c-blue-l);
+  font-family: var(--f-body);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 24px;
+}
+.hero-h1 {
+  font-size: clamp(40px, 4.8vw, 68px);
+  letter-spacing: -0.03em;
+  color: var(--c-t1);
+  margin-bottom: 20px;
+}
+.hero-body {
+  font-family: var(--f-display);
+  font-size: clamp(15px, 1.4vw, 18px);
+  font-weight: 300;
+  font-style: italic;
+  color: var(--c-t2);
+  line-height: 1.65;
+  margin-bottom: 10px;
+}
+.hero-tribe {
+  font-family: var(--f-body);
+  font-size: 13px;
+  color: var(--c-t3);
+  margin-bottom: 36px;
+  letter-spacing: 0.01em;
+}
+.hero-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.hero-apps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.apps-soon {
+  font-family: var(--f-body);
+  font-size: 11.5px;
+  color: var(--c-t3);
+  margin-left: 4px;
+}
+.hero-visual { position: relative; }
+
+/* Floating badges */
+.float-badge {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--c-border-m);
+  border-radius: 12px;
+  background: var(--c-raise);
+  box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+  font-family: var(--f-body);
+  font-size: 12.5px;
+  color: var(--c-t1);
+  padding: 10px 14px;
+  pointer-events: none;
+}
+.float-memory { bottom: -16px; left: -24px; }
+.float-streak { top: -14px; right: -20px; flex-direction: column; gap: 2px; text-align: center; }
+.float-badge-dot {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, var(--c-blue), var(--c-teal));
+  opacity: 0.85;
+}
+.float-title { font-size: 12.5px; font-weight: 500; }
+.float-sub   { font-size: 10.5px; color: var(--c-t3); }
+.streak-num  { font-family: var(--f-display); font-size: 20px; font-weight: 500; color: var(--c-amber); line-height: 1; }
+.streak-label { font-size: 10.5px; color: var(--c-t3); }
+
+/* ─── CONVERGENCE ────────────────────────────────────────────────── */
+.converge {
+  border-top: 1px solid var(--c-border);
+  background: var(--c-surface);
+  padding: 90px 40px;
+}
+.converge-inner {
+  max-width: var(--max);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 80px;
+  align-items: center;
+}
+.converge-copy h2 {
+  font-size: clamp(26px, 3vw, 42px);
+  color: var(--c-t1);
+  margin-bottom: 20px;
+  letter-spacing: -0.025em;
+}
+.converge-copy p {
+  font-family: var(--f-display);
+  font-size: clamp(15px, 1.4vw, 18px);
+  font-weight: 300;
+  font-style: italic;
+  color: var(--c-t2);
+  line-height: 1.7;
+}
+.converge-diagram {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.fragment-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.fragment {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid var(--c-border-m);
+  border-radius: 8px;
+  background: var(--c-bg);
+  font-family: var(--f-body);
+  font-size: 12.5px;
+  color: var(--c-t2);
+}
+.frag-icon { width: 14px; height: 14px; color: var(--c-t3); }
+.converge-arrow {
+  color: var(--c-t3);
+  opacity: 0.5;
+}
+.converge-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px;
+  border: 1px solid rgba(59,130,246,0.25);
+  border-radius: 12px;
+  background: rgba(59,130,246,0.07);
+  font-family: var(--f-display);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--c-t1);
+}
+.result-icon { width: 20px; height: 20px; color: var(--c-blue-l); }
+.result-tag {
+  font-family: var(--f-body);
+  font-size: 11px;
+  color: var(--c-blue-l);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-left: 6px;
   opacity: 0.7;
 }
 
-.hero-visual {
-  position: relative;
+/* ─── FEATURES ───────────────────────────────────────────────────── */
+.features {
+  border-top: 1px solid var(--c-border);
+  padding: 100px 40px;
+  background: var(--c-bg);
 }
+.features-inner { max-width: var(--max); margin: 0 auto; }
 
-.hero-ph {
-  position: relative;
-  display: flex;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  overflow: hidden;
-  border: 1px solid var(--lp-bm);
-  border-radius: 20px;
-  background: var(--lp-card);
-  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5);
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  animation: float 7s ease-in-out infinite;
+.features-intro {
+  text-align: center;
+  margin-bottom: 72px;
 }
-
-.hero-ph::before,
-.ph-block::before,
-.feature-ph-inner::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0%, transparent 55%);
-}
-
-.hero-ph svg,
-.ph-block svg,
-.feature-ph-inner svg {
-  position: relative;
-  z-index: 1;
-  opacity: 0.15;
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0.4deg);
-  }
-  50% {
-    transform: translateY(-10px) rotate(0.4deg);
-  }
-}
-
-.hero-badge-float,
-.hero-badge-float2 {
-  position: absolute;
-  z-index: 2;
-  border: 1px solid var(--lp-bm);
-  border-radius: 12px;
-  background: var(--lp-card2);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-}
-
-.hero-badge-float {
-  bottom: -16px;
-  left: -20px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 16px;
-  color: var(--lp-t1);
-  font-family: var(--lp-sans);
-  font-size: 12.5px;
-}
-
-.hero-badge-float2 {
-  top: -14px;
-  right: -18px;
-  padding: 10px 15px;
-}
-
-.streak-wrap,
-.badge-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.streak-wrap {
-  align-items: center;
-  gap: 2px;
-}
-
-.streak-num {
-  color: var(--lp-amber);
-  font-family: var(--lp-display);
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.streak-label {
-  margin-top: 1px;
-  color: var(--lp-t3);
-  font-size: 10.5px;
-}
-
-.badge-icon {
-  display: flex;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--lp-bm);
-  border-radius: 8px;
-  background: var(--lp-raise);
-  color: var(--lp-primary-b);
-  font-size: 0;
-}
-
-.badge-icon::before {
-  content: '';
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-  background: linear-gradient(135deg, var(--lp-primary), var(--lp-amber));
-}
-
-.badge-copy {
-  gap: 1px;
-}
-
-.badge-label {
-  color: var(--lp-t1);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.badge-sub {
-  color: var(--lp-t3);
-  font-size: 10.5px;
-}
-
-.section-h {
+.features-intro h2 {
+  font-size: clamp(28px, 3.5vw, 48px);
+  color: var(--c-t1);
   margin-bottom: 12px;
-  color: var(--lp-t1);
-  font-size: clamp(30px, 4vw, 52px);
-  font-weight: 400;
-  line-height: 1.1;
+  letter-spacing: -0.025em;
 }
-
-.section-sub {
-  max-width: 560px;
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: clamp(15px, 1.5vw, 19px);
+.features-intro p {
+  font-family: var(--f-display);
   font-style: italic;
   font-weight: 300;
-  line-height: 1.6;
+  font-size: clamp(14px, 1.3vw, 17px);
+  color: var(--c-t2);
 }
 
-.story-section {
-  position: relative;
-  overflow: hidden;
-  padding: 80px 24px;
-  border-top: 1px solid var(--lp-b);
-  background: var(--lp-card);
-}
-
-.story-inner {
-  position: relative;
-  max-width: 1260px;
-  min-height: 540px;
-  margin: 0 auto;
-}
-
-.hub-spoke-container {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 540px;
-}
-
-.story-hub {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 3;
-  width: 100%;
-  max-width: 460px;
-  padding: 10px;
-  text-align: center;
-  transform: translate(-50%, -50%);
-}
-
-.story-hub .section-h {
-  max-width: 420px;
-  margin: 0 auto 18px;
-  font-size: clamp(30px, 3.8vw, 46px);
-}
-
-.story-hub .section-sub {
-  max-width: 380px;
-  margin: 0 auto;
-  color: var(--lp-t2);
-  font-size: clamp(15px, 1.4vw, 18px);
-}
-
-.capture-node {
-  position: absolute;
-  z-index: 3;
+.feat {
   display: grid;
-  width: 236px;
-  grid-template-columns: 40px 1fr;
-  align-items: center;
-  column-gap: 14px;
-  overflow: hidden;
-  padding: 16px 18px 16px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  border-left: 2px solid var(--nc);
-  border-radius: 8px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.026)),
-    rgba(255, 255, 255, 0.018);
-  box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.055);
-  cursor: default;
-  transition: border-color 0.2s var(--lp-ease), background 0.2s var(--lp-ease);
-}
-
-.capture-node:hover {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.064), rgba(255, 255, 255, 0.03)),
-    var(--ng);
-  border-color: rgba(255, 255, 255, 0.13);
-  border-left-color: var(--nc);
-}
-
-.spoke-l1 {
-  top: 4%;
-  left: 7%;
-  --mobile-order: 1;
-  --nc: var(--lp-primary);
-  --ng: rgba(59, 130, 246, 0.13);
-}
-
-.spoke-l2 {
-  top: 50%;
-  left: 5%;
-  --mobile-order: 2;
-  --nc: var(--lp-amber);
-  --ng: rgba(230, 162, 60, 0.13);
-  transform: translateY(-50%);
-}
-
-.spoke-l3 {
-  top: 84%;
-  left: 7%;
-  --mobile-order: 3;
-  --nc: var(--lp-teal);
-  --ng: rgba(61, 191, 168, 0.13);
-}
-
-.spoke-r1 {
-  top: 4%;
-  right: 7%;
-  --mobile-order: 5;
-  --nc: var(--lp-green);
-  --ng: rgba(82, 201, 122, 0.13);
-}
-
-.spoke-r2 {
-  top: 50%;
-  right: 5%;
-  --mobile-order: 6;
-  --nc: var(--lp-rose);
-  --ng: rgba(224, 92, 122, 0.13);
-  transform: translateY(-50%);
-}
-
-.spoke-r3 {
-  top: 84%;
-  right: 7%;
-  --mobile-order: 7;
-  --nc: var(--lp-gold);
-  --ng: rgba(201, 169, 110, 0.13);
-}
-
-.node-icon-wrap {
-  display: flex;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--nc) 15%, rgba(255, 255, 255, 0.035));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-}
-
-.node-icon {
-  width: 18px;
-  height: 18px;
-  color: var(--nc);
-}
-
-.node-content {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.capture-label {
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-}
-
-.capture-note {
-  overflow: hidden;
-  color: rgba(240, 238, 233, 0.55);
-  font-family: var(--lp-body);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.spoke-connectors {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.spoke-connectors line {
-  stroke: rgba(255, 255, 255, 0.1);
-  stroke-dasharray: 4 7;
-  stroke-width: 1px;
-}
-
-.timeline-section,
-.features-section,
-.for-section {
-  position: relative;
-  overflow: hidden;
-  border-top: 1px solid var(--lp-b);
-}
-
-.timeline-section {
-  padding: 100px 36px 110px;
-  background: var(--lp-bg);
-}
-
-.tl-inner,
-.features-inner,
-.for-inner,
-.footer-inner {
-  max-width: var(--lp-max);
-  margin: 0 auto;
-}
-
-.tl-top {
-  display: grid;
-  align-items: center;
   grid-template-columns: 1fr 1fr;
-  gap: 60px;
-  margin-bottom: 52px;
-  text-align: right;
-}
-
-.tl-top .section-sub {
-  justify-self: end;
-  text-align: left;
-}
-
-.ph-block {
-  position: relative;
-  display: flex;
-  width: 100%;
-  flex-direction: column;
+  gap: 64px;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  overflow: hidden;
-  border: 1px solid var(--lp-bm);
-  border-radius: var(--lp-rxl);
-  background: var(--lp-input);
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 12px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  margin-bottom: 80px;
 }
+.feat:last-child { margin-bottom: 0; }
+.feat-flip { direction: rtl; }
+.feat-flip > * { direction: ltr; }
 
-.ph-wide {
-  height: 400px;
-}
-
-.ph-block-label,
-.feature-ph-label {
-  position: relative;
-  z-index: 1;
-}
-
-.features-section {
-  padding: 100px 36px;
-  background: var(--lp-card);
-}
-
-.features-header {
-  margin-bottom: 52px;
-}
-
-.feature-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 48px;
-  margin-bottom: 64px;
-}
-
-.feature-row {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 1fr 1fr;
-  gap: 48px;
-}
-
-.feature-row.reverse {
-  direction: rtl;
-}
-
-.feature-row.reverse > * {
-  direction: ltr;
-}
-
-.feature-title-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 10px;
-}
-
-.feature-title {
-  min-width: 0;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: clamp(20px, 2.2vw, 28px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.feature-desc {
-  color: var(--lp-t2);
-  font-family: var(--lp-body);
-  font-size: clamp(15.5px, 1.25vw, 17px);
-  line-height: 1.7;
-  text-align: justify;
-  text-align-last: left;
-  text-wrap: pretty;
-}
-
-.feature-ph {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--lp-b);
-  border-radius: var(--lp-rl);
-  background: var(--lp-card2);
-}
-
-.feature-ph-inner {
-  position: relative;
-  display: flex;
-  height: 200px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.feature-tag {
+.feat-tag {
   display: inline-block;
-  align-self: center;
-  justify-self: end;
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 4px;
-  font-family: var(--lp-sans);
+  font-family: var(--f-body);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  line-height: 1.2;
   text-transform: uppercase;
-  white-space: nowrap;
+  margin-bottom: 14px;
 }
+.tag-rose  { background: rgba(251,113,133,0.12); color: var(--c-rose); }
+.tag-blue  { background: rgba(59,130,246,0.12);  color: var(--c-blue-l); }
+.tag-green { background: rgba(74,222,128,0.12);  color: var(--c-green); }
+.tag-amber { background: rgba(251,191,36,0.12);  color: var(--c-amber); }
 
-.tag-p {
-  background: var(--lp-primary-d);
-  color: var(--lp-primary);
-  font-size: 12px;
+.feat-copy h3 {
+  font-size: clamp(22px, 2.4vw, 34px);
+  color: var(--c-t1);
+  letter-spacing: -0.025em;
+  margin-bottom: 14px;
 }
-
-.tag-g {
-  background: rgba(82, 201, 122, 0.1);
-  color: var(--lp-green);
-  font-size: 12px;
-}
-
-.tag-a {
-  background: rgba(230, 162, 60, 0.1);
-  color: var(--lp-amber);
-  font-size: 12px;
-}
-
-.tag-r {
-  background: rgba(224, 92, 122, 0.1);
-  color: var(--lp-rose);
-  font-size: 12px;
-}
-
-.for-section {
-  padding: 100px 36px;
-  background: var(--lp-bg);
-}
-
-.trust-header {
-  display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(280px, 0.7fr);
-  align-items: end;
-  gap: 56px;
-  margin-bottom: 44px;
-}
-
-.trust-header .section-h,
-.trust-header .section-sub {
-  margin-bottom: 0;
-}
-
-.trust-panel {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.75fr) minmax(0, 1.25fr);
-  overflow: hidden;
-  border: 1px solid var(--lp-b);
-  border-radius: var(--lp-rxl);
-  background: var(--lp-card);
-}
-
-.trust-anchor {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 36px;
-  min-height: 100%;
-  padding: 34px;
-  border-right: 1px solid var(--lp-b);
-  background:
-    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.11), transparent 38%),
-    rgba(255, 255, 255, 0.015);
-}
-
-.trust-seal {
-  display: grid;
-  width: 54px;
-  height: 54px;
-  place-items: center;
-  border: 1px solid rgba(59, 130, 246, 0.24);
-  border-radius: 14px;
-  background: var(--lp-primary-d);
-  color: var(--lp-primary);
-}
-
-.trust-seal-icon {
-  width: 25px;
-  height: 25px;
-}
-
-.trust-anchor-title {
+.feat-copy p {
+  font-family: var(--f-body);
+  font-size: clamp(14.5px, 1.2vw, 16.5px);
+  color: var(--c-t2);
+  line-height: 1.72;
   margin-bottom: 10px;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: clamp(22px, 2.2vw, 30px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
+}
+.feat-plus-note {
+  display: inline-block;
+  padding: 5px 12px;
+  border: 1px solid rgba(59,130,246,0.25);
+  border-radius: 6px;
+  background: rgba(59,130,246,0.07);
+  color: var(--c-blue-l) !important;
+  font-size: 12.5px !important;
+  font-style: normal;
+  margin-top: 6px;
 }
 
-.trust-anchor-copy {
-  color: var(--lp-t2);
-  font-family: var(--lp-body);
-  font-size: 14px;
-  line-height: 1.65;
+/* ─── TIMELINE TEASER ────────────────────────────────────────────── */
+.timeline-teaser {
+  border-top: 1px solid var(--c-border);
+  background: var(--c-surface);
+  padding: 100px 40px;
 }
-
-.trust-list {
+.tt-inner {
+  max-width: var(--max);
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr 2fr;
+  gap: 64px;
+  align-items: center;
+}
+.tt-copy h2 {
+  font-size: clamp(26px, 3vw, 42px);
+  color: var(--c-t1);
+  letter-spacing: -0.025em;
+  margin-bottom: 16px;
+}
+.tt-copy p {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(14px, 1.3vw, 17px);
+  color: var(--c-t2);
+  line-height: 1.7;
 }
 
-.trust-item {
+/* ─── PRIVACY ────────────────────────────────────────────────────── */
+.privacy {
+  border-top: 1px solid var(--c-border);
+  padding: 100px 40px;
+  background: var(--c-bg);
+}
+.privacy-inner { max-width: var(--max); margin: 0 auto; }
+.privacy-header {
+  margin-bottom: 52px;
+  max-width: 520px;
+}
+.privacy-header h2 {
+  font-size: clamp(28px, 3.5vw, 48px);
+  color: var(--c-t1);
+  letter-spacing: -0.025em;
+  margin-bottom: 14px;
+}
+.privacy-header p {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(14px, 1.3vw, 17px);
+  color: var(--c-t2);
+  line-height: 1.7;
+}
+.privacy-grid {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  gap: 14px;
-  min-height: 140px;
-  padding: 28px;
-  border-left: 1px solid transparent;
-  border-top: 1px solid var(--lp-b);
+  grid-template-columns: repeat(2, 1fr);
+  border: 1px solid var(--c-border);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--c-surface);
 }
-
-.trust-item:nth-child(1),
-.trust-item:nth-child(2) {
-  border-top: 0;
+.priv-item {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 16px;
+  padding: 32px;
+  border-right: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
 }
-
-.trust-item:nth-child(2n) {
-  border-left-color: var(--lp-b);
-}
-
-.trust-icon {
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
-  color: var(--lp-primary);
-}
-
-.trust-item h3 {
-  margin-bottom: 8px;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 17px;
+.priv-item:nth-child(2n) { border-right: 0; }
+.priv-item:nth-child(3), .priv-item:nth-child(4) { border-bottom: 0; }
+.priv-icon { width: 20px; height: 20px; color: var(--c-blue-l); margin-top: 1px; }
+.priv-item h3 {
+  font-family: var(--f-display);
+  font-size: 16px;
   font-weight: 500;
+  color: var(--c-t1);
+  margin-bottom: 6px;
   letter-spacing: -0.01em;
 }
-
-.trust-item p {
-  color: var(--lp-t2);
-  font-family: var(--lp-body);
+.priv-item p {
+  font-family: var(--f-body);
   font-size: 13.5px;
-  line-height: 1.55;
+  color: var(--c-t2);
+  line-height: 1.6;
 }
 
-.final-cta {
+/* ─── FINAL CTA ──────────────────────────────────────────────────── */
+.final {
   position: relative;
-  overflow: hidden;
-  padding: 120px 36px;
-  border-top: 1px solid var(--lp-b);
-  background: var(--lp-card);
+  border-top: 1px solid var(--c-border);
+  padding: 130px 40px;
+  background: var(--c-surface);
   text-align: center;
+  overflow: hidden;
 }
-
-.final-cta::before {
-  content: '';
+.final-glow {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 600px;
-  height: 400px;
-  background: radial-gradient(ellipse, rgba(59, 130, 246, 0.07) 0%, transparent 65%);
-  pointer-events: none;
   transform: translate(-50%, -50%);
+  width: 700px;
+  height: 500px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(59,130,246,0.07) 0%, transparent 68%);
+  pointer-events: none;
 }
-
-.final-cta-inner {
+.final-inner {
   position: relative;
   z-index: 1;
-  max-width: 560px;
+  max-width: 600px;
   margin: 0 auto;
 }
-
-.final-cta h2 {
-  margin-bottom: 14px;
-  color: var(--lp-t1);
-  font-size: clamp(32px, 4.5vw, 60px);
+.final-inner h2 {
+  font-size: clamp(32px, 5vw, 64px);
+  color: var(--c-t1);
+  letter-spacing: -0.03em;
+  margin-bottom: 16px;
 }
-
-.final-cta .sub {
-  margin-bottom: 44px;
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: clamp(15px, 1.5vw, 18px);
+.final-sub {
+  font-family: var(--f-display);
   font-style: italic;
   font-weight: 300;
+  font-size: clamp(15px, 1.5vw, 18px);
+  color: var(--c-t2);
+  margin-bottom: 40px;
 }
-
-.final-btns {
+.final-ctas {
+  display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 14px;
-}
-
-.final-primary {
-  padding: 14px 30px;
-  border-radius: 50px;
-}
-
-.final-coming {
-  justify-content: center;
-}
-
-.final-coming::before {
-  width: 4px;
-  height: 4px;
-}
-
-.footer {
-  padding: 36px;
-  border-top: 1px solid var(--lp-b);
-  background: var(--lp-bg);
-}
-
-.footer-inner {
-  display: flex;
+  gap: 10px;
   flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.final-pricing {
+  font-family: var(--f-body);
+  font-size: 13px;
+  color: var(--c-t3);
+  margin-bottom: 12px;
+}
+.pricing-link {
+  display: inline-block;
+  margin-left: 10px;
+  color: var(--c-blue-l);
+  font-size: 13px;
+  transition: color 0.18s;
+}
+.pricing-link:hover { color: var(--c-t1); }
+.final-soon {
+  font-family: var(--f-body);
+  font-size: 11.5px;
+  color: var(--c-t3);
+}
+
+/* ─── FOOTER ─────────────────────────────────────────────────────── */
+.footer {
+  border-top: 1px solid var(--c-border);
+  padding: 32px 40px;
+  background: var(--c-bg);
+}
+.footer-inner {
+  max-width: var(--max);
+  margin: 0 auto;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-}
-
-.footer-logo {
-  color: var(--lp-t2);
-  font-size: 16px;
-}
-
-.footer-logo .logo-mark {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-}
-
-.footer-nav {
-  display: flex;
-  gap: 22px;
-}
-
-.footer-nav a {
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 13px;
-}
-
-.footer-nav a:hover,
-.footer-nav a:focus-visible {
-  color: var(--lp-t2);
-}
-
-.footer-r {
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 11.5px;
-  text-align: right;
-}
-
-.footer-r span {
-  display: block;
-  margin-top: 3px;
-  font-size: 11px;
-}
-
-.reveal {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.7s var(--lp-ease), transform 0.7s var(--lp-ease);
-}
-
-.reveal.in {
-  opacity: 1;
-  transform: none;
-}
-
-.d1 {
-  transition-delay: 0.09s;
-}
-
-.d2 {
-  transition-delay: 0.18s;
-}
-
-.d3 {
-  transition-delay: 0.27s;
-}
-
-.landing-page :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--lp-primary) 70%, white);
-  outline-offset: 4px;
-}
-
-/* ── Tribe line ──────────────────────────────── */
-.hero-tribe {
-  margin-top: -4px;
-  margin-bottom: 32px;
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
-  font-size: 13px;
-  font-style: italic;
-  letter-spacing: 0.01em;
-}
-
-/* ── Hero dashboard mockup ───────────────────── */
-.mock-dash {
-  width: 100%;
-  padding: 20px 20px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.mock-dash-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-family: var(--lp-sans);
-  font-size: 11px;
-  color: var(--lp-t3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.mock-dash-streak {
-  color: var(--lp-amber);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.mock-dash-mood,
-.mock-dash-entry,
-.mock-dash-habits {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.mock-mood-label,
-.mock-entry-label {
-  font-family: var(--lp-sans);
-  font-size: 10.5px;
-  color: var(--lp-t3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.mock-mood-pills {
-  display: flex;
-  gap: 6px;
   flex-wrap: wrap;
 }
-
-.mock-mood-pill {
-  padding: 4px 10px;
-  border: 1px solid var(--lp-b);
-  border-radius: 20px;
-  font-family: var(--lp-sans);
-  font-size: 11.5px;
-  color: var(--lp-t2);
-  background: var(--lp-raise);
-}
-
-.mock-mood-pill.active {
-  border-color: var(--lp-primary);
-  background: var(--lp-primary-d);
-  color: var(--lp-primary-b);
-}
-
-.mock-entry-box {
-  padding: 8px 10px;
-  border: 1px solid var(--lp-bm);
-  border-radius: 8px;
-  background: var(--lp-input);
-  font-family: var(--lp-sans);
-  font-size: 12px;
-  color: var(--lp-t2);
-}
-
-.mock-entry-cursor::after {
-  content: '';
-  display: inline-block;
-  width: 2px;
-  height: 11px;
-  background: var(--lp-primary);
-  margin-left: 1px;
-  vertical-align: middle;
-  animation: blink 1.1s step-end infinite;
-}
-
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
-.mock-habit {
+.footer-brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--lp-sans);
-  font-size: 12px;
-  color: var(--lp-t2);
-}
-
-.mock-habit.done {
-  color: var(--lp-t1);
-}
-
-.mock-habit-check {
-  width: 18px;
-  height: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  background: var(--lp-green);
-  color: #0a0a0c;
-  font-size: 10px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.mock-habit-empty {
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--lp-b);
-  border-radius: 5px;
-  flex-shrink: 0;
-}
-
-/* ── Feature mockups ─────────────────────────── */
-.mock-journey {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  padding: 18px 20px;
-}
-
-.mock-journey-tag {
-  font-family: var(--lp-sans);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--lp-rose);
-}
-
-.mock-journey-card {
-  border: 1px solid var(--lp-bm);
-  border-left: 2px solid var(--lp-rose);
-  border-radius: 8px;
-  padding: 14px 16px;
-  background: var(--lp-card2);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mock-journey-date {
-  font-family: var(--lp-sans);
-  font-size: 10.5px;
-  color: var(--lp-t3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.mock-journey-body {
-  font-family: var(--lp-display);
-  font-size: 13px;
-  font-style: italic;
-  color: var(--lp-t1);
-  line-height: 1.5;
-}
-
-.mock-journey-meta {
-  display: flex;
-  gap: 10px;
-}
-
-.mock-j-mood,
-.mock-j-habit {
-  font-family: var(--lp-sans);
-  font-size: 11px;
-  color: var(--lp-t3);
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--lp-raise);
-}
-
-.mock-journey-label {
-  font-family: var(--lp-sans);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--lp-t3);
-  text-align: center;
-}
-
-.mock-feat-dash {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  padding: 16px 20px;
-}
-
-.mock-feat-row {
-  display: grid;
-  grid-template-columns: 10px 1fr auto;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--lp-sans);
-  font-size: 12px;
-  color: var(--lp-t1);
-}
-
-.mock-feat-row.dim {
-  color: var(--lp-t3);
-}
-
-.mock-feat-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1px solid var(--lp-b);
-  flex-shrink: 0;
-}
-
-.mock-feat-dot.blue { background: var(--lp-primary); border-color: transparent; }
-.mock-feat-dot.green { background: var(--lp-green); border-color: transparent; }
-.mock-feat-dot.amber { background: var(--lp-amber); border-color: transparent; }
-
-.mock-feat-check {
-  color: var(--lp-green);
-  font-size: 12px;
-}
-
-.mock-journal {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  padding: 18px 20px;
-}
-
-.mock-j-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.mock-j-title {
-  font-family: var(--lp-display);
-  font-size: 14px;
+  font-family: var(--f-display);
+  font-size: 15px;
   font-weight: 500;
-  color: var(--lp-t1);
+  color: var(--c-t2);
 }
-
-.mock-j-pill {
-  padding: 3px 9px;
-  border-radius: 20px;
-  background: var(--lp-raise);
-  border: 1px solid var(--lp-bm);
-  font-family: var(--lp-sans);
-  font-size: 11px;
-  color: var(--lp-t2);
+.footer-logo-img {
+  width: 22px; height: 22px;
+  border-radius: 6px;
+  object-fit: contain;
+  opacity: 0.7;
 }
-
-.mock-j-lines {
+.footer-links {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.mock-j-line {
-  height: 10px;
-  border-radius: 4px;
-  background: var(--lp-raise);
-}
-
-.mock-j-line.full { width: 100%; }
-.mock-j-line.half { width: 58%; }
-
-.mock-habits {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  padding: 18px 20px;
-}
-
-.mock-habits-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.mock-habits-name {
-  font-family: var(--lp-sans);
-  font-size: 11px;
-  color: var(--lp-t3);
-}
-
-.mock-habits-bar {
-  height: 8px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--lp-primary), var(--lp-teal));
-  display: block;
-}
-
-/* ── Final pricing signal ────────────────────── */
-.final-pricing {
-  margin-bottom: 14px;
-  color: var(--lp-t3);
-  font-family: var(--lp-sans);
+  gap: 20px;
+  font-family: var(--f-body);
   font-size: 13px;
+  color: var(--c-t3);
+}
+.footer-links a { transition: color 0.18s; }
+.footer-links a:hover { color: var(--c-t2); }
+.footer-copy {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-family: var(--f-body);
+  font-size: 11.5px;
+  color: var(--c-t3);
 }
 
-.final-compare {
-  color: var(--lp-primary-b);
-  font-size: 13px;
-  transition: color 0.2s;
-}
+/* ─── LINE BREAK HINTS ───────────────────────────────────────────── */
+.br-d { display: block; }
 
-.final-compare:hover,
-.final-compare:focus-visible {
-  color: var(--lp-t1);
-}
-
-/* ── Feature ph height for new mockups ─────── */
-.feature-ph-inner {
-  height: auto;
-  min-height: 180px;
-  padding: 0;
-  align-items: stretch;
-}
-
-@media (max-width: 900px) {
-  .hero-inner {
+/* ─── RESPONSIVE ─────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .hero-inner,
+  .converge-inner,
+  .feat,
+  .tt-inner {
     grid-template-columns: 1fr;
-    gap: 52px;
+    gap: 48px;
   }
-
-  .hero-body {
-    max-width: 100%;
-  }
-
-  .cta-primary {
-    width: 100%;
-    max-width: 340px;
-    justify-content: center;
-  }
-
-  .hero-badge-float,
-  .hero-badge-float2 {
-    display: none;
-  }
-
-  .hero-ph {
-    aspect-ratio: 16 / 9;
-  }
-}
-
-@media (max-width: 860px) {
-  .story-section {
-    padding: 80px 24px;
-  }
-
-  .story-inner {
-    min-height: unset;
-  }
-
-  .hub-spoke-container {
-    display: flex;
-    height: auto;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .story-hub {
-    position: static;
-    order: 4;
-    max-width: 460px;
-    margin: 0 auto;
-    padding: 0 0 20px;
-    transform: none;
-  }
-
-  .capture-node {
-    position: static;
-    display: flex;
-    width: 100%;
-    max-width: 360px;
-    align-items: center;
-    gap: 14px;
-    margin: 0 auto;
-    padding: 14px 16px;
-    border-left-width: 2px;
-    order: var(--mobile-order);
-    transform: none !important;
-  }
-
-  .node-content {
-    gap: 4px;
-  }
-
-  .capture-label {
-    font-size: 15px;
-  }
-
-  .capture-note {
-    font-size: 12.5px;
-    white-space: normal;
-  }
-
-  .capture-node:hover {
-    transform: none !important;
-  }
-
-  .spoke-connectors {
-    display: none;
-  }
-
-  .tl-top,
-  .feature-row {
-    grid-template-columns: 1fr;
-  }
-
-  .feature-desc {
-    text-align: left;
-  }
-
-  .tl-top,
-  .tl-top .section-sub {
-    justify-self: start;
-    text-align: left;
-  }
-
-  .feature-row.reverse {
-    direction: ltr;
-  }
-}
-
-@media (max-width: 768px) {
-  .nav {
-    padding: 0 20px;
-  }
-
-  .nav-links {
-    display: none;
-  }
-
-  .nav-logo {
-    font-size: 15px;
-  }
+  .feat-flip { direction: ltr; }
+  .float-badge { display: none; }
+  .hero-ph { aspect-ratio: 16/10; }
 }
 
 @media (max-width: 760px) {
-  .trust-header,
-  .trust-panel,
-  .trust-list {
-    grid-template-columns: 1fr;
-  }
-
-  .trust-header {
-    gap: 18px;
-    margin-bottom: 30px;
-  }
-
-  .trust-panel {
-    border-radius: 20px;
-  }
-
-  .trust-anchor {
-    border-right: 0;
-    border-bottom: 1px solid var(--lp-b);
-  }
-
-  .trust-item,
-  .trust-item:nth-child(2n) {
-    min-height: 0;
-    border-left: 0;
-    border-top: 1px solid var(--lp-b);
-  }
-
-  .trust-item:first-child {
-    border-top: 0;
-  }
+  .nav { padding: 0 20px; }
+  .nav-links { display: none; }
+  .hero { padding: 90px 20px 64px; }
+  .hero-h1 { font-size: clamp(36px, 11vw, 54px); }
+  .converge, .features, .timeline-teaser, .privacy, .final, .footer { padding-left: 20px; padding-right: 20px; }
+  .privacy-grid { grid-template-columns: 1fr; }
+  .priv-item { border-right: 0; }
+  .priv-item:nth-child(3) { border-bottom: 1px solid var(--c-border); }
+  .priv-item:nth-child(4) { border-bottom: 0; }
+  .footer-inner { flex-direction: column; align-items: flex-start; }
+  .footer-copy { align-items: flex-start; }
+  .br-d { display: none; }
+  .final-ctas { flex-direction: column; align-items: center; }
+  .hero-apps { flex-direction: column; align-items: flex-start; }
+  .fragment-grid { gap: 6px; }
 }
 
-@media (max-width: 520px) {
-  .nav {
-    height: 58px;
-    padding: 0 16px;
-  }
-
-  .nav-right {
-    gap: 8px;
-  }
-
-  .nav-signin {
-    display: none;
-  }
-
-  .btn {
-    padding: 7px 12px;
-    font-size: 12.5px;
-  }
-
-  .hero,
-  .timeline-section,
-  .features-section,
-  .for-section,
-  .final-cta,
-  .footer {
-    padding-right: 20px;
-    padding-left: 20px;
-  }
-
-  .hero {
-    min-height: 100svh;
-    padding-top: 94px;
-    padding-bottom: 56px;
-  }
-
-  .hero-h1 {
-    font-size: clamp(42px, 13vw, 54px);
-  }
-
-  .feature-title-row {
-    grid-template-columns: 1fr;
-    align-items: start;
-    gap: 8px;
-  }
-
-  .feature-tag {
-    justify-self: start;
-  }
-
-  .app-btns,
-  .final-btns {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .store-btn {
-    justify-content: center;
-  }
-
-  .platform-or {
-    max-width: 340px;
-  }
-
-  .ph-wide {
-    height: 280px;
-  }
-
-  .trust-anchor,
-  .trust-item {
-    padding: 24px;
-  }
-
-  .footer-inner {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .footer-r {
-    text-align: left;
-  }
+@media (max-width: 480px) {
+  .nav-signin { display: none; }
+  .feat { gap: 32px; margin-bottom: 56px; }
+  .features { padding-top: 72px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-page *,
-  .landing-page *::before,
-  .landing-page *::after {
+  .lp *, .lp *::before, .lp *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
     transition-duration: 0.001ms !important;
   }
+  .reveal { opacity: 1; transform: none; }
+}
 
-  .reveal {
-    opacity: 1;
-    transform: none;
-  }
-
-  .stars {
-    transition: none;
-  }
+.lp :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--c-blue) 70%, white);
+  outline-offset: 3px;
 }
 </style>
