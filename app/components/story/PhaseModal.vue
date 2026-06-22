@@ -967,7 +967,14 @@ watch(
                 <div v-else />
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
-                  <UButton color="neutral" variant="outline" class="app-soft-primary-action" :loading="!!saving" :disabled="!!saving || !!phaseRuleEvaluation.blockingMessage" @click="handleSave">
+                  <UButton
+                    color="neutral"
+                    variant="outline"
+                    class="app-soft-primary-action"
+                    :loading="mode === 'create' && !!saving"
+                    :disabled="(mode === 'create' && !!saving) || !!phaseRuleEvaluation.blockingMessage"
+                    @click="handleSave"
+                  >
                     {{ mode === 'edit' ? 'Done' : 'Create' }}
                   </UButton>
                 </div>
