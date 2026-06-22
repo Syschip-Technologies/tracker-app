@@ -1858,7 +1858,7 @@ const baseRailD = computed(() => {
             y2="6"
             stroke="var(--story-decade-marker-line)"
             stroke-width="1.5"
-            stroke-dasharray="6 6"
+            stroke-dasharray="7 6"
             stroke-linecap="round"
           />
         </svg>
