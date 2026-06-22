@@ -725,8 +725,8 @@
   --story-phase-marker-bg-strong: color-mix(in srgb, var(--ui-bg-muted) 84%, black 16%);
   --story-phase-marker-text: var(--color-white);
   --story-phase-marker-muted: color-mix(in srgb, var(--ui-text-muted) 86%, white 14%);
-  --story-category-card-tint: 30%;
-  --story-category-card-overlay-opacity: 0.3;
+  --story-category-card-tint: 40%;
+  --story-category-card-overlay-opacity: 0.4;
   --story-category-card-divider-tint: 36%;
   --story-phase-target-fill: color-mix(in srgb, var(--ui-text-muted) 42%, var(--ui-bg) 58%);
   --story-phase-target-fill-active: color-mix(in srgb, white 62%, var(--ui-primary) 38%);
@@ -844,7 +844,7 @@
   --story-event-card-border: transparent;
   --story-event-card-border-hover: color-mix(in srgb, var(--ui-text-muted) 26%, var(--ui-border) 74%);
   --story-event-card-title: var(--color-white);
-  --story-event-card-muted: var(--ui-color-neutral-400);
+  --story-event-card-muted: var(--ui-color-neutral-300);
   --story-event-card-kicker: var(--ui-color-neutral-500);
   --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 24%, var(--story-event-card-body-bg) 76%);
   --story-event-card-media-bg: color-mix(in srgb, black 58%, var(--ui-bg) 42%);

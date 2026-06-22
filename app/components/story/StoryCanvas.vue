@@ -243,7 +243,7 @@ const EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES = 2;
 const EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES = 0;
 const EVENT_MEDIA_STRIP_GAP_PX = 10;
 const EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX = 16;
-const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 16;
+const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 20;
 const STORY_MEDIA_CARD_MIN_WIDTH_PX = 220;
 const PHASE_MARKER_MEDIA_MAX_WIDTH_PX = 640;
 const PHASE_MARKER_TITLE_MIN_WIDTH_PX = 206;
@@ -1839,8 +1839,8 @@ const baseRailD = computed(() => {
       >
         <div class="absolute left-0 top-0 flex items-center gap-1.5">
           <UIcon
-            name="i-lucide-triangle"
-            class="h-2.5 w-2.5 shrink-0 text-[color:var(--story-decade-marker-text)]"
+            name="i-lucide-arrow-up"
+            class="h-4 w-4 shrink-0 text-[color:var(--story-decade-marker-text)]"
             aria-hidden="true"
           />
           <span class="font-display text-[14px] font-semibold leading-none tracking-[0.035em] text-[color:var(--story-decade-marker-text)]">
@@ -1941,7 +1941,7 @@ const baseRailD = computed(() => {
               aria-hidden="true"
             />
             <div
-              class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2"
+              class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2.5"
             >
               <div
                 class="flex h-full snap-x snap-proximity"
@@ -2017,7 +2017,7 @@ const baseRailD = computed(() => {
               <h3 class="min-w-0 truncate text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
                 {{ layout.entry.event.title }}
               </h3>
-              <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] tabular-nums text-[color:var(--story-event-card-local-kicker)]">
+              <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] tabular-nums text-[color:var(--story-event-card-local-title)]">
                 {{ eventDateLabel(layout.entry.event.eventDate) }}
               </span>
             </div>
@@ -2126,7 +2126,7 @@ const baseRailD = computed(() => {
               decoding="async"
               aria-hidden="true"
             >
-            <div class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2">
+            <div class="story-event-media-strip relative z-10 h-full overflow-hidden px-2 py-2.5">
               <div
                 class="flex h-full snap-x snap-proximity"
                 :class="mediaStripTransitionClass(`phase:${marker.phase.id}`)"
