@@ -1400,11 +1400,11 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
 };
 const phaseMarkerHeaderBackgroundStyle = (marker: PhaseStartMarkerLayout) => {
   const active = highlightedPhaseId.value === marker.phase.id;
+  const color = phaseDisplayColor(marker.phase.id);
   return {
-    '--story-category-color': phaseDisplayColor(marker.phase.id),
     background: active
-      ? 'var(--story-category-card-surface-hover)'
-      : 'var(--story-category-card-surface)'
+      ? `color-mix(in srgb, ${color} var(--story-category-card-hover-tint), var(--story-event-card-body-bg))`
+      : `color-mix(in srgb, ${color} var(--story-category-card-tint), var(--story-event-card-body-bg))`
   };
 };
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
@@ -1420,12 +1420,11 @@ const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   const categoryColorKey = storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral');
   const categoryColor = phaseColor(categoryColorKey);
   return {
-    '--story-category-color': categoryColor,
-    background: 'var(--story-category-card-surface)',
+    background: `color-mix(in srgb, ${categoryColor} var(--story-category-card-tint), var(--story-event-card-body-bg))`,
     '--story-event-card-local-title': 'var(--story-event-card-title)',
     '--story-event-card-local-muted': 'var(--story-event-card-muted)',
     '--story-event-card-local-kicker': 'var(--story-event-card-kicker)',
-    '--story-event-card-local-divider': 'var(--story-category-card-divider)'
+    '--story-event-card-local-divider': `color-mix(in srgb, ${categoryColor} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
   };
 };
 const eventCategoryColor = (event: StoryEvent) => {
@@ -1797,19 +1796,23 @@ const baseRailD = computed(() => {
             :cy="layout.targetY"
             :r="spineTargetRingRadiusPx"
             class="pointer-events-auto transition-colors duration-150"
-            :style="{ fill: hoveredEventId === layout.entry.event.id
+            fill="none"
+            :stroke-width="SPINE_TARGET_RING_STROKE_PX"
+            :style="{ stroke: hoveredEventId === layout.entry.event.id
               ? 'var(--story-event-target-fill-active)'
               : 'var(--story-event-target-fill)' }"
             @mouseenter="eventHoverEnter(layout.entry.event)"
             @mouseleave="eventHoverLeave"
           />
           <circle
-            v-if="eventCategoryColor(layout.entry.event)"
             :cx="centerlineX"
             :cy="layout.targetY"
             :r="eventTargetCategoryDotRadiusPx"
             class="pointer-events-none"
-            :style="{ fill: eventCategoryColor(layout.entry.event)! }"
+            :style="{ fill: eventCategoryColor(layout.entry.event)
+              ?? (hoveredEventId === layout.entry.event.id
+                ? 'var(--story-event-target-fill-active)'
+                : 'var(--story-event-target-fill)') }"
           />
           <path
             v-if="hoveredEventId === layout.entry.event.id"
