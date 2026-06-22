@@ -665,7 +665,6 @@ const phaseDisplayColorKey = (phaseId: string | null | undefined) => {
 const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(phaseDisplayColorKey(phaseId));
 const spineTargetRingOuterRadiusPx = computed(() => STORY_RIBBON_BAND_THICKNESS_PX / 2);
 const spineTargetRingRadiusPx = computed(() => Math.max(1, spineTargetRingOuterRadiusPx.value - (SPINE_TARGET_RING_STROKE_PX / 2)));
-const eventTargetCategoryDotRadiusPx = computed(() => Math.max(2, spineTargetRingRadiusPx.value * 0.34));
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
@@ -1400,11 +1399,10 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
 };
 const phaseMarkerHeaderBackgroundStyle = (marker: PhaseStartMarkerLayout) => {
   const active = highlightedPhaseId.value === marker.phase.id;
-  const color = phaseDisplayColor(marker.phase.id);
   return {
-    background: active
-      ? `color-mix(in srgb, ${color} var(--story-category-card-hover-tint), var(--story-event-card-body-bg))`
-      : `color-mix(in srgb, ${color} var(--story-category-card-tint), var(--story-event-card-body-bg))`
+    backgroundColor: phaseDisplayColor(marker.phase.id),
+    opacity: 'var(--story-category-card-overlay-opacity)',
+    filter: active ? 'var(--story-phase-hover-filter)' : undefined
   };
 };
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
@@ -1431,6 +1429,10 @@ const eventCategoryColor = (event: StoryEvent) => {
   if (!event.categoryId) return null;
   return phaseColor(storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral'));
 };
+const eventTargetMarkerStyle = (event: StoryEvent) => ({
+  fill: eventCategoryColor(event) ?? 'var(--story-event-target-fill)',
+  stroke: 'var(--story-event-target-outline)'
+});
 const eventCardShellStyle = (eventId: string) => {
   const hovered = hoveredEventId.value === eventId;
   return {
@@ -1796,23 +1798,10 @@ const baseRailD = computed(() => {
             :cy="layout.targetY"
             :r="spineTargetRingRadiusPx"
             class="pointer-events-auto transition-colors duration-150"
-            fill="none"
             :stroke-width="SPINE_TARGET_RING_STROKE_PX"
-            :style="{ stroke: hoveredEventId === layout.entry.event.id
-              ? 'var(--story-event-target-fill-active)'
-              : 'var(--story-event-target-fill)' }"
+            :style="eventTargetMarkerStyle(layout.entry.event)"
             @mouseenter="eventHoverEnter(layout.entry.event)"
             @mouseleave="eventHoverLeave"
-          />
-          <circle
-            :cx="centerlineX"
-            :cy="layout.targetY"
-            :r="eventTargetCategoryDotRadiusPx"
-            class="pointer-events-none"
-            :style="{ fill: eventCategoryColor(layout.entry.event)
-              ?? (hoveredEventId === layout.entry.event.id
-                ? 'var(--story-event-target-fill-active)'
-                : 'var(--story-event-target-fill)') }"
           />
           <path
             v-if="hoveredEventId === layout.entry.event.id"
@@ -2020,7 +2009,7 @@ const baseRailD = computed(() => {
             }"
           >
             <span
-              class="pointer-events-none absolute inset-0 transition-[background] duration-150"
+              class="pointer-events-none absolute inset-0 transition-[filter] duration-150"
               :style="phaseMarkerHeaderBackgroundStyle(marker)"
               aria-hidden="true"
             />
