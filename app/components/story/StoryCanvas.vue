@@ -1382,9 +1382,16 @@ const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const effectiveEndDate = endDate ?? nowKey.value;
   return `${shortPhaseRangeLabel(startDate, endDate)} | ${formatStoryPhaseDurationLabel(startDate, effectiveEndDate)}`;
 };
-const storyCategoryCardBackground = (color: string) => (
-  `linear-gradient(135deg, color-mix(in srgb, ${color} 42%, var(--story-phase-marker-bg-strong) 58%), color-mix(in srgb, ${color} 26%, var(--story-phase-marker-bg-base) 74%))`
-);
+const storyCategoryCardForeground = (colorKey: string) => {
+  const shadeMatch = /-(\d+)$/.exec(colorKey);
+  const shade = shadeMatch ? Number.parseInt(shadeMatch[1]!, 10) : 500;
+  const primary = shade >= 700 ? 'var(--color-white)' : 'var(--ui-color-neutral-950)';
+  return {
+    primary,
+    secondary: `color-mix(in srgb, ${primary} 76%, transparent)`,
+    divider: `color-mix(in srgb, ${primary} 28%, transparent)`
+  };
+};
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);
   const active = highlightedPhaseId.value === marker.phase.id;
@@ -1400,22 +1407,48 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     color: 'var(--story-phase-marker-text)'
   };
 };
-const phaseMarkerHeaderStyle = (marker: PhaseStartMarkerLayout) => {
-  const color = phaseDisplayColor(marker.phase.id);
+const phaseMarkerHeaderBackgroundStyle = (marker: PhaseStartMarkerLayout) => {
   const active = highlightedPhaseId.value === marker.phase.id;
   return {
-    background: storyCategoryCardBackground(color),
+    backgroundColor: phaseDisplayColor(marker.phase.id),
     filter: active ? 'var(--story-phase-hover-filter)' : undefined
+  };
+};
+const phaseMarkerHeaderTextStyle = (marker: PhaseStartMarkerLayout) => {
+  const foreground = storyCategoryCardForeground(phaseDisplayColorKey(marker.phase.id));
+  return {
+    color: foreground.primary,
+    '--story-category-card-muted': foreground.secondary
   };
 };
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   if (!event.categoryId) {
-    return { background: 'var(--story-event-card-body-bg)' };
+    return {
+      background: 'var(--story-event-card-body-bg)',
+      '--story-event-card-local-title': 'var(--story-event-card-title)',
+      '--story-event-card-local-muted': 'var(--story-event-card-muted)',
+      '--story-event-card-local-kicker': 'var(--story-event-card-kicker)',
+      '--story-event-card-local-divider': 'var(--story-event-card-divider)'
+    };
   }
   const categoryColorKey = storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral');
   const categoryColor = phaseColor(categoryColorKey);
+  const foreground = storyCategoryCardForeground(categoryColorKey);
   return {
-    background: storyCategoryCardBackground(categoryColor)
+    background: categoryColor,
+    '--story-event-card-local-title': foreground.primary,
+    '--story-event-card-local-muted': foreground.secondary,
+    '--story-event-card-local-kicker': foreground.secondary,
+    '--story-event-card-local-divider': foreground.divider
+  };
+};
+const eventCardShellStyle = (eventId: string) => {
+  const hovered = hoveredEventId.value === eventId;
+  return {
+    border: 'none',
+    boxShadow: hovered
+      ? '0 0 0 1px var(--story-event-card-border-hover), var(--story-event-card-shadow)'
+      : 'var(--story-event-card-shadow)'
   };
 };
 const eventHasDescription = (event: StoryEvent) => Boolean(event.description?.trim());
@@ -1800,9 +1833,8 @@ const baseRailD = computed(() => {
             top: `${layout.cardTop}px`,
             width: `${layout.cardWidth}px`,
             maxHeight: `${layout.previewPlan.maxCardHeight}px`,
-            border: `1px solid ${hoveredEventId === layout.entry.event.id ? 'var(--story-event-card-border-hover)' : 'var(--story-event-card-border)'}`,
-            boxShadow: 'var(--story-event-card-shadow)',
-            transition: 'border-color 180ms ease',
+            ...eventCardShellStyle(layout.entry.event.id),
+            transition: 'box-shadow 180ms ease',
             cursor: 'pointer'
           }"
           @mouseenter="eventHoverEnter(layout.entry.event)"
@@ -1899,13 +1931,13 @@ const baseRailD = computed(() => {
             <div
               v-if="layout.previewPlan.mediaItems.length"
               class="-mx-4 mb-3 -mt-3 h-px"
-              :style="{ background: 'var(--story-event-card-divider)' }"
+              :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
             <div class="flex items-center justify-between gap-3">
-              <h3 class="min-w-0 truncate text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-title)]">
+              <h3 class="min-w-0 truncate text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
                 {{ layout.entry.event.title }}
               </h3>
-              <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] tabular-nums text-[color:var(--story-event-card-kicker)]">
+              <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] tabular-nums text-[color:var(--story-event-card-local-kicker)]">
                 {{ eventDateLabel(layout.entry.event.eventDate) }}
               </span>
             </div>
@@ -1914,13 +1946,13 @@ const baseRailD = computed(() => {
             <div
               v-if="layout.previewPlan.descriptionLines > 0"
               class="my-3 h-px w-full"
-              :style="{ background: 'var(--story-event-card-divider)' }"
+              :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
 
             <!-- Description -->
             <p
               v-if="layout.previewPlan.descriptionLines > 0"
-              class="text-[0.875rem] leading-[1.56] text-[color:var(--story-event-card-muted)]"
+              class="text-[0.875rem] leading-[1.56] text-[color:var(--story-event-card-local-muted)]"
               :style="{
                 display: '-webkit-box',
                 WebkitLineClamp: String(layout.previewPlan.descriptionLines),
@@ -1980,15 +2012,20 @@ const baseRailD = computed(() => {
           @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
           <div
-            class="flex min-w-0 flex-col gap-1 px-3.5 py-4 text-center transition-[filter] duration-150"
-            :style="phaseMarkerHeaderStyle(marker)"
+            class="relative flex min-w-0 flex-col gap-1 overflow-hidden px-3.5 py-4 text-center"
+            :style="phaseMarkerHeaderTextStyle(marker)"
           >
-            <div class="flex min-w-0 items-center justify-center">
+            <span
+              class="pointer-events-none absolute inset-0 transition-[filter] duration-150"
+              :style="phaseMarkerHeaderBackgroundStyle(marker)"
+              aria-hidden="true"
+            />
+            <div class="relative flex min-w-0 items-center justify-center">
               <span class="truncate text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
                 {{ marker.phase.title }}
               </span>
             </div>
-            <div class="mt-1 whitespace-nowrap uppercase text-[13px] font-medium leading-none text-[color:var(--story-phase-marker-muted)]">
+            <div class="relative mt-1 whitespace-nowrap uppercase text-[13px] font-medium leading-none text-[color:var(--story-category-card-muted)]">
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
