@@ -1837,9 +1837,14 @@ const baseRailD = computed(() => {
           height: `${DECADE_MARKER_HEIGHT_PX}px`
         }"
       >
-        <span class="absolute left-2 top-0 font-display text-[14px] font-semibold leading-none tracking-[0.035em] text-[color:var(--story-decade-marker-text)]">
-          {{ marker.label }}
-        </span>
+        <div class="absolute left-0 top-0 flex items-center gap-1.5">
+          <svg class="h-2 w-2 shrink-0" viewBox="0 0 8 8" aria-hidden="true">
+            <path d="M4 0.75 8 7.25H0Z" fill="var(--story-decade-marker-text)" />
+          </svg>
+          <span class="font-display text-[14px] font-semibold leading-none tracking-[0.035em] text-[color:var(--story-decade-marker-text)]">
+            {{ marker.label }}
+          </span>
+        </div>
         <svg
           class="absolute bottom-0 left-0 h-3 overflow-visible"
           :width="marker.lineWidth"
@@ -1847,13 +1852,13 @@ const baseRailD = computed(() => {
           :viewBox="`0 0 ${marker.lineWidth} 12`"
         >
           <line
-            x1="0"
+            x1="4"
             y1="6"
             :x2="marker.lineWidth"
             y2="6"
             stroke="var(--story-decade-marker-line)"
             stroke-width="1.5"
-            stroke-dasharray="8 7"
+            stroke-dasharray="6 6"
             stroke-linecap="round"
           />
         </svg>
