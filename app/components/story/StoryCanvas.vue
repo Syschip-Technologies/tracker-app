@@ -260,11 +260,8 @@ const PHASE_MARKER_BOUNDARY_CLEARANCE_PX = 0;
 const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
-const DECADE_MARKER_LABEL_WIDTH_PX = 56;
-const DECADE_MARKER_LABEL_GAP_PX = 8;
-const DECADE_MARKER_LINE_WIDTH_PX = 42;
-const DECADE_MARKER_SPINE_GAP_PX = 9;
-const DECADE_MARKER_HEIGHT_PX = 24;
+const DECADE_MARKER_WIDTH_PX = 112;
+const DECADE_MARKER_HEIGHT_PX = 34;
 const DECADE_MARKER_CLEARANCE_PX = 10;
 const phaseTokenFamilies = new Set([
   'blue',
@@ -713,13 +710,11 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
 
     const label = props.sectionMode === 'age' ? `Age ${layout.section.label}` : layout.section.label;
     const y = Math.round(layout.axisBottom);
-    const lineEndX = centerlineX.value - (STORY_RIBBON_BAND_THICKNESS_PX / 2) - DECADE_MARKER_SPINE_GAP_PX;
-    const desiredWidth = DECADE_MARKER_LABEL_WIDTH_PX + DECADE_MARKER_LABEL_GAP_PX + DECADE_MARKER_LINE_WIDTH_PX;
-    const left = Math.max(storyFieldLeftPx.value + 2, Math.round(lineEndX - desiredWidth));
-    const availableWidth = Math.max(DECADE_MARKER_LABEL_WIDTH_PX + DECADE_MARKER_LABEL_GAP_PX, lineEndX - left);
-    const lineWidth = Math.max(0, availableWidth - DECADE_MARKER_LABEL_WIDTH_PX - DECADE_MARKER_LABEL_GAP_PX);
-    const width = DECADE_MARKER_LABEL_WIDTH_PX + DECADE_MARKER_LABEL_GAP_PX + lineWidth;
-    const top = Math.round(y - (DECADE_MARKER_HEIGHT_PX / 2));
+    const lineEndX = centerlineX.value + (STORY_RIBBON_BAND_THICKNESS_PX / 2);
+    const left = Math.max(storyFieldLeftPx.value + 2, Math.round(lineEndX - DECADE_MARKER_WIDTH_PX));
+    const width = Math.max(0, lineEndX - left);
+    const lineWidth = width;
+    const top = Math.round(y - DECADE_MARKER_HEIGHT_PX + 6);
 
     return [{
       id: `decade-marker-${layout.section.key}`,
@@ -1834,17 +1829,34 @@ const baseRailD = computed(() => {
       <div
         v-for="marker in decadeMarkerLayouts"
         :key="marker.id"
-        class="absolute flex h-6 items-center"
+        class="absolute"
         :style="{
           left: `${marker.left}px`,
           top: `${marker.top}px`,
-          width: `${marker.width}px`
+          width: `${marker.width}px`,
+          height: `${DECADE_MARKER_HEIGHT_PX}px`
         }"
       >
-        <span class="w-14 shrink-0 text-right font-display text-[12px] font-semibold leading-none tracking-[0.055em] text-[color:var(--story-decade-marker-text)]">
+        <span class="absolute left-2 top-0 font-display text-[14px] font-semibold leading-none tracking-[0.035em] text-[color:var(--story-decade-marker-text)]">
           {{ marker.label }}
         </span>
-        <span class="ml-2 h-px shrink-0 border-t border-dashed border-[color:var(--story-decade-marker-line)]" :style="{ width: `${marker.lineWidth}px` }" />
+        <svg
+          class="absolute bottom-0 left-0 h-3 overflow-visible"
+          :width="marker.lineWidth"
+          height="12"
+          :viewBox="`0 0 ${marker.lineWidth} 12`"
+        >
+          <line
+            x1="0"
+            y1="6"
+            :x2="marker.lineWidth"
+            y2="6"
+            stroke="var(--story-decade-marker-line)"
+            stroke-width="1.5"
+            stroke-dasharray="8 7"
+            stroke-linecap="round"
+          />
+        </svg>
       </div>
     </div>
 

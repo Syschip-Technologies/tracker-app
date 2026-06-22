@@ -849,10 +849,10 @@
   --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 24%, var(--story-event-card-body-bg) 76%);
   --story-event-card-media-bg: color-mix(in srgb, black 58%, var(--ui-bg) 42%);
   --story-event-card-overlay: rgba(0 0 0 / 0.52);
-  --story-event-media-control-bg: color-mix(in srgb, var(--ui-bg-muted) 66%, transparent);
-  --story-event-media-control-fg: var(--ui-text-highlighted);
+  --story-event-media-control-bg: color-mix(in srgb, var(--ui-color-neutral-200) 68%, transparent);
+  --story-event-media-control-fg: var(--ui-color-neutral-950);
   --story-event-media-control-shadow:
-    0 0 0 1px rgba(0 0 0 / 0.32),
+    0 0 0 1px rgba(255 255 255 / 0.18),
     0 12px 28px rgba(0 0 0 / 0.5);
   --story-event-card-pill-bg: color-mix(in srgb, black 32%, var(--ui-bg-muted) 68%);
   --story-event-card-pill-border: color-mix(in srgb, var(--ui-text-muted) 12%, var(--ui-border) 88%);
