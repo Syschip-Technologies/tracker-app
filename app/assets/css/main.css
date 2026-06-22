@@ -321,7 +321,7 @@
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 74%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
   --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
-  --story-default-time-phase: color-mix(in srgb, var(--ui-bg) 24%, var(--light-palette-300));
+  --story-default-time-phase: color-mix(in srgb, var(--ui-color-neutral-300) 58%, var(--ui-bg) 42%);
   --story-month-past: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --story-month-future: color-mix(in srgb, var(--ui-border) 6%, transparent);
@@ -424,7 +424,7 @@
   --story-event-card-border-hover: color-mix(in srgb, var(--ui-primary) 28%, var(--light-palette-400) 72%);
   --story-event-card-title: var(--ui-text-highlighted);
   --story-event-card-muted: var(--ui-text-toned);
-  --story-event-card-kicker: var(--ui-text-muted);
+  --story-event-card-kicker: var(--ui-text-toned);
   --story-event-card-divider: color-mix(in srgb, var(--light-palette-400) 34%, white 66%);
   --story-event-card-media-bg: color-mix(in srgb, var(--light-palette-200) 80%, white 20%);
   --story-event-card-overlay: rgba(0 0 0 / 0.38);
