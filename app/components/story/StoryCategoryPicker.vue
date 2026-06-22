@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { JournalPresetSwatch } from '~~/lib/domain/journal';
 import type { StoryCategory } from '~~/lib/domain/story';
 import {
   STORY_CATEGORY_SWATCH_OPTIONS,
@@ -24,6 +23,7 @@ const editMode = ref(false);
 const draft = ref<StoryCategory[]>([]);
 const inlineError = ref<string | null>(null);
 const pendingDeletedUsedCategoryIds = ref<string[]>([]);
+const draggedCategoryIndex = ref<number | null>(null);
 
 const {
   storyCategories,
@@ -36,6 +36,7 @@ const selectedCategory = computed(() => resolveStoryCategory(storyCategories.val
 const selectedLabel = computed(() => selectedCategory.value?.label ?? 'None');
 const selectedColorKey = computed(() => storyCategoryColorKey(storyCategories.value, props.modelValue, 'neutral'));
 const noneDotClass = 'rounded-full border border-dashed border-[color:var(--ui-text-muted)] bg-transparent';
+const canAddCategory = computed(() => draft.value.length < STORY_CATEGORY_SWATCH_OPTIONS.length);
 
 const swatchColor = (swatch: string) => `var(--story-phase-${swatch}-500)`;
 
@@ -81,6 +82,13 @@ async function saveEdit() {
     inlineError.value = `Category "${duplicate.label}" is duplicated.`;
     return;
   }
+  const duplicateSwatch = normalized.find((category, index) => (
+    normalized.findIndex((candidate) => candidate.swatch === category.swatch) !== index
+  ));
+  if (duplicateSwatch) {
+    inlineError.value = 'Each category must use a different color.';
+    return;
+  }
 
   setStoryCategories(normalized);
   await persistNow();
@@ -94,6 +102,7 @@ async function saveEdit() {
 }
 
 function addCategory() {
+  if (!canAddCategory.value) return;
   const label = uniqueLabel('Category', draft.value.map((category) => category.label));
   const next: StoryCategory = {
     id: makeInlineId('story-category'),
@@ -103,6 +112,28 @@ function addCategory() {
     sortOrder: draft.value.length
   };
   draft.value = [...draft.value, next];
+}
+
+function categoryUnavailableSwatches(categoryId: string) {
+  return draft.value
+    .filter((category) => category.id !== categoryId)
+    .map((category) => category.swatch);
+}
+
+function startCategoryDrag(index: number, event: DragEvent) {
+  draggedCategoryIndex.value = index;
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+}
+
+function dropCategory(index: number) {
+  const fromIndex = draggedCategoryIndex.value;
+  draggedCategoryIndex.value = null;
+  if (fromIndex == null || fromIndex === index) return;
+  const next = [...draft.value];
+  const [moved] = next.splice(fromIndex, 1);
+  if (!moved) return;
+  next.splice(index, 0, moved);
+  draft.value = next;
 }
 
 function removeCategory(categoryId: string) {
@@ -128,11 +159,6 @@ function selectCategory(categoryId: string | null) {
   open.value = false;
 }
 
-function updateDraftSwatch(categoryId: string, swatch: JournalPresetSwatch) {
-  draft.value = draft.value.map((category) => (
-    category.id === categoryId ? { ...category, swatch } : category
-  ));
-}
 </script>
 
 <template>
@@ -156,29 +182,29 @@ function updateDraftSwatch(categoryId: string, swatch: JournalPresetSwatch) {
     </button>
 
     <template #content>
-      <div class="w-[21rem] max-w-[calc(100vw-2rem)] rounded-md bg-default p-2 shadow-lg ring ring-default">
+      <div class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-2 shadow-lg ring ring-default">
         <template v-if="!editMode">
           <button
             type="button"
-            class="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+            class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
             @click="selectCategory(null)"
           >
             <span class="h-3.5 w-3.5 shrink-0" :class="noneDotClass" />
-            <span class="flex-1 truncate">None</span>
+            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
             <UIcon v-if="!modelValue" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
           <button
             v-for="category in storyCategories.filter((item) => item.enabled)"
             :key="category.id"
             type="button"
-            class="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+            class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
             @click="selectCategory(category.id)"
           >
             <span
               class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
               :style="{ backgroundColor: swatchColor(category.swatch) }"
             />
-            <span class="flex-1 truncate">{{ category.label }}</span>
+            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ category.label }}</span>
             <UIcon v-if="modelValue === category.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
           <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
@@ -195,65 +221,62 @@ function updateDraftSwatch(categoryId: string, swatch: JournalPresetSwatch) {
         </template>
 
         <template v-else>
-          <div class="max-h-[19rem] space-y-2 overflow-y-auto pr-1">
+          <div class="max-h-80 space-y-2 overflow-y-auto overscroll-contain p-1">
             <div
-              v-for="category in draft"
+              v-for="(category, categoryIndex) in draft"
               :key="category.id"
-              class="rounded-lg bg-muted/20 p-2"
+              class="flex w-max min-w-full items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
+              draggable="true"
+              @dragstart="startCategoryDrag(categoryIndex, $event)"
+              @dragend="draggedCategoryIndex = null"
+              @dragover.prevent
+              @drop.prevent="dropCategory(categoryIndex)"
             >
-              <div class="flex items-center gap-2">
-                <UInput
-                  v-model="category.label"
-                  size="sm"
-                  variant="ghost"
-                  class="min-w-0 flex-1"
-                  :ui="{ base: 'h-8 min-h-8 rounded-md border-transparent bg-default/80 px-2.5 text-sm shadow-none hover:!bg-default/80 focus:!bg-default/80 focus:ring-0 focus-visible:!ring-0' }"
-                />
-                <UButton
-                  size="xs"
-                  color="error"
-                  variant="ghost"
-                  icon="i-lucide-trash-2"
-                  aria-label="Delete category"
-                  @click="removeCategory(category.id)"
-                />
-              </div>
-              <div class="mt-2 grid grid-cols-7 gap-2">
-                <button
-                  v-for="swatch in STORY_CATEGORY_SWATCH_OPTIONS"
-                  :key="swatch.value"
-                  type="button"
-                  class="flex size-7 items-center justify-center rounded-full border transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-                  :class="category.swatch === swatch.value
-                    ? 'border-[color:var(--ui-bg)] bg-[color:var(--ui-bg)] ring-2 ring-[color:var(--ui-text-highlighted)] shadow-sm'
-                    : 'border-default/60 bg-muted/10'"
-                  :aria-label="`Use ${swatch.label}`"
-                  :title="swatch.label"
-                  @click="updateDraftSwatch(category.id, swatch.value)"
-                >
-                  <span
-                    class="size-[18px] rounded-full border border-black/8 dark:border-white/15"
-                    :style="{ backgroundColor: swatchColor(swatch.value) }"
-                  />
-                </button>
-              </div>
+              <StoryCategorySwatchPicker
+                v-model="category.swatch"
+                :disabled-values="categoryUnavailableSwatches(category.id)"
+              />
+              <UInput
+                v-model="category.label"
+                placeholder="Category name"
+                class="w-[12rem] min-w-0 flex-1"
+                :ui="{ base: 'h-9' }"
+              />
+              <UButton
+                size="xs"
+                color="error"
+                variant="ghost"
+                icon="i-lucide-x"
+                aria-label="Delete category"
+                @click="removeCategory(category.id)"
+              />
+              <button
+                type="button"
+                class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted hover:bg-muted/25 hover:text-default"
+                aria-label="Drag to reorder category"
+              >
+                <UIcon name="i-lucide-grip-vertical" class="size-4" />
+              </button>
             </div>
           </div>
           <UAlert v-if="inlineError" color="error" variant="soft" :title="inlineError" class="mt-2" />
           <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-plus"
-              class="justify-start px-3 text-sm"
-              @click="addCategory"
-            >
-              Add
-            </UButton>
+            <UTooltip text="All category colors are in use" :disabled="canAddCategory" :content="{ side: 'top' }">
+              <span class="inline-flex">
+                <UButton
+                  size="sm"
+                  color="primary"
+                  variant="subtle"
+                  :disabled="!canAddCategory"
+                  @click="addCategory"
+                >
+                  Add category
+                </UButton>
+              </span>
+            </UTooltip>
             <div class="flex items-center gap-1">
-              <UButton size="xs" color="neutral" variant="ghost" @click="cancelEdit">Cancel</UButton>
-              <UButton size="xs" color="neutral" variant="outline" class="app-soft-primary-action" @click="saveEdit">Save</UButton>
+              <UButton size="sm" color="neutral" variant="ghost" @click="cancelEdit">Cancel</UButton>
+              <UButton size="sm" color="primary" variant="solid" @click="saveEdit">Save</UButton>
             </div>
           </div>
         </template>
