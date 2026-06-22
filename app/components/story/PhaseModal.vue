@@ -13,6 +13,14 @@ type DraftMediaFile = {
   previewUrl: string;
 };
 
+type PhaseFormPayload = {
+  title: string;
+  startDate: string;
+  endDate: string | null;
+  colorKey: string;
+  description: string | null;
+};
+
 type PhoneSession = {
   token: string;
   uploadUrl: string;
@@ -42,6 +50,7 @@ const emit = defineEmits<{
     phoneDraftId?: string | null;
     close?: boolean;
   }];
+  'attach-media': [phaseId: string, files: File[]];
   delete: [id: string];
   'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
 }>();
@@ -83,6 +92,7 @@ const EDIT_AUTOSAVE_DELAY_MS = 650;
 const PHONE_POLL_INTERVAL_MS = 1000;
 let phoneRefreshRequestId = 0;
 let appliedFormKey: string | null = null;
+let lastEmittedPhaseSignature: string | null = null;
 
 onBeforeUnmount(() => {
   clearDraftFiles();
@@ -110,12 +120,34 @@ const modalHeaderTitle = computed(() => {
 const mediaSignature = (items: StoryEventMediaItem[]) => (
   items.map((item) => `${item.id}:${item.updatedAt}:${item.thumbUrl}`).join('|')
 );
+const phasePayloadSignature = (payload: PhaseFormPayload | null) => (
+  payload
+    ? JSON.stringify([
+        payload.title,
+        payload.startDate,
+        payload.endDate,
+        payload.colorKey,
+        payload.description
+      ])
+    : null
+);
 
 const applyExistingMedia = (phaseId: string, items: StoryEventMediaItem[]) => {
   if (mediaSignature(existingMedia.value) === mediaSignature(items)) return;
   liveMedia.value = items;
   emit('phone-media-attached', phaseId, items);
 };
+
+watch(
+  () => props.phase?.media ?? [],
+  (items) => {
+    if (!open.value || props.mode !== 'edit' || !props.phase) return;
+    const nextItems = items ?? [];
+    if (mediaSignature(existingMedia.value) === mediaSignature(nextItems)) return;
+    liveMedia.value = nextItems;
+  }
+);
+
 const modalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
 const modalContentClass = computed(() => (
   `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
@@ -214,6 +246,7 @@ watch(
     didAttemptSubmit.value = false;
     error.value = null;
     completedSave.value = false;
+    lastEmittedPhaseSignature = null;
     clearDraftFiles();
     liveMedia.value = null;
     const targetId = props.mode === 'edit' ? props.phase?.id ?? null : null;
@@ -239,6 +272,7 @@ watch(
       colorKey.value = props.phase.colorKey || 'violet';
       description.value = props.phase.description ?? '';
       queueMicrotask(() => {
+        lastEmittedPhaseSignature = phasePayloadSignature(buildPhasePayload());
         isApplyingPhaseState = false;
       });
     } else {
@@ -340,11 +374,7 @@ const onFilesPicked = (event: Event) => {
       }
       return;
     }
-    void emitPhaseSave({
-      close: false,
-      includeMedia: true,
-      mediaFiles: next.map((item) => item.file)
-    });
+    emit('attach-media', props.phase.id, next.map((item) => item.file));
     for (const item of next) {
       try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
     }
@@ -661,12 +691,12 @@ watch(endDate, (value) => {
 const handleClose = () => {
   clearEditAutosaveTimer();
   if (props.mode === 'edit') {
-    void emitPhaseSave({ close: false, includeMedia: true });
+    void emitPhaseSave({ close: false, includeMedia: false });
   }
   open.value = false;
 };
 
-function buildPhasePayload() {
+function buildPhasePayload(): PhaseFormPayload | null {
   const parsed = schema.safeParse({
     title: title.value.trim(),
     startDate: startDate.value,
@@ -686,19 +716,20 @@ function buildPhasePayload() {
 function emitPhaseSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
   const payload = buildPhasePayload();
   if (!payload) return false;
-  const addMediaFiles = options.mediaFiles ?? draftFiles.value.map((item) => item.file);
-  const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
-  if (options.includeMedia && draftId) completedSave.value = true;
 
   if (props.mode === 'edit' && props.phase) {
+    const signature = phasePayloadSignature(payload);
+    if (signature === lastEmittedPhaseSignature) return true;
+    lastEmittedPhaseSignature = signature;
     emit('save', {
       id: props.phase.id,
       patch: payload,
-      addMediaFiles: options.includeMedia ? addMediaFiles : [],
-      phoneDraftId: options.includeMedia ? draftId : null,
       close: options.close
     });
   } else {
+    const addMediaFiles = options.mediaFiles ?? draftFiles.value.map((item) => item.file);
+    const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
+    if (options.includeMedia && draftId) completedSave.value = true;
     emit('save', {
       create: payload,
       addMediaFiles,
