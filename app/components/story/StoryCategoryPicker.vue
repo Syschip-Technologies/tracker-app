@@ -35,7 +35,7 @@ const usedIds = computed(() => new Set(props.usedCategoryIds ?? []));
 const selectedCategory = computed(() => resolveStoryCategory(storyCategories.value, props.modelValue));
 const selectedLabel = computed(() => selectedCategory.value?.label ?? 'None');
 const selectedColorKey = computed(() => storyCategoryColorKey(storyCategories.value, props.modelValue, 'neutral'));
-const noneDotClass = 'rounded-full border border-dotted border-[color:var(--ui-text-muted)] bg-transparent';
+const noneDotClass = 'rounded-full border border-dashed border-[color:var(--ui-text-muted)] bg-transparent';
 
 const swatchColor = (swatch: string) => `var(--story-phase-${swatch}-500)`;
 
@@ -218,17 +218,24 @@ function updateDraftSwatch(categoryId: string, swatch: JournalPresetSwatch) {
                   @click="removeCategory(category.id)"
                 />
               </div>
-              <div class="mt-2 flex flex-wrap gap-1.5">
+              <div class="mt-2 grid grid-cols-7 gap-2">
                 <button
                   v-for="swatch in STORY_CATEGORY_SWATCH_OPTIONS"
                   :key="swatch.value"
                   type="button"
-                  class="h-6 w-6 rounded-full border transition-transform hover:scale-105"
-                  :class="category.swatch === swatch.value ? 'border-primary ring-2 ring-primary/25' : 'border-default'"
-                  :style="{ backgroundColor: swatchColor(swatch.value) }"
+                  class="flex size-7 items-center justify-center rounded-full border transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                  :class="category.swatch === swatch.value
+                    ? 'border-[color:var(--ui-bg)] bg-[color:var(--ui-bg)] ring-2 ring-[color:var(--ui-text-highlighted)] shadow-sm'
+                    : 'border-default/60 bg-muted/10'"
                   :aria-label="`Use ${swatch.label}`"
+                  :title="swatch.label"
                   @click="updateDraftSwatch(category.id, swatch.value)"
-                />
+                >
+                  <span
+                    class="size-[18px] rounded-full border border-black/8 dark:border-white/15"
+                    :style="{ backgroundColor: swatchColor(swatch.value) }"
+                  />
+                </button>
               </div>
             </div>
           </div>

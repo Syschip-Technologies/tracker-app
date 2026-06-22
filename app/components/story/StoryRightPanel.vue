@@ -104,7 +104,23 @@ const sectionSummaryLabel = computed(() => {
 const formatPhaseRange = (phase: StoryPhase) => formatStoryPhaseRangeLabel(phase.startDate, phase.endDate);
 const formatPhaseDuration = (phase: StoryPhase) => formatStoryPhaseDurationLongLabel(phase.startDate, phase.endDate ?? todayDateKey.value);
 
-const storyColorFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'cyan', 'lime', 'orange', 'pink', 'neutral']);
+const storyColorFamilies = new Set([
+  'blue',
+  'rose',
+  'emerald',
+  'amber',
+  'violet',
+  'cyan',
+  'lime',
+  'orange',
+  'pink',
+  'red',
+  'yellow',
+  'teal',
+  'indigo',
+  'purple',
+  'neutral'
+]);
 const storyPhaseToneOrder = [500, 300, 700, 200, 800] as const;
 
 const normalizeStoryColorFamily = (key: string | null | undefined) => {
