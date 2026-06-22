@@ -2,11 +2,7 @@
 import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';
-import type { StoryEventCategory, StoryEventMediaItem } from '~~/lib/domain/story';
-import {
-  storyCategoryIdFromLegacyColor,
-  storyCategoryIdFromLegacyEventCategory
-} from '~~/lib/domain/story';
+import type { StoryEventMediaItem } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
 
@@ -15,7 +11,6 @@ type EventModalSavePayload = {
   create?: {
     title: string;
     eventDate: string;
-    category: StoryEventCategory;
     categoryId: string | null;
     colorKey: string;
     description: string | null;
@@ -23,7 +18,6 @@ type EventModalSavePayload = {
   patch?: {
     title?: string;
     eventDate?: string;
-    category?: StoryEventCategory;
     categoryId?: string | null;
     colorKey?: string;
     description?: string | null;
@@ -157,14 +151,10 @@ const editingEvent = computed(() => events.value.find((e) => e.id === editingEve
 const usedStoryCategoryIds = computed(() => {
   const ids = new Set<string>();
   for (const phase of phases.value) {
-    const categoryId = phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey);
-    if (categoryId) ids.add(categoryId);
+    if (phase.categoryId) ids.add(phase.categoryId);
   }
   for (const event of events.value) {
-    const categoryId = event.categoryId
-      ?? storyCategoryIdFromLegacyEventCategory(event.category)
-      ?? storyCategoryIdFromLegacyColor(event.colorKey);
-    if (categoryId) ids.add(categoryId);
+    if (event.categoryId) ids.add(event.categoryId);
   }
   return [...ids];
 });
@@ -298,15 +288,11 @@ const handleAttachEventMedia = async (eventId: string, files: File[]) => {
 
 const handleStoryCategoryDeleted = async (categoryId: string) => {
   const phaseUpdates = phases.value
-    .filter((phase) => (phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey)) === categoryId)
+    .filter((phase) => phase.categoryId === categoryId)
     .map((phase) => updatePhase(phase.id, { categoryId: null, colorKey: 'neutral' }));
   const eventUpdates = events.value
-    .filter((event) => (
-      event.categoryId
-      ?? storyCategoryIdFromLegacyEventCategory(event.category)
-      ?? storyCategoryIdFromLegacyColor(event.colorKey)
-    ) === categoryId)
-    .map((event) => updateEvent(event.id, { categoryId: null, category: 'none', colorKey: 'neutral' }));
+    .filter((event) => event.categoryId === categoryId)
+    .map((event) => updateEvent(event.id, { categoryId: null, colorKey: 'neutral' }));
 
   await Promise.allSettled([...phaseUpdates, ...eventUpdates]);
 };

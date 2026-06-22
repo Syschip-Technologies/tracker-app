@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { z } from 'zod';
 import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
-import {
-  legacyEventCategoryFromStoryCategoryId,
-  storyCategoryColorKey,
-  storyCategoryIdFromLegacyColor,
-  storyCategoryIdFromLegacyEventCategory,
-  storyEventCategoryMeta,
-  type StoryEventCategory
-} from '~~/lib/domain/story';
+import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
@@ -23,7 +16,6 @@ type DraftMediaFile = {
 type EventFormPayload = {
   title: string;
   eventDate: string;
-  category: StoryEventCategory;
   categoryId: string | null;
   colorKey: string;
   description: string | null;
@@ -49,7 +41,6 @@ const emit = defineEmits<{
     create?: {
       title: string;
       eventDate: string;
-      category: StoryEventCategory;
       categoryId: string | null;
       colorKey: string;
       description: string | null;
@@ -57,7 +48,6 @@ const emit = defineEmits<{
     patch?: {
       title?: string;
       eventDate?: string;
-      category?: StoryEventCategory;
       categoryId?: string | null;
       colorKey?: string;
       description?: string | null;
@@ -80,7 +70,6 @@ const { weekStartsOn, storyCategories } = useUserPreferences();
 
 const title = ref('');
 const eventDate = ref('');
-const category = ref<StoryEventCategory>('none');
 const categoryId = ref<string | null>(null);
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
@@ -149,9 +138,7 @@ const coreSurfaceClass = computed(() => (
     : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
-const resolvedCategoryColorKey = computed(() => (
-  categoryId.value ? storyCategoryColorKey(storyCategories.value, categoryId.value, storyEventCategoryMeta[category.value].colorKey) : 'neutral'
-));
+const resolvedCategoryColorKey = computed(() => storyCategoryColorKey(storyCategories.value, categoryId.value, 'neutral'));
 const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
   return value || 'New Memory';
@@ -165,7 +152,6 @@ const eventPayloadSignature = (payload: EventFormPayload | null) => (
     ? JSON.stringify([
         payload.title,
         payload.eventDate,
-        payload.category,
         payload.categoryId,
         payload.colorKey,
         payload.description
@@ -264,10 +250,7 @@ watch(
     if (props.mode === 'edit' && props.event) {
       title.value = props.event.title;
       eventDate.value = props.event.eventDate;
-      categoryId.value = props.event.categoryId
-        ?? storyCategoryIdFromLegacyEventCategory(props.event.category)
-        ?? storyCategoryIdFromLegacyColor(props.event.colorKey);
-      category.value = legacyEventCategoryFromStoryCategoryId(categoryId.value);
+      categoryId.value = props.event.categoryId ?? null;
       description.value = props.event.description ?? '';
       queueMicrotask(() => {
         lastEmittedEventSignature = eventPayloadSignature(buildEventPayload());
@@ -279,7 +262,6 @@ watch(
     title.value = props.defaultDraft?.title?.trim() ?? '';
     eventDate.value = props.defaultDraft?.eventDate ?? props.defaultDate ?? '';
     categoryId.value = null;
-    category.value = 'none';
     description.value = props.defaultDraft?.description?.trim() ?? '';
     queueMicrotask(() => {
       isApplyingEventState = false;
@@ -601,7 +583,6 @@ function buildEventPayload(): EventFormPayload | null {
   return {
     title: parsed.data.title,
     eventDate: parsed.data.eventDate,
-    category: legacyEventCategoryFromStoryCategoryId(categoryId.value),
     categoryId: categoryId.value,
     colorKey: resolveColorKey(),
     description: description.value.trim() ? description.value.trim() : null

@@ -4,7 +4,6 @@ import { MEDIA_KIND_VALUES } from './media';
 import { coerceJournalSwatch, journalPresetSwatchSchema, type JournalPresetSwatch } from './journal';
 
 const isoDateTimeSchema = z.string().datetime({ offset: true }).or(z.string().datetime());
-const storyEventCategoryValues = ['career', 'relationship', 'health', 'milestone', 'none'] as const;
 const STORY_CATEGORY_NONE_ID = 'none';
 
 export const storyPhaseIdSchema = z.string().min(1);
@@ -13,7 +12,6 @@ export const storyBucketItemIdSchema = z.string().min(1);
 export const storyColorKeySchema = z.string().min(1).max(32);
 export const storyCategoryIdSchema = z.string().min(1).max(48);
 export const storyBucketItemStatusSchema = z.enum(['planned', 'done', 'dropped']);
-export const storyEventCategorySchema = z.enum(storyEventCategoryValues);
 
 export const storyCategorySchema = z.object({
   id: storyCategoryIdSchema,
@@ -22,14 +20,6 @@ export const storyCategorySchema = z.object({
   enabled: z.boolean().default(true),
   sortOrder: z.number().int().min(0)
 });
-
-export const storyEventCategoryMeta = {
-  career: { label: 'Career', colorKey: 'blue' },
-  relationship: { label: 'Relationship', colorKey: 'rose' },
-  health: { label: 'Health', colorKey: 'emerald' },
-  milestone: { label: 'Milestone', colorKey: 'amber' },
-  none: { label: 'No category', colorKey: 'neutral' }
-} as const satisfies Record<z.infer<typeof storyEventCategorySchema>, { label: string; colorKey: string }>;
 
 const defaultStoryCategories = (): StoryCategory[] => ([
   { id: 'work', label: 'Work', swatch: 'blue', enabled: true, sortOrder: 0 },
@@ -91,7 +81,6 @@ export const storyEventSchema = z.object({
   id: storyEventIdSchema,
   title: z.string().min(1).max(120),
   eventDate: dateKeySchema,
-  category: storyEventCategorySchema.default('none'),
   categoryId: storyCategoryIdSchema.nullable().default(null),
   colorKey: storyColorKeySchema.optional().default('violet'),
   description: z.string().max(2000).nullable(),
@@ -134,7 +123,6 @@ export const storyPhaseUpdateSchema = z.object({
 export const storyEventCreateSchema = z.object({
   title: z.string().min(1).max(120),
   eventDate: dateKeySchema,
-  category: storyEventCategorySchema.optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
   description: z.string().max(2000).nullable().optional()
@@ -143,7 +131,6 @@ export const storyEventCreateSchema = z.object({
 export const storyEventUpdateSchema = z.object({
   title: z.string().min(1).max(120).optional(),
   eventDate: dateKeySchema.optional(),
-  category: storyEventCategorySchema.optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
   description: z.string().max(2000).nullable().optional()
@@ -188,7 +175,6 @@ export type StoryEvent = z.infer<typeof storyEventSchema>;
 export type StoryBucketItem = z.infer<typeof storyBucketItemSchema>;
 export type StoryPlan = z.infer<typeof storyPlanSchema>;
 export type StoryPayload = z.infer<typeof storyPayloadSchema>;
-export type StoryEventCategory = z.infer<typeof storyEventCategorySchema>;
 export type StoryCategory = z.infer<typeof storyCategorySchema>;
 export type StoryEventMediaItem = z.infer<typeof storyEventMediaItemSchema>;
 export type StoryPhaseCreateInput = z.infer<typeof storyPhaseCreateSchema>;
@@ -199,10 +185,6 @@ export type StoryBucketItemCreateInput = z.infer<typeof storyBucketItemCreateSch
 export type StoryBucketItemUpdateInput = z.infer<typeof storyBucketItemUpdateSchema>;
 export type StoryPlanCreateInput = z.infer<typeof storyPlanCreateSchema>;
 export type StoryPlanUpdateInput = z.infer<typeof storyPlanUpdateSchema>;
-
-export function getStoryEventCategoryMeta(category: StoryEventCategory | null | undefined) {
-  return storyEventCategoryMeta[category ?? 'none'] ?? storyEventCategoryMeta.none;
-}
 
 export const createDefaultStoryCategories = () => cloneStoryCategories(defaultStoryCategories());
 
@@ -217,36 +199,6 @@ export const cloneStoryCategories = (categories: StoryCategory[]) =>
 export const normalizeStoryCategoryId = (value: string | null | undefined) => {
   const next = typeof value === 'string' ? value.trim() : '';
   return next && next !== STORY_CATEGORY_NONE_ID ? next : null;
-};
-
-export const storyCategoryIdFromLegacyColor = (colorKey: string | null | undefined): string | null => {
-  const family = (colorKey ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').split('-')[0];
-  if (family === 'blue') return 'work';
-  if (family === 'rose') return 'relationships';
-  if (family === 'emerald') return 'health';
-  if (family === 'amber') return 'home';
-  if (family === 'violet') return 'learning';
-  if (family === 'cyan') return 'travel';
-  if (family === 'lime') return 'personal';
-  return null;
-};
-
-export const storyCategoryIdFromLegacyEventCategory = (category: string | null | undefined): string | null => {
-  const normalized = normalizeStoryEventCategory(category);
-  if (normalized === 'career') return 'work';
-  if (normalized === 'relationship') return 'relationships';
-  if (normalized === 'health') return 'health';
-  if (normalized === 'milestone') return 'home';
-  return null;
-};
-
-export const legacyEventCategoryFromStoryCategoryId = (categoryId: string | null | undefined): StoryEventCategory => {
-  const safeId = normalizeStoryCategoryId(categoryId);
-  if (safeId === 'work') return 'career';
-  if (safeId === 'relationships') return 'relationship';
-  if (safeId === 'health') return 'health';
-  if (safeId === 'home' || safeId === 'learning' || safeId === 'travel' || safeId === 'personal') return 'milestone';
-  return 'none';
 };
 
 export const resolveStoryCategory = (
@@ -288,16 +240,3 @@ export const pickAutoStoryCategorySwatch = (
   const hash = Array.from(seed).reduce((sum, char, index) => sum + char.charCodeAt(0) * (index + 1), 0);
   return candidates[hash % candidates.length] ?? 'blue';
 };
-
-export function normalizeStoryEventCategory(value: string | null | undefined): StoryEventCategory {
-  if (value === 'career' || value === 'relationship' || value === 'health' || value === 'milestone' || value === 'none') {
-    return value;
-  }
-
-  // Backward compatibility with the earlier color-key-only event categorization.
-  if (value === 'blue') return 'career';
-  if (value === 'rose') return 'relationship';
-  if (value === 'emerald') return 'health';
-  if (value === 'amber' || value === 'violet') return 'milestone';
-  return 'none';
-}
