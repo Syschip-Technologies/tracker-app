@@ -665,6 +665,7 @@ const phaseDisplayColorKey = (phaseId: string | null | undefined) => {
 const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(phaseDisplayColorKey(phaseId));
 const spineTargetRingOuterRadiusPx = computed(() => STORY_RIBBON_BAND_THICKNESS_PX / 2);
 const spineTargetRingRadiusPx = computed(() => Math.max(1, spineTargetRingOuterRadiusPx.value - (SPINE_TARGET_RING_STROKE_PX / 2)));
+const eventTargetCategoryDotRadiusPx = computed(() => Math.max(2, spineTargetRingRadiusPx.value * 0.34));
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
@@ -1382,16 +1383,6 @@ const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const effectiveEndDate = endDate ?? nowKey.value;
   return `${shortPhaseRangeLabel(startDate, endDate)} | ${formatStoryPhaseDurationLabel(startDate, effectiveEndDate)}`;
 };
-const storyCategoryCardForeground = (colorKey: string) => {
-  const shadeMatch = /-(\d+)$/.exec(colorKey);
-  const shade = shadeMatch ? Number.parseInt(shadeMatch[1]!, 10) : 500;
-  const primary = shade >= 700 ? 'var(--color-white)' : 'var(--ui-color-neutral-950)';
-  return {
-    primary,
-    secondary: `color-mix(in srgb, ${primary} 76%, transparent)`,
-    divider: `color-mix(in srgb, ${primary} 28%, transparent)`
-  };
-};
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);
   const active = highlightedPhaseId.value === marker.phase.id;
@@ -1410,15 +1401,10 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
 const phaseMarkerHeaderBackgroundStyle = (marker: PhaseStartMarkerLayout) => {
   const active = highlightedPhaseId.value === marker.phase.id;
   return {
-    backgroundColor: phaseDisplayColor(marker.phase.id),
-    filter: active ? 'var(--story-phase-hover-filter)' : undefined
-  };
-};
-const phaseMarkerHeaderTextStyle = (marker: PhaseStartMarkerLayout) => {
-  const foreground = storyCategoryCardForeground(phaseDisplayColorKey(marker.phase.id));
-  return {
-    color: foreground.primary,
-    '--story-category-card-muted': foreground.secondary
+    '--story-category-color': phaseDisplayColor(marker.phase.id),
+    background: active
+      ? 'var(--story-category-card-surface-hover)'
+      : 'var(--story-category-card-surface)'
   };
 };
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
@@ -1433,14 +1419,18 @@ const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   }
   const categoryColorKey = storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral');
   const categoryColor = phaseColor(categoryColorKey);
-  const foreground = storyCategoryCardForeground(categoryColorKey);
   return {
-    background: categoryColor,
-    '--story-event-card-local-title': foreground.primary,
-    '--story-event-card-local-muted': foreground.secondary,
-    '--story-event-card-local-kicker': foreground.secondary,
-    '--story-event-card-local-divider': foreground.divider
+    '--story-category-color': categoryColor,
+    background: 'var(--story-category-card-surface)',
+    '--story-event-card-local-title': 'var(--story-event-card-title)',
+    '--story-event-card-local-muted': 'var(--story-event-card-muted)',
+    '--story-event-card-local-kicker': 'var(--story-event-card-kicker)',
+    '--story-event-card-local-divider': 'var(--story-category-card-divider)'
   };
+};
+const eventCategoryColor = (event: StoryEvent) => {
+  if (!event.categoryId) return null;
+  return phaseColor(storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral'));
 };
 const eventCardShellStyle = (eventId: string) => {
   const hovered = hoveredEventId.value === eventId;
@@ -1813,6 +1803,14 @@ const baseRailD = computed(() => {
             @mouseenter="eventHoverEnter(layout.entry.event)"
             @mouseleave="eventHoverLeave"
           />
+          <circle
+            v-if="eventCategoryColor(layout.entry.event)"
+            :cx="centerlineX"
+            :cy="layout.targetY"
+            :r="eventTargetCategoryDotRadiusPx"
+            class="pointer-events-none"
+            :style="{ fill: eventCategoryColor(layout.entry.event)! }"
+          />
           <path
             v-if="hoveredEventId === layout.entry.event.id"
             :d="eventConnectorTrianglePath(layout)"
@@ -2013,10 +2011,13 @@ const baseRailD = computed(() => {
         >
           <div
             class="relative flex min-w-0 flex-col gap-1 overflow-hidden px-3.5 py-4 text-center"
-            :style="phaseMarkerHeaderTextStyle(marker)"
+            :style="{
+              color: 'var(--story-phase-marker-text)',
+              '--story-category-card-muted': 'var(--story-phase-marker-muted)'
+            }"
           >
             <span
-              class="pointer-events-none absolute inset-0 transition-[filter] duration-150"
+              class="pointer-events-none absolute inset-0 transition-[background] duration-150"
               :style="phaseMarkerHeaderBackgroundStyle(marker)"
               aria-hidden="true"
             />
