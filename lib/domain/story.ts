@@ -23,12 +23,11 @@ export const storyCategorySchema = z.object({
 
 const defaultStoryCategories = (): StoryCategory[] => ([
   { id: 'work', label: 'Work', swatch: 'blue', enabled: true, sortOrder: 0 },
-  { id: 'relationships', label: 'Relationships', swatch: 'rose', enabled: true, sortOrder: 1 },
-  { id: 'health', label: 'Health', swatch: 'emerald', enabled: true, sortOrder: 2 },
-  { id: 'home', label: 'Home', swatch: 'amber', enabled: true, sortOrder: 3 },
-  { id: 'learning', label: 'Learning', swatch: 'violet', enabled: true, sortOrder: 4 },
-  { id: 'travel', label: 'Travel', swatch: 'cyan', enabled: true, sortOrder: 5 },
-  { id: 'personal', label: 'Personal', swatch: 'lime', enabled: true, sortOrder: 6 }
+  { id: 'learning', label: 'Learning', swatch: 'violet', enabled: true, sortOrder: 1 },
+  { id: 'home', label: 'Home', swatch: 'amber', enabled: true, sortOrder: 2 },
+  { id: 'health', label: 'Health', swatch: 'emerald', enabled: true, sortOrder: 3 },
+  { id: 'relationships', label: 'Relationships', swatch: 'rose', enabled: true, sortOrder: 4 },
+  { id: 'travel', label: 'Travel', swatch: 'cyan', enabled: true, sortOrder: 5 }
 ]);
 
 export const STORY_CATEGORY_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: string }> = [
