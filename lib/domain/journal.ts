@@ -11,7 +11,12 @@ export const JOURNAL_PRESET_SWATCH_VALUES = [
   'cyan',
   'lime',
   'orange',
-  'pink'
+  'pink',
+  'red',
+  'yellow',
+  'teal',
+  'indigo',
+  'purple'
 ] as const;
 
 export const JOURNAL_STATUS_MAX_OPTIONS = 10;
@@ -93,7 +98,12 @@ export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: 
   { value: 'cyan', label: 'Cyan' },
   { value: 'lime', label: 'Lime' },
   { value: 'orange', label: 'Orange' },
-  { value: 'pink', label: 'Pink' }
+  { value: 'pink', label: 'Pink' },
+  { value: 'red', label: 'Red' },
+  { value: 'yellow', label: 'Yellow' },
+  { value: 'teal', label: 'Teal' },
+  { value: 'indigo', label: 'Indigo' },
+  { value: 'purple', label: 'Purple' }
 ];
 
 const cloneStatusOption = (option: JournalStatusOption): JournalStatusOption => ({
@@ -178,7 +188,22 @@ export const createDefaultJournalTags = () => cloneJournalTags(defaultTags());
 export const isJournalPresetSwatch = (swatch: JournalSwatch): swatch is JournalPresetSwatch =>
   JOURNAL_PRESET_SWATCH_VALUES.includes(swatch as JournalPresetSwatch);
 
-export const AUTO_TAG_SWATCH_ORDER = ['blue', 'emerald', 'rose', 'violet', 'cyan', 'amber', 'orange', 'lime', 'pink'] as const;
+export const AUTO_TAG_SWATCH_ORDER = [
+  'blue',
+  'emerald',
+  'rose',
+  'violet',
+  'cyan',
+  'amber',
+  'orange',
+  'lime',
+  'pink',
+  'red',
+  'yellow',
+  'teal',
+  'indigo',
+  'purple'
+] as const;
 
 const titleCaseJournalTagLabel = (value: string) => value
   .split(' ')

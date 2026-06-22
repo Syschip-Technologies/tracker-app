@@ -248,7 +248,23 @@ const PHASE_MARKER_BOUNDARY_CLEARANCE_PX = 0;
 const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
-const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'cyan', 'lime', 'orange', 'pink', 'neutral']);
+const phaseTokenFamilies = new Set([
+  'blue',
+  'rose',
+  'emerald',
+  'amber',
+  'violet',
+  'cyan',
+  'lime',
+  'orange',
+  'pink',
+  'red',
+  'yellow',
+  'teal',
+  'indigo',
+  'purple',
+  'neutral'
+]);
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const rectOverlapArea = (left: LayoutRect, right: LayoutRect) => {

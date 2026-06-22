@@ -2277,7 +2277,7 @@ onBeforeUnmount(() => {
                                       class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted transition-colors hover:bg-muted/25 hover:text-default"
                                       @click="selectStatus(series.id, STATUS_NONE_VALUE); setStatusPickerOpen(series.id, false)"
                                     >
-                                      <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-dotted border-[color:var(--ui-text-muted)] bg-transparent" />
+                                      <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-dashed border-[color:var(--ui-text-muted)] bg-transparent" />
                                       <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
                                     </button>
                                   </div>

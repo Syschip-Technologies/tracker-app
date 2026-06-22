@@ -9,7 +9,12 @@ const JOURNAL_SWATCH_VARS: Record<JournalPresetSwatch, string> = {
   cyan: '--color-cyan-500',
   lime: '--color-lime-500',
   orange: '--color-orange-500',
-  pink: '--color-pink-500'
+  pink: '--color-pink-500',
+  red: '--color-red-500',
+  yellow: '--color-yellow-500',
+  teal: '--color-teal-500',
+  indigo: '--color-indigo-500',
+  purple: '--color-purple-500'
 };
 
 const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;

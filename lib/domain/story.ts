@@ -31,18 +31,38 @@ const defaultStoryCategories = (): StoryCategory[] => ([
 ]);
 
 export const STORY_CATEGORY_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: string }> = [
-  { value: 'blue', label: 'Blue' },
+  { value: 'red', label: 'Red' },
   { value: 'rose', label: 'Rose' },
-  { value: 'emerald', label: 'Emerald' },
-  { value: 'amber', label: 'Amber' },
-  { value: 'violet', label: 'Violet' },
-  { value: 'cyan', label: 'Cyan' },
-  { value: 'lime', label: 'Lime' },
   { value: 'orange', label: 'Orange' },
+  { value: 'amber', label: 'Amber' },
+  { value: 'yellow', label: 'Yellow' },
+  { value: 'lime', label: 'Lime' },
+  { value: 'emerald', label: 'Emerald' },
+  { value: 'teal', label: 'Teal' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'indigo', label: 'Indigo' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'purple', label: 'Purple' },
   { value: 'pink', label: 'Pink' }
 ];
 
-export const STORY_CATEGORY_AUTO_SWATCH_ORDER = ['blue', 'rose', 'emerald', 'amber', 'violet', 'cyan', 'lime', 'orange', 'pink'] as const;
+export const STORY_CATEGORY_AUTO_SWATCH_ORDER = [
+  'blue',
+  'rose',
+  'emerald',
+  'amber',
+  'violet',
+  'cyan',
+  'lime',
+  'orange',
+  'pink',
+  'red',
+  'yellow',
+  'teal',
+  'indigo',
+  'purple'
+] as const;
 
 export const storyEventMediaItemSchema = z.object({
   id: z.string().min(1),
