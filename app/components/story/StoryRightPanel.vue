@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import {
+  normalizeStoryEventCategory,
+  storyCategoryColorKey,
+  storyCategoryIdFromLegacyColor,
+  storyCategoryIdFromLegacyEventCategory,
+  storyEventCategoryMeta
+} from '~~/lib/domain/story';
+import {
   buildStoryTimelineSections,
   monthKeyForDate,
   type StorySectionMode
@@ -31,7 +38,7 @@ const emit = defineEmits<{
 const currentYear = new Date().getFullYear();
 const activeTab = ref<'context' | 'phases' | 'events'>('context');
 const todayDateKey = computed(() => todayKey());
-const { storyBirthDate } = useUserPreferences();
+const { storyBirthDate, storyCategories } = useUserPreferences();
 
 const currentSection = computed(() => {
   const birthDate = storyBirthDate.value;
@@ -103,7 +110,7 @@ const sectionSummaryLabel = computed(() => {
 const formatPhaseRange = (phase: StoryPhase) => formatStoryPhaseRangeLabel(phase.startDate, phase.endDate);
 const formatPhaseDuration = (phase: StoryPhase) => formatStoryPhaseDurationLongLabel(phase.startDate, phase.endDate ?? todayDateKey.value);
 
-const storyColorFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
+const storyColorFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'cyan', 'lime', 'orange', 'pink', 'neutral']);
 const storyPhaseToneOrder = [500, 300, 700, 200, 800] as const;
 
 const normalizeStoryColorFamily = (key: string | null | undefined) => {
@@ -120,6 +127,20 @@ const storyColorValue = (key: string | null | undefined) => {
   return `var(--story-phase-${tokenFamily}-${shade})`;
 };
 
+const phaseBaseColorKey = (phase: StoryPhase) => (
+  storyCategoryColorKey(storyCategories.value, phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey), phase.colorKey)
+);
+const eventBaseColorKey = (event: StoryEvent) => {
+  const categoryId = event.categoryId
+    ?? storyCategoryIdFromLegacyEventCategory(event.category)
+    ?? storyCategoryIdFromLegacyColor(event.colorKey);
+  return storyCategoryColorKey(
+    storyCategories.value,
+    categoryId,
+    event.colorKey ?? storyEventCategoryMeta[normalizeStoryEventCategory(event.category)].colorKey
+  );
+};
+
 const phaseDisplayColorKeyById = computed(() => {
   const orderedPhases = [...(props.phases ?? [])].sort((left, right) => {
     if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
@@ -130,13 +151,13 @@ const phaseDisplayColorKeyById = computed(() => {
   const resolved: Record<string, string> = {};
 
   orderedPhases.forEach((phase) => {
-    const family = normalizeStoryColorFamily(phase.colorKey);
+    const family = normalizeStoryColorFamily(phaseBaseColorKey(phase));
     const phaseEnd = phase.endDate ?? todayDateKey.value;
     const usedToneIndexes = new Set<number>();
 
     orderedPhases.forEach((other) => {
       if (other.id === phase.id) return;
-      if (normalizeStoryColorFamily(other.colorKey) !== family) return;
+      if (normalizeStoryColorFamily(phaseBaseColorKey(other)) !== family) return;
       const otherToneIndex = toneIndexById.get(other.id);
       if (otherToneIndex == null) return;
       const otherEnd = other.endDate ?? todayDateKey.value;
@@ -155,7 +176,7 @@ const phaseDisplayColorKeyById = computed(() => {
 });
 
 const phaseChipStyle = (phase: StoryPhase) => ({
-  backgroundColor: storyColorValue(phaseDisplayColorKeyById.value[phase.id] ?? phase.colorKey)
+  backgroundColor: storyColorValue(phaseDisplayColorKeyById.value[phase.id] ?? phaseBaseColorKey(phase))
 });
 
 const tabsEl = ref<HTMLElement | null>(null);
@@ -438,7 +459,7 @@ const modeInactiveClass = 'text-muted hover:text-default';
                   <UIcon
                     name="i-lucide-sparkles"
                     class="mt-0.5 h-4 w-4 shrink-0"
-                    :style="{ color: storyColorValue(event.colorKey) }"
+                    :style="{ color: storyColorValue(eventBaseColorKey(event)) }"
                   />
                   <div class="min-w-0">
                     <div class="truncate text-sm font-medium text-default">{{ event.title }}</div>

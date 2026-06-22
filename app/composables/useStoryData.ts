@@ -130,6 +130,7 @@ export function useStoryData() {
       title: payload.title,
       startDate: payload.startDate,
       endDate: payload.endDate ?? null,
+      categoryId: payload.categoryId ?? null,
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
       media: [],
@@ -162,6 +163,7 @@ export function useStoryData() {
       ...existing,
       ...patch,
       endDate: patch.endDate === undefined ? existing.endDate : patch.endDate,
+      categoryId: patch.categoryId === undefined ? existing.categoryId : patch.categoryId,
       description: patch.description === undefined ? existing.description : patch.description,
       updatedAt: new Date().toISOString()
     };
@@ -206,6 +208,7 @@ export function useStoryData() {
       title: payload.title,
       eventDate: payload.eventDate,
       category: payload.category ?? 'none',
+      categoryId: payload.categoryId ?? null,
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
       media: [],
@@ -237,6 +240,7 @@ export function useStoryData() {
       ...existing,
       ...patch,
       category: patch.category === undefined ? existing.category : patch.category,
+      categoryId: patch.categoryId === undefined ? existing.categoryId : patch.categoryId,
       colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
       description: patch.description === undefined ? existing.description : patch.description,
       updatedAt: new Date().toISOString()

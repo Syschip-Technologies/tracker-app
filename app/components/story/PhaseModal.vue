@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { z } from 'zod';
 import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
+import {
+  storyCategoryColorKey,
+  storyCategoryIdFromLegacyColor
+} from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import type { MediaKind } from '~~/lib/domain/media';
@@ -17,6 +21,7 @@ type PhaseFormPayload = {
   title: string;
   startDate: string;
   endDate: string | null;
+  categoryId: string | null;
   colorKey: string;
   description: string | null;
 };
@@ -36,6 +41,7 @@ const props = defineProps<{
   phase?: StoryPhase | null;
   defaultStartDate?: string | null;
   phases: StoryPhase[];
+  usedCategoryIds?: string[];
   saving?: boolean;
   submitError?: string | null;
 }>();
@@ -44,8 +50,8 @@ const emit = defineEmits<{
   'update:open': [value: boolean];
   save: [payload: {
     id?: string;
-    create?: { title: string; startDate: string; endDate: string | null; colorKey: string; description: string | null };
-    patch?: { title?: string; startDate?: string; endDate?: string | null; colorKey?: string; description?: string | null };
+    create?: { title: string; startDate: string; endDate: string | null; categoryId: string | null; colorKey: string; description: string | null };
+    patch?: { title?: string; startDate?: string; endDate?: string | null; categoryId?: string | null; colorKey?: string; description?: string | null };
     addMediaFiles?: File[];
     phoneDraftId?: string | null;
     close?: boolean;
@@ -53,18 +59,20 @@ const emit = defineEmits<{
   'attach-media': [phaseId: string, files: File[]];
   delete: [id: string];
   'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
+  'category-deleted': [categoryId: string];
 }>();
 
 const open = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value)
 });
-const { weekStartsOn } = useUserPreferences();
+const { weekStartsOn, storyCategories } = useUserPreferences();
 
 const title = ref('');
 const startDate = ref('');
 const endDate = ref<string>('');
 const isOngoing = ref(false);
+const categoryId = ref<string | null>(null);
 const colorKey = ref('violet');
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
@@ -83,7 +91,6 @@ const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
-const categoryPickerOpen = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -100,18 +107,15 @@ onBeforeUnmount(() => {
   clearEditAutosaveTimer();
 });
 
-const categoryOptions = [
-  { label: 'Work', value: 'blue' },
-  { label: 'Relationships', value: 'rose' },
-  { label: 'Health', value: 'emerald' },
-  { label: 'Home', value: 'amber' },
-  { label: 'Learning', value: 'violet' }
-];
-
-const phaseCategoryColor = (value: string) => `var(--story-phase-${value}-500)`;
 const existingMedia = computed(() => liveMedia.value ?? props.phase?.media ?? []);
 const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
-const selectedCategoryLabel = computed(() => categoryOptions.find((item) => item.value === colorKey.value)?.label ?? 'Learning');
+const resolvedCategoryColorKey = computed(() => (
+  categoryId.value ? storyCategoryColorKey(storyCategories.value, categoryId.value, colorKey.value) : 'neutral'
+));
+const defaultPhaseCategoryId = computed(() => {
+  const learning = storyCategories.value.find((category) => category.id === 'learning' && category.enabled);
+  return learning?.id ?? storyCategories.value.find((category) => category.enabled)?.id ?? null;
+});
 const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
   return value || 'New Phase';
@@ -126,6 +130,7 @@ const phasePayloadSignature = (payload: PhaseFormPayload | null) => (
         payload.title,
         payload.startDate,
         payload.endDate,
+        payload.categoryId,
         payload.colorKey,
         payload.description
       ])
@@ -269,6 +274,7 @@ watch(
       endDate.value = props.phase.endDate ?? '';
       lastAutoEndDate.value = null;
       isOngoing.value = !props.phase.endDate;
+      categoryId.value = props.phase.categoryId ?? storyCategoryIdFromLegacyColor(props.phase.colorKey);
       colorKey.value = props.phase.colorKey || 'violet';
       description.value = props.phase.description ?? '';
       queueMicrotask(() => {
@@ -285,6 +291,7 @@ watch(
         endDate.value = '';
         lastAutoEndDate.value = null;
       }
+      categoryId.value = defaultPhaseCategoryId.value;
       colorKey.value = 'violet';
       description.value = '';
       queueMicrotask(() => {
@@ -390,11 +397,6 @@ const removeDraftFile = (id: string) => {
   if (removed) {
     try { URL.revokeObjectURL(removed.previewUrl); } catch { /* ignore */ }
   }
-};
-
-const selectCategory = (value: string) => {
-  colorKey.value = value;
-  categoryPickerOpen.value = false;
 };
 
 function normalizePhoneBaseUrl(base: string) {
@@ -708,7 +710,8 @@ function buildPhasePayload(): PhaseFormPayload | null {
     title: parsed.data.title,
     startDate: parsed.data.startDate,
     endDate: parsed.data.endDate,
-    colorKey: colorKey.value,
+    categoryId: categoryId.value,
+    colorKey: resolvedCategoryColorKey.value,
     description: description.value.trim() ? description.value.trim() : null
   };
 }
@@ -812,7 +815,7 @@ watch(
 );
 
 watch(
-  [title, startDate, endDate, isOngoing, colorKey, description],
+  [title, startDate, endDate, isOngoing, categoryId, description],
   () => queuePhaseAutosave()
 );
 </script>
@@ -866,37 +869,11 @@ watch(
 
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
-                    <UPopover
-                      v-model:open="categoryPickerOpen"
-                      :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12 }"
-                    >
-                      <button
-                        type="button"
-                        class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium leading-5 shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                      >
-                        <span class="flex min-w-0 items-center gap-2 truncate">
-                          <span class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="{ backgroundColor: phaseCategoryColor(colorKey) }" />
-                          <span class="truncate">{{ selectedCategoryLabel }}</span>
-                        </span>
-                        <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
-                      </button>
-
-                      <template #content>
-                        <div class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default">
-                          <button
-                            v-for="item in categoryOptions"
-                            :key="item.value"
-                            type="button"
-                            class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
-                            @click="selectCategory(item.value)"
-                          >
-                            <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="{ backgroundColor: phaseCategoryColor(item.value) }" />
-                            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ item.label }}</span>
-                            <UIcon v-if="colorKey === item.value" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
-                          </button>
-                        </div>
-                      </template>
-                    </UPopover>
+                    <StoryCategoryPicker
+                      v-model="categoryId"
+                      :used-category-ids="usedCategoryIds"
+                      @category-deleted="emit('category-deleted', $event)"
+                    />
                   </div>
                 </div>
 

@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { z } from 'zod';
 import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
-import { storyEventCategoryMeta, type StoryEventCategory } from '~~/lib/domain/story';
+import {
+  legacyEventCategoryFromStoryCategoryId,
+  storyCategoryColorKey,
+  storyCategoryIdFromLegacyColor,
+  storyCategoryIdFromLegacyEventCategory,
+  storyEventCategoryMeta,
+  type StoryEventCategory
+} from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
@@ -17,6 +24,7 @@ type EventFormPayload = {
   title: string;
   eventDate: string;
   category: StoryEventCategory;
+  categoryId: string | null;
   colorKey: string;
   description: string | null;
 };
@@ -31,6 +39,7 @@ const props = defineProps<{
     eventDate?: string | null;
     description?: string | null;
   } | null;
+  usedCategoryIds?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -41,6 +50,7 @@ const emit = defineEmits<{
       title: string;
       eventDate: string;
       category: StoryEventCategory;
+      categoryId: string | null;
       colorKey: string;
       description: string | null;
     };
@@ -48,6 +58,7 @@ const emit = defineEmits<{
       title?: string;
       eventDate?: string;
       category?: StoryEventCategory;
+      categoryId?: string | null;
       colorKey?: string;
       description?: string | null;
     };
@@ -58,17 +69,19 @@ const emit = defineEmits<{
   'attach-media': [eventId: string, files: File[]];
   delete: [id: string];
   'phone-media-attached': [eventId: string, items: StoryEventMediaItem[]];
+  'category-deleted': [categoryId: string];
 }>();
 
 const open = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value)
 });
-const { weekStartsOn } = useUserPreferences();
+const { weekStartsOn, storyCategories } = useUserPreferences();
 
 const title = ref('');
 const eventDate = ref('');
 const category = ref<StoryEventCategory>('none');
+const categoryId = ref<string | null>(null);
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
@@ -94,7 +107,6 @@ const phoneDialogOpen = ref(false);
 const phoneSessionCreating = ref(false);
 const phoneNowTick = ref(Date.now());
 const completedSave = ref(false);
-const categoryPickerOpen = ref(false);
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -104,14 +116,6 @@ const PHONE_POLL_INTERVAL_MS = 1000;
 let phoneRefreshRequestId = 0;
 let appliedFormKey: string | null = null;
 let lastEmittedEventSignature: string | null = null;
-
-const categoryOptions = [
-  { label: storyEventCategoryMeta.career.label, value: 'career' as const },
-  { label: storyEventCategoryMeta.relationship.label, value: 'relationship' as const },
-  { label: storyEventCategoryMeta.health.label, value: 'health' as const },
-  { label: storyEventCategoryMeta.milestone.label, value: 'milestone' as const },
-  { label: storyEventCategoryMeta.none.label, value: 'none' as const }
-];
 
 const existingMedia = computed(() => liveMedia.value ?? props.event?.media ?? []);
 const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
@@ -145,8 +149,9 @@ const coreSurfaceClass = computed(() => (
     : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
-const eventCategoryColor = (value: StoryEventCategory) => `var(--story-phase-${storyEventCategoryMeta[value].colorKey}-500)`;
-const selectedCategoryLabel = computed(() => categoryOptions.find((item) => item.value === category.value)?.label ?? storyEventCategoryMeta.none.label);
+const resolvedCategoryColorKey = computed(() => (
+  categoryId.value ? storyCategoryColorKey(storyCategories.value, categoryId.value, storyEventCategoryMeta[category.value].colorKey) : 'neutral'
+));
 const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
   return value || 'New Memory';
@@ -161,6 +166,7 @@ const eventPayloadSignature = (payload: EventFormPayload | null) => (
         payload.title,
         payload.eventDate,
         payload.category,
+        payload.categoryId,
         payload.colorKey,
         payload.description
       ])
@@ -258,7 +264,10 @@ watch(
     if (props.mode === 'edit' && props.event) {
       title.value = props.event.title;
       eventDate.value = props.event.eventDate;
-      category.value = props.event.category ?? 'none';
+      categoryId.value = props.event.categoryId
+        ?? storyCategoryIdFromLegacyEventCategory(props.event.category)
+        ?? storyCategoryIdFromLegacyColor(props.event.colorKey);
+      category.value = legacyEventCategoryFromStoryCategoryId(categoryId.value);
       description.value = props.event.description ?? '';
       queueMicrotask(() => {
         lastEmittedEventSignature = eventPayloadSignature(buildEventPayload());
@@ -269,6 +278,7 @@ watch(
 
     title.value = props.defaultDraft?.title?.trim() ?? '';
     eventDate.value = props.defaultDraft?.eventDate ?? props.defaultDate ?? '';
+    categoryId.value = null;
     category.value = 'none';
     description.value = props.defaultDraft?.description?.trim() ?? '';
     queueMicrotask(() => {
@@ -327,11 +337,7 @@ const removeDraftFile = (id: string) => {
   }
 };
 
-const resolveColorKey = (value: StoryEventCategory) => storyEventCategoryMeta[value].colorKey;
-const selectCategory = (value: StoryEventCategory) => {
-  category.value = value;
-  categoryPickerOpen.value = false;
-};
+const resolveColorKey = () => resolvedCategoryColorKey.value;
 
 const phoneSessionExpired = computed(() => {
   const s = phoneSession.value;
@@ -595,8 +601,9 @@ function buildEventPayload(): EventFormPayload | null {
   return {
     title: parsed.data.title,
     eventDate: parsed.data.eventDate,
-    category: category.value,
-    colorKey: resolveColorKey(category.value),
+    category: legacyEventCategoryFromStoryCategoryId(categoryId.value),
+    categoryId: categoryId.value,
+    colorKey: resolveColorKey(),
     description: description.value.trim() ? description.value.trim() : null
   };
 }
@@ -703,7 +710,7 @@ watch(
 );
 
 watch(
-  [title, eventDate, category, description],
+  [title, eventDate, categoryId, description],
   () => queueEventAutosave()
 );
 </script>
@@ -771,37 +778,11 @@ watch(
                   </div>
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
-                    <UPopover
-                      v-model:open="categoryPickerOpen"
-                      :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12 }"
-                    >
-                      <button
-                        type="button"
-                        class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium leading-5 shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                      >
-                        <span class="flex min-w-0 items-center gap-2 truncate">
-                          <span class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="{ backgroundColor: eventCategoryColor(category) }" />
-                          <span class="truncate">{{ selectedCategoryLabel }}</span>
-                        </span>
-                        <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
-                      </button>
-
-                      <template #content>
-                        <div class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default">
-                          <button
-                            v-for="item in categoryOptions"
-                            :key="item.value"
-                            type="button"
-                            class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
-                            @click="selectCategory(item.value)"
-                          >
-                            <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="{ backgroundColor: eventCategoryColor(item.value) }" />
-                            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ item.label }}</span>
-                            <UIcon v-if="category === item.value" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
-                          </button>
-                        </div>
-                      </template>
-                    </UPopover>
+                    <StoryCategoryPicker
+                      v-model="categoryId"
+                      :used-category-ids="usedCategoryIds"
+                      @category-deleted="emit('category-deleted', $event)"
+                    />
                   </div>
                 </div>
 

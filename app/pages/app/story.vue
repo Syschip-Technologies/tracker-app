@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { StoryEventCategory, StoryEventMediaItem } from '~~/lib/domain/story';
+import {
+  storyCategoryIdFromLegacyColor,
+  storyCategoryIdFromLegacyEventCategory
+} from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
 
@@ -12,6 +16,7 @@ type EventModalSavePayload = {
     title: string;
     eventDate: string;
     category: StoryEventCategory;
+    categoryId: string | null;
     colorKey: string;
     description: string | null;
   };
@@ -19,6 +24,7 @@ type EventModalSavePayload = {
     title?: string;
     eventDate?: string;
     category?: StoryEventCategory;
+    categoryId?: string | null;
     colorKey?: string;
     description?: string | null;
   };
@@ -33,6 +39,7 @@ type PhaseModalSavePayload = {
     title: string;
     startDate: string;
     endDate: string | null;
+    categoryId: string | null;
     colorKey: string;
     description: string | null;
   };
@@ -40,6 +47,7 @@ type PhaseModalSavePayload = {
     title?: string;
     startDate?: string;
     endDate?: string | null;
+    categoryId?: string | null;
     colorKey?: string;
     description?: string | null;
   };
@@ -146,6 +154,20 @@ const deleteConfirmLoading = ref(false);
 
 const editingPhase = computed(() => phases.value.find((p) => p.id === editingPhaseId.value) ?? null);
 const editingEvent = computed(() => events.value.find((e) => e.id === editingEventId.value) ?? null);
+const usedStoryCategoryIds = computed(() => {
+  const ids = new Set<string>();
+  for (const phase of phases.value) {
+    const categoryId = phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey);
+    if (categoryId) ids.add(categoryId);
+  }
+  for (const event of events.value) {
+    const categoryId = event.categoryId
+      ?? storyCategoryIdFromLegacyEventCategory(event.category)
+      ?? storyCategoryIdFromLegacyColor(event.colorKey);
+    if (categoryId) ids.add(categoryId);
+  }
+  return [...ids];
+});
 
 const openCreatePhase = (startDate?: string | null) => {
   editingPhaseId.value = null;
@@ -272,6 +294,21 @@ const handleAttachEventMedia = async (eventId: string, files: File[]) => {
       color: 'error'
     });
   }
+};
+
+const handleStoryCategoryDeleted = async (categoryId: string) => {
+  const phaseUpdates = phases.value
+    .filter((phase) => (phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey)) === categoryId)
+    .map((phase) => updatePhase(phase.id, { categoryId: null, colorKey: 'neutral' }));
+  const eventUpdates = events.value
+    .filter((event) => (
+      event.categoryId
+      ?? storyCategoryIdFromLegacyEventCategory(event.category)
+      ?? storyCategoryIdFromLegacyColor(event.colorKey)
+    ) === categoryId)
+    .map((event) => updateEvent(event.id, { categoryId: null, category: 'none', colorKey: 'neutral' }));
+
+  await Promise.allSettled([...phaseUpdates, ...eventUpdates]);
 };
 
 watch(phaseModalOpen, (isOpen) => {
@@ -733,6 +770,7 @@ const handleConfirm = () => {
         :mode="phaseModalMode"
         :phase="editingPhase"
         :phases="phases"
+        :used-category-ids="usedStoryCategoryIds"
         :default-start-date="phaseModalDefaultStartDate"
         :saving="phaseModalSaving"
         :submit-error="phaseModalSubmitError"
@@ -740,6 +778,7 @@ const handleConfirm = () => {
         @attach-media="handleAttachPhaseMedia"
         @delete="requestDeletePhase"
         @phone-media-attached="handlePhasePhoneMediaAttached"
+        @category-deleted="handleStoryCategoryDeleted"
       />
 
       <EventModal
@@ -748,10 +787,12 @@ const handleConfirm = () => {
         :event="editingEvent"
         :default-date="eventModalDefaultDate"
         :default-draft="eventModalDraft"
+        :used-category-ids="usedStoryCategoryIds"
         @save="handleSaveEvent"
         @attach-media="handleAttachEventMedia"
         @delete="requestDeleteEvent"
         @phone-media-attached="handleEventPhoneMediaAttached"
+        @category-deleted="handleStoryCategoryDeleted"
       />
 
       <StoryDeleteConfirmModal

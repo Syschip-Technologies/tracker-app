@@ -8,6 +8,11 @@ import {
   journalStatusSeriesSchema,
   journalTagSchema
 } from './journal';
+import {
+  cloneStoryCategories,
+  createDefaultStoryCategories,
+  storyCategorySchema
+} from './story';
 
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
@@ -108,6 +113,23 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
     }));
   }
 
+  if (Array.isArray(value.storyCategories)) {
+    const defaultCategories = createDefaultStoryCategories();
+    const defaultCategoryById = new Map(defaultCategories.map((category) => [category.id, category]));
+    const rawCategories = (value.storyCategories as unknown[]).filter((category): category is Record<string, unknown> => (
+      !!category && typeof category === 'object' && !Array.isArray(category)
+    ));
+    value.storyCategories = rawCategories.map((category, index) => ({
+      ...category,
+      swatch: coerceJournalSwatch(
+        category.swatch,
+        typeof category.id === 'string' ? (defaultCategoryById.get(category.id)?.swatch ?? 'blue') : 'blue'
+      ),
+      enabled: category.enabled !== false,
+      sortOrder: index
+    }));
+  }
+
   if (value.journalCardStatusColoringMode != null) {
     value.journalCardStatusColoringMode = coerceJournalCardStatusColoringMode(value.journalCardStatusColoringMode);
   } else if (typeof value.tintJournalCards === 'boolean') {
@@ -143,6 +165,7 @@ const userPreferencesShape = z.object({
   journalCardTintStatusSeriesId: z.string().min(1).max(48).nullable().default(JOURNAL_MOOD_SERIES_ID),
   journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
   journalTags: z.array(journalTagSchema).default(createDefaultJournalTags()),
+  storyCategories: z.array(storyCategorySchema).default(createDefaultStoryCategories()),
   journalYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
   journalMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
   journalShowMonths: z.boolean().default(true),

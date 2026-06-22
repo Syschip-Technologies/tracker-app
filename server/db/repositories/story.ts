@@ -5,6 +5,8 @@ import { getDb } from '../client';
 import { dayMedia, media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
 import {
   normalizeStoryEventCategory,
+  storyCategoryIdFromLegacyColor,
+  storyCategoryIdFromLegacyEventCategory,
   storyBucketItemCreateSchema,
   storyBucketItemSchema,
   storyBucketItemUpdateSchema,
@@ -81,6 +83,7 @@ function mapPhase(row: StoryPhaseRow, mediaItems: StoryEventMediaItem[] = []): S
     title: row.title,
     startDate: row.startDate,
     endDate: row.endDate ?? null,
+    categoryId: (row as { categoryId?: string | null }).categoryId ?? storyCategoryIdFromLegacyColor(row.colorKey),
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
     media: mediaItems,
@@ -96,6 +99,9 @@ function mapEvent(row: StoryEventRow, mediaItems: StoryEventMediaItem[] = []): S
     title: row.title,
     eventDate: row.eventDate,
     category: normalizeStoryEventCategory((row as { category?: string | null }).category ?? null),
+    categoryId: (row as { categoryId?: string | null }).categoryId
+      ?? storyCategoryIdFromLegacyEventCategory((row as { category?: string | null }).category ?? null)
+      ?? storyCategoryIdFromLegacyColor(row.colorKey),
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
     media: mediaItems,
@@ -353,6 +359,7 @@ export async function createPhase(userId: string, input: StoryPhaseCreateInput):
     title,
     startDate,
     endDate: payload.endDate ?? null,
+    categoryId: payload.categoryId ?? null,
     colorKey: payload.colorKey ?? 'violet',
     description: payload.description ?? null,
     sortOrder,
@@ -406,6 +413,7 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
       title: payload.title,
       startDate: payload.startDate,
       endDate: payload.endDate === undefined ? undefined : (payload.endDate ?? null),
+      categoryId: payload.categoryId === undefined ? undefined : payload.categoryId,
       colorKey: payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),
       sortOrder: payload.sortOrder,
@@ -1108,6 +1116,7 @@ export async function createEvent(userId: string, input: StoryEventCreateInput):
     title,
     eventDate,
     category: payload.category ?? 'none',
+    categoryId: payload.categoryId ?? null,
     colorKey: payload.colorKey ?? 'violet',
     description: payload.description ?? null,
     createdAt,
@@ -1135,6 +1144,7 @@ export async function updateEvent(userId: string, eventId: string, patch: StoryE
       title: payload.title,
       eventDate: payload.eventDate,
       category: payload.category,
+      categoryId: payload.categoryId === undefined ? undefined : payload.categoryId,
       colorKey: payload.colorKey === undefined ? undefined : payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),
       updatedAt
