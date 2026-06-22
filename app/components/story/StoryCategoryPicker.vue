@@ -185,15 +185,6 @@ function selectCategory(categoryId: string | null) {
       <div class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-2 shadow-lg ring ring-default">
         <template v-if="!editMode">
           <button
-            type="button"
-            class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
-            @click="selectCategory(null)"
-          >
-            <span class="h-3.5 w-3.5 shrink-0" :class="noneDotClass" />
-            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
-            <UIcon v-if="!modelValue" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
-          </button>
-          <button
             v-for="category in storyCategories.filter((item) => item.enabled)"
             :key="category.id"
             type="button"
@@ -206,6 +197,15 @@ function selectCategory(categoryId: string | null) {
             />
             <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ category.label }}</span>
             <UIcon v-if="modelValue === category.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
+          </button>
+          <button
+            type="button"
+            class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+            @click="selectCategory(null)"
+          >
+            <span class="h-3.5 w-3.5 shrink-0" :class="noneDotClass" />
+            <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
+            <UIcon v-if="!modelValue" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
           <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
             <UButton
