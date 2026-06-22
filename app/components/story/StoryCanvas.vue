@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
-import { normalizeStoryEventCategory, storyEventCategoryMeta } from '~~/lib/domain/story';
+import {
+  normalizeStoryEventCategory,
+  storyCategoryColorKey,
+  storyCategoryIdFromLegacyColor,
+  storyCategoryIdFromLegacyEventCategory,
+  storyEventCategoryMeta
+} from '~~/lib/domain/story';
 import {
   buildStoryTimelineRows,
   buildStoryTimelineSections,
@@ -248,7 +254,7 @@ const PHASE_MARKER_BOUNDARY_CLEARANCE_PX = 0;
 const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
-const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
+const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'cyan', 'lime', 'orange', 'pink', 'neutral']);
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const rectOverlapArea = (left: LayoutRect, right: LayoutRect) => {
@@ -374,6 +380,7 @@ const sectionElementByKey = new Map<string, HTMLElement>();
 const quickNavOpen = ref(false);
 const rightPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
 const rightPanelWidthPx = useState<number>('story.rightPanelWidthPx', () => 260);
+const { storyCategories } = useUserPreferences();
 
 const lightboxOpen = ref(false);
 const lightboxItems = ref<StoryEventMediaItem[]>([]);
@@ -391,20 +398,39 @@ const safePhases = computed<StoryPhase[]>(() => (
     ? props.phases.filter((phase): phase is StoryPhase => !!phase && typeof phase.id === 'string')
     : []
 ));
+const routedPhases = computed<StoryPhase[]>(() => (
+  safePhases.value.map((phase) => ({
+    ...phase,
+    categoryId: phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey),
+    colorKey: storyCategoryColorKey(storyCategories.value, phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey), phase.colorKey)
+  }))
+));
+const routedEvents = computed<StoryEvent[]>(() => (
+  safeEvents.value.map((event) => {
+    const categoryId = event.categoryId
+      ?? storyCategoryIdFromLegacyEventCategory(event.category)
+      ?? storyCategoryIdFromLegacyColor(event.colorKey);
+    return {
+      ...event,
+      categoryId,
+      colorKey: storyCategoryColorKey(storyCategories.value, categoryId, event.colorKey ?? storyEventCategoryMeta[normalizeStoryEventCategory(event.category)].colorKey)
+    };
+  })
+));
 
 const sortedEventsDesc = computed(() => {
-  return [...safeEvents.value].sort((a, b) => {
+  return [...routedEvents.value].sort((a, b) => {
     if (a.eventDate !== b.eventDate) return a.eventDate < b.eventDate ? 1 : -1;
     return a.title.localeCompare(b.title);
   });
 });
 
 const phaseById = computed(() => {
-  return new Map(safePhases.value.map((phase) => [phase.id, phase]));
+  return new Map(routedPhases.value.map((phase) => [phase.id, phase]));
 });
 const phaseStartRankById = computed(() => {
   return new Map(
-    [...safePhases.value]
+    [...routedPhases.value]
       .sort((left, right) => {
         if (left.startDate !== right.startDate) return left.startDate < right.startDate ? 1 : -1;
         if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
@@ -463,8 +489,8 @@ const phaseMarkerRowHeightForLayout = (phases: StoryPhase[]) => {
 
 const groupedRows = computed(() => {
   const baseRows = buildStoryTimelineRows({
-    events: safeEvents.value,
-    phases: safePhases.value,
+    events: routedEvents.value,
+    phases: routedPhases.value,
     birthDate: props.birthDate,
     todayDate: nowKey.value
   });
@@ -752,7 +778,7 @@ const ribbonModel = computed(() => {
   return buildStoryRibbonModel({
     birthDate: props.birthDate,
     todayDate: nowKey.value,
-    phases: safePhases.value,
+    phases: routedPhases.value,
     anchors: ribbonAnchors.value,
     collapseZones: [],
     visibleDateRanges: ribbonVisibleDateRanges.value,
@@ -1454,7 +1480,7 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
 };
 const eventPreviewPlanById = computed(() => {
   const map = new Map<string, EventMediaPreviewPlan>();
-  for (const event of safeEvents.value) {
+  for (const event of routedEvents.value) {
     map.set(event.id, buildEventPreviewPlan(event, eventCardWidthPx.value));
   }
   return map;

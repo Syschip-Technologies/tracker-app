@@ -19,6 +19,8 @@ import {
 } from '~~/lib/domain/userPreferences';
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
 import { cloneJournalStatusSeries, cloneJournalTags } from '~~/lib/domain/journal';
+import type { StoryCategory } from '~~/lib/domain/story';
+import { cloneStoryCategories } from '~~/lib/domain/story';
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
 const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
@@ -956,6 +958,14 @@ export function useUserPreferences() {
     };
   };
 
+  const setStoryCategories = (value: StoryCategory[]) => {
+    const next = cloneStoryCategories(value);
+    state.value = {
+      ...state.value,
+      storyCategories: next
+    };
+  };
+
   const setJournalYear = (value: number) => {
     const nextYear = clampYear(value);
     const nextMonth = clampMonth(state.value.journalMonth, nextYear);
@@ -1109,6 +1119,7 @@ export function useUserPreferences() {
     journalCardTintStatusSeriesId: computed(() => state.value.journalCardTintStatusSeriesId),
     journalStatusSeries: computed(() => state.value.journalStatusSeries),
     journalTags: computed(() => state.value.journalTags),
+    storyCategories: computed(() => state.value.storyCategories),
     journalYear: computed(() => state.value.journalYear),
     journalMonth: computed(() => state.value.journalMonth),
     journalShowMonths: computed(() => state.value.journalShowMonths),
@@ -1143,6 +1154,7 @@ export function useUserPreferences() {
     setJournalCardTintStatusSeriesId,
     setJournalStatusSeries,
     setJournalTags,
+    setStoryCategories,
     setJournalYear,
     setJournalMonth,
     setJournalShowMonths,
