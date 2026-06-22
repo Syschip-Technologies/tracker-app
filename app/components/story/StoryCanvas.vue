@@ -233,6 +233,7 @@ const EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES = 0;
 const EVENT_MEDIA_STRIP_GAP_PX = 10;
 const EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX = 16;
 const EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX = 16;
+const STORY_MEDIA_CARD_MIN_WIDTH_PX = 220;
 const PHASE_MARKER_MEDIA_MAX_WIDTH_PX = 640;
 const PHASE_MARKER_TITLE_MIN_WIDTH_PX = 206;
 const PHASE_MARKER_TITLE_MAX_WIDTH_PX = 330;
@@ -692,12 +693,10 @@ const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   : storyFieldRightPx.value - rightCardMinLeftPx();
 const phaseMarkerWidthForSide = (phase: StoryPhase, side: 'left' | 'right') => {
   const availableWidth = Math.max(1, Math.floor(phaseMarkerAvailableWidth(side)));
-  const hasMedia = phaseMediaItems(phase).length > 0;
-  if (hasMedia) {
-    return Math.max(
-      PHASE_MARKER_TITLE_MIN_WIDTH_PX,
-      Math.min(PHASE_MARKER_MEDIA_MAX_WIDTH_PX, eventCardWidthPx.value, availableWidth)
-    );
+  const mediaItems = phaseMediaItems(phase);
+  if (mediaItems.length > 0) {
+    const maxWidth = Math.min(PHASE_MARKER_MEDIA_MAX_WIDTH_PX, eventCardWidthPx.value, availableWidth);
+    return storyMediaCardWidth(mediaItems, maxWidth, STORY_MEDIA_CARD_MIN_WIDTH_PX);
   }
 
   const titleDrivenWidth = Math.ceil((phase.title.trim().length * PHASE_MARKER_TITLE_CHAR_WIDTH_PX) + PHASE_MARKER_TITLE_CHROME_WIDTH_PX);
@@ -1008,7 +1007,11 @@ const phaseMarkerSideOptions = (anchor: StoryRibbonPhaseStartAnchor): StoryCardP
 const phaseMediaItems = (phase: StoryPhase | null | undefined) => {
   return Array.isArray(phase?.media) ? phase.media.filter((media) => eventMediaUrl(media)) : [];
 };
-const buildPhasePreviewPlan = (phase: StoryPhase, cardWidth: number): PhaseMediaPreviewPlan => {
+const buildPhasePreviewPlan = (
+  phase: StoryPhase,
+  cardWidth: number,
+  mediaWidthBasis = cardWidth
+): PhaseMediaPreviewPlan => {
   const mediaItems = phaseMediaItems(phase);
   if (!mediaItems.length) {
     return {
@@ -1019,7 +1022,7 @@ const buildPhasePreviewPlan = (phase: StoryPhase, cardWidth: number): PhaseMedia
     };
   }
 
-  const mediaHeight = storyMediaStripHeightPx(cardWidth);
+  const mediaHeight = storyMediaStripHeightPx(mediaWidthBasis);
   return {
     estimatedCardHeight: PHASE_MARKER_TEXT_CHROME_HEIGHT_PX + mediaHeight,
     mediaHeight,
@@ -1122,7 +1125,7 @@ const storyCardPlacementSize = (
   side: StoryCardPlacementSide
 ) => {
   if (candidate.kind === 'event') {
-    const cardWidth = eventCardWidthPx.value;
+    const cardWidth = eventCardWidthForEvent(candidate.entry.event);
     return {
       cardWidth,
       cardHeight: eventCardHeightPx(candidate.entry.event),
@@ -1130,7 +1133,12 @@ const storyCardPlacementSize = (
     };
   }
   const cardWidth = phaseMarkerWidthForSide(candidate.phase, side);
-  const previewPlan = buildPhasePreviewPlan(candidate.phase, cardWidth);
+  const mediaWidthBasis = Math.min(
+    PHASE_MARKER_MEDIA_MAX_WIDTH_PX,
+    eventCardWidthPx.value,
+    Math.max(1, Math.floor(phaseMarkerAvailableWidth(side)))
+  );
+  const previewPlan = buildPhasePreviewPlan(candidate.phase, cardWidth, mediaWidthBasis);
   return {
     cardWidth,
     cardHeight: phaseMarkerHeightById[candidate.phase.id] ?? previewPlan.estimatedCardHeight,
@@ -1430,6 +1438,29 @@ const eventMediaAspectRatio = (media: StoryEventMediaItem) => {
   }
   return 1.18;
 };
+const storyMediaCardWidth = (
+  mediaItems: StoryEventMediaItem[],
+  maxWidth: number,
+  minWidth: number
+) => {
+  const safeMaxWidth = Math.max(1, Math.floor(maxWidth));
+  if (!mediaItems.length) return safeMaxWidth;
+
+  const mediaHeight = storyMediaStripHeightPx(safeMaxWidth);
+  const itemHeight = Math.max(86, mediaHeight - EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX);
+  const contentWidth = mediaItems.reduce((sum, media, index) => {
+    const itemWidth = Math.max(1, Math.round(itemHeight * eventMediaAspectRatio(media)));
+    return sum + itemWidth + (index > 0 ? EVENT_MEDIA_STRIP_GAP_PX : 0);
+  }, 0);
+  const preferredWidth = Math.ceil(contentWidth + EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX);
+  const safeMinWidth = Math.min(minWidth, safeMaxWidth);
+  return clampNumber(preferredWidth, safeMinWidth, safeMaxWidth);
+};
+const eventCardWidthForEvent = (event: StoryEvent) => {
+  const mediaItems = eventMediaItems(event).filter((media) => eventMediaUrl(media));
+  if (!mediaItems.length) return eventCardWidthPx.value;
+  return storyMediaCardWidth(mediaItems, eventCardWidthPx.value, STORY_MEDIA_CARD_MIN_WIDTH_PX);
+};
 const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, maxCardHeight: number) => {
   if (!eventHasDescription(event)) return 0;
   const available = maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - mediaHeight - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX;
@@ -1438,7 +1469,11 @@ const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, ma
   const minLines = hasMedia ? EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES : EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES;
   return clampNumber(Math.floor(available / EVENT_CARD_DESC_LINE_HEIGHT_PX), minLines, maxLines);
 };
-const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMediaPreviewPlan => {
+const buildEventPreviewPlan = (
+  event: StoryEvent,
+  cardWidth: number,
+  mediaWidthBasis = cardWidth
+): EventMediaPreviewPlan => {
   const maxCardHeight = eventCardMaxHeightPx();
   const allMediaItems = eventMediaItems(event);
   const mediaItems = allMediaItems.filter((media) => eventMediaUrl(media));
@@ -1456,7 +1491,7 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
     };
   }
 
-  const mediaHeight = storyMediaStripHeightPx(cardWidth);
+  const mediaHeight = storyMediaStripHeightPx(mediaWidthBasis);
   const descriptionLines = eventDescriptionLinesForPlan(event, mediaHeight, maxCardHeight);
 
   return {
@@ -1475,11 +1510,19 @@ const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMedia
 const eventPreviewPlanById = computed(() => {
   const map = new Map<string, EventMediaPreviewPlan>();
   for (const event of routedEvents.value) {
-    map.set(event.id, buildEventPreviewPlan(event, eventCardWidthPx.value));
+    map.set(event.id, buildEventPreviewPlan(
+      event,
+      eventCardWidthForEvent(event),
+      eventCardWidthPx.value
+    ));
   }
   return map;
 });
-const eventPreviewPlan = (event: StoryEvent) => eventPreviewPlanById.value.get(event.id) ?? buildEventPreviewPlan(event, eventCardWidthPx.value);
+const eventPreviewPlan = (event: StoryEvent) => eventPreviewPlanById.value.get(event.id) ?? buildEventPreviewPlan(
+  event,
+  eventCardWidthForEvent(event),
+  eventCardWidthPx.value
+);
 const mediaStripViewportWidth = (strip: MediaStripModel) => Math.max(1, strip.cardWidth - EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX);
 const mediaStripItemHeight = (strip: MediaStripModel) => Math.max(86, strip.mediaHeight - EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX);
 const mediaStripItemWidth = (strip: MediaStripModel, media: StoryEventMediaItem) => {
