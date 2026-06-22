@@ -207,7 +207,6 @@ export function useStoryData() {
       id: tempId,
       title: payload.title,
       eventDate: payload.eventDate,
-      category: payload.category ?? 'none',
       categoryId: payload.categoryId ?? null,
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
@@ -239,7 +238,6 @@ export function useStoryData() {
     const optimistic: StoryEvent = {
       ...existing,
       ...patch,
-      category: patch.category === undefined ? existing.category : patch.category,
       categoryId: patch.categoryId === undefined ? existing.categoryId : patch.categoryId,
       colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
       description: patch.description === undefined ? existing.description : patch.description,

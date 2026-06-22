@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { z } from 'zod';
 import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
-import {
-  storyCategoryColorKey,
-  storyCategoryIdFromLegacyColor
-} from '~~/lib/domain/story';
+import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import type { MediaKind } from '~~/lib/domain/media';
@@ -274,7 +271,7 @@ watch(
       endDate.value = props.phase.endDate ?? '';
       lastAutoEndDate.value = null;
       isOngoing.value = !props.phase.endDate;
-      categoryId.value = props.phase.categoryId ?? storyCategoryIdFromLegacyColor(props.phase.colorKey);
+      categoryId.value = props.phase.categoryId ?? null;
       colorKey.value = props.phase.colorKey || 'violet';
       description.value = props.phase.description ?? '';
       queueMicrotask(() => {

@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
-import {
-  normalizeStoryEventCategory,
-  storyCategoryColorKey,
-  storyCategoryIdFromLegacyColor,
-  storyCategoryIdFromLegacyEventCategory,
-  storyEventCategoryMeta
-} from '~~/lib/domain/story';
+import { storyCategoryColorKey } from '~~/lib/domain/story';
 import {
   buildStoryTimelineSections,
   monthKeyForDate,
@@ -128,18 +122,9 @@ const storyColorValue = (key: string | null | undefined) => {
 };
 
 const phaseBaseColorKey = (phase: StoryPhase) => (
-  storyCategoryColorKey(storyCategories.value, phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey), phase.colorKey)
+  storyCategoryColorKey(storyCategories.value, phase.categoryId, 'neutral')
 );
-const eventBaseColorKey = (event: StoryEvent) => {
-  const categoryId = event.categoryId
-    ?? storyCategoryIdFromLegacyEventCategory(event.category)
-    ?? storyCategoryIdFromLegacyColor(event.colorKey);
-  return storyCategoryColorKey(
-    storyCategories.value,
-    categoryId,
-    event.colorKey ?? storyEventCategoryMeta[normalizeStoryEventCategory(event.category)].colorKey
-  );
-};
+const eventBaseColorKey = (event: StoryEvent) => storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral');
 
 const phaseDisplayColorKeyById = computed(() => {
   const orderedPhases = [...(props.phases ?? [])].sort((left, right) => {

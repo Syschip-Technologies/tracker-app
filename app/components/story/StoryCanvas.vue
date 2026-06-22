@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
-import {
-  normalizeStoryEventCategory,
-  storyCategoryColorKey,
-  storyCategoryIdFromLegacyColor,
-  storyCategoryIdFromLegacyEventCategory,
-  storyEventCategoryMeta
-} from '~~/lib/domain/story';
+import { storyCategoryColorKey } from '~~/lib/domain/story';
 import {
   buildStoryTimelineRows,
   buildStoryTimelineSections,
@@ -401,21 +395,14 @@ const safePhases = computed<StoryPhase[]>(() => (
 const routedPhases = computed<StoryPhase[]>(() => (
   safePhases.value.map((phase) => ({
     ...phase,
-    categoryId: phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey),
-    colorKey: storyCategoryColorKey(storyCategories.value, phase.categoryId ?? storyCategoryIdFromLegacyColor(phase.colorKey), phase.colorKey)
+    colorKey: storyCategoryColorKey(storyCategories.value, phase.categoryId, 'neutral')
   }))
 ));
 const routedEvents = computed<StoryEvent[]>(() => (
-  safeEvents.value.map((event) => {
-    const categoryId = event.categoryId
-      ?? storyCategoryIdFromLegacyEventCategory(event.category)
-      ?? storyCategoryIdFromLegacyColor(event.colorKey);
-    return {
-      ...event,
-      categoryId,
-      colorKey: storyCategoryColorKey(storyCategories.value, categoryId, event.colorKey ?? storyEventCategoryMeta[normalizeStoryEventCategory(event.category)].colorKey)
-    };
-  })
+  safeEvents.value.map((event) => ({
+    ...event,
+    colorKey: storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral')
+  }))
 ));
 
 const sortedEventsDesc = computed(() => {
@@ -1394,15 +1381,6 @@ const phaseMarkerDotStyle = (marker: PhaseStartMarkerLayout) => {
     backgroundColor: phaseDisplayColor(marker.phase.id),
     filter: active ? 'var(--story-phase-hover-filter)' : undefined
   };
-};
-const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
-  const normalized = normalizeStoryEventCategory(entry.event.category);
-  return entry.event.colorKey || storyEventCategoryMeta[normalized].colorKey;
-};
-const eventCategoryLabel = (event: StoryEvent) => {
-  const normalized = normalizeStoryEventCategory(event.category);
-  const label = storyEventCategoryMeta[normalized].label;
-  return label === 'No category' ? null : label;
 };
 const eventHasDescription = (event: StoryEvent) => Boolean(event.description?.trim());
 const eventCardMaxHeightPx = () => Math.min(

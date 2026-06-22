@@ -23,6 +23,7 @@ const open = ref(false);
 const editMode = ref(false);
 const draft = ref<StoryCategory[]>([]);
 const inlineError = ref<string | null>(null);
+const pendingDeletedUsedCategoryIds = ref<string[]>([]);
 
 const {
   storyCategories,
@@ -60,6 +61,7 @@ function cancelEdit() {
   editMode.value = false;
   draft.value = [];
   inlineError.value = null;
+  pendingDeletedUsedCategoryIds.value = [];
 }
 
 async function saveEdit() {
@@ -81,9 +83,13 @@ async function saveEdit() {
 
   setStoryCategories(normalized);
   await persistNow();
+  for (const categoryId of pendingDeletedUsedCategoryIds.value) {
+    emit('category-deleted', categoryId);
+  }
   editMode.value = false;
   draft.value = [];
   inlineError.value = null;
+  pendingDeletedUsedCategoryIds.value = [];
 }
 
 function addCategory() {
@@ -107,7 +113,9 @@ function removeCategory(categoryId: string) {
       `Delete "${category.label}"? Existing phases and memories using it will become uncategorized.`
     );
     if (!confirmed) return;
-    emit('category-deleted', categoryId);
+    if (!pendingDeletedUsedCategoryIds.value.includes(categoryId)) {
+      pendingDeletedUsedCategoryIds.value = [...pendingDeletedUsedCategoryIds.value, categoryId];
+    }
     if (props.modelValue === categoryId) emit('update:modelValue', null);
   }
 
