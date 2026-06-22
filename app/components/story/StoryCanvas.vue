@@ -1394,7 +1394,7 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
       ? `linear-gradient(135deg, color-mix(in srgb, ${color} 52%, var(--story-phase-marker-bg-strong) 48%), color-mix(in srgb, ${color} 34%, var(--story-phase-marker-bg-base) 66%))`
       : `linear-gradient(135deg, color-mix(in srgb, ${color} 42%, var(--story-phase-marker-bg-strong) 58%), color-mix(in srgb, ${color} 26%, var(--story-phase-marker-bg-base) 74%))`,
     boxShadow: active
-      ? `0 0 0 1px color-mix(in srgb, ${color} 22%, transparent), 0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
+      ? `0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
       : 'none',
     color: 'var(--story-phase-marker-text)'
   };
@@ -1404,6 +1404,16 @@ const phaseMarkerDotStyle = (marker: PhaseStartMarkerLayout) => {
   return {
     backgroundColor: phaseDisplayColor(marker.phase.id),
     filter: active ? 'var(--story-phase-hover-filter)' : undefined
+  };
+};
+const eventCardTextSurfaceStyle = (event: StoryEvent) => {
+  if (!event.categoryId) {
+    return { background: 'var(--story-event-card-body-bg)' };
+  }
+  const categoryColorKey = storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral');
+  const categoryColor = phaseColor(categoryColorKey);
+  return {
+    background: `color-mix(in srgb, ${categoryColor} 12%, var(--story-event-card-body-bg) 88%)`
   };
 };
 const eventHasDescription = (event: StoryEvent) => Boolean(event.description?.trim());
@@ -1882,7 +1892,7 @@ const baseRailD = computed(() => {
           <!-- Text body: distinct surface bg -->
           <div
             class="px-4 pb-4 pt-3"
-            :style="{ background: 'var(--story-event-card-body-bg)' }"
+            :style="eventCardTextSurfaceStyle(layout.entry.event)"
           >
             <div
               v-if="layout.previewPlan.mediaItems.length"
