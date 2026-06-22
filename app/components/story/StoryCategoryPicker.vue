@@ -33,8 +33,9 @@ const {
 
 const usedIds = computed(() => new Set(props.usedCategoryIds ?? []));
 const selectedCategory = computed(() => resolveStoryCategory(storyCategories.value, props.modelValue));
-const selectedLabel = computed(() => selectedCategory.value?.label ?? 'No category');
+const selectedLabel = computed(() => selectedCategory.value?.label ?? 'None');
 const selectedColorKey = computed(() => storyCategoryColorKey(storyCategories.value, props.modelValue, 'neutral'));
+const noneDotClass = 'rounded-full border border-dotted border-[color:var(--ui-text-muted)] bg-transparent';
 
 const swatchColor = (swatch: string) => `var(--story-phase-${swatch}-500)`;
 
@@ -145,8 +146,9 @@ function updateDraftSwatch(categoryId: string, swatch: JournalPresetSwatch) {
     >
       <span class="flex min-w-0 items-center gap-2 truncate">
         <span
-          class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-          :style="{ backgroundColor: swatchColor(selectedColorKey) }"
+          class="h-3 w-3 shrink-0"
+          :class="selectedCategory ? 'rounded-full border border-black/8 dark:border-white/15' : noneDotClass"
+          :style="selectedCategory ? { backgroundColor: swatchColor(selectedColorKey) } : undefined"
         />
         <span class="truncate">{{ selectedLabel }}</span>
       </span>
@@ -156,19 +158,13 @@ function updateDraftSwatch(categoryId: string, swatch: JournalPresetSwatch) {
     <template #content>
       <div class="w-[21rem] max-w-[calc(100vw-2rem)] rounded-md bg-default p-2 shadow-lg ring ring-default">
         <template v-if="!editMode">
-          <div class="flex items-center justify-between px-1 pb-1">
-            <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Categories</p>
-            <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" @click="startEdit">
-              Edit
-            </UButton>
-          </div>
           <button
             type="button"
             class="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
             @click="selectCategory(null)"
           >
-            <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-default bg-[color:var(--story-default-time-phase)]" />
-            <span class="flex-1 truncate">No category</span>
+            <span class="h-3.5 w-3.5 shrink-0" :class="noneDotClass" />
+            <span class="flex-1 truncate">None</span>
             <UIcon v-if="!modelValue" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
           <button
@@ -185,16 +181,20 @@ function updateDraftSwatch(categoryId: string, swatch: JournalPresetSwatch) {
             <span class="flex-1 truncate">{{ category.label }}</span>
             <UIcon v-if="modelValue === category.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
+          <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
+            <UButton
+              color="primary"
+              variant="soft"
+              size="xs"
+              class="justify-start px-3 text-sm"
+              @click.stop="startEdit"
+            >
+              Edit
+            </UButton>
+          </div>
         </template>
 
         <template v-else>
-          <div class="flex items-center justify-between gap-2 px-1 pb-2">
-            <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Edit categories</p>
-            <div class="flex items-center gap-1">
-              <UButton size="xs" color="neutral" variant="ghost" @click="cancelEdit">Cancel</UButton>
-              <UButton size="xs" color="neutral" variant="outline" class="app-soft-primary-action" @click="saveEdit">Save</UButton>
-            </div>
-          </div>
           <div class="max-h-[19rem] space-y-2 overflow-y-auto pr-1">
             <div
               v-for="category in draft"
@@ -233,17 +233,22 @@ function updateDraftSwatch(categoryId: string, swatch: JournalPresetSwatch) {
             </div>
           </div>
           <UAlert v-if="inlineError" color="error" variant="soft" :title="inlineError" class="mt-2" />
-          <UButton
-            block
-            size="sm"
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-plus"
-            class="mt-2"
-            @click="addCategory"
-          >
-            Add category
-          </UButton>
+          <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-plus"
+              class="justify-start px-3 text-sm"
+              @click="addCategory"
+            >
+              Add
+            </UButton>
+            <div class="flex items-center gap-1">
+              <UButton size="xs" color="neutral" variant="ghost" @click="cancelEdit">Cancel</UButton>
+              <UButton size="xs" color="neutral" variant="outline" class="app-soft-primary-action" @click="saveEdit">Save</UButton>
+            </div>
+          </div>
         </template>
       </div>
     </template>

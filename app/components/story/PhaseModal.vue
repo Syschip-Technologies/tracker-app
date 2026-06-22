@@ -109,10 +109,6 @@ const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles
 const resolvedCategoryColorKey = computed(() => (
   categoryId.value ? storyCategoryColorKey(storyCategories.value, categoryId.value, colorKey.value) : 'neutral'
 ));
-const defaultPhaseCategoryId = computed(() => {
-  const learning = storyCategories.value.find((category) => category.id === 'learning' && category.enabled);
-  return learning?.id ?? storyCategories.value.find((category) => category.enabled)?.id ?? null;
-});
 const modalHeaderTitle = computed(() => {
   const value = title.value.trim();
   return value || 'New Phase';
@@ -288,8 +284,8 @@ watch(
         endDate.value = '';
         lastAutoEndDate.value = null;
       }
-      categoryId.value = defaultPhaseCategoryId.value;
-      colorKey.value = 'violet';
+      categoryId.value = null;
+      colorKey.value = 'neutral';
       description.value = '';
       queueMicrotask(() => {
         isApplyingPhaseState = false;
