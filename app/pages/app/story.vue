@@ -232,6 +232,48 @@ const handleEventPhoneMediaAttached = (eventId: string, items: StoryEventMediaIt
   events.value = next;
 };
 
+const handleAttachPhaseMedia = async (phaseId: string, files: File[]) => {
+  const phaseExists = phases.value.some((phase) => phase.id === phaseId);
+  if (!phaseExists) return;
+
+  try {
+    for (const file of files) {
+      await uploadAndAttachStoryMedia({
+        target: 'phase',
+        targetId: phaseId,
+        file
+      });
+    }
+  } catch (error: any) {
+    toast.add({
+      title: 'Could not add phase media',
+      description: error?.statusMessage ?? error?.message ?? 'Please try again.',
+      color: 'error'
+    });
+  }
+};
+
+const handleAttachEventMedia = async (eventId: string, files: File[]) => {
+  const eventExists = events.value.some((event) => event.id === eventId);
+  if (!eventExists) return;
+
+  try {
+    for (const file of files) {
+      await uploadAndAttachStoryMedia({
+        target: 'event',
+        targetId: eventId,
+        file
+      });
+    }
+  } catch (error: any) {
+    toast.add({
+      title: 'Could not add memory media',
+      description: error?.statusMessage ?? error?.message ?? 'Please try again.',
+      color: 'error'
+    });
+  }
+};
+
 watch(phaseModalOpen, (isOpen) => {
   if (isOpen) return;
   phaseModalSaving.value = false;
@@ -695,6 +737,7 @@ const handleConfirm = () => {
         :saving="phaseModalSaving"
         :submit-error="phaseModalSubmitError"
         @save="handleSavePhase"
+        @attach-media="handleAttachPhaseMedia"
         @delete="requestDeletePhase"
         @phone-media-attached="handlePhasePhoneMediaAttached"
       />
@@ -706,6 +749,7 @@ const handleConfirm = () => {
         :default-date="eventModalDefaultDate"
         :default-draft="eventModalDraft"
         @save="handleSaveEvent"
+        @attach-media="handleAttachEventMedia"
         @delete="requestDeleteEvent"
         @phone-media-attached="handleEventPhoneMediaAttached"
       />

@@ -13,6 +13,14 @@ type DraftMediaFile = {
   previewUrl: string;
 };
 
+type EventFormPayload = {
+  title: string;
+  eventDate: string;
+  category: StoryEventCategory;
+  colorKey: string;
+  description: string | null;
+};
+
 const props = defineProps<{
   open: boolean;
   mode: 'create' | 'edit';
@@ -47,6 +55,7 @@ const emit = defineEmits<{
     phoneDraftId?: string | null;
     close?: boolean;
   }];
+  'attach-media': [eventId: string, files: File[]];
   delete: [id: string];
   'phone-media-attached': [eventId: string, items: StoryEventMediaItem[]];
 }>();
@@ -94,6 +103,7 @@ const EDIT_AUTOSAVE_DELAY_MS = 650;
 const PHONE_POLL_INTERVAL_MS = 1000;
 let phoneRefreshRequestId = 0;
 let appliedFormKey: string | null = null;
+let lastEmittedEventSignature: string | null = null;
 
 const categoryOptions = [
   { label: storyEventCategoryMeta.career.label, value: 'career' as const },
@@ -145,12 +155,34 @@ const modalHeaderTitle = computed(() => {
 const mediaSignature = (items: StoryEventMediaItem[]) => (
   items.map((item) => `${item.id}:${item.updatedAt}:${item.thumbUrl}`).join('|')
 );
+const eventPayloadSignature = (payload: EventFormPayload | null) => (
+  payload
+    ? JSON.stringify([
+        payload.title,
+        payload.eventDate,
+        payload.category,
+        payload.colorKey,
+        payload.description
+      ])
+    : null
+);
 
 const applyExistingMedia = (eventId: string, items: StoryEventMediaItem[]) => {
   if (mediaSignature(existingMedia.value) === mediaSignature(items)) return;
   liveMedia.value = items;
   emit('phone-media-attached', eventId, items);
 };
+
+watch(
+  () => props.event?.media ?? [],
+  (items) => {
+    if (!open.value || props.mode !== 'edit' || !props.event) return;
+    const nextItems = items ?? [];
+    if (mediaSignature(existingMedia.value) === mediaSignature(nextItems)) return;
+    liveMedia.value = nextItems;
+  }
+);
+
 const draftMediaKind = (file: File): MediaKind | null => {
   const type = (file.type || '').toLowerCase();
   if (type.startsWith('image/')) return 'image';
@@ -206,6 +238,7 @@ watch(
     didAttemptSubmit.value = false;
     error.value = null;
     completedSave.value = false;
+    lastEmittedEventSignature = null;
     clearDraftFiles();
     liveMedia.value = null;
     const targetId = props.mode === 'edit' ? props.event?.id ?? null : null;
@@ -228,6 +261,7 @@ watch(
       category.value = props.event.category ?? 'none';
       description.value = props.event.description ?? '';
       queueMicrotask(() => {
+        lastEmittedEventSignature = eventPayloadSignature(buildEventPayload());
         isApplyingEventState = false;
       });
       return;
@@ -275,11 +309,7 @@ const onFilesPicked = (event: Event) => {
       }
       return;
     }
-    void emitEventSave({
-      close: false,
-      includeMedia: true,
-      mediaFiles: next.map((item) => item.file)
-    });
+    emit('attach-media', props.event.id, next.map((item) => item.file));
     for (const item of next) {
       try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
     }
@@ -555,7 +585,7 @@ const discardPhoneDraft = async () => {
   phoneDraftMedia.value = [];
 };
 
-function buildEventPayload() {
+function buildEventPayload(): EventFormPayload | null {
   const parsed = schema.safeParse({
     title: title.value.trim(),
     eventDate: eventDate.value
@@ -574,19 +604,20 @@ function buildEventPayload() {
 function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
   const payload = buildEventPayload();
   if (!payload) return false;
-  const addMediaFiles = options.mediaFiles ?? draftFiles.value.map((item) => item.file);
-  const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
-  if (options.includeMedia && draftId) completedSave.value = true;
 
   if (props.mode === 'edit' && props.event) {
+    const signature = eventPayloadSignature(payload);
+    if (signature === lastEmittedEventSignature) return true;
+    lastEmittedEventSignature = signature;
     emit('save', {
       id: props.event.id,
       patch: payload,
-      addMediaFiles: options.includeMedia ? addMediaFiles : [],
-      phoneDraftId: options.includeMedia ? draftId : null,
       close: options.close
     });
   } else {
+    const addMediaFiles = options.mediaFiles ?? draftFiles.value.map((item) => item.file);
+    const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
+    if (options.includeMedia && draftId) completedSave.value = true;
     emit('save', {
       create: payload,
       addMediaFiles,
@@ -614,7 +645,7 @@ function queueEventAutosave() {
 const handleClose = () => {
   clearEditAutosaveTimer();
   if (props.mode === 'edit') {
-    void emitEventSave({ close: false, includeMedia: true });
+    void emitEventSave({ close: false, includeMedia: false });
   }
   open.value = false;
 };
