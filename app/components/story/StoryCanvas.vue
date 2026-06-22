@@ -1838,9 +1838,11 @@ const baseRailD = computed(() => {
         }"
       >
         <div class="absolute left-0 top-0 flex items-center gap-1.5">
-          <svg class="h-2 w-2 shrink-0" viewBox="0 0 8 8" aria-hidden="true">
-            <path d="M4 0.75 8 7.25H0Z" fill="var(--story-decade-marker-text)" />
-          </svg>
+          <UIcon
+            name="i-lucide-triangle"
+            class="h-2.5 w-2.5 shrink-0 text-[color:var(--story-decade-marker-text)]"
+            aria-hidden="true"
+          />
           <span class="font-display text-[14px] font-semibold leading-none tracking-[0.035em] text-[color:var(--story-decade-marker-text)]">
             {{ marker.label }}
           </span>
@@ -1852,7 +1854,7 @@ const baseRailD = computed(() => {
           :viewBox="`0 0 ${marker.lineWidth} 12`"
         >
           <line
-            x1="4"
+            x1="0"
             y1="6"
             :x2="marker.lineWidth"
             y2="6"
