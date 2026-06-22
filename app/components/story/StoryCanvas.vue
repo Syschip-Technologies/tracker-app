@@ -128,6 +128,17 @@ type EventMediaPreviewPlan = {
   descriptionLines: number;
 };
 
+type StoryDecadeMarkerLayout = {
+  id: string;
+  label: string;
+  left: number;
+  top: number;
+  width: number;
+  lineWidth: number;
+  y: number;
+  blocker: LayoutRect;
+};
+
 type PhaseMediaPreviewPlan = {
   estimatedCardHeight: number;
   mediaHeight: number;
@@ -249,6 +260,12 @@ const PHASE_MARKER_BOUNDARY_CLEARANCE_PX = 0;
 const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
+const DECADE_MARKER_LABEL_WIDTH_PX = 56;
+const DECADE_MARKER_LABEL_GAP_PX = 8;
+const DECADE_MARKER_LINE_WIDTH_PX = 42;
+const DECADE_MARKER_SPINE_GAP_PX = 9;
+const DECADE_MARKER_HEIGHT_PX = 24;
+const DECADE_MARKER_CLEARANCE_PX = 10;
 const phaseTokenFamilies = new Set([
   'blue',
   'rose',
@@ -688,6 +705,39 @@ const eventCardWidthPx = computed(() => {
 });
 const leftCardMaxLeftPx = (width: number) => centerlineX.value - spineOuterGapPx.value - width;
 const rightCardMinLeftPx = () => centerlineX.value + spineOuterGapPx.value;
+const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
+  return sectionLayouts.value.flatMap((layout) => {
+    const isCalendarBoundary = props.sectionMode !== 'calendar'
+      || (layout.section.startYear % 10 === 0 && layout.section.startDate === `${layout.section.startYear}-01-01`);
+    if (!isCalendarBoundary) return [];
+
+    const label = props.sectionMode === 'age' ? `Age ${layout.section.label}` : layout.section.label;
+    const y = Math.round(layout.axisBottom);
+    const lineEndX = centerlineX.value - (STORY_RIBBON_BAND_THICKNESS_PX / 2) - DECADE_MARKER_SPINE_GAP_PX;
+    const desiredWidth = DECADE_MARKER_LABEL_WIDTH_PX + DECADE_MARKER_LABEL_GAP_PX + DECADE_MARKER_LINE_WIDTH_PX;
+    const left = Math.max(storyFieldLeftPx.value + 2, Math.round(lineEndX - desiredWidth));
+    const availableWidth = Math.max(DECADE_MARKER_LABEL_WIDTH_PX + DECADE_MARKER_LABEL_GAP_PX, lineEndX - left);
+    const lineWidth = Math.max(0, availableWidth - DECADE_MARKER_LABEL_WIDTH_PX - DECADE_MARKER_LABEL_GAP_PX);
+    const width = DECADE_MARKER_LABEL_WIDTH_PX + DECADE_MARKER_LABEL_GAP_PX + lineWidth;
+    const top = Math.round(y - (DECADE_MARKER_HEIGHT_PX / 2));
+
+    return [{
+      id: `decade-marker-${layout.section.key}`,
+      label,
+      left,
+      top,
+      width,
+      lineWidth,
+      y,
+      blocker: {
+        left: left - DECADE_MARKER_CLEARANCE_PX,
+        top: top - DECADE_MARKER_CLEARANCE_PX,
+        right: left + width + DECADE_MARKER_CLEARANCE_PX,
+        bottom: top + DECADE_MARKER_HEIGHT_PX + DECADE_MARKER_CLEARANCE_PX
+      }
+    }];
+  });
+});
 const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
   : storyFieldRightPx.value - rightCardMinLeftPx();
@@ -1147,7 +1197,8 @@ const storyCardPlacementSize = (
 };
 const placeStoryCardCandidate = (
   candidate: StoryCardPlacementCandidate,
-  placedRects: LayoutRect[]
+  placedRects: LayoutRect[],
+  reservedRectCount = 0
 ): StoryCardPlacementResult | null => {
   const sectionLayout = sectionLayoutByKey.value.get(candidate.sectionKey);
   let best: null | {
@@ -1173,10 +1224,11 @@ const placeStoryCardCandidate = (
       : canvasHeight.value - cardHeight - 8;
     const maxTop = Math.max(minTop, sectionMaxTop);
     const blockers = placedRects;
+    const placedCardRects = blockers.slice(reservedRectCount);
     const sideGapViolation = Math.max(0, PHASE_MARKER_TITLE_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
     const isFlexiblePhaseSide = candidate.kind === 'phase' && candidate.sideOptions.length > 1;
     const nearbySameSideCount = isFlexiblePhaseSide
-      ? blockers.filter((blocker) => {
+      ? placedCardRects.filter((blocker) => {
         const blockerCenterY = (blocker.top + blocker.bottom) / 2;
         const nearbyThreshold = Math.max(cardHeight + clearancePx, PHASE_MARKER_VERTICAL_CLUSTER_PX * 2);
         return storyCardRectSide(blocker) === side && Math.abs(blockerCenterY - candidate.targetY) <= nearbyThreshold;
@@ -1248,10 +1300,11 @@ const placeStoryCardCandidate = (
   };
 };
 const storyCardPlacements = computed(() => {
-  const placedRects: LayoutRect[] = [];
+  const placedRects: LayoutRect[] = decadeMarkerLayouts.value.map((marker) => marker.blocker);
+  const reservedRectCount = placedRects.length;
   const placements: StoryCardPlacementResult[] = [];
   storyCardPlacementCandidates.value.forEach((candidate) => {
-    const placement = placeStoryCardCandidate(candidate, placedRects);
+    const placement = placeStoryCardCandidate(candidate, placedRects, reservedRectCount);
     if (placement) placements.push(placement);
   });
   return placements;
@@ -1774,6 +1827,24 @@ const baseRailD = computed(() => {
             <div class="text-sm text-muted/80">No memories in this section yet.</div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="pointer-events-none absolute left-0 right-0 z-20" :style="canvasCoordinatePlaneStyle" aria-hidden="true">
+      <div
+        v-for="marker in decadeMarkerLayouts"
+        :key="marker.id"
+        class="absolute flex h-6 items-center"
+        :style="{
+          left: `${marker.left}px`,
+          top: `${marker.top}px`,
+          width: `${marker.width}px`
+        }"
+      >
+        <span class="w-14 shrink-0 text-right font-display text-[12px] font-semibold leading-none tracking-[0.055em] text-[color:var(--story-decade-marker-text)]">
+          {{ marker.label }}
+        </span>
+        <span class="ml-2 h-px shrink-0 border-t border-dashed border-[color:var(--story-decade-marker-line)]" :style="{ width: `${marker.lineWidth}px` }" />
       </div>
     </div>
 
