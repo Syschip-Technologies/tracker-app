@@ -1299,9 +1299,9 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   return storyCardPlacements.value
     .filter((placement): placement is Extract<StoryCardPlacementResult, { kind: 'phase' }> => placement.kind === 'phase')
     .map((placement) => {
-      const { phase, anchor, sectionLabel, preferredSide } = placement.candidate;
-      const phaseSideSign = preferredSide === 'left' ? -1 : 1;
-      const ribbonContactX = anchor.connectorTargetX + (phaseSideSign * (STORY_RIBBON_BAND_THICKNESS_PX / 2));
+      const { phase, anchor, sectionLabel } = placement.candidate;
+      const cardSideSign = placement.side === 'left' ? -1 : 1;
+      const ribbonContactX = anchor.connectorTargetX + (cardSideSign * (STORY_RIBBON_BAND_THICKNESS_PX / 2));
       const cardEdgeX = placement.side === 'left'
         ? placement.cardLeft + placement.cardWidth
         : placement.cardLeft;
@@ -1382,6 +1382,9 @@ const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const effectiveEndDate = endDate ?? nowKey.value;
   return `${shortPhaseRangeLabel(startDate, endDate)} | ${formatStoryPhaseDurationLabel(startDate, effectiveEndDate)}`;
 };
+const storyCategoryCardBackground = (color: string) => (
+  `linear-gradient(135deg, color-mix(in srgb, ${color} 42%, var(--story-phase-marker-bg-strong) 58%), color-mix(in srgb, ${color} 26%, var(--story-phase-marker-bg-base) 74%))`
+);
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);
   const active = highlightedPhaseId.value === marker.phase.id;
@@ -1390,19 +1393,18 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     top: `${marker.cardTop}px`,
     width: `${marker.cardWidth}px`,
     borderColor: 'transparent',
-    background: active
-      ? `linear-gradient(135deg, color-mix(in srgb, ${color} 52%, var(--story-phase-marker-bg-strong) 48%), color-mix(in srgb, ${color} 34%, var(--story-phase-marker-bg-base) 66%))`
-      : `linear-gradient(135deg, color-mix(in srgb, ${color} 42%, var(--story-phase-marker-bg-strong) 58%), color-mix(in srgb, ${color} 26%, var(--story-phase-marker-bg-base) 74%))`,
+    background: 'var(--story-event-card-body-bg)',
     boxShadow: active
       ? `0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
       : 'none',
     color: 'var(--story-phase-marker-text)'
   };
 };
-const phaseMarkerDotStyle = (marker: PhaseStartMarkerLayout) => {
+const phaseMarkerHeaderStyle = (marker: PhaseStartMarkerLayout) => {
+  const color = phaseDisplayColor(marker.phase.id);
   const active = highlightedPhaseId.value === marker.phase.id;
   return {
-    backgroundColor: phaseDisplayColor(marker.phase.id),
+    background: storyCategoryCardBackground(color),
     filter: active ? 'var(--story-phase-hover-filter)' : undefined
   };
 };
@@ -1413,7 +1415,7 @@ const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   const categoryColorKey = storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral');
   const categoryColor = phaseColor(categoryColorKey);
   return {
-    background: `color-mix(in srgb, ${categoryColor} 12%, var(--story-event-card-body-bg) 88%)`
+    background: storyCategoryCardBackground(categoryColor)
   };
 };
 const eventHasDescription = (event: StoryEvent) => Boolean(event.description?.trim());
@@ -1977,13 +1979,12 @@ const baseRailD = computed(() => {
           @keydown.enter.prevent="emit('edit-phase', marker.phase.id)"
           @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
-          <div class="flex flex-col min-w-0 px-3.5 py-4 gap-1 text-center">
-            <div class="flex min-w-0 items-center justify-center gap-1.5">
-              <span
-                class="h-2 w-2 shrink-0 rounded-full"
-                :style="phaseMarkerDotStyle(marker)"
-              />
-              <span class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em]">
+          <div
+            class="flex min-w-0 flex-col gap-1 px-3.5 py-4 text-center transition-[filter] duration-150"
+            :style="phaseMarkerHeaderStyle(marker)"
+          >
+            <div class="flex min-w-0 items-center justify-center">
+              <span class="truncate text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
                 {{ marker.phase.title }}
               </span>
             </div>
