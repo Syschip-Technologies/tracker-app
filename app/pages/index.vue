@@ -33,7 +33,8 @@ const navLinks = [
   { label: "Why it's different", to: '#story' },
   { label: 'Timeline', to: '#timeline' },
   { label: 'Features', to: '#features' },
-  { label: 'Privacy', to: '#for' }
+  { label: 'Privacy', to: '#for' },
+  { label: 'Pricing', to: '/pricing' }
 ]
 
 const storyNodes = [
@@ -83,51 +84,51 @@ const storyNodes = [
 
 const features = [
   {
-    number: '04',
+    number: '01',
     titleStart: 'Rediscover what',
     titleEm: 'mattered.',
     desc:
-      'From Your Journey brings back journal entries, habit milestones, media memories, and My Story moments when they are worth seeing again.',
+      'From Your Journey brings back journal entries, habit milestones, media memories, and My Story moments when they are worth seeing again. The longer your archive grows, the more this surprises you. This is what Plus unlocks.',
     tag: 'From Your Journey',
     tagClass: 'tag-r',
-    preview: 'Resurfacing Card Preview',
+    preview: 'Resurfacing · App Screenshot',
     reverse: false,
     icon: 'journey'
   },
   {
-    number: '01',
+    number: '02',
     titleStart: 'Capture today',
     titleEm: 'quickly.',
     desc:
       'A command center for your life. Log anything in seconds — journal entry, habit completion, or a moment worth keeping. One calm screen, every morning.',
     tag: 'Daily Dashboard',
     tagClass: 'tag-p',
-    preview: 'Dashboard Preview',
-    reverse: false,
+    preview: 'Dashboard · App Screenshot',
+    reverse: true,
     icon: 'dashboard'
   },
   {
-    number: '02',
+    number: '03',
     titleStart: 'Write. Reflect.',
     titleEm: 'Revisit.',
     desc:
       "A journal that captures the shape of your days - moods, tags, photos, videos and, of course, a focused space to just write.",
     tag: 'Journal',
     tagClass: 'tag-g',
-    preview: 'Journal View Preview',
-    reverse: true,
+    preview: 'Journal · App Screenshot',
+    reverse: false,
     icon: 'journal'
   },
   {
-    number: '03',
+    number: '04',
     titleStart: 'Build a better',
     titleEm: 'you.',
     desc:
       'Track what matters with context. Streaks and history — with the story behind the data. Habits become part of your narrative, not just numbers.',
     tag: 'Habits & Patterns',
     tagClass: 'tag-a',
-    preview: 'Habits View Preview',
-    reverse: false,
+    preview: 'Habits · App Screenshot',
+    reverse: true,
     icon: 'pulse'
   }
 ]
@@ -467,12 +468,15 @@ onBeforeUnmount(() => {
         <div class="hero-inner">
           <div>
             <h1 class="hero-h1 reveal">
-              Your life,<br>
-              <em>visualized through time.</em>
+              You're already living<br>
+              <em>a remarkable story.</em>
             </h1>
             <p class="hero-body reveal d1">
-              All My Days captures the beautiful moments of your life — your thoughts, habits,
-              media, milestones — and weaves them into a visual narrative across years.
+              Log your mood, tick a habit, write one line — in under 20 seconds. Watch your days
+              become a story you can actually revisit.
+            </p>
+            <p class="hero-tribe reveal d1">
+              For people who believe their days are worth remembering.
             </p>
             <div class="platform-block reveal d2">
               <NuxtLink to="/login?tab=signup" class="cta-primary">
@@ -501,12 +505,42 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="hero-visual reveal d1">
-            <div class="hero-ph">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                <rect x="2" y="3" width="20" height="14" rx="2" />
-                <path d="M8 21h8m-4-4v4" />
-              </svg>
-              App Preview
+            <div class="hero-ph" aria-hidden="true">
+              <!-- Dashboard mockup -->
+              <div class="mock-dash">
+                <div class="mock-dash-header">
+                  <span class="mock-dash-date">Mon · Jun 22</span>
+                  <span class="mock-dash-streak">47 🔥</span>
+                </div>
+                <div class="mock-dash-mood">
+                  <span class="mock-mood-label">How are you feeling?</span>
+                  <div class="mock-mood-pills">
+                    <span class="mock-mood-pill active">😌 Calm</span>
+                    <span class="mock-mood-pill">😄 Happy</span>
+                    <span class="mock-mood-pill">😔 Low</span>
+                  </div>
+                </div>
+                <div class="mock-dash-entry">
+                  <span class="mock-entry-label">One line about today</span>
+                  <div class="mock-entry-box">
+                    <span class="mock-entry-cursor">Finished the chapter I kept putting off</span>
+                  </div>
+                </div>
+                <div class="mock-dash-habits">
+                  <div class="mock-habit done">
+                    <span class="mock-habit-check">✓</span>
+                    <span>Morning walk</span>
+                  </div>
+                  <div class="mock-habit done">
+                    <span class="mock-habit-check">✓</span>
+                    <span>Read 20 min</span>
+                  </div>
+                  <div class="mock-habit">
+                    <span class="mock-habit-empty"></span>
+                    <span>Meditate</span>
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="hero-badge-float2">
               <div class="streak-wrap">
@@ -515,7 +549,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="hero-badge-float">
-              <div class="badge-icon" aria-hidden="true"> sunrise </div>
+              <div class="badge-icon" aria-hidden="true"></div>
               <div class="badge-copy">
                 <div class="badge-label">From 1 year ago</div>
                 <div class="badge-sub">A memory resurfaced</div>
@@ -553,8 +587,8 @@ onBeforeUnmount(() => {
                 You're already living<br><em>a remarkable story.</em>
               </h2>
               <p class="section-sub reveal d2">
-                You just can't see it yet. All My Days is your private archive — one place for
-                everything worth keeping.
+                You already have a camera roll, a notes app, and a habit tracker.
+                All My Days is where they become a story.
               </p>
             </div>
           </div>
@@ -614,25 +648,72 @@ onBeforeUnmount(() => {
               </div>
               <div class="feature-ph">
                 <div class="feature-ph-inner">
-                  <svg v-if="feature.icon === 'dashboard'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <line x1="3" y1="9" x2="21" y2="9" />
-                    <line x1="9" y1="21" x2="9" y2="9" />
-                  </svg>
-                  <svg v-else-if="feature.icon === 'journal'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                  </svg>
-                  <svg v-else-if="feature.icon === 'journey'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <path d="M4 6.5C6.8 4.1 9.7 4 12 6.1s5.2 2 8-.4" />
-                    <path d="M4 12c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
-                    <path d="M4 17.5c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
-                    <circle cx="12" cy="12" r="2.2" />
-                  </svg>
-                  <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-                  </svg>
-                  <span class="feature-ph-label">{{ feature.preview }}</span>
+                  <!-- Journey / Resurfacing mockup -->
+                  <template v-if="feature.icon === 'journey'">
+                    <div class="mock-journey">
+                      <div class="mock-journey-tag">From Your Journey · 1 year ago</div>
+                      <div class="mock-journey-card">
+                        <div class="mock-journey-date">Jun 22, 2025</div>
+                        <div class="mock-journey-body">"Started something I'd been afraid to start. Feels different today."</div>
+                        <div class="mock-journey-meta">
+                          <span class="mock-j-mood">😌 Calm</span>
+                          <span class="mock-j-habit">✓ Morning walk</span>
+                        </div>
+                      </div>
+                      <div class="mock-journey-label">{{ feature.preview }}</div>
+                    </div>
+                  </template>
+                  <!-- Dashboard mockup -->
+                  <template v-else-if="feature.icon === 'dashboard'">
+                    <div class="mock-feat-dash">
+                      <div class="mock-feat-row">
+                        <span class="mock-feat-dot blue"></span>
+                        <span class="mock-feat-text">Today's mood logged</span>
+                        <span class="mock-feat-check">✓</span>
+                      </div>
+                      <div class="mock-feat-row">
+                        <span class="mock-feat-dot green"></span>
+                        <span class="mock-feat-text">Morning walk</span>
+                        <span class="mock-feat-check">✓</span>
+                      </div>
+                      <div class="mock-feat-row">
+                        <span class="mock-feat-dot amber"></span>
+                        <span class="mock-feat-text">One-line entry</span>
+                        <span class="mock-feat-check">✓</span>
+                      </div>
+                      <div class="mock-feat-row dim">
+                        <span class="mock-feat-dot"></span>
+                        <span class="mock-feat-text">Meditate</span>
+                        <span></span>
+                      </div>
+                    </div>
+                    <div class="mock-journey-label">{{ feature.preview }}</div>
+                  </template>
+                  <!-- Journal mockup -->
+                  <template v-else-if="feature.icon === 'journal'">
+                    <div class="mock-journal">
+                      <div class="mock-j-header">
+                        <span class="mock-j-title">Jun 22</span>
+                        <span class="mock-j-pill">😌 Calm</span>
+                      </div>
+                      <div class="mock-j-lines">
+                        <div class="mock-j-line full"></div>
+                        <div class="mock-j-line full"></div>
+                        <div class="mock-j-line half"></div>
+                      </div>
+                    </div>
+                    <div class="mock-journey-label">{{ feature.preview }}</div>
+                  </template>
+                  <!-- Habits / Pulse mockup -->
+                  <template v-else>
+                    <div class="mock-habits">
+                      <div class="mock-habits-row" v-for="h in ['Morning walk', 'Read 20 min', 'Meditate']" :key="h">
+                        <span class="mock-habits-bar" :style="{ width: h === 'Morning walk' ? '88%' : h === 'Read 20 min' ? '74%' : '52%' }"></span>
+                        <span class="mock-habits-name">{{ h }}</span>
+                      </div>
+                    </div>
+                    <div class="mock-journey-label">{{ feature.preview }}</div>
+                  </template>
                 </div>
               </div>
             </div>
@@ -701,7 +782,11 @@ onBeforeUnmount(() => {
               Android App
             </a>
           </div>
-          <p class="final-coming reveal d3">macOS & Windows apps coming soon</p>
+          <div class="final-pricing reveal d2">
+            Free to start. Plus from $5/month. Lifetime from $140.
+            <NuxtLink to="/pricing" class="final-compare">Compare plans →</NuxtLink>
+          </div>
+          <p class="final-coming reveal d3">macOS &amp; Windows apps coming soon</p>
         </div>
       </section>
     </main>
@@ -1897,6 +1982,355 @@ onBeforeUnmount(() => {
 .landing-page :focus-visible {
   outline: 2px solid color-mix(in srgb, var(--lp-primary) 70%, white);
   outline-offset: 4px;
+}
+
+/* ── Tribe line ──────────────────────────────── */
+.hero-tribe {
+  margin-top: -4px;
+  margin-bottom: 32px;
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 13px;
+  font-style: italic;
+  letter-spacing: 0.01em;
+}
+
+/* ── Hero dashboard mockup ───────────────────── */
+.mock-dash {
+  width: 100%;
+  padding: 20px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mock-dash-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--lp-sans);
+  font-size: 11px;
+  color: var(--lp-t3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.mock-dash-streak {
+  color: var(--lp-amber);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mock-dash-mood,
+.mock-dash-entry,
+.mock-dash-habits {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mock-mood-label,
+.mock-entry-label {
+  font-family: var(--lp-sans);
+  font-size: 10.5px;
+  color: var(--lp-t3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.mock-mood-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mock-mood-pill {
+  padding: 4px 10px;
+  border: 1px solid var(--lp-b);
+  border-radius: 20px;
+  font-family: var(--lp-sans);
+  font-size: 11.5px;
+  color: var(--lp-t2);
+  background: var(--lp-raise);
+}
+
+.mock-mood-pill.active {
+  border-color: var(--lp-primary);
+  background: var(--lp-primary-d);
+  color: var(--lp-primary-b);
+}
+
+.mock-entry-box {
+  padding: 8px 10px;
+  border: 1px solid var(--lp-bm);
+  border-radius: 8px;
+  background: var(--lp-input);
+  font-family: var(--lp-sans);
+  font-size: 12px;
+  color: var(--lp-t2);
+}
+
+.mock-entry-cursor::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 11px;
+  background: var(--lp-primary);
+  margin-left: 1px;
+  vertical-align: middle;
+  animation: blink 1.1s step-end infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.mock-habit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--lp-sans);
+  font-size: 12px;
+  color: var(--lp-t2);
+}
+
+.mock-habit.done {
+  color: var(--lp-t1);
+}
+
+.mock-habit-check {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: var(--lp-green);
+  color: #0a0a0c;
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.mock-habit-empty {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--lp-b);
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+/* ── Feature mockups ─────────────────────────── */
+.mock-journey {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 18px 20px;
+}
+
+.mock-journey-tag {
+  font-family: var(--lp-sans);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--lp-rose);
+}
+
+.mock-journey-card {
+  border: 1px solid var(--lp-bm);
+  border-left: 2px solid var(--lp-rose);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: var(--lp-card2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mock-journey-date {
+  font-family: var(--lp-sans);
+  font-size: 10.5px;
+  color: var(--lp-t3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.mock-journey-body {
+  font-family: var(--lp-display);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--lp-t1);
+  line-height: 1.5;
+}
+
+.mock-journey-meta {
+  display: flex;
+  gap: 10px;
+}
+
+.mock-j-mood,
+.mock-j-habit {
+  font-family: var(--lp-sans);
+  font-size: 11px;
+  color: var(--lp-t3);
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--lp-raise);
+}
+
+.mock-journey-label {
+  font-family: var(--lp-sans);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--lp-t3);
+  text-align: center;
+}
+
+.mock-feat-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 16px 20px;
+}
+
+.mock-feat-row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--lp-sans);
+  font-size: 12px;
+  color: var(--lp-t1);
+}
+
+.mock-feat-row.dim {
+  color: var(--lp-t3);
+}
+
+.mock-feat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--lp-b);
+  flex-shrink: 0;
+}
+
+.mock-feat-dot.blue { background: var(--lp-primary); border-color: transparent; }
+.mock-feat-dot.green { background: var(--lp-green); border-color: transparent; }
+.mock-feat-dot.amber { background: var(--lp-amber); border-color: transparent; }
+
+.mock-feat-check {
+  color: var(--lp-green);
+  font-size: 12px;
+}
+
+.mock-journal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 18px 20px;
+}
+
+.mock-j-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mock-j-title {
+  font-family: var(--lp-display);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--lp-t1);
+}
+
+.mock-j-pill {
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: var(--lp-raise);
+  border: 1px solid var(--lp-bm);
+  font-family: var(--lp-sans);
+  font-size: 11px;
+  color: var(--lp-t2);
+}
+
+.mock-j-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mock-j-line {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--lp-raise);
+}
+
+.mock-j-line.full { width: 100%; }
+.mock-j-line.half { width: 58%; }
+
+.mock-habits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 18px 20px;
+}
+
+.mock-habits-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mock-habits-name {
+  font-family: var(--lp-sans);
+  font-size: 11px;
+  color: var(--lp-t3);
+}
+
+.mock-habits-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--lp-primary), var(--lp-teal));
+  display: block;
+}
+
+/* ── Final pricing signal ────────────────────── */
+.final-pricing {
+  margin-bottom: 14px;
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.final-compare {
+  color: var(--lp-primary-b);
+  font-size: 13px;
+  transition: color 0.2s;
+}
+
+.final-compare:hover,
+.final-compare:focus-visible {
+  color: var(--lp-t1);
+}
+
+/* ── Feature ph height for new mockups ─────── */
+.feature-ph-inner {
+  height: auto;
+  min-height: 180px;
+  padding: 0;
+  align-items: stretch;
 }
 
 @media (max-width: 900px) {
