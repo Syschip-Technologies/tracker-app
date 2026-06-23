@@ -463,7 +463,7 @@
   --ui-card-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, black 12%);
   --ui-card-border: color-mix(in srgb, var(--ui-color-neutral-600) 44%, var(--ui-border));
   --app-modal-bg: color-mix(in srgb, var(--ui-bg) 82%, var(--ui-bg-elevated) 18%);
-  --app-modal-overlay-bg: color-mix(in srgb, var(--ui-color-neutral-800) 48%, transparent);;
+  --app-modal-overlay-bg: color-mix(in srgb, var(--ui-color-neutral-600) 38%, transparent);
   --app-modal-overlay-blur: 6px;
   --app-header-bg: var(--ui-bg);
   --app-header-border: color-mix(in srgb, white 8%, var(--ui-border) 92%);
