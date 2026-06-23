@@ -559,7 +559,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
       }
 
       rowEvents.forEach((event, eventIndex) => {
-        const measuredCardHeight = eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
+        const axisCardHeight = eventAxisCardHeightForLayout(event);
         const phaseStartRowHeight = eventIndex === 0 ? phaseMarkerRowHeightForLayout(rowPhaseStarts) : 0;
         draftRows.push({
           id: `event-${event.id}`,
@@ -571,7 +571,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
           sectionLabel: section.label,
           height: Math.max(
             EVENT_ROW_HEIGHT,
-            measuredCardHeight + (EVENT_CARD_SECTION_CLEARANCE_PX * 2),
+            axisCardHeight + (EVENT_CARD_SECTION_CLEARANCE_PX * 2),
             phaseStartRowHeight
           )
         });
@@ -823,9 +823,7 @@ const ribbonVisibleDateRanges = computed<StoryRibbonVisibleDateRange[]>(() => {
     topY: topBand.topY,
     bottomY: bottomBand.bottomY,
     clipTopY: topBand.topY,
-    clipBottomY: bottomBand.bottomY,
-    collapsedNewerNeighbor: false,
-    collapsedOlderNeighbor: false
+    clipBottomY: bottomBand.bottomY
   }];
 });
 
@@ -835,10 +833,8 @@ const ribbonModel = computed(() => {
     todayDate: nowKey.value,
     phases: routedPhases.value,
     anchors: ribbonAnchors.value,
-    collapseZones: [],
     visibleDateRanges: ribbonVisibleDateRanges.value,
-    centerX: centerlineX.value,
-    collapseFactor: 1
+    centerX: centerlineX.value
   });
 });
 
@@ -1611,8 +1607,14 @@ const eventDescriptionCollapsedLinesForPlan = (event: StoryEvent, mediaHeight: n
   const minLines = hasMedia ? EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES : EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES;
   return clampNumber(Math.floor(available / EVENT_CARD_DESC_LINE_HEIGHT_PX), minLines, maxLines);
 };
-const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, maxCardHeight: number, cardWidth: number) => {
-  if (eventDescriptionExpanded(event.id)) return eventDescriptionLineCount(event, cardWidth);
+const eventDescriptionLinesForPlan = (
+  event: StoryEvent,
+  mediaHeight: number,
+  maxCardHeight: number,
+  cardWidth: number,
+  options: { forceCollapsed?: boolean } = {}
+) => {
+  if (!options.forceCollapsed && eventDescriptionExpanded(event.id)) return eventDescriptionLineCount(event, cardWidth);
   return eventDescriptionCollapsedLinesForPlan(event, mediaHeight, maxCardHeight);
 };
 const eventDescriptionCanExpand = (layout: EventCardLayout) => {
@@ -1632,7 +1634,8 @@ const eventDescriptionStyle = (layout: EventCardLayout) => {
 const buildEventPreviewPlan = (
   event: StoryEvent,
   cardWidth: number,
-  mediaWidthBasis = cardWidth
+  mediaWidthBasis = cardWidth,
+  options: { forceCollapsed?: boolean } = {}
 ): EventMediaPreviewPlan => {
   const maxCardHeight = eventCardMaxHeightPx();
   const allMediaItems = eventMediaItems(event);
@@ -1640,8 +1643,8 @@ const buildEventPreviewPlan = (
   const titleLines = eventTitleLinesForWidth(event, cardWidth);
   const titleExtraHeight = Math.max(0, titleLines - 1) * EVENT_CARD_TITLE_LINE_HEIGHT_PX;
   if (!mediaItems.length) {
-    const descriptionLines = eventDescriptionLinesForPlan(event, 0, maxCardHeight, cardWidth);
-    const isExpanded = eventDescriptionExpanded(event.id);
+    const descriptionLines = eventDescriptionLinesForPlan(event, 0, maxCardHeight, cardWidth, options);
+    const isExpanded = !options.forceCollapsed && eventDescriptionExpanded(event.id);
     return {
       maxCardHeight,
       estimatedCardHeight: EVENT_CARD_TEXT_CHROME_HEIGHT_PX
@@ -1659,8 +1662,8 @@ const buildEventPreviewPlan = (
   }
 
   const mediaHeight = storyMediaStripHeightPx(mediaWidthBasis);
-  const descriptionLines = eventDescriptionLinesForPlan(event, mediaHeight, maxCardHeight, cardWidth);
-  const isExpanded = eventDescriptionExpanded(event.id);
+  const descriptionLines = eventDescriptionLinesForPlan(event, mediaHeight, maxCardHeight, cardWidth, options);
+  const isExpanded = !options.forceCollapsed && eventDescriptionExpanded(event.id);
 
   return {
     maxCardHeight,
@@ -1696,6 +1699,12 @@ const eventPreviewPlan = (event: StoryEvent) => eventPreviewPlanById.value.get(e
   eventCardWidthForEvent(event),
   eventCardWidthPx.value
 );
+const eventAxisCardHeightForLayout = (event: StoryEvent) => buildEventPreviewPlan(
+  event,
+  eventCardWidthForEvent(event),
+  eventCardWidthPx.value,
+  { forceCollapsed: true }
+).estimatedCardHeight;
 const mediaStripViewportWidth = (strip: MediaStripModel) => Math.max(1, strip.cardWidth - EVENT_MEDIA_STRIP_HORIZONTAL_PADDING_PX);
 const mediaStripItemHeight = (strip: MediaStripModel) => Math.max(86, strip.mediaHeight - EVENT_MEDIA_STRIP_VERTICAL_PADDING_PX);
 const mediaStripItemWidth = (strip: MediaStripModel, media: StoryEventMediaItem) => {
@@ -2129,7 +2138,7 @@ const baseRailD = computed(() => {
             <button
               v-if="eventDescriptionCanExpand(layout)"
               type="button"
-              class="mt-2 text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-75 transition-opacity hover:opacity-100"
+              class="ml-auto mt-2 block text-right text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-75 transition-opacity hover:opacity-100"
               @click.stop="setEventDescriptionExpanded(layout.entry.event.id, !eventDescriptionExpanded(layout.entry.event.id))"
             >
               {{ eventDescriptionExpanded(layout.entry.event.id) ? 'See less' : 'See more' }}
