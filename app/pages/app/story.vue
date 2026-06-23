@@ -195,11 +195,12 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
 
     const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
     for (const file of files) {
-      await uploadAndAttachStoryMedia({
+      const items = await uploadAndAttachStoryMedia({
         target: 'phase',
         targetId: savedPhaseId,
         file
       });
+      replacePhaseMediaInStoryState(savedPhaseId, items);
     }
 
     if (payload.phoneDraftId) {
@@ -207,7 +208,7 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
         method: 'POST',
         body: { phaseId: savedPhaseId }
       });
-      handlePhasePhoneMediaAttached(savedPhaseId, res.items ?? []);
+      replacePhaseMediaInStoryState(savedPhaseId, res.items ?? []);
     }
 
     if (payload.close !== false) {
@@ -226,7 +227,7 @@ const requestDeletePhase = (id: string) => {
   deleteConfirmOpen.value = true;
 };
 
-const handlePhasePhoneMediaAttached = (phaseId: string, items: StoryEventMediaItem[]) => {
+const replacePhaseMediaInStoryState = (phaseId: string, items: StoryEventMediaItem[]) => {
   const idx = phases.value.findIndex((phase) => phase.id === phaseId);
   if (idx === -1) return;
   const next = [...phases.value];
@@ -235,7 +236,7 @@ const handlePhasePhoneMediaAttached = (phaseId: string, items: StoryEventMediaIt
   phases.value = next;
 };
 
-const handleEventPhoneMediaAttached = (eventId: string, items: StoryEventMediaItem[]) => {
+const replaceEventMediaInStoryState = (eventId: string, items: StoryEventMediaItem[]) => {
   const idx = events.value.findIndex((event) => event.id === eventId);
   if (idx === -1) return;
   const next = [...events.value];
@@ -250,11 +251,12 @@ const handleAttachPhaseMedia = async (phaseId: string, files: File[]) => {
 
   try {
     for (const file of files) {
-      await uploadAndAttachStoryMedia({
+      const items = await uploadAndAttachStoryMedia({
         target: 'phase',
         targetId: phaseId,
         file
       });
+      if (items) replacePhaseMediaInStoryState(phaseId, items);
     }
   } catch (error: any) {
     toast.add({
@@ -271,11 +273,12 @@ const handleAttachEventMedia = async (eventId: string, files: File[]) => {
 
   try {
     for (const file of files) {
-      await uploadAndAttachStoryMedia({
+      const items = await uploadAndAttachStoryMedia({
         target: 'event',
         targetId: eventId,
         file
       });
+      if (items) replaceEventMediaInStoryState(eventId, items);
     }
   } catch (error: any) {
     toast.add({
@@ -388,7 +391,7 @@ const uploadAndAttachStoryMedia = async (args: {
   target: 'event' | 'phase';
   targetId: string;
   file: File;
-}) => {
+}): Promise<StoryEventMediaItem[]> => {
   const userId = authUserId.value;
   if (!userId) {
     throw new Error('Uploads are unavailable. Please sign in again.');
@@ -440,10 +443,9 @@ const uploadAndAttachStoryMedia = async (args: {
       source: 'desktop' as const
     };
     if (args.target === 'event') {
-      await attachEventMedia(args.targetId, payload);
-    } else {
-      await attachPhaseMedia(args.targetId, payload);
+      return await attachEventMedia(args.targetId, payload);
     }
+    return await attachPhaseMedia(args.targetId, payload);
   } catch (error) {
     await cleanupUploadedPaths([originalPathname, thumbPathname]);
     throw error;
@@ -468,11 +470,12 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
 
     const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
     for (const file of files) {
-      await uploadAndAttachStoryMedia({
+      const items = await uploadAndAttachStoryMedia({
         target: 'event',
         targetId: savedEventId,
         file
       });
+      replaceEventMediaInStoryState(savedEventId, items);
     }
 
     if (payload.phoneDraftId) {
@@ -480,14 +483,7 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
         method: 'POST',
         body: { eventId: savedEventId }
       });
-      const mediaItems = res.items ?? [];
-      const idx = events.value.findIndex((event) => event.id === savedEventId);
-      if (idx !== -1) {
-        const next = [...events.value];
-        const existing = next[idx];
-        if (existing) next.splice(idx, 1, { ...existing, media: mediaItems });
-        events.value = next;
-      }
+      replaceEventMediaInStoryState(savedEventId, res.items ?? []);
     }
 
     clearMemoryDetailsDraft();
@@ -763,7 +759,7 @@ const handleConfirm = () => {
         @save="handleSavePhase"
         @attach-media="handleAttachPhaseMedia"
         @delete="requestDeletePhase"
-        @phone-media-attached="handlePhasePhoneMediaAttached"
+        @phone-media-attached="replacePhaseMediaInStoryState"
         @category-deleted="handleStoryCategoryDeleted"
       />
 
@@ -777,7 +773,7 @@ const handleConfirm = () => {
         @save="handleSaveEvent"
         @attach-media="handleAttachEventMedia"
         @delete="requestDeleteEvent"
-        @phone-media-attached="handleEventPhoneMediaAttached"
+        @phone-media-attached="replaceEventMediaInStoryState"
         @category-deleted="handleStoryCategoryDeleted"
       />
 
