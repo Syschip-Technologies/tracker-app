@@ -2,13 +2,13 @@
 definePageMeta({ layout: false, ssr: true })
 
 useHead({
-  title: 'All My Days - Your private life archive',
+  title: 'All My Days — Your private life archive',
   meta: [
     {
       name: 'description',
-      content: 'Capture one meaningful thing in under 20 seconds. All My Days turns scattered moments, habits, and memories into a private life archive that gets better over time.'
+      content: 'Log your mood, tick a habit, write one line — in under 20 seconds. All My Days turns scattered moments into a private life archive that gets better over time.'
     },
-    { property: 'og:title', content: 'All My Days - Your private life archive' },
+    { property: 'og:title', content: 'All My Days — Your private life archive' },
     {
       property: 'og:description',
       content: 'For people who believe their days are worth remembering. Start a private archive for your journal, habits, memories, and life timeline.'
@@ -21,82 +21,8 @@ const isScrolled = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
 let revealObserver: IntersectionObserver | null = null
 
-const scatteredInputs = [
-  { icon: 'i-lucide-camera', label: 'Camera roll', detail: 'Photos without context' },
-  { icon: 'i-lucide-notebook-pen', label: 'Notes app', detail: 'Thoughts you never revisit' },
-  { icon: 'i-lucide-circle-check', label: 'Habit tracker', detail: 'Progress without a story' },
-  { icon: 'i-lucide-calendar-days', label: 'Calendar', detail: 'Dates without meaning' }
-]
-
-const proofFrames = [
-  {
-    eyebrow: 'Today capture',
-    title: 'One minute at the end of the day',
-    body: 'Mood, habits, one line, and a photo when it matters.',
-    icon: 'i-lucide-pen-line',
-    lines: ['Felt calm after the walk', 'Read 20 pages', 'Called Maya']
-  },
-  {
-    eyebrow: 'Resurfacing',
-    title: 'Your past comes back with context',
-    body: 'Journal notes, habit milestones, memories, and My Story moments can reappear when they matter.',
-    icon: 'i-lucide-history',
-    lines: ['From this week last year', 'First 30-day streak', 'A photo you saved']
-  },
-  {
-    eyebrow: 'Life timeline',
-    title: 'A private record you can actually see',
-    body: 'Days become months. Months become eras. The archive compounds.',
-    icon: 'i-lucide-route',
-    lines: ['2024: moved cities', '2025: built consistency', '2026: still becoming']
-  }
-]
-
-const steps = [
-  {
-    title: 'Capture one thing',
-    body: 'Open the app, record the smallest honest signal from today, and leave.'
-  },
-  {
-    title: 'Build the archive',
-    body: 'Your journal, habits, mood, media, and milestones collect into one private record.'
-  },
-  {
-    title: 'Revisit the story',
-    body: 'See the patterns, chapters, and resurfaced memories that scattered tools never show you.'
-  }
-]
-
-const privacyItems = [
-  {
-    icon: 'i-lucide-lock-keyhole',
-    title: 'Private by default',
-    body: 'Your journal, habits, memories, and life timeline are visible only to you.'
-  },
-  {
-    icon: 'i-lucide-download',
-    title: 'Your data is yours',
-    body: 'Export your archive, delete your account, and leave without being trapped.'
-  },
-  {
-    icon: 'i-lucide-badge-x',
-    title: 'No ads or selling',
-    body: 'Your personal entries and photos are not sold, targeted, or used to train models.'
-  },
-  {
-    icon: 'i-lucide-shield-check',
-    title: 'Protected media',
-    body: 'Photos and videos stay private. Shared access links are temporary, not public.'
-  },
-  {
-    icon: 'i-lucide-sparkles',
-    title: 'Optional AI',
-    body: 'AI insights are opt-in and only process what the feature needs.'
-  }
-]
-
 const onScroll = () => {
-  isScrolled.value = window.scrollY > 16
+  isScrolled.value = window.scrollY > 24
 }
 
 onMounted(() => {
@@ -112,11 +38,11 @@ onMounted(() => {
           revealObserver?.unobserve(entry.target)
         })
       },
-      { threshold: 0.12, rootMargin: '0px 0px -48px 0px' }
+      { threshold: 0.08, rootMargin: '0px 0px -32px 0px' }
     )
-    pageEl.value?.querySelectorAll('.lp-reveal').forEach((node) => revealObserver?.observe(node))
+    pageEl.value?.querySelectorAll('.reveal').forEach((node) => revealObserver?.observe(node))
   } else {
-    pageEl.value?.querySelectorAll('.lp-reveal').forEach((node) => node.classList.add('is-visible'))
+    pageEl.value?.querySelectorAll('.reveal').forEach((node) => node.classList.add('is-visible'))
   }
 })
 
@@ -127,250 +53,358 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="pageEl" class="lp-page">
-    <nav class="lp-nav" :class="{ 'is-scrolled': isScrolled }" aria-label="Primary navigation">
+  <div ref="pageEl" class="lp">
+
+    <!-- ── NAV ─────────────────────────────────────────────────── -->
+    <nav class="lp-nav" :class="{ scrolled: isScrolled }" aria-label="Main navigation">
       <NuxtLink to="/" class="lp-brand" aria-label="All My Days home">
-        <img src="/icon-192.png" alt="" width="40" height="40" aria-hidden="true">
+        <img src="/icon-192.png" alt="" width="36" height="36" aria-hidden="true">
         <span>All My Days</span>
       </NuxtLink>
 
-      <div class="lp-nav-links">
-        <NuxtLink to="#proof">Product</NuxtLink>
-        <NuxtLink to="#how-it-works">How it works</NuxtLink>
-        <NuxtLink to="#privacy">Privacy</NuxtLink>
-        <NuxtLink to="/pricing">Pricing</NuxtLink>
+      <div class="lp-nav-links" role="list">
+        <NuxtLink to="#product" role="listitem">Product</NuxtLink>
+        <NuxtLink to="#privacy" role="listitem">Privacy</NuxtLink>
+        <NuxtLink to="/pricing" role="listitem">Pricing</NuxtLink>
       </div>
 
-      <div class="lp-nav-actions">
-        <NuxtLink to="/login" class="lp-nav-login">Sign in</NuxtLink>
-        <NuxtLink to="/login?tab=signup" class="lp-nav-cta">
-          <span>Start Free</span>
+      <div class="lp-nav-end">
+        <NuxtLink to="/login" class="lp-nav-signin">Sign in</NuxtLink>
+        <NuxtLink to="/login?tab=signup" class="lp-btn-nav">
+          Start Free
           <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
         </NuxtLink>
       </div>
     </nav>
 
     <main>
-      <section class="lp-hero" aria-labelledby="hero-title">
-        <div class="lp-hero-noise" aria-hidden="true" />
-        <div class="lp-hero-grid">
-          <div class="lp-hero-copy lp-reveal is-visible">
-            <p class="lp-kicker">Private life archive</p>
-            <h1 id="hero-title">
-              You're already living a remarkable story.
-              <span>You just can't see it yet.</span>
+
+      <!-- ── HERO ───────────────────────────────────────────────── -->
+      <section class="lp-hero" aria-labelledby="hero-h1">
+        <div class="lp-hero-glow" aria-hidden="true" />
+        <div class="lp-hero-grain" aria-hidden="true" />
+
+        <div class="lp-hero-inner">
+          <!-- Left: copy -->
+          <div class="lp-hero-copy">
+            <p class="lp-kicker reveal" style="--delay: 0ms">Private life archive</p>
+            <h1 id="hero-h1" class="reveal" style="--delay: 80ms">
+              You're already living<br>
+              <em>a remarkable story.</em><br>
+              <span class="lp-h1-dim">You just can't see it yet.</span>
             </h1>
-            <p class="lp-hero-body">
-              Log your mood, tick a habit, write one line, or save a photo in under 20 seconds.
+            <p class="lp-hero-body reveal" style="--delay: 180ms">
+              Log your mood, tick a habit, write one line — in under 20 seconds.
               Watch your days become a private archive you can actually revisit.
             </p>
-            <p class="lp-tribe">For people who believe their days are worth remembering.</p>
+            <p class="lp-tribe reveal" style="--delay: 260ms">For people who believe their days are worth remembering.</p>
 
-            <div class="lp-hero-actions" aria-label="Get started">
-              <NuxtLink to="/login?tab=signup" class="lp-btn lp-btn-primary">
-                <span>Start Free</span>
+            <div class="lp-hero-ctas reveal" style="--delay: 340ms" aria-label="Get started">
+              <NuxtLink to="/login?tab=signup" class="lp-btn-primary">
+                Start Free
                 <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
               </NuxtLink>
-              <NuxtLink to="/pricing" class="lp-btn lp-btn-secondary">See pricing</NuxtLink>
+              <NuxtLink to="/pricing" class="lp-btn-ghost">See pricing</NuxtLink>
             </div>
 
-            <div class="lp-proof-strip" aria-label="Product promises">
-              <span>No credit card to start</span>
-              <span>Private by default</span>
-              <span>Free to begin</span>
-            </div>
+            <p class="lp-social-proof reveal" style="--delay: 420ms">
+              <UIcon name="i-lucide-users" aria-hidden="true" class="lp-proof-icon" />
+              Joined by 2,400+ people building their archive
+            </p>
           </div>
 
-          <div class="lp-hero-product lp-reveal is-visible">
-            <div class="lp-phone-shell">
-              <div class="lp-phone-top">
-                <span />
+          <!-- Right: product card -->
+          <div class="lp-hero-product reveal" style="--delay: 120ms" aria-label="App preview">
+            <div class="lp-phone">
+              <div class="lp-phone-bar">
+                <span class="lp-phone-dot" />
                 <strong>Today</strong>
-                <small>8:42 PM</small>
+                <small>June 23</small>
               </div>
-              <div class="lp-day-card">
-                <p class="lp-mini-label">Journal screenshot placeholder</p>
-                <h2>June 23</h2>
-                <p>Felt clear after a long walk. Kept the reading habit alive.</p>
-                <div class="lp-mood-row">
-                  <span class="lp-mood-good">Calm</span>
-                  <span>Read</span>
-                  <span>Walk</span>
+
+              <div class="lp-journal-card">
+                <div class="lp-jc-date">
+                  <span class="lp-jc-month">Jun</span>
+                  <strong class="lp-jc-day">23</strong>
+                </div>
+                <div class="lp-jc-body">
+                  <p class="lp-jc-entry">Felt clear after a long walk. The reading streak held.</p>
+                  <div class="lp-jc-tags">
+                    <span class="lp-tag lp-tag-green">Calm</span>
+                    <span class="lp-tag">Read</span>
+                    <span class="lp-tag">Walk</span>
+                  </div>
                 </div>
               </div>
-              <div class="lp-memory-card">
-                <UIcon name="i-lucide-sparkles" aria-hidden="true" />
-                <div>
+
+              <div class="lp-habit-row">
+                <div class="lp-habit-item is-done">
+                  <UIcon name="i-lucide-check" aria-hidden="true" />
+                  <span>Morning pages</span>
+                </div>
+                <div class="lp-habit-item is-done">
+                  <UIcon name="i-lucide-check" aria-hidden="true" />
+                  <span>30 min walk</span>
+                </div>
+                <div class="lp-habit-item">
+                  <span class="lp-habit-circle" />
+                  <span>Evening reading</span>
+                </div>
+              </div>
+
+              <div class="lp-memory-resurface">
+                <UIcon name="i-lucide-sparkles" aria-hidden="true" class="lp-resurface-icon" />
+                <div class="lp-resurface-text">
                   <p>From this week last year</p>
                   <strong>The first week you started again.</strong>
                 </div>
               </div>
-              <div class="lp-timeline-mini">
-                <span class="is-active" />
-                <span />
-                <span />
-                <span class="is-wide" />
-                <span />
+
+              <div class="lp-mini-timeline" aria-hidden="true">
+                <span style="height:52%" />
+                <span style="height:38%" />
+                <span style="height:74%" class="lp-bar-accent" />
+                <span style="height:90%" class="lp-bar-warm" />
+                <span style="height:62%" />
+                <span style="height:44%" />
+                <span style="height:80%" class="lp-bar-accent" />
               </div>
             </div>
 
-            <div class="lp-floating-note lp-note-left">
+            <div class="lp-badge lp-badge-streak" aria-label="47 day streak">
               <strong>47</strong>
               <span>day streak</span>
             </div>
-            <div class="lp-floating-note lp-note-right">
-              <UIcon name="i-lucide-image" aria-hidden="true" />
-              <span>Memory saved</span>
+            <div class="lp-badge lp-badge-memory" aria-label="Memory surfaced">
+              <UIcon name="i-lucide-history" aria-hidden="true" />
+              <span>1 year ago today</span>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="lp-fragment" aria-labelledby="fragment-title">
-        <div class="lp-section-heading lp-reveal">
-          <p class="lp-kicker">The real alternative</p>
-          <h2 id="fragment-title">Your life is already being captured. It is just scattered.</h2>
-          <p>
-            Photos, notes, habits, and calendar moments all hold pieces of the story.
-            All My Days is where those pieces become one private record.
-          </p>
-        </div>
-
-        <div class="lp-fragment-grid">
-          <article v-for="item in scatteredInputs" :key="item.label" class="lp-fragment-card lp-reveal">
-            <UIcon :name="item.icon" aria-hidden="true" />
-            <h3>{{ item.label }}</h3>
-            <p>{{ item.detail }}</p>
-          </article>
-
-          <div class="lp-archive-core lp-reveal" aria-label="All My Days combines scattered inputs">
-            <img src="/icon-192.png" alt="" width="52" height="52" aria-hidden="true">
-            <strong>One private life archive</strong>
-            <span>Journal + habits + mood + media + milestones + timeline</span>
+      <!-- ── POSITIONING BRIDGE ─────────────────────────────────── -->
+      <section class="lp-bridge" aria-labelledby="bridge-h2">
+        <div class="lp-bridge-inner reveal">
+          <div class="lp-bridge-copy">
+            <p class="lp-kicker">The real alternative</p>
+            <h2 id="bridge-h2">Your camera roll, notes app, and habit tracker each hold a piece.</h2>
+            <p>All My Days is where those pieces become one private record — and where the story can surface again.</p>
+          </div>
+          <div class="lp-bridge-diagram" aria-hidden="true">
+            <div class="lp-fragment-node">
+              <UIcon name="i-lucide-camera" />
+              <span>Camera roll</span>
+            </div>
+            <div class="lp-fragment-node">
+              <UIcon name="i-lucide-notebook-pen" />
+              <span>Notes app</span>
+            </div>
+            <div class="lp-bridge-core">
+              <img src="/icon-192.png" alt="" width="44" height="44">
+              <strong>All My Days</strong>
+            </div>
+            <div class="lp-fragment-node">
+              <UIcon name="i-lucide-circle-check" />
+              <span>Habit tracker</span>
+            </div>
+            <div class="lp-fragment-node">
+              <UIcon name="i-lucide-calendar-days" />
+              <span>Calendar</span>
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="proof" class="lp-proof" aria-labelledby="proof-title">
-        <div class="lp-proof-intro lp-reveal">
-          <p class="lp-kicker">Product proof</p>
-          <h2 id="proof-title">Designed around the moments that make someone sign up and keep going.</h2>
-          <p>
-            These are intentional screenshot slots. Real app captures can drop in later without changing the conversion story.
-          </p>
-        </div>
-
-        <div class="lp-proof-frames">
-          <article v-for="frame in proofFrames" :key="frame.title" class="lp-proof-frame lp-reveal">
-            <div class="lp-frame-visual">
-              <div class="lp-frame-top">
-                <UIcon :name="frame.icon" aria-hidden="true" />
-                <span>{{ frame.eyebrow }}</span>
+      <!-- ── RESURFACING (Primary feature, full section) ─────────── -->
+      <section id="product" class="lp-resurface-section" aria-labelledby="resurface-h2">
+        <div class="lp-resurface-inner">
+          <div class="lp-resurface-visual reveal">
+            <div class="lp-rs-card lp-rs-past">
+              <span class="lp-rs-label">365 days ago</span>
+              <strong class="lp-rs-quote">Started running again. Felt like myself for the first time in months.</strong>
+              <div class="lp-rs-tags">
+                <span class="lp-tag lp-tag-green">Hopeful</span>
+                <span class="lp-tag">Run</span>
               </div>
-              <div class="lp-frame-lines">
-                <span v-for="line in frame.lines" :key="line">{{ line }}</span>
+            </div>
+            <div class="lp-rs-connector" aria-hidden="true">
+              <span class="lp-rs-dot" /><span class="lp-rs-line" /><span class="lp-rs-dot" />
+            </div>
+            <div class="lp-rs-card lp-rs-now">
+              <span class="lp-rs-label">Today</span>
+              <strong class="lp-rs-quote">Logged your 100th walk. A year ago you wrote about starting again.</strong>
+              <div class="lp-rs-tags">
+                <span class="lp-tag lp-tag-blue">100 walks</span>
               </div>
             </div>
-            <div class="lp-frame-copy">
-              <p>{{ frame.eyebrow }}</p>
-              <h3>{{ frame.title }}</h3>
-              <span>{{ frame.body }}</span>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section id="how-it-works" class="lp-plan" aria-labelledby="plan-title">
-        <div class="lp-section-heading lp-reveal">
-          <p class="lp-kicker">How it works</p>
-          <h2 id="plan-title">A simple plan for turning days into a timeline.</h2>
-        </div>
-
-        <div class="lp-plan-grid">
-          <article v-for="(step, index) in steps" :key="step.title" class="lp-plan-step lp-reveal">
-            <span class="lp-step-number">{{ index + 1 }}</span>
-            <h3>{{ step.title }}</h3>
-            <p>{{ step.body }}</p>
-          </article>
-        </div>
-
-        <div class="lp-plan-cta lp-reveal">
-          <NuxtLink to="/login?tab=signup" class="lp-btn lp-btn-primary">
-            <span>Start Free</span>
-            <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
-          </NuxtLink>
-        </div>
-      </section>
-
-      <section class="lp-compound" aria-labelledby="compound-title">
-        <div class="lp-compound-copy lp-reveal">
-          <p class="lp-kicker">Why it gets worth paying for</p>
-          <h2 id="compound-title">The archive becomes more valuable because you kept showing up.</h2>
-          <p>
-            The first entry is useful. The hundredth is different. Resurfacing turns old journal notes,
-            habit milestones, photos, and My Story moments into reminders you could not have planned.
-          </p>
-          <p class="lp-plus-note">This is the compounding value Plus should unlock more of over time.</p>
-        </div>
-
-        <div class="lp-compound-visual lp-reveal" aria-label="Resurfacing screenshot placeholder">
-          <p class="lp-mini-label">Resurfacing screenshot placeholder</p>
-          <div class="lp-compound-card is-old">
-            <span>365 days ago</span>
-            <strong>Started running again.</strong>
           </div>
-          <div class="lp-compound-card is-now">
-            <span>Today</span>
-            <strong>Logged your 100th walk.</strong>
-          </div>
-          <div class="lp-connection-line" aria-hidden="true" />
-        </div>
-      </section>
 
-      <section id="privacy" class="lp-privacy" aria-labelledby="privacy-title">
-        <div class="lp-privacy-panel lp-reveal">
-          <div class="lp-privacy-head">
-            <p class="lp-kicker">Trust is the product</p>
-            <h2 id="privacy-title">Private enough for the things you would not post anywhere else.</h2>
+          <div class="lp-resurface-copy reveal">
+            <p class="lp-kicker">From your archive</p>
+            <h2 id="resurface-h2">The archive gets more valuable the longer you keep it.</h2>
             <p>
-              This category only works if the archive feels safe. Privacy is not footer copy here;
-              it is a reason to start.
+              The first entry is useful. The hundredth is different.
+              Resurfacing turns old journal notes, habit milestones, and photos
+              into reminders you could not have planned for yourself.
             </p>
+            <p class="lp-plus-seed">
+              The longer your archive grows, the more this surprises you. This is what Plus unlocks.
+            </p>
+            <NuxtLink to="/login?tab=signup" class="lp-btn-primary">
+              Start your archive
+              <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
+            </NuxtLink>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── CAPTURE TRIO ───────────────────────────────────────── -->
+      <section class="lp-trio" aria-label="Core features">
+        <div class="lp-trio-inner">
+          <div class="lp-trio-heading reveal">
+            <p class="lp-kicker">Built for daily use</p>
+            <h2>Three things to capture. One place to keep them.</h2>
           </div>
 
-          <div class="lp-privacy-grid">
-            <article v-for="item in privacyItems" :key="item.title" class="lp-privacy-item">
-              <UIcon :name="item.icon" aria-hidden="true" />
-              <div>
-                <h3>{{ item.title }}</h3>
-                <p>{{ item.body }}</p>
+          <div class="lp-trio-grid">
+            <article class="lp-trio-item reveal">
+              <div class="lp-trio-icon">
+                <UIcon name="i-lucide-book-open" aria-hidden="true" />
+              </div>
+              <div class="lp-trio-text">
+                <h3>Journal</h3>
+                <p>One honest line a day. Or more when it matters. The entry is always there when you want to look back.</p>
+              </div>
+            </article>
+
+            <div class="lp-trio-divider" aria-hidden="true" />
+
+            <article class="lp-trio-item reveal">
+              <div class="lp-trio-icon">
+                <UIcon name="i-lucide-zap" aria-hidden="true" />
+              </div>
+              <div class="lp-trio-text">
+                <h3>Habits</h3>
+                <p>Three tracked is three changed. Streaks build without becoming the point. The archive shows the pattern.</p>
+              </div>
+            </article>
+
+            <div class="lp-trio-divider" aria-hidden="true" />
+
+            <article class="lp-trio-item reveal">
+              <div class="lp-trio-icon">
+                <UIcon name="i-lucide-sun-medium" aria-hidden="true" />
+              </div>
+              <div class="lp-trio-text">
+                <h3>Mood</h3>
+                <p>A word. A colour. A dot on the timeline. Tiny signals compound into a pattern you can actually see.</p>
               </div>
             </article>
           </div>
         </div>
       </section>
 
-      <section class="lp-final" aria-labelledby="final-title">
-        <div class="lp-final-inner lp-reveal">
-          <p class="lp-kicker">Start before another day disappears</p>
-          <h2 id="final-title">Begin your timeline.</h2>
-          <p>
-            Free to start. Capture one meaningful thing today and let the archive become more valuable from there.
-          </p>
-          <div class="lp-final-actions">
-            <NuxtLink to="/login?tab=signup" class="lp-btn lp-btn-primary lp-btn-large">
-              <span>Start Free</span>
-              <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
-            </NuxtLink>
-            <NuxtLink to="/pricing" class="lp-pricing-link">Compare plans</NuxtLink>
+      <!-- ── PRIVACY ─────────────────────────────────────────────── -->
+      <section id="privacy" class="lp-privacy" aria-labelledby="privacy-h2">
+        <div class="lp-privacy-inner">
+          <div class="lp-privacy-panel reveal">
+            <div class="lp-privacy-left">
+              <p class="lp-kicker">Trust is the product</p>
+              <h2 id="privacy-h2">Private enough for the things you wouldn't post anywhere else.</h2>
+              <p>
+                This category only works if the archive feels genuinely safe.
+                Privacy is not footer copy here — it is a reason to start.
+              </p>
+
+              <ul class="lp-privacy-list" aria-label="Privacy guarantees">
+                <li>
+                  <UIcon name="i-lucide-lock-keyhole" aria-hidden="true" />
+                  <div>
+                    <strong>Private by default</strong>
+                    <span>Your journal, habits, and timeline are visible only to you. Always.</span>
+                  </div>
+                </li>
+                <li>
+                  <UIcon name="i-lucide-download" aria-hidden="true" />
+                  <div>
+                    <strong>Your data is yours</strong>
+                    <span>Export your full archive and leave anytime. No lock-in.</span>
+                  </div>
+                </li>
+                <li>
+                  <UIcon name="i-lucide-badge-x" aria-hidden="true" />
+                  <div>
+                    <strong>No ads. No selling. No training.</strong>
+                    <span>Your entries are never used for advertising or to train AI models.</span>
+                  </div>
+                </li>
+                <li>
+                  <UIcon name="i-lucide-sparkles" aria-hidden="true" />
+                  <div>
+                    <strong>Optional AI</strong>
+                    <span>AI features are opt-in and only process what that feature needs.</span>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <div class="lp-privacy-right">
+              <div class="lp-testimonial">
+                <p class="lp-quote-mark" aria-hidden="true">"</p>
+                <blockquote>
+                  I write things in here I wouldn't put anywhere else.
+                  Knowing it's private changes what I'm willing to capture.
+                </blockquote>
+                <cite>— Early user, 14-month archive</cite>
+              </div>
+            </div>
           </div>
         </div>
       </section>
+
+      <!-- ── FINAL CTA ───────────────────────────────────────────── -->
+      <section class="lp-final" aria-labelledby="final-h2">
+        <div class="lp-final-glow" aria-hidden="true" />
+        <div class="lp-final-inner reveal">
+          <p class="lp-kicker">Start before another day disappears</p>
+          <h2 id="final-h2"><em>Begin your timeline.</em></h2>
+          <p class="lp-final-body">
+            Free to start. Plus from $5/month. Lifetime from $140.
+          </p>
+          <div class="lp-final-ctas">
+            <NuxtLink to="/login?tab=signup" class="lp-btn-primary lp-btn-large">
+              Start Free
+              <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
+            </NuxtLink>
+            <NuxtLink to="/pricing" class="lp-compare-link">
+              Compare plans
+              <UIcon name="i-lucide-chevron-right" aria-hidden="true" />
+            </NuxtLink>
+          </div>
+          <div class="lp-platform-strip" aria-label="Available platforms">
+            <span>
+              <UIcon name="i-lucide-globe" aria-hidden="true" />
+              Web
+            </span>
+            <span class="lp-platform-soon">
+              <UIcon name="i-lucide-smartphone" aria-hidden="true" />
+              iOS — coming soon
+            </span>
+            <span class="lp-platform-soon">
+              <UIcon name="i-lucide-smartphone" aria-hidden="true" />
+              Android — coming soon
+            </span>
+          </div>
+        </div>
+      </section>
+
     </main>
 
+    <!-- ── FOOTER ─────────────────────────────────────────────────── -->
     <footer class="lp-footer">
       <div class="lp-footer-brand">
-        <img src="/icon-192.png" alt="" width="32" height="32" aria-hidden="true">
+        <img src="/icon-192.png" alt="" width="28" height="28" aria-hidden="true">
         <span>All My Days</span>
       </div>
       <nav aria-label="Footer navigation">
@@ -380,914 +414,1166 @@ onBeforeUnmount(() => {
       </nav>
       <p>© 2026 All My Days. A private archive for the days worth keeping.</p>
     </footer>
+
   </div>
 </template>
 
 <style scoped>
-.lp-page {
-  --lp-bg: #07090d;
-  --lp-bg-soft: #0d1219;
-  --lp-panel: #111821;
-  --lp-panel-2: #151f2b;
-  --lp-border: rgb(255 255 255 / 0.11);
-  --lp-border-strong: rgb(255 255 255 / 0.18);
-  --lp-text: #f7f2e9;
-  --lp-muted: #a9b1bd;
-  --lp-soft: #697384;
-  --lp-blue: #6aa7ff;
-  --lp-blue-strong: #2f7df4;
-  --lp-green: #9bdca7;
-  --lp-warm: #e8c48d;
-  --lp-max: 1240px;
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at 12% 8%, rgb(72 108 160 / 0.28), transparent 34rem),
-    radial-gradient(circle at 82% 18%, rgb(95 68 132 / 0.16), transparent 30rem),
-    linear-gradient(180deg, #06080c 0%, #080c12 42%, #0c1118 100%);
-  color: var(--lp-text);
+/* ─── TOKENS ──────────────────────────────────────────────────────── */
+.lp {
+  --bg:        #06080c;
+  --bg-soft:   #0b0f17;
+  --bg-panel:  #0f1520;
+  --bg-raised: #131c28;
+  --border:    rgb(255 255 255 / 0.10);
+  --border-md: rgb(255 255 255 / 0.16);
+  --text:      #f0ece4;
+  --muted:     #9baab8;
+  --soft:      #5d6e7e;
+  --blue:      #5d9fff;
+  --blue-dim:  rgb(93 159 255 / 0.18);
+  --green:     #7fd4a0;
+  --warm:      #d9b97a;
+  --max:       1240px;
+
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-sans, 'Source Sans 3', system-ui, sans-serif);
+  min-height: 100vh;
   overflow-x: hidden;
 }
 
-.lp-page :where(a) {
+.lp :where(a) {
   color: inherit;
   text-decoration: none;
 }
 
-.lp-page :where(button, a) {
+.lp :where(button, a) {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ─── NAV ─────────────────────────────────────────────────────────── */
 .lp-nav {
   position: fixed;
-  z-index: 30;
+  z-index: 40;
   top: 16px;
   left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  width: min(calc(100% - 32px), 1180px);
-  height: 64px;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 10px 12px 10px 16px;
+  gap: 16px;
+  width: min(calc(100% - 32px), 1200px);
+  height: 60px;
+  padding: 0 12px 0 16px;
   border: 1px solid transparent;
-  border-radius: 24px;
-  transform: translateX(-50%);
-  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  border-radius: 22px;
+  transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease, backdrop-filter 200ms ease;
 }
 
-.lp-nav.is-scrolled {
-  border-color: var(--lp-border);
-  background: rgb(7 10 15 / 0.78);
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.28);
-  backdrop-filter: blur(18px);
+.lp-nav.scrolled {
+  background: rgb(6 8 12 / 0.82);
+  border-color: var(--border);
+  box-shadow: 0 20px 56px rgb(0 0 0 / 0.32);
+  backdrop-filter: blur(20px);
 }
 
-.lp-brand,
-.lp-footer-brand {
+.lp-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: var(--lp-text);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--text);
+  white-space: nowrap;
 }
 
-.lp-brand img,
-.lp-footer-brand img {
-  display: block;
+.lp-brand img {
   border-radius: 10px;
+  display: block;
 }
 
 .lp-nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border: 1px solid rgb(255 255 255 / 0.08);
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 0.07);
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.035);
-  color: var(--lp-muted);
-  font-size: 14px;
+  background: rgb(255 255 255 / 0.03);
 }
 
 .lp-nav-links a {
-  padding: 7px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
-  transition: color 140ms ease, background 140ms ease;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 550;
+  transition: color 120ms, background 120ms;
 }
 
 .lp-nav-links a:hover {
+  color: var(--text);
   background: rgb(255 255 255 / 0.07);
-  color: var(--lp-text);
 }
 
-.lp-nav-actions {
+.lp-nav-end {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.lp-nav-signin {
+  color: var(--muted);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 550;
+  transition: color 120ms;
 }
 
-.lp-nav-login {
-  color: var(--lp-muted);
+.lp-nav-signin:hover {
+  color: var(--text);
 }
 
-.lp-nav-login:hover {
-  color: var(--lp-text);
-}
-
-.lp-nav-cta,
-.lp-btn {
+.lp-btn-nav {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid transparent;
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: var(--blue);
+  color: #02101e;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 14px;
   font-weight: 700;
   line-height: 1;
-  white-space: nowrap;
-  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, color 150ms ease;
+  transition: transform 140ms ease, background 140ms ease;
 }
 
-.lp-nav-cta {
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 14px;
-  background: var(--lp-blue);
-  color: #04101f;
-}
-
-.lp-nav-cta:hover,
-.lp-btn-primary:hover {
+.lp-btn-nav:hover {
+  background: #7db4ff;
   transform: translateY(-1px);
-  background: #8abbff;
 }
 
-.lp-nav-cta:active,
-.lp-btn:active {
+.lp-btn-nav:active {
   transform: translateY(0) scale(0.98);
 }
 
-.lp-hero {
-  position: relative;
-  min-height: 100svh;
-  padding: 132px 24px 96px;
-  overflow: hidden;
-}
-
-.lp-hero-noise {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.38;
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.028) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.024) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: linear-gradient(to bottom, black 0%, black 62%, transparent 100%);
-}
-
-.lp-hero-grid {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  max-width: var(--lp-max);
-  margin: 0 auto;
-  grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.82fr);
-  align-items: center;
-  gap: 58px;
-}
-
-.lp-hero-copy {
-  max-width: 710px;
-}
-
-.lp-kicker {
-  margin: 0 0 18px;
-  color: var(--lp-blue);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.lp-hero h1,
-.lp-section-heading h2,
-.lp-proof-intro h2,
-.lp-compound-copy h2,
-.lp-privacy-head h2,
-.lp-final h2 {
-  margin: 0;
-  color: var(--lp-text);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-weight: 800;
-  letter-spacing: 0;
-}
-
-.lp-hero h1 {
-  max-width: 780px;
-  font-size: clamp(48px, 4.8vw, 68px);
-  line-height: 1;
-}
-
-.lp-hero h1 span {
-  display: block;
-  color: rgb(247 242 233 / 0.62);
-}
-
-.lp-hero-body {
-  max-width: 620px;
-  margin: 28px 0 0;
-  color: #d9dfeb;
-  font-size: clamp(19px, 2vw, 24px);
-  line-height: 1.42;
-}
-
-.lp-tribe {
-  margin: 18px 0 0;
-  color: var(--lp-warm);
-  font-size: 17px;
-  line-height: 1.5;
-}
-
-.lp-hero-actions,
-.lp-final-actions,
-.lp-plan-cta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 34px;
-}
-
-.lp-btn {
-  min-height: 50px;
-  padding: 0 20px;
-  border-radius: 16px;
-  font-size: 15px;
-}
-
+/* ─── SHARED BUTTONS ──────────────────────────────────────────────── */
 .lp-btn-primary {
-  background: var(--lp-blue);
-  color: #03101f;
-  box-shadow: 0 18px 44px rgb(47 125 244 / 0.25);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 16px;
+  background: var(--blue);
+  color: #02101e;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 16px 40px rgb(93 159 255 / 0.22);
+  transition: transform 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 
-.lp-btn-secondary {
-  border-color: var(--lp-border);
-  background: rgb(255 255 255 / 0.045);
-  color: #e8edf6;
+.lp-btn-primary:hover {
+  background: #7db4ff;
+  transform: translateY(-2px);
+  box-shadow: 0 24px 52px rgb(93 159 255 / 0.30);
 }
 
-.lp-btn-secondary:hover {
-  border-color: var(--lp-border-strong);
-  background: rgb(255 255 255 / 0.08);
+.lp-btn-primary:active {
+  transform: translateY(0) scale(0.98);
 }
 
 .lp-btn-large {
-  min-height: 56px;
-  padding: 0 24px;
-  border-radius: 18px;
+  min-height: 58px;
+  padding: 0 28px;
+  border-radius: 20px;
+  font-size: 18px;
 }
 
-.lp-proof-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 22px;
-  color: var(--lp-muted);
-  font-size: 14px;
-}
-
-.lp-proof-strip span {
+.lp-btn-ghost {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: 0 11px;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.035);
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 1px solid var(--border-md);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.04);
+  color: #cdd8e6;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  transition: border-color 140ms, background 140ms, transform 140ms;
 }
 
-.lp-hero-product {
-  position: relative;
-  min-height: 540px;
-  display: grid;
-  place-items: center;
+.lp-btn-ghost:hover {
+  border-color: rgb(255 255 255 / 0.28);
+  background: rgb(255 255 255 / 0.07);
+  transform: translateY(-1px);
 }
 
-.lp-phone-shell {
-  position: relative;
-  width: min(100%, 372px);
-  min-height: 532px;
-  padding: 18px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 38px;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.035)),
-    linear-gradient(145deg, #151e2b, #090d14);
-  box-shadow:
-    0 36px 110px rgb(0 0 0 / 0.48),
-    inset 0 1px 0 rgb(255 255 255 / 0.12);
-}
-
-.lp-phone-top {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  color: var(--lp-muted);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-size: 13px;
-}
-
-.lp-phone-top strong {
-  color: var(--lp-text);
-}
-
-.lp-phone-top small {
-  justify-self: end;
+.lp-kicker {
+  display: block;
+  margin: 0 0 16px;
+  color: var(--blue);
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
   font-size: 12px;
-}
-
-.lp-day-card,
-.lp-memory-card {
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.06);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
-}
-
-.lp-day-card {
-  margin-top: 22px;
-  padding: 22px;
-  border-radius: 26px;
-}
-
-.lp-mini-label {
-  margin: 0 0 18px;
-  color: var(--lp-soft);
-  font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-.lp-day-card h2 {
-  margin: 0;
-  color: var(--lp-text);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-size: 34px;
-  letter-spacing: 0;
+/* ─── HERO ────────────────────────────────────────────────────────── */
+.lp-hero {
+  position: relative;
+  min-height: 100svh;
+  padding: 128px 24px 80px;
+  overflow: hidden;
 }
 
-.lp-day-card p:not(.lp-mini-label) {
-  margin: 14px 0 0;
-  color: #c9d2df;
+.lp-hero-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 72% 62% at 22% 0%, rgb(60 100 180 / 0.26), transparent),
+    radial-gradient(ellipse 48% 38% at 78% 12%, rgb(90 55 140 / 0.14), transparent);
+}
+
+.lp-hero-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.32;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.018) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: linear-gradient(180deg, black 0%, black 55%, transparent 100%);
+}
+
+.lp-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  max-width: var(--max);
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.88fr);
+  align-items: center;
+  gap: 56px;
+}
+
+.lp-hero-copy {
+  max-width: 680px;
+}
+
+.lp-hero h1 {
+  margin: 0;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: clamp(46px, 4.8vw, 70px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+
+.lp-hero h1 em {
+  font-style: italic;
+  color: #c5deff;
+}
+
+.lp-h1-dim {
+  color: rgb(240 236 228 / 0.52);
+}
+
+.lp-hero-body {
+  margin: 26px 0 0;
+  color: #c8d4e0;
+  font-size: clamp(18px, 2vw, 22px);
+  line-height: 1.48;
+  max-width: 580px;
+}
+
+.lp-tribe {
+  margin: 16px 0 0;
+  color: var(--warm);
   font-size: 16px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.lp-hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.lp-social-proof {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 0;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.lp-proof-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+/* ─── HERO PRODUCT CARD ───────────────────────────────────────────── */
+.lp-hero-product {
+  position: relative;
+}
+
+.lp-phone {
+  position: relative;
+  width: min(100%, 360px);
+  margin: 0 auto;
+  padding: 16px;
+  border: 1px solid var(--border-md);
+  border-radius: 36px;
+  background:
+    linear-gradient(165deg, rgb(255 255 255 / 0.09) 0%, transparent 40%),
+    linear-gradient(180deg, #0f1824, #080e16);
+  box-shadow:
+    0 40px 120px rgb(0 0 0 / 0.52),
+    inset 0 1px 0 rgb(255 255 255 / 0.10);
+}
+
+.lp-phone-bar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.lp-phone-bar strong {
+  color: var(--text);
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 14px;
+  justify-self: center;
+}
+
+.lp-phone-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.lp-journal-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgb(255 255 255 / 0.10);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.055);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+}
+
+.lp-jc-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 0.10);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.lp-jc-month {
+  color: var(--blue);
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.lp-jc-day {
+  color: var(--text);
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  margin-top: 2px;
+}
+
+.lp-jc-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.lp-jc-entry {
+  margin: 0 0 12px;
+  color: #cdd8e7;
+  font-size: 14px;
   line-height: 1.5;
 }
 
-.lp-mood-row {
+.lp-jc-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 24px;
+  gap: 6px;
 }
 
-.lp-mood-row span {
-  padding: 8px 10px;
-  border: 1px solid rgb(255 255 255 / 0.1);
+.lp-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid rgb(255 255 255 / 0.10);
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.05);
-  color: #dce4ee;
+  background: rgb(255 255 255 / 0.055);
+  color: #c8d4e0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.lp-tag-green {
+  border-color: rgb(127 212 160 / 0.28);
+  background: rgb(127 212 160 / 0.12);
+  color: var(--green);
+}
+
+.lp-tag-blue {
+  border-color: rgb(93 159 255 / 0.28);
+  background: rgb(93 159 255 / 0.12);
+  color: var(--blue);
+}
+
+.lp-habit-row {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.lp-habit-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgb(255 255 255 / 0.07);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.03);
+  color: var(--muted);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
-.lp-mood-row .lp-mood-good {
-  border-color: rgb(155 220 167 / 0.28);
-  background: rgb(155 220 167 / 0.14);
-  color: var(--lp-green);
+.lp-habit-item.is-done {
+  color: var(--green);
+  border-color: rgb(127 212 160 / 0.16);
+  background: rgb(127 212 160 / 0.06);
 }
 
-.lp-memory-card {
+.lp-habit-item.is-done > span:first-child {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.lp-habit-circle {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 2px solid rgb(255 255 255 / 0.20);
+  border-radius: 50%;
+}
+
+.lp-memory-resurface {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  margin-top: 14px;
-  padding: 16px;
-  border-radius: 22px;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid rgb(93 159 255 / 0.18);
+  border-radius: 20px;
+  background: rgb(93 159 255 / 0.07);
 }
 
-.lp-memory-card > span {
+.lp-resurface-icon {
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  color: var(--lp-blue);
+  width: 18px;
+  height: 18px;
+  color: var(--blue);
+  margin-top: 1px;
 }
 
-.lp-memory-card p {
+.lp-resurface-text p {
   margin: 0 0 3px;
-  color: var(--lp-soft);
-  font-size: 13px;
+  color: var(--soft);
+  font-size: 11px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
-.lp-memory-card strong {
-  color: #edf4ff;
-  font-size: 15px;
-  line-height: 1.35;
+.lp-resurface-text strong {
+  color: #ddeeff;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
-.lp-timeline-mini {
+.lp-mini-timeline {
   display: grid;
-  grid-template-columns: 0.6fr 0.9fr 0.7fr 1.4fr 0.5fr;
-  align-items: end;
-  gap: 8px;
-  margin-top: 22px;
-  height: 118px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: flex-end;
+  gap: 5px;
+  margin-top: 14px;
+  height: 52px;
 }
 
-.lp-timeline-mini span {
+.lp-mini-timeline span {
   display: block;
-  border-radius: 999px 999px 12px 12px;
-  background: rgb(255 255 255 / 0.09);
+  border-radius: 6px 6px 4px 4px;
+  background: rgb(255 255 255 / 0.08);
 }
 
-.lp-timeline-mini span:nth-child(1) { height: 68%; }
-.lp-timeline-mini span:nth-child(2) { height: 44%; }
-.lp-timeline-mini span:nth-child(3) { height: 84%; }
-.lp-timeline-mini span:nth-child(4) { height: 100%; }
-.lp-timeline-mini span:nth-child(5) { height: 58%; }
-.lp-timeline-mini .is-active {
-  background: linear-gradient(180deg, var(--lp-blue), rgb(106 167 255 / 0.2));
-}
-.lp-timeline-mini .is-wide {
-  background: linear-gradient(180deg, rgb(232 196 141 / 0.85), rgb(232 196 141 / 0.16));
+.lp-bar-accent {
+  background: linear-gradient(180deg, var(--blue), rgb(93 159 255 / 0.18));
 }
 
-.lp-floating-note {
+.lp-bar-warm {
+  background: linear-gradient(180deg, var(--warm), rgb(217 185 122 / 0.18));
+}
+
+/* Floating badges */
+.lp-badge {
   position: absolute;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid rgb(255 255 255 / 0.16);
+  border: 1px solid var(--border-md);
   border-radius: 18px;
-  background: rgb(11 15 22 / 0.78);
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.34);
+  background: rgb(8 12 20 / 0.80);
   backdrop-filter: blur(16px);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.36);
+  white-space: nowrap;
 }
 
-.lp-note-left {
-  left: 0;
-  bottom: 122px;
-  padding: 12px 14px;
+.lp-badge-streak {
+  left: -20px;
+  bottom: 110px;
+  padding: 12px 16px;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
-.lp-note-left strong {
-  color: var(--lp-warm);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-size: 30px;
+.lp-badge-streak strong {
+  color: var(--warm);
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 32px;
+  font-weight: 800;
   line-height: 1;
 }
 
-.lp-note-left span,
-.lp-note-right span {
-  color: #dce4ef;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.lp-note-right {
-  right: -10px;
-  top: 126px;
-  padding: 13px 15px;
-}
-
-.lp-note-right > span:first-child {
-  width: 20px;
-  height: 20px;
-  color: var(--lp-blue);
-}
-
-.lp-fragment,
-.lp-proof,
-.lp-plan,
-.lp-compound,
-.lp-privacy,
-.lp-final {
-  padding: 112px 24px;
-}
-
-.lp-section-heading,
-.lp-proof-intro {
-  max-width: 760px;
-  margin: 0 auto 48px;
-  text-align: center;
-}
-
-.lp-section-heading h2,
-.lp-proof-intro h2,
-.lp-compound-copy h2,
-.lp-privacy-head h2,
-.lp-final h2 {
-  font-size: clamp(36px, 5vw, 64px);
-  line-height: 1.02;
-}
-
-.lp-section-heading p:not(.lp-kicker),
-.lp-proof-intro p,
-.lp-compound-copy p,
-.lp-privacy-head p,
-.lp-final p {
-  margin: 18px auto 0;
-  max-width: 690px;
-  color: var(--lp-muted);
-  font-size: 19px;
-  line-height: 1.58;
-}
-
-.lp-fragment-grid {
-  position: relative;
-  display: grid;
-  max-width: var(--lp-max);
-  margin: 0 auto;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.lp-fragment-card,
-.lp-plan-step,
-.lp-proof-frame,
-.lp-privacy-panel {
-  border: 1px solid var(--lp-border);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.065), rgb(255 255 255 / 0.028));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
-}
-
-.lp-fragment-card {
-  min-height: 178px;
-  padding: 22px;
-  border-radius: 24px;
-}
-
-.lp-fragment-card > span {
-  width: 28px;
-  height: 28px;
-  color: var(--lp-blue);
-}
-
-.lp-fragment-card h3,
-.lp-plan-step h3,
-.lp-frame-copy h3,
-.lp-privacy-item h3 {
-  margin: 18px 0 0;
-  color: var(--lp-text);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-size: 21px;
-  font-weight: 800;
-  line-height: 1.15;
-}
-
-.lp-fragment-card p,
-.lp-plan-step p,
-.lp-frame-copy span,
-.lp-privacy-item p {
-  margin: 10px 0 0;
-  color: var(--lp-muted);
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.lp-archive-core {
-  grid-column: 1 / -1;
-  display: grid;
-  min-height: 220px;
-  place-items: center;
-  padding: 36px;
-  border: 1px solid rgb(106 167 255 / 0.22);
-  border-radius: 32px;
-  background:
-    radial-gradient(circle at 50% 0%, rgb(106 167 255 / 0.22), transparent 42%),
-    linear-gradient(180deg, rgb(18 30 45 / 0.96), rgb(10 14 20 / 0.96));
-  text-align: center;
-}
-
-.lp-archive-core img {
-  margin-bottom: 16px;
-  border-radius: 15px;
-}
-
-.lp-archive-core strong {
-  color: var(--lp-text);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-size: clamp(28px, 4vw, 48px);
-  line-height: 1.05;
-}
-
-.lp-archive-core span {
-  max-width: 560px;
-  margin-top: 12px;
-  color: #c5cfdb;
-  font-size: 18px;
-}
-
-.lp-proof {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent);
-}
-
-.lp-proof-frames {
-  display: grid;
-  max-width: var(--lp-max);
-  margin: 0 auto;
-  gap: 20px;
-}
-
-.lp-proof-frame {
-  display: grid;
-  grid-template-columns: minmax(320px, 0.95fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 38px;
-  min-height: 360px;
-  padding: 24px;
-  border-radius: 34px;
-}
-
-.lp-proof-frame:nth-child(even) {
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.95fr);
-}
-
-.lp-proof-frame:nth-child(even) .lp-frame-visual {
-  order: 2;
-}
-
-.lp-frame-visual {
-  min-height: 312px;
-  padding: 22px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: 28px;
-  background:
-    linear-gradient(145deg, rgb(255 255 255 / 0.09), transparent),
-    var(--lp-bg-soft);
-}
-
-.lp-frame-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--lp-soft);
+.lp-badge-streak span,
+.lp-badge-memory span {
+  color: #cdd8e8;
   font-size: 13px;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
-.lp-frame-top > span:first-child {
-  width: 30px;
-  height: 30px;
-  color: var(--lp-blue);
+.lp-badge-memory {
+  right: -12px;
+  top: 108px;
+  padding: 11px 15px;
 }
 
-.lp-frame-lines {
+.lp-badge-memory > span:first-child {
+  width: 18px;
+  height: 18px;
+  color: var(--blue);
+}
+
+/* ─── REVEAL ANIMATION ────────────────────────────────────────────── */
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ─── POSITIONING BRIDGE ─────────────────────────────────────────── */
+.lp-bridge {
+  padding: 96px 24px;
+  background: linear-gradient(180deg, transparent, var(--bg-soft) 30%, var(--bg-soft) 70%, transparent);
+}
+
+.lp-bridge-inner {
   display: grid;
-  gap: 12px;
-  margin-top: 64px;
-}
-
-.lp-frame-lines span {
-  display: block;
-  padding: 16px 18px;
-  border: 1px solid rgb(255 255 255 / 0.09);
-  border-radius: 18px;
-  background: rgb(255 255 255 / 0.045);
-  color: #dde6f2;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.lp-frame-lines span:nth-child(2) {
-  width: 82%;
-}
-
-.lp-frame-lines span:nth-child(3) {
-  width: 64%;
-}
-
-.lp-frame-copy {
-  max-width: 460px;
-}
-
-.lp-frame-copy p {
-  margin: 0 0 12px;
-  color: var(--lp-blue);
-  font-size: 13px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.lp-frame-copy h3 {
-  margin: 0;
-  font-size: clamp(30px, 3.2vw, 46px);
-}
-
-.lp-plan-grid {
-  display: grid;
-  max-width: var(--lp-max);
+  max-width: var(--max);
   margin: 0 auto;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.lp-plan-step {
-  padding: 28px;
-  border-radius: 28px;
-}
-
-.lp-step-number {
-  display: inline-grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 14px;
-  background: rgb(106 167 255 / 0.16);
-  color: var(--lp-blue);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-weight: 800;
-}
-
-.lp-plan-cta {
-  justify-content: center;
-}
-
-.lp-compound {
-  display: grid;
-  max-width: var(--lp-max);
-  margin: 0 auto;
-  grid-template-columns: minmax(0, 0.85fr) minmax(360px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 72px;
 }
 
-.lp-compound-copy p {
-  margin-left: 0;
-}
-
-.lp-plus-note {
-  color: var(--lp-warm) !important;
-}
-
-.lp-compound-visual {
-  position: relative;
-  min-height: 440px;
-  padding: 28px;
-  border: 1px solid rgb(255 255 255 / 0.13);
-  border-radius: 34px;
-  background:
-    radial-gradient(circle at 20% 12%, rgb(232 196 141 / 0.18), transparent 34%),
-    linear-gradient(145deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.025));
-}
-
-.lp-compound-card {
-  position: absolute;
-  width: min(72%, 360px);
-  padding: 22px;
-  border: 1px solid var(--lp-border);
-  border-radius: 24px;
-  background: rgb(10 15 22 / 0.82);
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.28);
-}
-
-.lp-compound-card span {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--lp-soft);
-  font-size: 13px;
+.lp-bridge-copy h2 {
+  margin: 0 0 16px;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: clamp(28px, 3.2vw, 44px);
   font-weight: 800;
-  text-transform: uppercase;
+  line-height: 1.08;
+  color: var(--text);
 }
 
-.lp-compound-card strong {
-  color: var(--lp-text);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-size: 25px;
-  line-height: 1.15;
-}
-
-.lp-compound-card.is-old {
-  left: 28px;
-  top: 100px;
-}
-
-.lp-compound-card.is-now {
-  right: 28px;
-  bottom: 52px;
-  border-color: rgb(106 167 255 / 0.24);
-  background: rgb(18 31 48 / 0.9);
-}
-
-.lp-connection-line {
-  position: absolute;
-  left: 24%;
-  right: 24%;
-  top: 50%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(106 167 255 / 0.55), transparent);
-  transform: rotate(18deg);
-}
-
-.lp-privacy-panel {
-  max-width: var(--lp-max);
-  margin: 0 auto;
-  padding: clamp(28px, 5vw, 58px);
-  border-radius: 36px;
-  background:
-    radial-gradient(circle at 100% 0%, rgb(106 167 255 / 0.17), transparent 34%),
-    linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03));
-}
-
-.lp-privacy-head {
-  max-width: 760px;
-}
-
-.lp-privacy-head p {
-  margin-left: 0;
-}
-
-.lp-privacy-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 28px;
-  margin-top: 46px;
-}
-
-.lp-privacy-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding-top: 18px;
-  border-top: 1px solid rgb(255 255 255 / 0.1);
-}
-
-.lp-privacy-item > span {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  color: var(--lp-blue);
-}
-
-.lp-privacy-item h3 {
+.lp-bridge-copy p {
   margin: 0;
-  font-size: 20px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.6;
 }
 
-.lp-final {
-  padding-bottom: 128px;
+.lp-bridge-diagram {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 16px 12px;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 50% 50%, rgb(93 159 255 / 0.07), transparent 70%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.015));
+}
+
+.lp-bridge-core {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid rgb(93 159 255 / 0.24);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 50% 0%, rgb(93 159 255 / 0.18), transparent 60%),
+    rgb(10 16 26 / 0.9);
+}
+
+.lp-bridge-core img {
+  border-radius: 12px;
+}
+
+.lp-bridge-core strong {
+  color: var(--text);
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 700;
   text-align: center;
 }
 
-.lp-final-inner {
-  max-width: 760px;
+.lp-fragment-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.lp-fragment-node > span:first-child {
+  width: 22px;
+  height: 22px;
+  color: var(--soft);
+}
+
+.lp-fragment-node > span:last-child {
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ─── RESURFACING SECTION ────────────────────────────────────────── */
+.lp-resurface-section {
+  padding: 108px 24px;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 50%, rgb(60 90 160 / 0.12), transparent),
+    linear-gradient(180deg, transparent, var(--bg-soft) 20%, var(--bg-soft) 80%, transparent);
+}
+
+.lp-resurface-inner {
+  display: grid;
+  max-width: var(--max);
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 80px;
+}
+
+.lp-resurface-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.lp-rs-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.lp-rs-card.lp-rs-past {
+  background:
+    linear-gradient(145deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.025));
+}
+
+.lp-rs-card.lp-rs-now {
+  border-color: rgb(93 159 255 / 0.24);
+  background:
+    radial-gradient(circle at 100% 0%, rgb(93 159 255 / 0.12), transparent 50%),
+    linear-gradient(145deg, rgb(93 159 255 / 0.08), rgb(93 159 255 / 0.025));
+  animation: float 6s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-8px); }
+}
+
+.lp-rs-label {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.10em;
+}
+
+.lp-rs-quote {
+  display: block;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.lp-rs-tags {
+  display: flex;
+  gap: 6px;
+}
+
+.lp-rs-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+.lp-rs-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+  opacity: 0.5;
+}
+
+.lp-rs-line {
+  display: block;
+  width: 1px;
+  height: 32px;
+  background: linear-gradient(180deg, var(--blue), transparent);
+  opacity: 0.4;
+}
+
+.lp-resurface-copy h2 {
+  margin: 0 0 18px;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: clamp(30px, 3.4vw, 50px);
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.lp-resurface-copy p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.lp-plus-seed {
+  color: var(--warm) !important;
+  font-size: 16px !important;
+  font-weight: 600;
+  margin-bottom: 28px !important;
+}
+
+/* ─── CAPTURE TRIO ────────────────────────────────────────────────── */
+.lp-trio {
+  padding: 100px 24px;
+}
+
+.lp-trio-inner {
+  max-width: var(--max);
   margin: 0 auto;
 }
 
-.lp-final-actions {
+.lp-trio-heading {
+  max-width: 640px;
+  margin: 0 auto 64px;
+  text-align: center;
+}
+
+.lp-trio-heading h2 {
+  margin: 0;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: clamp(30px, 3.4vw, 48px);
+  font-weight: 800;
+  line-height: 1.06;
+  color: var(--text);
+}
+
+.lp-trio-grid {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr 1px 1fr;
+  align-items: start;
+  gap: 0;
+  padding: 48px 32px;
+  border: 1px solid var(--border);
+  border-radius: 32px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.015));
+}
+
+.lp-trio-divider {
+  align-self: stretch;
+  background: var(--border);
+  margin: 8px 32px;
+}
+
+.lp-trio-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 0 20px;
+}
+
+.lp-trio-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border-md);
+  border-radius: 16px;
+  background: var(--blue-dim);
+  color: var(--blue);
+}
+
+.lp-trio-icon > span {
+  width: 22px;
+  height: 22px;
+}
+
+.lp-trio-text h3 {
+  margin: 0 0 10px;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.lp-trio-text p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* ─── PRIVACY ─────────────────────────────────────────────────────── */
+.lp-privacy {
+  padding: 100px 24px;
+}
+
+.lp-privacy-inner {
+  max-width: var(--max);
+  margin: 0 auto;
+}
+
+.lp-privacy-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+  gap: 72px;
+  padding: clamp(32px, 5vw, 64px);
+  border: 1px solid var(--border);
+  border-radius: 36px;
+  background:
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgb(93 159 255 / 0.11), transparent),
+    linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.022));
+}
+
+.lp-privacy-left h2 {
+  margin: 0 0 14px;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: clamp(26px, 3vw, 40px);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.lp-privacy-left > p {
+  margin: 0 0 36px;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.lp-privacy-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+
+.lp-privacy-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.lp-privacy-list li > span:first-child {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--blue);
+  margin-top: 2px;
+}
+
+.lp-privacy-list strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.lp-privacy-list span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Testimonial */
+.lp-privacy-right {
+  display: flex;
+  align-items: center;
+}
+
+.lp-testimonial {
+  position: relative;
+  padding: 32px;
+  border: 1px solid var(--border-md);
+  border-radius: 28px;
+  background: rgb(255 255 255 / 0.03);
+}
+
+.lp-quote-mark {
+  margin: 0 0 16px;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 0.7;
+  color: var(--blue);
+  opacity: 0.35;
+  display: block;
+}
+
+.lp-testimonial blockquote {
+  margin: 0 0 20px;
+  color: #dce8f4;
+  font-size: clamp(17px, 1.8vw, 22px);
+  font-style: italic;
+  line-height: 1.55;
+  font-weight: 400;
+}
+
+.lp-testimonial cite {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* ─── FINAL CTA ───────────────────────────────────────────────────── */
+.lp-final {
+  position: relative;
+  padding: 120px 24px 140px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.lp-final-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 60% at 50% 60%, rgb(60 100 180 / 0.18), transparent);
+}
+
+.lp-final-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.lp-final h2 {
+  margin: 0 0 18px;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  font-size: clamp(44px, 5.5vw, 76px);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text);
+}
+
+.lp-final h2 em {
+  font-style: italic;
+  color: #c5deff;
+}
+
+.lp-final-body {
+  margin: 0 auto 36px;
+  max-width: 480px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.lp-final-ctas {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 40px;
 }
 
-.lp-pricing-link {
-  color: var(--lp-muted);
-  font-family: var(--font-display, Outfit, system-ui, sans-serif);
-  font-weight: 750;
+.lp-compare-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  transition: color 140ms;
 }
 
-.lp-pricing-link:hover {
-  color: var(--lp-text);
+.lp-compare-link:hover {
+  color: var(--text);
 }
 
+.lp-compare-link > span {
+  width: 16px;
+  height: 16px;
+}
+
+.lp-platform-strip {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lp-platform-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.03);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lp-platform-strip span > .u-icon,
+.lp-platform-strip span > span:first-child {
+  width: 15px;
+  height: 15px;
+}
+
+.lp-platform-soon {
+  opacity: 0.55;
+}
+
+/* ─── FOOTER ──────────────────────────────────────────────────────── */
 .lp-footer {
   display: grid;
-  max-width: var(--lp-max);
+  max-width: var(--max);
   margin: 0 auto;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 24px;
-  padding: 28px 24px 44px;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
-  color: var(--lp-soft);
+  padding: 24px 24px 48px;
+  border-top: 1px solid var(--border);
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.lp-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
   font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.lp-footer-brand img {
+  border-radius: 8px;
+  display: block;
 }
 
 .lp-footer nav {
   display: flex;
   justify-content: center;
-  gap: 18px;
+  gap: 20px;
 }
 
-.lp-footer a:hover {
-  color: var(--lp-text);
+.lp-footer nav a:hover {
+  color: var(--text);
 }
 
 .lp-footer p {
@@ -1296,68 +1582,137 @@ onBeforeUnmount(() => {
   text-align: right;
 }
 
-.lp-reveal {
-  opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 420ms ease, transform 420ms ease;
-}
-
-.lp-reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
+/* ─── REDUCED MOTION ──────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .lp-page *,
-  .lp-page *::before,
-  .lp-page *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 1ms !important;
+  .lp *,
+  .lp *::before,
+  .lp *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
-@media (max-width: 980px) {
+/* ─── RESPONSIVE ──────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .lp-hero-inner {
+    grid-template-columns: 1fr;
+    gap: 56px;
+  }
+
+  .lp-hero-copy {
+    max-width: 100%;
+  }
+
+  .lp-hero-product {
+    display: flex;
+    justify-content: center;
+  }
+
+  .lp-phone {
+    width: min(100%, 380px);
+  }
+
+  .lp-bridge-inner {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+
+  .lp-resurface-inner {
+    grid-template-columns: 1fr;
+    gap: 56px;
+  }
+
+  .lp-resurface-copy {
+    order: -1;
+  }
+
+  .lp-trio-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-trio-divider {
+    height: 1px;
+    width: auto;
+    margin: 16px 0;
+  }
+
+  .lp-privacy-panel {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+}
+
+@media (max-width: 768px) {
   .lp-nav {
     top: 10px;
-    width: min(calc(100% - 20px), 760px);
+    width: min(calc(100% - 20px), 720px);
+    height: 56px;
+    padding: 0 10px 0 14px;
   }
 
   .lp-nav-links {
     display: none;
   }
 
-  .lp-hero {
-    padding-top: 112px;
+  .lp-nav-signin {
+    display: none;
   }
 
-  .lp-hero-grid,
-  .lp-compound {
-    grid-template-columns: 1fr;
-    gap: 44px;
+  .lp-hero {
+    min-height: auto;
+    padding: 100px 20px 72px;
   }
 
   .lp-hero h1 {
-    font-size: clamp(48px, 12vw, 74px);
+    font-size: clamp(40px, 11vw, 56px);
   }
 
-  .lp-hero-product {
-    min-height: 520px;
+  .lp-hero-ctas {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .lp-fragment-grid,
-  .lp-plan-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .lp-btn-primary,
+  .lp-btn-ghost {
+    justify-content: center;
+    width: 100%;
   }
 
-  .lp-proof-frame,
-  .lp-proof-frame:nth-child(even) {
-    grid-template-columns: 1fr;
+  .lp-badge-streak {
+    left: 0;
+    bottom: -24px;
   }
 
-  .lp-proof-frame:nth-child(even) .lp-frame-visual {
-    order: initial;
+  .lp-badge-memory {
+    right: 0;
+    top: -24px;
+  }
+
+  .lp-bridge,
+  .lp-resurface-section,
+  .lp-trio,
+  .lp-privacy,
+  .lp-final {
+    padding: 72px 20px;
+  }
+
+  .lp-trio-grid {
+    padding: 32px 20px;
+  }
+
+  .lp-trio-item {
+    padding: 0;
+  }
+
+  .lp-privacy-panel {
+    padding: 28px 24px;
+    border-radius: 28px;
+  }
+
+  .lp-final {
+    padding-bottom: 100px;
   }
 
   .lp-footer {
@@ -1372,156 +1727,22 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 640px) {
-  .lp-nav {
-    height: 58px;
-    border-radius: 20px;
-    padding: 8px 8px 8px 12px;
-  }
-
-  .lp-brand {
-    font-size: 15px;
-  }
-
-  .lp-brand img {
-    width: 34px;
-    height: 34px;
-  }
-
-  .lp-nav-login {
-    display: none;
-  }
-
-  .lp-nav-cta {
-    min-height: 38px;
-    padding: 0 12px;
-    border-radius: 13px;
-  }
-
-  .lp-hero {
-    min-height: auto;
-    padding: 104px 18px 72px;
-  }
-
+@media (max-width: 480px) {
   .lp-hero h1 {
-    font-size: clamp(38px, 11vw, 48px);
-    line-height: 1.05;
+    font-size: clamp(34px, 10.5vw, 48px);
   }
 
-  .lp-hero-body {
-    font-size: 17px;
+  .lp-rs-card {
+    max-width: 100%;
   }
 
-  .lp-hero-actions,
-  .lp-final-actions {
-    align-items: stretch;
+  .lp-platform-strip {
     flex-direction: column;
+    align-items: center;
   }
 
-  .lp-hero-actions {
-    margin-top: 28px;
-  }
-
-  .lp-btn {
-    width: 100%;
-  }
-
-  .lp-hero-product {
-    min-height: auto;
-    padding: 16px 0 40px;
-  }
-
-  .lp-phone-shell {
-    min-height: 500px;
-    border-radius: 30px;
-  }
-
-  .lp-floating-note {
-    position: static;
-    margin-top: 12px;
-  }
-
-  .lp-note-left,
-  .lp-note-right {
-    justify-self: center;
-  }
-
-  .lp-fragment,
-  .lp-proof,
-  .lp-plan,
-  .lp-compound,
-  .lp-privacy,
-  .lp-final {
-    padding: 74px 18px;
-  }
-
-  .lp-section-heading,
-  .lp-proof-intro {
-    margin-bottom: 34px;
-    text-align: left;
-  }
-
-  .lp-section-heading p:not(.lp-kicker),
-  .lp-proof-intro p,
-  .lp-compound-copy p,
-  .lp-privacy-head p,
-  .lp-final p {
-    font-size: 17px;
-  }
-
-  .lp-fragment-grid,
-  .lp-plan-grid,
-  .lp-privacy-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .lp-archive-core {
-    min-height: 190px;
-    padding: 28px 20px;
-  }
-
-  .lp-proof-frame {
-    gap: 22px;
-    min-height: auto;
-    padding: 16px;
-    border-radius: 26px;
-  }
-
-  .lp-frame-visual {
-    min-height: 260px;
-    border-radius: 22px;
-  }
-
-  .lp-frame-lines {
-    margin-top: 42px;
-  }
-
-  .lp-compound {
-    padding-left: 18px;
-    padding-right: 18px;
-  }
-
-  .lp-compound-visual {
-    min-height: 390px;
-    padding: 20px;
-  }
-
-  .lp-compound-card {
-    width: calc(100% - 40px);
-  }
-
-  .lp-compound-card.is-old,
-  .lp-compound-card.is-now {
-    left: 20px;
-    right: auto;
-  }
-
-  .lp-connection-line {
-    display: none;
-  }
-
-  .lp-privacy-panel {
-    border-radius: 28px;
+  .lp-final h2 {
+    font-size: clamp(38px, 11vw, 56px);
   }
 }
 </style>
