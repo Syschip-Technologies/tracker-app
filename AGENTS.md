@@ -57,8 +57,6 @@ You are expected to use these MCP tools liberally and as an when needed to get t
   - Architecture, backend design, and reliability: `clean-architecture`, `system-design`, `release-it`; add `ddia-systems` only for data consistency/storage tradeoffs.
   - Code quality and refactoring: `clean-code`, `pragmatic-programmer`, `refactoring-patterns`.
   - Web performance and browser behavior: `high-perf-browser`, plus `web-typography` when font loading or type hierarchy is central.
-  - Browser verification: `playwright-cli`.
-  - Finding/installing new skills: `find-skills`.
 - Propose and implement the most suitable approach - the one that optimally balances low code complexity and simplicity with meeting user requirements and goals optimally in production (even unstated ones). If the choice is non-obvious, discuss with the user before making a choice.
 - Build up a thorough and clear understanding of the repo before making any changes. Read files extensively whenever needed.
 - Always write precise, concise, efficient code that effectively fulfills requirements.
