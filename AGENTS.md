@@ -50,13 +50,15 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Use relevant skills for important judgment calls, but keep selection focused: pick the 1-3 skills that best match the task rather than loading broad overlapping frameworks.
 - Skill selection guide:
   - Landing pages, conversion, onboarding, pricing pages: `cro-methodology`, `storybrand-messaging`, `obviously-awesome`; add `frontend-skill` / `refactoring-ui` for visual execution.
-  - Product discovery, feature priority, retention, habits, activation: `jobs-to-be-done`, `mom-test`, `improve-retention`, `hooked-ux`; add `lean-analytics` when metrics are involved.
+  - Product discovery, feature priority, retention, habits, activation: `jobs-to-be-done`, `improve-retention`, `hooked-ux`; add `lean-analytics` when metrics are involved.
   - Messaging and content: `storybrand-messaging` for structure, `made-to-stick` for memorable wording.
   - UI/UX fundamentals and polish: `ux-heuristics`, `refactoring-ui`, `microinteractions`; add `ios-hig-design` for native iOS decisions.
   - Business, pricing, and monetization: `monetizing-innovation`, `saas-economics-efficiency-metrics`, `lean-startup`.
-  - Architecture and backend design: `clean-architecture`, `system-design`, `release-it`; add `ddia-systems` only for data consistency/storage tradeoffs.
-  - Code quality and refactoring: `clean-code`, `software-design-philosophy`, `refactoring-patterns`; add `working-with-legacy-code` only for risky untested areas.
+  - Architecture, backend design, and reliability: `clean-architecture`, `system-design`, `release-it`; add `ddia-systems` only for data consistency/storage tradeoffs.
+  - Code quality and refactoring: `clean-code`, `pragmatic-programmer`, `refactoring-patterns`.
   - Web performance and browser behavior: `high-perf-browser`, plus `web-typography` when font loading or type hierarchy is central.
+  - Browser verification: `playwright-cli`.
+  - Finding/installing new skills: `find-skills`.
 - Propose and implement the most suitable approach - the one that optimally balances low code complexity and simplicity with meeting user requirements and goals optimally in production (even unstated ones). If the choice is non-obvious, discuss with the user before making a choice.
 - Build up a thorough and clear understanding of the repo before making any changes. Read files extensively whenever needed.
 - Always write precise, concise, efficient code that effectively fulfills requirements.
