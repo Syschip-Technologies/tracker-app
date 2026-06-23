@@ -1608,19 +1608,23 @@ function updateMediaDragTarget(item: DayMediaItem, event: DragEvent) {
   if (!current) return;
   event.preventDefault();
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-  const target = event.currentTarget as HTMLElement | null;
-  const rect = target?.getBoundingClientRect();
-  const after = rect ? event.clientY > rect.top + rect.height / 2 : false;
+  const after = mediaDropAfterFromEvent(event);
   mediaDragState.value = { ...current, overId: item.id, after };
   autoScrollMediaGrid(event);
 }
 
-function dropMediaItem(item: DayMediaItem, event: DragEvent) {
+function mediaDropAfterFromEvent(event: DragEvent) {
+  const target = event.currentTarget as HTMLElement | null;
+  const rect = target?.getBoundingClientRect();
+  return rect ? event.clientY > rect.top + rect.height / 2 : false;
+}
+
+function commitMediaDrop(targetId: string, after: boolean, event: DragEvent) {
   const current = mediaDragState.value;
   if (!current) return;
   event.preventDefault();
   const fromIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.id);
-  const targetIndex = mediaItems.value.findIndex((candidate) => candidate.id === item.id);
+  const targetIndex = mediaItems.value.findIndex((candidate) => candidate.id === targetId);
   if (fromIndex === -1 || targetIndex === -1) {
     mediaDragState.value = null;
     return;
@@ -1632,11 +1636,24 @@ function dropMediaItem(item: DayMediaItem, event: DragEvent) {
     mediaDragState.value = null;
     return;
   }
-  let insertIndex = targetIndex + (current.after ? 1 : 0);
+  let insertIndex = targetIndex + (after ? 1 : 0);
   if (fromIndex < insertIndex) insertIndex -= 1;
   next.splice(Math.max(0, Math.min(next.length, insertIndex)), 0, moved);
   mediaDragState.value = null;
   void reorderMediaItems(next.map((candidate) => candidate.id));
+}
+
+function dropMediaItem(item: DayMediaItem, event: DragEvent) {
+  // Recompute side from the drop event itself. Some browsers can dispatch
+  // drop before Vue has committed the latest dragover state used by the
+  // visual indicator, which made quick drops use a stale placement.
+  commitMediaDrop(item.id, mediaDropAfterFromEvent(event), event);
+}
+
+function dropMediaGrid(event: DragEvent) {
+  const current = mediaDragState.value;
+  if (!current?.overId) return;
+  commitMediaDrop(current.overId, current.after, event);
 }
 
 function endMediaDrag() {
@@ -2737,6 +2754,7 @@ onBeforeUnmount(() => {
                   class="min-h-0 flex-1"
                   :class="captureGridWrapClass"
                   @dragover="handleMediaGridDragOver"
+                  @drop="dropMediaGrid"
                 >
                   <div class="flex items-start gap-3" :class="captureGridContentClass">
                     <div
