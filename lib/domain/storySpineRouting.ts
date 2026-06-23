@@ -8,13 +8,6 @@ export type StoryRibbonDateAnchor = {
   y: number;
 };
 
-export type StoryRibbonCollapseZone = {
-  id: string;
-  startY: number;
-  centerY: number;
-  endY: number;
-};
-
 export type StoryRibbonVisibleDateRange = {
   id: string;
   startDate: string;
@@ -23,8 +16,6 @@ export type StoryRibbonVisibleDateRange = {
   bottomY: number;
   clipTopY?: number;
   clipBottomY?: number;
-  collapsedNewerNeighbor?: boolean;
-  collapsedOlderNeighbor?: boolean;
 };
 
 export type StoryRibbonFillPath = {
@@ -157,8 +148,6 @@ type RenderedPipeSegment = {
   zIndex: number;
   kind: 'stable' | 'transition';
   role: 'stable' | 'through' | 'start' | 'end';
-  buttStart?: boolean;
-  buttEnd?: boolean;
   underpaintPx?: number;
 };
 
@@ -1360,41 +1349,6 @@ function buildStrokeFadeExtension(args: {
   };
 }
 
-function buildEdgeCapStub(args: {
-  points: RibbonCenterlinePoint[];
-  edge: 'start' | 'end';
-  lengthPx: number;
-}) {
-  const points = normalizeCenterlinePoints(args.points);
-  if (points.length < 2) return '';
-
-  if (args.edge === 'start') {
-    const start = points[0]!;
-    const next = points[1]!;
-    const dx = next.x - start.x;
-    const dy = next.y - start.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const t = Math.min(1, args.lengthPx / length);
-    const inner = {
-      x: start.x + (dx * t),
-      y: start.y + (dy * t)
-    };
-    return `M ${inner.x} ${inner.y} L ${start.x} ${start.y}`;
-  }
-
-  const end = points[points.length - 1]!;
-  const prev = points[points.length - 2]!;
-  const dx = prev.x - end.x;
-  const dy = prev.y - end.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const t = Math.min(1, args.lengthPx / length);
-  const inner = {
-    x: end.x + (dx * t),
-    y: end.y + (dy * t)
-  };
-  return `M ${inner.x} ${inner.y} L ${end.x} ${end.y}`;
-}
-
 function uniqueAnchors(anchors: StoryRibbonDateAnchor[]) {
   const sorted = [...anchors].sort((left, right) => {
     const byDate = compareDateDesc(left.dateKey, right.dateKey);
@@ -1440,15 +1394,6 @@ function clampDate(dateKey: string, min: string, max: string) {
   return dateKey;
 }
 
-function phaseIsActiveAtDate(args: {
-  interval: { startDate: string; endExclusive: string } | undefined;
-  dateKey: string;
-}) {
-  const { interval, dateKey } = args;
-  if (!interval) return false;
-  return interval.startDate <= dateKey && interval.endExclusive > dateKey;
-}
-
 function normalizeCenterPoints(points: Array<{ x: number; y: number; offset: number }>) {
   return points.map((point, index) => {
     const prev = points[Math.max(0, index - 1)]!;
@@ -1472,25 +1417,6 @@ function normalizeCenterPoints(points: Array<{ x: number; y: number; offset: num
   });
 }
 
-function collapseScaleAtY(y: number, zones: StoryRibbonCollapseZone[], collapseFactor: number) {
-  let scale = 1;
-  zones.forEach((zone) => {
-    if (y < zone.startY || y > zone.endY) return;
-    let local = 1;
-    if (y <= zone.centerY) {
-      const span = Math.max(1, zone.centerY - zone.startY);
-      const t = smootherStep01((y - zone.startY) / span);
-      local = 1 + ((collapseFactor - 1) * t);
-    } else {
-      const span = Math.max(1, zone.endY - zone.centerY);
-      const t = smootherStep01((y - zone.centerY) / span);
-      local = collapseFactor + ((1 - collapseFactor) * t);
-    }
-    scale = Math.min(scale, local);
-  });
-  return scale;
-}
-
 function phaseClusterSpan(cluster: GlobalCluster, phaseId: string): PhaseClusterSpan | null {
   const relatedBoundaries = cluster.boundaries.filter((boundary) => boundary.transitions.some((transition) => transition.phaseId === phaseId));
   if (!relatedBoundaries.length) return null;
@@ -1505,67 +1431,6 @@ function phaseClusterSpan(cluster: GlobalCluster, phaseId: string): PhaseCluster
     startSliceIndex: first.sliceIndex,
     endSliceIndex: last.sliceIndex + 1
   };
-}
-
-function uniqueSampleYs(values: number[]) {
-  const sorted = [...values].sort((left, right) => left - right);
-  return sorted.filter((value, index) => index === 0 || Math.abs(value - sorted[index - 1]!) > 0.01);
-}
-
-function sampleCollapsedSpanPoints(args: {
-  startY: number;
-  endY: number;
-  baseOffset: number;
-  centerX: number;
-  collapseZones: StoryRibbonCollapseZone[];
-  collapseFactor: number;
-}) {
-  const ys = [args.startY, args.endY];
-  args.collapseZones.forEach((zone) => {
-    if (zone.startY > args.startY + 0.01 && zone.startY < args.endY - 0.01) ys.push(zone.startY);
-    if (zone.centerY > args.startY + 0.01 && zone.centerY < args.endY - 0.01) ys.push(zone.centerY);
-    if (zone.endY > args.startY + 0.01 && zone.endY < args.endY - 0.01) ys.push(zone.endY);
-  });
-
-  return uniqueSampleYs(ys).map((y) => {
-    const scale = collapseScaleAtY(y, args.collapseZones, args.collapseFactor);
-    const offset = args.baseOffset * scale;
-    return {
-      x: args.centerX + offset,
-      y,
-      offset
-    };
-  });
-}
-
-function sampleInterpolatedSpanPoints(args: {
-  startY: number;
-  endY: number;
-  startOffset: number;
-  endOffset: number;
-  centerX: number;
-  collapseZones: StoryRibbonCollapseZone[];
-  collapseFactor: number;
-}) {
-  const ys = [args.startY, args.endY];
-  args.collapseZones.forEach((zone) => {
-    if (zone.startY > args.startY + 0.01 && zone.startY < args.endY - 0.01) ys.push(zone.startY);
-    if (zone.centerY > args.startY + 0.01 && zone.centerY < args.endY - 0.01) ys.push(zone.centerY);
-    if (zone.endY > args.startY + 0.01 && zone.endY < args.endY - 0.01) ys.push(zone.endY);
-  });
-
-  const span = Math.max(1e-6, args.endY - args.startY);
-  return uniqueSampleYs(ys).map((y) => {
-    const t = clampNumber((y - args.startY) / span, 0, 1);
-    const rawOffset = args.startOffset + ((args.endOffset - args.startOffset) * t);
-    const scale = collapseScaleAtY(y, args.collapseZones, args.collapseFactor);
-    const offset = rawOffset * scale;
-    return {
-      x: args.centerX + offset,
-      y,
-      offset
-    };
-  });
 }
 
 function pipePoint(args: { y: number; offset: number; centerX: number }) {
@@ -1649,27 +1514,11 @@ function samplePipeSpanPoints(args: {
   endY: number;
   offset: number;
   centerX: number;
-  collapseZones: StoryRibbonCollapseZone[];
-  collapseFactor: number;
 }) {
-  if (!args.collapseZones.length) {
-    return [
-      pipePoint({ y: args.startY, offset: args.offset, centerX: args.centerX }),
-      pipePoint({ y: args.endY, offset: args.offset, centerX: args.centerX })
-    ];
-  }
-
-  const ys = [args.startY, args.endY];
-  args.collapseZones.forEach((zone) => {
-    if (zone.startY > args.startY + 0.01 && zone.startY < args.endY - 0.01) ys.push(zone.startY);
-    if (zone.centerY > args.startY + 0.01 && zone.centerY < args.endY - 0.01) ys.push(zone.centerY);
-    if (zone.endY > args.startY + 0.01 && zone.endY < args.endY - 0.01) ys.push(zone.endY);
-  });
-
-  return uniqueSampleYs(ys).map((y) => {
-    const scale = collapseScaleAtY(y, args.collapseZones, args.collapseFactor);
-    return pipePoint({ y, offset: args.offset * scale, centerX: args.centerX });
-  });
+  return [
+    pipePoint({ y: args.startY, offset: args.offset, centerX: args.centerX }),
+    pipePoint({ y: args.endY, offset: args.offset, centerX: args.centerX })
+  ];
 }
 
 function samplePipeTransitionPoints(args: {
@@ -1678,30 +1527,11 @@ function samplePipeTransitionPoints(args: {
   startOffset: number;
   endOffset: number;
   centerX: number;
-  collapseZones: StoryRibbonCollapseZone[];
-  collapseFactor: number;
 }) {
-  if (!args.collapseZones.length) {
-    return [
-      pipePoint({ y: args.startY, offset: args.startOffset, centerX: args.centerX }),
-      pipePoint({ y: args.endY, offset: args.endOffset, centerX: args.centerX })
-    ];
-  }
-
-  const ys = [args.startY, args.endY];
-  args.collapseZones.forEach((zone) => {
-    if (zone.startY > args.startY + 0.01 && zone.startY < args.endY - 0.01) ys.push(zone.startY);
-    if (zone.centerY > args.startY + 0.01 && zone.centerY < args.endY - 0.01) ys.push(zone.centerY);
-    if (zone.endY > args.startY + 0.01 && zone.endY < args.endY - 0.01) ys.push(zone.endY);
-  });
-
-  const span = Math.max(1e-6, args.endY - args.startY);
-  return uniqueSampleYs(ys).map((y) => {
-    const t = clampNumber((y - args.startY) / span, 0, 1);
-    const rawOffset = args.startOffset + ((args.endOffset - args.startOffset) * t);
-    const scale = collapseScaleAtY(y, args.collapseZones, args.collapseFactor);
-    return pipePoint({ y, offset: rawOffset * scale, centerX: args.centerX });
-  });
+  return [
+    pipePoint({ y: args.startY, offset: args.startOffset, centerX: args.centerX }),
+    pipePoint({ y: args.endY, offset: args.endOffset, centerX: args.centerX })
+  ];
 }
 
 function compactBoundaryYs(rawYs: number[]) {
@@ -1839,14 +1669,10 @@ export function buildStoryRibbonModel(params: {
   todayDate: string;
   phases: StoryPhase[];
   anchors: StoryRibbonDateAnchor[];
-  collapseZones: StoryRibbonCollapseZone[];
   visibleDateRanges: StoryRibbonVisibleDateRange[];
   centerX: number;
-  collapseFactor?: number;
 }) {
   const { birthDate, todayDate, phases, centerX } = params;
-  const collapseFactor = 1;
-  const visibleCollapseZones: StoryRibbonCollapseZone[] = [];
   const anchors = uniqueAnchors(params.anchors);
   if (!anchors.length) {
     return {
@@ -2056,92 +1882,31 @@ export function buildStoryRibbonModel(params: {
         startY,
         endY,
         offset: baseOffset,
-        centerX,
-        collapseZones: visibleCollapseZones,
-        collapseFactor
+        centerX
       });
       const laneIdx = laneIndex(slice.orderIds, phaseId) ?? 0;
       const phaseIdx = phaseIndexById.get(phaseId) ?? 0;
-      const visibleRange = visibleRangeById.get(slice.rangeId);
-      const interval = phaseIntervalById.get(phaseId);
-      const buttStart = Boolean(
-        !previousSlice
-        && visibleRange
-        && visibleRange.collapsedNewerNeighbor
-        && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })
-      );
-      const buttEnd = Boolean(
-        !nextSlice
-        && visibleRange
-        && visibleRange.collapsedOlderNeighbor
-        && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
-      );
       // At a topology-changing boundary the transition stroke owns the junction pill.
       // Keep the stable overlay rounded, but move its endpoint inward by one cap radius
       // so the cap's outer edge lands on the transition join instead of protruding past it.
       const overlayCapInsetPx = BAND_THICKNESS_PX / 2;
-      const overlayStartY = slice.startY + overlayTopTrim + (cutsAtTop && !buttStart ? overlayCapInsetPx : 0);
-      const overlayEndY = slice.endY - overlayBottomTrim - (cutsAtBottom && !buttEnd ? overlayCapInsetPx : 0);
-      let extendedPoints = points;
-      if (visibleRange && buttStart) {
-        const boundaryY = visibleRange.clipTopY ?? visibleRange.topY;
-        const firstPoint = extendedPoints[0];
-        if (firstPoint && firstPoint.y > boundaryY + 0.01) {
-          extendedPoints = normalizeCenterlinePoints([
-            pipePoint({ y: boundaryY, offset: baseOffset, centerX }),
-            ...extendedPoints
-          ]);
-        }
-      }
-      if (visibleRange && buttEnd) {
-        const boundaryY = visibleRange.clipBottomY ?? visibleRange.bottomY;
-        const lastPoint = extendedPoints[extendedPoints.length - 1];
-        if (lastPoint && lastPoint.y < boundaryY - 0.01) {
-          extendedPoints = normalizeCenterlinePoints([
-            ...extendedPoints,
-            pipePoint({ y: boundaryY, offset: baseOffset, centerX })
-          ]);
-        }
-      }
-      appendPhaseRouteSegment(segmentsByPhase, phaseId, slice.rangeId, extendedPoints);
+      const overlayStartY = slice.startY + overlayTopTrim + (cutsAtTop ? overlayCapInsetPx : 0);
+      const overlayEndY = slice.endY - overlayBottomTrim - (cutsAtBottom ? overlayCapInsetPx : 0);
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, slice.rangeId, points);
       if (overlayEndY - overlayStartY > 0.01) {
-        let overlayPoints = samplePipeSpanPoints({
+        const overlayPoints = samplePipeSpanPoints({
           startY: overlayStartY,
           endY: overlayEndY,
           offset: baseOffset,
-          centerX,
-          collapseZones: visibleCollapseZones,
-          collapseFactor
+          centerX
         });
-        if (visibleRange && buttStart) {
-          const boundaryY = visibleRange.clipTopY ?? visibleRange.topY;
-          const firstPoint = overlayPoints[0];
-          if (firstPoint && firstPoint.y > boundaryY + 0.01) {
-            overlayPoints = normalizeCenterlinePoints([
-              pipePoint({ y: boundaryY, offset: baseOffset, centerX }),
-              ...overlayPoints
-            ]);
-          }
-        }
-        if (visibleRange && buttEnd) {
-          const boundaryY = visibleRange.clipBottomY ?? visibleRange.bottomY;
-          const lastPoint = overlayPoints[overlayPoints.length - 1];
-          if (lastPoint && lastPoint.y < boundaryY - 0.01) {
-            overlayPoints = normalizeCenterlinePoints([
-              ...overlayPoints,
-              pipePoint({ y: boundaryY, offset: baseOffset, centerX })
-            ]);
-          }
-        }
         overlayPipeSegments.push({
           id: `pipe-stable-${slice.id}-${phaseId}`,
           phaseId,
           points: overlayPoints,
           zIndex: stableSegmentZIndex({ laneIndex: laneIdx, phaseIndex: phaseIdx }),
           kind: 'stable',
-          role: 'stable',
-          buttStart,
-          buttEnd
+          role: 'stable'
         });
       }
     });
@@ -2178,16 +1943,12 @@ export function buildStoryRibbonModel(params: {
         endY,
         startOffset,
         endOffset,
-        centerX,
-        collapseZones: visibleCollapseZones,
-        collapseFactor
+        centerX
       }) : samplePipeSpanPoints({
         startY,
         endY,
         offset: startOffset,
-        centerX,
-        collapseZones: visibleCollapseZones,
-        collapseFactor
+        centerX
       });
       if (points.length < 2) return;
       appendPhaseRouteSegment(segmentsByPhase, phaseId, newerSlice.rangeId, points);
@@ -2214,9 +1975,7 @@ export function buildStoryRibbonModel(params: {
         endY,
         startOffset,
         endOffset,
-        centerX,
-        collapseZones: visibleCollapseZones,
-        collapseFactor
+        centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, olderSlice.rangeId, points);
       const laneIdx = laneIndex(olderSlice.orderIds, phaseId) ?? 0;
@@ -2243,9 +2002,7 @@ export function buildStoryRibbonModel(params: {
         endY,
         startOffset,
         endOffset,
-        centerX,
-        collapseZones: visibleCollapseZones,
-        collapseFactor
+        centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, newerSlice.rangeId, points);
       const laneIdx = laneIndex(newerSlice.orderIds, phaseId) ?? 0;
@@ -2272,9 +2029,7 @@ export function buildStoryRibbonModel(params: {
       startY: slice.startY,
       endY: slice.endY,
       offset: 0,
-      centerX,
-      collapseZones: visibleCollapseZones,
-      collapseFactor
+      centerX
     });
     const d = buildTrackPath(points);
     if (!d) return;
@@ -2306,9 +2061,7 @@ export function buildStoryRibbonModel(params: {
       startY,
       endY,
       offset: 0,
-      centerX,
-      collapseZones: visibleCollapseZones,
-      collapseFactor
+      centerX
     });
     const d = buildTrackPath(points);
     if (!d) continue;
@@ -2327,41 +2080,7 @@ export function buildStoryRibbonModel(params: {
 
   phases.forEach((phase) => {
     const phaseId = phase.id;
-    const interval = phaseIntervalById.get(phaseId);
-    const mergedSegments = mergePhaseRouteSegmentsByRange(segmentsByPhase.get(phaseId) ?? []).map((segment) => {
-      const visibleRange = visibleRangeById.get(segment.rangeId);
-      if (!visibleRange || !interval) return segment;
-
-      let points = segment.points;
-      if (visibleRange.collapsedNewerNeighbor && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })) {
-        const boundaryY = visibleRange.clipTopY ?? visibleRange.topY;
-        const firstPoint = points[0];
-        if (firstPoint && firstPoint.y > boundaryY + 0.01) {
-          points = normalizeCenterlinePoints([
-            pipePoint({ y: boundaryY, offset: firstPoint.offset, centerX }),
-            ...points
-          ]);
-        }
-      }
-
-      if (visibleRange.collapsedOlderNeighbor && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })) {
-        const boundaryY = visibleRange.clipBottomY ?? visibleRange.bottomY;
-        const lastPoint = points[points.length - 1];
-        if (lastPoint && lastPoint.y < boundaryY - 0.01) {
-          points = normalizeCenterlinePoints([
-            ...points,
-            pipePoint({ y: boundaryY, offset: lastPoint.offset, centerX })
-          ]);
-        }
-      }
-
-      return {
-        ...segment,
-        startY: points[0]?.y ?? segment.startY,
-        endY: points[points.length - 1]?.y ?? segment.endY,
-        points
-      };
-    });
+    const mergedSegments = mergePhaseRouteSegmentsByRange(segmentsByPhase.get(phaseId) ?? []);
     if (!mergedSegments.length) return;
     const zIndex = 1_000 + ((phaseIndexById.get(phaseId) ?? 0) * 10);
 
@@ -2421,7 +2140,6 @@ export function buildStoryRibbonModel(params: {
     if (points.length < 2) return;
     const d = buildTrackPath(points);
     if (!d) return;
-    const shouldUseButtStableCaps = segment.kind === 'stable' && Boolean(segment.buttStart || segment.buttEnd);
     if (segment.underpaintPx != null && segment.underpaintPx > 0.01) {
       fillPaths.push({
         id: `${segment.id}-underpaint`,
@@ -2441,50 +2159,9 @@ export function buildStoryRibbonModel(params: {
       zIndex: segment.zIndex,
       render: 'stroke',
       strokeWidth: BAND_THICKNESS_PX,
-      linecap: shouldUseButtStableCaps ? 'butt' : 'round',
+      linecap: 'round',
       linejoin: 'round'
     });
-    if (shouldUseButtStableCaps) {
-      if (!segment.buttStart) {
-        const startCapD = buildEdgeCapStub({
-          points,
-          edge: 'start',
-          lengthPx: BAND_THICKNESS_PX * 0.72
-        });
-        if (startCapD) {
-          fillPaths.push({
-            id: `${segment.id}-start-cap`,
-            phaseId: segment.phaseId,
-            d: startCapD,
-            zIndex: segment.zIndex + 0.001,
-            render: 'stroke',
-            strokeWidth: BAND_THICKNESS_PX,
-            linecap: 'round',
-            linejoin: 'round'
-          });
-        }
-      }
-
-      if (!segment.buttEnd) {
-        const endCapD = buildEdgeCapStub({
-          points,
-          edge: 'end',
-          lengthPx: BAND_THICKNESS_PX * 0.72
-        });
-        if (endCapD) {
-          fillPaths.push({
-            id: `${segment.id}-end-cap`,
-            phaseId: segment.phaseId,
-            d: endCapD,
-            zIndex: segment.zIndex + 0.001,
-            render: 'stroke',
-            strokeWidth: BAND_THICKNESS_PX,
-            linecap: 'round',
-            linejoin: 'round'
-          });
-        }
-      }
-    }
   });
 
   const model = {
