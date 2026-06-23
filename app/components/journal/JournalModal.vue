@@ -159,6 +159,12 @@ const initialPanelSelectionDateKey = ref<string | null>(null);
 const initialPanelUserInteracted = ref(false);
 
 const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
+const currentMediaSummary = () => ({
+  count: mediaItems.value.length,
+  firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null,
+  firstThumbKind: mediaItems.value[0]?.mediaKind ?? null,
+  firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null
+});
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0);
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const resolvedTagLibrary = computed<JournalTag[]>(() => resolveJournalTags(journalTags.value, tagIds.value));
@@ -2033,12 +2039,6 @@ watch(
 watch(
   () => mediaItems.value.length,
   (len) => {
-    emit('media-count-change', {
-      count: len,
-      firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null,
-      firstThumbKind: mediaItems.value[0]?.mediaKind ?? null,
-      firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null
-    });
     if (len <= 0) {
       slideshowOpen.value = false;
       slideshowIndex.value = 0;
@@ -2049,6 +2049,14 @@ watch(
       slideshowIndex.value = len - 1;
     }
   }
+);
+
+watch(
+  () => currentMediaSummary(),
+  (summary) => {
+    emit('media-count-change', summary);
+  },
+  { deep: true }
 );
 
 watch(
