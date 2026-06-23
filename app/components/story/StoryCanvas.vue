@@ -1436,7 +1436,10 @@ const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const startDate = typeof phase === 'string' ? phase : phase.startDate;
   const endDate = typeof phase === 'string' ? phase : phase.endDate;
   const effectiveEndDate = endDate ?? nowKey.value;
-  return `${shortPhaseRangeLabel(startDate, endDate)} | ${formatStoryPhaseDurationLabel(startDate, effectiveEndDate)}`;
+  const durationLabel = formatStoryPhaseDurationLabel(startDate, effectiveEndDate);
+  return durationLabel === '<1M'
+    ? shortPhaseRangeLabel(startDate, endDate)
+    : `${shortPhaseRangeLabel(startDate, endDate)} | ${durationLabel}`;
 };
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);
