@@ -6,1925 +6,2168 @@ useHead({
   meta: [
     {
       name: 'description',
-      content: 'Log your mood, tick a habit, write one line — in under 20 seconds. All My Days turns scattered moments into a private life archive that gets better over time.'
+      content:
+        'Log your mood, tick a habit, write one line — in under 20 seconds. All My Days turns scattered moments into a private life archive that gets better over time.'
     },
     { property: 'og:title', content: 'All My Days — Your private life archive' },
     {
       property: 'og:description',
-      content: 'For people who believe their days are worth remembering. Start a private archive for your journal, habits, memories, and life timeline.'
+      content:
+        'For people who believe their days are worth remembering. Start a private archive for your journal, habits, memories, and life timeline.'
     },
     { property: 'og:type', content: 'website' }
-  ],
-  style: [
-    {
-      innerHTML: 'html,body{background:#06080c!important;color:#f0ece4}'
-    }
   ]
 })
 
 const isScrolled = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
-let revealObserver: IntersectionObserver | null = null
+const starsCanvas = ref<HTMLCanvasElement | null>(null)
 
-const onScroll = () => {
-  isScrolled.value = window.scrollY > 24
+let revealObserver: IntersectionObserver | null = null
+let connectorFrameId: number | null = null
+let starFrameId: number | null = null
+let lastStarFrameTime = 0
+let cleanupStarResize: (() => void) | null = null
+
+const navLinks = [
+  { label: 'Product', to: '#story' },
+  { label: 'Timeline', to: '#timeline' },
+  { label: 'Privacy', to: '#for' },
+  { label: 'Pricing', to: '/pricing' }
+]
+
+const storyNodes = [
+  {
+    key: 'l1',
+    sideClass: 'spoke-l1',
+    label: 'Timeline',
+    note: 'Your life across years',
+    iconName: 'i-lucide-calendar-heart'
+  },
+  {
+    key: 'l2',
+    sideClass: 'spoke-l2',
+    label: 'Habits',
+    note: 'Streaks with context',
+    iconName: 'i-lucide-check-circle-2'
+  },
+  {
+    key: 'l3',
+    sideClass: 'spoke-l3',
+    label: 'Mood',
+    note: 'How you felt',
+    iconName: 'i-lucide-heart'
+  },
+  {
+    key: 'r1',
+    sideClass: 'spoke-r1',
+    label: 'Milestones',
+    note: 'Moments that mattered',
+    iconName: 'i-lucide-milestone'
+  },
+  {
+    key: 'r2',
+    sideClass: 'spoke-r2',
+    label: 'Media',
+    note: 'Photos & videos',
+    iconName: 'i-lucide-image'
+  },
+  {
+    key: 'r3',
+    sideClass: 'spoke-r3',
+    label: 'Journal',
+    note: 'Daily reflections',
+    iconName: 'i-lucide-notebook-pen'
+  }
+]
+
+const features = [
+  {
+    number: '04',
+    titleStart: 'Rediscover what',
+    titleEm: 'mattered.',
+    desc:
+      'From Your Journey brings back journal entries, habit milestones, media memories, and My Story moments when they are worth seeing again.',
+    tag: 'From Your Journey',
+    tagClass: 'tag-r',
+    preview: 'Resurfacing Screenshot Placeholder',
+    reverse: false,
+    icon: 'journey'
+  },
+  {
+    number: '01',
+    titleStart: 'Capture today',
+    titleEm: 'quickly.',
+    desc:
+      'Log your mood, tick a habit, write one line, or save a photo in under 20 seconds. One calm screen, every day.',
+    tag: 'Daily Dashboard',
+    tagClass: 'tag-p',
+    preview: 'Daily Dashboard Screenshot Placeholder',
+    reverse: false,
+    icon: 'dashboard'
+  },
+  {
+    number: '02',
+    titleStart: 'Write. Reflect.',
+    titleEm: 'Revisit.',
+    desc:
+      'A journal that captures the shape of your days — moods, tags, photos, videos and, of course, a focused space to just write.',
+    tag: 'Journal',
+    tagClass: 'tag-g',
+    preview: 'Journal Screenshot Placeholder',
+    reverse: true,
+    icon: 'journal'
+  },
+  {
+    number: '03',
+    titleStart: 'Build a better',
+    titleEm: 'you.',
+    desc:
+      'Track what matters with context. Streaks and history — with the story behind the data. Habits become part of your narrative, not just numbers.',
+    tag: 'Habits & Patterns',
+    tagClass: 'tag-a',
+    preview: 'Habits Screenshot Placeholder',
+    reverse: false,
+    icon: 'pulse'
+  }
+]
+
+const privacyGuarantees = [
+  {
+    icon: 'i-lucide-lock-keyhole',
+    title: 'Private by default',
+    desc:
+      'Your journal, memories, habits, and life timeline are visible only to you.'
+  },
+  {
+    icon: 'i-lucide-database-backup',
+    title: 'Your data is yours',
+    desc:
+      'Export your data, delete your account, and leave without being trapped.'
+  },
+  {
+    icon: 'i-lucide-badge-x',
+    title: 'No ads or selling',
+    desc:
+      'Personal entries and photos are not sold, used for targeted ads, or used to train models.'
+  },
+  {
+    icon: 'i-lucide-image',
+    title: 'Protected media',
+    desc:
+      'Photos and videos stay private. Shared access links are temporary, not public.'
+  },
+  {
+    icon: 'i-lucide-sparkles',
+    title: 'Optional AI',
+    desc:
+      'AI insights are opt-in and only process the data needed for the feature.'
+  }
+]
+
+type CanvasHeroStar = {
+  baseX: number
+  y: number
+  radius: number
+  speed: number
+  opacity: number
+  glow: number
+  drift: number
+  driftRate: number
+  twinkleRate: number
+  phase: number
 }
 
-onMounted(() => {
-  onScroll()
-  window.addEventListener('scroll', onScroll, { passive: true })
+let heroStarSeed = 230617
+let canvasHeroStars: CanvasHeroStar[] = []
 
-  // Hero elements are always visible; only observe below-fold sections
-  if ('IntersectionObserver' in window) {
-    revealObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return
-          entry.target.classList.add('is-visible')
-          revealObserver?.unobserve(entry.target)
-        })
-      },
-      { threshold: 0.06, rootMargin: '0px 0px -24px 0px' }
-    )
-    pageEl.value?.querySelectorAll('.reveal').forEach((node) => revealObserver?.observe(node))
-  } else {
-    pageEl.value?.querySelectorAll('.reveal').forEach((node) => node.classList.add('is-visible'))
+const seededRandom = () => {
+  heroStarSeed = (heroStarSeed * 1664525 + 1013904223) >>> 0
+  return heroStarSeed / 4294967296
+}
+
+const handleScroll = () => {
+  isScrolled.value = window.scrollY > 12
+}
+
+const setupRevealObserver = () => {
+  if (!pageEl.value || !('IntersectionObserver' in window)) {
+    pageEl.value?.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'))
+    return
   }
+
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return
+        entry.target.classList.add('in')
+        revealObserver?.unobserve(entry.target)
+      })
+    },
+    { threshold: 0.07, rootMargin: '0px 0px -36px 0px' }
+  )
+
+  pageEl.value.querySelectorAll('.reveal').forEach((el) => revealObserver?.observe(el))
+}
+
+const scheduleConnectorUpdate = () => {
+  if (connectorFrameId !== null) cancelAnimationFrame(connectorFrameId)
+  connectorFrameId = requestAnimationFrame(() => {
+    connectorFrameId = null
+    updateConnectorLines()
+  })
+}
+
+const updateConnectorLines = () => {
+  if (!pageEl.value || window.innerWidth <= 860) return
+
+  const container = pageEl.value.querySelector<HTMLElement>('.story-inner')
+  const hub = pageEl.value.querySelector<HTMLElement>('#hub-element')
+  if (!container || !hub) return
+
+  const cRect = container.getBoundingClientRect()
+  const hRect = hub.getBoundingClientRect()
+  const hubLineGap = 28
+  const hubCenterX = hRect.left - cRect.left + hRect.width / 2
+  const hubCenterY = hRect.top - cRect.top + hRect.height / 2
+  const hubHalfWidth = hRect.width / 2 + hubLineGap
+  const hubHalfHeight = hRect.height / 2 + hubLineGap
+
+  storyNodes.forEach(({ key }) => {
+    const tile = pageEl.value?.querySelector<HTMLElement>(`#tile-${key}`)
+    const line = pageEl.value?.querySelector<SVGLineElement>(`#line-${key}`)
+    if (!tile || !line) return
+
+    const tRect = tile.getBoundingClientRect()
+    const tcx = tRect.left - cRect.left + tRect.width / 2
+    const tcy = tRect.top - cRect.top + tRect.height / 2
+    const hubDx = tcx - hubCenterX
+    const hubDy = tcy - hubCenterY
+    const hubScale = Math.min(
+      Math.abs(hubDx) > 1e-6 ? hubHalfWidth / Math.abs(hubDx) : Infinity,
+      Math.abs(hubDy) > 1e-6 ? hubHalfHeight / Math.abs(hubDy) : Infinity
+    )
+    const sx = hubCenterX + hubDx * hubScale
+    const sy = hubCenterY + hubDy * hubScale
+    const dx = tcx - sx
+    const dy = tcy - sy
+    const tileL = tRect.left - cRect.left
+    const tileR = tRect.right - cRect.left
+    const tileT = tRect.top - cRect.top
+    const tileB = tRect.bottom - cRect.top
+    let bestT = Infinity
+    const eps = 1e-6
+
+    if (Math.abs(dx) > eps) {
+      const leftT = (tileL - sx) / dx
+      if (leftT > 0) {
+        const iy = sy + leftT * dy
+        if (iy >= tileT && iy <= tileB && leftT < bestT) bestT = leftT
+      }
+
+      const rightT = (tileR - sx) / dx
+      if (rightT > 0) {
+        const iy = sy + rightT * dy
+        if (iy >= tileT && iy <= tileB && rightT < bestT) bestT = rightT
+      }
+    }
+
+    if (Math.abs(dy) > eps) {
+      const topT = (tileT - sy) / dy
+      if (topT > 0) {
+        const ix = sx + topT * dx
+        if (ix >= tileL && ix <= tileR && topT < bestT) bestT = topT
+      }
+
+      const bottomT = (tileB - sy) / dy
+      if (bottomT > 0) {
+        const ix = sx + bottomT * dx
+        if (ix >= tileL && ix <= tileR && bottomT < bestT) bestT = bottomT
+      }
+    }
+
+    const ex = bestT < Infinity ? sx + bestT * dx : tcx
+    const ey = bestT < Infinity ? sy + bestT * dy : tcy
+
+    line.setAttribute('x1', String(sx))
+    line.setAttribute('y1', String(sy))
+    line.setAttribute('x2', String(ex))
+    line.setAttribute('y2', String(ey))
+  })
+}
+
+const stopHeroStarAnimation = () => {
+  if (starFrameId !== null) {
+    cancelAnimationFrame(starFrameId)
+    starFrameId = null
+  }
+  lastStarFrameTime = 0
+}
+
+const makeCanvasHeroStar = (width: number, height: number, startBelow = false): CanvasHeroStar => {
+  const depthRoll = seededRandom()
+  const depth = depthRoll < 0.42 ? 0 : depthRoll < 0.78 ? 1 : 2
+
+  return {
+    baseX: seededRandom() * width,
+    y: startBelow ? height + seededRandom() * height * 0.28 : seededRandom() * height,
+    radius: depth === 0
+      ? 0.75 + seededRandom() * 0.45
+      : depth === 1
+        ? 1 + seededRandom() * 0.7
+        : 1.45 + seededRandom() * 1.1,
+    speed: depth === 0
+      ? 4 + seededRandom() * 2.2
+      : depth === 1
+        ? 6.2 + seededRandom() * 3.5
+        : 9.2 + seededRandom() * 5.3,
+    opacity: depth === 0
+      ? 0.12 + seededRandom() * 0.14
+      : depth === 1
+        ? 0.24 + seededRandom() * 0.22
+        : 0.4 + seededRandom() * 0.32,
+    glow: depth === 0
+      ? 2 + seededRandom() * 3
+      : depth === 1
+        ? 5 + seededRandom() * 7
+        : 10 + seededRandom() * 14,
+    drift: depth === 0
+      ? 2 + seededRandom() * 3
+      : depth === 1
+        ? 4 + seededRandom() * 6
+        : 7 + seededRandom() * 10,
+    driftRate: 0.2 + seededRandom() * 0.45,
+    twinkleRate: 0.7 + seededRandom() * 1.9,
+    phase: seededRandom() * Math.PI * 2
+  }
+}
+
+const resizeHeroStarCanvas = () => {
+  const canvas = starsCanvas.value
+  const context = canvas?.getContext('2d')
+  if (!canvas || !context) return false
+
+  const rect = canvas.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return false
+
+  const ratio = window.devicePixelRatio || 1
+  canvas.width = Math.max(1, Math.floor(rect.width * ratio))
+  canvas.height = Math.max(1, Math.floor(rect.height * ratio))
+  context.setTransform(ratio, 0, 0, ratio, 0, 0)
+
+  heroStarSeed = 230617
+  canvasHeroStars = Array.from({ length: 96 }, () => makeCanvasHeroStar(rect.width, rect.height))
+  return true
+}
+
+const paintHeroStarCanvas = (time: number, moveStars: boolean) => {
+  const canvas = starsCanvas.value
+  const context = canvas?.getContext('2d')
+  if (!canvas || !context) return
+
+  const rect = canvas.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return
+
+  const deltaSeconds = lastStarFrameTime === 0 ? 0 : Math.min(0.05, (time - lastStarFrameTime) / 1000)
+  context.clearRect(0, 0, rect.width, rect.height)
+
+  canvasHeroStars.forEach((star, index) => {
+    let drawableStar = star
+
+    if (moveStars) {
+      drawableStar.y -= drawableStar.speed * deltaSeconds
+      if (drawableStar.y < -drawableStar.radius - drawableStar.glow) {
+        drawableStar = makeCanvasHeroStar(rect.width, rect.height, true)
+        canvasHeroStars[index] = drawableStar
+      }
+    }
+
+    const glowWave = (Math.sin(time * 0.001 * drawableStar.twinkleRate + drawableStar.phase) + 1) / 2
+    const x = drawableStar.baseX + Math.sin(time * 0.001 * drawableStar.driftRate + drawableStar.phase) * drawableStar.drift
+    const opacity = drawableStar.opacity * (0.52 + glowWave * 0.58)
+    const glow = drawableStar.glow * (0.55 + glowWave * 0.95)
+
+    context.save()
+    context.shadowBlur = glow
+    context.shadowColor = `rgba(255,255,255,${Math.min(0.88, opacity + 0.22)})`
+    context.fillStyle = `rgba(255,255,255,${Math.min(0.82, opacity)})`
+    context.beginPath()
+    context.arc(x, drawableStar.y, drawableStar.radius, 0, Math.PI * 2)
+    context.fill()
+    context.restore()
+  })
+
+  lastStarFrameTime = time
+}
+
+const stepHeroStars = (time: number) => {
+  paintHeroStarCanvas(time, true)
+  starFrameId = requestAnimationFrame(stepHeroStars)
+}
+
+const startHeroStarAnimation = () => {
+  stopHeroStarAnimation()
+  if (!resizeHeroStarCanvas()) return
+
+  starFrameId = requestAnimationFrame(stepHeroStars)
+}
+
+onMounted(async () => {
+  handleScroll()
+  window.addEventListener('scroll', handleScroll, { passive: true })
+  window.addEventListener('resize', scheduleConnectorUpdate, { passive: true })
+  cleanupStarResize = () => window.removeEventListener('resize', startHeroStarAnimation)
+  window.addEventListener('resize', startHeroStarAnimation, { passive: true })
+
+  setupRevealObserver()
+
+  await nextTick()
+  scheduleConnectorUpdate()
+  startHeroStarAnimation()
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('resize', scheduleConnectorUpdate)
   revealObserver?.disconnect()
+  cleanupStarResize?.()
+  stopHeroStarAnimation()
+
+  if (connectorFrameId !== null) cancelAnimationFrame(connectorFrameId)
 })
 </script>
 
 <template>
-  <div ref="pageEl" class="lp">
-
-    <!-- ── CANVAS: Star particles ─────────────────────────────────── -->
-    <div class="lp-starfield" aria-hidden="true">
-      <span v-for="i in 56" :key="i" class="lp-star" :style="`--x:${(i * 137.5) % 100}%;--y:${(i * 97.3) % 100}%;--d:${(i * 1.7) % 4 + 2}s;--s:${(i % 3) + 1}px`" />
-    </div>
-
-    <!-- ── NAV ─────────────────────────────────────────────────────── -->
-    <nav class="lp-nav" :class="{ scrolled: isScrolled }" aria-label="Main navigation">
-      <NuxtLink to="/" class="lp-brand" aria-label="All My Days home">
-        <img src="/icon-192.png" alt="" width="34" height="34" aria-hidden="true">
-        <span>All My Days</span>
+  <div ref="pageEl" class="landing-page">
+    <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
+      <NuxtLink to="/" class="nav-logo" aria-label="All My Days home">
+        <img class="logo-mark -mx-1" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
+        All My Days
       </NuxtLink>
-
-      <div class="lp-nav-links" role="list">
-        <a href="#product" role="listitem">Product</a>
-        <a href="#privacy" role="listitem">Privacy</a>
-        <NuxtLink to="/pricing" role="listitem">Pricing</NuxtLink>
+      <div class="nav-links" aria-label="Page sections">
+        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">
+          {{ link.label }}
+        </NuxtLink>
       </div>
-
-      <div class="lp-nav-end">
-        <NuxtLink to="/login" class="lp-nav-signin">Sign in</NuxtLink>
-        <NuxtLink to="/login?tab=signup" class="lp-btn-nav" id="nav-cta">
-          Start Free
-          <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
+      <div class="nav-right">
+        <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
+        <NuxtLink to="/login?tab=signup" class="btn btn-p">
+          <span>Start Free</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
         </NuxtLink>
       </div>
     </nav>
 
     <main>
+      <section class="hero">
+        <canvas ref="starsCanvas" class="stars" aria-hidden="true" />
 
-      <!-- ── HERO ───────────────────────────────────────────────────── -->
-      <section class="lp-hero" aria-labelledby="hero-h1">
-        <div class="lp-hero-glow" aria-hidden="true" />
-        <div class="lp-hero-grain" aria-hidden="true" />
-
-        <div class="lp-hero-inner">
-          <!-- Left: copy (always visible — hero above fold) -->
-          <div class="lp-hero-copy">
-            <p class="lp-kicker lp-hero-kicker">Private life archive</p>
-            <h1 id="hero-h1">
+        <div class="hero-inner">
+          <div>
+            <h1 class="hero-h1 reveal in">
               You're already living<br>
               <em>a remarkable story.</em><br>
-              <span class="lp-h1-dim">You just can't see it yet.</span>
+              <span class="hero-h1-dim">You just can't see it yet.</span>
             </h1>
-            <p class="lp-hero-body">
-              Log your mood, tick a habit, write one line — in under 20&nbsp;seconds.
+            <p class="hero-body reveal d1 in">
+              Log your mood, tick a habit, write one line — in under 20 seconds.
               Watch your days become a private archive you can actually revisit.
             </p>
-            <p class="lp-tribe">For people who believe their days are worth remembering.</p>
-
-            <div class="lp-hero-ctas" aria-label="Get started">
-              <NuxtLink to="/login?tab=signup" class="lp-btn-primary" id="hero-cta">
-                Start Free
-                <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
-              </NuxtLink>
-              <NuxtLink to="/pricing" class="lp-btn-ghost">See pricing</NuxtLink>
-            </div>
-
-            <p class="lp-social-proof">
-              <span class="lp-proof-avatars" aria-hidden="true">
-                <span class="lp-avatar lp-av1" />
-                <span class="lp-avatar lp-av2" />
-                <span class="lp-avatar lp-av3" />
-              </span>
-              Joined by 2,400+ people building their archive
-            </p>
-          </div>
-
-          <!-- Right: UI mockup (app screenshot placeholder) -->
-          <div class="lp-hero-product" aria-label="App preview">
-            <div class="lp-phone">
-              <!-- Status bar -->
-              <div class="lp-phone-bar">
-                <span class="lp-phone-dot" />
-                <strong>Today</strong>
-                <small>Jun 23</small>
+            <p class="hero-tribe reveal d1 in">For people who believe their days are worth remembering.</p>
+            <div class="platform-block reveal d2 in">
+              <div class="hero-actions">
+                <NuxtLink to="/login?tab=signup" class="cta-primary">
+                  <span>Start Free</span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M5 12h14M12 5l7 7-7 7" />
+                  </svg>
+                </NuxtLink>
+                <NuxtLink to="/pricing" class="store-btn hero-secondary">See pricing</NuxtLink>
               </div>
-
-              <!-- Journal entry card -->
-              <div class="lp-journal-card">
-                <div class="lp-jc-date">
-                  <span class="lp-jc-month">Jun</span>
-                  <strong class="lp-jc-day">23</strong>
-                </div>
-                <div class="lp-jc-body">
-                  <p class="lp-jc-entry">Felt clear after a long walk. The reading streak held.</p>
-                  <div class="lp-jc-tags">
-                    <span class="lp-tag lp-tag-green">Calm</span>
-                    <span class="lp-tag">Read</span>
-                    <span class="lp-tag">Walk</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Habit rows -->
-              <div class="lp-habit-row">
-                <div class="lp-habit-item is-done">
-                  <UIcon name="i-lucide-check" aria-hidden="true" class="lp-check-icon" />
-                  <span>Morning pages</span>
-                  <span class="lp-habit-streak">14d</span>
-                </div>
-                <div class="lp-habit-item is-done">
-                  <UIcon name="i-lucide-check" aria-hidden="true" class="lp-check-icon" />
-                  <span>30 min walk</span>
-                  <span class="lp-habit-streak">7d</span>
-                </div>
-                <div class="lp-habit-item">
-                  <span class="lp-habit-circle" />
-                  <span>Evening reading</span>
-                </div>
-              </div>
-
-              <!-- Memory resurface -->
-              <div class="lp-memory-resurface">
-                <UIcon name="i-lucide-sparkles" aria-hidden="true" class="lp-resurface-icon" />
-                <div class="lp-resurface-text">
-                  <p>From this week last year</p>
-                  <strong>The first week you started again.</strong>
-                </div>
-              </div>
-
-              <!-- Mini timeline -->
-              <div class="lp-mini-timeline" aria-hidden="true">
-                <span style="height:52%" />
-                <span style="height:38%" />
-                <span style="height:74%" class="lp-bar-accent" />
-                <span style="height:90%" class="lp-bar-warm" />
-                <span style="height:62%" />
-                <span style="height:44%" />
-                <span style="height:80%" class="lp-bar-accent" />
-              </div>
-            </div>
-
-            <!-- Floating badges -->
-            <div class="lp-badge lp-badge-streak" aria-label="47 day streak">
-              <strong>47</strong>
-              <span>day streak</span>
-            </div>
-            <div class="lp-badge lp-badge-memory" aria-label="Memory surfaced">
-              <UIcon name="i-lucide-history" aria-hidden="true" />
-              <span>1 year ago today</span>
+              <span class="coming-soon-note">No credit card to start</span>
             </div>
           </div>
-        </div>
 
-        <!-- Scroll cue -->
-        <div class="lp-scroll-cue" aria-hidden="true">
-          <span class="lp-scroll-dot" />
-        </div>
-      </section>
-
-      <!-- ── POSITIONING BRIDGE ─────────────────────────────────────── -->
-      <section class="lp-bridge" aria-labelledby="bridge-h2">
-        <div class="lp-bridge-inner reveal">
-          <div class="lp-bridge-copy">
-            <p class="lp-kicker">The real alternative</p>
-            <h2 id="bridge-h2">Your camera roll, notes app,<br>and habit tracker each hold a piece.</h2>
-            <p>
-              All My Days is where those pieces become one private record —
-              and where the story can surface again, on its own terms.
-            </p>
-          </div>
-
-          <div class="lp-spoke-hub" aria-hidden="true">
-            <div class="lp-spoke-node lp-spoke-tl">
-              <div class="lp-spoke-icon">
-                <UIcon name="i-lucide-camera" />
-              </div>
-              <span>Camera roll</span>
-            </div>
-            <div class="lp-spoke-node lp-spoke-tr">
-              <div class="lp-spoke-icon">
-                <UIcon name="i-lucide-notebook-pen" />
-              </div>
-              <span>Notes app</span>
-            </div>
-            <div class="lp-spoke-center">
-              <div class="lp-spoke-core">
-                <img src="/icon-192.png" alt="" width="42" height="42">
-                <strong>All My Days</strong>
-              </div>
-              <svg class="lp-spoke-lines" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <line x1="100" y1="100" x2="20" y2="28" stroke="rgba(93,159,255,0.25)" stroke-width="1.5" stroke-dasharray="4 4" />
-                <line x1="100" y1="100" x2="180" y2="28" stroke="rgba(93,159,255,0.25)" stroke-width="1.5" stroke-dasharray="4 4" />
-                <line x1="100" y1="100" x2="20" y2="172" stroke="rgba(93,159,255,0.25)" stroke-width="1.5" stroke-dasharray="4 4" />
-                <line x1="100" y1="100" x2="180" y2="172" stroke="rgba(93,159,255,0.25)" stroke-width="1.5" stroke-dasharray="4 4" />
+          <div class="hero-visual reveal d1 in">
+            <div class="hero-ph">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <path d="M8 21h8m-4-4v4" />
               </svg>
+              App Screenshot Placeholder
             </div>
-            <div class="lp-spoke-node lp-spoke-bl">
-              <div class="lp-spoke-icon">
-                <UIcon name="i-lucide-circle-check" />
-              </div>
-              <span>Habit tracker</span>
-            </div>
-            <div class="lp-spoke-node lp-spoke-br">
-              <div class="lp-spoke-icon">
-                <UIcon name="i-lucide-calendar-days" />
-              </div>
-              <span>Calendar</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ── RESURFACING (Primary feature) ─────────────────────────── -->
-      <section id="product" class="lp-resurface-section" aria-labelledby="resurface-h2">
-        <div class="lp-resurface-inner">
-          <!-- Visual: two connected journal cards -->
-          <div class="lp-rs-visual reveal">
-            <div class="lp-rs-card lp-rs-past">
-              <span class="lp-rs-label">365 days ago</span>
-              <strong class="lp-rs-quote">Started running again. Felt like myself for the first time in months.</strong>
-              <div class="lp-rs-tags">
-                <span class="lp-tag lp-tag-green">Hopeful</span>
-                <span class="lp-tag">Run</span>
+            <div class="hero-badge-float2">
+              <div class="streak-wrap">
+                <div class="streak-num">47</div>
+                <div class="streak-label">day streak 🔥</div>
               </div>
             </div>
-
-            <div class="lp-rs-connector" aria-hidden="true">
-              <span class="lp-rs-dot" />
-              <span class="lp-rs-line" />
-              <span class="lp-rs-dot lp-rs-dot-bright" />
-            </div>
-
-            <div class="lp-rs-card lp-rs-now">
-              <div class="lp-rs-now-label">
-                <span class="lp-rs-label">Today</span>
-                <span class="lp-rs-pill">
-                  <UIcon name="i-lucide-sparkles" />
-                  Resurfaced
-                </span>
+            <div class="hero-badge-float">
+              <div class="badge-icon" aria-hidden="true"> sunrise </div>
+              <div class="badge-copy">
+                <div class="badge-label">From 1 year ago</div>
+                <div class="badge-sub">A memory resurfaced</div>
               </div>
-              <strong class="lp-rs-quote">Logged your 100th walk. A year ago you wrote about starting again.</strong>
-              <div class="lp-rs-tags">
-                <span class="lp-tag lp-tag-blue">100 walks 🎉</span>
-              </div>
-            </div>
-
-            <!-- Screenshot placeholder -->
-            <div class="lp-screenshot-placeholder lp-ss-resurface reveal" aria-label="App screenshot: resurfacing view (coming soon)">
-              <div class="lp-ss-inner">
-                <UIcon name="i-lucide-image" aria-hidden="true" />
-                <span>Timeline view</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Copy -->
-          <div class="lp-rs-copy reveal">
-            <p class="lp-kicker">From your archive</p>
-            <h2 id="resurface-h2">The archive gets more<br>valuable the longer you keep it.</h2>
-            <p>
-              The first entry is useful. The hundredth is different.
-              Resurfacing turns old journal notes, habit milestones, and life moments
-              into reminders you could not have planned for yourself.
-            </p>
-            <p class="lp-plus-seed">
-              The longer your archive grows, the more this surprises you.
-              <strong>This is what Plus unlocks.</strong>
-            </p>
-            <NuxtLink to="/login?tab=signup" class="lp-btn-primary" id="resurface-cta">
-              Start your archive
-              <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
-            </NuxtLink>
-          </div>
-        </div>
-      </section>
-
-      <!-- ── CAPTURE TRIO ────────────────────────────────────────────── -->
-      <section class="lp-trio" aria-label="Core features">
-        <div class="lp-trio-inner">
-          <div class="lp-trio-heading reveal">
-            <p class="lp-kicker">Built for daily use</p>
-            <h2>Three things to capture.<br>One place to keep them.</h2>
-            <p class="lp-trio-sub">Under 20 seconds a day. Every day.</p>
-          </div>
-
-          <!-- App screenshot placeholder (main) -->
-          <div class="lp-screenshot-placeholder lp-ss-main reveal" aria-label="App screenshot: home view (coming soon)">
-            <div class="lp-ss-inner">
-              <UIcon name="i-lucide-layout-dashboard" aria-hidden="true" />
-              <span>Home screen</span>
-              <small>App screenshot</small>
-            </div>
-          </div>
-
-          <div class="lp-trio-grid">
-            <article class="lp-trio-item reveal">
-              <div class="lp-trio-icon lp-trio-icon-blue">
-                <UIcon name="i-lucide-book-open" aria-hidden="true" />
-              </div>
-              <div class="lp-trio-text">
-                <h3>Journal</h3>
-                <p>One honest line a day. Or more when it matters. The entry is always there when you want to look back.</p>
-              </div>
-            </article>
-
-            <article class="lp-trio-item reveal">
-              <div class="lp-trio-icon lp-trio-icon-green">
-                <UIcon name="i-lucide-zap" aria-hidden="true" />
-              </div>
-              <div class="lp-trio-text">
-                <h3>Habits</h3>
-                <p>Three tracked is three changed. Streaks build without becoming the point. The archive shows the pattern.</p>
-              </div>
-            </article>
-
-            <article class="lp-trio-item reveal">
-              <div class="lp-trio-icon lp-trio-icon-warm">
-                <UIcon name="i-lucide-sun-medium" aria-hidden="true" />
-              </div>
-              <div class="lp-trio-text">
-                <h3>Mood</h3>
-                <p>A word. A colour. A dot on the timeline. Tiny signals compound into a pattern you can actually see.</p>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- ── TIMELINE PROOF ──────────────────────────────────────────── -->
-      <section class="lp-timeline-proof reveal" aria-labelledby="timeline-h2">
-        <div class="lp-timeline-inner">
-          <div class="lp-timeline-copy">
-            <p class="lp-kicker">Your life timeline</p>
-            <h2 id="timeline-h2">A durable record,<br>not a feed that disappears.</h2>
-            <p>
-              Every journal entry, habit streak, and logged mood builds your personal timeline —
-              a private, scrollable record of your life. Calm. Permanent. Worth preserving.
-            </p>
-          </div>
-          <!-- Screenshot placeholder -->
-          <div class="lp-screenshot-placeholder lp-ss-timeline reveal" aria-label="App screenshot: timeline view (coming soon)">
-            <div class="lp-ss-inner">
-              <UIcon name="i-lucide-calendar-range" aria-hidden="true" />
-              <span>My Story timeline</span>
-              <small>App screenshot</small>
-            </div>
-            <!-- Timeline decoration bars -->
-            <div class="lp-tl-bars" aria-hidden="true">
-              <div v-for="n in 12" :key="n" class="lp-tl-bar" :class="n % 3 === 0 ? 'accent' : n % 5 === 0 ? 'warm' : ''" :style="`height:${40 + (n * 19) % 56}px`" />
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ── PRIVACY ─────────────────────────────────────────────────── -->
-      <section id="privacy" class="lp-privacy" aria-labelledby="privacy-h2">
-        <div class="lp-privacy-inner">
-          <div class="lp-privacy-panel reveal">
-            <div class="lp-privacy-left">
-              <p class="lp-kicker">Trust is the product</p>
-              <h2 id="privacy-h2">Private enough for the things<br>you wouldn't post anywhere else.</h2>
-              <p>
-                This category only works if the archive feels genuinely safe.
-                Privacy is not footer copy here — it is a reason to start.
+      <section id="story" class="story-section">
+        <div class="story-inner">
+          <svg class="spoke-connectors" aria-hidden="true">
+            <line v-for="node in storyNodes" :id="`line-${node.key}`" :key="node.key" />
+          </svg>
+
+          <div class="hub-spoke-container">
+            <div
+              v-for="node in storyNodes"
+              :id="`tile-${node.key}`"
+              :key="node.key"
+              class="capture-node"
+              :class="node.sideClass"
+            >
+              <div class="node-icon-wrap" aria-hidden="true">
+                <UIcon :name="node.iconName" class="node-icon" />
+              </div>
+              <div class="node-content">
+                <div class="capture-label">{{ node.label }}</div>
+                <div class="capture-note">{{ node.note }}</div>
+              </div>
+            </div>
+
+            <div id="hub-element" class="story-hub">
+              <h2 class="section-h reveal">
+                Your camera roll, notes app,<br><em>and habit tracker</em>
+                each hold a piece.
+              </h2>
+              <p class="section-sub reveal d2">
+                All My Days is where those pieces become one private record — and where the story
+                can surface again, on its own terms.
               </p>
-
-              <ul class="lp-privacy-list" aria-label="Privacy guarantees">
-                <li>
-                  <div class="lp-priv-icon">
-                    <UIcon name="i-lucide-lock-keyhole" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <strong>Private by default</strong>
-                    <span>Your journal, habits, and timeline are visible only to you. Always.</span>
-                  </div>
-                </li>
-                <li>
-                  <div class="lp-priv-icon">
-                    <UIcon name="i-lucide-download" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <strong>Your data is yours</strong>
-                    <span>Export your full archive and leave anytime. No lock-in, no hostage data.</span>
-                  </div>
-                </li>
-                <li>
-                  <div class="lp-priv-icon">
-                    <UIcon name="i-lucide-badge-x" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <strong>No ads. No selling. No training.</strong>
-                    <span>Your entries are never used for advertising or to train AI models.</span>
-                  </div>
-                </li>
-                <li>
-                  <div class="lp-priv-icon">
-                    <UIcon name="i-lucide-sparkles" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <strong>AI is opt-in</strong>
-                    <span>AI features are optional and only process what that feature needs. You're in control.</span>
-                  </div>
-                </li>
-              </ul>
             </div>
+          </div>
+        </div>
+      </section>
 
-            <div class="lp-privacy-right">
-              <div class="lp-testimonial">
-                <div class="lp-quote-mark" aria-hidden="true">"</div>
-                <blockquote>
-                  I write things in here I wouldn't put anywhere else.
-                  Knowing it's private changes what I'm willing to capture.
-                </blockquote>
-                <cite>— Early user, 14-month archive</cite>
+      <section id="timeline" class="timeline-section">
+        <div class="tl-inner">
+          <div class="tl-top">
+            <p class="section-sub reveal d2">
+              Zoom out from the daily noise. See your memories, phases, milestones, and turning
+              points arranged across decades.
+            </p>
+            <div>
+              <h2 class="section-h reveal mr-6">The <em>Life Timeline.</em></h2>
+            </div>
+          </div>
+          <div class="ph-block ph-wide reveal d2">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+              <line x1="12" y1="2" x2="12" y2="22" />
+              <circle cx="12" cy="5" r="2.2" />
+              <circle cx="12" cy="12" r="2.2" />
+              <circle cx="12" cy="19" r="2.2" />
+              <line x1="12" y1="5" x2="19" y2="5" />
+              <line x1="12" y1="12" x2="5" y2="12" />
+              <line x1="12" y1="19" x2="19" y2="19" />
+            </svg>
+            <span class="ph-block-label">Timeline Screenshot Placeholder</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="features-section">
+        <div class="features-inner">
+          <div class="features-header">
+            <h2 class="section-h reveal">
+              Everything you need,<br><em>nothing you don't.</em>
+            </h2>
+            <p class="section-sub reveal d2">A calm, intentional tool — not another productivity system.</p>
+          </div>
+
+          <div class="feature-rows">
+            <div
+              v-for="feature in features"
+              :key="feature.number"
+              class="feature-row reveal"
+              :class="{ reverse: feature.reverse }"
+            >
+              <div class="feature-copy">
+                <div class="feature-title-row">
+                  <div class="feature-title">
+                    {{ feature.titleStart }} <em>{{ feature.titleEm }}</em>
+                  </div>
+                  <span class="feature-tag" :class="feature.tagClass">{{ feature.tag }}</span>
+                </div>
+                <div class="feature-desc">{{ feature.desc }}</div>
               </div>
-
-              <!-- Second testimonial -->
-              <div class="lp-testimonial lp-testimonial-secondary">
-                <div class="lp-quote-mark lp-quote-small" aria-hidden="true">"</div>
-                <blockquote>
-                  The resurfacing is the feature I didn't know I needed. It's like a letter from past me.
-                </blockquote>
-                <cite>— Active user, 8-month archive</cite>
+              <div class="feature-ph">
+                <div class="feature-ph-inner">
+                  <svg v-if="feature.icon === 'dashboard'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <line x1="3" y1="9" x2="21" y2="9" />
+                    <line x1="9" y1="21" x2="9" y2="9" />
+                  </svg>
+                  <svg v-else-if="feature.icon === 'journal'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
+                  <svg v-else-if="feature.icon === 'journey'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <path d="M4 6.5C6.8 4.1 9.7 4 12 6.1s5.2 2 8-.4" />
+                    <path d="M4 12c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
+                    <path d="M4 17.5c2.8-2.4 5.7-2.5 8-.4s5.2 2 8-.4" />
+                    <circle cx="12" cy="12" r="2.2" />
+                  </svg>
+                  <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                  </svg>
+                  <span class="feature-ph-label">{{ feature.preview }}</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ── FINAL CTA ────────────────────────────────────────────────── -->
-      <section class="lp-final" aria-labelledby="final-h2">
-        <div class="lp-final-glow" aria-hidden="true" />
-        <div class="lp-final-inner reveal">
-          <p class="lp-kicker">Start before another day disappears</p>
-          <h2 id="final-h2"><em>Begin your timeline.</em></h2>
-          <p class="lp-final-body">Your days are passing. Some are worth keeping.</p>
-          <p class="lp-final-pricing">Free to start. Plus from $5/month. Lifetime from $140.</p>
-          <div class="lp-final-ctas">
-            <NuxtLink to="/login?tab=signup" class="lp-btn-primary lp-btn-large" id="final-cta">
-              Start Free
-              <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
-            </NuxtLink>
-            <NuxtLink to="/pricing" class="lp-compare-link">
-              Compare plans
-              <UIcon name="i-lucide-chevron-right" aria-hidden="true" />
-            </NuxtLink>
+      <section id="for" class="for-section">
+        <div class="for-inner">
+          <div class="trust-header reveal">
+            <h2 class="section-h reveal">
+              Private enough for the things<br><em>you would not post anywhere else.</em>
+            </h2>
+            <p class="section-sub reveal d1">
+              This category only works if the archive feels genuinely safe. Privacy is not footer copy here — it is a reason to start.
+            </p>
           </div>
-
-          <div class="lp-platform-strip" aria-label="Available platforms">
-            <span>
-              <UIcon name="i-lucide-globe" aria-hidden="true" />
-              Web
-            </span>
-            <span class="lp-platform-soon">
-              <UIcon name="i-lucide-smartphone" aria-hidden="true" />
-              iOS — coming soon
-            </span>
-            <span class="lp-platform-soon">
-              <UIcon name="i-lucide-smartphone" aria-hidden="true" />
-              Android — coming soon
-            </span>
+          <div class="trust-panel reveal d2">
+            <div class="trust-anchor">
+              <div class="trust-seal" aria-hidden="true">
+                <UIcon name="i-lucide-shield-check" class="trust-seal-icon" />
+              </div>
+              <div>
+                <div class="trust-anchor-title">Private life archive</div>
+                <p class="trust-anchor-copy">
+                  Built for journal entries, photos, habits, and timeline moments that deserve a higher bar than a social feed.
+                </p>
+              </div>
+            </div>
+            <div class="trust-list">
+              <article v-for="guarantee in privacyGuarantees" :key="guarantee.title" class="trust-item">
+                <UIcon :name="guarantee.icon" class="trust-icon" />
+                <div>
+                  <h3>{{ guarantee.title }}</h3>
+                  <p>{{ guarantee.desc }}</p>
+                </div>
+              </article>
+            </div>
           </div>
         </div>
       </section>
 
+      <section class="final-cta">
+        <div class="final-cta-inner">
+          <h2 class="reveal">Begin your <em>timeline.</em></h2>
+          <p class="sub reveal d1">
+            Your days are passing. Some are worth keeping.
+          </p>
+          <p class="final-pricing reveal d1">Free to start. Plus from $5/month. Lifetime from $140.</p>
+          <div class="final-btns reveal d2">
+            <NuxtLink to="/login?tab=signup" class="cta-primary final-primary">
+              <span>Start Free</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M5 12h14M12 5l7 7-7 7" />
+              </svg>
+            </NuxtLink>
+            <NuxtLink to="/pricing" class="store-btn">Compare plans</NuxtLink>
+          </div>
+          <p class="final-coming reveal d3">iOS, Android, macOS, and Windows apps coming soon</p>
+        </div>
+      </section>
     </main>
 
-    <!-- ── FOOTER ──────────────────────────────────────────────────────── -->
-    <footer class="lp-footer">
-      <div class="lp-footer-inner">
-        <div class="lp-footer-brand">
-          <img src="/icon-192.png" alt="" width="26" height="26" aria-hidden="true">
-          <span>All My Days</span>
-          <p>A private archive for the days worth keeping.</p>
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="footer-logo">
+          <img class="logo-mark" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
+          All My Days
         </div>
-        <nav class="lp-footer-nav" aria-label="Footer navigation">
+        <nav class="footer-nav" aria-label="Footer">
+          <NuxtLink to="#features">Features</NuxtLink>
           <NuxtLink to="/pricing">Pricing</NuxtLink>
           <NuxtLink to="/privacy">Privacy</NuxtLink>
           <NuxtLink to="/terms">Terms</NuxtLink>
         </nav>
-        <p class="lp-footer-copy">© 2026 All My Days</p>
+        <div class="footer-r">
+          <span>© 2026 All My Days</span>
+          <span>Private by default. Your data stays yours.</span>
+        </div>
       </div>
     </footer>
-
   </div>
 </template>
 
 <style scoped>
-/* ─── DESIGN TOKENS ────────────────────────────────────────────────── */
-.lp {
-  --bg:         #06080c;
-  --bg-soft:    #0b0f17;
-  --bg-panel:   #0f1520;
-  --bg-raised:  #131c28;
-  --border:     rgb(255 255 255 / 0.09);
-  --border-md:  rgb(255 255 255 / 0.15);
-  --border-hi:  rgb(255 255 255 / 0.22);
-  --text:       #f0ece4;
-  --muted:      #9baab8;
-  --soft:       #5d6e7e;
-  --blue:       #5d9fff;
-  --blue-dim:   rgb(93 159 255 / 0.16);
-  --green:      #7fd4a0;
-  --warm:       #d9b97a;
-  --max:        1200px;
-  --section-pad: 112px;
+:global(html) {
+  scroll-behavior: smooth;
+}
 
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans, 'Source Sans 3', system-ui, sans-serif);
+.landing-page,
+.landing-page *,
+.landing-page *::before,
+.landing-page *::after {
+  box-sizing: border-box;
+}
+
+.landing-page {
+  --lp-bg: #0a0a0c;
+  --lp-card: #111114;
+  --lp-card2: #17171b;
+  --lp-raise: #1e1e23;
+  --lp-input: #0d0d10;
+  --lp-b: rgba(255, 255, 255, 0.055);
+  --lp-bm: rgba(255, 255, 255, 0.09);
+  --lp-bh: rgba(59, 130, 246, 0.3);
+  --lp-t1: #f0eee9;
+  --lp-t2: #8a8880;
+  --lp-t3: #3e3d3a;
+  --lp-primary: #3b82f6;
+  --lp-primary-b: #60a5fa;
+  --lp-primary-d: rgba(59, 130, 246, 0.1);
+  --lp-primary-g: rgba(59, 130, 246, 0.2);
+  --lp-sand: #7a7670;
+  --lp-green: #52c97a;
+  --lp-amber: #e6a23c;
+  --lp-rose: #e05c7a;
+  --lp-teal: #3dbfa8;
+  --lp-gold: #c9a96e;
+  --lp-max: 1160px;
+  --lp-r: 12px;
+  --lp-rl: 20px;
+  --lp-rxl: 28px;
+  --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --lp-display: 'IBM Plex Sans', var(--font-title, system-ui), sans-serif;
+  --lp-sans: 'Source Sans 3', var(--font-sans, system-ui), sans-serif;
+  --lp-body: 'Outfit', var(--font-display, system-ui), sans-serif;
+  position: relative;
   min-height: 100vh;
   overflow-x: hidden;
+  background: var(--lp-bg);
+  color: var(--lp-t1);
+  font-family: var(--lp-body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 
-.lp :where(a) { color: inherit; text-decoration: none; }
-.lp :where(button, a) { -webkit-tap-highlight-color: transparent; }
-.lp :where(h1, h2, h3) { margin: 0; }
-.lp :where(p) { margin: 0; }
-.lp :where(ul) { list-style: none; margin: 0; padding: 0; }
-
-/* ─── STARFIELD ──────────────────────────────────────────────────────── */
-.lp-starfield {
+.landing-page::after {
+  content: '';
   position: fixed;
   inset: 0;
+  z-index: 998;
   pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  opacity: 0.45;
 }
 
-.lp-star {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: var(--s);
-  height: var(--s);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.45);
-  animation: twinkle var(--d) ease-in-out infinite alternate;
+.landing-page a {
+  color: inherit;
+  text-decoration: none;
 }
 
-@keyframes twinkle {
-  0% { opacity: 0.15; }
-  100% { opacity: 0.7; }
+.landing-page h1,
+.landing-page h2,
+.landing-page h3,
+.landing-page h4 {
+  font-family: var(--lp-display);
+  font-weight: 400;
+  line-height: 1.12;
 }
 
-/* ─── NAV ───────────────────────────────────────────────────────────── */
-.lp-nav {
+.landing-page em {
+  font-style: italic;
+}
+
+.nav {
   position: fixed;
-  z-index: 50;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 0 0 auto;
+  z-index: 400;
   display: flex;
+  height: 60px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  width: min(calc(100% - 32px), 1180px);
-  height: 58px;
-  padding: 0 10px 0 16px;
-  border: 1px solid transparent;
-  border-radius: 22px;
-  transition: background 200ms ease, border-color 200ms ease, backdrop-filter 200ms ease, box-shadow 200ms ease;
+  padding: 0 36px;
+  border-bottom: 1px solid transparent;
+  transition: background 0.4s, border-color 0.4s;
 }
 
-.lp-nav.scrolled {
-  background: rgb(6 8 12 / 0.84);
-  border-color: var(--border-md);
-  box-shadow: 0 20px 56px rgb(0 0 0 / 0.36);
-  backdrop-filter: blur(22px);
+.nav.scrolled {
+  border-bottom-color: var(--lp-b);
+  background: rgba(10, 10, 12, 0.9);
+  backdrop-filter: blur(22px) saturate(120%);
 }
 
-.lp-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 16px;
-  font-weight: 750;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.lp-brand img { border-radius: 10px; display: block; }
-
-.lp-nav-links {
+.nav-logo,
+.footer-logo {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border: 1px solid rgb(255 255 255 / 0.07);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.03);
+  gap: 10px;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
-.lp-nav-links a {
-  padding: 6px 14px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 550;
-  transition: color 120ms, background 120ms;
+.nav-logo {
+  font-family: var(--lp-body);
+  letter-spacing: 0;
 }
 
-.lp-nav-links a:hover { color: var(--text); background: rgb(255 255 255 / 0.07); }
-
-.lp-nav-end { display: flex; align-items: center; gap: 10px; }
-
-.lp-nav-signin {
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 550;
-  transition: color 120ms;
+.nav-logo .logo-mark {
+  width: 32px;
+  height: 32px;
 }
 
-.lp-nav-signin:hover { color: var(--text); }
+.logo-mark {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: block;
+  border-radius: 8px;
+  object-fit: contain;
+}
 
-.lp-btn-nav {
+.nav-links {
+  display: flex;
+  gap: 28px;
+  color: var(--lp-t2);
+  font-family: var(--lp-sans);
+  font-size: 13.5px;
+}
+
+.nav-links a,
+.nav-signin,
+.footer-nav a {
+  transition: color 0.2s;
+}
+
+.nav-links a:hover,
+.nav-links a:focus-visible,
+.nav-signin:hover,
+.nav-signin:focus-visible {
+  color: var(--lp-t1);
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-signin {
+  color: var(--lp-t2);
+  font-family: var(--lp-sans);
+  font-size: 13.5px;
+}
+
+.btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 16px;
-  border-radius: 13px;
-  background: var(--blue);
-  color: #02101e;
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-  transition: transform 140ms ease, background 140ms ease;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  font-family: var(--lp-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s var(--lp-ease);
 }
 
-.lp-btn-nav:hover { background: #7db4ff; transform: translateY(-1px); }
-.lp-btn-nav:active { transform: translateY(0) scale(0.98); }
-
-/* ─── SHARED BUTTONS ────────────────────────────────────────────────── */
-.lp-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 50px;
-  padding: 0 24px;
-  border-radius: 16px;
-  background: var(--blue);
-  color: #02101e;
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: 0 16px 40px rgb(93 159 255 / 0.24), 0 4px 12px rgb(93 159 255 / 0.16);
-  transition: transform 140ms ease, background 140ms ease, box-shadow 140ms ease;
+.btn-p {
+  background: var(--lp-primary);
+  color: #fff;
 }
 
-.lp-btn-primary:hover {
-  background: #7db4ff;
-  transform: translateY(-2px);
-  box-shadow: 0 24px 52px rgb(93 159 255 / 0.32), 0 8px 16px rgb(93 159 255 / 0.20);
-}
-
-.lp-btn-primary:active { transform: translateY(0) scale(0.98); }
-
-.lp-btn-large {
-  min-height: 58px;
-  padding: 0 32px;
-  border-radius: 20px;
-  font-size: 18px;
-}
-
-.lp-btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 50px;
-  padding: 0 22px;
-  border: 1px solid var(--border-md);
-  border-radius: 16px;
-  background: rgb(255 255 255 / 0.04);
-  color: #cdd8e6;
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1;
-  transition: border-color 140ms, background 140ms, transform 140ms;
-}
-
-.lp-btn-ghost:hover {
-  border-color: var(--border-hi);
-  background: rgb(255 255 255 / 0.07);
+.btn-p:hover,
+.btn-p:focus-visible {
+  background: var(--lp-primary-b);
+  box-shadow: 0 0 24px var(--lp-primary-g);
   transform: translateY(-1px);
 }
 
-/* ─── KICKER ────────────────────────────────────────────────────────── */
-.lp-kicker {
-  display: block;
-  margin: 0 0 16px;
-  color: var(--blue);
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-/* ─── HERO ───────────────────────────────────────────────────────────── */
-.lp-hero {
+.hero {
   position: relative;
-  z-index: 1;
-  min-height: 100svh;
-  padding: 130px 24px 100px;
-  overflow: hidden;
   display: flex;
-  flex-direction: column;
+  min-height: 100vh;
+  align-items: center;
+  overflow: hidden;
+  padding: 100px 36px 72px;
+  background: var(--lp-bg);
 }
 
-.lp-hero-glow {
+.stars {
   position: absolute;
   inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 68% 60% at 18% 0%, rgb(50 90 170 / 0.28), transparent),
-    radial-gradient(ellipse 44% 36% at 80% 10%, rgb(80 50 130 / 0.16), transparent),
-    radial-gradient(ellipse 60% 40% at 50% 100%, rgb(20 40 80 / 0.12), transparent);
+    radial-gradient(circle at 50% 45%, transparent 0 34%, rgba(10, 10, 12, 0.42) 72%),
+    linear-gradient(90deg, rgba(10, 10, 12, 0.16), transparent 26%, transparent 74%, rgba(10, 10, 12, 0.2));
 }
 
-.lp-hero-grain {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.28;
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.024) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.018) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: linear-gradient(180deg, black 0%, black 60%, transparent 100%);
-}
-
-.lp-hero-inner {
+.hero-inner {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: grid;
-  max-width: var(--max);
-  margin: 0 auto;
   width: 100%;
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  max-width: var(--lp-max);
   align-items: center;
-  gap: 60px;
-  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 72px;
+  margin: 0 auto;
 }
 
-.lp-hero-copy { max-width: 660px; }
-
-.lp-hero-kicker { margin-bottom: 20px; }
-
-.lp-hero h1 {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: clamp(44px, 4.6vw, 68px);
-  font-weight: 800;
-  line-height: 1.03;
-  letter-spacing: -0.5px;
-  color: var(--text);
+.hero-h1 {
+  margin-bottom: 20px;
+  color: var(--lp-t1);
+  font-size: clamp(44px, 5vw, 74px);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.07;
 }
 
-.lp-hero h1 em {
+.hero-h1 em,
+.section-h em,
+.feature-title em,
+.final-cta h2 em {
+  color: var(--lp-primary);
+}
+
+.hero-h1-dim {
+  color: var(--lp-t2);
+}
+
+.hero-body {
+  max-width: 500px;
+  margin-bottom: 14px;
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: clamp(15px, 1.5vw, 19px);
+  font-style: normal;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+.hero-tribe {
+  max-width: 500px;
+  margin-bottom: 34px;
+  color: var(--lp-gold);
+  font-family: var(--lp-display);
+  font-size: clamp(14.5px, 1.25vw, 17px);
   font-style: italic;
-  color: #c5deff;
+  font-weight: 300;
+  line-height: 1.55;
 }
 
-.lp-h1-dim { color: rgb(240 236 228 / 0.48); }
-
-.lp-hero-body {
-  margin: 28px 0 0;
-  color: #c0cedd;
-  font-size: clamp(17px, 1.8vw, 21px);
-  line-height: 1.52;
-  max-width: 560px;
+.platform-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.lp-tribe {
-  margin: 18px 0 0;
-  color: var(--warm);
-  font-size: 15px;
-  line-height: 1.5;
-  font-weight: 500;
-  font-style: italic;
-}
-
-.lp-hero-ctas {
+.hero-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-top: 36px;
+  gap: 10px;
 }
 
-.lp-social-proof {
-  display: flex;
+.cta-primary {
+  display: inline-flex;
+  width: fit-content;
   align-items: center;
   gap: 10px;
-  margin: 22px 0 0;
-  color: var(--soft);
-  font-size: 14px;
+  padding: 13px 26px;
+  border-radius: 12px;
+  background: var(--lp-primary);
+  color: #fff;
+  font-family: var(--lp-sans);
+  font-size: 15px;
+  font-weight: 500;
+  transition: all 0.22s var(--lp-ease);
 }
 
-.lp-proof-avatars {
+.btn svg,
+.cta-primary svg {
+  flex-shrink: 0;
+}
+
+.cta-primary:hover,
+.cta-primary:focus-visible {
+  background: var(--lp-primary-b);
+  box-shadow: 0 0 32px var(--lp-primary-g);
+  transform: translateY(-1px);
+}
+
+.platform-or {
   display: flex;
+  max-width: 300px;
   align-items: center;
-}
-
-.lp-avatar {
-  display: block;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 2px solid var(--bg);
-  margin-left: -8px;
-  background: var(--bg-raised);
-}
-
-.lp-proof-avatars .lp-avatar:first-child { margin-left: 0; }
-.lp-av1 { background: linear-gradient(135deg, #4a7fa8, #2d5578); }
-.lp-av2 { background: linear-gradient(135deg, #7a6faa, #4f4478); }
-.lp-av3 { background: linear-gradient(135deg, #5a9070, #2d6048); }
-
-/* ─── HERO PRODUCT CARD ──────────────────────────────────────────────── */
-.lp-hero-product { position: relative; }
-
-.lp-phone {
-  position: relative;
-  width: min(100%, 356px);
-  margin: 0 auto;
-  padding: 18px;
-  border: 1px solid var(--border-md);
-  border-radius: 36px;
-  background:
-    linear-gradient(160deg, rgb(255 255 255 / 0.08) 0%, transparent 38%),
-    linear-gradient(180deg, #0f1824, #070d16);
-  box-shadow:
-    0 48px 120px rgb(0 0 0 / 0.56),
-    0 20px 40px rgb(0 0 0 / 0.28),
-    inset 0 1px 0 rgb(255 255 255 / 0.10);
-}
-
-.lp-phone-bar {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.lp-phone-bar strong {
-  color: var(--text);
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 14px;
-  justify-self: center;
-}
-
-.lp-phone-dot {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.14);
-}
-
-.lp-journal-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 16px;
-  border: 1px solid rgb(255 255 255 / 0.09);
-  border-radius: 22px;
-  background: rgb(255 255 255 / 0.05);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
-}
-
-.lp-jc-date {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: 0 0 auto;
-  padding: 6px 10px;
-  border: 1px solid rgb(255 255 255 / 0.09);
-  border-radius: 14px;
-  background: rgb(255 255 255 / 0.06);
-}
-
-.lp-jc-month {
-  color: var(--blue);
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+  gap: 12px;
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
   font-size: 11px;
-  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
-.lp-jc-day {
-  color: var(--text);
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1;
-  margin-top: 2px;
+.platform-or::before,
+.platform-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--lp-b);
 }
 
-.lp-jc-body { flex: 1; min-width: 0; }
-
-.lp-jc-entry {
-  margin: 0 0 10px;
-  color: #cdd8e7;
-  font-size: 13px;
-  line-height: 1.5;
+.app-btns,
+.final-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.lp-jc-tags { display: flex; flex-wrap: wrap; gap: 5px; }
-
-.lp-tag {
+.store-btn {
   display: inline-flex;
   align-items: center;
-  padding: 4px 9px;
-  border: 1px solid rgb(255 255 255 / 0.09);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.05);
-  color: #c0cedd;
-  font-size: 11px;
-  font-weight: 650;
+  gap: 9px;
+  padding: 9px 15px;
+  border: 1px solid var(--lp-bm);
+  border-radius: 10px;
+  background: var(--lp-card);
+  color: var(--lp-t1);
+  font-family: var(--lp-sans);
+  font-size: 13px;
+  transition: border-color 0.2s, background 0.2s;
 }
 
-.lp-tag-green { border-color: rgb(127 212 160 / 0.26); background: rgb(127 212 160 / 0.10); color: var(--green); }
-.lp-tag-blue  { border-color: rgb(93 159 255 / 0.26); background: rgb(93 159 255 / 0.10); color: var(--blue); }
+.store-btn:hover,
+.store-btn:focus-visible {
+  border-color: var(--lp-bh);
+  background: var(--lp-card2);
+}
 
-.lp-habit-row { display: grid; gap: 6px; margin-top: 10px; }
+.store-btn[aria-disabled='true'] {
+  cursor: default;
+}
 
-.lp-habit-item {
+.hero-secondary {
+  min-height: 47px;
+  padding-inline: 18px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+
+.store-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+.coming-soon-note,
+.final-coming {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid rgb(255 255 255 / 0.07);
-  border-radius: 14px;
-  background: rgb(255 255 255 / 0.03);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+  gap: 6px;
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 11.5px;
 }
 
-.lp-habit-item.is-done {
-  color: var(--green);
-  border-color: rgb(127 212 160 / 0.15);
-  background: rgb(127 212 160 / 0.05);
-}
-
-.lp-check-icon { width: 14px; height: 14px; flex: 0 0 auto; }
-
-.lp-habit-streak {
-  margin-left: auto;
-  color: var(--green);
-  font-size: 11px;
-  font-weight: 700;
+.coming-soon-note::before,
+.final-coming::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--lp-gold);
   opacity: 0.7;
 }
 
-.lp-habit-circle {
-  display: block;
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
-  border: 2px solid rgb(255 255 255 / 0.18);
-  border-radius: 50%;
-}
-
-.lp-memory-resurface {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 12px 14px;
-  border: 1px solid rgb(93 159 255 / 0.18);
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 100% 0%, rgb(93 159 255 / 0.08), transparent 60%),
-    rgb(93 159 255 / 0.04);
-}
-
-.lp-resurface-icon { flex: 0 0 auto; width: 16px; height: 16px; color: var(--blue); margin-top: 1px; }
-
-.lp-resurface-text p {
-  margin: 0 0 3px;
-  color: var(--soft);
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-}
-
-.lp-resurface-text strong {
-  color: #ddeeff;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.lp-mini-timeline {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  align-items: flex-end;
-  gap: 4px;
-  margin-top: 12px;
-  height: 44px;
-}
-
-.lp-mini-timeline span {
-  display: block;
-  border-radius: 4px 4px 3px 3px;
-  background: rgb(255 255 255 / 0.08);
-}
-
-.lp-bar-accent { background: linear-gradient(180deg, var(--blue), rgb(93 159 255 / 0.16)); }
-.lp-bar-warm   { background: linear-gradient(180deg, var(--warm), rgb(217 185 122 / 0.16)); }
-
-/* Floating badges */
-.lp-badge {
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--border-md);
-  border-radius: 18px;
-  background: rgb(6 8 14 / 0.82);
-  backdrop-filter: blur(18px);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 0.40), 0 4px 12px rgb(0 0 0 / 0.24);
-  white-space: nowrap;
-}
-
-.lp-badge-streak {
-  left: -22px;
-  bottom: 120px;
-  padding: 12px 18px;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-
-.lp-badge-streak strong {
-  color: var(--warm);
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.lp-badge-streak span, .lp-badge-memory span {
-  color: #cdd8e8;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.lp-badge-memory {
-  right: -14px;
-  top: 100px;
-  padding: 10px 14px;
-}
-
-.lp-badge-memory > span:first-child { width: 16px; height: 16px; color: var(--blue); }
-
-/* Scroll cue */
-.lp-scroll-cue {
-  position: absolute;
-  bottom: 32px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1;
-}
-
-.lp-scroll-dot {
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--soft);
-  animation: scrollBounce 2s ease-in-out infinite;
-}
-
-@keyframes scrollBounce {
-  0%, 100% { transform: translateY(0); opacity: 0.4; }
-  50% { transform: translateY(8px); opacity: 1; }
-}
-
-/* ─── REVEAL ANIMATION ────────────────────────────────────────────────── */
-.reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* ─── BRIDGE SECTION ──────────────────────────────────────────────────── */
-.lp-bridge {
-  padding: var(--section-pad) 24px;
-  background: linear-gradient(180deg, var(--bg) 0%, var(--bg-soft) 25%, var(--bg-soft) 75%, var(--bg) 100%);
+.hero-visual {
   position: relative;
-  z-index: 1;
 }
 
-.lp-bridge-inner {
-  display: grid;
-  max-width: var(--max);
-  margin: 0 auto;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 80px;
-}
-
-.lp-bridge-copy h2 {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: clamp(26px, 3vw, 42px);
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--text);
-  margin: 0 0 18px;
-}
-
-.lp-bridge-copy p {
-  color: var(--muted);
-  font-size: 18px;
-  line-height: 1.62;
-}
-
-/* Spoke and hub */
-.lp-spoke-hub {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-rows: 1fr auto 1fr;
-  gap: 16px 24px;
-  align-items: center;
-  justify-items: center;
-  padding: 36px;
-  border: 1px solid var(--border);
-  border-radius: 28px;
-  background:
-    radial-gradient(circle at 50% 50%, rgb(93 159 255 / 0.06), transparent 65%),
-    linear-gradient(170deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.01));
-}
-
-.lp-spoke-center {
-  grid-column: 2;
-  grid-row: 1 / 4;
+.hero-ph {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.lp-spoke-lines {
-  position: absolute;
-  width: 200px;
-  height: 200px;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.lp-spoke-core {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 20px 16px;
-  border: 1px solid rgb(93 159 255 / 0.22);
-  border-radius: 20px;
-  background:
-    radial-gradient(circle at 50% 0%, rgb(93 159 255 / 0.16), transparent 58%),
-    rgb(8 14 24 / 0.92);
-  box-shadow: 0 0 0 4px rgb(93 159 255 / 0.06), 0 20px 40px rgb(0 0 0 / 0.44);
-}
-
-.lp-spoke-core img { border-radius: 12px; }
-
-.lp-spoke-core strong {
-  color: var(--text);
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.lp-spoke-tl { grid-column: 1; grid-row: 1; }
-.lp-spoke-tr { grid-column: 3; grid-row: 1; }
-.lp-spoke-bl { grid-column: 1; grid-row: 3; }
-.lp-spoke-br { grid-column: 3; grid-row: 3; }
-
-.lp-spoke-node {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.lp-spoke-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.04);
-  color: var(--soft);
-}
-
-.lp-spoke-icon > span { width: 18px; height: 18px; }
-
-.lp-spoke-node > span:last-child {
-  color: var(--soft);
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
-}
-
-/* ─── RESURFACING SECTION ─────────────────────────────────────────────── */
-.lp-resurface-section {
-  padding: var(--section-pad) 24px;
-  background:
-    radial-gradient(ellipse 80% 50% at 15% 50%, rgb(50 80 150 / 0.10), var(--bg)),
-    linear-gradient(180deg, var(--bg) 0%, var(--bg-soft) 18%, var(--bg-soft) 82%, var(--bg) 100%);
-  position: relative;
-  z-index: 1;
-}
-
-.lp-resurface-inner {
-  display: grid;
-  max-width: var(--max);
-  margin: 0 auto;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 80px;
-}
-
-.lp-rs-visual {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-}
-
-.lp-rs-card {
   width: 100%;
-  max-width: 400px;
-  padding: 22px;
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  background: rgb(255 255 255 / 0.04);
+  aspect-ratio: 4 / 3;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  border: 1px solid var(--lp-bm);
+  border-radius: 20px;
+  background: var(--lp-card);
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5);
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  animation: float 7s ease-in-out infinite;
 }
 
-.lp-rs-card.lp-rs-past {
-  background: linear-gradient(145deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.025));
-  opacity: 0.88;
+.hero-ph::before,
+.ph-block::before,
+.feature-ph-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0%, transparent 55%);
 }
 
-.lp-rs-card.lp-rs-now {
-  border-color: rgb(93 159 255 / 0.22);
-  background:
-    radial-gradient(circle at 100% 0%, rgb(93 159 255 / 0.11), transparent 48%),
-    linear-gradient(145deg, rgb(93 159 255 / 0.07), rgb(93 159 255 / 0.025));
-  animation: float 6s ease-in-out infinite;
+.hero-ph svg,
+.ph-block svg,
+.feature-ph-inner svg {
+  position: relative;
+  z-index: 1;
+  opacity: 0.15;
 }
 
 @keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50%       { transform: translateY(-6px); }
+  0%,
+  100% {
+    transform: translateY(0) rotate(0.4deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(0.4deg);
+  }
 }
 
-.lp-rs-now-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.lp-rs-label {
-  color: var(--soft);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.10em;
-  display: block;
-}
-
-.lp-rs-now .lp-rs-label { margin-bottom: 0; }
-
-.lp-rs-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border: 1px solid rgb(93 159 255 / 0.22);
-  border-radius: 999px;
-  background: rgb(93 159 255 / 0.10);
-  color: var(--blue);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.lp-rs-pill > span { width: 12px; height: 12px; }
-
-.lp-rs-quote {
-  display: block;
-  color: var(--text);
-  font-size: 15px;
-  line-height: 1.5;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-
-.lp-rs-past .lp-rs-quote { margin-top: 10px; }
-
-.lp-rs-tags { display: flex; gap: 6px; }
-
-.lp-rs-connector {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 0;
-}
-
-.lp-rs-dot {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--border-md);
-}
-
-.lp-rs-dot-bright { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
-
-.lp-rs-line {
-  display: block;
-  width: 2px;
-  height: 32px;
-  background: linear-gradient(180deg, var(--border-md), rgb(93 159 255 / 0.40));
-}
-
-/* Screenshot placeholder positioned below the cards */
-.lp-screenshot-placeholder {
-  position: relative;
-  width: 100%;
-  max-width: 400px;
-  margin-top: 20px;
-}
-
-.lp-ss-resurface {
-  height: 100px;
-  border: 1px dashed rgb(93 159 255 / 0.22);
-  border-radius: 18px;
-  background: rgb(93 159 255 / 0.04);
-}
-
-.lp-ss-inner {
+.hero-badge-float,
+.hero-badge-float2 {
   position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--soft);
+  z-index: 2;
+  border: 1px solid var(--lp-bm);
+  border-radius: 12px;
+  background: var(--lp-card2);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
 }
 
-.lp-ss-inner > span:first-of-type { width: 22px; height: 22px; }
-.lp-ss-inner span { font-size: 13px; font-weight: 600; }
-.lp-ss-inner small { font-size: 11px; opacity: 0.6; }
-
-/* Resurfacing copy */
-.lp-rs-copy h2 {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: clamp(28px, 3vw, 44px);
-  font-weight: 800;
-  line-height: 1.09;
-  color: var(--text);
-  margin: 0 0 20px;
-}
-
-.lp-rs-copy p {
-  color: var(--muted);
-  font-size: 18px;
-  line-height: 1.62;
-  margin-bottom: 18px;
-}
-
-.lp-plus-seed {
-  padding: 16px 20px;
-  border-left: 3px solid rgb(93 159 255 / 0.40);
-  background: rgb(93 159 255 / 0.06);
-  border-radius: 0 12px 12px 0;
-  color: #c0cedd !important;
-  font-size: 16px !important;
-  margin-bottom: 28px !important;
-}
-
-.lp-plus-seed strong { color: var(--blue); }
-
-/* ─── CAPTURE TRIO ───────────────────────────────────────────────────── */
-.lp-trio {
-  padding: var(--section-pad) 24px;
-  background: var(--bg);
-  position: relative;
-  z-index: 1;
-}
-
-.lp-trio-inner {
-  max-width: var(--max);
-  margin: 0 auto;
-}
-
-.lp-trio-heading {
-  text-align: center;
-  margin-bottom: 56px;
-}
-
-.lp-trio-heading h2 {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: clamp(28px, 3vw, 44px);
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--text);
-  margin: 0 0 12px;
-}
-
-.lp-trio-sub {
-  color: var(--muted);
-  font-size: 18px;
-}
-
-/* Main screenshot placeholder */
-.lp-ss-main {
-  width: 100%;
-  max-width: 720px;
-  height: 300px;
-  margin: 0 auto 56px;
-  border: 1px dashed rgb(255 255 255 / 0.14);
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.03), transparent 70%),
-    var(--bg-panel);
-}
-
-.lp-ss-main .lp-ss-inner { color: var(--soft); }
-
-.lp-trio-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  overflow: hidden;
-  background: var(--border);
-}
-
-.lp-trio-item {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 32px 28px;
-  background: var(--bg-panel);
-  transition: background 200ms;
-}
-
-.lp-trio-item:hover { background: var(--bg-raised); }
-
-.lp-trio-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  flex: 0 0 auto;
-}
-
-.lp-trio-icon > span { width: 22px; height: 22px; }
-
-.lp-trio-icon-blue  { background: rgb(93 159 255 / 0.12); border: 1px solid rgb(93 159 255 / 0.22); color: var(--blue); }
-.lp-trio-icon-green { background: rgb(127 212 160 / 0.10); border: 1px solid rgb(127 212 160 / 0.20); color: var(--green); }
-.lp-trio-icon-warm  { background: rgb(217 185 122 / 0.10); border: 1px solid rgb(217 185 122 / 0.20); color: var(--warm); }
-
-.lp-trio-text h3 {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text);
-  margin-bottom: 8px;
-}
-
-.lp-trio-text p { color: var(--muted); font-size: 15px; line-height: 1.6; }
-
-/* ─── TIMELINE PROOF ─────────────────────────────────────────────────── */
-.lp-timeline-proof {
-  padding: var(--section-pad) 24px;
-  background: linear-gradient(180deg, var(--bg) 0%, var(--bg-soft) 20%, var(--bg-soft) 80%, var(--bg) 100%);
-  position: relative;
-  z-index: 1;
-}
-
-.lp-timeline-inner {
-  display: grid;
-  max-width: var(--max);
-  margin: 0 auto;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  align-items: center;
-  gap: 80px;
-}
-
-.lp-timeline-copy h2 {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: clamp(28px, 3vw, 42px);
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--text);
-  margin: 0 0 20px;
-}
-
-.lp-timeline-copy p { color: var(--muted); font-size: 18px; line-height: 1.62; }
-
-.lp-ss-timeline {
-  height: 280px;
-  border: 1px dashed rgb(255 255 255 / 0.12);
-  border-radius: 24px;
-  background: var(--bg-panel);
-  overflow: hidden;
-}
-
-.lp-ss-timeline .lp-ss-inner { color: var(--soft); }
-
-.lp-tl-bars {
-  position: absolute;
-  bottom: 0;
-  left: 16px;
-  right: 16px;
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 80px;
-  opacity: 0.3;
-}
-
-.lp-tl-bar {
-  flex: 1;
-  border-radius: 4px 4px 2px 2px;
-  background: var(--muted);
-}
-
-.lp-tl-bar.accent { background: var(--blue); opacity: 1; }
-.lp-tl-bar.warm   { background: var(--warm); opacity: 0.8; }
-
-/* ─── PRIVACY ─────────────────────────────────────────────────────────── */
-.lp-privacy {
-  padding: var(--section-pad) 24px;
-  background: var(--bg);
-  position: relative;
-  z-index: 1;
-}
-
-.lp-privacy-inner { max-width: var(--max); margin: 0 auto; }
-
-.lp-privacy-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 80px;
-  padding: 64px;
-  border: 1px solid var(--border);
-  border-radius: 32px;
-  background:
-    radial-gradient(circle at 100% 0%, rgb(80 50 130 / 0.08), transparent 50%),
-    linear-gradient(160deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.01));
-}
-
-.lp-privacy-left h2 {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: clamp(26px, 2.8vw, 40px);
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--text);
-  margin: 0 0 18px;
-}
-
-.lp-privacy-left > p {
-  color: var(--muted);
-  font-size: 17px;
-  line-height: 1.6;
-  margin-bottom: 36px;
-}
-
-.lp-privacy-list {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.lp-privacy-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.lp-priv-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 auto;
-  border: 1px solid var(--border-md);
-  border-radius: 10px;
-  background: rgb(255 255 255 / 0.04);
-  color: var(--blue);
-  margin-top: 1px;
-}
-
-.lp-priv-icon > span { width: 16px; height: 16px; }
-
-.lp-privacy-list li div { display: flex; flex-direction: column; gap: 3px; }
-
-.lp-privacy-list strong {
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.lp-privacy-list span {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-/* Testimonials */
-.lp-privacy-right {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  justify-content: center;
-}
-
-.lp-testimonial {
-  position: relative;
-  padding: 28px;
-  border: 1px solid var(--border-md);
-  border-radius: 22px;
-  background: rgb(255 255 255 / 0.03);
-}
-
-.lp-testimonial-secondary {
-  padding: 22px 28px;
-  opacity: 0.8;
-}
-
-.lp-quote-mark {
-  font-family: Georgia, serif;
-  font-size: 72px;
-  line-height: 0.5;
-  color: var(--blue);
-  opacity: 0.30;
-  margin-bottom: 10px;
-  display: block;
-}
-
-.lp-quote-small { font-size: 48px; }
-
-.lp-testimonial blockquote {
-  color: #d0dce8;
-  font-size: 16px;
-  line-height: 1.65;
-  font-style: italic;
-  margin: 0 0 14px;
-}
-
-.lp-testimonial-secondary blockquote { font-size: 15px; }
-
-.lp-testimonial cite {
-  color: var(--soft);
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 600;
-}
-
-/* ─── FINAL CTA ──────────────────────────────────────────────────────── */
-.lp-final {
-  position: relative;
-  padding: var(--section-pad) 24px;
-  overflow: hidden;
-  z-index: 1;
-  background: var(--bg);
-}
-
-.lp-final-glow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 60% 70% at 50% 60%, rgb(50 90 180 / 0.18), transparent),
-    radial-gradient(ellipse 40% 40% at 50% 100%, rgb(80 50 140 / 0.12), transparent);
-}
-
-.lp-final-inner {
-  position: relative;
-  z-index: 1;
-  max-width: 720px;
-  margin: 0 auto;
-  text-align: center;
-}
-
-.lp-final h2 {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: clamp(42px, 5vw, 72px);
-  font-weight: 800;
-  line-height: 1.0;
-  color: var(--text);
-  margin: 0 0 20px;
-}
-
-.lp-final h2 em {
-  font-style: italic;
-  color: #c5deff;
-}
-
-.lp-final-body {
-  color: var(--muted);
-  font-size: 20px;
-  line-height: 1.5;
-  margin-bottom: 8px;
-}
-
-.lp-final-pricing {
-  color: var(--soft);
-  font-size: 15px;
-  margin-bottom: 40px;
-}
-
-.lp-final-ctas {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 36px;
-}
-
-.lp-compare-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 600;
-  transition: color 140ms;
-}
-
-.lp-compare-link:hover { color: var(--text); }
-.lp-compare-link > span { width: 16px; height: 16px; }
-
-.lp-platform-strip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  color: var(--soft);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.lp-platform-strip > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.lp-platform-strip > span > span { width: 14px; height: 14px; }
-
-.lp-platform-soon { opacity: 0.55; }
-
-/* ─── FOOTER ──────────────────────────────────────────────────────────── */
-.lp-footer {
-  border-top: 1px solid var(--border);
-  padding: 40px 24px;
-  position: relative;
-  z-index: 1;
-}
-
-.lp-footer-inner {
-  max-width: var(--max);
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  flex-wrap: wrap;
-}
-
-.lp-footer-brand {
+.hero-badge-float {
+  bottom: -16px;
+  left: -20px;
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1;
+  padding: 11px 16px;
+  color: var(--lp-t1);
+  font-family: var(--lp-sans);
+  font-size: 12.5px;
 }
 
-.lp-footer-brand img { border-radius: 8px; }
-
-.lp-footer-brand > span {
-  font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
+.hero-badge-float2 {
+  top: -14px;
+  right: -18px;
+  padding: 10px 15px;
 }
 
-.lp-footer-brand > p {
-  color: var(--soft);
-  font-size: 13px;
-  margin-left: 4px;
-}
-
-.lp-footer-nav {
+.streak-wrap,
+.badge-copy {
   display: flex;
+  flex-direction: column;
+}
+
+.streak-wrap {
   align-items: center;
-  gap: 24px;
+  gap: 2px;
 }
 
-.lp-footer-nav a {
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 550;
-  transition: color 120ms;
+.streak-num {
+  color: var(--lp-amber);
+  font-family: var(--lp-display);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
 }
 
-.lp-footer-nav a:hover { color: var(--text); }
+.streak-label {
+  margin-top: 1px;
+  color: var(--lp-t3);
+  font-size: 10.5px;
+}
 
-.lp-footer-copy {
-  color: var(--soft);
-  font-size: 13px;
+.badge-icon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--lp-bm);
+  border-radius: 8px;
+  background: var(--lp-raise);
+  color: var(--lp-primary-b);
+  font-size: 0;
+}
+
+.badge-icon::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, var(--lp-primary), var(--lp-amber));
+}
+
+.badge-copy {
+  gap: 1px;
+}
+
+.badge-label {
+  color: var(--lp-t1);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.badge-sub {
+  color: var(--lp-t3);
+  font-size: 10.5px;
+}
+
+.section-h {
+  margin-bottom: 12px;
+  color: var(--lp-t1);
+  font-size: clamp(30px, 4vw, 52px);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.section-sub {
+  max-width: 560px;
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: clamp(15px, 1.5vw, 19px);
+  font-style: italic;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+.story-section {
+  position: relative;
+  overflow: hidden;
+  padding: 80px 24px;
+  border-top: 1px solid var(--lp-b);
+  background: var(--lp-card);
+}
+
+.story-inner {
+  position: relative;
+  max-width: 1260px;
+  min-height: 540px;
+  margin: 0 auto;
+}
+
+.hub-spoke-container {
+  position: relative;
+  z-index: 2;
   width: 100%;
-  text-align: right;
-  margin-top: -16px;
+  height: 540px;
 }
 
-/* ─── RESPONSIVE ─────────────────────────────────────────────────────── */
+.story-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  width: 100%;
+  max-width: 460px;
+  padding: 10px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.story-hub .section-h {
+  max-width: 420px;
+  margin: 0 auto 18px;
+  font-size: clamp(30px, 3.8vw, 46px);
+}
+
+.story-hub .section-sub {
+  max-width: 380px;
+  margin: 0 auto;
+  color: var(--lp-t2);
+  font-size: clamp(15px, 1.4vw, 18px);
+}
+
+.capture-node {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  width: 236px;
+  grid-template-columns: 40px 1fr;
+  align-items: center;
+  column-gap: 14px;
+  overflow: hidden;
+  padding: 16px 18px 16px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-left: 2px solid var(--nc);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.026)),
+    rgba(255, 255, 255, 0.018);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  cursor: default;
+  transition: border-color 0.2s var(--lp-ease), background 0.2s var(--lp-ease);
+}
+
+.capture-node:hover {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.064), rgba(255, 255, 255, 0.03)),
+    var(--ng);
+  border-color: rgba(255, 255, 255, 0.13);
+  border-left-color: var(--nc);
+}
+
+.spoke-l1 {
+  top: 4%;
+  left: 7%;
+  --mobile-order: 1;
+  --nc: var(--lp-primary);
+  --ng: rgba(59, 130, 246, 0.13);
+}
+
+.spoke-l2 {
+  top: 50%;
+  left: 5%;
+  --mobile-order: 2;
+  --nc: var(--lp-amber);
+  --ng: rgba(230, 162, 60, 0.13);
+  transform: translateY(-50%);
+}
+
+.spoke-l3 {
+  top: 84%;
+  left: 7%;
+  --mobile-order: 3;
+  --nc: var(--lp-teal);
+  --ng: rgba(61, 191, 168, 0.13);
+}
+
+.spoke-r1 {
+  top: 4%;
+  right: 7%;
+  --mobile-order: 5;
+  --nc: var(--lp-green);
+  --ng: rgba(82, 201, 122, 0.13);
+}
+
+.spoke-r2 {
+  top: 50%;
+  right: 5%;
+  --mobile-order: 6;
+  --nc: var(--lp-rose);
+  --ng: rgba(224, 92, 122, 0.13);
+  transform: translateY(-50%);
+}
+
+.spoke-r3 {
+  top: 84%;
+  right: 7%;
+  --mobile-order: 7;
+  --nc: var(--lp-gold);
+  --ng: rgba(201, 169, 110, 0.13);
+}
+
+.node-icon-wrap {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--nc) 15%, rgba(255, 255, 255, 0.035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.node-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--nc);
+}
+
+.node-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.capture-label {
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.capture-note {
+  overflow: hidden;
+  color: rgba(240, 238, 233, 0.55);
+  font-family: var(--lp-body);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spoke-connectors {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.spoke-connectors line {
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-dasharray: 4 7;
+  stroke-width: 1px;
+}
+
+.timeline-section,
+.features-section,
+.for-section {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--lp-b);
+}
+
+.timeline-section {
+  padding: 100px 36px 110px;
+  background: var(--lp-bg);
+}
+
+.tl-inner,
+.features-inner,
+.for-inner,
+.footer-inner {
+  max-width: var(--lp-max);
+  margin: 0 auto;
+}
+
+.tl-top {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr;
+  gap: 60px;
+  margin-bottom: 52px;
+  text-align: right;
+}
+
+.tl-top .section-sub {
+  justify-self: end;
+  text-align: left;
+}
+
+.ph-block {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow: hidden;
+  border: 1px solid var(--lp-bm);
+  border-radius: var(--lp-rxl);
+  background: var(--lp-input);
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ph-wide {
+  height: 400px;
+}
+
+.ph-block-label,
+.feature-ph-label {
+  position: relative;
+  z-index: 1;
+}
+
+.features-section {
+  padding: 100px 36px;
+  background: var(--lp-card);
+}
+
+.features-header {
+  margin-bottom: 52px;
+}
+
+.feature-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  margin-bottom: 64px;
+}
+
+.feature-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+}
+
+.feature-row.reverse {
+  direction: rtl;
+}
+
+.feature-row.reverse > * {
+  direction: ltr;
+}
+
+.feature-title-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.feature-title {
+  min-width: 0;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.feature-desc {
+  color: var(--lp-t2);
+  font-family: var(--lp-body);
+  font-size: clamp(15.5px, 1.25vw, 17px);
+  line-height: 1.7;
+  text-align: justify;
+  text-align-last: left;
+  text-wrap: pretty;
+}
+
+.feature-ph {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--lp-b);
+  border-radius: var(--lp-rl);
+  background: var(--lp-card2);
+}
+
+.feature-ph-inner {
+  position: relative;
+  display: flex;
+  height: 200px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.feature-tag {
+  display: inline-block;
+  align-self: center;
+  justify-self: end;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-family: var(--lp-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tag-p {
+  background: var(--lp-primary-d);
+  color: var(--lp-primary);
+  font-size: 12px;
+}
+
+.tag-g {
+  background: rgba(82, 201, 122, 0.1);
+  color: var(--lp-green);
+  font-size: 12px;
+}
+
+.tag-a {
+  background: rgba(230, 162, 60, 0.1);
+  color: var(--lp-amber);
+  font-size: 12px;
+}
+
+.tag-r {
+  background: rgba(224, 92, 122, 0.1);
+  color: var(--lp-rose);
+  font-size: 12px;
+}
+
+.for-section {
+  padding: 100px 36px;
+  background: var(--lp-bg);
+}
+
+.trust-header {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(280px, 0.7fr);
+  align-items: end;
+  gap: 56px;
+  margin-bottom: 44px;
+}
+
+.trust-header .section-h,
+.trust-header .section-sub {
+  margin-bottom: 0;
+}
+
+.trust-panel {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.75fr) minmax(0, 1.25fr);
+  overflow: hidden;
+  border: 1px solid var(--lp-b);
+  border-radius: var(--lp-rxl);
+  background: var(--lp-card);
+}
+
+.trust-anchor {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 36px;
+  min-height: 100%;
+  padding: 34px;
+  border-right: 1px solid var(--lp-b);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.11), transparent 38%),
+    rgba(255, 255, 255, 0.015);
+}
+
+.trust-seal {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border: 1px solid rgba(59, 130, 246, 0.24);
+  border-radius: 14px;
+  background: var(--lp-primary-d);
+  color: var(--lp-primary);
+}
+
+.trust-seal-icon {
+  width: 25px;
+  height: 25px;
+}
+
+.trust-anchor-title {
+  margin-bottom: 10px;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.trust-anchor-copy {
+  color: var(--lp-t2);
+  font-family: var(--lp-body);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.trust-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.trust-item {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 14px;
+  min-height: 140px;
+  padding: 28px;
+  border-left: 1px solid transparent;
+  border-top: 1px solid var(--lp-b);
+}
+
+.trust-item:nth-child(1),
+.trust-item:nth-child(2) {
+  border-top: 0;
+}
+
+.trust-item:nth-child(2n) {
+  border-left-color: var(--lp-b);
+}
+
+.trust-icon {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--lp-primary);
+}
+
+.trust-item h3 {
+  margin-bottom: 8px;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.trust-item p {
+  color: var(--lp-t2);
+  font-family: var(--lp-body);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.final-cta {
+  position: relative;
+  overflow: hidden;
+  padding: 120px 36px;
+  border-top: 1px solid var(--lp-b);
+  background: var(--lp-card);
+  text-align: center;
+}
+
+.final-cta::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 600px;
+  height: 400px;
+  background: radial-gradient(ellipse, rgba(59, 130, 246, 0.07) 0%, transparent 65%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.final-cta-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.final-cta h2 {
+  margin-bottom: 14px;
+  color: var(--lp-t1);
+  font-size: clamp(32px, 4.5vw, 60px);
+}
+
+.final-cta .sub {
+  margin-bottom: 10px;
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: clamp(15px, 1.5vw, 18px);
+  font-style: italic;
+  font-weight: 300;
+}
+
+.final-pricing {
+  margin-bottom: 36px;
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 13px;
+}
+
+.final-btns {
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.final-primary {
+  padding: 14px 30px;
+  border-radius: 50px;
+}
+
+.final-coming {
+  justify-content: center;
+}
+
+.final-coming::before {
+  width: 4px;
+  height: 4px;
+}
+
+.footer {
+  padding: 36px;
+  border-top: 1px solid var(--lp-b);
+  background: var(--lp-bg);
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.footer-logo {
+  color: var(--lp-t2);
+  font-size: 16px;
+}
+
+.footer-logo .logo-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.footer-nav {
+  display: flex;
+  gap: 22px;
+}
+
+.footer-nav a {
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 13px;
+}
+
+.footer-nav a:hover,
+.footer-nav a:focus-visible {
+  color: var(--lp-t2);
+}
+
+.footer-r {
+  color: var(--lp-t3);
+  font-family: var(--lp-sans);
+  font-size: 11.5px;
+  text-align: right;
+}
+
+.footer-r span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.7s var(--lp-ease), transform 0.7s var(--lp-ease);
+}
+
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+.d1 {
+  transition-delay: 0.09s;
+}
+
+.d2 {
+  transition-delay: 0.18s;
+}
+
+.d3 {
+  transition-delay: 0.27s;
+}
+
+.landing-page :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--lp-primary) 70%, white);
+  outline-offset: 4px;
+}
+
 @media (max-width: 900px) {
-  .lp-hero-inner,
-  .lp-bridge-inner,
-  .lp-resurface-inner,
-  .lp-timeline-inner,
-  .lp-privacy-panel {
+  .hero-inner {
     grid-template-columns: 1fr;
-    gap: 48px;
+    gap: 52px;
   }
 
-  .lp-hero-product { display: none; }
-  .lp-trio-grid { grid-template-columns: 1fr; border-radius: 20px; }
-  .lp-privacy-panel { padding: 36px 28px; }
-  .lp-spoke-hub { display: none; }
+  .hero-body {
+    max-width: 100%;
+  }
 
-  .lp-footer-inner { flex-direction: column; align-items: flex-start; gap: 16px; }
-  .lp-footer-copy { text-align: left; margin-top: 0; }
+  .cta-primary {
+    width: 100%;
+    max-width: 340px;
+    justify-content: center;
+  }
+
+  .hero-badge-float,
+  .hero-badge-float2 {
+    display: none;
+  }
+
+  .hero-ph {
+    aspect-ratio: 16 / 9;
+  }
 }
 
-@media (max-width: 640px) {
-  :root { --section-pad: 72px; }
-  .lp-nav-links { display: none; }
-  .lp-hero { padding: 110px 20px 80px; }
-  .lp-ss-main { height: 200px; }
+@media (max-width: 860px) {
+  .story-section {
+    padding: 80px 24px;
+  }
+
+  .story-inner {
+    min-height: unset;
+  }
+
+  .hub-spoke-container {
+    display: flex;
+    height: auto;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .story-hub {
+    position: static;
+    order: 4;
+    max-width: 460px;
+    margin: 0 auto;
+    padding: 0 0 20px;
+    transform: none;
+  }
+
+  .capture-node {
+    position: static;
+    display: flex;
+    width: 100%;
+    max-width: 360px;
+    align-items: center;
+    gap: 14px;
+    margin: 0 auto;
+    padding: 14px 16px;
+    border-left-width: 2px;
+    order: var(--mobile-order);
+    transform: none !important;
+  }
+
+  .node-content {
+    gap: 4px;
+  }
+
+  .capture-label {
+    font-size: 15px;
+  }
+
+  .capture-note {
+    font-size: 12.5px;
+    white-space: normal;
+  }
+
+  .capture-node:hover {
+    transform: none !important;
+  }
+
+  .spoke-connectors {
+    display: none;
+  }
+
+  .tl-top,
+  .feature-row {
+    grid-template-columns: 1fr;
+  }
+
+  .feature-desc {
+    text-align: left;
+  }
+
+  .tl-top,
+  .tl-top .section-sub {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .feature-row.reverse {
+    direction: ltr;
+  }
+}
+
+@media (max-width: 768px) {
+  .nav {
+    padding: 0 20px;
+  }
+
+  .nav-links {
+    display: none;
+  }
+
+  .nav-logo {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 760px) {
+  .trust-header,
+  .trust-panel,
+  .trust-list {
+    grid-template-columns: 1fr;
+  }
+
+  .trust-header {
+    gap: 18px;
+    margin-bottom: 30px;
+  }
+
+  .trust-panel {
+    border-radius: 20px;
+  }
+
+  .trust-anchor {
+    border-right: 0;
+    border-bottom: 1px solid var(--lp-b);
+  }
+
+  .trust-item,
+  .trust-item:nth-child(2n) {
+    min-height: 0;
+    border-left: 0;
+    border-top: 1px solid var(--lp-b);
+  }
+
+  .trust-item:first-child {
+    border-top: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .nav {
+    height: 58px;
+    padding: 0 16px;
+  }
+
+  .nav-right {
+    gap: 8px;
+  }
+
+  .nav-signin {
+    display: none;
+  }
+
+  .btn {
+    padding: 7px 12px;
+    font-size: 12.5px;
+  }
+
+  .hero,
+  .timeline-section,
+  .features-section,
+  .for-section,
+  .final-cta,
+  .footer {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .hero {
+    min-height: 100svh;
+    padding-top: 94px;
+    padding-bottom: 56px;
+  }
+
+  .hero-h1 {
+    font-size: clamp(42px, 13vw, 54px);
+  }
+
+  .feature-title-row {
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: 8px;
+  }
+
+  .feature-tag {
+    justify-self: start;
+  }
+
+  .app-btns,
+  .final-btns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .store-btn {
+    justify-content: center;
+  }
+
+  .platform-or {
+    max-width: 340px;
+  }
+
+  .ph-wide {
+    height: 280px;
+  }
+
+  .trust-anchor,
+  .trust-item {
+    padding: 24px;
+  }
+
+  .footer-inner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .footer-r {
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-page *,
+  .landing-page *::before,
+  .landing-page *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .stars {
+    transition: none;
+  }
 }
 </style>
