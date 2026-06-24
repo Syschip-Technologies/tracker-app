@@ -480,7 +480,7 @@ onBeforeUnmount(() => {
         <div class="story-inner">
           <div class="section-split story-section-header">
             <h2 class="section-h reveal">
-              You're already living a remarkable story,<br><em>it just needs a home.</em>
+              You're already living a remarkable story, <em>it just needs a home.</em>
             </h2>
             <p class="section-sub reveal d1">
               All My Days brings the scattered pieces together without turning your life into another feed.
@@ -523,7 +523,7 @@ onBeforeUnmount(() => {
               — arranged across years.
             </p>
             <div>
-              <h2 class="section-h reveal mr-6">Your <em> Life Timeline.</em></h2>
+              <h2 class="section-h reveal">Your <em> Life Timeline.</em></h2>
             </div>
           </div>
           <div class="ph-block ph-wide reveal d2">
@@ -618,11 +618,11 @@ onBeforeUnmount(() => {
             </div>
             <div class="trust-list">
               <article v-for="guarantee in privacyGuarantees" :key="guarantee.title" class="trust-item">
-                <UIcon :name="guarantee.icon" class="trust-icon" />
-                <div>
+                <div class="trust-title-row">
+                  <UIcon :name="guarantee.icon" class="trust-icon" />
                   <h3>{{ guarantee.title }}</h3>
-                  <p>{{ guarantee.desc }}</p>
                 </div>
+                <p>{{ guarantee.desc }}</p>
               </article>
             </div>
           </div>
@@ -632,7 +632,7 @@ onBeforeUnmount(() => {
       <section class="final-cta">
         <div class="final-cta-inner">
           <h2 class="reveal"><em>Begin your timeline.</em></h2>
-          <p class="sub reveal d1">
+          <p class="sub reveal d1 pt-6">
             Free to start. Plus from $5/month. Lifetime from $140.
           </p>
           <div class="final-btns reveal d2">
@@ -757,29 +757,27 @@ onBeforeUnmount(() => {
 
 .nav {
   position: fixed;
-  top: 16px;
-  left: 50%;
+  top: 0;
+  left: 0;
   z-index: 400;
   display: flex;
-  width: min(calc(100% - 32px), 1200px);
-  height: 60px;
+  width: 100%;
+  height: 68px;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 0 12px 0 16px;
-  border: 1px solid rgba(255, 255, 255, 0.055);
-  border-radius: 22px;
-  background: rgba(10, 10, 12, 0.32);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.16);
-  transform: translateX(-50%);
+  gap: 22px;
+  padding: 0 max(28px, calc((100vw - var(--lp-max)) / 2));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  background: rgba(10, 10, 12, 0.46);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
   transition: background 0.25s, border-color 0.25s, box-shadow 0.25s, backdrop-filter 0.25s;
-  backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(125%);
 }
 
 .nav.scrolled {
   border-color: var(--lp-bm);
-  background: rgba(10, 10, 12, 0.86);
-  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.34);
+  background: rgba(10, 10, 12, 0.78);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(22px) saturate(135%);
 }
 
@@ -1243,10 +1241,27 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
+.section-split:not(.section-split-reverse) .section-h {
+  margin-left: 2rem;
+}
+
+.section-split:not(.section-split-reverse) .section-sub {
+  margin-right: 2rem;
+}
+
+.section-split-reverse .section-sub {
+  margin-left: 2rem;
+}
+
+.section-split-reverse .section-h,
+.section-split-reverse > div:last-child {
+  margin-right: 2rem;
+}
+
 .story-section {
   position: relative;
   overflow: hidden;
-  padding: 92px 24px 96px;
+  padding: 70px 24px 74px;
   border-top: 1px solid var(--lp-b);
   background: var(--lp-card);
 }
@@ -1266,7 +1281,8 @@ onBeforeUnmount(() => {
 }
 
 .story-section-header .section-h {
-  max-width: none;
+  max-width: 760px;
+  font-size: clamp(28px, 3.55vw, 46px);
 }
 
 .story-section-header .section-sub {
@@ -1277,7 +1293,7 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 2;
   width: 100%;
-  height: 620px;
+  height: 520px;
 }
 
 .story-hub {
@@ -1666,22 +1682,24 @@ onBeforeUnmount(() => {
 .trust-list {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
   background: transparent;
 }
 
 .trust-item {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  min-height: 236px;
-  padding: 24px;
+  min-height: 164px;
+  padding: 22px 24px 24px;
   border: 1px solid var(--lp-b);
-  border-radius: 14px;
+  border-radius: 18px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018)),
-    rgba(255, 255, 255, 0.012);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.014)),
+    rgba(255, 255, 255, 0.01);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   grid-column: span 2;
 }
 
@@ -1703,17 +1721,25 @@ onBeforeUnmount(() => {
 }
 
 .trust-icon {
-  width: 22px;
-  height: 22px;
-  margin-top: 0;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
   color: rgba(96, 165, 250, 0.78);
 }
 
+.trust-title-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
 .trust-item h3 {
-  margin-bottom: 10px;
+  min-width: 0;
+  margin-bottom: 0;
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: clamp(20px, 2.2vw, 28px);
+  font-size: clamp(18px, 1.55vw, 22px);
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -1722,8 +1748,8 @@ onBeforeUnmount(() => {
 .trust-item p {
   color: var(--lp-t2);
   font-family: var(--lp-body);
-  font-size: clamp(15.5px, 1.25vw, 17px);
-  line-height: 1.7;
+  font-size: clamp(14px, 1.1vw, 15.5px);
+  line-height: 1.6;
 }
 
 .final-cta {
@@ -1955,6 +1981,8 @@ onBeforeUnmount(() => {
   .section-split-reverse .section-h,
   .section-split .section-h,
   .section-split .section-sub {
+    margin-right: 0;
+    margin-left: 0;
     justify-self: start;
     text-align: left;
   }
