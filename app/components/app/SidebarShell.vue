@@ -43,15 +43,10 @@ const autoCollapse = computed({
   set: (v: boolean) => setPinned(!v)
 });
 const open = ref<boolean>(pinned.value);
-const sidebarPanelEl = ref<HTMLElement | null>(null);
 
 // Fixed width to avoid measurement-induced shifts pre-hydration
 const DEFAULT_SIDEBAR_WIDTH = 208;
 const sidebarWidth = ref<number>(DEFAULT_SIDEBAR_WIDTH);
-const lastPointer = ref<{ x: number; y: number } | null>(null);
-const trackPointer = (event: PointerEvent) => {
-  lastPointer.value = { x: event.clientX, y: event.clientY };
-};
 
 onMounted(() => {
   if (import.meta.client) {
@@ -81,13 +76,11 @@ onMounted(() => {
     window.addEventListener('sidebar:hover-leave', closeFromHeader);
     window.addEventListener('sidebar:pin', pinFromHeader);
     window.addEventListener('sidebar:autocollapse', autoFromHeader);
-    window.addEventListener('pointermove', trackPointer, { passive: true });
     onBeforeUnmount(() => {
       window.removeEventListener('sidebar:hover-open', openFromHeader);
       window.removeEventListener('sidebar:hover-leave', closeFromHeader);
       window.removeEventListener('sidebar:pin', pinFromHeader);
       window.removeEventListener('sidebar:autocollapse', autoFromHeader);
-      window.removeEventListener('pointermove', trackPointer);
       cancelHeaderCloseTimers();
     });
   }
@@ -114,23 +107,10 @@ function cancelHeaderCloseTimers() {
   }
 }
 
-function isPointerInsideSidebar() {
-  const pointer = lastPointer.value;
-  const rect = sidebarPanelEl.value?.getBoundingClientRect();
-  if (!pointer || !rect) return false;
-  return (
-    pointer.x >= rect.left
-    && pointer.x <= rect.right
-    && pointer.y >= rect.top
-    && pointer.y <= rect.bottom
-  );
-}
-
 function scheduleHeaderClose() {
   cancelHeaderCloseTimers();
   headerCloseTimer = setTimeout(() => {
-    if (sidebarHovering.value || isPointerInsideSidebar() || layoutPopoverOpen.value || otherOptionsPopoverOpen.value) {
-      sidebarHovering.value = isPointerInsideSidebar() || sidebarHovering.value;
+    if (sidebarHovering.value || layoutPopoverOpen.value || otherOptionsPopoverOpen.value) {
       headerCloseTimer = null;
       return;
     }
@@ -183,7 +163,7 @@ function onLeaveSidebar() {
 // When popovers close from outside clicks, collapse the sidebar if auto-collapsed and not hovered
 const anyPopoverOpen = computed(() => layoutPopoverOpen.value || otherOptionsPopoverOpen.value);
 watch(anyPopoverOpen, (isOpen) => {
-  if (!isOpen && autoCollapse.value && !sidebarHovering.value && !isPointerInsideSidebar()) {
+  if (!isOpen && autoCollapse.value && !sidebarHovering.value) {
     open.value = false;
   }
 });
@@ -341,7 +321,7 @@ watch(sidebarWidth, () => {
 
 <template>
   <!-- Edge trigger when autoCollapse is true and sidebar closed -->
-  <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-40">
+  <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-[45]">
     <!-- subtle visible handle -->
     <div
       class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-sm"
@@ -358,20 +338,19 @@ watch(sidebarWidth, () => {
 
   <!-- Sidebar container -->
   <div
-    class="fixed left-0 z-40"
+    class="fixed left-0 z-[45]"
     :class="[autoCollapse ? 'pointer-events-auto' : 'top-0 bottom-0']"
+    @mouseenter="onEnterSidebar"
+    @mouseleave="onLeaveSidebar"
   >
     <Transition name="sidebar-fade" mode="out-in">
     <div
-      ref="sidebarPanelEl"
       v-show="open || !autoCollapse"
       :class="[
         'app-sidebar border border-default shadow-sm rounded-tr-sm rounded-br-sm',
         autoCollapse ? '' : 'backdrop-blur-md'
       ]"
       :style="sidebarStyle"
-      @pointerenter="onEnterSidebar"
-      @pointerleave="onLeaveSidebar"
     >
       <div class="p-3 space-y-2">
 
