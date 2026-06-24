@@ -40,44 +40,50 @@ const storyNodes = [
   {
     key: 'l1',
     sideClass: 'spoke-l1',
-    label: 'Timeline',
-    note: 'Your life across years',
-    iconName: 'i-lucide-calendar-heart'
+    label: 'Camera Roll',
+    note: "Photos you don't have time to sort.",
+    iconName: 'i-lucide-camera',
+    bend: -150
   },
   {
     key: 'l2',
     sideClass: 'spoke-l2',
-    label: 'Habits',
-    note: 'Streaks with context',
-    iconName: 'i-lucide-check-circle-2'
+    label: 'Habit Tracker',
+    note: 'Streaks without the story behind them.',
+    iconName: 'i-lucide-check-circle-2',
+    bend: -92
   },
   {
     key: 'l3',
     sideClass: 'spoke-l3',
-    label: 'Mood',
-    note: 'How you felt',
-    iconName: 'i-lucide-heart'
+    label: 'Journaling App',
+    note: 'Entries that rarely resurface later.',
+    iconName: 'i-lucide-notebook-pen',
+    bend: -38
   },
   {
     key: 'r1',
     sideClass: 'spoke-r1',
-    label: 'Milestones',
-    note: 'Moments that mattered',
-    iconName: 'i-lucide-milestone'
+    label: 'Google Photos',
+    note: 'Memories grouped by media, not meaning.',
+    iconName: 'i-lucide-images',
+    bend: 42
   },
   {
     key: 'r2',
     sideClass: 'spoke-r2',
-    label: 'Media',
-    note: 'Photos & videos',
-    iconName: 'i-lucide-image'
+    label: 'Mood Tracker',
+    note: 'Feelings without the surrounding story.',
+    iconName: 'i-lucide-heart-pulse',
+    bend: 96
   },
   {
     key: 'r3',
     sideClass: 'spoke-r3',
-    label: 'Journal',
-    note: 'Daily reflections',
-    iconName: 'i-lucide-notebook-pen'
+    label: 'Milestone Tracker',
+    note: 'Big moments separated from daily life.',
+    iconName: 'i-lucide-milestone',
+    bend: 156
   }
 ]
 
@@ -91,7 +97,7 @@ const features = [
     tag: 'From Your Journey',
     tagClass: 'tag-r',
     preview: 'Resurfacing Card Preview',
-    reverse: false,
+    reverse: true,
     icon: 'journey'
   },
   {
@@ -140,14 +146,8 @@ const privacyGuarantees = [
       'Your journal, memories, habits, and life timeline are visible only to you.'
   },
   {
-    icon: 'i-lucide-database-backup',
-    title: 'Your data is yours',
-    desc:
-      'Export your data, delete your account, and leave without being trapped.'
-  },
-  {
     icon: 'i-lucide-badge-x',
-    title: 'No ads or selling',
+    title: 'No ads. No training.',
     desc:
       'Personal entries and photos are not sold, used for targeted ads, or used to train models.'
   },
@@ -158,10 +158,10 @@ const privacyGuarantees = [
       'Photos and videos stay private. Shared access links are temporary, not public.'
   },
   {
-    icon: 'i-lucide-sparkles',
-    title: 'Optional AI',
+    icon: 'i-lucide-database-backup',
+    title: 'Your data is yours',
     desc:
-      'AI insights are opt-in and only process the data needed for the feature.'
+      'Export your archive, delete your account, and leave without being trapped.'
   }
 ]
 
@@ -227,72 +227,25 @@ const updateConnectorLines = () => {
 
   const cRect = container.getBoundingClientRect()
   const hRect = hub.getBoundingClientRect()
-  const hubLineGap = 28
-  const hubCenterX = hRect.left - cRect.left + hRect.width / 2
-  const hubCenterY = hRect.top - cRect.top + hRect.height / 2
-  const hubHalfWidth = hRect.width / 2 + hubLineGap
-  const hubHalfHeight = hRect.height / 2 + hubLineGap
+  const hubX = hRect.left - cRect.left + hRect.width / 2
+  const hubY = hRect.top - cRect.top - 3
 
-  storyNodes.forEach(({ key }) => {
+  storyNodes.forEach(({ key, bend }) => {
     const tile = pageEl.value?.querySelector<HTMLElement>(`#tile-${key}`)
-    const line = pageEl.value?.querySelector<SVGLineElement>(`#line-${key}`)
-    if (!tile || !line) return
+    const path = pageEl.value?.querySelector<SVGPathElement>(`#line-${key}`)
+    if (!tile || !path) return
 
     const tRect = tile.getBoundingClientRect()
-    const tcx = tRect.left - cRect.left + tRect.width / 2
-    const tcy = tRect.top - cRect.top + tRect.height / 2
-    const hubDx = tcx - hubCenterX
-    const hubDy = tcy - hubCenterY
-    const hubScale = Math.min(
-      Math.abs(hubDx) > 1e-6 ? hubHalfWidth / Math.abs(hubDx) : Infinity,
-      Math.abs(hubDy) > 1e-6 ? hubHalfHeight / Math.abs(hubDy) : Infinity
-    )
-    const sx = hubCenterX + hubDx * hubScale
-    const sy = hubCenterY + hubDy * hubScale
-    const dx = tcx - sx
-    const dy = tcy - sy
-    const tileL = tRect.left - cRect.left
-    const tileR = tRect.right - cRect.left
-    const tileT = tRect.top - cRect.top
-    const tileB = tRect.bottom - cRect.top
-    let bestT = Infinity
-    const eps = 1e-6
+    const sourceX = tRect.left - cRect.left + tRect.width / 2
+    const sourceY = tRect.bottom - cRect.top + 4
+    const distanceY = Math.max(110, hubY - sourceY)
+    const curveBend = bend ?? 0
+    const c1x = sourceX + curveBend * 0.22
+    const c1y = sourceY + distanceY * 0.32
+    const c2x = hubX + curveBend
+    const c2y = hubY - distanceY * 0.42
 
-    if (Math.abs(dx) > eps) {
-      const leftT = (tileL - sx) / dx
-      if (leftT > 0) {
-        const iy = sy + leftT * dy
-        if (iy >= tileT && iy <= tileB && leftT < bestT) bestT = leftT
-      }
-
-      const rightT = (tileR - sx) / dx
-      if (rightT > 0) {
-        const iy = sy + rightT * dy
-        if (iy >= tileT && iy <= tileB && rightT < bestT) bestT = rightT
-      }
-    }
-
-    if (Math.abs(dy) > eps) {
-      const topT = (tileT - sy) / dy
-      if (topT > 0) {
-        const ix = sx + topT * dx
-        if (ix >= tileL && ix <= tileR && topT < bestT) bestT = topT
-      }
-
-      const bottomT = (tileB - sy) / dy
-      if (bottomT > 0) {
-        const ix = sx + bottomT * dx
-        if (ix >= tileL && ix <= tileR && bottomT < bestT) bestT = bottomT
-      }
-    }
-
-    const ex = bestT < Infinity ? sx + bestT * dx : tcx
-    const ey = bestT < Infinity ? sy + bestT * dy : tcy
-
-    line.setAttribute('x1', String(sx))
-    line.setAttribute('y1', String(sy))
-    line.setAttribute('x2', String(ex))
-    line.setAttribute('y2', String(ey))
+    path.setAttribute('d', `M ${sourceX} ${sourceY} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${hubX} ${hubY}`)
   })
 }
 
@@ -467,13 +420,12 @@ onBeforeUnmount(() => {
         <div class="hero-inner">
           <div>
             <h1 class="hero-h1 reveal">
-              You're already living<br>
-              <em>a remarkable story.</em><br>
-              <span class="hero-h1-dim">You just can't see it yet.</span>
+              Your days are worth<br>
+              <em>remembering.</em>
             </h1>
             <p class="hero-body reveal d1">
-              Log your mood, tick a habit, write one line — in under 20 seconds. Watch your days
-              become a story you can actually revisit.
+              All My Days captures the beautiful moments of your life — your thoughts, habits,
+              media, milestones — and weaves them into a visual narrative across years.
             </p>
             <div class="platform-block reveal d2">
               <NuxtLink to="/login?tab=signup" class="cta-primary">
@@ -528,9 +480,9 @@ onBeforeUnmount(() => {
 
       <section id="story" class="story-section">
         <div class="story-inner">
-          <div class="story-section-header">
+          <div class="section-split story-section-header">
             <h2 class="section-h reveal">
-              Your camera roll, notes app,<br><em>and habit tracker each hold a piece.</em>
+              Your photos, journal, and trackers<br><em>each hold a piece.</em>
             </h2>
             <p class="section-sub reveal d1">
               All My Days is where those pieces become one private record — and where the story
@@ -538,7 +490,7 @@ onBeforeUnmount(() => {
             </p>
           </div>
           <svg class="spoke-connectors" aria-hidden="true">
-            <line v-for="node in storyNodes" :id="`line-${node.key}`" :key="node.key" />
+            <path v-for="node in storyNodes" :id="`line-${node.key}`" :key="node.key" />
           </svg>
 
           <div class="hub-spoke-container">
@@ -568,7 +520,7 @@ onBeforeUnmount(() => {
 
       <section id="timeline" class="timeline-section">
         <div class="tl-inner">
-          <div class="tl-top">
+          <div class="section-split section-split-reverse tl-top">
             <p class="section-sub reveal d2">
               Zoom out from the daily noise. Your memories, phases, milestones and turning points
               — arranged across years.
@@ -594,7 +546,7 @@ onBeforeUnmount(() => {
 
       <section id="features" class="features-section">
         <div class="features-inner">
-          <div class="features-header">
+          <div class="section-split features-header">
             <h2 class="section-h reveal">
               Everything you need.<br><em>Nothing you don't.</em>
             </h2>
@@ -647,13 +599,13 @@ onBeforeUnmount(() => {
 
       <section id="for" class="for-section">
         <div class="for-inner">
-          <div class="trust-header reveal">
-            <h2 class="section-h reveal">
-              Your life data<br><em>stays yours.</em>
-            </h2>
+          <div class="section-split section-split-reverse trust-header reveal">
             <p class="section-sub reveal d1">
               All My Days is designed around the privacy guarantees a personal life archive deserves from day one.
             </p>
+            <h2 class="section-h reveal">
+              Your life data<br><em>stays yours.</em>
+            </h2>
           </div>
           <div class="trust-panel reveal d2">
             <div class="trust-anchor">
@@ -975,16 +927,12 @@ onBeforeUnmount(() => {
 }
 
 .hero-h1 {
-  margin-bottom: 20px;
+  margin-bottom: 22px;
   color: var(--lp-t1);
-  font-size: clamp(44px, 5vw, 74px);
+  font-size: clamp(40px, 4.2vw, 62px);
   font-weight: 400;
   letter-spacing: -0.025em;
-  line-height: 1.07;
-}
-
-.hero-h1-dim {
-  color: var(--lp-t2);
+  line-height: 1.06;
 }
 
 .hero-h1 em,
@@ -996,11 +944,11 @@ onBeforeUnmount(() => {
 
 .hero-body {
   max-width: 500px;
-  margin-bottom: 40px;
+  margin-bottom: 34px;
   color: var(--lp-t2);
   font-family: var(--lp-display);
   font-size: clamp(15px, 1.5vw, 19px);
-  font-style: normal;
+  font-style: italic;
   font-weight: 300;
   line-height: 1.6;
 }
@@ -1261,7 +1209,7 @@ onBeforeUnmount(() => {
 }
 
 .section-h {
-  margin-bottom: 12px;
+  margin-bottom: 0;
   color: var(--lp-t1);
   font-size: clamp(30px, 4vw, 52px);
   font-weight: 400;
@@ -1278,10 +1226,30 @@ onBeforeUnmount(() => {
   line-height: 1.6;
 }
 
+.section-split {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.78fr);
+  gap: 60px;
+  margin-bottom: 52px;
+}
+
+.section-split-reverse {
+  grid-template-columns: minmax(300px, 0.78fr) minmax(0, 1fr);
+}
+
+.section-split-reverse .section-h {
+  text-align: right;
+}
+
+.section-split .section-sub {
+  margin: 0;
+}
+
 .story-section {
   position: relative;
   overflow: hidden;
-  padding: 92px 24px 84px;
+  padding: 92px 24px 96px;
   border-top: 1px solid var(--lp-b);
   background: var(--lp-card);
 }
@@ -1296,40 +1264,38 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 3;
   max-width: var(--lp-max);
-  margin: 0 auto 34px;
-  text-align: center;
-}
-
-.story-section-header .section-h {
-  max-width: 760px;
   margin-right: auto;
   margin-left: auto;
 }
 
+.story-section-header .section-h {
+  max-width: none;
+}
+
 .story-section-header .section-sub {
-  max-width: 560px;
-  margin: 0 auto;
+  justify-self: end;
 }
 
 .hub-spoke-container {
   position: relative;
   z-index: 2;
   width: 100%;
-  height: 540px;
+  height: 620px;
 }
 
 .story-hub {
   position: absolute;
-  top: 50%;
+  top: auto;
+  bottom: 0;
   left: 50%;
   z-index: 3;
   display: grid;
-  width: 154px;
-  min-height: 154px;
+  width: min(420px, 82vw);
+  min-height: 116px;
   place-items: center;
-  padding: 18px;
+  padding: 22px 30px;
   border: 1px solid var(--lp-bm);
-  border-radius: 24px;
+  border-radius: 10px;
   background:
     radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.16), transparent 62%),
     rgba(10, 10, 12, 0.7);
@@ -1338,11 +1304,13 @@ onBeforeUnmount(() => {
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: var(--lp-t1);
   font-family: var(--lp-body);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
-  gap: 10px;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 12px;
   text-align: center;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
 }
 
 .story-hub::before {
@@ -1355,9 +1323,9 @@ onBeforeUnmount(() => {
 }
 
 .story-hub-logo {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   object-fit: contain;
 }
 
@@ -1370,15 +1338,16 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 3;
   display: grid;
-  width: 236px;
-  grid-template-columns: 40px 1fr;
-  align-items: center;
-  column-gap: 14px;
+  width: 252px;
+  min-height: 106px;
+  grid-template-columns: 1fr;
+  align-content: center;
+  row-gap: 8px;
   overflow: hidden;
-  padding: 16px 18px 16px 16px;
+  padding: 18px 20px;
   border: 1px solid rgba(255, 255, 255, 0.085);
-  border-left: 2px solid var(--nc);
-  border-radius: 8px;
+  border-top: 2px solid var(--nc);
+  border-radius: 6px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.026)),
     rgba(255, 255, 255, 0.018);
@@ -1394,63 +1363,61 @@ onBeforeUnmount(() => {
     linear-gradient(180deg, rgba(255, 255, 255, 0.064), rgba(255, 255, 255, 0.03)),
     var(--ng);
   border-color: rgba(255, 255, 255, 0.13);
-  border-left-color: var(--nc);
+  border-top-color: var(--nc);
 }
 
 .spoke-l1 {
-  top: 4%;
-  left: 7%;
+  top: 29%;
+  left: 2%;
   --mobile-order: 1;
   --nc: var(--lp-primary);
   --ng: rgba(59, 130, 246, 0.13);
 }
 
 .spoke-l2 {
-  top: 50%;
-  left: 5%;
+  top: 0;
+  left: 18%;
   --mobile-order: 2;
   --nc: var(--lp-amber);
   --ng: rgba(230, 162, 60, 0.13);
-  transform: translateY(-50%);
 }
 
 .spoke-l3 {
-  top: 84%;
-  left: 7%;
+  top: 40%;
+  left: 33%;
   --mobile-order: 3;
   --nc: var(--lp-teal);
   --ng: rgba(61, 191, 168, 0.13);
 }
 
 .spoke-r1 {
-  top: 4%;
-  right: 7%;
+  top: 6%;
+  left: 51%;
   --mobile-order: 5;
   --nc: var(--lp-green);
   --ng: rgba(82, 201, 122, 0.13);
 }
 
 .spoke-r2 {
-  top: 50%;
-  right: 5%;
+  top: 35%;
+  right: 16%;
   --mobile-order: 6;
   --nc: var(--lp-rose);
   --ng: rgba(224, 92, 122, 0.13);
-  transform: translateY(-50%);
 }
 
 .spoke-r3 {
-  top: 84%;
-  right: 7%;
+  top: 9%;
+  right: 0;
   --mobile-order: 7;
   --nc: var(--lp-gold);
   --ng: rgba(201, 169, 110, 0.13);
 }
 
 .node-icon-wrap {
-  display: flex;
-  width: 40px;
-  height: 40px;
+  display: none;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -1469,27 +1436,27 @@ onBeforeUnmount(() => {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .capture-label {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 500;
   letter-spacing: -0.015em;
   line-height: 1.2;
+  text-align: center;
 }
 
 .capture-note {
-  overflow: hidden;
   color: rgba(240, 238, 233, 0.55);
   font-family: var(--lp-body);
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 400;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
 }
 
 .spoke-connectors {
@@ -1501,10 +1468,12 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.spoke-connectors line {
-  stroke: rgba(255, 255, 255, 0.1);
-  stroke-dasharray: 4 7;
-  stroke-width: 1px;
+.spoke-connectors path {
+  fill: none;
+  stroke: rgba(240, 238, 233, 0.34);
+  stroke-linecap: round;
+  stroke-width: 2px;
+  filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.08));
 }
 
 .timeline-section,
@@ -1529,16 +1498,10 @@ onBeforeUnmount(() => {
 }
 
 .tl-top {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 1fr 1fr;
-  gap: 60px;
-  margin-bottom: 52px;
-  text-align: right;
+  text-align: left;
 }
 
 .tl-top .section-sub {
-  justify-self: end;
   text-align: left;
 }
 
@@ -1574,10 +1537,6 @@ onBeforeUnmount(() => {
 .features-section {
   padding: 100px 36px;
   background: var(--lp-card);
-}
-
-.features-header {
-  margin-bottom: 52px;
 }
 
 .feature-rows {
@@ -1698,10 +1657,6 @@ onBeforeUnmount(() => {
 }
 
 .trust-header {
-  display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(280px, 0.7fr);
-  align-items: end;
-  gap: 56px;
   margin-bottom: 44px;
 }
 
@@ -1711,8 +1666,7 @@ onBeforeUnmount(() => {
 }
 
 .trust-panel {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.75fr) minmax(0, 1.25fr);
+  display: block;
   overflow: hidden;
   border: 1px solid var(--lp-b);
   border-radius: var(--lp-rxl);
@@ -1720,62 +1674,23 @@ onBeforeUnmount(() => {
 }
 
 .trust-anchor {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 36px;
-  min-height: 100%;
-  padding: 34px;
-  border-right: 1px solid var(--lp-b);
-  background:
-    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.11), transparent 38%),
-    rgba(255, 255, 255, 0.015);
-}
-
-.trust-seal {
-  display: grid;
-  width: 54px;
-  height: 54px;
-  place-items: center;
-  border: 1px solid rgba(59, 130, 246, 0.24);
-  border-radius: 14px;
-  background: var(--lp-primary-d);
-  color: var(--lp-primary);
-}
-
-.trust-seal-icon {
-  width: 25px;
-  height: 25px;
-}
-
-.trust-anchor-title {
-  margin-bottom: 10px;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: clamp(22px, 2.2vw, 30px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
-}
-
-.trust-anchor-copy {
-  color: var(--lp-t2);
-  font-family: var(--lp-body);
-  font-size: 14px;
-  line-height: 1.65;
+  display: none;
 }
 
 .trust-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  background:
+    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.11), transparent 38%),
+    rgba(255, 255, 255, 0.015);
 }
 
 .trust-item {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  gap: 14px;
-  min-height: 140px;
-  padding: 28px;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 18px;
+  min-height: 180px;
+  padding: 34px;
   border-left: 1px solid transparent;
   border-top: 1px solid var(--lp-b);
 }
@@ -1790,17 +1705,17 @@ onBeforeUnmount(() => {
 }
 
 .trust-icon {
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
+  width: 24px;
+  height: 24px;
+  margin-top: 4px;
   color: var(--lp-primary);
 }
 
 .trust-item h3 {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 17px;
+  font-size: clamp(20px, 2vw, 25px);
   font-weight: 500;
   letter-spacing: -0.01em;
 }
@@ -1808,8 +1723,8 @@ onBeforeUnmount(() => {
 .trust-item p {
   color: var(--lp-t2);
   font-family: var(--lp-body);
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: clamp(15px, 1.25vw, 17px);
+  line-height: 1.6;
 }
 
 .final-cta {
@@ -1836,7 +1751,7 @@ onBeforeUnmount(() => {
 .final-cta-inner {
   position: relative;
   z-index: 1;
-  max-width: 560px;
+  max-width: 760px;
   margin: 0 auto;
 }
 
@@ -1844,10 +1759,11 @@ onBeforeUnmount(() => {
   margin-bottom: 18px;
   color: var(--lp-t1);
   font-family: var(--lp-body);
-  font-size: clamp(44px, 5.5vw, 76px);
+  font-size: clamp(40px, 5vw, 68px);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .final-cta h2 em {
@@ -1868,31 +1784,43 @@ onBeforeUnmount(() => {
 .final-btns {
   align-items: center;
   justify-content: center;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 0;
 }
 
 .final-primary {
   padding: 0 28px;
-  min-height: 58px;
+  min-width: 158px;
+  min-height: 54px;
   border-radius: 20px;
   font-family: var(--lp-body);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
+  justify-content: center;
 }
 
 .compare-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: var(--lp-t2);
+  justify-content: center;
+  gap: 8px;
+  min-width: 158px;
+  min-height: 54px;
+  padding: 0 22px;
+  border: 1px solid var(--lp-bm);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--lp-t1);
   font-family: var(--lp-sans);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  transition: color 0.18s;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
 }
 
 .compare-link:hover,
 .compare-link:focus-visible {
+  border-color: var(--lp-bh);
+  background: var(--lp-card2);
   color: var(--lp-t1);
 }
 
@@ -2018,6 +1946,20 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 860px) {
+  .section-split,
+  .section-split-reverse {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 36px;
+  }
+
+  .section-split-reverse .section-h,
+  .section-split .section-h,
+  .section-split .section-sub {
+    justify-self: start;
+    text-align: left;
+  }
+
   .story-section {
     padding: 80px 24px;
   }
@@ -2030,16 +1972,17 @@ onBeforeUnmount(() => {
     display: flex;
     height: auto;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
 
   .story-hub {
     position: static;
-    order: 4;
-    width: 154px;
-    max-width: 154px;
+    order: 7;
+    width: 100%;
+    max-width: 360px;
+    min-height: 96px;
     margin: 0 auto;
-    padding: 18px;
+    padding: 18px 22px;
     transform: none;
   }
 
@@ -2048,11 +1991,9 @@ onBeforeUnmount(() => {
     display: flex;
     width: 100%;
     max-width: 360px;
-    align-items: center;
-    gap: 14px;
     margin: 0 auto;
-    padding: 14px 16px;
-    border-left-width: 2px;
+    padding: 18px;
+    border-top-width: 2px;
     order: var(--mobile-order);
     transform: none !important;
   }
@@ -2113,8 +2054,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 760px) {
-  .trust-header,
-  .trust-panel,
   .trust-list {
     grid-template-columns: 1fr;
   }
@@ -2126,11 +2065,6 @@ onBeforeUnmount(() => {
 
   .trust-panel {
     border-radius: 20px;
-  }
-
-  .trust-anchor {
-    border-right: 0;
-    border-bottom: 1px solid var(--lp-b);
   }
 
   .trust-item,
@@ -2181,7 +2115,7 @@ onBeforeUnmount(() => {
   }
 
   .hero-h1 {
-    font-size: clamp(42px, 13vw, 54px);
+    font-size: clamp(38px, 11vw, 52px);
   }
 
   .feature-title-row {
@@ -2215,6 +2149,10 @@ onBeforeUnmount(() => {
   .trust-anchor,
   .trust-item {
     padding: 24px;
+  }
+
+  .final-cta h2 {
+    white-space: normal;
   }
 
   .footer-inner {
