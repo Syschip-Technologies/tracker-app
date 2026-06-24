@@ -1001,7 +1001,7 @@ body.app-fullscreen-viewport-lock {
 .home-resurfacing-card-shell {
   --resurface-accent: var(--ui-primary);
   --home-card-accent: var(--resurface-accent);
-  --resurface-photo-surface: color-mix(in srgb, var(--home-card-accent) 30%, var(--home-panel-bg));
+  --resurface-photo-surface: var(--home-panel-elevated-bg);
   --home-card-accent-top-strength: 45%;
   --home-card-accent-bottom-strength: 12%;
 }
@@ -1042,18 +1042,11 @@ body.app-fullscreen-viewport-lock {
 }
 
 .home-resurfacing-photo-caption {
-  background:
-    radial-gradient(
-      138% 126% at 50% 14%,
-      var(--resurface-photo-surface) 0%,
-      color-mix(in srgb, var(--home-card-accent) 8%, var(--home-panel-elevated-bg)) 42%,
-      transparent 88%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--home-panel-elevated-bg) 96%, var(--home-card-accent) 3%) 0%,
-      color-mix(in srgb, var(--home-panel-elevated-bg) 90%, var(--home-card-accent) 8%) 100%
-    );
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--home-panel-elevated-bg) 98%, var(--home-panel-bg) 2%) 0%,
+    var(--home-panel-elevated-bg) 100%
+  );
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
 }
 
