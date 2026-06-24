@@ -76,7 +76,6 @@ type ResurfacingTheme = {
   label: string;
   detailLabel: string;
   icon: string;
-  accent: string;
   supportingLabel: string;
 };
 
@@ -87,7 +86,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Journal Entry',
         detailLabel: 'From your journal',
         icon: 'i-lucide-notebook-pen',
-        accent: 'var(--ui-primary)',
         supportingLabel: 'Journal memory'
       };
     case 'media-day':
@@ -95,7 +93,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Media Memory',
         detailLabel: 'Captured that day',
         icon: 'i-lucide-image',
-        accent: 'var(--ui-primary)',
         supportingLabel: 'Saved memory'
       };
     case 'story-event':
@@ -103,7 +100,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Story Event',
         detailLabel: 'Saved in My Story',
         icon: 'i-lucide-flag',
-        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story event'
       };
     case 'phase-start':
@@ -111,7 +107,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase Start',
         detailLabel: 'A new phase began',
         icon: 'i-lucide-milestone',
-        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story marker'
       };
     case 'phase-end':
@@ -119,7 +114,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase End',
         detailLabel: 'A phase came to a close',
         icon: 'i-lucide-milestone',
-        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story marker'
       };
     case 'habit-milestone':
@@ -127,7 +121,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Habit Achievement',
         detailLabel: 'A consistency milestone',
         icon: 'i-lucide-sparkles',
-        accent: 'var(--journal-green-bg)',
         supportingLabel: 'Achievement'
       };
     default:
@@ -135,21 +128,28 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Memory',
         detailLabel: 'From your history',
         icon: 'i-lucide-history',
-        accent: 'var(--ui-primary)',
         supportingLabel: 'Saved memory'
       };
   }
 });
 
-const cardToneStyle = computed<Record<string, string>>(() => ({
-  '--resurface-accent': sourceTheme.value.accent,
-  '--home-card-accent': props.card.sourceKind === 'habit-milestone'
-    ? 'var(--resurface-habit-accent)'
-    : sourceTheme.value.accent,
-  '--resurface-photo-surface': 'color-mix(in srgb, var(--resurface-accent) 11%, var(--home-panel-elevated-bg))',
-  '--home-card-accent-top-strength': '16%',
-  '--home-card-accent-bottom-strength': '9%'
-}));
+const resurfacingToneClass = computed(() => {
+  switch (props.card.sourceKind) {
+    case 'journal-day':
+      return 'home-resurfacing-card--journal';
+    case 'media-day':
+      return 'home-resurfacing-card--media';
+    case 'story-event':
+      return 'home-resurfacing-card--story';
+    case 'phase-start':
+    case 'phase-end':
+      return 'home-resurfacing-card--phase';
+    case 'habit-milestone':
+      return 'home-resurfacing-card--habit';
+    default:
+      return 'home-resurfacing-card--default';
+  }
+});
 
 const captionHeadline = computed(() => {
   const headline = props.card.headline.trim();
@@ -177,7 +177,7 @@ const photoCaptionText = computed(() => {
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
 const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
-const bodySectionLabelOrnamentClass = 'inline-flex items-center text-[color:color-mix(in_srgb,var(--resurface-accent)_42%,var(--ui-text-muted))]';
+const bodySectionLabelOrnamentClass = 'home-resurfacing-section-ornament inline-flex items-center';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
 const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
 const photoResurfacingTextSectionClass = 'space-y-2.5 text-center';
@@ -287,11 +287,6 @@ function isVideoMediaItem(item: ResurfacingMedia | null | undefined) {
 function displayMediaSrc(item: ResurfacingMedia) {
   return item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl;
 }
-
-const cardStyle = computed<Record<string, string>>(() => ({
-  ...cardToneStyle.value,
-  ...photoLayoutStyle.value
-}));
 
 useHead(() => ({
   link: renderedMediaItems.value.map((item, index) => ({
@@ -439,8 +434,8 @@ watch(
 <template>
   <div
     ref="cardShell"
-    class="home-resurfacing-card-shell w-full"
-    :style="cardStyle"
+    :class="['home-resurfacing-card-shell w-full', resurfacingToneClass]"
+    :style="photoLayoutStyle"
   >
     <UCard
       :ui="{
@@ -617,7 +612,7 @@ watch(
                 </p>
                 <p v-if="habitAchievementContext" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-toned [text-wrap:balance]">
                   in your
-                  <span class="font-semibold text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
+                  <span class="home-resurfacing-habit-context font-semibold text-highlighted underline underline-offset-4 decoration-dotted">
                     {{ habitAchievementContext }}
                   </span>
                   habit!
@@ -626,7 +621,7 @@ watch(
             </div>
 
             <div v-if="habitAchievementMessage" class="-mx-5 w-auto pb-2 pt-3 sm:-mx-6">
-              <div class="w-full bg-[radial-gradient(136%_124%_at_50%_14%,var(--resurface-habit-surface)_0%,var(--resurface-habit-surface)_44%,var(--resurface-habit-surface-soft)_100%)] px-5 py-3 sm:px-6">
+              <div class="home-resurfacing-habit-message w-full px-5 py-3 sm:px-6">
                 <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
                   {{ habitAchievementMessage }}
                 </p>
@@ -641,7 +636,7 @@ watch(
         >
           <div
             v-if="hasPhotoText"
-            class="mx-auto w-full rounded-b-sm rounded-t-none bg-[radial-gradient(138%_126%_at_50%_14%,var(--resurface-photo-surface)_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
+            class="home-resurfacing-photo-caption mx-auto w-full rounded-b-sm rounded-t-none px-5 py-4"
           >
             <div :class="photoResurfacingTextSectionClass">
               <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">

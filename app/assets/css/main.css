@@ -998,6 +998,65 @@ body.app-fullscreen-viewport-lock {
     inset 0 12px 20px -18px var(--tracker-card-tile-top-wash);
 }
 
+.home-resurfacing-card-shell {
+  --resurface-accent: var(--ui-primary);
+  --home-card-accent: var(--resurface-accent);
+  --resurface-photo-surface: color-mix(in srgb, var(--resurface-accent) 11%, var(--home-panel-elevated-bg));
+  --home-card-accent-top-strength: 16%;
+  --home-card-accent-bottom-strength: 9%;
+}
+
+.home-resurfacing-card--journal,
+.home-resurfacing-card--media,
+.home-resurfacing-card--default {
+  --resurface-accent: var(--ui-primary);
+  --home-card-accent: var(--resurface-accent);
+}
+
+.home-resurfacing-card--story,
+.home-resurfacing-card--phase {
+  --resurface-accent: var(--journal-amber-bg);
+  --home-card-accent: var(--resurface-accent);
+}
+
+.home-resurfacing-card--habit {
+  --resurface-accent: var(--journal-green-bg);
+  --home-card-accent: var(--resurface-habit-accent);
+}
+
+.home-resurfacing-section-ornament {
+  color: color-mix(in srgb, var(--resurface-accent) 42%, var(--ui-text-muted));
+}
+
+.home-resurfacing-habit-context {
+  text-decoration-color: color-mix(in srgb, var(--resurface-accent) 46%, transparent);
+}
+
+.home-resurfacing-habit-message {
+  background: radial-gradient(
+    136% 124% at 50% 14%,
+    var(--resurface-habit-surface) 0%,
+    var(--resurface-habit-surface) 44%,
+    var(--resurface-habit-surface-soft) 100%
+  );
+}
+
+.home-resurfacing-photo-caption {
+  background:
+    radial-gradient(
+      138% 126% at 50% 14%,
+      var(--resurface-photo-surface) 0%,
+      color-mix(in srgb, var(--resurface-accent) 5%, var(--home-panel-elevated-bg)) 42%,
+      transparent 88%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--home-panel-elevated-bg) 96%, var(--resurface-accent) 3%) 0%,
+      color-mix(in srgb, var(--home-panel-elevated-bg) 90%, var(--resurface-accent) 8%) 100%
+    );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
+}
+
 .home-dashboard-card {
   position: relative;
   border-color: transparent;
