@@ -157,6 +157,7 @@ const userPreferencesShape = z.object({
   storyBirthDate: dateKeySchema.nullable().default(null),
   storyTimeZone: z.string().min(1).max(64).nullable().default(null),
   storyShowStats: z.boolean().default(true),
+  storyLifeExpectancyYears: z.number().int().min(40).max(130).default(80),
   sidebarPinned: z.boolean().default(true),
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
