@@ -3,25 +3,17 @@ definePageMeta({ layout: false, ssr: true })
 
 useHead({
   title: 'All My Days — Your private life archive',
-  htmlAttrs: {
-    class: 'landing-html',
-    style: 'background:#0a0a0c'
-  },
-  bodyAttrs: {
-    class: 'landing-body',
-    style: 'background:#0a0a0c'
-  },
   meta: [
     {
       name: 'description',
       content:
-        'Log your mood, tick a habit, write one line — in under 20 seconds. All My Days turns scattered moments into a private life archive that gets better over time.'
+        'Log your mood, tick a habit, write one line, and let All My Days turn daily moments into a private visual archive.'
     },
     { property: 'og:title', content: 'All My Days — Your private life archive' },
     {
       property: 'og:description',
       content:
-        'For people who believe their days are worth remembering. Start a private archive for your journal, habits, memories, and life timeline.'
+        'For people who believe their days are worth remembering.'
     },
     { property: 'og:type', content: 'website' }
   ]
@@ -38,10 +30,10 @@ let lastStarFrameTime = 0
 let cleanupStarResize: (() => void) | null = null
 
 const navLinks = [
-  { label: 'Product', to: '#story' },
+  { label: "Why it's different", to: '#story' },
   { label: 'Timeline', to: '#timeline' },
-  { label: 'Privacy', to: '#for' },
-  { label: 'Pricing', to: '/pricing' }
+  { label: 'Features', to: '#features' },
+  { label: 'Privacy', to: '#for' }
 ]
 
 const storyNodes = [
@@ -95,10 +87,10 @@ const features = [
     titleStart: 'Rediscover what',
     titleEm: 'mattered.',
     desc:
-      'From Your Journey brings back journal entries, habit milestones, media memories, and My Story moments when they are worth seeing again. The longer your archive grows, the more this surprises you. This is what Plus unlocks.',
+      "Resurfaces journal entries, habit milestones, and memories exactly when they're worth seeing again. The longer your archive grows, the more this surprises you.",
     tag: 'From Your Journey',
     tagClass: 'tag-r',
-    preview: 'Resurfacing Screenshot Placeholder',
+    preview: 'Resurfacing Card Preview',
     reverse: false,
     icon: 'journey'
   },
@@ -107,10 +99,10 @@ const features = [
     titleStart: 'Capture today',
     titleEm: 'quickly.',
     desc:
-      'Log your mood, tick a habit, write one line, or save a photo in under 20 seconds. One calm screen, every day.',
+      'A command center for your life. Log anything in seconds — journal entry, habit completion, or a moment worth keeping. One calm screen, every morning.',
     tag: 'Daily Dashboard',
     tagClass: 'tag-p',
-    preview: 'Daily Dashboard Screenshot Placeholder',
+    preview: 'Dashboard Preview',
     reverse: false,
     icon: 'dashboard'
   },
@@ -119,10 +111,10 @@ const features = [
     titleStart: 'Write. Reflect.',
     titleEm: 'Revisit.',
     desc:
-      'A journal that captures the shape of your days — moods, tags, photos, videos and, of course, a focused space to just write.',
+      "A journal that captures the shape of your days - moods, tags, photos, videos and, of course, a focused space to just write.",
     tag: 'Journal',
     tagClass: 'tag-g',
-    preview: 'Journal Screenshot Placeholder',
+    preview: 'Journal View Preview',
     reverse: true,
     icon: 'journal'
   },
@@ -134,7 +126,7 @@ const features = [
       'Track what matters with context. Streaks and history — with the story behind the data. Habits become part of your narrative, not just numbers.',
     tag: 'Habits & Patterns',
     tagClass: 'tag-a',
-    preview: 'Habits Screenshot Placeholder',
+    preview: 'Habits View Preview',
     reverse: false,
     icon: 'pulse'
   }
@@ -169,7 +161,7 @@ const privacyGuarantees = [
     icon: 'i-lucide-sparkles',
     title: 'Optional AI',
     desc:
-      'AI features are opt-in. We never train on your data. Insights only process the data needed for the feature.'
+      'AI insights are opt-in and only process the data needed for the feature.'
   }
 ]
 
@@ -474,68 +466,48 @@ onBeforeUnmount(() => {
 
         <div class="hero-inner">
           <div>
-            <h1 class="hero-h1 reveal in">
+            <h1 class="hero-h1 reveal">
               You're already living<br>
               <em>a remarkable story.</em><br>
               <span class="hero-h1-dim">You just can't see it yet.</span>
             </h1>
-            <p class="hero-body reveal d1 in">
-              Log your mood, tick a habit, write one line — in under 20 seconds.
-              Watch your days become a story you can actually revisit.
+            <p class="hero-body reveal d1">
+              Log your mood, tick a habit, write one line — in under 20 seconds. Watch your days
+              become a story you can actually revisit.
             </p>
-            <p class="hero-tribe reveal d1 in">For people who believe their days are worth remembering.</p>
-            <div class="platform-block reveal d2 in">
-              <div class="hero-actions">
-                <NuxtLink to="/login?tab=signup" class="cta-primary">
-                  <span>Begin your timeline</span>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                    <path d="M5 12h14M12 5l7 7-7 7" />
+            <div class="platform-block reveal d2">
+              <NuxtLink to="/login?tab=signup" class="cta-primary">
+                <span>Start Free</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+              </NuxtLink>
+              <div class="platform-or">or download the app</div>
+              <div class="app-btns">
+                <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
+                  <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
                   </svg>
-                </NuxtLink>
+                  iOS
+                </a>
+                <a href="#" class="store-btn" aria-disabled="true" @click.prevent>
+                  <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M3.18 23.76c.33.18.7.2 1.06.04l12.26-6.89-2.54-2.54-10.78 9.39zM.32 1.5C.12 1.85 0 2.28 0 2.78v18.44c0 .5.12.92.33 1.27L12.18 11 .32 1.5zM20.49 10.28l-2.76-1.55-2.84 2.83 2.84 2.83 2.78-1.56c.79-.45.79-1.55-.02-2.55zM4.24.21L16.5 7.1l-2.54 2.54L4.24.21z" />
+                  </svg>
+                  Android
+                </a>
               </div>
-              <div class="hero-pricing">
-                <span>Free to start.</span>
-                <span>Plus from $5/month.</span>
-                <span>Lifetime from $140.</span>
-                <NuxtLink to="/pricing">Compare plans</NuxtLink>
-              </div>
+              <span class="coming-soon-note">macOS & Windows apps coming soon</span>
             </div>
           </div>
 
-          <div class="hero-visual reveal d1 in">
+          <div class="hero-visual reveal d1">
             <div class="hero-ph">
-              <div class="shot-label">Screenshot placeholder</div>
-              <div class="shot-card shot-entry">
-                <div class="shot-date">
-                  <span>Jun</span>
-                  <strong>23</strong>
-                </div>
-                <div class="shot-copy">
-                  <strong class="shot-entry-title">Felt clear after a long walk.</strong>
-                  <span class="shot-entry-copy">One line saved with today's mood and habits.</span>
-                  <div class="shot-pills">
-                    <span>Calm</span>
-                    <span>Read</span>
-                    <span>Walk</span>
-                  </div>
-                </div>
-              </div>
-              <div class="shot-card shot-habits">
-                <div><span class="shot-check" /> Morning pages</div>
-                <div><span class="shot-check" /> 30 min walk</div>
-              </div>
-              <div class="shot-card shot-memory">
-                <span class="shot-memory-label">From 1 year ago</span>
-                <strong>You felt the same before your first 5k.</strong>
-              </div>
-              <div class="shot-timeline" aria-hidden="true">
-                <span />
-                <span />
-                <span class="active" />
-                <span />
-                <span class="warm" />
-                <span />
-              </div>
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <path d="M8 21h8m-4-4v4" />
+              </svg>
+              App Preview
             </div>
             <div class="hero-badge-float2">
               <div class="streak-wrap">
@@ -556,6 +528,15 @@ onBeforeUnmount(() => {
 
       <section id="story" class="story-section">
         <div class="story-inner">
+          <div class="story-section-header">
+            <h2 class="section-h reveal">
+              Your camera roll, notes app,<br><em>and habit tracker each hold a piece.</em>
+            </h2>
+            <p class="section-sub reveal d1">
+              All My Days is where those pieces become one private record — and where the story
+              can surface again.
+            </p>
+          </div>
           <svg class="spoke-connectors" aria-hidden="true">
             <line v-for="node in storyNodes" :id="`line-${node.key}`" :key="node.key" />
           </svg>
@@ -578,13 +559,8 @@ onBeforeUnmount(() => {
             </div>
 
             <div id="hub-element" class="story-hub">
-              <h2 class="section-h reveal">
-                Your tools each<br><em>hold a piece.</em>
-              </h2>
-              <p class="section-sub reveal d2">
-                You already have a camera roll, a notes app, and a habit tracker. All My Days is
-                where they become a story.
-              </p>
+              <img class="story-hub-logo" src="/icon-192.png" alt="" width="192" height="192" aria-hidden="true">
+              <strong>All My Days</strong>
             </div>
           </div>
         </div>
@@ -594,11 +570,11 @@ onBeforeUnmount(() => {
         <div class="tl-inner">
           <div class="tl-top">
             <p class="section-sub reveal d2">
-              Zoom out from the daily noise. See your memories, phases, milestones, and turning
-              points arranged across decades.
+              Zoom out from the daily noise. Your memories, phases, milestones and turning points
+              — arranged across years.
             </p>
             <div>
-              <h2 class="section-h reveal mr-6">The <em>Life Timeline.</em></h2>
+              <h2 class="section-h reveal mr-6">See your whole life<br><em>at a glance.</em></h2>
             </div>
           </div>
           <div class="ph-block ph-wide reveal d2">
@@ -611,7 +587,7 @@ onBeforeUnmount(() => {
               <line x1="12" y1="12" x2="5" y2="12" />
               <line x1="12" y1="19" x2="19" y2="19" />
             </svg>
-            <span class="ph-block-label">Timeline Screenshot Placeholder</span>
+            <span class="ph-block-label">Timeline · "My Story" View</span>
           </div>
         </div>
       </section>
@@ -620,7 +596,7 @@ onBeforeUnmount(() => {
         <div class="features-inner">
           <div class="features-header">
             <h2 class="section-h reveal">
-              Everything you need,<br><em>nothing you don't.</em>
+              Everything you need.<br><em>Nothing you don't.</em>
             </h2>
             <p class="section-sub reveal d2">A calm, intentional tool — not another productivity system.</p>
           </div>
@@ -673,10 +649,10 @@ onBeforeUnmount(() => {
         <div class="for-inner">
           <div class="trust-header reveal">
             <h2 class="section-h reveal">
-              Private enough for the things<br><em>you would not post anywhere else.</em>
+              Your life data<br><em>stays yours.</em>
             </h2>
             <p class="section-sub reveal d1">
-              This category only works if the archive feels genuinely safe. Privacy is not footer copy here — it is a reason to start.
+              All My Days is designed around the privacy guarantees a personal life archive deserves from day one.
             </p>
           </div>
           <div class="trust-panel reveal d2">
@@ -706,11 +682,10 @@ onBeforeUnmount(() => {
 
       <section class="final-cta">
         <div class="final-cta-inner">
-          <h2 class="reveal">Begin your <em>timeline.</em></h2>
+          <h2 class="reveal"><em>Begin your timeline.</em></h2>
           <p class="sub reveal d1">
-            Your days are passing. Some are worth keeping.
+            Free to start. Plus from $5/month. Lifetime from $140.
           </p>
-          <p class="final-pricing reveal d1">Free to start. Plus from $5/month. Lifetime from $140.</p>
           <div class="final-btns reveal d2">
             <NuxtLink to="/login?tab=signup" class="cta-primary final-primary">
               <span>Start Free</span>
@@ -718,9 +693,13 @@ onBeforeUnmount(() => {
                 <path d="M5 12h14M12 5l7 7-7 7" />
               </svg>
             </NuxtLink>
-            <NuxtLink to="/pricing" class="store-btn">Compare plans</NuxtLink>
+            <NuxtLink to="/pricing" class="compare-link">
+              <span>Compare plans</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </NuxtLink>
           </div>
-          <p class="final-coming reveal d3">iOS, Android, macOS, and Windows apps coming soon</p>
         </div>
       </section>
     </main>
@@ -733,9 +712,9 @@ onBeforeUnmount(() => {
         </div>
         <nav class="footer-nav" aria-label="Footer">
           <NuxtLink to="#features">Features</NuxtLink>
-          <NuxtLink to="/pricing">Pricing</NuxtLink>
           <NuxtLink to="/privacy">Privacy</NuxtLink>
           <NuxtLink to="/terms">Terms</NuxtLink>
+          <NuxtLink to="/login?tab=signup">Contact</NuxtLink>
         </nav>
         <div class="footer-r">
           <span>© 2026 All My Days</span>
@@ -747,17 +726,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-:global(html),
-:global(body) {
-  background: #0a0a0c;
-}
-
-:global(html.landing-html),
-:global(body.landing-body) {
-  background: #0a0a0c;
-  background-color: #0a0a0c;
-}
-
 :global(html) {
   scroll-behavior: smooth;
 }
@@ -840,21 +808,30 @@ onBeforeUnmount(() => {
 
 .nav {
   position: fixed;
-  inset: 0 0 auto;
+  top: 16px;
+  left: 50%;
   z-index: 400;
   display: flex;
+  width: min(calc(100% - 32px), 1200px);
   height: 60px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 36px;
-  border-bottom: 1px solid transparent;
-  transition: background 0.4s, border-color 0.4s;
+  gap: 18px;
+  padding: 0 12px 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 22px;
+  background: rgba(10, 10, 12, 0.32);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.16);
+  transform: translateX(-50%);
+  transition: background 0.25s, border-color 0.25s, box-shadow 0.25s, backdrop-filter 0.25s;
+  backdrop-filter: blur(14px) saturate(120%);
 }
 
 .nav.scrolled {
-  border-bottom-color: var(--lp-b);
-  background: rgba(10, 10, 12, 0.9);
-  backdrop-filter: blur(22px) saturate(120%);
+  border-color: var(--lp-bm);
+  background: rgba(10, 10, 12, 0.86);
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(22px) saturate(135%);
 }
 
 .nav-logo,
@@ -871,6 +848,7 @@ onBeforeUnmount(() => {
 
 .nav-logo {
   font-family: var(--lp-body);
+  flex: 0 0 auto;
   letter-spacing: 0;
 }
 
@@ -890,10 +868,13 @@ onBeforeUnmount(() => {
 
 .nav-links {
   display: flex;
-  gap: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  min-width: 0;
   color: var(--lp-t2);
   font-family: var(--lp-sans);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .nav-links a,
@@ -912,7 +893,8 @@ onBeforeUnmount(() => {
 .nav-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+  flex: 0 0 auto;
 }
 
 .nav-signin {
@@ -925,9 +907,10 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 12px;
+  min-height: 38px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 13px;
   font-family: var(--lp-sans);
   font-size: 13.5px;
   font-weight: 500;
@@ -994,10 +977,14 @@ onBeforeUnmount(() => {
 .hero-h1 {
   margin-bottom: 20px;
   color: var(--lp-t1);
-  font-size: clamp(42px, 4.4vw, 66px);
+  font-size: clamp(44px, 5vw, 74px);
   font-weight: 400;
   letter-spacing: -0.025em;
-  line-height: 1.1;
+  line-height: 1.07;
+}
+
+.hero-h1-dim {
+  color: var(--lp-t2);
 }
 
 .hero-h1 em,
@@ -1007,13 +994,9 @@ onBeforeUnmount(() => {
   color: var(--lp-primary);
 }
 
-.hero-h1-dim {
-  color: var(--lp-t2);
-}
-
 .hero-body {
   max-width: 500px;
-  margin-bottom: 14px;
+  margin-bottom: 40px;
   color: var(--lp-t2);
   font-family: var(--lp-display);
   font-size: clamp(15px, 1.5vw, 19px);
@@ -1022,49 +1005,10 @@ onBeforeUnmount(() => {
   line-height: 1.6;
 }
 
-.hero-tribe {
-  max-width: 500px;
-  margin-bottom: 34px;
-  color: var(--lp-gold);
-  font-family: var(--lp-display);
-  font-size: clamp(14.5px, 1.25vw, 17px);
-  font-style: italic;
-  font-weight: 300;
-  line-height: 1.55;
-}
-
 .platform-block {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.hero-pricing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  color: rgba(240, 238, 233, 0.62);
-  font-family: var(--lp-sans);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.hero-pricing a {
-  color: var(--lp-primary-b);
-  text-decoration: none;
-}
-
-.hero-pricing a:hover,
-.hero-pricing a:focus-visible {
-  color: var(--lp-t1);
 }
 
 .cta-primary {
@@ -1145,13 +1089,6 @@ onBeforeUnmount(() => {
   cursor: default;
 }
 
-.hero-secondary {
-  min-height: 47px;
-  padding-inline: 18px;
-  border-radius: 12px;
-  font-weight: 500;
-}
-
 .store-icon {
   width: 16px;
   height: 16px;
@@ -1190,20 +1127,19 @@ onBeforeUnmount(() => {
   width: 100%;
   aspect-ratio: 4 / 3;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 10px;
   overflow: hidden;
   border: 1px solid var(--lp-bm);
   border-radius: 20px;
   background: var(--lp-card);
-  padding: 34px;
   box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5);
   color: var(--lp-t3);
   font-family: var(--lp-sans);
-  font-size: 12px;
-  letter-spacing: 0;
-  text-transform: none;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   animation: float 7s ease-in-out infinite;
 }
 
@@ -1222,170 +1158,6 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 1;
   opacity: 0.15;
-}
-
-.shot-label {
-  position: relative;
-  z-index: 1;
-  margin-bottom: -2px;
-  color: rgba(240, 238, 233, 0.22);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-.shot-card,
-.shot-timeline {
-  position: relative;
-  z-index: 1;
-  border: 1px solid var(--lp-b);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.shot-entry {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  gap: 14px;
-  padding: 16px;
-}
-
-.shot-date {
-  display: grid;
-  min-height: 58px;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--lp-primary-d);
-  color: var(--lp-primary);
-}
-
-.shot-date span {
-  align-self: end;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.shot-date strong {
-  align-self: start;
-  color: var(--lp-t1);
-  font-size: 22px;
-  line-height: 1;
-}
-
-.shot-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-}
-
-.shot-entry-title {
-  overflow: hidden;
-  color: rgba(240, 238, 233, 0.88);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shot-entry-copy {
-  overflow: hidden;
-  color: rgba(240, 238, 233, 0.48);
-  font-size: 11.5px;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shot-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.shot-pills span {
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.11);
-  color: var(--lp-t2);
-  font-size: 11px;
-}
-
-.shot-habits {
-  display: grid;
-  gap: 8px;
-  padding: 12px 16px;
-  color: var(--lp-t2);
-  font-size: 12px;
-}
-
-.shot-habits div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.shot-check {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--lp-green);
-}
-
-.shot-memory {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-}
-
-.shot-memory-label {
-  color: var(--lp-primary);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.shot-memory strong {
-  color: var(--lp-t1);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.shot-timeline {
-  display: flex;
-  align-items: end;
-  gap: 8px;
-  height: 42px;
-  padding: 9px 14px;
-}
-
-.shot-timeline span {
-  flex: 1;
-  min-width: 0;
-  border-radius: 6px 6px 2px 2px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.shot-timeline span:nth-child(1) { height: 38%; }
-.shot-timeline span:nth-child(2) { height: 55%; }
-.shot-timeline span:nth-child(3) { height: 82%; }
-.shot-timeline span:nth-child(4) { height: 48%; }
-.shot-timeline span:nth-child(5) { height: 92%; }
-.shot-timeline span:nth-child(6) { height: 62%; }
-
-.shot-timeline .active {
-  background: rgba(59, 130, 246, 0.58);
-}
-
-.shot-timeline .warm {
-  background: rgba(230, 162, 60, 0.46);
 }
 
 @keyframes float {
@@ -1509,7 +1281,7 @@ onBeforeUnmount(() => {
 .story-section {
   position: relative;
   overflow: hidden;
-  padding: 80px 24px;
+  padding: 92px 24px 84px;
   border-top: 1px solid var(--lp-b);
   background: var(--lp-card);
 }
@@ -1517,7 +1289,25 @@ onBeforeUnmount(() => {
 .story-inner {
   position: relative;
   max-width: 1260px;
-  min-height: 540px;
+  margin: 0 auto;
+}
+
+.story-section-header {
+  position: relative;
+  z-index: 3;
+  max-width: var(--lp-max);
+  margin: 0 auto 34px;
+  text-align: center;
+}
+
+.story-section-header .section-h {
+  max-width: 760px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.story-section-header .section-sub {
+  max-width: 560px;
   margin: 0 auto;
 }
 
@@ -1533,24 +1323,47 @@ onBeforeUnmount(() => {
   top: 50%;
   left: 50%;
   z-index: 3;
-  width: 100%;
-  max-width: 460px;
-  padding: 10px;
+  display: grid;
+  width: 154px;
+  min-height: 154px;
+  place-items: center;
+  padding: 18px;
+  border: 1px solid var(--lp-bm);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.16), transparent 62%),
+    rgba(10, 10, 12, 0.7);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--lp-t1);
+  font-family: var(--lp-body);
+  font-size: 15px;
+  font-weight: 600;
+  gap: 10px;
   text-align: center;
   transform: translate(-50%, -50%);
 }
 
-.story-hub .section-h {
-  max-width: 420px;
-  margin: 0 auto 18px;
-  font-size: clamp(30px, 3.8vw, 46px);
+.story-hub::before {
+  content: '';
+  position: absolute;
+  inset: -34px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.08), transparent 66%);
 }
 
-.story-hub .section-sub {
-  max-width: 380px;
-  margin: 0 auto;
-  color: var(--lp-t2);
-  font-size: clamp(15px, 1.4vw, 18px);
+.story-hub-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  object-fit: contain;
+}
+
+.story-hub strong {
+  font: inherit;
+  line-height: 1.2;
 }
 
 .capture-node {
@@ -2002,7 +1815,7 @@ onBeforeUnmount(() => {
 .final-cta {
   position: relative;
   overflow: hidden;
-  padding: 120px 36px;
+  padding: 122px 36px 136px;
   border-top: 1px solid var(--lp-b);
   background: var(--lp-card);
   text-align: center;
@@ -2028,25 +1841,28 @@ onBeforeUnmount(() => {
 }
 
 .final-cta h2 {
-  margin-bottom: 14px;
+  margin-bottom: 18px;
   color: var(--lp-t1);
-  font-size: clamp(32px, 4.5vw, 60px);
+  font-family: var(--lp-body);
+  font-size: clamp(44px, 5.5vw, 76px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.final-cta h2 em {
+  color: #c5deff;
 }
 
 .final-cta .sub {
-  margin-bottom: 10px;
+  max-width: 480px;
+  margin: 0 auto 36px;
   color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: clamp(15px, 1.5vw, 18px);
-  font-style: italic;
-  font-weight: 300;
-}
-
-.final-pricing {
-  margin-bottom: 36px;
-  color: var(--lp-t3);
   font-family: var(--lp-sans);
-  font-size: 13px;
+  font-size: clamp(16px, 1.45vw, 19px);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
 }
 
 .final-btns {
@@ -2056,8 +1872,32 @@ onBeforeUnmount(() => {
 }
 
 .final-primary {
-  padding: 14px 30px;
-  border-radius: 50px;
+  padding: 0 28px;
+  min-height: 58px;
+  border-radius: 20px;
+  font-family: var(--lp-body);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.compare-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--lp-t2);
+  font-family: var(--lp-sans);
+  font-size: 15px;
+  font-weight: 600;
+  transition: color 0.18s;
+}
+
+.compare-link:hover,
+.compare-link:focus-visible {
+  color: var(--lp-t1);
+}
+
+.compare-link svg {
+  flex: 0 0 auto;
 }
 
 .final-coming {
@@ -2124,8 +1964,8 @@ onBeforeUnmount(() => {
 }
 
 .reveal {
-  opacity: 1;
-  transform: none;
+  opacity: 0;
+  transform: translateY(20px);
   transition: opacity 0.7s var(--lp-ease), transform 0.7s var(--lp-ease);
 }
 
@@ -2196,9 +2036,10 @@ onBeforeUnmount(() => {
   .story-hub {
     position: static;
     order: 4;
-    max-width: 460px;
+    width: 154px;
+    max-width: 154px;
     margin: 0 auto;
-    padding: 0 0 20px;
+    padding: 18px;
     transform: none;
   }
 
