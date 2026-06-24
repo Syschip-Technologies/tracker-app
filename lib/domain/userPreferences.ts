@@ -156,6 +156,7 @@ const userPreferencesShape = z.object({
   habitsUsePartialFill: z.boolean().default(false),
   storyBirthDate: dateKeySchema.nullable().default(null),
   storyTimeZone: z.string().min(1).max(64).nullable().default(null),
+  storyShowStats: z.boolean().default(true),
   sidebarPinned: z.boolean().default(true),
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),

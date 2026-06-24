@@ -120,7 +120,10 @@ const hoveredMonthKey = ref<string | null>(null);
 const STORY_RIGHT_PANEL_DEFAULT_WIDTH = 260;
 const rightPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
 const rightPanelWidthPx = useState<number>('story.rightPanelWidthPx', () => STORY_RIGHT_PANEL_DEFAULT_WIDTH);
-const rightPanelWidthClamped = computed(() => Math.min(STORY_RIGHT_PANEL_DEFAULT_WIDTH, rightPanelWidthPx.value));
+if (import.meta.client && rightPanelWidthPx.value !== STORY_RIGHT_PANEL_DEFAULT_WIDTH) {
+  rightPanelWidthPx.value = STORY_RIGHT_PANEL_DEFAULT_WIDTH;
+}
+const rightPanelWidthClamped = computed(() => STORY_RIGHT_PANEL_DEFAULT_WIDTH);
 const sectionMode = useState<StorySectionMode>('story.sectionMode', () => 'calendar');
 const canvasReservedRight = computed(() => {
   if (!birthDateReady.value) return '0px';
