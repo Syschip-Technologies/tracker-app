@@ -229,6 +229,9 @@ const MIN_SECTION_BODY_HEIGHT = 168;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const BASE_SECTION_PX_PER_DAY = MIN_SECTION_BODY_HEIGHT / (365 * 7);
 const STORY_TIME_SCALE_MULTIPLIER = 0.7;
+const EMPTY_STORY_VIEWPORT_HEIGHT_RATIO = 1.25;
+const EMPTY_STORY_MIN_SECTION_HEIGHT_PX = 260;
+const EMPTY_STORY_PANEL_WIDTH_PX = 300;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
 const STORY_FIELD_RIGHT_INSET_PX = 9;
@@ -430,6 +433,7 @@ const safePhases = computed<StoryPhase[]>(() => (
     ? props.phases.filter((phase): phase is StoryPhase => !!phase && typeof phase.id === 'string')
     : []
 ));
+const isStoryEmpty = computed(() => safePhases.value.length === 0 && safeEvents.value.length === 0);
 const routedPhases = computed<StoryPhase[]>(() => (
   safePhases.value.map((phase) => ({
     ...phase,
@@ -590,7 +594,15 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
   const contentDrivenScales = sectionDrafts
     .filter((draft) => draft.requiredBodyHeight > 0)
     .map((draft) => draft.requiredBodyHeight / Math.max(1, draft.durationDays));
-  const pixelsPerDay = Math.max(BASE_SECTION_PX_PER_DAY, ...contentDrivenScales) * STORY_TIME_SCALE_MULTIPLIER;
+  const totalDurationDays = sectionDrafts.reduce((sum, draft) => sum + draft.durationDays, 0);
+  const viewportTargetHeight = Math.max(
+    viewportHeightPx.value * EMPTY_STORY_VIEWPORT_HEIGHT_RATIO,
+    sectionDrafts.length * EMPTY_STORY_MIN_SECTION_HEIGHT_PX
+  );
+  const viewportScaleFloor = totalDurationDays > 0
+    ? viewportTargetHeight / totalDurationDays / STORY_TIME_SCALE_MULTIPLIER
+    : 0;
+  const pixelsPerDay = Math.max(BASE_SECTION_PX_PER_DAY, viewportScaleFloor, ...contentDrivenScales) * STORY_TIME_SCALE_MULTIPLIER;
   const layouts: SectionLayout[] = [];
   let cursor = 0;
 
@@ -860,6 +872,15 @@ const canvasCoordinatePlaneStyle = computed(() => ({
   top: `${CANVAS_CONTENT_TOP_PX}px`,
   height: `${ribbonSvgHeight.value}px`
 }));
+const emptyStoryPanelStyle = computed(() => {
+  const panelWidth = Math.min(EMPTY_STORY_PANEL_WIDTH_PX, Math.max(240, storyFieldWidthPx.value - 32));
+  const top = Math.max(40, Math.min(Math.round(viewportHeightPx.value * 0.18), Math.round(canvasHeight.value * 0.22)));
+  return {
+    left: `${Math.round(centerlineX.value - (panelWidth / 2))}px`,
+    top: `${top}px`,
+    width: `${panelWidth}px`
+  };
+});
 
 onMounted(() => {
   updateCanvasMetrics();
@@ -1915,10 +1936,6 @@ const baseRailD = computed(() => {
               </div>
             </template>
           </div>
-
-          <div v-if="layout.rows.length === 0" class="py-2 text-center">
-            <div class="text-sm text-muted/80">No memories in this section yet.</div>
-          </div>
         </div>
       </div>
     </div>
@@ -1962,6 +1979,48 @@ const baseRailD = computed(() => {
             stroke-linecap="round"
           />
         </svg>
+      </div>
+    </div>
+
+    <div
+      v-if="isStoryEmpty"
+      class="absolute left-0 right-0 z-40"
+      :style="canvasCoordinatePlaneStyle"
+    >
+      <div
+        class="absolute overflow-hidden rounded-[1.65rem] border border-default/60 bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_88%,transparent)] px-5 py-5 text-center shadow-[0_26px_80px_-56px_var(--ui-primary)] backdrop-blur-md"
+        :style="emptyStoryPanelStyle"
+      >
+        <div class="pointer-events-none absolute inset-x-10 -top-20 h-28 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_16%,transparent)] blur-2xl" />
+        <div class="relative mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,var(--ui-bg-elevated))] text-[color:color-mix(in_srgb,var(--ui-primary)_78%,var(--ui-text-highlighted))]">
+          <UIcon name="i-lucide-sparkles" class="h-5 w-5" />
+        </div>
+        <div class="relative font-display text-lg font-semibold tracking-[-0.035em] text-default">
+          Start building your story
+        </div>
+        <p class="relative mt-2 text-sm leading-relaxed text-muted">
+          Add a phase or memory to begin shaping your timeline.
+        </p>
+        <div class="relative mt-4 grid grid-cols-2 gap-2">
+          <UButton
+            block
+            color="primary"
+            variant="soft"
+            icon="i-lucide-plus"
+            label="Phase"
+            class="justify-center rounded-2xl"
+            @click="emit('create-phase', nowKey)"
+          />
+          <UButton
+            block
+            color="neutral"
+            variant="soft"
+            icon="i-lucide-plus"
+            label="Memory"
+            class="justify-center rounded-2xl"
+            @click="emit('create-event', nowKey)"
+          />
+        </div>
       </div>
     </div>
 
