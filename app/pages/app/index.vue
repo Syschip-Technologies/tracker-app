@@ -6,18 +6,11 @@ import type { JournalStatusSelections } from '~~/lib/domain/journal';
 import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
-import { resolveThemeMode } from '~~/lib/utils/themePreferences';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 
 definePageMeta({ appView: 'home' });
 
 const todayKey = useTodayKeyState().value;
-const ssrModeCookie = import.meta.server ? useCookie<string | null>('nuxt-color-mode').value : null;
-const ssrResolvedThemeCookie = import.meta.server ? useCookie<string | null>('tracker-theme-resolved').value : null;
-const ssrTheme = import.meta.server
-  ? resolveThemeMode(ssrModeCookie, ssrResolvedThemeCookie)
-  : 'light';
-const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: ssrTheme } as any);
 
 const supabaseUser = useSupabaseUser();
 const {
@@ -154,35 +147,6 @@ const mobileHeaderDateLabel = computed(() => {
     year: 'numeric'
   }).format(date);
 });
-
-const activePhaseHeaderStyle = computed(() => ({
-  background: colorMode.value === 'dark'
-    ? 'color-mix(in srgb, var(--ui-primary) 34%, var(--home-panel-elevated-bg))'
-    : `
-      radial-gradient(
-        158% 138% at 50% 22%,
-        color-mix(in srgb, var(--ui-primary) 20%, var(--home-panel-glass-top)) 0%,
-        color-mix(in srgb, var(--ui-primary) 11%, transparent) 44%,
-        transparent 78%
-      ),
-      radial-gradient(
-        136% 124% at 50% 34%,
-        color-mix(in srgb, var(--home-panel-glass-top) 82%, transparent) 0%,
-        color-mix(in srgb, var(--home-panel-glass-mid) 74%, transparent) 42%,
-        transparent 86%
-      ),
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--home-panel-glass-top) 36%, transparent) 0%,
-        color-mix(in srgb, var(--home-panel-glass-mid) 42%, transparent) 22%,
-        transparent 100%
-      ),
-      linear-gradient(180deg, color-mix(in srgb, var(--home-panel-bg) 98%, var(--home-panel-glass-bottom) 2%) 0%, var(--home-panel-bg) 100%)
-    `,
-  color: colorMode.value === 'dark'
-    ? 'color-mix(in srgb, white 92%, var(--ui-primary))'
-    : 'var(--ui-text)'
-}));
 
 const journalDayEntry = computed(() => getDay(todayKey));
 const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
@@ -700,8 +664,7 @@ const handleHabitDayOptimistic = () => {
             <NuxtLink
               v-if="activePhases.length"
               to="/app/story"
-              class="inline-flex min-h-9 items-center rounded-sm px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-opacity hover:opacity-85"
-              :style="activePhaseHeaderStyle"
+              class="home-active-phase-pill inline-flex min-h-9 items-center rounded-sm px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-colors"
             >
               <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <template v-for="(phase, index) in activePhases" :key="phase.id">
