@@ -526,7 +526,7 @@ onBeforeUnmount(() => {
               — arranged across years.
             </p>
             <div>
-              <h2 class="section-h reveal mr-6">See your whole life<br><em>at a glance.</em></h2>
+              <h2 class="section-h reveal mr-6">Your <em> Life Timeline.</em></h2>
             </div>
           </div>
           <div class="ph-block ph-wide reveal d2">
@@ -550,7 +550,7 @@ onBeforeUnmount(() => {
             <h2 class="section-h reveal">
               Everything you need.<br><em>Nothing you don't.</em>
             </h2>
-            <p class="section-sub reveal d2">A calm, intentional tool — not another productivity system.</p>
+            <p class="section-sub reveal d2">A calm, intentional tool - not another productivity system.</p>
           </div>
 
           <div class="feature-rows">
