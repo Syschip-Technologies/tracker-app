@@ -480,7 +480,7 @@ onBeforeUnmount(() => {
         <div class="story-inner">
           <div class="section-split story-section-header">
             <h2 class="section-h reveal">
-              You're already living a remarkable story, <em>it just needs a home.</em>
+              You're already living a remarkable story,<br><em>it just needs a home.</em>
             </h2>
             <p class="section-sub reveal d1">
               All My Days brings the scattered pieces together without turning your life into another feed.
@@ -1290,8 +1290,8 @@ onBeforeUnmount(() => {
 }
 
 .story-section-header .section-h {
-  max-width: 760px;
-  font-size: clamp(28px, 3.55vw, 46px);
+  max-width: 680px;
+  font-size: clamp(26px, 3.1vw, 42px);
 }
 
 .story-section-header .section-sub {
@@ -1365,21 +1365,22 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 4;
   display: grid;
-  width: 246px;
-  min-height: 106px;
-  grid-template-columns: 34px minmax(0, 1fr);
+  width: 222px;
+  aspect-ratio: 1;
+  min-height: 0;
+  grid-template-columns: 32px minmax(0, 1fr);
   align-content: center;
   align-items: start;
-  column-gap: 12px;
+  column-gap: 10px;
   overflow: hidden;
-  padding: 18px 20px;
+  padding: 36px 26px;
   border: 1px solid rgba(255, 255, 255, 0.095);
-  border-radius: 6px;
+  border-radius: 999px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018)),
     #15161b;
   box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.32),
+    0 20px 48px rgba(0, 0, 0, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, 0.045);
   cursor: default;
   opacity: 1;
@@ -1388,7 +1389,7 @@ onBeforeUnmount(() => {
 .spoke-l1 {
   top: 27%;
   left: 2%;
-  width: 250px;
+  width: 222px;
   --mobile-order: 1;
   --nc: var(--lp-primary);
   --ng: rgba(59, 130, 246, 0.13);
@@ -1396,8 +1397,8 @@ onBeforeUnmount(() => {
 
 .spoke-l2 {
   top: 0;
-  left: 20%;
-  width: 300px;
+  left: 19%;
+  width: 248px;
   --mobile-order: 2;
   --nc: var(--lp-amber);
   --ng: rgba(230, 162, 60, 0.13);
@@ -1405,8 +1406,8 @@ onBeforeUnmount(() => {
 
 .spoke-l3 {
   top: 34%;
-  left: 39%;
-  width: 232px;
+  left: 38%;
+  width: 214px;
   --mobile-order: 3;
   --nc: var(--lp-teal);
   --ng: rgba(61, 191, 168, 0.13);
@@ -1415,16 +1416,16 @@ onBeforeUnmount(() => {
 .spoke-r1 {
   top: 7%;
   left: 56%;
-  width: 258px;
+  width: 232px;
   --mobile-order: 5;
   --nc: var(--lp-green);
   --ng: rgba(82, 201, 122, 0.13);
 }
 
 .spoke-r2 {
-  top: 30%;
+  top: 28%;
   right: 1%;
-  width: 310px;
+  width: 264px;
   --mobile-order: 6;
   --nc: var(--lp-rose);
   --ng: rgba(224, 92, 122, 0.13);
@@ -1432,8 +1433,8 @@ onBeforeUnmount(() => {
 
 .node-icon-wrap {
   display: flex;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -1443,8 +1444,8 @@ onBeforeUnmount(() => {
 }
 
 .node-icon {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   color: rgba(240, 238, 233, 0.62);
 }
 
@@ -1462,7 +1463,7 @@ onBeforeUnmount(() => {
   font-size: 18px;
   font-weight: 500;
   letter-spacing: -0.015em;
-  line-height: 34px;
+  line-height: 32px;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1472,9 +1473,9 @@ onBeforeUnmount(() => {
 .capture-note {
   color: rgba(240, 238, 233, 0.55);
   font-family: var(--lp-body);
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 400;
-  line-height: 1.35;
+  line-height: 1.4;
   text-align: left;
   white-space: normal;
 }
@@ -1701,33 +1702,27 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;
-  gap: clamp(14px, 1.6vw, 20px);
-  padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.055);
-  border-radius: 30px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.026), rgba(255, 255, 255, 0.008)),
-    rgba(255, 255, 255, 0.006);
+  gap: clamp(14px, 1.6vw, 18px);
+  background: transparent;
 }
 
 .trust-item {
   --trust-accent: rgba(96, 165, 250, 0.78);
-  --trust-glow: rgba(59, 130, 246, 0.11);
+  --trust-surface: rgba(59, 130, 246, 0.055);
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 188px;
-  padding: 22px 20px 24px;
+  gap: 12px;
+  min-height: 204px;
+  padding: 24px 20px 24px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.082);
-  border-radius: 22px;
+  border: 1px solid var(--lp-b);
+  border-radius: var(--lp-rl);
   background:
-    radial-gradient(circle at 50% 48%, var(--trust-glow), transparent 58%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012)),
-    #111218;
+    linear-gradient(180deg, var(--trust-surface), transparent 72%),
+    var(--lp-card2);
   box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.24),
+    0 18px 40px rgba(0, 0, 0, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.045);
 }
 
@@ -1737,35 +1732,35 @@ onBeforeUnmount(() => {
   top: 0;
   right: 22px;
   left: 22px;
-  height: 2px;
+  height: 3px;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--trust-accent), transparent);
-  opacity: 0.8;
+  background: var(--trust-accent);
+  opacity: 0.55;
 }
 
 .trust-item:nth-child(1) {
   --trust-accent: rgba(96, 165, 250, 0.82);
-  --trust-glow: rgba(59, 130, 246, 0.13);
+  --trust-surface: rgba(59, 130, 246, 0.06);
 }
 
 .trust-item:nth-child(2) {
   --trust-accent: rgba(147, 197, 253, 0.82);
-  --trust-glow: rgba(96, 165, 250, 0.11);
+  --trust-surface: rgba(96, 165, 250, 0.05);
 }
 
 .trust-item:nth-child(3) {
   --trust-accent: rgba(96, 165, 250, 0.82);
-  --trust-glow: rgba(59, 130, 246, 0.13);
+  --trust-surface: rgba(59, 130, 246, 0.06);
 }
 
 .trust-item:nth-child(4) {
   --trust-accent: rgba(147, 197, 253, 0.82);
-  --trust-glow: rgba(96, 165, 250, 0.11);
+  --trust-surface: rgba(96, 165, 250, 0.05);
 }
 
 .trust-item:nth-child(5) {
   --trust-accent: rgba(96, 165, 250, 0.82);
-  --trust-glow: rgba(59, 130, 246, 0.13);
+  --trust-surface: rgba(59, 130, 246, 0.06);
 }
 
 .trust-icon {
@@ -1792,8 +1787,8 @@ onBeforeUnmount(() => {
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
+  text-overflow: clip;
   white-space: nowrap;
 }
 
