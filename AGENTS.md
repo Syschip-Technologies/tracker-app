@@ -27,6 +27,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - desktop_commander MCP for fast partial reads, directory listings, and safe file operations.
 
 - Playwright CLI (UI verification):
+  - ONLY trigger when the user requests UI checks.
   - Always launch via `./scripts/agent pw-open <root|wN>`.
   - Each target keeps its own persistent profile. For parallel authenticated slot browsers, log in once per slot with `./scripts/agent pw-login <root|wN>`.
   - Prefer keeping one slot-named session open while iterating, and use the short wrappers for control:
@@ -38,10 +39,9 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 
 ### CRITICAL LAST STEPS
 
-1. At the end of every turn, review the active dev log for new errors, warnings, or unexpected output. Repeatedly iterate on root cause and check until resolved, unless the remaining fix requires out-of-codebase or user action.
-2. After completing edits, create an atomic commit:
+1. After completing edits, create an atomic commit:
    `./agent-commit.sh "<concise descriptive summary>"`
-3. Never merge directly to `dev`. When the user asks to land a ticket, sync the current worktree, rerun gates until green, and open a PR. Follow any slot-specific override instructions exactly.
+2. Never merge directly to `dev`. When the user asks to land a ticket, sync the current worktree, rerun gates until green, and open a PR. Follow any slot-specific override instructions exactly.
 
 -----
 
