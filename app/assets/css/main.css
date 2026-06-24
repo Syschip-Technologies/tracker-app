@@ -268,6 +268,10 @@
   --home-habit-dot-success: color-mix(in srgb, var(--habit-tile-success-bg) 82%, var(--color-green-500) 18%);
   --home-habit-dot-error: color-mix(in srgb, var(--habit-tile-error-bg) 82%, var(--color-red-500) 18%);
   --home-habit-dot-neutral: color-mix(in srgb, var(--ui-color-neutral-500) 66%, var(--light-palette-300));
+  --home-active-phase-pill-bg: var(--app-soft-primary-bg);
+  --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
+  --home-active-phase-pill-border: var(--app-soft-primary-border);
+  --home-active-phase-pill-text: var(--app-soft-primary-text);
   --app-skeleton-base: color-mix(in srgb, var(--ui-bg) 34%, var(--ui-bg-muted) 66%);
   --app-skeleton-edge: color-mix(in srgb, var(--ui-border) 70%, transparent);
   --app-skeleton-highlight: rgb(255 255 255 / 0.28);
@@ -566,6 +570,10 @@
   --home-habit-dot-success: var(--habit-tile-success-bg);
   --home-habit-dot-error: var(--habit-tile-error-bg);
   --home-habit-dot-neutral: var(--habit-in-progress-bg);
+  --home-active-phase-pill-bg: var(--app-soft-primary-bg);
+  --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
+  --home-active-phase-pill-border: var(--app-soft-primary-border);
+  --home-active-phase-pill-text: var(--app-soft-primary-text);
   --home-journal-saved-bg: color-mix(in srgb, var(--color-green-300) 18%, var(--ui-bg));
   --home-journal-saved-border: color-mix(in srgb, var(--color-green-300) 32%, var(--ui-border));
   --home-journal-saved-text: var(--habit-mark-success);
@@ -1002,7 +1010,7 @@ body.app-fullscreen-viewport-lock {
   --resurface-accent: var(--ui-primary);
   --home-card-accent: var(--resurface-accent);
   --resurface-photo-surface: color-mix(in srgb, var(--home-card-accent) 12%, var(--home-panel-elevated-bg));
-  --home-card-accent-top-strength: 45%;
+  --home-card-accent-top-strength: 40%;
   --home-card-accent-bottom-strength: 12%;
 }
 
@@ -1048,6 +1056,16 @@ body.app-fullscreen-viewport-lock {
     var(--resurface-photo-surface) 100%
   );
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
+}
+
+.home-active-phase-pill {
+  background: var(--home-active-phase-pill-bg);
+  border: 1px solid var(--home-active-phase-pill-border);
+  color: var(--home-active-phase-pill-text);
+}
+
+.home-active-phase-pill:hover {
+  background: var(--home-active-phase-pill-hover-bg);
 }
 
 .home-dashboard-card {
