@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { CSSProperties } from 'vue';
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
@@ -50,8 +49,6 @@ const storyColorFamilies = new Set([
   'purple',
   'neutral'
 ]);
-const storyPhaseToneOrder = [500, 300, 700, 200, 800] as const;
-
 const normalizeStoryColorFamily = (key: string | null | undefined) => {
   const safe = (key || 'neutral').toLowerCase().replace(/[^a-z0-9-]/g, '');
   const [family] = safe.split('-');
@@ -66,49 +63,8 @@ const storyColorValue = (key: string | null | undefined) => {
   return `var(--story-phase-${tokenFamily}-${shade})`;
 };
 
-const phaseBaseColorKey = (phase: StoryPhase) => (
-  storyCategoryColorKey(storyCategories.value, phase.categoryId, 'neutral')
-);
 const eventBaseColorKey = (event: StoryEvent) => (
   storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral')
-);
-
-const phaseDisplayColorKeyById = computed(() => {
-  const orderedPhases = [...(props.phases ?? [])].sort((left, right) => {
-    if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
-    if (left.startDate !== right.startDate) return left.startDate.localeCompare(right.startDate);
-    return left.title.localeCompare(right.title);
-  });
-  const toneIndexById = new Map<string, number>();
-  const resolved: Record<string, string> = {};
-
-  orderedPhases.forEach((phase) => {
-    const family = normalizeStoryColorFamily(phaseBaseColorKey(phase));
-    const phaseEnd = phase.endDate ?? todayDateKey.value;
-    const usedToneIndexes = new Set<number>();
-
-    orderedPhases.forEach((other) => {
-      if (other.id === phase.id) return;
-      if (normalizeStoryColorFamily(phaseBaseColorKey(other)) !== family) return;
-      const otherToneIndex = toneIndexById.get(other.id);
-      if (otherToneIndex == null) return;
-      const otherEnd = other.endDate ?? todayDateKey.value;
-      if (phase.startDate <= otherEnd && other.startDate <= phaseEnd) {
-        usedToneIndexes.add(otherToneIndex);
-      }
-    });
-
-    let toneIndex = storyPhaseToneOrder.findIndex((_, index) => !usedToneIndexes.has(index));
-    if (toneIndex === -1) toneIndex = 0;
-    toneIndexById.set(phase.id, toneIndex);
-    resolved[phase.id] = `${family}-${storyPhaseToneOrder[toneIndex]}`;
-  });
-
-  return resolved;
-});
-
-const phaseColor = (phase: StoryPhase) => (
-  storyColorValue(phaseDisplayColorKeyById.value[phase.id] ?? phaseBaseColorKey(phase))
 );
 
 const eventColor = (event: StoryEvent) => storyColorValue(eventBaseColorKey(event));
@@ -121,9 +77,6 @@ const dateFormatter = new Intl.DateTimeFormat('en', {
 });
 
 const formatDate = (dateKey: string) => dateFormatter.format(parseDateKeyToUTC(dateKey));
-const formatMemoryRailDate = (dateKey: string) => (
-  formatDate(dateKey).replace(',', '').split(' ').slice(0, 2).join(' ')
-);
 
 const formatPhaseSubtitle = (phase: StoryPhase) => {
   const endDate = phase.endDate ?? todayDateKey.value;
@@ -142,14 +95,6 @@ const activePhases = computed(() => {
 });
 
 const activePhase = computed(() => activePhases.value[0] ?? null);
-
-const activePhaseStyle = computed<CSSProperties>(() => {
-  const phase = activePhase.value;
-  const accent = phase ? phaseColor(phase) : 'var(--ui-primary)';
-  return {
-    '--story-sidebar-accent': accent
-  } as CSSProperties;
-});
 
 const currentYear = computed(() => parseDateKeyToUTC(todayDateKey.value).getUTCFullYear());
 const currentMonthIndex = computed(() => parseDateKeyToUTC(todayDateKey.value).getUTCMonth());
@@ -173,23 +118,40 @@ const memoriesThisYear = computed(() => (
   )).length
 ));
 
-const phasesThisYear = computed(() => (
-  (props.phases ?? []).filter((phase) => {
-    const end = phase.endDate ?? todayDateKey.value;
-    return phase.startDate <= currentYearEnd.value && end >= currentYearStart.value;
-  }).length
+const phaseStartsThisYear = computed(() => (
+  (props.phases ?? []).filter((phase) => (
+    phase.startDate >= currentYearStart.value && phase.startDate <= currentYearEnd.value
+  )).length
 ));
 
 const monthsLeftThisYear = computed(() => Math.max(0, 11 - currentMonthIndex.value));
 
-const recentMemories = computed(() => (
+const eventsSortedNewest = computed(() => (
   [...(props.events ?? [])]
     .sort((left, right) => {
       if (left.eventDate !== right.eventDate) return right.eventDate.localeCompare(left.eventDate);
       return left.title.localeCompare(right.title);
     })
-    .slice(0, 4)
 ));
+
+const latestMemory = computed(() => eventsSortedNewest.value[0] ?? null);
+const totalMemories = computed(() => props.events?.length ?? 0);
+
+const bestDocumentedYear = computed(() => {
+  const counts = new Map<number, number>();
+  for (const event of props.events ?? []) {
+    const year = Number.parseInt(event.eventDate.slice(0, 4), 10);
+    if (!Number.isFinite(year)) continue;
+    counts.set(year, (counts.get(year) ?? 0) + 1);
+  }
+
+  const best = [...counts.entries()].sort((left, right) => {
+    if (left[1] !== right[1]) return right[1] - left[1];
+    return right[0] - left[0];
+  })[0];
+
+  return best ? { year: best[0], count: best[1] } : null;
+});
 
 const lifeProgress = computed(() => {
   const birthDate = storyBirthDate.value;
@@ -214,12 +176,10 @@ const lifeProgress = computed(() => {
 
 const yearStats = computed(() => [
   { label: 'Memories', value: memoriesThisYear.value },
-  { label: 'Phases active', value: phasesThisYear.value },
-  { label: 'Active now', value: activePhases.value.length },
+  { label: 'Phase starts', value: phaseStartsThisYear.value },
+  { label: 'Current phases', value: activePhases.value.length },
   { label: 'Months left', value: monthsLeftThisYear.value }
 ]);
-
-const yearSecondaryStats = computed(() => yearStats.value.slice(1));
 </script>
 
 <template>
@@ -230,58 +190,59 @@ const yearSecondaryStats = computed(() => yearStats.value.slice(1));
     />
 
     <div class="relative flex-1 space-y-7">
-      <section>
+      <section class="rounded-[1.7rem] border border-default/60 bg-elevated/35 p-2.5 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ui-bg)_72%,transparent)]">
+        <div class="mb-2 flex items-center justify-between px-2">
+          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+            Focus
+          </div>
+          <div class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_65%,var(--ui-text-muted))]" />
+        </div>
         <button
           v-if="activePhase"
           type="button"
-          class="group relative w-full overflow-hidden rounded-[2rem] border border-[color:color-mix(in_srgb,var(--story-sidebar-accent)_34%,transparent)] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--story-sidebar-accent)_18%,var(--ui-bg))_0%,color-mix(in_srgb,var(--ui-bg-elevated)_88%,transparent)_58%,color-mix(in_srgb,var(--story-sidebar-accent)_8%,var(--ui-bg))_100%)] px-4 py-4 text-left shadow-[0_22px_65px_-45px_var(--story-sidebar-accent)] transition-colors hover:border-[color:color-mix(in_srgb,var(--story-sidebar-accent)_54%,transparent)]"
-          :class="hoveredPhaseId === activePhase.id ? 'ring-1 ring-[color:color-mix(in_srgb,var(--story-sidebar-accent)_42%,transparent)]' : ''"
-          :style="activePhaseStyle"
+          class="group relative w-full overflow-hidden rounded-[1.35rem] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg-elevated))_0%,color-mix(in_srgb,var(--ui-bg-elevated)_88%,var(--ui-bg))_100%)] px-4 py-4 text-left transition-colors hover:bg-[linear-gradient(145deg,color-mix(in_srgb,var(--ui-primary)_16%,var(--ui-bg-elevated))_0%,color-mix(in_srgb,var(--ui-bg-elevated)_90%,var(--ui-bg))_100%)]"
+          :class="hoveredPhaseId === activePhase.id ? 'ring-1 ring-[color:color-mix(in_srgb,var(--ui-primary)_38%,transparent)]' : ''"
           @mouseenter="emit('hover-phase', activePhase.id)"
           @mouseleave="emit('hover-phase', null)"
           @click="emit('edit-phase', activePhase.id)"
         >
-          <div class="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[color:color-mix(in_srgb,var(--story-sidebar-accent)_18%,transparent)] blur-2xl" />
+          <div class="absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_12%,transparent)] blur-2xl" />
           <div class="relative flex items-start justify-between gap-4">
             <div class="min-w-0">
-              <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-[color:color-mix(in_srgb,var(--story-sidebar-accent)_82%,var(--ui-text-muted))]">
-                Now
+              <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--ui-primary)_70%,var(--ui-text-muted))]">
+                Active phase
               </div>
-              <div class="mt-3 line-clamp-3 text-lg font-semibold leading-[1.08] tracking-[-0.03em] text-default">
+              <div class="mt-2 line-clamp-3 text-base font-semibold leading-[1.16] tracking-[-0.025em] text-default">
                 {{ activePhase.title }}
               </div>
             </div>
-            <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-[color:var(--story-sidebar-accent)] shadow-[0_0_0_5px_color-mix(in_srgb,var(--story-sidebar-accent)_16%,transparent)]" />
+            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_78%,var(--ui-text-highlighted))] shadow-[0_0_0_5px_color-mix(in_srgb,var(--ui-primary)_12%,transparent)]" />
           </div>
-          <div class="relative mt-4 max-w-[13.5rem] text-xs font-medium leading-snug text-muted">
+          <div class="relative mt-3 max-w-[14rem] text-xs font-medium leading-snug text-muted">
             {{ formatPhaseSubtitle(activePhase) }}
           </div>
         </button>
 
         <div
           v-else
-          class="rounded-[2rem] border border-dashed border-default/80 bg-muted/20 px-4 py-4"
+          class="rounded-[1.35rem] border border-dashed border-default/80 bg-muted/20 px-4 py-4"
         >
-          <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">Now</div>
-          <div class="mt-3 text-lg font-semibold tracking-[-0.03em] text-default">No active phase</div>
+          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Active phase</div>
+          <div class="mt-2 text-base font-semibold tracking-[-0.02em] text-default">No active phase</div>
           <div class="mt-1 text-xs leading-relaxed text-muted">
             Add a phase to mark what this period represents.
           </div>
         </div>
       </section>
 
-      <section class="space-y-4">
-        <div class="flex items-end justify-between">
-          <div>
-            <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
-              {{ currentYear }}
-            </div>
-            <div class="mt-1 text-sm font-semibold tracking-[-0.02em] text-default">
-              Year in motion
-            </div>
+      <section class="rounded-[1.7rem] border border-default/60 bg-elevated/30 p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ui-bg)_70%,transparent)]">
+        <div class="mb-4 flex items-start justify-between">
+          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+            Year track
+            <div class="mt-1 text-sm font-semibold normal-case tracking-[-0.02em] text-default">{{ currentYear }}</div>
           </div>
           <div class="text-right">
-            <div class="text-2xl font-semibold leading-none tracking-[-0.05em] text-default">
+            <div class="text-xl font-semibold leading-none tracking-[-0.05em] text-default">
               {{ currentYearProgress }}%
             </div>
             <div class="mt-1 text-[10px] font-medium text-muted">
@@ -290,87 +251,98 @@ const yearSecondaryStats = computed(() => yearStats.value.slice(1));
           </div>
         </div>
 
-        <div class="h-1 overflow-hidden rounded-full bg-muted/70">
+        <div class="mb-4 h-1 overflow-hidden rounded-full bg-muted/70">
           <div
             class="h-full rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_82%,var(--ui-text-highlighted))]"
             :style="{ width: `${currentYearProgress}%` }"
           />
         </div>
 
-        <div class="grid grid-cols-[1fr_1.05fr] gap-3">
-          <div class="rounded-[1.4rem] bg-elevated/45 px-3.5 py-3.5">
-            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
-              Memories
-            </div>
-            <div class="mt-2 text-4xl font-semibold leading-none tracking-[-0.08em] text-default">
-              {{ memoriesThisYear }}
-            </div>
-          </div>
-          <div class="divide-y divide-default/60 rounded-[1.4rem] bg-muted/25 px-3.5 py-2">
-            <div
-              v-for="stat in yearSecondaryStats"
-              :key="stat.label"
-              class="flex items-center justify-between gap-3 py-2 first:pt-1 last:pb-1"
-            >
-              <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">{{ stat.label }}</span>
-              <span class="text-sm font-semibold tabular-nums text-default">{{ stat.value }}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="storyShowStats && lifeProgress" class="space-y-3">
-        <div class="flex items-center justify-between">
-          <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
-            Lifetime
-          </div>
-          <div class="text-sm font-semibold tabular-nums text-default">{{ lifeProgress.percent }}%</div>
-        </div>
-        <div class="relative h-10">
-          <div class="absolute left-0 right-0 top-1/2 h-px -translate-y-1/2 bg-default/70" />
+        <div class="grid grid-cols-2 gap-2">
           <div
-            class="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_0_6px_color-mix(in_srgb,var(--ui-primary)_16%,transparent)]"
-            :style="{ left: `calc(${lifeProgress.percent}% - 5px)` }"
-          />
-          <div class="absolute left-0 top-7 text-[10px] font-medium text-muted">Age {{ lifeProgress.ageYears }}</div>
-          <div class="absolute right-0 top-7 text-[10px] font-medium text-muted">{{ lifeProgress.yearsAhead }}y ahead</div>
+            v-for="stat in yearStats"
+            :key="stat.label"
+            class="rounded-2xl bg-muted/30 px-3 py-3"
+          >
+            <div class="text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">{{ stat.label }}</div>
+            <div class="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-default">{{ stat.value }}</div>
+          </div>
         </div>
       </section>
 
-      <section class="space-y-3">
-        <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
-          Recent
+      <section v-if="storyShowStats && lifeProgress" class="rounded-[1.7rem] border border-default/60 bg-elevated/30 p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ui-bg)_70%,transparent)]">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+              Life span
+            </div>
+            <div class="mt-1 text-xs font-medium text-muted">Age {{ lifeProgress.ageYears }} of est. {{ LIFE_EXPECTANCY_YEARS }}</div>
+          </div>
+          <div class="text-lg font-semibold tabular-nums tracking-[-0.04em] text-default">{{ lifeProgress.percent }}%</div>
+        </div>
+        <div class="relative mt-4 h-8">
+          <div class="absolute left-0 right-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-muted/70" />
+          <div
+            class="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,var(--ui-text-highlighted))]"
+            :style="{ width: `${lifeProgress.percent}%` }"
+          />
+          <div
+            class="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-[color:var(--story-right-panel-bg)] bg-primary"
+            :style="{ left: `calc(${lifeProgress.percent}% - 6px)` }"
+          />
+        </div>
+        <div class="text-[10px] font-medium text-muted">{{ lifeProgress.yearsAhead }} years ahead</div>
+      </section>
+
+      <section class="rounded-[1.7rem] border border-default/60 bg-elevated/30 p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ui-bg)_70%,transparent)]">
+        <div class="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+          Story pulse
         </div>
 
-        <div v-if="recentMemories.length" class="relative space-y-1.5">
-          <div class="absolute bottom-3 left-[2.55rem] top-3 w-px bg-default/60" />
+        <div v-if="latestMemory || bestDocumentedYear" class="space-y-3">
           <button
-            v-for="event in recentMemories"
-            :key="event.id"
+            v-if="latestMemory"
             type="button"
-            class="group relative grid w-full grid-cols-[3.55rem_1fr] items-start gap-2 rounded-2xl px-1.5 py-2.5 text-left transition-colors hover:bg-elevated/45"
-            :class="hoveredMonthKey === monthKeyForDate(event.eventDate) ? 'bg-elevated/45' : ''"
-            @mouseenter="emit('hover-month', monthKeyForDate(event.eventDate))"
+            class="w-full rounded-2xl bg-muted/30 px-3 py-3 text-left transition-colors hover:bg-muted/45"
+            :class="hoveredMonthKey === monthKeyForDate(latestMemory.eventDate) ? 'bg-muted/45' : ''"
+            @mouseenter="emit('hover-month', monthKeyForDate(latestMemory.eventDate))"
             @mouseleave="emit('hover-month', null)"
-            @click="emit('edit-event', event.id)"
+            @click="emit('edit-event', latestMemory.id)"
           >
-            <div class="pt-0.5 text-[10px] font-bold uppercase leading-tight tracking-[0.09em] text-muted">
-              {{ formatMemoryRailDate(event.eventDate) }}
-            </div>
-            <div class="relative min-w-0 pl-4">
+            <div class="flex items-center gap-2">
               <span
-                class="absolute left-[-0.45rem] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-[color:var(--story-right-panel-bg)]"
-                :style="{ backgroundColor: eventColor(event) }"
+                class="h-2.5 w-2.5 rounded-full"
+                :style="{ backgroundColor: eventColor(latestMemory) }"
               />
-              <div class="line-clamp-2 text-sm font-semibold leading-tight text-default">
-                {{ event.title }}
-              </div>
+              <span class="text-[10px] font-bold uppercase tracking-[0.13em] text-muted">Latest memory</span>
+            </div>
+            <div class="mt-2 line-clamp-2 text-sm font-semibold leading-tight text-default">
+              {{ latestMemory.title }}
+            </div>
+            <div class="mt-1 text-xs font-medium text-muted">
+              {{ formatDate(latestMemory.eventDate) }}
             </div>
           </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="rounded-2xl bg-muted/25 px-3 py-3">
+              <div class="text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Total memories</div>
+              <div class="mt-2 text-xl font-semibold tracking-[-0.04em] text-default">{{ totalMemories }}</div>
+            </div>
+            <div class="rounded-2xl bg-muted/25 px-3 py-3">
+              <div class="text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Best year</div>
+              <div class="mt-2 text-xl font-semibold tracking-[-0.04em] text-default">
+                {{ bestDocumentedYear?.year ?? '-' }}
+              </div>
+              <div v-if="bestDocumentedYear" class="mt-0.5 text-[10px] font-medium text-muted">
+                {{ bestDocumentedYear.count }} memories
+              </div>
+            </div>
+          </div>
         </div>
 
         <div v-else class="rounded-2xl border border-dashed border-default/75 bg-muted/20 px-3.5 py-3 text-sm text-muted">
-          No memories yet.
+          Add memories to build a pulse for this story.
         </div>
       </section>
     </div>
@@ -379,20 +351,20 @@ const yearSecondaryStats = computed(() => yearStats.value.slice(1));
       <div class="grid grid-cols-2 gap-2.5">
         <UButton
           block
-          color="primary"
+          color="neutral"
           variant="soft"
           icon="i-lucide-plus"
           label="Phase"
-          class="justify-center rounded-2xl"
+          class="justify-center rounded-2xl bg-[color:color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg-elevated))] text-[color:color-mix(in_srgb,var(--ui-primary)_72%,var(--ui-text-highlighted))] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_16%,var(--ui-bg-elevated))]"
           @click="emit('create-phase')"
         />
         <UButton
           block
-          color="error"
+          color="neutral"
           variant="soft"
           icon="i-lucide-plus"
           label="Memory"
-          class="justify-center rounded-2xl"
+          class="justify-center rounded-2xl bg-[color:color-mix(in_srgb,var(--ui-color-neutral-500)_14%,var(--ui-bg-elevated))] text-[color:color-mix(in_srgb,var(--ui-text-highlighted)_82%,var(--ui-primary))] hover:bg-[color:color-mix(in_srgb,var(--ui-color-neutral-500)_20%,var(--ui-bg-elevated))]"
           @click="emit('create-event', todayDateKey)"
         />
       </div>

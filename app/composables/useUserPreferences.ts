@@ -262,6 +262,7 @@ export function useUserPreferences() {
   const neutralCookie = getCookie('tracker-neutral');
   const pinnedCookie = getCookie('tracker-sidebar-pinned');
   const showMonthsCookie = getCookie('tracker-journal-show-months');
+  const storyShowStatsCookie = getCookie('tracker-story-show-stats');
   const yearCookie = getCookie('tracker-journal-year');
   const monthCookie = getCookie('tracker-journal-month');
   const weekStartsOnCookie = getCookie('tracker-week-starts-on');
@@ -280,6 +281,9 @@ export function useUserPreferences() {
   }
   if (showMonthsCookie != null) {
     cookieDefaults.journalShowMonths = showMonthsCookie === '1' || showMonthsCookie === 'true';
+  }
+  if (storyShowStatsCookie != null) {
+    cookieDefaults.storyShowStats = storyShowStatsCookie === '1' || storyShowStatsCookie === 'true';
   }
   if (yearCookie) {
     const y = Number(yearCookie);
@@ -889,6 +893,9 @@ export function useUserPreferences() {
   const setStoryShowStats = (value: boolean) => {
     if (state.value.storyShowStats === value) return;
     state.value = { ...state.value, storyShowStats: value };
+    if (import.meta.client && !isDemoMode.value) {
+      try { document.cookie = `tracker-story-show-stats=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
+    }
   };
 
   const setTheme = (value: ThemePreference) => {
@@ -1114,7 +1121,7 @@ export function useUserPreferences() {
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
     storyBirthDate: computed(() => state.value.storyBirthDate),
     storyTimeZone: computed(() => state.value.storyTimeZone),
-    storyShowStats: computed(() => state.value.storyShowStats),
+    storyShowStats: computed(() => state.value.storyShowStats !== false),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),

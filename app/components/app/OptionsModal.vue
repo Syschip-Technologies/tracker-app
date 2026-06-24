@@ -585,7 +585,7 @@ const commitHabitsUsePartialFill = (value: boolean) => commitOption(() => setHab
 const commitHabitsShowStreakPill = (value: boolean) => commitOption(() => setHabitsShowStreakPill(value));
 const commitHabitsShowHistoryFooter = (value: boolean) => commitOption(() => setHabitsShowHistoryFooter(value));
 const commitHabitsSectionCollapse = (value: boolean) => commitOption(() => setHabitsSectionCollapse(value));
-const commitStoryShowStats = (value: boolean) => commitOption(() => setStoryShowStats(value));
+const commitStoryShowStats = (value: boolean | undefined) => commitOption(() => setStoryShowStats(value === true));
 const loginDefaultDisplayName = computed(() => {
   const currentUser = user.value as any;
   const fullName = String(currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim();
@@ -1182,7 +1182,7 @@ const open = computed({
                   <USwitch
                     :model-value="storyShowStats"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="commitStoryShowStats"
+                    @update:model-value="(value) => commitStoryShowStats(value)"
                   />
                 </div>
               </div>
