@@ -1001,9 +1001,9 @@ body.app-fullscreen-viewport-lock {
 .home-resurfacing-card-shell {
   --resurface-accent: var(--ui-primary);
   --home-card-accent: var(--resurface-accent);
-  --resurface-photo-surface: color-mix(in srgb, var(--resurface-accent) 11%, var(--home-panel-elevated-bg));
-  --home-card-accent-top-strength: 16%;
-  --home-card-accent-bottom-strength: 9%;
+  --resurface-photo-surface: color-mix(in srgb, var(--home-card-accent) 30%, var(--home-panel-bg));
+  --home-card-accent-top-strength: 45%;
+  --home-card-accent-bottom-strength: 12%;
 }
 
 .home-resurfacing-card--journal,
@@ -1046,13 +1046,13 @@ body.app-fullscreen-viewport-lock {
     radial-gradient(
       138% 126% at 50% 14%,
       var(--resurface-photo-surface) 0%,
-      color-mix(in srgb, var(--resurface-accent) 5%, var(--home-panel-elevated-bg)) 42%,
+      color-mix(in srgb, var(--home-card-accent) 8%, var(--home-panel-elevated-bg)) 42%,
       transparent 88%
     ),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--home-panel-elevated-bg) 96%, var(--resurface-accent) 3%) 0%,
-      color-mix(in srgb, var(--home-panel-elevated-bg) 90%, var(--resurface-accent) 8%) 100%
+      color-mix(in srgb, var(--home-panel-elevated-bg) 96%, var(--home-card-accent) 3%) 0%,
+      color-mix(in srgb, var(--home-panel-elevated-bg) 90%, var(--home-card-accent) 8%) 100%
     );
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
 }
