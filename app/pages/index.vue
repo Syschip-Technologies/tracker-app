@@ -1452,17 +1452,21 @@ onBeforeUnmount(() => {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
 }
 
 .capture-label {
+  min-width: 0;
   color: var(--lp-t1);
   font-family: var(--lp-display);
   font-size: 18px;
   font-weight: 500;
   letter-spacing: -0.015em;
-  line-height: 1.2;
+  line-height: 34px;
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .capture-note {
@@ -1696,41 +1700,57 @@ onBeforeUnmount(() => {
 .trust-list {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-items: start;
-  gap: clamp(16px, 2vw, 26px);
-  padding-top: 6px;
-  background: transparent;
+  align-items: stretch;
+  gap: clamp(14px, 1.6vw, 20px);
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 30px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.026), rgba(255, 255, 255, 0.008)),
+    rgba(255, 255, 255, 0.006);
 }
 
 .trust-item {
   --trust-accent: rgba(96, 165, 250, 0.78);
   --trust-glow: rgba(59, 130, 246, 0.11);
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  min-height: 244px;
-  padding: 24px 22px;
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  border-radius: 28px;
+  gap: 10px;
+  min-height: 188px;
+  padding: 22px 20px 24px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.082);
+  border-radius: 22px;
   background:
-    radial-gradient(circle at 50% 50%, var(--trust-glow), transparent 68%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.018)),
-    rgba(255, 255, 255, 0.012);
+    radial-gradient(circle at 50% 48%, var(--trust-glow), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012)),
+    #111218;
   box-shadow:
-    0 22px 54px rgba(0, 0, 0, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    0 18px 44px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+.trust-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 22px;
+  left: 22px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--trust-accent), transparent);
+  opacity: 0.8;
 }
 
 .trust-item:nth-child(1) {
   --trust-accent: rgba(96, 165, 250, 0.82);
   --trust-glow: rgba(59, 130, 246, 0.13);
-  margin-top: 20px;
 }
 
 .trust-item:nth-child(2) {
   --trust-accent: rgba(147, 197, 253, 0.82);
   --trust-glow: rgba(96, 165, 250, 0.11);
-  margin-top: 104px;
 }
 
 .trust-item:nth-child(3) {
@@ -1741,18 +1761,16 @@ onBeforeUnmount(() => {
 .trust-item:nth-child(4) {
   --trust-accent: rgba(147, 197, 253, 0.82);
   --trust-glow: rgba(96, 165, 250, 0.11);
-  margin-top: 100px;
 }
 
 .trust-item:nth-child(5) {
   --trust-accent: rgba(96, 165, 250, 0.82);
   --trust-glow: rgba(59, 130, 246, 0.13);
-  margin-top: 4px;
 }
 
 .trust-icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   flex: 0 0 auto;
   color: var(--trust-accent);
 }
@@ -1760,8 +1778,9 @@ onBeforeUnmount(() => {
 .trust-title-row {
   display: flex;
   min-width: 0;
+  min-height: 34px;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
 }
 
 .trust-item h3 {
@@ -1773,10 +1792,13 @@ onBeforeUnmount(() => {
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  text-wrap: balance;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .trust-item p {
+  margin-left: 30px;
   color: var(--lp-t2);
   font-family: var(--lp-body);
   font-size: clamp(14px, 1.1vw, 15.5px);
@@ -2137,12 +2159,6 @@ onBeforeUnmount(() => {
     grid-column: auto;
     min-height: 0;
     margin-top: 0;
-    border-left: 0;
-    border-top: 1px solid var(--lp-b);
-  }
-
-  .trust-item:first-child {
-    border-top: 0;
   }
 }
 
