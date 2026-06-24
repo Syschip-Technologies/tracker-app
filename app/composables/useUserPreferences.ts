@@ -886,6 +886,11 @@ export function useUserPreferences() {
     writeStorySetupCache(authUserId.value ?? null, state.value);
   };
 
+  const setStoryShowStats = (value: boolean) => {
+    if (state.value.storyShowStats === value) return;
+    state.value = { ...state.value, storyShowStats: value };
+  };
+
   const setTheme = (value: ThemePreference) => {
     if (state.value.theme === value) return;
     state.value = { ...state.value, theme: value };
@@ -1109,6 +1114,7 @@ export function useUserPreferences() {
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
     storyBirthDate: computed(() => state.value.storyBirthDate),
     storyTimeZone: computed(() => state.value.storyTimeZone),
+    storyShowStats: computed(() => state.value.storyShowStats),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
@@ -1145,6 +1151,7 @@ export function useUserPreferences() {
     setHabitsUsePartialFill,
     setStoryBirthDate,
     setStoryTimeZone,
+    setStoryShowStats,
     setTheme,
     setBodyFont,
     setTitleFont,
