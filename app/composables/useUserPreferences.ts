@@ -119,7 +119,7 @@ const writeLocalCache = (
 
 const readStorySetupCache = (
   userId: string | null | undefined
-): Pick<UserPreferences, 'storyBirthDate' | 'storyTimeZone'> | null => {
+): Pick<UserPreferences, 'storyBirthDate' | 'storyTimeZone' | 'storyLifeExpectancyYears'> | null => {
   if (!import.meta.client) {
     return null;
   }
@@ -136,7 +136,8 @@ const readStorySetupCache = (
     if (!prefs.storyBirthDate) return null;
     return {
       storyBirthDate: prefs.storyBirthDate ?? null,
-      storyTimeZone: prefs.storyTimeZone ?? null
+      storyTimeZone: prefs.storyTimeZone ?? null,
+      storyLifeExpectancyYears: prefs.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears
     };
   } catch {
     return null;
@@ -161,7 +162,8 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
       JSON.stringify({
         prefs: {
           storyBirthDate: prefs.storyBirthDate ?? null,
-          storyTimeZone: prefs.storyTimeZone ?? null
+          storyTimeZone: prefs.storyTimeZone ?? null,
+          storyLifeExpectancyYears: prefs.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears
         }
       })
     );
@@ -473,7 +475,8 @@ export function useUserPreferences() {
     state.value = {
       ...state.value,
       storyBirthDate: storySetup.storyBirthDate,
-      storyTimeZone: storySetup.storyTimeZone
+      storyTimeZone: storySetup.storyTimeZone,
+      storyLifeExpectancyYears: storySetup.storyLifeExpectancyYears
     };
     queueMicrotask(() => {
       isApplying.value = false;
@@ -898,6 +901,13 @@ export function useUserPreferences() {
     }
   };
 
+  const setStoryLifeExpectancyYears = (value: number) => {
+    const next = Math.min(130, Math.max(40, Math.round(value)));
+    if (state.value.storyLifeExpectancyYears === next) return;
+    state.value = { ...state.value, storyLifeExpectancyYears: next };
+    writeStorySetupCache(authUserId.value ?? null, state.value);
+  };
+
   const setTheme = (value: ThemePreference) => {
     if (state.value.theme === value) return;
     state.value = { ...state.value, theme: value };
@@ -1122,6 +1132,7 @@ export function useUserPreferences() {
     storyBirthDate: computed(() => state.value.storyBirthDate),
     storyTimeZone: computed(() => state.value.storyTimeZone),
     storyShowStats: computed(() => state.value.storyShowStats !== false),
+    storyLifeExpectancyYears: computed(() => state.value.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
@@ -1159,6 +1170,7 @@ export function useUserPreferences() {
     setStoryBirthDate,
     setStoryTimeZone,
     setStoryShowStats,
+    setStoryLifeExpectancyYears,
     setTheme,
     setBodyFont,
     setTitleFont,

@@ -26,11 +26,10 @@ const emit = defineEmits<{
   'update:section-mode': [value: StorySectionMode];
 }>();
 
-const LIFE_EXPECTANCY_YEARS = 75;
 const MS_PER_DAY = 86_400_000;
 
 const todayDateKey = computed(() => todayKey());
-const { storyBirthDate, storyCategories, storyShowStats } = useUserPreferences();
+const { storyBirthDate, storyCategories, storyShowStats, storyLifeExpectancyYears } = useUserPreferences();
 
 const storyColorFamilies = new Set([
   'blue',
@@ -162,15 +161,17 @@ const lifeProgress = computed(() => {
   if (today.getTime() < birth.getTime()) return null;
 
   const livedDays = Math.max(0, Math.floor((today.getTime() - birth.getTime()) / MS_PER_DAY));
-  const expectedDays = LIFE_EXPECTANCY_YEARS * 365.2425;
+  const expectedYears = storyLifeExpectancyYears.value ?? 80;
+  const expectedDays = expectedYears * 365.2425;
   const percent = Math.min(100, Math.max(0, Math.round((livedDays / expectedDays) * 100)));
   const ageYears = Math.max(0, Math.floor(livedDays / 365.2425));
-  const yearsAhead = Math.max(0, Math.round(LIFE_EXPECTANCY_YEARS - livedDays / 365.2425));
+  const yearsAhead = Math.max(0, Math.round(expectedYears - livedDays / 365.2425));
 
   return {
     percent,
     ageYears,
-    yearsAhead
+    yearsAhead,
+    expectedYears
   };
 });
 
@@ -189,53 +190,33 @@ const yearStats = computed(() => [
       style="background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--ui-primary) 12%, transparent), transparent 68%);"
     />
 
-    <div class="relative flex-1 space-y-7">
-      <section class="rounded-[1.7rem] border border-default/60 bg-elevated/35 p-2.5 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ui-bg)_72%,transparent)]">
-        <div class="mb-2 flex items-center justify-between px-2">
-          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
-            Focus
-          </div>
-          <div class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_65%,var(--ui-text-muted))]" />
-        </div>
-        <button
-          v-if="activePhase"
-          type="button"
-          class="group relative w-full overflow-hidden rounded-[1.35rem] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg-elevated))_0%,color-mix(in_srgb,var(--ui-bg-elevated)_88%,var(--ui-bg))_100%)] px-4 py-4 text-left transition-colors hover:bg-[linear-gradient(145deg,color-mix(in_srgb,var(--ui-primary)_16%,var(--ui-bg-elevated))_0%,color-mix(in_srgb,var(--ui-bg-elevated)_90%,var(--ui-bg))_100%)]"
-          :class="hoveredPhaseId === activePhase.id ? 'ring-1 ring-[color:color-mix(in_srgb,var(--ui-primary)_38%,transparent)]' : ''"
-          @mouseenter="emit('hover-phase', activePhase.id)"
-          @mouseleave="emit('hover-phase', null)"
-          @click="emit('edit-phase', activePhase.id)"
-        >
-          <div class="absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_12%,transparent)] blur-2xl" />
-          <div class="relative flex items-start justify-between gap-4">
-            <div class="min-w-0">
-              <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--ui-primary)_70%,var(--ui-text-muted))]">
-                Active phase
-              </div>
-              <div class="mt-2 line-clamp-3 text-base font-semibold leading-[1.16] tracking-[-0.025em] text-default">
-                {{ activePhase.title }}
-              </div>
+    <div class="relative flex-1 space-y-5">
+      <button
+        v-if="activePhase"
+        type="button"
+        class="group relative w-full overflow-hidden rounded-sm border border-default/60 bg-[color:var(--story-right-panel-block-bg)] px-4 py-4 text-left shadow-sm transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+        :class="hoveredPhaseId === activePhase.id ? 'ring-1 ring-[color:color-mix(in_srgb,var(--ui-primary)_38%,transparent)]' : ''"
+        @mouseenter="emit('hover-phase', activePhase.id)"
+        @mouseleave="emit('hover-phase', null)"
+        @click="emit('edit-phase', activePhase.id)"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--ui-primary)_76%,var(--ui-text-muted))]">
+              Active phase
             </div>
-            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_78%,var(--ui-text-highlighted))] shadow-[0_0_0_5px_color-mix(in_srgb,var(--ui-primary)_12%,transparent)]" />
+            <div class="mt-2 line-clamp-3 text-base font-semibold leading-[1.16] tracking-[-0.025em] text-default">
+              {{ activePhase.title }}
+            </div>
           </div>
-          <div class="relative mt-3 max-w-[14rem] text-xs font-medium leading-snug text-muted">
-            {{ formatPhaseSubtitle(activePhase) }}
-          </div>
-        </button>
-
-        <div
-          v-else
-          class="rounded-[1.35rem] border border-dashed border-default/80 bg-muted/20 px-4 py-4"
-        >
-          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Active phase</div>
-          <div class="mt-2 text-base font-semibold tracking-[-0.02em] text-default">No active phase</div>
-          <div class="mt-1 text-xs leading-relaxed text-muted">
-            Add a phase to mark what this period represents.
-          </div>
+          <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_78%,var(--ui-text-highlighted))]" />
         </div>
-      </section>
+        <div class="mt-3 max-w-[14rem] text-xs font-medium leading-snug text-muted">
+          {{ formatPhaseSubtitle(activePhase) }}
+        </div>
+      </button>
 
-      <section class="rounded-[1.7rem] border border-default/60 bg-elevated/30 p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ui-bg)_70%,transparent)]">
+      <section class="rounded-sm border border-default/60 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
         <div class="mb-4 flex items-start justify-between">
           <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
             Year track
@@ -262,7 +243,7 @@ const yearStats = computed(() => [
           <div
             v-for="stat in yearStats"
             :key="stat.label"
-            class="rounded-2xl bg-muted/30 px-3 py-3"
+            class="rounded-sm bg-[color:var(--story-right-panel-tile-bg)] px-3 py-3"
           >
             <div class="text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">{{ stat.label }}</div>
             <div class="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-default">{{ stat.value }}</div>
@@ -270,13 +251,13 @@ const yearStats = computed(() => [
         </div>
       </section>
 
-      <section v-if="storyShowStats && lifeProgress" class="rounded-[1.7rem] border border-default/60 bg-elevated/30 p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ui-bg)_70%,transparent)]">
+      <section v-if="storyShowStats && lifeProgress" class="rounded-sm border border-default/60 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
         <div class="flex items-center justify-between">
           <div>
             <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
               Life span
             </div>
-            <div class="mt-1 text-xs font-medium text-muted">Age {{ lifeProgress.ageYears }} of est. {{ LIFE_EXPECTANCY_YEARS }}</div>
+            <div class="mt-1 text-xs font-medium text-muted">Age {{ lifeProgress.ageYears }} of est. {{ lifeProgress.expectedYears }}</div>
           </div>
           <div class="text-lg font-semibold tabular-nums tracking-[-0.04em] text-default">{{ lifeProgress.percent }}%</div>
         </div>
@@ -294,7 +275,7 @@ const yearStats = computed(() => [
         <div class="text-[10px] font-medium text-muted">{{ lifeProgress.yearsAhead }} years ahead</div>
       </section>
 
-      <section class="rounded-[1.7rem] border border-default/60 bg-elevated/30 p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ui-bg)_70%,transparent)]">
+      <section class="rounded-sm border border-default/60 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
         <div class="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
           Story pulse
         </div>
@@ -303,8 +284,8 @@ const yearStats = computed(() => [
           <button
             v-if="latestMemory"
             type="button"
-            class="w-full rounded-2xl bg-muted/30 px-3 py-3 text-left transition-colors hover:bg-muted/45"
-            :class="hoveredMonthKey === monthKeyForDate(latestMemory.eventDate) ? 'bg-muted/45' : ''"
+            class="w-full rounded-sm bg-[color:var(--story-right-panel-tile-bg)] px-3 py-3 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+            :class="hoveredMonthKey === monthKeyForDate(latestMemory.eventDate) ? 'bg-[color:var(--story-right-panel-block-bg-hover)]' : ''"
             @mouseenter="emit('hover-month', monthKeyForDate(latestMemory.eventDate))"
             @mouseleave="emit('hover-month', null)"
             @click="emit('edit-event', latestMemory.id)"
@@ -325,11 +306,11 @@ const yearStats = computed(() => [
           </button>
 
           <div class="grid grid-cols-2 gap-2">
-            <div class="rounded-2xl bg-muted/25 px-3 py-3">
+            <div class="rounded-sm bg-[color:var(--story-right-panel-tile-bg)] px-3 py-3">
               <div class="text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Total memories</div>
               <div class="mt-2 text-xl font-semibold tracking-[-0.04em] text-default">{{ totalMemories }}</div>
             </div>
-            <div class="rounded-2xl bg-muted/25 px-3 py-3">
+            <div class="rounded-sm bg-[color:var(--story-right-panel-tile-bg)] px-3 py-3">
               <div class="text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Best year</div>
               <div class="mt-2 text-xl font-semibold tracking-[-0.04em] text-default">
                 {{ bestDocumentedYear?.year ?? '-' }}
@@ -341,7 +322,7 @@ const yearStats = computed(() => [
           </div>
         </div>
 
-        <div v-else class="rounded-2xl border border-dashed border-default/75 bg-muted/20 px-3.5 py-3 text-sm text-muted">
+        <div v-else class="rounded-sm border border-dashed border-default/75 bg-[color:var(--story-right-panel-tile-bg)] px-3.5 py-3 text-sm text-muted">
           Add memories to build a pulse for this story.
         </div>
       </section>
@@ -355,7 +336,7 @@ const yearStats = computed(() => [
           variant="soft"
           icon="i-lucide-plus"
           label="Phase"
-          class="justify-center rounded-2xl bg-[color:color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg-elevated))] text-[color:color-mix(in_srgb,var(--ui-primary)_72%,var(--ui-text-highlighted))] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_16%,var(--ui-bg-elevated))]"
+          class="justify-center rounded-sm bg-[color:var(--story-action-phase-bg)] text-[color:var(--story-action-phase-text)] hover:bg-[color:var(--story-action-phase-bg-hover)]"
           @click="emit('create-phase')"
         />
         <UButton
@@ -364,7 +345,7 @@ const yearStats = computed(() => [
           variant="soft"
           icon="i-lucide-plus"
           label="Memory"
-          class="justify-center rounded-2xl bg-[color:color-mix(in_srgb,var(--ui-color-neutral-500)_14%,var(--ui-bg-elevated))] text-[color:color-mix(in_srgb,var(--ui-text-highlighted)_82%,var(--ui-primary))] hover:bg-[color:color-mix(in_srgb,var(--ui-color-neutral-500)_20%,var(--ui-bg-elevated))]"
+          class="justify-center rounded-sm bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
           @click="emit('create-event', todayDateKey)"
         />
       </div>

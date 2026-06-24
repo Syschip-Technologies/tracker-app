@@ -1987,37 +1987,34 @@ const baseRailD = computed(() => {
       class="absolute left-0 right-0 z-40"
       :style="canvasCoordinatePlaneStyle"
     >
+      <div class="pointer-events-none absolute inset-0 bg-[color:var(--story-empty-canvas-blur-bg)] backdrop-blur-[2px]" />
       <div
-        class="absolute overflow-hidden rounded-[1.65rem] border border-default/60 bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_88%,transparent)] px-5 py-5 text-center shadow-[0_26px_80px_-56px_var(--ui-primary)] backdrop-blur-md"
+        class="absolute overflow-hidden rounded-xl border border-default/70 bg-[color:var(--story-empty-panel-bg)] px-6 py-5 shadow-lg"
         :style="emptyStoryPanelStyle"
       >
-        <div class="pointer-events-none absolute inset-x-10 -top-20 h-28 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_16%,transparent)] blur-2xl" />
-        <div class="relative mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,var(--ui-bg-elevated))] text-[color:color-mix(in_srgb,var(--ui-primary)_78%,var(--ui-text-highlighted))]">
-          <UIcon name="i-lucide-sparkles" class="h-5 w-5" />
-        </div>
-        <div class="relative font-display text-lg font-semibold tracking-[-0.035em] text-default">
+        <div class="font-display text-lg font-semibold tracking-tight text-default">
           Start building your story
         </div>
-        <p class="relative mt-2 text-sm leading-relaxed text-muted">
+        <p class="mt-2 text-sm leading-relaxed text-muted">
           Add a phase or memory to begin shaping your timeline.
         </p>
-        <div class="relative mt-4 grid grid-cols-2 gap-2">
+        <div class="mt-5 grid grid-cols-2 gap-2.5">
           <UButton
             block
-            color="primary"
-            variant="soft"
+            color="neutral"
+            variant="ghost"
             icon="i-lucide-plus"
             label="Phase"
-            class="justify-center rounded-2xl"
+            class="justify-center rounded-sm bg-[color:var(--story-action-phase-bg)] text-[color:var(--story-action-phase-text)] hover:bg-[color:var(--story-action-phase-bg-hover)]"
             @click="emit('create-phase', nowKey)"
           />
           <UButton
             block
             color="neutral"
-            variant="soft"
+            variant="ghost"
             icon="i-lucide-plus"
             label="Memory"
-            class="justify-center rounded-2xl"
+            class="justify-center rounded-sm bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
             @click="emit('create-event', nowKey)"
           />
         </div>
