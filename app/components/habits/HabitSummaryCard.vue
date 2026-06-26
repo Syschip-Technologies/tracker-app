@@ -463,7 +463,13 @@ const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   }
 
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
-  if (noProgressUnmet || marker.tone === 'neutral') {
+  if (noProgressUnmet) {
+    return marker.tone === 'error'
+      ? 'bg-[color:var(--habit-state-error-surface)]'
+      : 'bg-[color:var(--habit-state-warning-surface)]';
+  }
+
+  if (marker.tone === 'neutral') {
     return 'bg-[color:var(--habit-tile-muted-bg)]';
   }
 
