@@ -596,7 +596,7 @@ function markerVisualForDay(
     todayKey.value,
     periodOptions.value
   ).color;
-  const unreportedCadenceWindow = usesMultiDayCadence(habit) && !periodStatus.hasReports && actual <= 0;
+  const unreportedCadenceDay = usesMultiDayCadence(habit) && !hasReport && actual <= 0;
   const isCurrentCadenceWindow = periodStatus.start <= todayKey.value && periodStatus.end >= todayKey.value;
 
   let fill = 0;
@@ -622,7 +622,7 @@ function markerVisualForDay(
       if (actual > 0) {
         fill = markerFillForUi(1);
         tone = 'success';
-      } else if (unreportedCadenceWindow) {
+      } else if (unreportedCadenceDay) {
         fill = 0;
         tone = 'neutral';
       } else {
@@ -634,7 +634,10 @@ function markerVisualForDay(
       fill = markerFillForUi(ratio);
 
       if (direction === 'at-most') {
-        if (hasReport && actual <= 0) {
+        if (unreportedCadenceDay) {
+          fill = 0;
+          tone = 'neutral';
+        } else if (hasReport && actual <= 0) {
           // Explicit "not done" report for avoid goals should show a solid success fill.
           fill = markerFillForUi(1);
           tone = 'success';
@@ -657,7 +660,7 @@ function markerVisualForDay(
         } else {
           tone = periodVisualTone;
         }
-        if (unreportedCadenceWindow) {
+        if (unreportedCadenceDay) {
           tone = 'neutral';
           fill = 0;
         } else if (tone === 'error' && actual <= 0) {
@@ -672,7 +675,7 @@ function markerVisualForDay(
     }
 
     const noProgressOrFill = actual <= 0 && fill <= 0;
-    if (outcomeCollapsed && noProgressOrFill) {
+    if (outcomeCollapsed && noProgressOrFill && !unreportedCadenceDay) {
       if (isPastDay || dateKey === todayKey.value) {
         tone = periodVisualTone;
       }
