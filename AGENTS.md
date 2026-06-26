@@ -41,6 +41,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 
 1. After completing edits, create an atomic commit:
    `./agent-commit.sh "<concise descriptive summary>"`
+   Avoid diff checks and final line refs unless truly necessary.
 2. Never merge directly to `dev`. When the user asks to land a ticket, sync the current worktree, rerun gates until green, and open a PR. Follow any slot-specific override instructions exactly.
 
 -----
