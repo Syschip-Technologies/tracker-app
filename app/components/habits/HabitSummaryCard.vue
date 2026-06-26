@@ -760,7 +760,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="hasPartialCycleTileFill(marker)"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.35rem] border border-[color:var(--habit-tile-muted-border)]"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.35rem] border border-[color:var(--habit-tile-muted-bg)]"
                     />
                     <div
                       v-if="marker.isToday"
@@ -790,7 +790,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="hasPartialCycleTileFill(marker)"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.35rem] border border-[color:var(--habit-tile-muted-border)]"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.35rem] border border-[color:var(--habit-tile-muted-bg)]"
                     />
                     <div
                       v-if="marker.isToday"
@@ -847,7 +847,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="hasPartialCycleTileFill(marker)"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.25rem] border border-[color:var(--habit-tile-muted-border)]"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.25rem] border border-[color:var(--habit-tile-muted-bg)]"
                     />
                     <div
                       v-if="marker.isToday"
@@ -876,7 +876,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       v-if="hasPartialCycleTileFill(marker)"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.25rem] border border-[color:var(--habit-tile-muted-border)]"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.25rem] border border-[color:var(--habit-tile-muted-bg)]"
                     />
                     <div
                       v-if="marker.isToday"
