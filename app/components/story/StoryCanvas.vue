@@ -768,13 +768,16 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
 
 const STORY_CONTEXT_PILL_TOP_PX = 14;
 const STORY_CONTEXT_PILL_LEFT_INSET_PX = 16;
-const STORY_CONTEXT_PILL_SECTION_MAX_WIDTH_PX = 210;
+const STORY_CONTEXT_PILL_WIDTH_PX = 430;
+const STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT = 3;
+const STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX = 164;
+const STORY_CONTEXT_MEMORY_ITEM_MAX_WIDTH_PX = 154;
 const storyContextPillStyle = computed(() => {
   const left = Math.round(canvasViewportLeftPx.value + storyFieldLeftPx.value + STORY_CONTEXT_PILL_LEFT_INSET_PX);
   return {
     left: `${left}px`,
     top: `calc(var(--app-header-h, 56px) + ${STORY_CONTEXT_PILL_TOP_PX}px)`,
-    maxWidth: `${Math.max(320, storyFieldWidthPx.value - 32)}px`
+    width: `${Math.min(STORY_CONTEXT_PILL_WIDTH_PX, Math.max(320, storyFieldWidthPx.value - 32))}px`
   };
 });
 
@@ -796,22 +799,6 @@ const contextDateKey = computed(() => dateKeyForCanvasY(viewportProbeY.value));
 const contextYear = computed(() => parseDateKeyToUTC(contextDateKey.value).getUTCFullYear());
 const contextYearStart = computed(() => `${contextYear.value}-01-01`);
 const contextYearEnd = computed(() => `${contextYear.value}-12-31`);
-const estimatedContextPillLines = (title: string) => Math.max(
-  1,
-  Math.ceil(title.trim().length / 25)
-);
-const takeContextPillItems = <T extends { title: string }>(items: T[]) => {
-  const selected: T[] = [];
-  let lines = 0;
-  for (const item of items) {
-    const nextLines = estimatedContextPillLines(item.title);
-    if (selected.length >= 3) break;
-    if (selected.length > 0 && lines + nextLines > 4) break;
-    selected.push(item);
-    lines += nextLines;
-  }
-  return selected;
-};
 const contextYearPhaseCandidates = computed<StoryContextPillPhase[]>(() => (
   routedPhases.value
     .filter((phase) => {
@@ -832,8 +819,9 @@ const contextYearPhaseCandidates = computed<StoryContextPillPhase[]>(() => (
       color: phaseDisplayColor(phase.id)
     }))
 ));
-const contextYearPhases = computed<StoryContextPillPhase[]>(() => takeContextPillItems(contextYearPhaseCandidates.value));
-const contextYearPhaseTotal = computed(() => contextYearPhaseCandidates.value.length);
+const contextYearPhases = computed<StoryContextPillPhase[]>(() => (
+  contextYearPhaseCandidates.value.slice(0, STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT)
+));
 const contextYearMemoryCandidates = computed<StoryContextPillMemory[]>(() => (
   routedEvents.value
     .filter((event) => event.eventDate >= contextYearStart.value && event.eventDate <= contextYearEnd.value)
@@ -848,12 +836,11 @@ const contextYearMemoryCandidates = computed<StoryContextPillMemory[]>(() => (
       color: phaseColor(event.colorKey)
     }))
 ));
-const contextYearMemories = computed<StoryContextPillMemory[]>(() => takeContextPillItems(contextYearMemoryCandidates.value));
-const contextYearMemoryTotal = computed(() => contextYearMemoryCandidates.value.length);
+const contextYearMemories = computed<StoryContextPillMemory[]>(() => (
+  contextYearMemoryCandidates.value.slice(0, STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT)
+));
 const contextPillHasPhases = computed(() => contextYearPhases.value.length > 0);
 const contextPillHasMemories = computed(() => contextYearMemories.value.length > 0);
-const contextPhaseSectionLabel = computed(() => contextYearPhases.value.length === 1 ? 'Phase' : 'Phases');
-const contextMemorySectionLabel = computed(() => contextYearMemories.value.length === 1 ? 'Memory' : 'Memories');
 const decadeJumpOptions = computed(() => decadeMarkerLayouts.value.map((marker) => ({
   label: marker.label,
   sectionKey: marker.sectionKey,
@@ -2052,90 +2039,24 @@ const baseRailD = computed(() => {
   >
     <div
       v-if="canvasMetricsReady"
-      class="fixed z-[55] w-fit overflow-hidden rounded-[18px] border border-[color:color-mix(in_srgb,var(--ui-border)_38%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_48%,transparent)] shadow-[0_14px_42px_rgba(0,0,0,0.12)] backdrop-blur-2xl"
+      class="fixed z-[55] overflow-hidden rounded-[16px] border border-[color:color-mix(in_srgb,var(--ui-border)_42%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_54%,transparent)] shadow-[0_14px_42px_rgba(0,0,0,0.12)] backdrop-blur-2xl"
       :style="storyContextPillStyle"
     >
-      <div class="flex min-h-[58px] items-stretch">
-        <div class="flex items-center justify-center px-5 py-2.5">
+      <div class="flex min-h-[48px] items-center">
+        <div class="flex shrink-0 items-center justify-center px-4 py-2">
           <div class="font-display text-[24px] font-semibold leading-none tracking-[-0.07em] text-default">
             {{ contextYear }}
           </div>
         </div>
 
-        <div
-          v-if="contextPillHasPhases || contextPillHasMemories"
-          class="flex min-w-0 border-l border-[color:color-mix(in_srgb,var(--ui-border)_34%,transparent)]"
-        >
-          <div
-            v-if="contextPillHasPhases"
-            class="min-w-0 px-2.5 py-2"
-            :class="contextPillHasMemories ? 'border-r border-[color:color-mix(in_srgb,var(--ui-border)_30%,transparent)]' : ''"
-            :style="{ maxWidth: `${STORY_CONTEXT_PILL_SECTION_MAX_WIDTH_PX}px` }"
-          >
-            <div class="mb-1.5 text-[10px] font-semibold tracking-[0.12em] text-muted">
-              {{ contextPhaseSectionLabel }}
-            </div>
-            <div class="space-y-1.5">
-              <button
-                v-for="phase in contextYearPhases"
-                :key="phase.id"
-                type="button"
-                class="relative block w-fit max-w-full rounded-[9px] py-1.5 pl-3.5 pr-2.5 text-left text-[11px] font-semibold leading-tight text-default shadow-sm transition-colors hover:text-[color:var(--ui-text-highlighted)]"
-                :style="{
-                  '--context-phase-color': phase.color,
-                  background: 'radial-gradient(circle at 10% 20%, color-mix(in srgb, var(--context-phase-color) 28%, transparent), transparent 58%), color-mix(in srgb, var(--context-phase-color) 16%, transparent)'
-                }"
-                @mouseenter="emit('hover-phase', phase.id)"
-                @mouseleave="emit('hover-phase', null)"
-                @click="emit('edit-phase', phase.id)"
-              >
-                <span class="absolute left-1.5 top-1.5 bottom-1.5 w-[3px] rounded-full bg-[color:var(--context-phase-color)]" />
-                <span class="block whitespace-normal break-words">{{ phase.title }}</span>
-              </button>
-              <div
-                v-if="contextYearPhaseTotal > contextYearPhases.length"
-                class="text-[10px] font-semibold text-muted"
-              >
-                +{{ contextYearPhaseTotal - contextYearPhases.length }} more
-              </div>
-            </div>
-          </div>
+        <div class="h-7 w-px shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,transparent)]" />
 
-          <div
-            v-if="contextPillHasMemories"
-            class="min-w-0 px-2.5 py-2"
-            :style="{ maxWidth: `${STORY_CONTEXT_PILL_SECTION_MAX_WIDTH_PX}px` }"
-          >
-            <div class="mb-1.5 text-[10px] font-semibold tracking-[0.12em] text-muted">
-              {{ contextMemorySectionLabel }}
-            </div>
-            <div class="space-y-1.5">
-              <button
-                v-for="memory in contextYearMemories"
-                :key="memory.id"
-                type="button"
-                class="flex w-fit max-w-full items-start gap-1.5 rounded-[9px] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_46%,transparent)] px-2.5 py-1.5 text-left text-[11px] font-semibold leading-tight text-default shadow-sm transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_64%,transparent)]"
-                :style="{ '--context-memory-color': memory.color }"
-                @click="emit('edit-event', memory.id)"
-              >
-                <span class="mt-[0.28em] h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--context-memory-color)]" />
-                <span class="block whitespace-normal break-words">{{ memory.title }}</span>
-              </button>
-              <div
-                v-if="contextYearMemoryTotal > contextYearMemories.length"
-                class="text-[10px] font-semibold text-muted"
-              >
-                +{{ contextYearMemoryTotal - contextYearMemories.length }} more
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex min-w-[82px] items-center justify-center border-l border-[color:color-mix(in_srgb,var(--ui-border)_34%,transparent)] px-2.5">
+        <div class="ml-auto flex items-center gap-2 px-2.5">
+          <UIcon name="i-lucide-map-pinned" class="h-3.5 w-3.5 text-muted" aria-hidden="true" />
           <label class="sr-only" for="story-decade-jump">Jump to decade</label>
           <select
             id="story-decade-jump"
-            class="w-full rounded-sm bg-[color:color-mix(in_srgb,var(--ui-bg)_52%,transparent)] px-2 py-1.5 text-[10px] font-bold tracking-[0.08em] text-default outline-none ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_42%,transparent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_70%,transparent)]"
+            class="rounded-[9px] bg-[color:color-mix(in_srgb,var(--ui-bg)_42%,transparent)] px-2.5 py-1.5 text-[10px] font-bold tracking-[0.08em] text-default outline-none ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_34%,transparent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_62%,transparent)]"
             :value="contextSectionKey"
             @change="handleDecadeJumpChange"
           >
@@ -2147,6 +2068,52 @@ const baseRailD = computed(() => {
               {{ option.label }}
             </option>
           </select>
+        </div>
+      </div>
+
+      <div
+        v-if="contextPillHasPhases || contextPillHasMemories"
+        class="border-t border-[color:color-mix(in_srgb,var(--ui-text-muted)_24%,transparent)] px-3 py-2"
+      >
+        <div v-if="contextPillHasPhases" class="flex min-w-0 items-center gap-1.5 overflow-hidden">
+          <button
+            v-for="phase in contextYearPhases"
+            :key="phase.id"
+            type="button"
+            class="relative min-w-0 shrink rounded-[5px] py-1 pl-3 pr-2 text-left text-[11px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
+            :style="{
+              '--context-phase-color': phase.color,
+              maxWidth: `${STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX}px`,
+              background: 'linear-gradient(90deg, color-mix(in srgb, var(--context-phase-color) 18%, transparent), color-mix(in srgb, var(--context-phase-color) 8%, transparent))'
+            }"
+            @mouseenter="emit('hover-phase', phase.id)"
+            @mouseleave="emit('hover-phase', null)"
+            @click="emit('edit-phase', phase.id)"
+          >
+            <span class="absolute left-1.5 top-1 bottom-1 w-[3px] rounded-full bg-[color:var(--context-phase-color)]" />
+            <span class="block truncate">{{ phase.title }}</span>
+          </button>
+        </div>
+
+        <div
+          v-if="contextPillHasMemories"
+          class="flex min-w-0 items-center gap-x-3 gap-y-1 overflow-hidden"
+          :class="contextPillHasPhases ? 'mt-1.5' : ''"
+        >
+          <button
+            v-for="memory in contextYearMemories"
+            :key="memory.id"
+            type="button"
+            class="flex min-w-0 shrink items-center gap-1.5 text-left text-[11px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
+            :style="{
+              '--context-memory-color': memory.color,
+              maxWidth: `${STORY_CONTEXT_MEMORY_ITEM_MAX_WIDTH_PX}px`
+            }"
+            @click="emit('edit-event', memory.id)"
+          >
+            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--context-memory-color)]" />
+            <span class="block truncate">{{ memory.title }}</span>
+          </button>
         </div>
       </div>
     </div>
