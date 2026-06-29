@@ -479,12 +479,12 @@ onBeforeUnmount(() => {
       <section id="story" class="story-section">
         <div class="story-inner">
           <div class="section-split section-split-reverse story-section-header">
-            <p class="section-sub reveal d1">
-              All My Days brings the scattered pieces together without turning your life into another feed.
-            </p>
             <h2 class="section-h reveal">
               You're living a remarkable story,<br><em>it just needs a home.</em>
             </h2>
+            <p class="section-sub reveal d1">
+              All My Days brings the scattered pieces together without turning your life into another feed.
+            </p>
           </div>
           <svg class="spoke-connectors" aria-hidden="true">
             <path v-for="node in storyNodes" :id="`line-${node.key}`" :key="node.key" />
@@ -542,10 +542,10 @@ onBeforeUnmount(() => {
       <section id="features" class="features-section">
         <div class="features-inner">
           <div class="section-split section-split-reverse features-header">
-            <p class="section-sub reveal d2">A calm, intentional tool - not another productivity system.</p>
             <h2 class="section-h reveal">
               Everything you need.<br><em>Nothing you don't.</em>
             </h2>
+            <p class="section-sub reveal d2">A calm, intentional tool - not another productivity system.</p>
           </div>
 
           <div class="feature-rows">
@@ -1214,46 +1214,31 @@ onBeforeUnmount(() => {
 }
 
 .section-split {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.78fr);
-  gap: 60px;
+  display: flex;
+  width: 100%;
+  max-width: var(--lp-max);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
   margin-bottom: 52px;
 }
 
 .section-split-reverse {
-  grid-template-columns: minmax(300px, 0.78fr) minmax(0, 1fr);
-}
-
-.section-split-reverse .section-h {
-  text-align: right;
+  align-items: flex-end;
 }
 
 .section-split .section-sub {
   margin: 0;
 }
 
-.section-split:not(.section-split-reverse) .section-h {
-  justify-self: start;
-  margin-left: 1rem;
-  text-align: left;
-}
-
+.section-split:not(.section-split-reverse) .section-h,
 .section-split:not(.section-split-reverse) .section-sub {
-  justify-self: end;
-  margin-right: 1rem;
-  text-align: right;
-}
-
-.section-split-reverse .section-sub {
-  justify-self: start;
   margin-left: 1rem;
   text-align: left;
 }
 
 .section-split-reverse .section-h,
-.section-split-reverse > div:last-child {
-  justify-self: end;
+.section-split-reverse .section-sub {
   margin-right: 1rem;
   text-align: right;
 }
@@ -1674,7 +1659,7 @@ onBeforeUnmount(() => {
   display: flex;
   min-height: 100%;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 34px;
   padding: 34px;
   border-right: 1px solid var(--lp-b);
@@ -1743,6 +1728,14 @@ onBeforeUnmount(() => {
 
 .trust-item:nth-child(2n) {
   border-left-color: var(--lp-b);
+}
+
+.trust-item:nth-child(4) {
+  border-bottom: 1px solid var(--lp-b);
+}
+
+.trust-item:nth-child(5) {
+  border-right: 1px solid var(--lp-b);
 }
 
 .trust-icon {
@@ -2001,18 +1994,16 @@ onBeforeUnmount(() => {
 @media (max-width: 860px) {
   .section-split,
   .section-split-reverse {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    align-items: flex-start;
+    gap: 12px;
     margin-bottom: 36px;
   }
 
   .section-split-reverse .section-h,
   .section-split .section-h,
-  .section-split .section-sub,
-  .section-split-reverse > div:last-child {
+  .section-split .section-sub {
     margin-right: 0;
     margin-left: 0;
-    justify-self: start;
     text-align: left;
   }
 
@@ -2070,18 +2061,11 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .tl-top,
   .feature-row {
     grid-template-columns: 1fr;
   }
 
   .feature-desc {
-    text-align: left;
-  }
-
-  .tl-top,
-  .tl-top .section-sub {
-    justify-self: start;
     text-align: left;
   }
 
@@ -2140,6 +2124,8 @@ onBeforeUnmount(() => {
     min-height: 0;
     margin-top: 0;
     border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
     border-top: 1px solid var(--lp-b);
   }
 
