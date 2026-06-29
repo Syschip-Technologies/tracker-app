@@ -3,10 +3,6 @@ import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
-import {
-  formatStoryPhaseDurationLabel,
-  formatStoryPhaseRangeLabel
-} from '~~/app/utils/storyPhaseDateDisplay';
 
 const props = defineProps<{
   phases: StoryPhase[];
@@ -70,9 +66,57 @@ const phaseBaseColorKey = (phase: StoryPhase) => (
 
 const phaseColor = (phase: StoryPhase) => storyColorValue(phaseBaseColorKey(phase));
 
-const formatPhaseSubtitle = (phase: StoryPhase) => {
+const fullMonthFormatter = new Intl.DateTimeFormat('en', {
+  month: 'long',
+  timeZone: 'UTC'
+});
+
+const phaseDateParts = (dateKey: string) => {
+  const parsed = parseDateKeyToUTC(dateKey);
+  return {
+    year: parsed.getUTCFullYear(),
+    monthIndex: parsed.getUTCMonth(),
+    day: parsed.getUTCDate(),
+    monthLabel: fullMonthFormatter.format(parsed)
+  };
+};
+
+const formatActivePhaseDateRange = (startDate: string, endDate: string | null) => {
+  if (!endDate) {
+    const start = phaseDateParts(startDate);
+    return `${start.monthLabel} ${start.year} - Present`;
+  }
+
+  const start = phaseDateParts(startDate);
+  const end = phaseDateParts(endDate);
+  if (start.year === end.year) {
+    return start.monthIndex === end.monthIndex
+      ? `${start.monthLabel} ${start.year}`
+      : `${start.monthLabel} - ${end.monthLabel} ${end.year}`;
+  }
+
+  return `${start.monthLabel} ${start.year} - ${end.monthLabel} ${end.year}`;
+};
+
+const formatActivePhaseDuration = (startDate: string, effectiveEndDate: string) => {
+  const start = phaseDateParts(startDate);
+  const end = phaseDateParts(effectiveEndDate);
+  let totalMonths = (end.year - start.year) * 12 + (end.monthIndex - start.monthIndex);
+  if (end.day < start.day) totalMonths -= 1;
+  totalMonths = Math.max(0, totalMonths);
+
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+  const parts: string[] = [];
+  if (years > 0) parts.push(`${years} ${years === 1 ? 'Year' : 'Years'}`);
+  if (months > 0) parts.push(`${months} ${months === 1 ? 'Month' : 'Months'}`);
+  return parts.length ? parts.join(' ') : 'Less Than 1 Month';
+};
+
+const activePhaseDateRange = (phase: StoryPhase) => formatActivePhaseDateRange(phase.startDate, phase.endDate);
+const activePhaseDuration = (phase: StoryPhase) => {
   const endDate = phase.endDate ?? todayDateKey.value;
-  return `${formatStoryPhaseRangeLabel(phase.startDate, phase.endDate)} · ${formatStoryPhaseDurationLabel(phase.startDate, endDate)}`;
+  return formatActivePhaseDuration(phase.startDate, endDate);
 };
 
 const activePhases = computed(() => {
@@ -161,32 +205,25 @@ const yearStats = computed(() => [
     <div class="relative flex-1 space-y-4">
       <div v-if="activePhaseCards.length" class="space-y-2">
         <button
-          v-for="(phase, index) in activePhaseCards"
+          v-for="phase in activePhaseCards"
           :key="phase.id"
           type="button"
-          class="group relative w-full overflow-hidden rounded-sm border border-[color:color-mix(in_srgb,var(--active-phase-color)_38%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--active-phase-color)_24%,var(--story-right-panel-block-bg))] px-4 text-left shadow-sm transition-colors hover:bg-[color:color-mix(in_srgb,var(--active-phase-color)_32%,var(--story-right-panel-block-bg-hover))]"
-          :class="[
-            hoveredPhaseId === phase.id ? 'ring-1 ring-[color:color-mix(in_srgb,var(--ui-primary)_38%,transparent)]' : '',
-            activePhaseCards.length > 1 ? 'py-3' : 'py-4'
-          ]"
+          class="group relative w-full overflow-hidden rounded-sm bg-[color:color-mix(in_srgb,var(--active-phase-color)_24%,var(--story-right-panel-block-bg))] px-4 text-center shadow-sm transition-colors hover:bg-[color:color-mix(in_srgb,var(--active-phase-color)_32%,var(--story-right-panel-block-bg-hover))]"
+          :class="activePhaseCards.length > 1 ? 'py-3' : 'py-4'"
           :style="{ '--active-phase-color': phaseColor(phase) }"
           @mouseenter="emit('hover-phase', phase.id)"
           @mouseleave="emit('hover-phase', null)"
           @click="emit('edit-phase', phase.id)"
         >
-          <div class="flex items-start justify-between gap-4">
-            <div class="min-w-0">
-              <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--active-phase-color)_74%,var(--ui-text-muted))]">
-                {{ index === 0 ? 'Active phase' : 'Also active' }}
-              </div>
-              <div class="mt-1.5 line-clamp-2 text-base font-semibold leading-[1.16] tracking-[-0.025em] text-default">
-                {{ phase.title }}
-              </div>
-            </div>
-            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[color:var(--active-phase-color)]" />
+          <div class="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--active-phase-color)_74%,var(--ui-text-muted))]">
+            Active Phase
           </div>
-          <div class="mt-2 max-w-[14rem] text-xs font-medium leading-snug text-muted">
-            {{ formatPhaseSubtitle(phase) }}
+          <div class="mt-2 line-clamp-2 text-[15px] font-bold uppercase leading-[1.12] tracking-[0.08em] text-default">
+            {{ phase.title }}
+          </div>
+          <div class="mt-2 text-xs font-medium leading-snug text-muted">
+            <div>{{ activePhaseDateRange(phase) }}</div>
+            <div class="mt-0.5">{{ activePhaseDuration(phase) }}</div>
           </div>
         </button>
         <div v-if="activePhases.length > activePhaseCards.length" class="px-1 text-[11px] font-medium text-muted">
@@ -243,8 +280,18 @@ const yearStats = computed(() => [
           <div
             class="pointer-events-none absolute left-0 right-0 top-8 flex justify-between gap-3 text-[10px] font-semibold text-toned opacity-0 transition-opacity group-hover/progress:opacity-100"
           >
-            <span>Day {{ currentYearDay }}/{{ currentYearTotalDays }}</span>
-            <span>{{ currentYearDaysLeft }} left</span>
+            <div
+              class="absolute left-1/2 top-0 z-10 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] shadow-lg"
+            >
+              <div class="flex justify-between gap-3">
+                <span>Day of year</span>
+                <span>{{ currentYearDay }}/{{ currentYearTotalDays }}</span>
+              </div>
+              <div class="mt-1 flex justify-between gap-3">
+                <span>Days left</span>
+                <span>{{ currentYearDaysLeft }}</span>
+              </div>
+            </div>
           </div>
         </div>
 
