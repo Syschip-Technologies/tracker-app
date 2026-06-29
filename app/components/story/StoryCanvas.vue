@@ -768,10 +768,11 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
 
 const STORY_CONTEXT_PILL_TOP_PX = 14;
 const STORY_CONTEXT_PILL_LEFT_INSET_PX = 16;
-const STORY_CONTEXT_PILL_WIDTH_PX = 430;
+const STORY_CONTEXT_PILL_WIDTH_PX = 560;
 const STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT = 3;
-const STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX = 164;
-const STORY_CONTEXT_MEMORY_ITEM_MAX_WIDTH_PX = 154;
+const STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX = 150;
+const STORY_CONTEXT_MEMORY_ITEM_MAX_WIDTH_PX = 138;
+const decadeJumpOpen = ref(false);
 const storyContextPillStyle = computed(() => {
   const left = Math.round(canvasViewportLeftPx.value + storyFieldLeftPx.value + STORY_CONTEXT_PILL_LEFT_INSET_PX);
   return {
@@ -856,14 +857,10 @@ const scrollToDecadeMarker = (sectionKey: string) => {
   const marker = decadeMarkerLayouts.value.find((candidate) => candidate.sectionKey === sectionKey);
   const el = canvasEl.value;
   if (!marker || !el) return;
+  decadeJumpOpen.value = false;
   const pageTop = window.scrollY + el.getBoundingClientRect().top;
   const targetTop = Math.max(0, pageTop + marker.y - Math.round(viewportHeightPx.value * 0.24));
   window.scrollTo({ top: targetTop, behavior: 'smooth' });
-};
-const handleDecadeJumpChange = (event: Event) => {
-  const target = event.target;
-  if (!(target instanceof HTMLSelectElement)) return;
-  scrollToDecadeMarker(target.value);
 };
 const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
@@ -2039,52 +2036,33 @@ const baseRailD = computed(() => {
   >
     <div
       v-if="canvasMetricsReady"
-      class="fixed z-[55] overflow-hidden rounded-[16px] border border-[color:color-mix(in_srgb,var(--ui-border)_42%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_54%,transparent)] shadow-[0_14px_42px_rgba(0,0,0,0.12)] backdrop-blur-2xl"
+      class="fixed z-[55] overflow-hidden rounded-[18px] border border-white/20 bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_38%,transparent)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_18px_56px_rgba(0,0,0,0.18)] backdrop-blur-2xl"
       :style="storyContextPillStyle"
     >
-      <div class="flex min-h-[48px] items-center">
-        <div class="flex shrink-0 items-center justify-center px-4 py-2">
+      <div
+        class="pointer-events-none absolute inset-0 opacity-80"
+        style="background: linear-gradient(135deg, color-mix(in srgb, white 18%, transparent), transparent 44%), radial-gradient(circle at 18% 0%, color-mix(in srgb, var(--ui-primary) 18%, transparent), transparent 62%);"
+        aria-hidden="true"
+      />
+      <div class="relative flex min-h-[52px] items-center gap-3 px-3">
+        <div class="flex shrink-0 items-center justify-center pl-1 pr-0.5">
           <div class="font-display text-[24px] font-semibold leading-none tracking-[-0.07em] text-default">
             {{ contextYear }}
           </div>
         </div>
 
-        <div class="h-7 w-px shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,transparent)]" />
+        <div class="h-8 w-px shrink-0 bg-gradient-to-b from-transparent via-[color:color-mix(in_srgb,var(--ui-text-muted)_46%,transparent)] to-transparent" />
 
-        <div class="ml-auto flex items-center gap-2 px-2.5">
-          <UIcon name="i-lucide-map-pinned" class="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-          <label class="sr-only" for="story-decade-jump">Jump to decade</label>
-          <select
-            id="story-decade-jump"
-            class="rounded-[9px] bg-[color:color-mix(in_srgb,var(--ui-bg)_42%,transparent)] px-2.5 py-1.5 text-[10px] font-bold tracking-[0.08em] text-default outline-none ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_34%,transparent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_62%,transparent)]"
-            :value="contextSectionKey"
-            @change="handleDecadeJumpChange"
-          >
-            <option
-              v-for="option in decadeJumpOptions"
-              :key="option.sectionKey"
-              :value="option.sectionKey"
-            >
-              {{ option.label }}
-            </option>
-          </select>
-        </div>
-      </div>
-
-      <div
-        v-if="contextPillHasPhases || contextPillHasMemories"
-        class="border-t border-[color:color-mix(in_srgb,var(--ui-text-muted)_24%,transparent)] px-3 py-2"
-      >
-        <div v-if="contextPillHasPhases" class="flex min-w-0 items-center gap-1.5 overflow-hidden">
+        <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           <button
             v-for="phase in contextYearPhases"
             :key="phase.id"
             type="button"
-            class="relative min-w-0 shrink rounded-[5px] py-1 pl-3 pr-2 text-left text-[11px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
+            class="relative min-w-0 shrink rounded-[7px] py-1.5 pl-3 pr-2 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
             :style="{
               '--context-phase-color': phase.color,
               maxWidth: `${STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX}px`,
-              background: 'linear-gradient(90deg, color-mix(in srgb, var(--context-phase-color) 18%, transparent), color-mix(in srgb, var(--context-phase-color) 8%, transparent))'
+              background: 'linear-gradient(90deg, color-mix(in srgb, var(--context-phase-color) 22%, transparent), color-mix(in srgb, var(--context-phase-color) 9%, transparent))'
             }"
             @mouseenter="emit('hover-phase', phase.id)"
             @mouseleave="emit('hover-phase', null)"
@@ -2093,28 +2071,65 @@ const baseRailD = computed(() => {
             <span class="absolute left-1.5 top-1 bottom-1 w-[3px] rounded-full bg-[color:var(--context-phase-color)]" />
             <span class="block truncate">{{ phase.title }}</span>
           </button>
-        </div>
 
-        <div
-          v-if="contextPillHasMemories"
-          class="flex min-w-0 items-center gap-x-3 gap-y-1 overflow-hidden"
-          :class="contextPillHasPhases ? 'mt-1.5' : ''"
-        >
+          <template v-if="contextPillHasPhases && contextPillHasMemories">
+            <div class="h-6 w-px shrink-0 bg-gradient-to-b from-transparent via-[color:color-mix(in_srgb,var(--ui-text-muted)_36%,transparent)] to-transparent" />
+          </template>
+
           <button
             v-for="memory in contextYearMemories"
             :key="memory.id"
             type="button"
-            class="flex min-w-0 shrink items-center gap-1.5 text-left text-[11px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
+            class="flex min-w-0 shrink items-center gap-2 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
             :style="{
               '--context-memory-color': memory.color,
               maxWidth: `${STORY_CONTEXT_MEMORY_ITEM_MAX_WIDTH_PX}px`
             }"
             @click="emit('edit-event', memory.id)"
           >
-            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--context-memory-color)]" />
+            <span class="h-2 w-2 shrink-0 rounded-full bg-[color:var(--context-memory-color)] shadow-[0_0_0_2px_color-mix(in_srgb,var(--context-memory-color)_20%,transparent)]" />
             <span class="block truncate">{{ memory.title }}</span>
           </button>
         </div>
+
+        <div class="h-8 w-px shrink-0 bg-gradient-to-b from-transparent via-[color:color-mix(in_srgb,var(--ui-text-muted)_46%,transparent)] to-transparent" />
+
+        <UPopover
+          v-model:open="decadeJumpOpen"
+          :content="{ align: 'end', side: 'bottom', sideOffset: 8 }"
+          :ui="{ content: 'w-36 rounded-xl border border-white/15 bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_70%,transparent)] p-1.5 shadow-xl backdrop-blur-2xl' }"
+        >
+          <button
+            type="button"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-[11px] bg-[color:color-mix(in_srgb,var(--ui-bg)_30%,transparent)] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.04em] text-default ring-1 ring-inset ring-white/12 transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_54%,transparent)]"
+            aria-label="Jump to decade"
+          >
+            <UIcon name="i-lucide-map" class="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+            <span>{{ decadeJumpOptions.find((option) => option.sectionKey === contextSectionKey)?.label ?? 'Jump' }}</span>
+            <UIcon name="i-lucide-chevron-down" class="h-3 w-3 text-muted" aria-hidden="true" />
+          </button>
+
+          <template #content>
+            <div class="space-y-1">
+              <button
+                v-for="option in decadeJumpOptions"
+                :key="option.sectionKey"
+                type="button"
+                class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,transparent)]"
+                :class="option.sectionKey === contextSectionKey ? 'bg-[color:color-mix(in_srgb,var(--ui-primary)_18%,transparent)]' : ''"
+                @click="scrollToDecadeMarker(option.sectionKey)"
+              >
+                <span>{{ option.label }}</span>
+                <UIcon
+                  v-if="option.sectionKey === contextSectionKey"
+                  name="i-lucide-check"
+                  class="h-3.5 w-3.5 text-[color:var(--ui-primary)]"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </template>
+        </UPopover>
       </div>
     </div>
 
