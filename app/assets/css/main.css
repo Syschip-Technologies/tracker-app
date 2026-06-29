@@ -334,7 +334,7 @@
   --story-right-panel-block-bg: color-mix(in srgb, white 72%, var(--light-palette-100) 28%);
   --story-right-panel-block-bg-hover: color-mix(in srgb, white 62%, var(--light-palette-200) 38%);
   --story-right-panel-tile-bg: color-mix(in srgb, var(--light-palette-100) 74%, white 26%);
-  --story-right-panel-divider: color-mix(in srgb, var(--light-palette-300) 64%, white 36%);
+  --story-right-panel-divider: color-mix(in srgb, var(--ui-text-muted) 34%, var(--light-palette-300) 66%);
   --story-right-panel-progress-track: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
   --story-right-panel-progress-pin: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-primary) 24%);
   --story-right-panel-tooltip-bg: color-mix(in srgb, var(--ui-color-neutral-950) 94%, var(--ui-primary) 6%);
@@ -763,7 +763,7 @@
   --story-right-panel-block-bg: color-mix(in srgb, var(--ui-bg-elevated) 70%, var(--ui-color-neutral-600) 30%);
   --story-right-panel-block-bg-hover: color-mix(in srgb, var(--ui-bg-elevated) 62%, var(--ui-color-neutral-500) 38%);
   --story-right-panel-tile-bg: color-mix(in srgb, var(--ui-bg) 60%, var(--ui-color-neutral-600) 40%);
-  --story-right-panel-divider: color-mix(in srgb, var(--ui-border) 76%, transparent);
+  --story-right-panel-divider: color-mix(in srgb, var(--ui-text-muted) 38%, var(--ui-border) 62%);
   --story-right-panel-progress-track: color-mix(in srgb, var(--ui-color-neutral-500) 34%, var(--ui-bg) 66%);
   --story-right-panel-progress-pin: color-mix(in srgb, white 80%, var(--ui-primary) 20%);
   --story-right-panel-tooltip-bg: color-mix(in srgb, black 74%, var(--ui-color-neutral-800) 26%);
