@@ -483,7 +483,7 @@ onBeforeUnmount(() => {
               All My Days brings the scattered pieces together without turning your life into another feed.
             </p>
             <h2 class="section-h reveal">
-              You're already living a remarkable story,<br><em>it just needs a home.</em>
+              You're living a remarkable story,<br><em>it just needs a home.</em>
             </h2>
           </div>
           <svg class="spoke-connectors" aria-hidden="true">
