@@ -261,7 +261,7 @@ const yearStats = computed(() => [
           </div>
         </div>
 
-        <div class="group/progress relative mb-7 h-9">
+        <div class="group/progress relative mb-4 h-9">
           <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
           <div
             class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_82%,var(--ui-text-highlighted))]"
@@ -278,20 +278,9 @@ const yearStats = computed(() => [
             {{ progressPercentLabel(currentYearProgress) }}
           </div>
           <div
-            class="pointer-events-none absolute left-0 right-0 top-8 flex justify-between gap-3 text-[10px] font-semibold text-toned opacity-0 transition-opacity group-hover/progress:opacity-100"
+            class="pointer-events-none absolute left-1/2 top-8 z-10 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-1.5 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/progress:opacity-100"
           >
-            <div
-              class="absolute left-1/2 top-0 z-10 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] shadow-lg"
-            >
-              <div class="flex justify-between gap-3">
-                <span>Day of year</span>
-                <span>{{ currentYearDay }}/{{ currentYearTotalDays }}</span>
-              </div>
-              <div class="mt-1 flex justify-between gap-3">
-                <span>Days left</span>
-                <span>{{ currentYearDaysLeft }}</span>
-              </div>
-            </div>
+            Day {{ currentYearDay }}/{{ currentYearTotalDays }} · {{ currentYearDaysLeft }} left
           </div>
         </div>
 
