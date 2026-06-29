@@ -411,10 +411,6 @@ const eventConnectorTrianglePath = (layout: EventCardLayout) => {
   });
 };
 
-const sectionElementByKey = new Map<string, HTMLElement>();
-const quickNavOpen = ref(false);
-const rightPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
-const rightPanelWidthPx = useState<number>('story.rightPanelWidthPx', () => 260);
 const { storyCategories } = useUserPreferences();
 
 const lightboxOpen = ref(false);
@@ -872,6 +868,13 @@ const canvasCoordinatePlaneStyle = computed(() => ({
   top: `${CANVAS_CONTENT_TOP_PX}px`,
   height: `${ribbonSvgHeight.value}px`
 }));
+const emptyStoryBlurStyle = computed(() => {
+  const capBleedPx = Math.ceil(STORY_RIBBON_BAND_THICKNESS_PX / 2) + 2;
+  return {
+    top: `${-capBleedPx}px`,
+    height: `${ribbonSvgHeight.value + (capBleedPx * 2)}px`
+  };
+});
 const emptyStoryPanelStyle = computed(() => {
   const panelWidth = Math.min(EMPTY_STORY_PANEL_WIDTH_PX, Math.max(240, storyFieldWidthPx.value - 32));
   const top = Math.max(40, Math.min(Math.round(viewportHeightPx.value * 0.18), Math.round(canvasHeight.value * 0.22)));
@@ -1806,19 +1809,6 @@ const phaseMediaStripIndex = (marker: PhaseStartMarkerLayout) => {
 };
 const phaseMediaStripView = (marker: PhaseStartMarkerLayout): EventMediaStripView => mediaStripView(phaseMediaStripModel(marker));
 
-const setSectionRef = (key: string, el: Element | null) => {
-  if (el instanceof HTMLElement) sectionElementByKey.set(key, el);
-  else sectionElementByKey.delete(key);
-};
-
-const jumpToSection = (key: string) => {
-  const el = sectionElementByKey.get(key);
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-  quickNavOpen.value = false;
-};
-
 const clearPhaseHover = () => {
   pathHoveredPhaseId.value = null;
   emit('hover-phase', null);
@@ -1884,10 +1874,6 @@ const eventHoverLeave = () => {
   monthHoverLeave();
 };
 
-const quickNavRightOffset = computed(() => {
-  if (!rightPanelOpen.value) return '1rem';
-  return `${Math.max(16, rightPanelWidthPx.value + 12)}px`;
-});
 const baseRailBackingStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX + 2);
 const baseRailStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX);
 const baseRailD = computed(() => {
@@ -1906,7 +1892,6 @@ const baseRailD = computed(() => {
       <div
         v-for="(layout, layoutIndex) in sectionLayouts"
         :key="layout.section.key"
-        :ref="(el) => setSectionRef(layout.section.key, el as Element | null)"
         class="relative"
         :style="{ marginBottom: `${layoutIndex === sectionLayouts.length - 1 ? 0 : SECTION_GAP}px` }"
       >
@@ -1987,7 +1972,10 @@ const baseRailD = computed(() => {
       class="absolute left-0 right-0 z-40"
       :style="canvasCoordinatePlaneStyle"
     >
-      <div class="pointer-events-none absolute inset-0 bg-[color:var(--story-empty-canvas-blur-bg)] backdrop-blur-[2px]" />
+      <div
+        class="pointer-events-none absolute left-0 right-0 bg-[color:var(--story-empty-canvas-blur-bg)] backdrop-blur-[2px]"
+        :style="emptyStoryBlurStyle"
+      />
       <div
         class="absolute overflow-hidden rounded-xl border border-default/70 bg-[color:var(--story-empty-panel-bg)] px-6 py-5 shadow-lg"
         :style="emptyStoryPanelStyle"
@@ -2451,30 +2439,6 @@ const baseRailD = computed(() => {
         @click="emit('edit-phase', path.phaseId)"
       />
     </svg>
-
-    <div class="fixed top-1/2 z-50 -translate-y-1/2" :style="{ right: quickNavRightOffset }">
-      <div class="relative">
-        <UButton
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-compass"
-          class="app-soft-primary-action rounded-full border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_80%,black)]"
-          aria-label="Jump to section"
-          @click="quickNavOpen = !quickNavOpen"
-        />
-        <div v-if="quickNavOpen" class="absolute right-0 mt-2 max-h-[60dvh] w-40 overflow-y-auto rounded-2xl border border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_84%,black)] p-1.5 shadow-[0_24px_70px_rgba(0,0,0,0.34)]">
-          <button
-            v-for="section in sections"
-            :key="`jump-${section.key}`"
-            type="button"
-            class="flex w-full items-center justify-between rounded-xl px-2 py-2 text-left text-xs transition-colors hover:bg-white/6"
-            @click="jumpToSection(section.key)"
-          >
-            <span>{{ section.label }}</span>
-          </button>
-        </div>
-      </div>
-    </div>
 
     <AppPhotoSlideshowModal
       v-model:open="lightboxOpen"
