@@ -478,13 +478,13 @@ onBeforeUnmount(() => {
 
       <section id="story" class="story-section">
         <div class="story-inner">
-          <div class="section-split story-section-header">
-            <h2 class="section-h reveal">
-              You're already living a remarkable story,<br><em>it just needs a home.</em>
-            </h2>
+          <div class="section-split section-split-reverse story-section-header">
             <p class="section-sub reveal d1">
               All My Days brings the scattered pieces together without turning your life into another feed.
             </p>
+            <h2 class="section-h reveal">
+              You're already living a remarkable story,<br><em>it just needs a home.</em>
+            </h2>
           </div>
           <svg class="spoke-connectors" aria-hidden="true">
             <path v-for="node in storyNodes" :id="`line-${node.key}`" :key="node.key" />
@@ -517,14 +517,12 @@ onBeforeUnmount(() => {
 
       <section id="timeline" class="timeline-section">
         <div class="tl-inner">
-          <div class="section-split section-split-reverse tl-top">
+          <div class="section-split tl-top">
+            <h2 class="section-h reveal">Your <em> Life Timeline.</em></h2>
             <p class="section-sub reveal d2">
               Zoom out from the daily noise. Your memories, phases, milestones and turning points
               — arranged across years.
             </p>
-            <div>
-              <h2 class="section-h reveal">Your <em> Life Timeline.</em></h2>
-            </div>
           </div>
           <div class="ph-block ph-wide reveal d2">
             <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
@@ -543,11 +541,11 @@ onBeforeUnmount(() => {
 
       <section id="features" class="features-section">
         <div class="features-inner">
-          <div class="section-split features-header">
+          <div class="section-split section-split-reverse features-header">
+            <p class="section-sub reveal d2">A calm, intentional tool - not another productivity system.</p>
             <h2 class="section-h reveal">
               Everything you need.<br><em>Nothing you don't.</em>
             </h2>
-            <p class="section-sub reveal d2">A calm, intentional tool - not another productivity system.</p>
           </div>
 
           <div class="feature-rows">
@@ -596,23 +594,17 @@ onBeforeUnmount(() => {
 
       <section id="for" class="for-section">
         <div class="for-inner">
-          <div class="section-split section-split-reverse trust-header reveal">
-            <p class="section-sub reveal d1">
-              All My Days is designed around the privacy guarantees a personal life archive deserves from day one.
-            </p>
-            <h2 class="section-h reveal">
-              Your life data<br><em>stays yours.</em>
-            </h2>
-          </div>
           <div class="trust-panel reveal d2">
             <div class="trust-anchor">
               <div class="trust-seal" aria-hidden="true">
                 <UIcon name="i-lucide-shield-check" class="trust-seal-icon" />
               </div>
               <div>
-                <div class="trust-anchor-title">Private life archive</div>
-                <p class="trust-anchor-copy">
-                  Built for journal entries, photos, habits, and timeline moments that deserve a higher bar than a social feed.
+                <h2 class="section-h trust-anchor-title">
+                  Your life data<br><em>stays yours.</em>
+                </h2>
+                <p class="section-sub trust-anchor-copy">
+                  All My Days is designed around the privacy guarantees a personal life archive deserves from day one.
                 </p>
               </div>
             </div>
@@ -1294,10 +1286,6 @@ onBeforeUnmount(() => {
   font-size: clamp(26px, 3.1vw, 42px);
 }
 
-.story-section-header .section-sub {
-  justify-self: end;
-}
-
 .hub-spoke-container {
   position: relative;
   z-index: 2;
@@ -1522,10 +1510,6 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 
-.tl-top .section-sub {
-  text-align: left;
-}
-
 .ph-block {
   position: relative;
   display: flex;
@@ -1677,22 +1661,9 @@ onBeforeUnmount(() => {
   background: var(--lp-bg);
 }
 
-.trust-header {
-  display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(300px, 0.72fr);
-  align-items: end;
-  gap: 56px;
-  margin-bottom: 44px;
-}
-
-.trust-header .section-h,
-.trust-header .section-sub {
-  margin-bottom: 0;
-}
-
 .trust-panel {
   display: grid;
-  grid-template-columns: minmax(260px, 0.72fr) minmax(0, 1.28fr);
+  grid-template-columns: minmax(300px, 0.82fr) minmax(0, 1.18fr);
   overflow: hidden;
   border: 1px solid var(--lp-b);
   border-radius: var(--lp-rxl);
@@ -1703,8 +1674,8 @@ onBeforeUnmount(() => {
   display: flex;
   min-height: 100%;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 36px;
+  justify-content: center;
+  gap: 34px;
   padding: 34px;
   border-right: 1px solid var(--lp-b);
   background:
@@ -1729,20 +1700,22 @@ onBeforeUnmount(() => {
 }
 
 .trust-anchor-title {
-  margin-bottom: 10px;
+  margin-bottom: 18px;
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: clamp(22px, 2.2vw, 30px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
+  font-size: clamp(31px, 3.1vw, 45px);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
 }
 
 .trust-anchor-copy {
   color: var(--lp-t2);
-  font-family: var(--lp-body);
-  font-size: 14px;
-  line-height: 1.65;
+  font-family: var(--lp-display);
+  font-size: clamp(15px, 1.22vw, 18px);
+  font-style: italic;
+  font-weight: 300;
+  line-height: 1.6;
 }
 
 .trust-list {
@@ -1770,11 +1743,6 @@ onBeforeUnmount(() => {
 
 .trust-item:nth-child(2n) {
   border-left-color: var(--lp-b);
-}
-
-.trust-item:nth-child(5) {
-  grid-column: 1 / -1;
-  min-height: 144px;
 }
 
 .trust-icon {
@@ -2160,11 +2128,6 @@ onBeforeUnmount(() => {
 @media (max-width: 760px) {
   .trust-list {
     grid-template-columns: 1fr;
-  }
-
-  .trust-header {
-    gap: 18px;
-    margin-bottom: 30px;
   }
 
   .trust-panel {
