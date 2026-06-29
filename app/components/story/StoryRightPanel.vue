@@ -215,13 +215,13 @@ const yearStats = computed(() => [
           @mouseleave="emit('hover-phase', null)"
           @click="emit('edit-phase', phase.id)"
         >
-          <div class="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--active-phase-color)_74%,var(--ui-text-muted))]">
+          <div class="text-center uppercase text-[11px] font-bold tracking-[0.18em] text-[color:color-mix(in_srgb,var(--active-phase-color)_74%,var(--ui-text-muted))]">
             Active Phase
           </div>
-          <div class="mt-2 line-clamp-2 text-[15px] font-bold uppercase leading-[1.12] tracking-[0.08em] text-default">
+          <div class="mt-2 line-clamp-2 text-[16px] font-bold leading-[1.12] tracking-[0.08em] text-default">
             {{ phase.title }}
           </div>
-          <div class="mt-2 text-xs font-medium leading-snug text-muted">
+          <div class="mt-2 text-[11px] tracking-[0.08em] font-medium leading-snug text-muted">
             <div>{{ activePhaseDateRange(phase) }}</div>
             <div class="mt-0.5">{{ activePhaseDuration(phase) }}</div>
           </div>
