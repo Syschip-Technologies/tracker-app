@@ -771,13 +771,16 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
 
 const STORY_CONTEXT_PILL_TOP_PX = 14;
 const STORY_CONTEXT_PILL_LEFT_INSET_PX = 16;
+const STORY_CONTEXT_PILL_MIN_WIDTH_PX = 360;
 const STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT = 3;
-const STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX = 150;
+const STORY_CONTEXT_ITEM_MAX_WIDTH_PX = 240;
 const decadeJumpOpen = ref(false);
 const storyContextPillStyle = computed(() => {
-  const localLeft = STORY_CONTEXT_PILL_LEFT_INSET_PX;
-  const left = Math.round(canvasViewportLeftPx.value + localLeft);
-  const width = Math.max(0, centerlineX.value - localLeft - STORY_CONTEXT_PILL_LEFT_INSET_PX);
+  const desiredLeft = canvasViewportLeftPx.value + STORY_CONTEXT_PILL_LEFT_INSET_PX;
+  const spineViewportX = canvasViewportLeftPx.value + centerlineX.value;
+  const balancedWidth = Math.max(0, spineViewportX - desiredLeft - STORY_CONTEXT_PILL_LEFT_INSET_PX);
+  const width = Math.max(STORY_CONTEXT_PILL_MIN_WIDTH_PX, balancedWidth);
+  const left = Math.round(desiredLeft);
   return {
     left: `${left}px`,
     top: `calc(var(--app-header-h, 56px) + ${STORY_CONTEXT_PILL_TOP_PX}px)`,
@@ -2126,17 +2129,21 @@ const baseRailD = computed(() => {
             v-for="phase in contextYearPhases"
             :key="phase.id"
             type="button"
-            class="inline-flex min-w-0 shrink-0 items-start gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12px] font-semibold leading-tight text-default ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--context-phase-color)_22%,transparent)] transition-colors hover:text-[color:var(--ui-text-highlighted)] hover:ring-[color:color-mix(in_srgb,var(--context-phase-color)_38%,transparent)]"
+            class="inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
             :style="{
               '--context-phase-color': phase.color,
-              maxWidth: `${STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX}px`,
-              background: 'linear-gradient(135deg, color-mix(in srgb, var(--context-phase-color) 18%, transparent), color-mix(in srgb, var(--context-phase-color) 7%, transparent))'
+              maxWidth: `${STORY_CONTEXT_ITEM_MAX_WIDTH_PX}px`,
+              background: 'linear-gradient(135deg, color-mix(in srgb, var(--context-phase-color) 26%, transparent), color-mix(in srgb, var(--context-phase-color) 12%, transparent))'
             }"
             @mouseenter="emit('hover-phase', phase.id)"
             @mouseleave="emit('hover-phase', null)"
             @click="emit('edit-phase', phase.id)"
           >
-            <span class="mt-[0.42em] h-1 w-4 shrink-0 rounded-full bg-[color:var(--context-phase-color)] shadow-[0_0_0_2px_color-mix(in_srgb,var(--context-phase-color)_16%,transparent)]" aria-hidden="true" />
+            <UIcon
+              name="i-ph-intersection-duotone"
+              class="h-4 w-4 shrink-0 text-[color:var(--context-phase-color)] drop-shadow-[0_0_6px_color-mix(in_srgb,var(--context-phase-color)_24%,transparent)]"
+              aria-hidden="true"
+            />
             <span class="block min-w-0 whitespace-normal break-words">{{ phase.title }}</span>
           </button>
 
@@ -2144,14 +2151,15 @@ const baseRailD = computed(() => {
             v-for="memory in contextYearMemories"
             :key="memory.id"
             type="button"
-            class="flex min-w-[8rem] flex-1 basis-[11rem] items-center gap-2 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
+            class="inline-flex min-w-0 shrink-0 items-center gap-2 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
             :style="{
-              '--context-memory-color': memory.color
+              '--context-memory-color': memory.color,
+              maxWidth: `${STORY_CONTEXT_ITEM_MAX_WIDTH_PX}px`
             }"
             @click="emit('edit-event', memory.id)"
           >
             <span class="h-2 w-2 shrink-0 rounded-full bg-[color:var(--context-memory-color)] shadow-[0_0_0_2px_color-mix(in_srgb,var(--context-memory-color)_20%,transparent)]" />
-            <span class="block whitespace-normal break-words">{{ memory.title }}</span>
+            <span class="block min-w-0 whitespace-normal break-words">{{ memory.title }}</span>
           </button>
         </div>
 
