@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
-import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
+import { buildStoryTimelineSections, type StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 
@@ -10,6 +10,7 @@ const props = defineProps<{
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   viewportYear: number | null;
+  viewportDateKey: string | null;
   sectionMode: StorySectionMode;
 }>();
 
@@ -21,6 +22,8 @@ const emit = defineEmits<{
   'create-event': [dateKey?: string];
   'edit-event': [id: string];
   'update:section-mode': [value: StorySectionMode];
+  'jump-year': [year: number];
+  'jump-section': [sectionKey: string];
 }>();
 
 const MS_PER_DAY = 86_400_000;
@@ -147,9 +150,29 @@ const maxSelectableYear = computed(() => currentYear.value);
 
 const clampSelectedYear = (year: number) => Math.min(maxSelectableYear.value, Math.max(minSelectableYear.value, year));
 const selectedYearValue = computed(() => clampSelectedYear(props.viewportYear ?? currentYear.value));
-const showSelectedYearProgress = computed(() => selectedYearValue.value === currentYear.value);
 const selectedYearStart = computed(() => `${selectedYearValue.value}-01-01`);
 const selectedYearEnd = computed(() => `${selectedYearValue.value}-12-31`);
+const sectionOptions = computed(() => buildStoryTimelineSections({
+  birthDate: storyBirthDate.value ?? todayDateKey.value,
+  todayDate: todayDateKey.value,
+  mode: props.sectionMode
+}));
+const currentSection = computed(() => {
+  const viewportDate = props.viewportDateKey ?? selectedYearStart.value;
+  return sectionOptions.value.find((section) => viewportDate >= section.startDate && viewportDate <= section.endDate)
+    ?? sectionOptions.value.find((section) => selectedYearValue.value >= section.startYear && selectedYearValue.value <= section.endYear)
+    ?? sectionOptions.value[0]
+    ?? null;
+});
+const currentSectionLabel = computed(() => currentSection.value?.label ?? `${Math.floor(selectedYearValue.value / 10) * 10}s`);
+const yearOptions = computed(() => {
+  const years: number[] = [];
+  for (let year = maxSelectableYear.value; year >= minSelectableYear.value; year -= 1) {
+    years.push(year);
+  }
+  return years;
+});
+const showSelectedYearProgress = computed(() => selectedYearValue.value === currentYear.value);
 const selectedYearTotalDays = computed(() => {
   const start = parseDateKeyToUTC(selectedYearStart.value);
   const end = parseDateKeyToUTC(`${selectedYearValue.value + 1}-01-01`);
@@ -296,14 +319,112 @@ const lifeProgress = computed(() => {
         </div>
       </div>
 
+      <section v-if="storyShowStats && lifeProgress" class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
+        <div class="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+          Life Progress
+        </div>
+        <div class="group/life relative mt-4 h-9">
+          <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
+          <div
+            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,var(--ui-text-highlighted))]"
+            :style="{ width: `${lifeProgress.percent}%` }"
+          />
+          <div
+            class="absolute top-2 h-4 w-px -translate-y-1/2 bg-[color:var(--story-right-panel-progress-pin)]"
+            :style="{ left: `${lifeProgress.percent}%` }"
+          />
+          <div
+            class="absolute top-5 translate-x-[-50%] text-[10px] font-bold tabular-nums tracking-[0.06em] text-[color:var(--story-right-panel-progress-pin)]"
+            :style="{ left: `${lifeProgress.percent}%` }"
+          >
+            {{ progressPercentLabel(lifeProgress.percent) }}
+          </div>
+          <div
+            class="pointer-events-none absolute left-1/2 top-9 z-10 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/life:opacity-100"
+          >
+            <div class="flex justify-between gap-3">
+              <span>Days lived</span>
+              <span>{{ numberFormatter.format(lifeProgress.livedDays) }} · {{ lifeProgress.daysLivedPercent }}%</span>
+            </div>
+            <div class="mt-1 flex justify-between gap-3">
+              <span>Days ahead</span>
+              <span>{{ numberFormatter.format(lifeProgress.daysAhead) }} · {{ lifeProgress.daysAheadPercent }}%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div v-if="sectionOptions.length" class="flex justify-center">
+        <UPopover :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
+            aria-label="Jump to decade"
+          >
+            <span>Jump to:</span>
+            <span class="text-default">{{ currentSectionLabel }}</span>
+            <UIcon name="i-lucide-chevron-down" class="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          <template #content>
+            <div class="w-36 rounded-sm bg-[color:var(--story-right-panel-block-bg)] p-1.5 shadow-xl ring-1 ring-[color:var(--story-right-panel-divider)]">
+              <button
+                v-for="section in sectionOptions"
+                :key="section.key"
+                type="button"
+                class="flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+                :class="section.key === currentSection?.key ? 'bg-[color:var(--story-right-panel-bg)]' : ''"
+                @click="emit('jump-section', section.key)"
+              >
+                <span>{{ section.label }}</span>
+                <UIcon
+                  v-if="section.key === currentSection?.key"
+                  name="i-lucide-check"
+                  class="h-3.5 w-3.5 text-[color:var(--ui-primary)]"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </template>
+        </UPopover>
+      </div>
+
       <section class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
-        <div>
+        <div class="text-center">
           <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
             Year Lens
           </div>
-          <div class="mt-1 text-2xl font-semibold leading-none tracking-[-0.06em] text-default">
-            {{ selectedYearValue }}
-          </div>
+          <UPopover :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
+            <button
+              type="button"
+              class="mt-1 inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-2xl font-semibold leading-none tracking-[-0.06em] text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              aria-label="Jump to year"
+            >
+              <span>{{ selectedYearValue }}</span>
+              <UIcon name="i-lucide-chevron-down" class="h-4 w-4 text-muted" aria-hidden="true" />
+            </button>
+
+            <template #content>
+              <div class="max-h-64 w-28 overflow-y-auto rounded-sm bg-[color:var(--story-right-panel-block-bg)] p-1.5 shadow-xl ring-1 ring-[color:var(--story-right-panel-divider)]">
+                <button
+                  v-for="year in yearOptions"
+                  :key="year"
+                  type="button"
+                  class="flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+                  :class="year === selectedYearValue ? 'bg-[color:var(--story-right-panel-bg)]' : ''"
+                  @click="emit('jump-year', year)"
+                >
+                  <span>{{ year }}</span>
+                  <UIcon
+                    v-if="year === selectedYearValue"
+                    name="i-lucide-check"
+                    class="h-3.5 w-3.5 text-[color:var(--ui-primary)]"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </template>
+          </UPopover>
         </div>
 
         <div v-if="showSelectedYearProgress" class="group/progress relative mt-4 mb-4 h-9">
@@ -333,7 +454,7 @@ const lifeProgress = computed(() => {
           <div
             v-for="stat in yearStats"
             :key="stat.label"
-            class="mt-4 rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+            class="rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
           >
             <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">{{ stat.label }}</div>
             <div class="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-default">{{ stat.value }}</div>
@@ -342,7 +463,7 @@ const lifeProgress = computed(() => {
 
         <div v-if="selectedYearMemoriesPreview.length || selectedYearPhasesPreview.length" class="mt-4 space-y-4">
           <div v-if="selectedYearMemoriesPreview.length" class="space-y-2">
-            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Memories</div>
+            <div class="text-center text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Memories</div>
             <button
               v-for="event in selectedYearMemoriesPreview"
               :key="event.id"
@@ -361,7 +482,7 @@ const lifeProgress = computed(() => {
           </div>
 
           <div v-if="selectedYearPhasesPreview.length" class="space-y-2">
-            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Phases</div>
+            <div class="text-center text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Phases</div>
             <button
               v-for="phase in selectedYearPhasesPreview"
               :key="phase.id"
@@ -378,43 +499,6 @@ const lifeProgress = computed(() => {
                 <span class="block text-[11px] font-medium text-muted">{{ formatPhaseYearLensRange(phase) }}</span>
               </span>
             </button>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="storyShowStats && lifeProgress" class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
-        <div class="flex items-center justify-between">
-          <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
-            Life Progress
-          </div>
-        </div>
-        <div class="group/life relative mt-4 h-9">
-          <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
-          <div
-            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,var(--ui-text-highlighted))]"
-            :style="{ width: `${lifeProgress.percent}%` }"
-          />
-          <div
-            class="absolute top-2 h-4 w-px -translate-y-1/2 bg-[color:var(--story-right-panel-progress-pin)]"
-            :style="{ left: `${lifeProgress.percent}%` }"
-          />
-          <div
-            class="absolute top-5 translate-x-[-50%] text-[10px] font-bold tabular-nums tracking-[0.06em] text-[color:var(--story-right-panel-progress-pin)]"
-            :style="{ left: `${lifeProgress.percent}%` }"
-          >
-            {{ progressPercentLabel(lifeProgress.percent) }}
-          </div>
-          <div
-            class="pointer-events-none absolute left-1/2 top-9 z-10 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/life:opacity-100"
-          >
-            <div class="flex justify-between gap-3">
-              <span>Days lived</span>
-              <span>{{ numberFormatter.format(lifeProgress.livedDays) }} · {{ lifeProgress.daysLivedPercent }}%</span>
-            </div>
-            <div class="mt-1 flex justify-between gap-3">
-              <span>Days ahead</span>
-              <span>{{ numberFormatter.format(lifeProgress.daysAhead) }} · {{ lifeProgress.daysAheadPercent }}%</span>
-            </div>
           </div>
         </div>
       </section>

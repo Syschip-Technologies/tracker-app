@@ -217,6 +217,7 @@ const emit = defineEmits<{
   'edit-phase': [id: string];
   'edit-event': [id: string];
   'viewport-year-change': [year: number];
+  'viewport-date-change': [dateKey: string];
 }>();
 
 const EVENT_ROW_HEIGHT = 248;
@@ -773,6 +774,40 @@ const dateKeyForCanvasY = (y: number) => {
 
 const viewportDateKey = computed(() => dateKeyForCanvasY(viewportYearProbeY.value));
 const viewportYear = computed(() => parseDateKeyToUTC(viewportDateKey.value).getUTCFullYear());
+const scrollCanvasYIntoView = (y: number) => {
+  if (!import.meta.client) return;
+  const el = canvasEl.value;
+  if (!el) return;
+  const pageTop = window.scrollY + el.getBoundingClientRect().top;
+  const targetTop = Math.max(0, pageTop + y - Math.round(viewportHeightPx.value * 0.24));
+  window.scrollTo({ top: targetTop, behavior: 'smooth' });
+};
+const scrollToSectionKey = (sectionKey: string) => {
+  const marker = decadeMarkerLayouts.value.find((candidate) => candidate.sectionKey === sectionKey);
+  if (marker) scrollCanvasYIntoView(marker.y);
+};
+const scrollToDateKey = (dateKey: string) => {
+  const layouts = sectionLayouts.value;
+  const layout = layouts.find((candidate) => (
+    dateKey >= candidate.section.startDate && dateKey <= candidate.section.endDate
+  )) ?? layouts.find((candidate) => (
+    dateKey >= `${candidate.section.startYear}-01-01` && dateKey <= `${candidate.section.endYear}-12-31`
+  ));
+  if (!layout) return;
+
+  const { topY, bottomY } = sectionAnchorBand(layout);
+  const startMs = parseDateKeyToUTC(layout.section.startDate).getTime();
+  const endMs = parseDateKeyToUTC(layout.section.endDate).getTime();
+  const targetMs = Math.min(endMs, Math.max(startMs, parseDateKeyToUTC(dateKey).getTime()));
+  const span = Math.max(1, endMs - startMs);
+  const fractionFromEnd = Math.min(1, Math.max(0, (endMs - targetMs) / span));
+  scrollCanvasYIntoView(topY + (fractionFromEnd * Math.max(1, bottomY - topY)));
+};
+
+defineExpose({
+  scrollToDateKey,
+  scrollToSectionKey
+});
 const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
   : storyFieldRightPx.value - rightCardMinLeftPx();
@@ -999,7 +1034,12 @@ onMounted(() => {
 });
 
 watch(viewportYear, (year) => {
+  if (!import.meta.client) return;
   emit('viewport-year-change', year);
+}, { immediate: true });
+watch(viewportDateKey, (dateKey) => {
+  if (!import.meta.client) return;
+  emit('viewport-date-change', dateKey);
 }, { immediate: true });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
