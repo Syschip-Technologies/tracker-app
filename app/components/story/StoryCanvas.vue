@@ -1437,9 +1437,18 @@ const placeStoryCardCandidate = (
       const rect = storyCardRect({ cardLeft, cardTop, cardWidth, cardHeight, clearancePx });
       const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
       const displacement = Math.abs(cardTop - desiredTop);
-      const sidePenalty = side === candidate.preferredSide ? 0 : (isFlexiblePhaseSide ? 90 : 700);
+      const sidePenalty = side === candidate.preferredSide
+        ? 0
+        : candidate.kind === 'event'
+          ? 80
+          : isFlexiblePhaseSide
+            ? 90
+            : 700;
+      const displacementPenalty = candidate.kind === 'event'
+        ? displacement + (Math.max(0, displacement - 48) * 3)
+        : displacement;
       const score = (overlapArea * 100_000)
-        + displacement
+        + displacementPenalty
         + sidePenalty
         + (nearbySameSideCount * 520)
         + (sideGapViolation * 3_000)
