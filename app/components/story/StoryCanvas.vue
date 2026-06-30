@@ -273,6 +273,7 @@ const PHASE_MARKER_TITLE_MIN_WIDTH_PX = 206;
 const PHASE_MARKER_TITLE_MAX_WIDTH_PX = 330;
 const PHASE_MARKER_TITLE_CHAR_WIDTH_PX = 8.4;
 const PHASE_MARKER_TITLE_CHROME_WIDTH_PX = 76;
+const PHASE_MARKER_TITLE_LINE_HEIGHT_PX = 19;
 const PHASE_MARKER_TEXT_CHROME_HEIGHT_PX = 62;
 const PHASE_MARKER_GAP_PX = 8;
 const PHASE_MARKER_STACK_STEP_PX = 30;
@@ -770,7 +771,6 @@ const STORY_CONTEXT_PILL_TOP_PX = 14;
 const STORY_CONTEXT_PILL_LEFT_INSET_PX = 16;
 const STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT = 3;
 const STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX = 150;
-const STORY_CONTEXT_MEMORY_ITEM_MAX_WIDTH_PX = 138;
 const decadeJumpOpen = ref(false);
 const storyContextPillStyle = computed(() => {
   const localLeft = STORY_CONTEXT_PILL_LEFT_INSET_PX;
@@ -874,19 +874,30 @@ const scrollToDecadeMarker = (sectionKey: string) => {
 const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
   : storyFieldRightPx.value - rightCardMinLeftPx();
+const phaseMarkerTitleDrivenWidth = (phase: StoryPhase) => (
+  Math.ceil((phase.title.trim().length * PHASE_MARKER_TITLE_CHAR_WIDTH_PX) + PHASE_MARKER_TITLE_CHROME_WIDTH_PX)
+);
+const phaseMarkerWrappedTitleWidth = (phase: StoryPhase, availableWidth: number) => Math.max(
+  Math.min(PHASE_MARKER_TITLE_MIN_WIDTH_PX, availableWidth),
+  Math.min(PHASE_MARKER_TITLE_MAX_WIDTH_PX, phaseMarkerTitleDrivenWidth(phase), availableWidth)
+);
+const phaseMarkerTextChromeHeight = (phase: StoryPhase, cardWidth: number) => {
+  const titleWidth = Math.max(80, cardWidth - PHASE_MARKER_TITLE_CHROME_WIDTH_PX);
+  const charsPerLine = Math.max(8, Math.floor(titleWidth / PHASE_MARKER_TITLE_CHAR_WIDTH_PX));
+  const titleLines = Math.max(1, Math.ceil(phase.title.trim().length / charsPerLine));
+  return PHASE_MARKER_TEXT_CHROME_HEIGHT_PX + ((titleLines - 1) * PHASE_MARKER_TITLE_LINE_HEIGHT_PX);
+};
 const phaseMarkerWidthForSide = (phase: StoryPhase, side: 'left' | 'right') => {
   const availableWidth = Math.max(1, Math.floor(phaseMarkerAvailableWidth(side)));
   const mediaItems = phaseMediaItems(phase);
   if (mediaItems.length > 0) {
     const maxWidth = Math.min(PHASE_MARKER_MEDIA_MAX_WIDTH_PX, eventCardWidthPx.value, availableWidth);
-    return storyMediaCardWidth(mediaItems, maxWidth, STORY_MEDIA_CARD_MIN_WIDTH_PX);
+    const wrappedTitleWidth = phaseMarkerWrappedTitleWidth(phase, maxWidth);
+    const mediaTargetWidth = Math.min(maxWidth, Math.max(STORY_MEDIA_CARD_MIN_WIDTH_PX, wrappedTitleWidth));
+    return storyMediaCardWidth(mediaItems, mediaTargetWidth, STORY_MEDIA_CARD_MIN_WIDTH_PX);
   }
 
-  const titleDrivenWidth = Math.ceil((phase.title.trim().length * PHASE_MARKER_TITLE_CHAR_WIDTH_PX) + PHASE_MARKER_TITLE_CHROME_WIDTH_PX);
-  return Math.max(
-    Math.min(PHASE_MARKER_TITLE_MIN_WIDTH_PX, availableWidth),
-    Math.min(PHASE_MARKER_TITLE_MAX_WIDTH_PX, titleDrivenWidth, availableWidth)
-  );
+  return phaseMarkerWrappedTitleWidth(phase, availableWidth);
 };
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
@@ -1241,9 +1252,10 @@ const buildPhasePreviewPlan = (
   mediaWidthBasis = cardWidth
 ): PhaseMediaPreviewPlan => {
   const mediaItems = phaseMediaItems(phase);
+  const textChromeHeight = phaseMarkerTextChromeHeight(phase, cardWidth);
   if (!mediaItems.length) {
     return {
-      estimatedCardHeight: PHASE_MARKER_TEXT_CHROME_HEIGHT_PX,
+      estimatedCardHeight: textChromeHeight,
       mediaHeight: 0,
       stripStyle: {},
       mediaItems: []
@@ -1252,7 +1264,7 @@ const buildPhasePreviewPlan = (
 
   const mediaHeight = storyMediaStripHeightPx(mediaWidthBasis);
   return {
-    estimatedCardHeight: PHASE_MARKER_TEXT_CHROME_HEIGHT_PX + mediaHeight,
+    estimatedCardHeight: textChromeHeight + mediaHeight,
     mediaHeight,
     stripStyle: {
       gap: `${EVENT_MEDIA_STRIP_GAP_PX}px`
@@ -2060,39 +2072,34 @@ const baseRailD = computed(() => {
           </div>
         </div>
 
-        <div class="h-8 w-px shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_32%,transparent)]" />
+        <div class="my-1 w-px self-stretch shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_32%,transparent)]" />
 
         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 overflow-visible py-0.5">
           <button
             v-for="phase in contextYearPhases"
             :key="phase.id"
             type="button"
-            class="min-w-0 shrink-0 rounded-md border-t-[3px] px-2 py-1.5 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
+            class="relative min-w-0 shrink-0 rounded-md px-2 py-1.5 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
             :style="{
               '--context-phase-color': phase.color,
               maxWidth: `${STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX}px`,
-              borderColor: phase.color,
               background: 'linear-gradient(90deg, color-mix(in srgb, var(--context-phase-color) 22%, transparent), color-mix(in srgb, var(--context-phase-color) 9%, transparent))'
             }"
             @mouseenter="emit('hover-phase', phase.id)"
             @mouseleave="emit('hover-phase', null)"
             @click="emit('edit-phase', phase.id)"
           >
+            <span class="pointer-events-none absolute left-2 right-2 top-0 h-[3px] bg-[color:var(--context-phase-color)]" aria-hidden="true" />
             <span class="block whitespace-normal break-words">{{ phase.title }}</span>
           </button>
-
-          <template v-if="contextPillHasPhases && contextPillHasMemories">
-            <div class="h-6 w-px shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_28%,transparent)]" />
-          </template>
 
           <button
             v-for="memory in contextYearMemories"
             :key="memory.id"
             type="button"
-            class="flex min-w-0 shrink-0 items-center gap-2 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
+            class="flex min-w-[8rem] flex-1 basis-[11rem] items-center gap-2 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
             :style="{
-              '--context-memory-color': memory.color,
-              maxWidth: `${STORY_CONTEXT_MEMORY_ITEM_MAX_WIDTH_PX}px`
+              '--context-memory-color': memory.color
             }"
             @click="emit('edit-event', memory.id)"
           >
@@ -2101,7 +2108,7 @@ const baseRailD = computed(() => {
           </button>
         </div>
 
-        <div class="h-8 w-px shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_32%,transparent)]" />
+        <div class="my-1 w-px self-stretch shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_32%,transparent)]" />
 
         <UPopover
           v-model:open="decadeJumpOpen"
