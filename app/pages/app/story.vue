@@ -66,7 +66,6 @@ definePageMeta({
 const {
   storyBirthDate,
   storyTimeZone,
-  storyHideContextPill,
   weekStartsOn,
   setStoryBirthDate,
   persistNow,
@@ -117,6 +116,7 @@ const storyWaitingForData = computed(() => birthDateReady.value && !dataReady.va
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
+const storyViewportYear = ref<number | null>(null);
 
 const STORY_RIGHT_PANEL_DEFAULT_WIDTH = 260;
 const rightPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
@@ -708,10 +708,10 @@ const handleConfirm = () => {
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
             :section-mode="sectionMode"
-            :hide-context-pill="storyHideContextPill"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"
+            @viewport-year-change="storyViewportYear = $event"
             @create-phase="openCreatePhase($event)"
             @create-event="openCreateEvent($event)"
             @edit-phase="openEditPhase"
@@ -737,6 +737,7 @@ const handleConfirm = () => {
                   :events="events"
                   :hovered-phase-id="hoveredPhaseId"
                   :hovered-month-key="hoveredMonthKey"
+                  :viewport-year="storyViewportYear"
                   :section-mode="sectionMode"
                   @hover-phase="hoveredPhaseId = $event"
                   @hover-month="hoveredMonthKey = $event"

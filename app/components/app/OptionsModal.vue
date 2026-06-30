@@ -64,8 +64,6 @@ const {
   setStoryBirthDate,
   storyShowStats,
   setStoryShowStats,
-  storyHideContextPill,
-  setStoryHideContextPill,
   storyLifeExpectancyYears,
   setStoryLifeExpectancyYears,
   bodyFont,
@@ -590,7 +588,6 @@ const commitHabitsShowStreakPill = (value: boolean) => commitOption(() => setHab
 const commitHabitsShowHistoryFooter = (value: boolean) => commitOption(() => setHabitsShowHistoryFooter(value));
 const commitHabitsSectionCollapse = (value: boolean) => commitOption(() => setHabitsSectionCollapse(value));
 const commitStoryShowStats = (value: boolean | undefined) => commitOption(() => setStoryShowStats(value === true));
-const commitStoryHideContextPill = (value: boolean | undefined) => commitOption(() => setStoryHideContextPill(value === true));
 const commitStoryLifeExpectancyYears = (value: number | string) => {
   const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10);
   if (!Number.isFinite(parsed)) return;
@@ -1201,19 +1198,6 @@ const open = computed({
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                  <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Hide Context Pill</label>
-                    <UTooltip text="Hide the floating year, phase, memory, and decade jump control on My Story" :content="{ side: 'top' }">
-                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                    </UTooltip>
-                  </div>
-                  <USwitch
-                    :model-value="storyHideContextPill"
-                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="(value) => commitStoryHideContextPill(value)"
-                  />
-                </div>
               </div>
             </div>
 

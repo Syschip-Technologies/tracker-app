@@ -140,18 +140,6 @@ type StoryDecadeMarkerLayout = {
   blocker: LayoutRect;
 };
 
-type StoryContextPillPhase = {
-  id: string;
-  title: string;
-  color: string;
-};
-
-type StoryContextPillMemory = {
-  id: string;
-  title: string;
-  color: string;
-};
-
 type PhaseMediaPreviewPlan = {
   estimatedCardHeight: number;
   mediaHeight: number;
@@ -219,7 +207,6 @@ const props = defineProps<{
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
-  hideContextPill?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -229,6 +216,7 @@ const emit = defineEmits<{
   'create-event': [defaultDate: string];
   'edit-phase': [id: string];
   'edit-event': [id: string];
+  'viewport-year-change': [year: number];
 }>();
 
 const EVENT_ROW_HEIGHT = 248;
@@ -715,10 +703,9 @@ const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
 const canvasMetricsReady = ref(false);
 const viewportHeightPx = ref(900);
-const appViewportLeftPx = ref(0);
 const canvasViewportLeftPx = ref(0);
 const canvasViewportTopPx = ref(0);
-const viewportProbeY = ref(0);
+const viewportYearProbeY = ref(0);
 const canvasPaddingLeftPx = ref(0);
 const canvasPaddingRightPx = ref(0);
 const leftRailInsetPx = computed(() => 4);
@@ -770,38 +757,6 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
   });
 });
 
-const STORY_CONTEXT_PILL_TOP_PX = 14;
-const STORY_CONTEXT_PILL_EDGE_INSET_PX = 16;
-const STORY_CONTEXT_PILL_MIN_WIDTH_PX = 360;
-const STORY_CONTEXT_PILL_MAX_WIDTH_PX = 560;
-const STORY_CONTEXT_PILL_MIN_SPINE_GAP_PX = 72;
-const STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT = 3;
-const STORY_CONTEXT_ITEM_MAX_WIDTH_PX = 240;
-const decadeJumpOpen = ref(false);
-const storyContextPillStyle = computed(() => {
-  const visualLeftEdge = Math.max(0, appViewportLeftPx.value);
-  const spineViewportX = canvasViewportLeftPx.value + centerlineX.value;
-  const minimumBalancedMargin = Math.max(
-    STORY_CONTEXT_PILL_MIN_SPINE_GAP_PX,
-    spineCorridorHalfWidthPx.value + STORY_CONTEXT_PILL_EDGE_INSET_PX
-  );
-  const visualBandWidth = Math.max(0, spineViewportX - visualLeftEdge);
-  const balancedMaxWidth = Math.max(0, visualBandWidth - (minimumBalancedMargin * 2));
-  const width = Math.min(
-    STORY_CONTEXT_PILL_MAX_WIDTH_PX,
-    Math.max(STORY_CONTEXT_PILL_MIN_WIDTH_PX, balancedMaxWidth)
-  );
-  const left = Math.max(
-    visualLeftEdge + STORY_CONTEXT_PILL_EDGE_INSET_PX,
-    visualLeftEdge + ((visualBandWidth - width) / 2)
-  );
-  return {
-    left: `${Math.round(left)}px`,
-    top: `calc(var(--app-header-h, 56px) + ${STORY_CONTEXT_PILL_TOP_PX}px)`,
-    width: `${Math.round(width)}px`
-  };
-});
-
 const dateKeyForCanvasY = (y: number) => {
   const layouts = sectionLayouts.value;
   if (!layouts.length) return nowKey.value;
@@ -816,101 +771,8 @@ const dateKeyForCanvasY = (y: number) => {
   return utcDateToDateKey(new Date(targetMs));
 };
 
-const contextDateKey = computed(() => dateKeyForCanvasY(viewportProbeY.value));
-const contextYear = computed(() => parseDateKeyToUTC(contextDateKey.value).getUTCFullYear());
-const contextYearStart = computed(() => `${contextYear.value}-01-01`);
-const contextYearEnd = computed(() => `${contextYear.value}-12-31`);
-const contextYearPhaseCandidates = computed<StoryContextPillPhase[]>(() => (
-  routedPhases.value
-    .filter((phase) => {
-      const endDate = phase.endDate ?? nowKey.value;
-      return phase.startDate <= contextYearEnd.value && endDate >= contextYearStart.value;
-    })
-    .sort((left, right) => {
-      const leftStart = left.startDate < contextYearStart.value ? contextYearStart.value : left.startDate;
-      const rightStart = right.startDate < contextYearStart.value ? contextYearStart.value : right.startDate;
-      if (leftStart !== rightStart) return leftStart.localeCompare(rightStart);
-      if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
-      return left.title.localeCompare(right.title);
-    })
-    .slice(0, 3)
-    .map((phase) => ({
-      id: phase.id,
-      title: phase.title,
-      color: phaseDisplayColor(phase.id)
-    }))
-));
-const contextYearPhases = computed<StoryContextPillPhase[]>(() => (
-  contextYearPhaseCandidates.value.slice(0, STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT)
-));
-const contextYearMemoryCandidates = computed<StoryContextPillMemory[]>(() => (
-  routedEvents.value
-    .filter((event) => event.eventDate >= contextYearStart.value && event.eventDate <= contextYearEnd.value)
-    .sort((left, right) => {
-      if (left.eventDate !== right.eventDate) return left.eventDate.localeCompare(right.eventDate);
-      return left.title.localeCompare(right.title);
-    })
-    .slice(0, 3)
-    .map((event) => ({
-      id: event.id,
-      title: event.title,
-      color: phaseColor(event.colorKey)
-    }))
-));
-const contextYearMemories = computed<StoryContextPillMemory[]>(() => (
-  contextYearMemoryCandidates.value.slice(0, STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT)
-));
-const contextPillHasPhases = computed(() => contextYearPhases.value.length > 0);
-const contextPillHasMemories = computed(() => contextYearMemories.value.length > 0);
-const contextPillColorStyle = computed<Record<string, string>>(() => {
-  const colors = [
-    ...contextYearPhases.value.map((phase) => phase.color),
-    ...contextYearMemories.value.map((memory) => memory.color)
-  ].filter(Boolean).slice(0, 3);
-
-  if (!colors.length) {
-    return {
-      '--story-context-wash-a': 'color-mix(in srgb, var(--ui-text-muted) 9%, transparent)',
-      '--story-context-wash-b': 'color-mix(in srgb, var(--ui-border) 10%, transparent)',
-      '--story-context-wash-c': 'color-mix(in srgb, var(--ui-bg-elevated) 22%, transparent)'
-    };
-  }
-
-  const [first, second = first, third = second] = colors;
-  return {
-    '--story-context-wash-a': `color-mix(in srgb, ${first} 14%, transparent)`,
-    '--story-context-wash-b': `color-mix(in srgb, ${second} 9%, transparent)`,
-    '--story-context-wash-c': `color-mix(in srgb, ${third} 12%, transparent)`
-  };
-});
-const decadeJumpOptions = computed(() => decadeMarkerLayouts.value.map((marker) => ({
-  label: marker.label,
-  sectionKey: marker.sectionKey,
-  y: marker.y
-})));
-const contextSection = computed(() => (
-  sectionLayouts.value.find((layout) => contextDateKey.value >= layout.section.startDate && contextDateKey.value <= layout.section.endDate)
-));
-const contextSectionKey = computed(() => (
-  contextSection.value?.section.key
-  ?? decadeJumpOptions.value[0]?.sectionKey
-  ?? ''
-));
-const contextDecadeLabel = computed(() => (
-  decadeJumpOptions.value.find((option) => option.sectionKey === contextSectionKey.value)?.label
-  ?? contextSection.value?.section.label
-  ?? `${Math.floor(contextYear.value / 10) * 10}s`
-));
-const scrollToDecadeMarker = (sectionKey: string) => {
-  if (!import.meta.client) return;
-  const marker = decadeMarkerLayouts.value.find((candidate) => candidate.sectionKey === sectionKey);
-  const el = canvasEl.value;
-  if (!marker || !el) return;
-  decadeJumpOpen.value = false;
-  const pageTop = window.scrollY + el.getBoundingClientRect().top;
-  const targetTop = Math.max(0, pageTop + marker.y - Math.round(viewportHeightPx.value * 0.24));
-  window.scrollTo({ top: targetTop, behavior: 'smooth' });
-};
+const viewportDateKey = computed(() => dateKeyForCanvasY(viewportYearProbeY.value));
+const viewportYear = computed(() => parseDateKeyToUTC(viewportDateKey.value).getUTCFullYear());
 const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
   : storyFieldRightPx.value - rightCardMinLeftPx();
@@ -1025,8 +887,6 @@ const updateCanvasMetrics = () => {
     viewportHeightPx.value = Math.max(640, window.innerHeight || viewportHeightPx.value);
   }
   const rect = el.getBoundingClientRect();
-  const mainRect = el.closest('main')?.getBoundingClientRect();
-  appViewportLeftPx.value = Math.max(0, Math.round(mainRect?.left ?? 0));
   canvasViewportLeftPx.value = Math.round(rect.left);
   canvasViewportTopPx.value = Math.round(rect.top);
   const styles = window.getComputedStyle(el);
@@ -1042,11 +902,9 @@ const updateViewportProbe = () => {
   const el = canvasEl.value;
   if (!el || !import.meta.client) return;
   const rect = el.getBoundingClientRect();
-  const mainRect = el.closest('main')?.getBoundingClientRect();
-  appViewportLeftPx.value = Math.max(0, Math.round(mainRect?.left ?? 0));
   const probeViewportY = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-h')) || 56;
   const y = probeViewportY + 96 - rect.top;
-  viewportProbeY.value = Math.min(Math.max(0, y), Math.max(0, canvasHeight.value));
+  viewportYearProbeY.value = Math.min(Math.max(0, y), Math.max(0, canvasHeight.value));
   canvasViewportLeftPx.value = Math.round(rect.left);
   canvasViewportTopPx.value = Math.round(rect.top);
 };
@@ -1139,6 +997,10 @@ onMounted(() => {
     phaseMarkerResizeObserver?.disconnect();
   });
 });
+
+watch(viewportYear, (year) => {
+  emit('viewport-year-change', year);
+}, { immediate: true });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
 const eventCardHeightPx = (event: StoryEvent) => eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
@@ -2106,110 +1968,6 @@ const baseRailD = computed(() => {
     class="relative w-full my-6 text-default"
     :style="{ visibility: canvasMetricsReady ? 'visible' : 'hidden' }"
   >
-    <div
-      v-if="canvasMetricsReady && !props.hideContextPill"
-      class="fixed z-[55] overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--ui-border)_36%,white_12%)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_68%,transparent)] backdrop-blur-xl dark:border-white/14 dark:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_30%,transparent)]"
-      :style="[storyContextPillStyle, contextPillColorStyle]"
-    >
-      <div
-        class="pointer-events-none absolute inset-0 opacity-60 dark:opacity-70"
-        style="background: linear-gradient(90deg, var(--story-context-wash-a), var(--story-context-wash-b) 46%, var(--story-context-wash-c)), linear-gradient(135deg, color-mix(in srgb, white 10%, transparent), transparent 44%), radial-gradient(circle at 18% 0%, var(--story-context-wash-a), transparent 62%), radial-gradient(circle at 92% 78%, var(--story-context-wash-c), transparent 70%);"
-        aria-hidden="true"
-      />
-      <div class="relative flex min-h-[52px] items-center gap-3 px-3 py-2">
-        <div class="flex shrink-0 items-center justify-center pl-1 pr-0.5">
-          <div class="font-display text-[24px] font-semibold leading-none tracking-[-0.07em] text-default">
-            {{ contextYear }}
-          </div>
-        </div>
-
-        <div class="my-1 w-px self-stretch shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_32%,transparent)]" />
-
-        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-2.5 overflow-visible py-0.5">
-          <button
-            v-for="phase in contextYearPhases"
-            :key="phase.id"
-            type="button"
-            class="inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
-            :style="{
-              '--context-phase-color': phase.color,
-              maxWidth: `${STORY_CONTEXT_ITEM_MAX_WIDTH_PX}px`,
-              background: 'linear-gradient(135deg, color-mix(in srgb, var(--context-phase-color) 26%, transparent), color-mix(in srgb, var(--context-phase-color) 12%, transparent))'
-            }"
-            @mouseenter="emit('hover-phase', phase.id)"
-            @mouseleave="emit('hover-phase', null)"
-            @click="emit('edit-phase', phase.id)"
-          >
-            <UIcon
-              name="i-ph-intersection-duotone"
-              class="h-4 w-4 -mr-0.5 shrink-0 text-[color:var(--context-phase-color)] drop-shadow-[0_0_6px_color-mix(in_srgb,var(--context-phase-color)_24%,transparent)]"
-              aria-hidden="true"
-            />
-            <span class="block min-w-0 whitespace-normal break-words">{{ phase.title }}</span>
-          </button>
-
-          <button
-            v-for="memory in contextYearMemories"
-            :key="memory.id"
-            type="button"
-            class="inline-flex min-w-0 shrink-0 items-center gap-2 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
-            :style="{
-              '--context-memory-color': memory.color,
-              maxWidth: `${STORY_CONTEXT_ITEM_MAX_WIDTH_PX}px`
-            }"
-            @click="emit('edit-event', memory.id)"
-          >
-            <span class="h-2 w-2 shrink-0 rounded-full bg-[color:var(--context-memory-color)] shadow-[0_0_0_2px_color-mix(in_srgb,var(--context-memory-color)_20%,transparent)]" />
-            <span class="block min-w-0 whitespace-normal break-words">{{ memory.title }}</span>
-          </button>
-        </div>
-
-        <div class="my-1 w-px self-stretch shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_32%,transparent)]" />
-
-        <UPopover
-          v-model:open="decadeJumpOpen"
-          :content="{ align: 'end', side: 'bottom', sideOffset: 8 }"
-          :ui="{ content: 'w-36 rounded-md border border-[color:color-mix(in_srgb,var(--ui-border)_42%,white_14%)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_88%,transparent)] p-1.5 shadow-xl backdrop-blur-2xl dark:border-white/15 dark:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_70%,transparent)]' }"
-        >
-          <button
-            type="button"
-            class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[color:color-mix(in_srgb,var(--ui-bg)_48%,transparent)] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.04em] text-default ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_36%,transparent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_64%,transparent)] dark:bg-[color:color-mix(in_srgb,var(--ui-bg)_30%,transparent)] dark:ring-white/12 dark:hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_54%,transparent)]"
-            aria-label="Jump to decade"
-          >
-            <UIcon name="i-lucide-map" class="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-            <span>{{ contextDecadeLabel }}</span>
-            <UIcon name="i-lucide-chevron-down" class="h-3 w-3 text-muted" aria-hidden="true" />
-          </button>
-
-          <template #content>
-            <div>
-              <div class="border-b border-[color:color-mix(in_srgb,var(--ui-border)_62%,transparent)] px-2 pb-1.5 pt-1 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
-                Jump to
-              </div>
-            </div>
-            <div class="mt-1 space-y-0.5">
-              <button
-                v-for="option in decadeJumpOptions"
-                :key="option.sectionKey"
-                type="button"
-                class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,transparent)]"
-                :class="option.sectionKey === contextSectionKey ? 'bg-[color:color-mix(in_srgb,var(--ui-primary)_18%,transparent)]' : ''"
-                @click="scrollToDecadeMarker(option.sectionKey)"
-              >
-                <span>{{ option.label }}</span>
-                <UIcon
-                  v-if="option.sectionKey === contextSectionKey"
-                  name="i-lucide-check"
-                  class="h-3.5 w-3.5 text-[color:var(--ui-primary)]"
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-          </template>
-        </UPopover>
-      </div>
-    </div>
-
     <div class="relative z-20">
       <div
         v-for="(layout, layoutIndex) in sectionLayouts"
