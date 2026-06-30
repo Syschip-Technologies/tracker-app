@@ -715,6 +715,7 @@ const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
 const canvasMetricsReady = ref(false);
 const viewportHeightPx = ref(900);
+const appViewportLeftPx = ref(0);
 const canvasViewportLeftPx = ref(0);
 const canvasViewportTopPx = ref(0);
 const viewportProbeY = ref(0);
@@ -770,8 +771,7 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
 });
 
 const STORY_CONTEXT_PILL_TOP_PX = 14;
-const STORY_CONTEXT_PILL_LEFT_INSET_PX = 16;
-const STORY_CONTEXT_PILL_LEFT_OUTSET_PX = 56;
+const STORY_CONTEXT_PILL_EDGE_INSET_PX = 16;
 const STORY_CONTEXT_PILL_MIN_WIDTH_PX = 360;
 const STORY_CONTEXT_PILL_MAX_WIDTH_PX = 560;
 const STORY_CONTEXT_PILL_MIN_SPINE_GAP_PX = 72;
@@ -779,23 +779,22 @@ const STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT = 3;
 const STORY_CONTEXT_ITEM_MAX_WIDTH_PX = 240;
 const decadeJumpOpen = ref(false);
 const storyContextPillStyle = computed(() => {
-  const minLeft = Math.max(
-    STORY_CONTEXT_PILL_LEFT_INSET_PX,
-    canvasViewportLeftPx.value - STORY_CONTEXT_PILL_LEFT_OUTSET_PX
-  );
+  const visualLeftEdge = Math.max(0, appViewportLeftPx.value);
   const spineViewportX = canvasViewportLeftPx.value + centerlineX.value;
-  const spineGap = Math.max(
+  const minimumBalancedMargin = Math.max(
     STORY_CONTEXT_PILL_MIN_SPINE_GAP_PX,
-    spineCorridorHalfWidthPx.value + STORY_CONTEXT_PILL_LEFT_INSET_PX
+    spineCorridorHalfWidthPx.value + STORY_CONTEXT_PILL_EDGE_INSET_PX
   );
-  const maxRight = Math.max(minLeft, spineViewportX - spineGap);
-  const availableWidth = Math.max(0, maxRight - minLeft);
-  const width = availableWidth >= STORY_CONTEXT_PILL_MIN_WIDTH_PX
-    ? Math.min(STORY_CONTEXT_PILL_MAX_WIDTH_PX, availableWidth)
-    : STORY_CONTEXT_PILL_MIN_WIDTH_PX;
-  const left = availableWidth >= width
-    ? minLeft + ((availableWidth - width) / 2)
-    : minLeft;
+  const visualBandWidth = Math.max(0, spineViewportX - visualLeftEdge);
+  const balancedMaxWidth = Math.max(0, visualBandWidth - (minimumBalancedMargin * 2));
+  const width = Math.min(
+    STORY_CONTEXT_PILL_MAX_WIDTH_PX,
+    Math.max(STORY_CONTEXT_PILL_MIN_WIDTH_PX, balancedMaxWidth)
+  );
+  const left = Math.max(
+    visualLeftEdge + STORY_CONTEXT_PILL_EDGE_INSET_PX,
+    visualLeftEdge + ((visualBandWidth - width) / 2)
+  );
   return {
     left: `${Math.round(left)}px`,
     top: `calc(var(--app-header-h, 56px) + ${STORY_CONTEXT_PILL_TOP_PX}px)`,
@@ -1028,6 +1027,8 @@ const updateCanvasMetrics = () => {
     viewportHeightPx.value = Math.max(640, window.innerHeight || viewportHeightPx.value);
   }
   const rect = el.getBoundingClientRect();
+  const mainRect = el.closest('main')?.getBoundingClientRect();
+  appViewportLeftPx.value = Math.max(0, Math.round(mainRect?.left ?? 0));
   canvasViewportLeftPx.value = Math.round(rect.left);
   canvasViewportTopPx.value = Math.round(rect.top);
   const styles = window.getComputedStyle(el);
@@ -1043,6 +1044,8 @@ const updateViewportProbe = () => {
   const el = canvasEl.value;
   if (!el || !import.meta.client) return;
   const rect = el.getBoundingClientRect();
+  const mainRect = el.closest('main')?.getBoundingClientRect();
+  appViewportLeftPx.value = Math.max(0, Math.round(mainRect?.left ?? 0));
   const probeViewportY = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-h')) || 56;
   const y = probeViewportY + 96 - rect.top;
   viewportProbeY.value = Math.min(Math.max(0, y), Math.max(0, canvasHeight.value));
