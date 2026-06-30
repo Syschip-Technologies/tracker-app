@@ -2040,7 +2040,7 @@ const baseRailD = computed(() => {
   >
     <div
       v-if="canvasMetricsReady"
-      class="fixed z-[55] overflow-hidden rounded-xl border border-[color:color-mix(in_srgb,var(--ui-border)_44%,white_18%)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_82%,transparent)] shadow-[inset_0_1px_0_rgba(255,255,255,0.30),0_18px_56px_rgba(0,0,0,0.16)] backdrop-blur-2xl dark:border-white/20 dark:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_38%,transparent)]"
+      class="fixed z-[55] overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--ui-border)_44%,white_18%)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_82%,transparent)] backdrop-blur-xl dark:border-white/20 dark:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_38%,transparent)]"
       :style="storyContextPillStyle"
     >
       <div
@@ -2101,11 +2101,11 @@ const baseRailD = computed(() => {
         <UPopover
           v-model:open="decadeJumpOpen"
           :content="{ align: 'end', side: 'bottom', sideOffset: 8 }"
-          :ui="{ content: 'w-36 rounded-lg border border-[color:color-mix(in_srgb,var(--ui-border)_42%,white_14%)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_88%,transparent)] p-1.5 shadow-xl backdrop-blur-2xl dark:border-white/15 dark:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_70%,transparent)]' }"
+          :ui="{ content: 'w-36 rounded-md border border-[color:color-mix(in_srgb,var(--ui-border)_42%,white_14%)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_88%,transparent)] p-1.5 shadow-xl backdrop-blur-2xl dark:border-white/15 dark:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_70%,transparent)]' }"
         >
           <button
             type="button"
-            class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[color:color-mix(in_srgb,var(--ui-bg)_48%,transparent)] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.04em] text-default ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_36%,transparent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_64%,transparent)] dark:bg-[color:color-mix(in_srgb,var(--ui-bg)_30%,transparent)] dark:ring-white/12 dark:hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_54%,transparent)]"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[color:color-mix(in_srgb,var(--ui-bg)_48%,transparent)] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.04em] text-default ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_36%,transparent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_64%,transparent)] dark:bg-[color:color-mix(in_srgb,var(--ui-bg)_30%,transparent)] dark:ring-white/12 dark:hover:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_54%,transparent)]"
             aria-label="Jump to decade"
           >
             <UIcon name="i-lucide-map" class="h-3.5 w-3.5 text-muted" aria-hidden="true" />
@@ -2115,17 +2115,17 @@ const baseRailD = computed(() => {
 
           <template #content>
             <div>
-              <div class="px-2 pb-1.5 pt-1 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+              <div class="px-2 py-1 border-b border-[var(--ui-border)] text-center text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
                 Jump to
               </div>
               <div class="mb-1 h-px bg-[color:color-mix(in_srgb,var(--ui-border)_58%,transparent)]" />
             </div>
-            <div class="space-y-1">
+            <div class="space-y-0.5">
               <button
                 v-for="option in decadeJumpOptions"
                 :key="option.sectionKey"
                 type="button"
-                class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,transparent)]"
+                class="flex w-full items-center justify-between rounded-md2 px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,transparent)]"
                 :class="option.sectionKey === contextSectionKey ? 'bg-[color:color-mix(in_srgb,var(--ui-primary)_18%,transparent)]' : ''"
                 @click="scrollToDecadeMarker(option.sectionKey)"
               >
