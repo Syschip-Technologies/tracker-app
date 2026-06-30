@@ -49,6 +49,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 ## Principles
 
 - Use relevant skills for important judgment calls, but keep selection focused: pick the 1-3 skills that best match the task rather than loading broad overlapping frameworks.
+- DO NOT repeatedly reread skills if they're already in your context.
 - Skill selection guide:
   - Landing pages, conversion, onboarding, pricing pages: `cro-methodology`, `storybrand-messaging`, `obviously-awesome`; add `frontend-skill` / `refactoring-ui` for visual execution.
   - Product discovery, feature priority, retention, habits, activation: `jobs-to-be-done`, `improve-retention`, `hooked-ux`; add `lean-analytics` when metrics are involved.
@@ -70,12 +71,6 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - DO NOT run type or lint check unless the user explicitly asks for it.
 - DO NOT git add files or check git status at the end of the turn, our ./agent-commit.sh handles atomic commits.
 - STRICTLY use the built in File edit tool to make changes.
-- ALWAYS prefix shell commands with `rtk`.
-    - Example:
-    ```bash
-    rtk git status
-    rtk npm run build
-    ```
 
 ### Nuxt usage
 
