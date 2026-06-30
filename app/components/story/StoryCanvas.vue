@@ -771,18 +771,26 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
 
 const STORY_CONTEXT_PILL_TOP_PX = 14;
 const STORY_CONTEXT_PILL_LEFT_INSET_PX = 16;
+const STORY_CONTEXT_PILL_LEFT_OUTSET_PX = 56;
 const STORY_CONTEXT_PILL_MIN_WIDTH_PX = 360;
+const STORY_CONTEXT_PILL_MIN_SPINE_GAP_PX = 72;
 const STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT = 3;
 const STORY_CONTEXT_ITEM_MAX_WIDTH_PX = 240;
 const decadeJumpOpen = ref(false);
 const storyContextPillStyle = computed(() => {
-  const desiredLeft = canvasViewportLeftPx.value + STORY_CONTEXT_PILL_LEFT_INSET_PX;
+  const visualLeft = Math.max(
+    STORY_CONTEXT_PILL_LEFT_INSET_PX,
+    canvasViewportLeftPx.value - STORY_CONTEXT_PILL_LEFT_OUTSET_PX
+  );
   const spineViewportX = canvasViewportLeftPx.value + centerlineX.value;
-  const balancedWidth = Math.max(0, spineViewportX - desiredLeft - STORY_CONTEXT_PILL_LEFT_INSET_PX);
-  const width = Math.max(STORY_CONTEXT_PILL_MIN_WIDTH_PX, balancedWidth);
-  const left = Math.round(desiredLeft);
+  const spineGap = Math.max(
+    STORY_CONTEXT_PILL_MIN_SPINE_GAP_PX,
+    spineCorridorHalfWidthPx.value + STORY_CONTEXT_PILL_LEFT_INSET_PX
+  );
+  const preferredRight = Math.max(visualLeft, spineViewportX - spineGap);
+  const width = Math.max(STORY_CONTEXT_PILL_MIN_WIDTH_PX, preferredRight - visualLeft);
   return {
-    left: `${left}px`,
+    left: `${Math.round(visualLeft)}px`,
     top: `calc(var(--app-header-h, 56px) + ${STORY_CONTEXT_PILL_TOP_PX}px)`,
     width: `${Math.round(width)}px`
   };
@@ -2124,7 +2132,7 @@ const baseRailD = computed(() => {
 
         <div class="my-1 w-px self-stretch shrink-0 bg-[color:color-mix(in_srgb,var(--ui-text-muted)_32%,transparent)]" />
 
-        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 overflow-visible py-0.5">
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-2.5 overflow-visible py-0.5">
           <button
             v-for="phase in contextYearPhases"
             :key="phase.id"
@@ -2141,7 +2149,7 @@ const baseRailD = computed(() => {
           >
             <UIcon
               name="i-ph-intersection-duotone"
-              class="h-4 w-4 shrink-0 text-[color:var(--context-phase-color)] drop-shadow-[0_0_6px_color-mix(in_srgb,var(--context-phase-color)_24%,transparent)]"
+              class="h-4 w-4 -mr-0.5 shrink-0 text-[color:var(--context-phase-color)] drop-shadow-[0_0_6px_color-mix(in_srgb,var(--context-phase-color)_24%,transparent)]"
               aria-hidden="true"
             />
             <span class="block min-w-0 whitespace-normal break-words">{{ phase.title }}</span>
