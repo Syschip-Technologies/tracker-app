@@ -117,6 +117,11 @@ const storyWaitingForData = computed(() => birthDateReady.value && !dataReady.va
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
 const storyViewportYear = ref<number | null>(null);
+const storyViewportDateKey = ref<string | null>(null);
+const storyCanvasRef = ref<{
+  scrollToDateKey: (dateKey: string) => void;
+  scrollToSectionKey: (sectionKey: string) => void;
+} | null>(null);
 
 const STORY_RIGHT_PANEL_DEFAULT_WIDTH = 260;
 const rightPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
@@ -132,6 +137,12 @@ const canvasReservedRight = computed(() => {
   // Reserve the full panel width so the story gutters never sit under the panel.
   return `${Math.max(0, rightPanelWidthClamped.value)}px`;
 });
+const scrollStoryToYear = (year: number) => {
+  storyCanvasRef.value?.scrollToDateKey(`${year}-07-01`);
+};
+const scrollStoryToSection = (sectionKey: string) => {
+  storyCanvasRef.value?.scrollToSectionKey(sectionKey);
+};
 
 const phaseModalOpen = ref(false);
 const phaseModalMode = ref<'create' | 'edit'>('create');
@@ -701,6 +712,7 @@ const handleConfirm = () => {
           :style="{ marginRight: canvasReservedRight }"
         >
           <StoryCanvas
+            ref="storyCanvasRef"
             :birth-date="birthDateForCanvas"
             :time-zone="storyTimeZone"
             :phases="phases"
@@ -712,6 +724,7 @@ const handleConfirm = () => {
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"
             @viewport-year-change="storyViewportYear = $event"
+            @viewport-date-change="storyViewportDateKey = $event"
             @create-phase="openCreatePhase($event)"
             @create-event="openCreateEvent($event)"
             @edit-phase="openEditPhase"
@@ -738,10 +751,13 @@ const handleConfirm = () => {
                   :hovered-phase-id="hoveredPhaseId"
                   :hovered-month-key="hoveredMonthKey"
                   :viewport-year="storyViewportYear"
+                  :viewport-date-key="storyViewportDateKey"
                   :section-mode="sectionMode"
                   @hover-phase="hoveredPhaseId = $event"
                   @hover-month="hoveredMonthKey = $event"
                   @update:section-mode="sectionMode = $event"
+                  @jump-year="scrollStoryToYear"
+                  @jump-section="scrollStoryToSection"
                   @create-phase="openCreatePhase"
                   @edit-phase="openEditPhase"
                   @create-event="openCreateEvent"
