@@ -2126,19 +2126,18 @@ const baseRailD = computed(() => {
             v-for="phase in contextYearPhases"
             :key="phase.id"
             type="button"
-            class="relative min-w-0 shrink-0 rounded-md px-2 py-1.5 text-left text-[12px] font-semibold leading-tight text-default transition-colors hover:text-[color:var(--ui-text-highlighted)]"
+            class="inline-flex min-w-0 shrink-0 items-start gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12px] font-semibold leading-tight text-default ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--context-phase-color)_22%,transparent)] transition-colors hover:text-[color:var(--ui-text-highlighted)] hover:ring-[color:color-mix(in_srgb,var(--context-phase-color)_38%,transparent)]"
             :style="{
               '--context-phase-color': phase.color,
               maxWidth: `${STORY_CONTEXT_PHASE_ITEM_MAX_WIDTH_PX}px`,
-              background: 'linear-gradient(90deg, color-mix(in srgb, var(--context-phase-color) 22%, transparent), color-mix(in srgb, var(--context-phase-color) 9%, transparent))'
+              background: 'linear-gradient(135deg, color-mix(in srgb, var(--context-phase-color) 18%, transparent), color-mix(in srgb, var(--context-phase-color) 7%, transparent))'
             }"
             @mouseenter="emit('hover-phase', phase.id)"
             @mouseleave="emit('hover-phase', null)"
             @click="emit('edit-phase', phase.id)"
           >
-            <span class="pointer-events-none absolute bottom-1 left-0 top-1 w-1 rounded-r-full bg-[color:var(--context-phase-color)]" aria-hidden="true" />
-            <span class="pointer-events-none absolute bottom-1 right-0 top-1 w-1 rounded-l-full bg-[color:var(--context-phase-color)] opacity-80" aria-hidden="true" />
-            <span class="block whitespace-normal break-words">{{ phase.title }}</span>
+            <span class="mt-[0.42em] h-1 w-4 shrink-0 rounded-full bg-[color:var(--context-phase-color)] shadow-[0_0_0_2px_color-mix(in_srgb,var(--context-phase-color)_16%,transparent)]" aria-hidden="true" />
+            <span class="block min-w-0 whitespace-normal break-words">{{ phase.title }}</span>
           </button>
 
           <button
