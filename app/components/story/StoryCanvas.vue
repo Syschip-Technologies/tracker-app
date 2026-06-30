@@ -1033,15 +1033,6 @@ onMounted(() => {
   });
 });
 
-watch(viewportYear, (year) => {
-  if (!import.meta.client) return;
-  emit('viewport-year-change', year);
-}, { immediate: true });
-watch(viewportDateKey, (dateKey) => {
-  if (!import.meta.client) return;
-  emit('viewport-date-change', dateKey);
-}, { immediate: true });
-
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
 const eventCardHeightPx = (event: StoryEvent) => eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
 const setEventCardRef = (eventId: string, el: Element | null) => {
@@ -1999,6 +1990,15 @@ const baseRailStrokeWidth = computed(() => STORY_RIBBON_BAND_THICKNESS_PX);
 const baseRailD = computed(() => {
   if (ribbonModel.value.routeEndY <= ribbonModel.value.routeStartY) return '';
   return `M ${centerlineX.value} ${ribbonModel.value.routeStartY} L ${centerlineX.value} ${ribbonModel.value.routeEndY}`;
+});
+
+watch(viewportYear, (year) => {
+  if (!import.meta.client) return;
+  emit('viewport-year-change', year);
+});
+watch(viewportDateKey, (dateKey) => {
+  if (!import.meta.client) return;
+  emit('viewport-date-change', dateKey);
 });
 </script>
 
