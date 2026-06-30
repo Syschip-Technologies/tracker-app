@@ -2125,7 +2125,7 @@ const baseRailD = computed(() => {
                 v-for="option in decadeJumpOptions"
                 :key="option.sectionKey"
                 type="button"
-                class="flex w-full items-center justify-between rounded-md2 px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,transparent)]"
+                class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,transparent)]"
                 :class="option.sectionKey === contextSectionKey ? 'bg-[color:color-mix(in_srgb,var(--ui-primary)_18%,transparent)]' : ''"
                 @click="scrollToDecadeMarker(option.sectionKey)"
               >
