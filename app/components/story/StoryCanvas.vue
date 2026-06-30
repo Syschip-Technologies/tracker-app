@@ -773,12 +773,13 @@ const STORY_CONTEXT_PILL_TOP_PX = 14;
 const STORY_CONTEXT_PILL_LEFT_INSET_PX = 16;
 const STORY_CONTEXT_PILL_LEFT_OUTSET_PX = 56;
 const STORY_CONTEXT_PILL_MIN_WIDTH_PX = 360;
+const STORY_CONTEXT_PILL_MAX_WIDTH_PX = 560;
 const STORY_CONTEXT_PILL_MIN_SPINE_GAP_PX = 72;
 const STORY_CONTEXT_PILL_VISIBLE_ITEM_COUNT = 3;
 const STORY_CONTEXT_ITEM_MAX_WIDTH_PX = 240;
 const decadeJumpOpen = ref(false);
 const storyContextPillStyle = computed(() => {
-  const visualLeft = Math.max(
+  const minLeft = Math.max(
     STORY_CONTEXT_PILL_LEFT_INSET_PX,
     canvasViewportLeftPx.value - STORY_CONTEXT_PILL_LEFT_OUTSET_PX
   );
@@ -787,10 +788,16 @@ const storyContextPillStyle = computed(() => {
     STORY_CONTEXT_PILL_MIN_SPINE_GAP_PX,
     spineCorridorHalfWidthPx.value + STORY_CONTEXT_PILL_LEFT_INSET_PX
   );
-  const preferredRight = Math.max(visualLeft, spineViewportX - spineGap);
-  const width = Math.max(STORY_CONTEXT_PILL_MIN_WIDTH_PX, preferredRight - visualLeft);
+  const maxRight = Math.max(minLeft, spineViewportX - spineGap);
+  const availableWidth = Math.max(0, maxRight - minLeft);
+  const width = availableWidth >= STORY_CONTEXT_PILL_MIN_WIDTH_PX
+    ? Math.min(STORY_CONTEXT_PILL_MAX_WIDTH_PX, availableWidth)
+    : STORY_CONTEXT_PILL_MIN_WIDTH_PX;
+  const left = availableWidth >= width
+    ? minLeft + ((availableWidth - width) / 2)
+    : minLeft;
   return {
-    left: `${Math.round(visualLeft)}px`,
+    left: `${Math.round(left)}px`,
     top: `calc(var(--app-header-h, 56px) + ${STORY_CONTEXT_PILL_TOP_PX}px)`,
     width: `${Math.round(width)}px`
   };
