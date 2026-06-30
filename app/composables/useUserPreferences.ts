@@ -901,6 +901,11 @@ export function useUserPreferences() {
     }
   };
 
+  const setStoryHideContextPill = (value: boolean) => {
+    if (state.value.storyHideContextPill === value) return;
+    state.value = { ...state.value, storyHideContextPill: value };
+  };
+
   const setStoryLifeExpectancyYears = (value: number) => {
     const next = Math.min(130, Math.max(40, Math.round(value)));
     if (state.value.storyLifeExpectancyYears === next) return;
@@ -1132,6 +1137,7 @@ export function useUserPreferences() {
     storyBirthDate: computed(() => state.value.storyBirthDate),
     storyTimeZone: computed(() => state.value.storyTimeZone),
     storyShowStats: computed(() => state.value.storyShowStats !== false),
+    storyHideContextPill: computed(() => state.value.storyHideContextPill === true),
     storyLifeExpectancyYears: computed(() => state.value.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
@@ -1170,6 +1176,7 @@ export function useUserPreferences() {
     setStoryBirthDate,
     setStoryTimeZone,
     setStoryShowStats,
+    setStoryHideContextPill,
     setStoryLifeExpectancyYears,
     setTheme,
     setBodyFont,
