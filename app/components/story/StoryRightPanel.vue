@@ -9,6 +9,7 @@ const props = defineProps<{
   events: StoryEvent[];
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
+  viewportYear: number | null;
   sectionMode: StorySectionMode;
 }>();
 
@@ -25,10 +26,6 @@ const emit = defineEmits<{
 const MS_PER_DAY = 86_400_000;
 const progressPercentLabel = (value: number) => `${Math.round(value)}%`;
 const numberFormatter = new Intl.NumberFormat('en');
-const monthShortFormatter = new Intl.DateTimeFormat('en', {
-  month: 'short',
-  timeZone: 'UTC'
-});
 const monthDayFormatter = new Intl.DateTimeFormat('en', {
   month: 'short',
   day: 'numeric',
@@ -147,10 +144,10 @@ const birthYear = computed(() => (
 ));
 const minSelectableYear = computed(() => Math.min(birthYear.value, currentYear.value));
 const maxSelectableYear = computed(() => currentYear.value);
-const selectedYear = ref<number | null>(null);
 
 const clampSelectedYear = (year: number) => Math.min(maxSelectableYear.value, Math.max(minSelectableYear.value, year));
-const selectedYearValue = computed(() => clampSelectedYear(selectedYear.value ?? currentYear.value));
+const selectedYearValue = computed(() => clampSelectedYear(props.viewportYear ?? currentYear.value));
+const showSelectedYearProgress = computed(() => selectedYearValue.value === currentYear.value);
 const selectedYearStart = computed(() => `${selectedYearValue.value}-01-01`);
 const selectedYearEnd = computed(() => `${selectedYearValue.value}-12-31`);
 const selectedYearTotalDays = computed(() => {
@@ -197,33 +194,6 @@ const yearStats = computed(() => [
   { label: 'Phases', value: phasesTouchingSelectedYear.value.length }
 ]);
 
-const monthRangeFor = (year: number, monthIndex: number) => {
-  const start = `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
-  const next = new Date(Date.UTC(year, monthIndex + 1, 1));
-  next.setUTCDate(next.getUTCDate() - 1);
-  const end = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
-  return { start, end };
-};
-
-const yearMonths = computed(() => Array.from({ length: 12 }, (_, monthIndex) => {
-  const { start, end } = monthRangeFor(selectedYearValue.value, monthIndex);
-  const events = memoriesInSelectedYear.value.filter((event) => event.eventDate >= start && event.eventDate <= end);
-  const activePhases = phasesTouchingSelectedYear.value.filter((phase) => {
-    const endDate = phase.endDate ?? todayDateKey.value;
-    return phase.startDate <= end && endDate >= start;
-  });
-  const date = new Date(Date.UTC(selectedYearValue.value, monthIndex, 1));
-  return {
-    key: `${selectedYearValue.value}-${String(monthIndex + 1).padStart(2, '0')}`,
-    label: monthShortFormatter.format(date).slice(0, 1),
-    fullLabel: monthShortFormatter.format(date),
-    eventCount: events.length,
-    phaseCount: activePhases.length,
-    intensity: Math.min(1, activePhases.length / 3),
-    isCurrentMonth: selectedYearValue.value === currentYear.value && monthIndex === parseDateKeyToUTC(todayDateKey.value).getUTCMonth()
-  };
-}));
-
 const selectedYearMemoriesPreview = computed(() => memoriesInSelectedYear.value.slice(0, 3));
 const selectedYearPhasesPreview = computed(() => phasesTouchingSelectedYear.value.slice(0, 3));
 
@@ -238,29 +208,6 @@ const formatPhaseYearLensRange = (phase: StoryPhase) => {
   if (clippedStart === clippedEnd) return formatMonthDay(clippedStart);
   return `${formatMonthDay(clippedStart)} - ${formatMonthDay(clippedEnd)}`;
 };
-
-const selectPreviousYear = () => {
-  selectedYear.value = clampSelectedYear(selectedYearValue.value - 1);
-};
-const selectNextYear = () => {
-  selectedYear.value = clampSelectedYear(selectedYearValue.value + 1);
-};
-
-watchEffect(() => {
-  selectedYear.value = clampSelectedYear(selectedYearValue.value);
-});
-
-watch(() => props.hoveredMonthKey, (monthKey) => {
-  const year = Number(monthKey?.slice(0, 4));
-  if (Number.isFinite(year)) selectedYear.value = clampSelectedYear(year);
-});
-
-watch(() => props.hoveredPhaseId, (phaseId) => {
-  if (!phaseId) return;
-  const phase = props.phases.find((item) => item.id === phaseId);
-  if (!phase) return;
-  selectedYear.value = clampSelectedYear(parseDateKeyToUTC(phase.startDate).getUTCFullYear());
-});
 
 const lifeProgress = computed(() => {
   const birthDate = storyBirthDate.value;
@@ -350,40 +297,16 @@ const lifeProgress = computed(() => {
       </div>
 
       <section class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
-              Year Lens
-            </div>
-            <div class="mt-1 text-2xl font-semibold leading-none tracking-[-0.06em] text-default">
-              {{ selectedYearValue }}
-            </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+            Year Lens
           </div>
-          <div class="flex items-center gap-1">
-            <UButton
-              aria-label="Previous year"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-chevron-left"
-              size="xs"
-              class="rounded-sm"
-              :disabled="selectedYearValue <= minSelectableYear"
-              @click="selectPreviousYear"
-            />
-            <UButton
-              aria-label="Next year"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-chevron-right"
-              size="xs"
-              class="rounded-sm"
-              :disabled="selectedYearValue >= maxSelectableYear"
-              @click="selectNextYear"
-            />
+          <div class="mt-1 text-2xl font-semibold leading-none tracking-[-0.06em] text-default">
+            {{ selectedYearValue }}
           </div>
         </div>
 
-        <div class="group/progress relative mt-4 mb-4 h-9">
+        <div v-if="showSelectedYearProgress" class="group/progress relative mt-4 mb-4 h-9">
           <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
           <div
             class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_82%,var(--ui-text-highlighted))]"
@@ -406,33 +329,7 @@ const lifeProgress = computed(() => {
           </div>
         </div>
 
-        <div class="grid grid-cols-12 gap-1">
-          <button
-            v-for="month in yearMonths"
-            :key="month.key"
-            type="button"
-            class="group/month relative h-9 rounded-[3px] bg-[color:var(--story-right-panel-bg)] transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
-            :title="`${month.fullLabel}: ${month.eventCount} memories, ${month.phaseCount} phases`"
-            @mouseenter="emit('hover-month', month.key)"
-            @mouseleave="emit('hover-month', null)"
-          >
-            <span
-              class="absolute inset-x-1 top-1.5 h-2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,transparent)] opacity-20 transition-opacity group-hover/month:opacity-55"
-              :style="{ opacity: month.phaseCount ? String(0.18 + month.intensity * 0.42) : '0.08' }"
-            />
-            <span
-              v-if="month.eventCount"
-              class="absolute bottom-2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[color:var(--story-event-target-fill)]"
-            />
-            <span
-              v-if="month.isCurrentMonth"
-              class="absolute inset-x-1 bottom-1 h-px rounded-full bg-[color:var(--story-right-panel-progress-pin)]"
-            />
-            <span class="sr-only">{{ month.fullLabel }}</span>
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
+        <div class="mt-4 grid grid-cols-2 gap-2">
           <div
             v-for="stat in yearStats"
             :key="stat.label"
