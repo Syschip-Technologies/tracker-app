@@ -66,6 +66,7 @@ definePageMeta({
 const {
   storyBirthDate,
   storyTimeZone,
+  storyHideContextPill,
   weekStartsOn,
   setStoryBirthDate,
   persistNow,
@@ -707,6 +708,7 @@ const handleConfirm = () => {
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
             :section-mode="sectionMode"
+            :hide-context-pill="storyHideContextPill"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"

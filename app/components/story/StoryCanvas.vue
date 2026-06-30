@@ -219,6 +219,7 @@ const props = defineProps<{
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
+  hideContextPill?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -262,6 +263,7 @@ const EVENT_CARD_TEXT_HORIZONTAL_CHROME_PX = 32;
 const EVENT_CARD_TEXT_MIN_READABLE_WIDTH_PX = 290;
 const EVENT_CARD_DESCRIPTION_CHAR_WIDTH_PX = 7.2;
 const EVENT_CARD_TITLE_CHAR_WIDTH_PX = 9.2;
+const EVENT_CARD_MEDIA_TITLE_MAX_LINES = 2;
 const EVENT_CARD_DATE_WIDTH_PX = 96;
 const EVENT_DESCRIPTION_EXPAND_CONTROL_HEIGHT_PX = 28;
 const EVENT_MEDIA_STRIP_GAP_PX = 10;
@@ -843,6 +845,27 @@ const contextYearMemories = computed<StoryContextPillMemory[]>(() => (
 ));
 const contextPillHasPhases = computed(() => contextYearPhases.value.length > 0);
 const contextPillHasMemories = computed(() => contextYearMemories.value.length > 0);
+const contextPillColorStyle = computed<Record<string, string>>(() => {
+  const colors = [
+    ...contextYearPhases.value.map((phase) => phase.color),
+    ...contextYearMemories.value.map((memory) => memory.color)
+  ].filter(Boolean).slice(0, 3);
+
+  if (!colors.length) {
+    return {
+      '--story-context-wash-a': 'color-mix(in srgb, var(--ui-text-muted) 9%, transparent)',
+      '--story-context-wash-b': 'color-mix(in srgb, var(--ui-border) 10%, transparent)',
+      '--story-context-wash-c': 'color-mix(in srgb, var(--ui-bg-elevated) 22%, transparent)'
+    };
+  }
+
+  const [first, second = first, third = second] = colors;
+  return {
+    '--story-context-wash-a': `color-mix(in srgb, ${first} 14%, transparent)`,
+    '--story-context-wash-b': `color-mix(in srgb, ${second} 9%, transparent)`,
+    '--story-context-wash-c': `color-mix(in srgb, ${third} 12%, transparent)`
+  };
+});
 const decadeJumpOptions = computed(() => decadeMarkerLayouts.value.map((marker) => ({
   label: marker.label,
   sectionKey: marker.sectionKey,
@@ -1770,8 +1793,21 @@ const storyMediaCardWidth = (
   const safeMinWidth = Math.min(minWidth, safeMaxWidth);
   return clampNumber(preferredWidth, safeMinWidth, safeMaxWidth);
 };
-const eventTextReadableWidth = (event: StoryEvent) => {
-  const titleWidth = Math.ceil((event.title.trim().length * EVENT_CARD_TITLE_CHAR_WIDTH_PX) + EVENT_CARD_DATE_WIDTH_PX + EVENT_CARD_TEXT_HORIZONTAL_CHROME_PX + 28);
+const eventTextReadableWidth = (
+  event: StoryEvent,
+  options: { titleMaxLines?: number } = {}
+) => {
+  const titleRawWidth = event.title.trim().length * EVENT_CARD_TITLE_CHAR_WIDTH_PX;
+  const titleMaxLines = Math.max(1, options.titleMaxLines ?? 1);
+  const titleLineWidth = titleMaxLines > 1
+    ? Math.max(150, Math.ceil(titleRawWidth / titleMaxLines))
+    : Math.ceil(titleRawWidth);
+  const titleWidth = Math.ceil(
+    Math.min(Math.ceil(titleRawWidth), titleLineWidth)
+    + EVENT_CARD_DATE_WIDTH_PX
+    + EVENT_CARD_TEXT_HORIZONTAL_CHROME_PX
+    + 28
+  );
   const description = event.description?.trim() ?? '';
   const longestDescriptionToken = description
     .split(/\s+/)
@@ -1784,11 +1820,13 @@ const eventTextReadableWidth = (event: StoryEvent) => {
 const eventCardWidthForEvent = (event: StoryEvent) => {
   const mediaItems = eventMediaItems(event).filter((media) => eventMediaUrl(media));
   if (!mediaItems.length) return eventCardWidthPx.value;
+  const textWidth = eventTextReadableWidth(event, { titleMaxLines: EVENT_CARD_MEDIA_TITLE_MAX_LINES });
+  const mediaMaxWidth = Math.min(eventCardWidthPx.value, Math.max(STORY_MEDIA_CARD_MIN_WIDTH_PX, textWidth));
   return Math.min(
     eventCardWidthPx.value,
     Math.max(
-      storyMediaCardWidth(mediaItems, eventCardWidthPx.value, STORY_MEDIA_CARD_MIN_WIDTH_PX),
-      eventTextReadableWidth(event)
+      storyMediaCardWidth(mediaItems, mediaMaxWidth, STORY_MEDIA_CARD_MIN_WIDTH_PX),
+      textWidth
     )
   );
 };
@@ -2065,13 +2103,13 @@ const baseRailD = computed(() => {
     :style="{ visibility: canvasMetricsReady ? 'visible' : 'hidden' }"
   >
     <div
-      v-if="canvasMetricsReady"
-      class="fixed z-[55] overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--ui-border)_44%,white_18%)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_82%,transparent)] backdrop-blur-xl dark:border-white/20 dark:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_38%,transparent)]"
-      :style="storyContextPillStyle"
+      v-if="canvasMetricsReady && !props.hideContextPill"
+      class="fixed z-[55] overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--ui-border)_36%,white_12%)] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_68%,transparent)] backdrop-blur-xl dark:border-white/14 dark:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_30%,transparent)]"
+      :style="[storyContextPillStyle, contextPillColorStyle]"
     >
       <div
-        class="pointer-events-none absolute inset-0 opacity-70 dark:opacity-80"
-        style="background: linear-gradient(90deg, color-mix(in srgb, var(--ui-primary) 10%, transparent), color-mix(in srgb, var(--ui-primary) 5%, transparent) 48%, color-mix(in srgb, var(--ui-primary) 11%, transparent)), linear-gradient(135deg, color-mix(in srgb, white 18%, transparent), transparent 44%), radial-gradient(circle at 18% 0%, color-mix(in srgb, var(--ui-primary) 20%, transparent), transparent 62%);"
+        class="pointer-events-none absolute inset-0 opacity-60 dark:opacity-70"
+        style="background: linear-gradient(90deg, var(--story-context-wash-a), var(--story-context-wash-b) 46%, var(--story-context-wash-c)), linear-gradient(135deg, color-mix(in srgb, white 10%, transparent), transparent 44%), radial-gradient(circle at 18% 0%, var(--story-context-wash-a), transparent 62%), radial-gradient(circle at 92% 78%, var(--story-context-wash-c), transparent 70%);"
         aria-hidden="true"
       />
       <div class="relative flex min-h-[52px] items-center gap-3 px-3 py-2">
@@ -2098,7 +2136,8 @@ const baseRailD = computed(() => {
             @mouseleave="emit('hover-phase', null)"
             @click="emit('edit-phase', phase.id)"
           >
-            <span class="pointer-events-none absolute left-2 right-2 top-0 h-[3px] bg-[color:var(--context-phase-color)]" aria-hidden="true" />
+            <span class="pointer-events-none absolute bottom-1 left-0 top-1 w-1 rounded-r-full bg-[color:var(--context-phase-color)]" aria-hidden="true" />
+            <span class="pointer-events-none absolute bottom-1 right-0 top-1 w-1 rounded-l-full bg-[color:var(--context-phase-color)] opacity-80" aria-hidden="true" />
             <span class="block whitespace-normal break-words">{{ phase.title }}</span>
           </button>
 
