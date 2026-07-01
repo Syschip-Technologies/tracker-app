@@ -641,11 +641,8 @@ const lifeProgress = computed(() => {
 
         <div v-if="yearTimelineItems.length" class="mt-4 rounded-sm bg-[color:var(--story-right-panel-bg)] px-2.5 py-3">
           <div class="relative space-y-2.5">
-            <span
-              class="absolute bottom-1.5 left-2 top-1.5 w-px bg-[color:var(--story-right-panel-timeline-rail)]"
-            />
             <button
-              v-for="item in yearTimelineItems"
+              v-for="(item, itemIndex) in yearTimelineItems"
               :key="item.id"
               type="button"
               class="group/item relative flex w-full items-stretch gap-3 rounded-sm py-1.5 pl-6 pr-1 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
@@ -654,6 +651,13 @@ const lifeProgress = computed(() => {
               @mouseleave="yearTimelineLeave(item)"
               @click="yearTimelineClick(item)"
             >
+              <span
+                class="absolute left-2 w-px bg-[color:var(--story-right-panel-timeline-rail)]"
+                :class="[
+                  itemIndex === 0 ? 'top-1.5' : 'top-[-0.3125rem]',
+                  itemIndex === yearTimelineItems.length - 1 ? 'bottom-1.5' : 'bottom-[-0.3125rem]'
+                ]"
+              />
               <span
                 v-if="item.kind === 'event'"
                 class="absolute left-[3px] top-1/2 z-[1] h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-[color:var(--story-right-panel-bg)] bg-[color:var(--timeline-item-color)] shadow-sm"
