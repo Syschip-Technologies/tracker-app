@@ -29,6 +29,24 @@ let starFrameId: number | null = null
 let lastStarFrameTime = 0
 let cleanupStarResize: (() => void) | null = null
 
+const heroPreview = {
+  src: '/landing/hero-app-preview.png',
+  alt: 'All My Days app dashboard preview',
+  imageWidth: 1500,
+  imageHeight: 1500,
+  frameWidth: '430px',
+  frameHeight: 'auto',
+  frameMobileWidth: '380px',
+  frameAspectRatio: '1 / 1'
+} as const
+
+const heroPreviewFrameStyle = {
+  '--hero-preview-width': heroPreview.frameWidth,
+  '--hero-preview-height': heroPreview.frameHeight,
+  '--hero-preview-mobile-width': heroPreview.frameMobileWidth,
+  '--hero-preview-aspect-ratio': heroPreview.frameAspectRatio
+}
+
 const navLinks = [
   { label: "Why it's different", to: '#story' },
   { label: 'Timeline', to: '#timeline' },
@@ -452,12 +470,12 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="hero-visual reveal d1">
-            <div class="hero-ph">
+            <div class="hero-ph" :style="heroPreviewFrameStyle">
               <img
-                src="/landing/hero-app-preview.png"
-                alt="All My Days app dashboard preview"
-                width="1501"
-                height="2001"
+                :src="heroPreview.src"
+                :alt="heroPreview.alt"
+                :width="heroPreview.imageWidth"
+                :height="heroPreview.imageHeight"
               >
             </div>
           </div>
@@ -1047,8 +1065,9 @@ onBeforeUnmount(() => {
 .hero-ph {
   position: relative;
   display: flex;
-  width: min(100%, 430px);
-  aspect-ratio: 3 / 4;
+  width: min(100%, var(--hero-preview-width));
+  height: var(--hero-preview-height);
+  aspect-ratio: var(--hero-preview-aspect-ratio);
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -1903,7 +1922,7 @@ onBeforeUnmount(() => {
   }
 
   .hero-ph {
-    width: min(100%, 380px);
+    width: min(100%, var(--hero-preview-mobile-width));
     margin-right: auto;
     margin-left: auto;
   }
