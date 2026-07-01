@@ -32,12 +32,12 @@ let cleanupStarResize: (() => void) | null = null
 const heroPreview = {
   src: '/landing/hero-app-preview.png',
   alt: 'All My Days app dashboard preview',
-  imageWidth: 1500,
-  imageHeight: 1500,
-  frameWidth: '430px',
+  imageWidth: 1097,
+  imageHeight: 946,
+  frameWidth: '100%',
   frameHeight: 'auto',
   frameMobileWidth: '380px',
-  frameAspectRatio: '1 / 1'
+  frameAspectRatio: '1097 / 946'
 } as const
 
 const heroPreviewFrameStyle = {
@@ -915,7 +915,7 @@ onBeforeUnmount(() => {
   max-width: var(--lp-max);
   align-items: center;
   grid-template-columns: 1fr 1fr;
-  gap: 72px;
+  gap: 1px;
   margin: 0 auto;
 }
 
@@ -1060,6 +1060,22 @@ onBeforeUnmount(() => {
 
 .hero-visual {
   position: relative;
+  isolation: isolate;
+}
+
+.hero-visual::before {
+  content: '';
+  position: absolute;
+  inset: -12% -10%;
+  z-index: -1;
+  border-radius: 32px;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(59, 130, 246, 0.2), transparent 58%),
+    radial-gradient(circle at 74% 28%, rgba(139, 92, 246, 0.16), transparent 38%),
+    radial-gradient(circle at 26% 70%, rgba(82, 201, 122, 0.08), transparent 34%);
+  filter: blur(20px);
+  opacity: 0.82;
+  transform: rotate(-3deg);
 }
 
 .hero-ph {
@@ -1074,16 +1090,34 @@ onBeforeUnmount(() => {
   gap: 10px;
   overflow: hidden;
   margin-left: auto;
-  border: 1px solid var(--lp-bm);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 24px;
-  background: var(--lp-card);
-  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.018)),
+    var(--lp-card);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 -28px 80px rgba(59, 130, 246, 0.09),
+    0 34px 74px rgba(0, 0, 0, 0.52),
+    0 82px 140px rgba(0, 0, 0, 0.34);
   color: var(--lp-t3);
   font-family: var(--lp-sans);
   font-size: 11.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   animation: float 7s ease-in-out infinite;
+}
+
+.hero-ph::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.11), transparent 22%, transparent 74%, rgba(59, 130, 246, 0.08)),
+    radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.11), transparent 28%);
+  mix-blend-mode: screen;
 }
 
 .ph-block::before,
@@ -1105,6 +1139,8 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   height: 100%;
+  transform: scale(1.003);
+  filter: saturate(1.04) contrast(1.03) brightness(1.02);
   object-fit: cover;
 }
 
