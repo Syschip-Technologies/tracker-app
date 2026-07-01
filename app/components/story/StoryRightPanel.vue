@@ -394,7 +394,7 @@ const lifeProgress = computed(() => {
         </div>
       </div>
 
-      <div class="space-y-3 border-b border-[color:var(--story-right-panel-bg)] pb-4">
+      <div class="space-y-3 border-b border-[color:var(--story-right-panel-tile-bg)] pb-4">
         <div class="grid grid-cols-2 gap-2.5">
           <UButton
             block
@@ -454,7 +454,7 @@ const lifeProgress = computed(() => {
           <UPopover class="w-full" :content="{ align: 'start', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
-              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              class="w-full rounded-sm bg-[color:var(--story-right-panel-tile-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
               aria-label="Show all phases"
             >
               <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Phases</div>
@@ -499,7 +499,7 @@ const lifeProgress = computed(() => {
           <UPopover class="w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
-              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              class="w-full rounded-sm bg-[color:var(--story-right-panel-tile-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
               aria-label="Show all memories"
             >
               <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Memories</div>
@@ -640,8 +640,8 @@ const lifeProgress = computed(() => {
         </div>
 
         <div v-if="yearTimelineItems.length" class="mt-4 rounded-sm bg-[color:var(--story-right-panel-bg)] px-2.5 py-3">
-          <div class="relative space-y-2.5">
-            <div class="absolute bottom-1 left-2 top-1 w-px bg-[color:var(--story-right-panel-timeline-rail)]" />
+          <div class="relative space-y-2.5 py-2">
+            <div class="absolute bottom-0 left-2 top-0 w-px bg-[color:var(--story-right-panel-timeline-rail)]" />
             <button
               v-for="item in yearTimelineItems"
               :key="item.id"
