@@ -1670,11 +1670,14 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     color: 'var(--story-phase-marker-text)'
   };
 };
-const phaseMarkerColorSurfaceStyle = (marker: PhaseStartMarkerLayout, options: { hoverReactive: boolean } = { hoverReactive: false }) => {
+const phaseMarkerColorSurfaceStyle = () => ({
+  background: 'var(--story-event-card-body-bg)'
+});
+const phaseMarkerColorOverlayStyle = (marker: PhaseStartMarkerLayout, options: { hoverReactive: boolean } = { hoverReactive: false }) => {
   const active = highlightedPhaseId.value === marker.phase.id;
-  const color = phaseDisplayColor(marker.phase.id);
   return {
-    background: `color-mix(in srgb, ${color} var(--story-category-card-tint), var(--story-event-card-body-bg))`,
+    backgroundColor: phaseDisplayColor(marker.phase.id),
+    opacity: 'var(--story-category-card-overlay-opacity)',
     filter: options.hoverReactive && active ? 'var(--story-phase-hover-filter)' : undefined
   };
 };
@@ -2498,12 +2501,17 @@ watch(viewportDateKey, (dateKey) => {
           <div
             class="relative flex min-w-0 flex-col gap-2 overflow-hidden py-4 text-center"
             :style="{
-              ...phaseMarkerColorSurfaceStyle(marker, { hoverReactive: true }),
+              ...phaseMarkerColorSurfaceStyle(),
               color: 'var(--story-phase-marker-text)',
               '--story-category-card-title': 'var(--story-phase-marker-text)',
               '--story-category-card-muted': 'var(--story-phase-marker-muted)'
             }"
           >
+            <span
+              class="pointer-events-none absolute inset-0 transition-[filter] duration-150"
+              :style="phaseMarkerColorOverlayStyle(marker, { hoverReactive: true })"
+              aria-hidden="true"
+            />
             <div class="relative flex min-w-0 items-center justify-center">
               <span class="break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
                 {{ marker.phase.title }}
@@ -2589,11 +2597,16 @@ watch(viewportDateKey, (dateKey) => {
           </div>
           <div
             v-if="marker.previewPlan.descriptionLines > 0"
-            class="px-4 pb-4 pt-3"
-            :style="phaseMarkerColorSurfaceStyle(marker)"
+            class="relative overflow-hidden px-4 pb-4 pt-3"
+            :style="phaseMarkerColorSurfaceStyle()"
           >
+            <span
+              class="pointer-events-none absolute inset-0"
+              :style="phaseMarkerColorOverlayStyle(marker)"
+              aria-hidden="true"
+            />
             <p
-              class="text-[15px] leading-[1.56] text-[color:var(--story-phase-marker-muted)]"
+              class="relative text-[15px] leading-[1.56] text-[color:var(--story-phase-marker-muted)]"
               :style="phaseDescriptionStyle(marker)"
             >
               {{ marker.phase.description }}
@@ -2601,7 +2614,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="phaseDescriptionCanExpand(marker)"
               type="button"
-              class="ml-auto mt-2 block text-right text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-phase-marker-text)] opacity-75 transition-opacity hover:opacity-100"
+              class="relative ml-auto mt-2 block text-right text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-phase-marker-text)] opacity-75 transition-opacity hover:opacity-100"
               @click.stop="setPhaseDescriptionExpanded(marker.phase.id, !phaseDescriptionExpanded(marker.phase.id))"
             >
               {{ phaseDescriptionExpanded(marker.phase.id) ? 'See less' : 'See more' }}
