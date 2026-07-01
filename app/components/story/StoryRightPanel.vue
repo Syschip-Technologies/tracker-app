@@ -688,12 +688,20 @@ const lifeProgress = computed(() => {
                 v-if="item.kind === 'event'"
                 class="absolute left-[3px] top-1/2 z-[1] h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-[color:var(--story-right-panel-bg)] bg-[color:var(--timeline-item-color)] shadow-sm"
               />
-              <UIcon
+              <span
                 v-else
-                name="i-ph-intersection-duotone"
-                class="absolute left-0 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-[color:var(--timeline-item-color)]"
+                class="absolute left-0 top-1/2 z-[1] h-4 w-4 -translate-y-1/2"
                 aria-hidden="true"
-              />
+              >
+                <UIcon
+                  name="i-ph-intersection-duotone"
+                  class="absolute inset-0 h-4 w-4 text-[color:var(--story-right-panel-bg)]"
+                />
+                <UIcon
+                  name="i-ph-intersection-duotone"
+                  class="absolute inset-0 h-4 w-4 text-[color:var(--timeline-item-color)]"
+                />
+              </span>
 
               <span
                 v-if="item.kind === 'phase'"
