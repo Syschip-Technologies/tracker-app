@@ -213,11 +213,15 @@ const addYearsToKey = (key: string, years: number) => {
   next.setUTCFullYear(next.getUTCFullYear() + years);
   return utcDateToKey(next);
 };
+const clampDateKeyToToday = (key: string) => {
+  if (!dateKeySchema.safeParse(key).success) return '';
+  const today = todayKey();
+  return key > today ? today : key;
+};
 const defaultEndDateForStart = (startKey: string) => {
   if (!dateKeySchema.safeParse(startKey).success) return '';
   const oneYearOnward = addYearsToKey(startKey, 1);
-  const today = todayKey();
-  return oneYearOnward > today ? oneYearOnward : today;
+  return ongoingAllowedForStart(startKey) ? todayKey() : oneYearOnward;
 };
 const ongoingAllowedForStart = (startKey: string) => {
   if (!dateKeySchema.safeParse(startKey).success) return false;
@@ -235,6 +239,7 @@ const setAutoEndDateForStart = (startKey: string) => {
 };
 const applyStartDateAutomation = (startKey: string) => {
   if (!dateKeySchema.safeParse(startKey).success) return;
+  if (!isOngoing.value && endDate.value) return;
   setAutoEndDateForStart(startKey);
   isOngoing.value = ongoingAllowedForStart(startKey);
 };
@@ -271,11 +276,17 @@ watch(
     phoneNowTick.value = Date.now();
 
     if (props.mode === 'edit' && props.phase) {
+      const phaseStartDate = clampDateKeyToToday(props.phase.startDate) || todayKey();
       title.value = props.phase.title;
-      startDate.value = props.phase.startDate;
-      endDate.value = props.phase.endDate ?? '';
+      startDate.value = phaseStartDate;
+      if (props.phase.endDate) {
+        endDate.value = clampDateKeyToToday(props.phase.endDate);
+        isOngoing.value = false;
+      } else {
+        endDate.value = defaultEndDateForStart(phaseStartDate);
+        isOngoing.value = ongoingAllowedForStart(phaseStartDate);
+      }
       lastAutoEndDate.value = null;
-      isOngoing.value = !props.phase.endDate;
       categoryId.value = props.phase.categoryId ?? null;
       colorKey.value = props.phase.colorKey || 'violet';
       description.value = props.phase.description ?? '';
@@ -285,14 +296,9 @@ watch(
       });
     } else {
       title.value = '';
-      startDate.value = props.defaultStartDate ?? todayKey();
-      if (dateKeySchema.safeParse(startDate.value).success) {
-        applyStartDateAutomation(startDate.value);
-      } else {
-        isOngoing.value = false;
-        endDate.value = '';
-        lastAutoEndDate.value = null;
-      }
+      startDate.value = todayKey();
+      isOngoing.value = true;
+      setAutoEndDateForStart(startDate.value);
       categoryId.value = null;
       colorKey.value = 'neutral';
       description.value = '';
@@ -320,6 +326,7 @@ const endInvalid = computed(() => {
   if (!endDate.value) return false;
   return !dateKeySchema.safeParse(endDate.value).success;
 });
+const maxPhaseDate = computed(() => todayKey());
 const canUseOngoingForStart = computed(() => ongoingAllowedForStart(startDate.value));
 
 const phaseRuleEvaluation = computed(() => {
@@ -352,11 +359,16 @@ const visibleError = computed(() => error.value ?? props.submitError ?? phaseRul
 const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
 
 const handleStartDateUpdate = (value: string) => {
-  startDate.value = value;
-  applyStartDateAutomation(value);
+  const nextValue = clampDateKeyToToday(value);
+  if (!nextValue) {
+    startDate.value = value;
+    return;
+  }
+  startDate.value = nextValue;
+  applyStartDateAutomation(nextValue);
 };
 const handleEndDateUpdate = (value: string) => {
-  endDate.value = value;
+  endDate.value = clampDateKeyToToday(value);
 };
 
 const onFilesPicked = (event: Event) => {
@@ -683,10 +695,20 @@ watch(isOngoing, (v) => {
 watch(startDate, (value, previousValue) => {
   if (isApplyingPhaseState || !dateKeySchema.safeParse(value).success) return;
   if (previousValue === value) return;
+  const clampedValue = clampDateKeyToToday(value);
+  if (clampedValue && clampedValue !== value) {
+    startDate.value = clampedValue;
+    return;
+  }
   applyStartDateAutomation(value);
 });
 
 watch(endDate, (value) => {
+  const clampedValue = clampDateKeyToToday(value);
+  if (clampedValue && clampedValue !== value) {
+    endDate.value = clampedValue;
+    return;
+  }
   if (isApplyingAutoEndDate) return;
   if (value !== lastAutoEndDate.value) {
     lastAutoEndDate.value = null;
@@ -888,6 +910,7 @@ watch(
                     <DatePopoverPicker
                       :model-value="startDate"
                       :week-starts-on="weekStartsOn"
+                      :max="maxPhaseDate"
                       size="md"
                       trigger-class="w-full"
                       input-variant="ghost"
@@ -913,6 +936,7 @@ watch(
                       <DatePopoverPicker
                         :model-value="endDate"
                         :week-starts-on="weekStartsOn"
+                        :max="maxPhaseDate"
                         size="md"
                         trigger-class="w-full"
                         input-variant="ghost"
