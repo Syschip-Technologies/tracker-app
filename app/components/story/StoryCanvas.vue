@@ -825,9 +825,16 @@ const scrollCanvasYIntoView = (y: number) => {
   const targetTop = scrollTopForYearLensCanvasY(pageTop, y);
   window.scrollTo({ top: targetTop, behavior: 'smooth' });
 };
+const sectionJumpAnchorY = (layout: SectionLayout) => {
+  const { topY, bottomY } = sectionAnchorBand(layout);
+  // Jumping to the decade marker itself lands on a section boundary, where
+  // adjacent decades can both be plausible. Use an interior reading anchor so
+  // the visible-decade detector and selected dropdown state agree.
+  return topY + ((bottomY - topY) * 0.5);
+};
 const scrollToSectionKey = (sectionKey: string) => {
-  const marker = decadeMarkerLayouts.value.find((candidate) => candidate.sectionKey === sectionKey);
-  if (marker) scrollCanvasYIntoView(marker.y);
+  const layout = sectionLayoutByKey.value.get(sectionKey);
+  if (layout) scrollCanvasYIntoView(sectionJumpAnchorY(layout));
 };
 const scrollToDateKey = (dateKey: string) => {
   const layouts = sectionLayouts.value;
