@@ -1066,15 +1066,15 @@ onBeforeUnmount(() => {
 .hero-visual::before {
   content: '';
   position: absolute;
-  inset: -18% -12% -16%;
+  inset: -14% -9% -13%;
   z-index: -1;
   border-radius: 40%;
   background:
-    radial-gradient(ellipse at 52% 48%, rgba(59, 130, 246, 0.16), transparent 56%),
-    radial-gradient(circle at 74% 30%, rgba(139, 92, 246, 0.11), transparent 36%);
-  filter: blur(26px);
-  opacity: 0.72;
-  transform: rotate(-5deg);
+    radial-gradient(ellipse at 52% 48%, rgba(59, 130, 246, 0.13), transparent 58%),
+    radial-gradient(circle at 74% 30%, rgba(139, 92, 246, 0.09), transparent 38%);
+  filter: blur(30px);
+  opacity: 0.68;
+  transform: rotate(-4deg);
 }
 
 .hero-ph {
@@ -1087,12 +1087,14 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  overflow: visible;
+  overflow: hidden;
   margin-left: auto;
   border: 0;
-  border-radius: 0;
+  border-radius: 34px;
   background: transparent;
-  box-shadow: none;
+  box-shadow:
+    0 32px 72px rgba(0, 0, 0, 0.42),
+    0 0 48px rgba(59, 130, 246, 0.08);
   color: var(--lp-t3);
   font-family: var(--lp-sans);
   font-size: 11.5px;
@@ -1104,15 +1106,16 @@ onBeforeUnmount(() => {
 .hero-ph::before {
   content: '';
   position: absolute;
-  inset: 8% 5% 7%;
-  z-index: -1;
+  inset: 0;
+  z-index: 1;
   pointer-events: none;
-  border-radius: 32px;
-  background: rgba(3, 7, 18, 0.58);
+  border-radius: inherit;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.055), transparent 18%, transparent 78%, rgba(59, 130, 246, 0.055)),
+    radial-gradient(ellipse at center, transparent 62%, rgba(10, 10, 12, 0.18) 100%);
   box-shadow:
-    0 24px 56px rgba(0, 0, 0, 0.48),
-    0 70px 120px rgba(0, 0, 0, 0.32);
-  filter: blur(16px);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.055),
+    inset 0 0 64px rgba(10, 10, 12, 0.2);
 }
 
 .ph-block::before,
@@ -1136,11 +1139,10 @@ onBeforeUnmount(() => {
   height: 100%;
   transform: scale(1.01);
   filter:
-    drop-shadow(0 22px 42px rgba(0, 0, 0, 0.46))
-    drop-shadow(0 0 34px rgba(59, 130, 246, 0.12))
     saturate(1.03)
     contrast(1.03)
     brightness(1.03);
+  border-radius: inherit;
   object-fit: cover;
 }
 
