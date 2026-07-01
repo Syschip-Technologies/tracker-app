@@ -1670,17 +1670,14 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     color: 'var(--story-phase-marker-text)'
   };
 };
-const phaseMarkerHeaderBackgroundStyle = (marker: PhaseStartMarkerLayout) => {
+const phaseMarkerColorSurfaceStyle = (marker: PhaseStartMarkerLayout, options: { hoverReactive: boolean } = { hoverReactive: false }) => {
   const active = highlightedPhaseId.value === marker.phase.id;
+  const color = phaseDisplayColor(marker.phase.id);
   return {
-    backgroundColor: phaseDisplayColor(marker.phase.id),
-    opacity: 'var(--story-category-card-overlay-opacity)',
-    filter: active ? 'var(--story-phase-hover-filter)' : undefined
+    background: `color-mix(in srgb, ${color} var(--story-category-card-tint), var(--story-event-card-body-bg))`,
+    filter: options.hoverReactive && active ? 'var(--story-phase-hover-filter)' : undefined
   };
 };
-const phaseMarkerDescriptionDividerStyle = (marker: PhaseStartMarkerLayout) => ({
-  background: `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
-});
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   if (!event.categoryId) {
     return {
@@ -2501,15 +2498,12 @@ watch(viewportDateKey, (dateKey) => {
           <div
             class="relative flex min-w-0 flex-col gap-2 overflow-hidden py-4 text-center"
             :style="{
+              ...phaseMarkerColorSurfaceStyle(marker, { hoverReactive: true }),
               color: 'var(--story-phase-marker-text)',
+              '--story-category-card-title': 'var(--story-phase-marker-text)',
               '--story-category-card-muted': 'var(--story-phase-marker-muted)'
             }"
           >
-            <span
-              class="pointer-events-none absolute inset-0 transition-[filter] duration-150"
-              :style="phaseMarkerHeaderBackgroundStyle(marker)"
-              aria-hidden="true"
-            />
             <div class="relative flex min-w-0 items-center justify-center">
               <span class="break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
                 {{ marker.phase.title }}
@@ -2596,12 +2590,8 @@ watch(viewportDateKey, (dateKey) => {
           <div
             v-if="marker.previewPlan.descriptionLines > 0"
             class="px-4 pb-4 pt-3"
-            :style="{ background: 'var(--story-event-card-body-bg)' }"
+            :style="phaseMarkerColorSurfaceStyle(marker)"
           >
-            <div
-              class="-mx-4 mb-3 h-px"
-              :style="phaseMarkerDescriptionDividerStyle(marker)"
-            />
             <p
               class="text-[15px] leading-[1.56] text-[color:var(--story-phase-marker-muted)]"
               :style="phaseDescriptionStyle(marker)"
