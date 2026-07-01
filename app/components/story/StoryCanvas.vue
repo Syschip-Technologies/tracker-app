@@ -234,6 +234,7 @@ const BASE_SECTION_PX_PER_DAY = MIN_SECTION_BODY_HEIGHT / (365 * 7);
 const STORY_TIME_SCALE_MULTIPLIER = 0.7;
 const EMPTY_STORY_VIEWPORT_HEIGHT_RATIO = 1.25;
 const EMPTY_STORY_MIN_SECTION_HEIGHT_PX = 260;
+const YEAR_LENS_ANCHOR_VIEWPORT_RATIO = 0.4;
 const EMPTY_STORY_PANEL_WIDTH_PX = 300;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
@@ -770,12 +771,23 @@ const dateKeyForCanvasY = (y: number) => {
 
 const viewportDateKey = computed(() => dateKeyForCanvasY(viewportYearProbeY.value));
 const viewportYear = computed(() => parseDateKeyToUTC(viewportDateKey.value).getUTCFullYear());
+
+const appHeaderHeightPx = () => (
+  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-h')) || 56
+);
+
+const yearLensAnchorViewportY = () => {
+  const headerHeight = appHeaderHeightPx();
+  const readableViewportHeight = Math.max(1, viewportHeightPx.value - headerHeight);
+  return headerHeight + Math.round(readableViewportHeight * YEAR_LENS_ANCHOR_VIEWPORT_RATIO);
+};
+
 const scrollCanvasYIntoView = (y: number) => {
   if (!import.meta.client) return;
   const el = canvasEl.value;
   if (!el) return;
   const pageTop = window.scrollY + el.getBoundingClientRect().top;
-  const targetTop = Math.max(0, pageTop + y - Math.round(viewportHeightPx.value * 0.24));
+  const targetTop = Math.max(0, pageTop + y - yearLensAnchorViewportY());
   window.scrollTo({ top: targetTop, behavior: 'smooth' });
 };
 const scrollToSectionKey = (sectionKey: string) => {
@@ -933,8 +945,10 @@ const updateViewportProbe = () => {
   const el = canvasEl.value;
   if (!el || !import.meta.client) return;
   const rect = el.getBoundingClientRect();
-  const probeViewportY = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-h')) || 56;
-  const y = probeViewportY + 96 - rect.top;
+  const headerHeight = appHeaderHeightPx();
+  const y = rect.top >= headerHeight - 1
+    ? 0
+    : yearLensAnchorViewportY() - rect.top;
   viewportYearProbeY.value = Math.min(Math.max(0, y), Math.max(0, canvasHeight.value));
   canvasViewportLeftPx.value = Math.round(rect.left);
   canvasViewportTopPx.value = Math.round(rect.top);
