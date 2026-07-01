@@ -146,6 +146,10 @@ const activePhases = computed(() => {
 const activePhaseCards = computed(() => activePhases.value.slice(0, 3));
 const phaseSearchQuery = ref('');
 const memorySearchQuery = ref('');
+const phaseListPopoverOpen = ref(false);
+const memoryListPopoverOpen = ref(false);
+const sectionJumpPopoverOpen = ref(false);
+const yearJumpPopoverOpen = ref(false);
 
 const currentYear = computed(() => parseDateKeyToUTC(todayDateKey.value).getUTCFullYear());
 const birthYear = computed(() => (
@@ -175,7 +179,12 @@ const currentSection = computed(() => {
     ?? sectionOptions.value[0]
     ?? null;
 });
-const currentSectionLabel = computed(() => currentSection.value?.label ?? `${Math.floor(selectedYearValue.value / 10) * 10}s`);
+const formatSectionLabel = (label: string) => (
+  label.replace(/S\b/g, 's')
+);
+const currentSectionLabel = computed(() => formatSectionLabel(
+  currentSection.value?.label ?? `${Math.floor(selectedYearValue.value / 10) * 10}s`
+));
 const yearOptions = computed(() => {
   const years: number[] = [];
   for (let year = maxSelectableYear.value; year >= minSelectableYear.value; year -= 1) {
@@ -328,11 +337,23 @@ const yearTimelineClick = (item: YearTimelineItem) => {
 };
 
 const jumpToPhase = (phase: StoryPhase) => {
+  phaseListPopoverOpen.value = false;
   emit('jump-date', phase.startDate);
 };
 
 const jumpToMemory = (event: StoryEvent) => {
+  memoryListPopoverOpen.value = false;
   emit('jump-date', event.eventDate);
+};
+
+const jumpToSection = (sectionKey: string) => {
+  sectionJumpPopoverOpen.value = false;
+  emit('jump-section', sectionKey);
+};
+
+const jumpToYear = (year: number) => {
+  yearJumpPopoverOpen.value = false;
+  emit('jump-year', year);
 };
 
 const lifeProgress = computed(() => {
@@ -456,7 +477,7 @@ const lifeProgress = computed(() => {
           </div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-2">
-          <UPopover class="w-full" :content="{ align: 'start', side: 'bottom', sideOffset: 8 }">
+          <UPopover v-model:open="phaseListPopoverOpen" class="w-full" :content="{ align: 'start', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
               class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
@@ -501,7 +522,7 @@ const lifeProgress = computed(() => {
             </template>
           </UPopover>
 
-          <UPopover class="w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
+          <UPopover v-model:open="memoryListPopoverOpen" class="w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
               class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
@@ -549,13 +570,13 @@ const lifeProgress = computed(() => {
       </section>
 
       <div v-if="sectionOptions.length" class="text-center">
-        <UPopover :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
+        <UPopover v-model:open="sectionJumpPopoverOpen" :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
           <button
             type="button"
-            class="inline-flex max-w-full items-center justify-center gap-2 rounded-sm px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
+            class="inline-flex max-w-full items-center justify-center gap-2 rounded-sm px-2.5 py-1.5 text-[13px] font-bold tracking-[0.12em] text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
             aria-label="Jump to decade"
           >
-            <span class="whitespace-nowrap">Jump To</span>
+            <span class="whitespace-nowrap uppercase">Jump To</span>
             <span class="whitespace-nowrap text-default">{{ currentSectionLabel }}</span>
             <UIcon name="i-lucide-chevron-down" class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -568,9 +589,9 @@ const lifeProgress = computed(() => {
                 type="button"
                 class="flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
                 :class="section.key === currentSection?.key ? 'bg-[color:var(--story-right-panel-bg)]' : ''"
-                @click="emit('jump-section', section.key)"
+                @click="jumpToSection(section.key)"
               >
-                <span>{{ section.label }}</span>
+                <span>{{ formatSectionLabel(section.label) }}</span>
                 <UIcon
                   v-if="section.key === currentSection?.key"
                   name="i-lucide-check"
@@ -588,7 +609,7 @@ const lifeProgress = computed(() => {
           <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
             Year Lens
           </div>
-          <UPopover :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
+          <UPopover v-model:open="yearJumpPopoverOpen" :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
               class="mt-1 inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-2xl font-semibold leading-none tracking-[-0.06em] text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
@@ -606,7 +627,7 @@ const lifeProgress = computed(() => {
                   type="button"
                   class="flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-[12px] font-semibold text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
                   :class="year === selectedYearValue ? 'bg-[color:var(--story-right-panel-bg)]' : ''"
-                  @click="emit('jump-year', year)"
+                  @click="jumpToYear(year)"
                 >
                   <span>{{ year }}</span>
                   <UIcon
