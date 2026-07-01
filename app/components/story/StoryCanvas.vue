@@ -2404,7 +2404,7 @@ watch(viewportDateKey, (dateKey) => {
           @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
           <div
-            class="relative flex min-w-0 flex-col gap-2 overflow-hidden px-5 py-4 text-center"
+            class="relative flex min-w-0 flex-col gap-2 overflow-hidden py-4 text-center"
             :style="{
               color: 'var(--story-phase-marker-text)',
               '--story-category-card-muted': 'var(--story-phase-marker-muted)'
