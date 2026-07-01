@@ -2406,7 +2406,7 @@ watch(viewportDateKey, (dateKey) => {
                 {{ marker.phase.title }}
               </span>
             </div>
-            <div class="relative mt-1 whitespace-nowrap uppercase text-[13px] font-medium leading-none text-[color:var(--story-category-card-muted)]">
+            <div class="relative mt-1 whitespace-nowrap text-[11px] font-semibold uppercase leading-none tracking-[0.14em] tabular-nums text-[color:var(--story-category-card-title)]">
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
