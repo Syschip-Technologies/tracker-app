@@ -1066,16 +1066,15 @@ onBeforeUnmount(() => {
 .hero-visual::before {
   content: '';
   position: absolute;
-  inset: -12% -10%;
+  inset: -18% -12% -16%;
   z-index: -1;
-  border-radius: 32px;
+  border-radius: 40%;
   background:
-    radial-gradient(ellipse at 50% 46%, rgba(59, 130, 246, 0.2), transparent 58%),
-    radial-gradient(circle at 74% 28%, rgba(139, 92, 246, 0.16), transparent 38%),
-    radial-gradient(circle at 26% 70%, rgba(82, 201, 122, 0.08), transparent 34%);
-  filter: blur(20px);
-  opacity: 0.82;
-  transform: rotate(-3deg);
+    radial-gradient(ellipse at 52% 48%, rgba(59, 130, 246, 0.16), transparent 56%),
+    radial-gradient(circle at 74% 30%, rgba(139, 92, 246, 0.11), transparent 36%);
+  filter: blur(26px);
+  opacity: 0.72;
+  transform: rotate(-5deg);
 }
 
 .hero-ph {
@@ -1088,18 +1087,12 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  overflow: hidden;
+  overflow: visible;
   margin-left: auto;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 24px;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.018)),
-    var(--lp-card);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.08) inset,
-    0 -28px 80px rgba(59, 130, 246, 0.09),
-    0 34px 74px rgba(0, 0, 0, 0.52),
-    0 82px 140px rgba(0, 0, 0, 0.34);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--lp-t3);
   font-family: var(--lp-sans);
   font-size: 11.5px;
@@ -1111,13 +1104,15 @@ onBeforeUnmount(() => {
 .hero-ph::before {
   content: '';
   position: absolute;
-  inset: 0;
-  z-index: 1;
+  inset: 8% 5% 7%;
+  z-index: -1;
   pointer-events: none;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.11), transparent 22%, transparent 74%, rgba(59, 130, 246, 0.08)),
-    radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.11), transparent 28%);
-  mix-blend-mode: screen;
+  border-radius: 32px;
+  background: rgba(3, 7, 18, 0.58);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.48),
+    0 70px 120px rgba(0, 0, 0, 0.32);
+  filter: blur(16px);
 }
 
 .ph-block::before,
@@ -1139,8 +1134,13 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   height: 100%;
-  transform: scale(1.003);
-  filter: saturate(1.04) contrast(1.03) brightness(1.02);
+  transform: scale(1.01);
+  filter:
+    drop-shadow(0 22px 42px rgba(0, 0, 0, 0.46))
+    drop-shadow(0 0 34px rgba(59, 130, 246, 0.12))
+    saturate(1.03)
+    contrast(1.03)
+    brightness(1.03);
   object-fit: cover;
 }
 
