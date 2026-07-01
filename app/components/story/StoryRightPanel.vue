@@ -573,7 +573,7 @@ const lifeProgress = computed(() => {
         <UPopover v-model:open="sectionJumpPopoverOpen" :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
           <button
             type="button"
-            class="inline-flex max-w-full items-center justify-center gap-2 rounded-sm px-2.5 py-1.5 text-[13px] font-bold tracking-[0.12em] text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
+            class="inline-flex max-w-full items-center justify-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[12px] font-bold tracking-[0.12em] text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
             aria-label="Jump to decade"
           >
             <span class="whitespace-nowrap uppercase">Jump To</span>
@@ -606,17 +606,17 @@ const lifeProgress = computed(() => {
 
       <section class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
         <div class="text-center">
-          <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+          <div class="text-[12px] font-bold uppercase tracking-[0.18em] text-muted">
             Year Lens
           </div>
           <UPopover v-model:open="yearJumpPopoverOpen" :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
-              class="mt-1 inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-2xl font-semibold leading-none tracking-[-0.06em] text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              class="mt-1 inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-2xl font-semibold leading-none text-default transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
               aria-label="Jump to year"
             >
               <span>{{ selectedYearValue }}</span>
-              <UIcon name="i-lucide-chevron-down" class="h-4 w-4 text-muted" aria-hidden="true" />
+              <UIcon name="i-lucide-chevron-down" class="h-3.5 w-3.5 text-muted -mr-1" aria-hidden="true" />
             </button>
 
             <template #content>
@@ -688,9 +688,11 @@ const lifeProgress = computed(() => {
                 v-if="item.kind === 'event'"
                 class="absolute left-[3px] top-1/2 z-[1] h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-[color:var(--story-right-panel-bg)] bg-[color:var(--timeline-item-color)] shadow-sm"
               />
-              <span
+              <UIcon
                 v-else
-                class="absolute left-0 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-bg)] shadow-sm before:absolute before:left-1/2 before:top-1/2 before:h-2 before:w-2 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[color:var(--timeline-item-color)]"
+                name="i-ph-intersection-duotone"
+                class="absolute left-0 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-[color:var(--timeline-item-color)]"
+                aria-hidden="true"
               />
 
               <span
