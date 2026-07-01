@@ -5,6 +5,7 @@ import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
+import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 
 type DraftMediaFile = {
   id: string;
@@ -271,7 +272,7 @@ watch(
 );
 
 const schema = z.object({
-  title: z.string().min(1).max(120),
+  title: z.string().min(1).max(STORY_FORM_TITLE_MAX_LENGTH),
   eventDate: dateKeySchema
 });
 
@@ -585,7 +586,7 @@ function buildEventPayload(): EventFormPayload | null {
     eventDate: parsed.data.eventDate,
     categoryId: categoryId.value,
     colorKey: resolveColorKey(),
-    description: description.value.trim() ? description.value.trim() : null
+    description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
   };
 }
 
@@ -736,6 +737,7 @@ watch(
                   <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
                   <UInput
                     v-model="title"
+                    :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
                     variant="ghost"
                     class="w-full"
                     :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
@@ -772,6 +774,7 @@ watch(
                   <UTextarea
                     v-model="description"
                     :rows="4"
+                    :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
                     autoresize
                     variant="ghost"
                     class="w-full"

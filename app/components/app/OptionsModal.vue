@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
-import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode } from '~~/lib/domain/userPreferences';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
@@ -66,6 +66,8 @@ const {
   setStoryShowStats,
   storyLifeExpectancyYears,
   setStoryLifeExpectancyYears,
+  storyDescriptionDisplayMode,
+  setStoryDescriptionDisplayMode,
   bodyFont,
   setBodyFont,
   titleFont,
@@ -205,6 +207,18 @@ const effectiveJournalTintStatusSeriesId = computed(() => {
 const journalTintStatusSeriesModel = computed<string>({
   get: () => effectiveJournalTintStatusSeriesId.value,
   set: (value) => commitOption(() => setJournalCardTintStatusSeriesId(value))
+});
+
+const storyDescriptionDisplayOptions: Array<{ label: string; value: StoryDescriptionDisplayMode }> = [
+  { label: 'Events + Phases', value: 'both' },
+  { label: 'Events only', value: 'events' },
+  { label: 'Phases only', value: 'phases' },
+  { label: 'Neither', value: 'neither' }
+];
+
+const storyDescriptionDisplayModel = computed<StoryDescriptionDisplayMode>({
+  get: () => storyDescriptionDisplayMode.value as StoryDescriptionDisplayMode,
+  set: (value) => commitOption(() => setStoryDescriptionDisplayMode(value))
 });
 
 const makeJournalMetadataId = (prefix: string) => {
@@ -1195,6 +1209,21 @@ const open = computed({
                     :model-value="storyShowStats"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                     @update:model-value="(value) => commitStoryShowStats(value)"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Descriptions</label>
+                    <UTooltip text="Choose which My Story cards show description snippets" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USelect
+                    v-model="storyDescriptionDisplayModel"
+                    :items="storyDescriptionDisplayOptions"
+                    class="max-w-xs"
+                    :ui="{ base: 'h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30' }"
                   />
                 </div>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
+import type { StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import {
   buildStoryTimelineRows,
   buildStoryTimelineSections,
@@ -141,10 +142,12 @@ type StoryDecadeMarkerLayout = {
 };
 
 type PhaseMediaPreviewPlan = {
+  maxCardHeight: number;
   estimatedCardHeight: number;
   mediaHeight: number;
   stripStyle: Record<string, string>;
   mediaItems: StoryEventMediaItem[];
+  descriptionLines: number;
 };
 
 type LayoutRect = { left: number; top: number; right: number; bottom: number };
@@ -204,6 +207,7 @@ const props = defineProps<{
   timeZone: string | null;
   phases: StoryPhase[];
   events: StoryEvent[];
+  descriptionDisplayMode: StoryDescriptionDisplayMode;
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
@@ -219,6 +223,13 @@ const emit = defineEmits<{
   'viewport-year-change': [year: number];
   'viewport-date-change': [dateKey: string];
 }>();
+
+const showEventDescriptions = computed(() => (
+  props.descriptionDisplayMode === 'both' || props.descriptionDisplayMode === 'events'
+));
+const showPhaseDescriptions = computed(() => (
+  props.descriptionDisplayMode === 'both' || props.descriptionDisplayMode === 'phases'
+));
 
 const EVENT_ROW_HEIGHT = 248;
 const EVENT_ROW_PADDING_Y = 24;
@@ -245,7 +256,7 @@ const CARD_SPINE_MIN_GAP_PX = 42;
 const EVENT_CARD_MAX_HEIGHT_RATIO = 0.56;
 const EVENT_CARD_MAX_HEIGHT_PX = 560;
 const EVENT_CARD_MIN_MEDIA_HEIGHT_PX = 160;
-const EVENT_CARD_DESC_LINE_HEIGHT_PX = 22;
+const EVENT_CARD_DESC_LINE_HEIGHT_PX = 24;
 const EVENT_CARD_TEXT_CHROME_HEIGHT_PX = 58;
 const EVENT_CARD_DESC_DIVIDER_HEIGHT_PX = 22;
 const EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES = 2;
@@ -715,6 +726,10 @@ const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
 const canvasMetricsReady = ref(false);
 const viewportHeightPx = ref(900);
+const eventCardMaxHeightPx = () => Math.min(
+  EVENT_CARD_MAX_HEIGHT_PX,
+  Math.max(320, Math.floor(viewportHeightPx.value * EVENT_CARD_MAX_HEIGHT_RATIO))
+);
 const canvasViewportLeftPx = ref(0);
 const canvasViewportTopPx = ref(0);
 const viewportYearProbeY = ref(0);
@@ -923,6 +938,7 @@ const phaseMarkerElementById = new Map<string, HTMLElement>();
 const phaseMarkerHeightById = shallowReactive<Record<string, number>>({});
 const eventMediaStripStateById = shallowReactive<Record<string, { index: number }>>({});
 const expandedEventDescriptionIds = ref<Set<string>>(new Set());
+const expandedPhaseDescriptionIds = ref<Set<string>>(new Set());
 const mediaControlStyle = {
   background: 'var(--story-event-media-control-bg)',
   color: 'var(--story-event-media-control-fg)',
@@ -1268,25 +1284,45 @@ const buildPhasePreviewPlan = (
   cardWidth: number,
   mediaWidthBasis = cardWidth
 ): PhaseMediaPreviewPlan => {
+  const maxCardHeight = eventCardMaxHeightPx();
   const mediaItems = phaseMediaItems(phase);
   const textChromeHeight = phaseMarkerTextChromeHeight(phase, cardWidth);
   if (!mediaItems.length) {
+    const descriptionLines = phaseDescriptionLinesForPlan(phase, 0, maxCardHeight, cardWidth);
+    const isExpanded = phaseDescriptionExpanded(phase.id);
     return {
-      estimatedCardHeight: textChromeHeight,
+      maxCardHeight,
+      estimatedCardHeight: textChromeHeight
+        + (descriptionLines > 0
+          ? EVENT_CARD_DESC_DIVIDER_HEIGHT_PX
+            + (descriptionLines * EVENT_CARD_DESC_LINE_HEIGHT_PX)
+            + (isExpanded ? EVENT_DESCRIPTION_EXPAND_CONTROL_HEIGHT_PX : 0)
+          : 0),
       mediaHeight: 0,
       stripStyle: {},
-      mediaItems: []
+      mediaItems: [],
+      descriptionLines
     };
   }
 
   const mediaHeight = storyMediaStripHeightPx(mediaWidthBasis);
+  const descriptionLines = phaseDescriptionLinesForPlan(phase, mediaHeight, maxCardHeight, cardWidth);
+  const isExpanded = phaseDescriptionExpanded(phase.id);
   return {
-    estimatedCardHeight: textChromeHeight + mediaHeight,
+    maxCardHeight,
+    estimatedCardHeight: textChromeHeight
+      + mediaHeight
+      + (descriptionLines > 0
+        ? EVENT_CARD_DESC_DIVIDER_HEIGHT_PX
+          + (descriptionLines * EVENT_CARD_DESC_LINE_HEIGHT_PX)
+          + (isExpanded ? EVENT_DESCRIPTION_EXPAND_CONTROL_HEIGHT_PX : 0)
+        : 0),
     mediaHeight,
     stripStyle: {
       gap: `${EVENT_MEDIA_STRIP_GAP_PX}px`
     },
-    mediaItems
+    mediaItems,
+    descriptionLines
   };
 };
 const storyCardLeftForSide = (side: StoryCardPlacementSide, width: number) => {
@@ -1642,6 +1678,9 @@ const phaseMarkerHeaderBackgroundStyle = (marker: PhaseStartMarkerLayout) => {
     filter: active ? 'var(--story-phase-hover-filter)' : undefined
   };
 };
+const phaseMarkerDescriptionDividerStyle = (marker: PhaseStartMarkerLayout) => ({
+  background: `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
+});
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   if (!event.categoryId) {
     return {
@@ -1679,13 +1718,21 @@ const eventCardShellStyle = (eventId: string) => {
       : 'var(--story-event-card-shadow)'
   };
 };
-const eventHasDescription = (event: StoryEvent) => Boolean(event.description?.trim());
+const eventHasDescription = (event: StoryEvent) => showEventDescriptions.value && Boolean(event.description?.trim());
 const eventDescriptionExpanded = (eventId: string) => expandedEventDescriptionIds.value.has(eventId);
 const setEventDescriptionExpanded = (eventId: string, expanded: boolean) => {
   const next = new Set(expandedEventDescriptionIds.value);
   if (expanded) next.add(eventId);
   else next.delete(eventId);
   expandedEventDescriptionIds.value = next;
+};
+const phaseHasDescription = (phase: StoryPhase) => showPhaseDescriptions.value && Boolean(phase.description?.trim());
+const phaseDescriptionExpanded = (phaseId: string) => expandedPhaseDescriptionIds.value.has(phaseId);
+const setPhaseDescriptionExpanded = (phaseId: string, expanded: boolean) => {
+  const next = new Set(expandedPhaseDescriptionIds.value);
+  if (expanded) next.add(phaseId);
+  else next.delete(phaseId);
+  expandedPhaseDescriptionIds.value = next;
 };
 const estimateTextLines = (text: string, widthPx: number, charWidthPx: number) => {
   const normalized = text.trim();
@@ -1703,10 +1750,6 @@ const eventTitleLinesForWidth = (event: StoryEvent, cardWidth: number) => {
   );
   return estimateTextLines(event.title, titleWidth, EVENT_CARD_TITLE_CHAR_WIDTH_PX);
 };
-const eventCardMaxHeightPx = () => Math.min(
-  EVENT_CARD_MAX_HEIGHT_PX,
-  Math.max(320, Math.floor(viewportHeightPx.value * EVENT_CARD_MAX_HEIGHT_RATIO))
-);
 const storyMediaStripHeightPx = (cardWidth: number) => {
   const maxCardHeight = eventCardMaxHeightPx();
   const mediaBudget = Math.max(
@@ -1753,8 +1796,8 @@ const storyMediaCardWidth = (
   return clampNumber(preferredWidth, safeMinWidth, safeMaxWidth);
 };
 const eventMediaCardMinWidth = (event: StoryEvent) => {
+  if (!eventHasDescription(event)) return STORY_MEDIA_CARD_MIN_WIDTH_PX;
   const description = event.description?.trim() ?? '';
-  if (!description) return STORY_MEDIA_CARD_MIN_WIDTH_PX;
 
   const narrowDescriptionWidth = Math.max(
     1,
@@ -1775,6 +1818,7 @@ const eventCardWidthForEvent = (event: StoryEvent) => {
   return storyMediaCardWidth(mediaItems, eventCardWidthPx.value, eventMediaCardMinWidth(event));
 };
 const eventDescriptionLineCount = (event: StoryEvent, cardWidth: number) => {
+  if (!eventHasDescription(event)) return 0;
   return estimateTextLines(
     event.description ?? '',
     Math.max(1, cardWidth - EVENT_CARD_TEXT_HORIZONTAL_CHROME_PX),
@@ -1801,6 +1845,7 @@ const eventDescriptionLinesForPlan = (
 };
 const eventDescriptionCanExpand = (layout: EventCardLayout) => {
   const event = layout.entry.event;
+  if (!eventHasDescription(event)) return false;
   const collapsedLines = eventDescriptionCollapsedLinesForPlan(event, layout.previewPlan.mediaHeight, layout.previewPlan.maxCardHeight);
   return eventDescriptionExpanded(event.id) || eventDescriptionLineCount(event, layout.cardWidth) > collapsedLines;
 };
@@ -1809,6 +1854,56 @@ const eventDescriptionStyle = (layout: EventCardLayout) => {
   return {
     display: '-webkit-box',
     WebkitLineClamp: String(layout.previewPlan.descriptionLines),
+    WebkitBoxOrient: 'vertical',
+    overflow: 'hidden'
+  };
+};
+const phaseDescriptionLineCount = (phase: StoryPhase, cardWidth: number) => {
+  if (!phaseHasDescription(phase)) return 0;
+  return estimateTextLines(
+    phase.description ?? '',
+    Math.max(1, cardWidth - EVENT_CARD_TEXT_HORIZONTAL_CHROME_PX),
+    EVENT_CARD_DESCRIPTION_CHAR_WIDTH_PX
+  );
+};
+const phaseDescriptionCollapsedLinesForPlan = (
+  phase: StoryPhase,
+  mediaHeight: number,
+  maxCardHeight: number,
+  cardWidth: number
+) => {
+  if (!phaseHasDescription(phase)) return 0;
+  const headerHeight = phaseMarkerTextChromeHeight(phase, cardWidth);
+  const available = maxCardHeight - headerHeight - mediaHeight - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX;
+  const hasMedia = phaseMediaItems(phase).length > 0;
+  const maxLines = hasMedia ? 3 : 4;
+  const minLines = hasMedia ? 1 : 2;
+  return clampNumber(Math.floor(available / EVENT_CARD_DESC_LINE_HEIGHT_PX), minLines, maxLines);
+};
+const phaseDescriptionLinesForPlan = (
+  phase: StoryPhase,
+  mediaHeight: number,
+  maxCardHeight: number,
+  cardWidth: number
+) => {
+  if (phaseDescriptionExpanded(phase.id)) return phaseDescriptionLineCount(phase, cardWidth);
+  return phaseDescriptionCollapsedLinesForPlan(phase, mediaHeight, maxCardHeight, cardWidth);
+};
+const phaseDescriptionCanExpand = (marker: PhaseStartMarkerLayout) => {
+  if (!phaseHasDescription(marker.phase)) return false;
+  const collapsedLines = phaseDescriptionCollapsedLinesForPlan(
+    marker.phase,
+    marker.previewPlan.mediaHeight,
+    marker.previewPlan.maxCardHeight,
+    marker.cardWidth
+  );
+  return phaseDescriptionExpanded(marker.phase.id) || phaseDescriptionLineCount(marker.phase, marker.cardWidth) > collapsedLines;
+};
+const phaseDescriptionStyle = (marker: PhaseStartMarkerLayout) => {
+  if (phaseDescriptionExpanded(marker.phase.id)) return {};
+  return {
+    display: '-webkit-box',
+    WebkitLineClamp: String(marker.previewPlan.descriptionLines),
     WebkitBoxOrient: 'vertical',
     overflow: 'hidden'
   };
@@ -2341,7 +2436,7 @@ watch(viewportDateKey, (dateKey) => {
             <!-- Description -->
             <p
               v-if="layout.previewPlan.descriptionLines > 0"
-              class="text-[0.875rem] leading-[1.56] text-[color:var(--story-event-card-local-muted)]"
+              class="text-[15px] leading-[1.56] text-[color:var(--story-event-card-local-muted)]"
               :style="eventDescriptionStyle(layout)"
             >
               {{ layout.entry.event.description }}
@@ -2497,6 +2592,30 @@ watch(viewportDateKey, (dateKey) => {
             >
               {{ phaseMediaStripIndex(marker) + 1 }} / {{ marker.previewPlan.mediaItems.length }}
             </div>
+          </div>
+          <div
+            v-if="marker.previewPlan.descriptionLines > 0"
+            class="px-4 pb-4 pt-3"
+            :style="{ background: 'var(--story-event-card-body-bg)' }"
+          >
+            <div
+              class="-mx-4 mb-3 h-px"
+              :style="phaseMarkerDescriptionDividerStyle(marker)"
+            />
+            <p
+              class="text-[15px] leading-[1.56] text-[color:var(--story-phase-marker-muted)]"
+              :style="phaseDescriptionStyle(marker)"
+            >
+              {{ marker.phase.description }}
+            </p>
+            <button
+              v-if="phaseDescriptionCanExpand(marker)"
+              type="button"
+              class="ml-auto mt-2 block text-right text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-phase-marker-text)] opacity-75 transition-opacity hover:opacity-100"
+              @click.stop="setPhaseDescriptionExpanded(marker.phase.id, !phaseDescriptionExpanded(marker.phase.id))"
+            >
+              {{ phaseDescriptionExpanded(marker.phase.id) ? 'See less' : 'See more' }}
+            </button>
           </div>
         </div>
       </template>
