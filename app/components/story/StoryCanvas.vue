@@ -300,6 +300,13 @@ const phaseTokenFamilies = new Set([
 ]);
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const pressureScaleForHeight = (heightPx: number, durationDays: number) => {
+  // Content pressure is a requirement on the final rendered px/day scale.
+  // Because STORY_TIME_SCALE_MULTIPLIER is applied after choosing the global
+  // scale, pressure inputs must be normalized first; otherwise dense sections
+  // overflow locally and distort marker-to-marker time proportions.
+  return heightPx / Math.max(1, durationDays) / STORY_TIME_SCALE_MULTIPLIER;
+};
 const rectOverlapArea = (left: LayoutRect, right: LayoutRect) => {
   const width = Math.max(0, Math.min(left.right, right.right) - Math.max(left.left, right.left));
   const height = Math.max(0, Math.min(left.bottom, right.bottom) - Math.max(left.top, right.top));
@@ -597,7 +604,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
 
   const contentDrivenScales = sectionDrafts
     .filter((draft) => draft.requiredBodyHeight > 0)
-    .map((draft) => draft.requiredBodyHeight / Math.max(1, draft.durationDays));
+    .map((draft) => pressureScaleForHeight(draft.requiredBodyHeight, draft.durationDays));
   const totalDurationDays = sectionDrafts.reduce((sum, draft) => sum + draft.durationDays, 0);
   const viewportTargetHeight = Math.max(
     viewportHeightPx.value * EMPTY_STORY_VIEWPORT_HEIGHT_RATIO,
@@ -645,11 +652,8 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
       flowCursor = top + row.height;
     });
 
-    const bodyHeight = Math.max(
-      layoutBodyHeight,
-      rows.length > 0 ? rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop : 0
-    );
-    const end = bodyTop + bodyHeight;
+    const bodyHeight = layoutBodyHeight;
+    const end = axisBottom;
 
     layouts.push({
       section,
