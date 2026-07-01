@@ -265,8 +265,11 @@ const STORY_MEDIA_CARD_LONG_DESCRIPTION_LINE_THRESHOLD = 4;
 const PHASE_MARKER_MEDIA_MAX_WIDTH_PX = 640;
 const PHASE_MARKER_TITLE_MIN_WIDTH_PX = 206;
 const PHASE_MARKER_TITLE_MAX_WIDTH_PX = 330;
+const PHASE_MARKER_TEXT_MAX_WIDTH_PX = 390;
 const PHASE_MARKER_TITLE_CHAR_WIDTH_PX = 8.4;
 const PHASE_MARKER_TITLE_CHROME_WIDTH_PX = 76;
+const PHASE_MARKER_DATE_CHAR_WIDTH_PX = 7.8;
+const PHASE_MARKER_DATE_CHROME_WIDTH_PX = 64;
 const PHASE_MARKER_TITLE_LINE_HEIGHT_PX = 19;
 const PHASE_MARKER_TEXT_CHROME_HEIGHT_PX = 62;
 const PHASE_MARKER_GAP_PX = 8;
@@ -868,15 +871,35 @@ defineExpose({
   scrollToDateKey,
   scrollToSectionKey
 });
+
+const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
+  const startDate = typeof phase === 'string' ? phase : phase.startDate;
+  const endDate = typeof phase === 'string' ? phase : phase.endDate;
+  const effectiveEndDate = endDate ?? nowKey.value;
+  const durationLabel = formatStoryPhaseDurationLabel(startDate, effectiveEndDate);
+  return durationLabel === '<1M'
+    ? formatStoryPhaseRangeLabel(startDate, endDate)
+    : `${formatStoryPhaseRangeLabel(startDate, endDate)} | ${durationLabel}`;
+};
 const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
   : storyFieldRightPx.value - rightCardMinLeftPx();
 const phaseMarkerTitleDrivenWidth = (phase: StoryPhase) => (
   Math.ceil((phase.title.trim().length * PHASE_MARKER_TITLE_CHAR_WIDTH_PX) + PHASE_MARKER_TITLE_CHROME_WIDTH_PX)
 );
+const phaseMarkerDateDrivenWidth = (phase: StoryPhase) => (
+  Math.ceil((phaseMarkerDateLabel(phase).length * PHASE_MARKER_DATE_CHAR_WIDTH_PX) + PHASE_MARKER_DATE_CHROME_WIDTH_PX)
+);
 const phaseMarkerWrappedTitleWidth = (phase: StoryPhase, availableWidth: number) => Math.max(
   Math.min(PHASE_MARKER_TITLE_MIN_WIDTH_PX, availableWidth),
-  Math.min(PHASE_MARKER_TITLE_MAX_WIDTH_PX, phaseMarkerTitleDrivenWidth(phase), availableWidth)
+  Math.min(
+    PHASE_MARKER_TEXT_MAX_WIDTH_PX,
+    Math.max(
+      Math.min(PHASE_MARKER_TITLE_MAX_WIDTH_PX, phaseMarkerTitleDrivenWidth(phase)),
+      phaseMarkerDateDrivenWidth(phase)
+    ),
+    availableWidth
+  )
 );
 const phaseMarkerTextChromeHeight = (phase: StoryPhase, cardWidth: number) => {
   const titleWidth = Math.max(80, cardWidth - PHASE_MARKER_TITLE_CHROME_WIDTH_PX);
@@ -1596,15 +1619,6 @@ const eventDateLabel = (dateKey: string) => {
     timeZone: 'UTC'
   }).format(parsed);
 };
-const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
-  const startDate = typeof phase === 'string' ? phase : phase.startDate;
-  const endDate = typeof phase === 'string' ? phase : phase.endDate;
-  const effectiveEndDate = endDate ?? nowKey.value;
-  const durationLabel = formatStoryPhaseDurationLabel(startDate, effectiveEndDate);
-  return durationLabel === '<1M'
-    ? formatStoryPhaseRangeLabel(startDate, endDate)
-    : `${formatStoryPhaseRangeLabel(startDate, endDate)} | ${durationLabel}`;
-};
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);
   const active = highlightedPhaseId.value === marker.phase.id;
@@ -2312,7 +2326,7 @@ watch(viewportDateKey, (dateKey) => {
               <h3 class="min-w-0 flex-1 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
                 {{ layout.entry.event.title }}
               </h3>
-              <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] tabular-nums text-[color:var(--story-event-card-local-title)]">
+              <span class="shrink-0 text-[12px] font-semibold uppercase tracking-widest tabular-nums text-[color:var(--story-event-card-local-title)]">
                 {{ eventDateLabel(layout.entry.event.eventDate) }}
               </span>
             </div>
@@ -2379,7 +2393,7 @@ watch(viewportDateKey, (dateKey) => {
           :ref="(el) => setPhaseMarkerRef(marker.phase.id, el as Element | null)"
           role="button"
           tabindex="0"
-          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-[15px] text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
@@ -2390,7 +2404,7 @@ watch(viewportDateKey, (dateKey) => {
           @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
           <div
-            class="relative flex min-w-0 flex-col gap-1 overflow-hidden px-3.5 py-4 text-center"
+            class="relative flex min-w-0 flex-col gap-2 overflow-hidden px-5 py-4 text-center"
             :style="{
               color: 'var(--story-phase-marker-text)',
               '--story-category-card-muted': 'var(--story-phase-marker-muted)'
@@ -2406,7 +2420,7 @@ watch(viewportDateKey, (dateKey) => {
                 {{ marker.phase.title }}
               </span>
             </div>
-            <div class="relative mt-1 whitespace-nowrap text-[11px] font-semibold uppercase leading-none tracking-[0.14em] tabular-nums text-[color:var(--story-category-card-title)]">
+            <div class="relative self-center whitespace-nowrap text-[12px] font-semibold uppercase leading-none tracking-widest tabular-nums text-[color:var(--story-category-card-title)]">
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
