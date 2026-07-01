@@ -690,12 +690,12 @@ const lifeProgress = computed(() => {
               />
               <span
                 v-else
-                class="absolute left-0 top-1/2 z-[1] flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full bg-[color:var(--story-right-panel-bg)]"
+                class="absolute left-0 top-1/2 z-[1] flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,var(--story-right-panel-bg))]"
                 aria-hidden="true"
               >
                 <UIcon
                   name="i-ph-intersection-duotone"
-                  class="h-3.5 w-3.5 text-[color:var(--timeline-item-color)]"
+                  class="h-[15px] w-[15px] text-[color:var(--timeline-item-color)]"
                 />
               </span>
 
