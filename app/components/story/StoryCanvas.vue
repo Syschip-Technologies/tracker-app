@@ -727,10 +727,6 @@ const leftCardMaxLeftPx = (width: number) => centerlineX.value - spineOuterGapPx
 const rightCardMinLeftPx = () => centerlineX.value + spineOuterGapPx.value;
 const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
   return sectionLayouts.value.flatMap((layout) => {
-    const isCalendarBoundary = props.sectionMode !== 'calendar'
-      || (layout.section.startYear % 10 === 0 && layout.section.startDate === `${layout.section.startYear}-01-01`);
-    if (!isCalendarBoundary) return [];
-
     const label = props.sectionMode === 'age' ? `Age ${layout.section.label}` : layout.section.label;
     const y = Math.round(layout.axisBottom);
     const lineEndX = centerlineX.value + (STORY_RIBBON_BAND_THICKNESS_PX / 2);
