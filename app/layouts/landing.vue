@@ -27,7 +27,7 @@ const footerLinks = {
           <!-- Left: Logo -->
           <div class="flex items-center gap-2">
             <Logo class="h-7 w-7" />
-            <span class="font-medium text-xl sm:text-2xl" style="font-family: var(--font-display)">Tracker</span>
+            <span class="font-medium text-xl sm:text-2xl" style="font-family: var(--font-display)">All My Days</span>
           </div>
           <!-- Center: (removed App/Pricing nav) -->
           <div/>
@@ -61,9 +61,9 @@ const footerLinks = {
         <div>
           <div class="flex items-center gap-2">
             <Logo class="h-5 w-5" />
-            <span class="font-display font-semibold" style="font-family: var(--font-display)">Tracker</span>
+            <span class="font-display font-semibold" style="font-family: var(--font-display)">All My Days</span>
           </div>
-          <p class="text-sm text-muted mt-2">A fast, joyful daily tracker for moods, habits and notes.</p>
+          <p class="text-sm text-muted mt-2">A fast, joyful home for moods, habits, memories, and notes.</p>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
@@ -80,7 +80,7 @@ const footerLinks = {
           </div>
         </div>
       </div>
-      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} Tracker</div>
+      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} All My Days</div>
     </footer>
   </div>
   

@@ -68,7 +68,7 @@ const stats = [
             </h1>
 
             <p class="mt-5 text-lg text-muted leading-relaxed max-w-lg">
-              A daily tracker built for speed and clarity. Log your mood, tick your habits, and capture a journal entry in under 20 seconds.
+              All My Days is built for speed and clarity. Log your mood, tick your habits, and capture a journal entry in under 20 seconds.
             </p>
 
             <div class="mt-8 flex flex-wrap gap-3">

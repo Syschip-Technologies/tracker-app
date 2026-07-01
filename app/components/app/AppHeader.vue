@@ -117,7 +117,7 @@ const toggleStoryPanel = () => {
 };
 
 const breadcrumbItems = computed(() => {
-  const items: Array<{ label: string; to: string }> = [{ label: 'Tracker', to: '/app' }];
+  const items: Array<{ label: string; to: string }> = [{ label: 'All My Days', to: '/app' }];
   const view = currentView.value;
 
   if (view === 'home') return items;

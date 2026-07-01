@@ -10,7 +10,7 @@ definePageMeta({ layout: 'landing', ssr: true })
       <UCard>
         <p class="text-sm text-muted">
           This is a placeholder Terms of Service. Replace with your finalized terms.
-          By using Tracker, you agree to abide by these terms and our privacy policy.
+          By using All My Days, you agree to abide by these terms and our privacy policy.
         </p>
       </UCard>
       </div>

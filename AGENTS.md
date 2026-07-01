@@ -1,4 +1,4 @@
-# Life Tracker App
+# All My Days
 
 -----
 
@@ -6,7 +6,7 @@
 
 ### Product
 
-- {Tracker App} (placeholder name) is a beautiful, easy to use daily tracker and habit building app designed to be successful and popular as a web and mobile app.
+- All My Days is a beautiful, easy to use daily tracker and habit building app designed to be successful and popular as a web and mobile app.
 - Build a fast, joyful daily : record mood, tick habits, and jot a one‑liner in under 20 seconds.
 - Maximize canvas and focus, without sacrificing learnability or speed.
 
