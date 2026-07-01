@@ -219,6 +219,10 @@ const defaultEndDateForStart = (startKey: string) => {
   const today = todayKey();
   return oneYearOnward > today ? oneYearOnward : today;
 };
+const ongoingAllowedForStart = (startKey: string) => {
+  if (!dateKeySchema.safeParse(startKey).success) return false;
+  return todayKey() < addYearsToKey(startKey, 1);
+};
 const setAutoEndDateForStart = (startKey: string) => {
   const nextEndDate = defaultEndDateForStart(startKey);
   if (!nextEndDate) return;
@@ -228,6 +232,11 @@ const setAutoEndDateForStart = (startKey: string) => {
   queueMicrotask(() => {
     isApplyingAutoEndDate = false;
   });
+};
+const applyStartDateAutomation = (startKey: string) => {
+  if (!dateKeySchema.safeParse(startKey).success) return;
+  setAutoEndDateForStart(startKey);
+  isOngoing.value = ongoingAllowedForStart(startKey);
 };
 
 watch(
@@ -276,11 +285,11 @@ watch(
       });
     } else {
       title.value = '';
-      startDate.value = props.defaultStartDate ?? '';
-      isOngoing.value = false;
-      if (startDate.value) {
-        setAutoEndDateForStart(startDate.value);
+      startDate.value = props.defaultStartDate ?? todayKey();
+      if (dateKeySchema.safeParse(startDate.value).success) {
+        applyStartDateAutomation(startDate.value);
       } else {
+        isOngoing.value = false;
         endDate.value = '';
         lastAutoEndDate.value = null;
       }
@@ -311,6 +320,7 @@ const endInvalid = computed(() => {
   if (!endDate.value) return false;
   return !dateKeySchema.safeParse(endDate.value).success;
 });
+const canUseOngoingForStart = computed(() => ongoingAllowedForStart(startDate.value));
 
 const phaseRuleEvaluation = computed(() => {
   const parsed = schema.safeParse({
@@ -343,9 +353,7 @@ const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage
 
 const handleStartDateUpdate = (value: string) => {
   startDate.value = value;
-  if (!isOngoing.value && dateKeySchema.safeParse(value).success) {
-    setAutoEndDateForStart(value);
-  }
+  applyStartDateAutomation(value);
 };
 const handleEndDateUpdate = (value: string) => {
   endDate.value = value;
@@ -656,9 +664,15 @@ const discardPhoneDraft = async () => {
 };
 
 watch(isOngoing, (v) => {
+  if (isApplyingPhaseState) return;
   if (v) {
-    lastAutoEndDate.value = null;
-    endDate.value = '';
+    if (!ongoingAllowedForStart(startDate.value)) {
+      isOngoing.value = false;
+      return;
+    }
+    if (!endDate.value && dateKeySchema.safeParse(startDate.value).success) {
+      setAutoEndDateForStart(startDate.value);
+    }
     return;
   }
   if (!endDate.value && dateKeySchema.safeParse(startDate.value).success) {
@@ -667,13 +681,9 @@ watch(isOngoing, (v) => {
 });
 
 watch(startDate, (value, previousValue) => {
-  if (!dateKeySchema.safeParse(value).success || isOngoing.value) return;
-  const shouldApplyDefault = !endDate.value
-    || endDate.value === lastAutoEndDate.value
-    || (previousValue && endDate.value === defaultEndDateForStart(previousValue));
-  if (shouldApplyDefault) {
-    setAutoEndDateForStart(value);
-  }
+  if (isApplyingPhaseState || !dateKeySchema.safeParse(value).success) return;
+  if (previousValue === value) return;
+  applyStartDateAutomation(value);
 });
 
 watch(endDate, (value) => {
@@ -891,9 +901,12 @@ watch(
                   <div class="space-y-2">
                     <div class="flex h-5 items-center justify-between gap-3">
                       <label class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">End</label>
-                      <label class="flex items-center gap-2 text-xs text-muted">
+                      <label
+                        class="flex items-center gap-2 text-xs text-muted"
+                        :class="canUseOngoingForStart ? '' : 'opacity-50'"
+                      >
                         Ongoing
-                        <UCheckbox v-model="isOngoing" />
+                        <UCheckbox v-model="isOngoing" :disabled="!canUseOngoingForStart" />
                       </label>
                     </div>
                     <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">

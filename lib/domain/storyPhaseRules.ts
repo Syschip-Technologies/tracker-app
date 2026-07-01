@@ -118,7 +118,7 @@ export function evaluateStoryPhaseRules(args: {
 
   return {
     blockingMessage: null,
-    advisoryMessage: durationDays < STORY_PHASE_MIN_DURATION_DAYS
+    advisoryMessage: draft.endDate && durationDays < STORY_PHASE_MIN_DURATION_DAYS
       ? 'Very short phases usually read better as events.'
       : null,
     durationDays
