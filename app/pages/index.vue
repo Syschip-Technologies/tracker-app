@@ -453,24 +453,12 @@ onBeforeUnmount(() => {
 
           <div class="hero-visual reveal d1">
             <div class="hero-ph">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                <rect x="2" y="3" width="20" height="14" rx="2" />
-                <path d="M8 21h8m-4-4v4" />
-              </svg>
-              App Preview
-            </div>
-            <div class="hero-badge-float2">
-              <div class="streak-wrap">
-                <div class="streak-num">47</div>
-                <div class="streak-label">day streak 🔥</div>
-              </div>
-            </div>
-            <div class="hero-badge-float">
-              <div class="badge-icon" aria-hidden="true"> sunrise </div>
-              <div class="badge-copy">
-                <div class="badge-label">From 1 year ago</div>
-                <div class="badge-sub">A memory resurfaced</div>
-              </div>
+              <img
+                src="/landing/hero-app-preview.png"
+                alt="All My Days app dashboard preview"
+                width="1501"
+                height="2001"
+              >
             </div>
           </div>
         </div>
@@ -1059,15 +1047,16 @@ onBeforeUnmount(() => {
 .hero-ph {
   position: relative;
   display: flex;
-  width: 100%;
-  aspect-ratio: 4 / 3;
+  width: min(100%, 430px);
+  aspect-ratio: 3 / 4;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
   overflow: hidden;
+  margin-left: auto;
   border: 1px solid var(--lp-bm);
-  border-radius: 20px;
+  border-radius: 24px;
   background: var(--lp-card);
   box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5);
   color: var(--lp-t3);
@@ -1078,7 +1067,6 @@ onBeforeUnmount(() => {
   animation: float 7s ease-in-out infinite;
 }
 
-.hero-ph::before,
 .ph-block::before,
 .feature-ph-inner::before {
   content: '';
@@ -1087,12 +1075,18 @@ onBeforeUnmount(() => {
   background: linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0%, transparent 55%);
 }
 
-.hero-ph svg,
 .ph-block svg,
 .feature-ph-inner svg {
   position: relative;
   z-index: 1;
   opacity: 0.15;
+}
+
+.hero-ph img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 @keyframes float {
@@ -1103,96 +1097,6 @@ onBeforeUnmount(() => {
   50% {
     transform: translateY(-10px) rotate(0.4deg);
   }
-}
-
-.hero-badge-float,
-.hero-badge-float2 {
-  position: absolute;
-  z-index: 2;
-  border: 1px solid var(--lp-bm);
-  border-radius: 12px;
-  background: var(--lp-card2);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-}
-
-.hero-badge-float {
-  bottom: -16px;
-  left: -20px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 16px;
-  color: var(--lp-t1);
-  font-family: var(--lp-sans);
-  font-size: 12.5px;
-}
-
-.hero-badge-float2 {
-  top: -14px;
-  right: -18px;
-  padding: 10px 15px;
-}
-
-.streak-wrap,
-.badge-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.streak-wrap {
-  align-items: center;
-  gap: 2px;
-}
-
-.streak-num {
-  color: var(--lp-amber);
-  font-family: var(--lp-display);
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.streak-label {
-  margin-top: 1px;
-  color: var(--lp-t3);
-  font-size: 10.5px;
-}
-
-.badge-icon {
-  display: flex;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--lp-bm);
-  border-radius: 8px;
-  background: var(--lp-raise);
-  color: var(--lp-primary-b);
-  font-size: 0;
-}
-
-.badge-icon::before {
-  content: '';
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-  background: linear-gradient(135deg, var(--lp-primary), var(--lp-amber));
-}
-
-.badge-copy {
-  gap: 1px;
-}
-
-.badge-label {
-  color: var(--lp-t1);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.badge-sub {
-  color: var(--lp-t3);
-  font-size: 10.5px;
 }
 
 .section-h {
@@ -1998,13 +1902,10 @@ onBeforeUnmount(() => {
     justify-content: center;
   }
 
-  .hero-badge-float,
-  .hero-badge-float2 {
-    display: none;
-  }
-
   .hero-ph {
-    aspect-ratio: 16 / 9;
+    width: min(100%, 380px);
+    margin-right: auto;
+    margin-left: auto;
   }
 }
 
