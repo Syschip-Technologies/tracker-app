@@ -100,7 +100,7 @@ const confirmDeleting = computed(() => {
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
-const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-8 xl:gap-9';
+const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -1366,7 +1366,7 @@ function handleSaved() {
                 :aria-expanded="isSectionExpanded(section.key)"
                 @click="toggleSectionExpanded(section.key)"
               >
-                <span class="text-[1.05rem] font-medium tracking-tight text-highlighted">
+                <span class="text-md font-medium tracking-tight text-highlighted">
                   {{ section.title }}
                 </span>
                 <span
