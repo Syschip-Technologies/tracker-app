@@ -88,15 +88,15 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         detailLabel: 'From your journal',
         icon: 'i-lucide-notebook-pen',
         accent: 'var(--ui-primary)',
-        supportingLabel: 'Journal memory'
+        supportingLabel: 'Journal media'
       };
     case 'media-day':
       return {
-        label: 'Media Memory',
+        label: 'Journal Media',
         detailLabel: 'Captured that day',
         icon: 'i-lucide-image',
         accent: 'var(--ui-primary)',
-        supportingLabel: 'Saved memory'
+        supportingLabel: 'Saved media'
       };
     case 'story-event':
       return {
