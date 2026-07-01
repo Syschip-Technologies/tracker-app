@@ -66,6 +66,7 @@ definePageMeta({
 const {
   storyBirthDate,
   storyTimeZone,
+  storyDescriptionDisplayMode,
   weekStartsOn,
   setStoryBirthDate,
   persistNow,
@@ -720,6 +721,7 @@ const handleConfirm = () => {
             :time-zone="storyTimeZone"
             :phases="phases"
             :events="events"
+            :description-display-mode="storyDescriptionDisplayMode"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
             :section-mode="sectionMode"

@@ -15,6 +15,7 @@ import {
   type NeutralPalette,
   type WeekStartsOn,
   type JournalCardStatusColoringMode,
+  type StoryDescriptionDisplayMode,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
@@ -908,6 +909,11 @@ export function useUserPreferences() {
     writeStorySetupCache(authUserId.value ?? null, state.value);
   };
 
+  const setStoryDescriptionDisplayMode = (value: StoryDescriptionDisplayMode) => {
+    if (state.value.storyDescriptionDisplayMode === value) return;
+    state.value = { ...state.value, storyDescriptionDisplayMode: value };
+  };
+
   const setTheme = (value: ThemePreference) => {
     if (state.value.theme === value) return;
     state.value = { ...state.value, theme: value };
@@ -1133,6 +1139,7 @@ export function useUserPreferences() {
     storyTimeZone: computed(() => state.value.storyTimeZone),
     storyShowStats: computed(() => state.value.storyShowStats !== false),
     storyLifeExpectancyYears: computed(() => state.value.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears),
+    storyDescriptionDisplayMode: computed(() => state.value.storyDescriptionDisplayMode ?? schemaDefaults.storyDescriptionDisplayMode),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
@@ -1171,6 +1178,7 @@ export function useUserPreferences() {
     setStoryTimeZone,
     setStoryShowStats,
     setStoryLifeExpectancyYears,
+    setStoryDescriptionDisplayMode,
     setTheme,
     setBodyFont,
     setTitleFont,
