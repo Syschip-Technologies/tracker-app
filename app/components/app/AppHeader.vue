@@ -296,11 +296,11 @@ const journalControlsStyle = computed(() => ({
           />
         </UTooltip>
 
-        <Logo class="h-7 -m-1 flex-none" />
+        <Logo class="h-6 flex-none" />
         <UBreadcrumb
           :key="routePath"
           :items="breadcrumbItems"
-          class="min-w-0 font-display text-base leading-tight"
+          class="min-w-0 font-display text-base"
           :ui="{ root: 'min-w-0', list: 'flex min-w-0 items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight min-w-0', linkLabel: 'truncate text-base leading-tight' }"
         >
           <template #separator>
