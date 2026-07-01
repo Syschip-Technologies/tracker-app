@@ -50,7 +50,7 @@ let closeTimer: ReturnType<typeof setTimeout> | null = null;
 const metrics = computed(() => ([
   { label: 'Entries', value: props.overview.capturedDays, icon: 'i-lucide-calendar-heart' },
   { label: 'Journal Logs', value: props.overview.journalDays, icon: 'i-lucide-notebook-pen' },
-  { label: 'Memories', value: props.overview.memoryDays, icon: 'i-lucide-image' }
+  { label: 'Media', value: props.overview.memoryDays, icon: 'i-lucide-image' }
 ]));
 
 const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((series) => series.total > 0));

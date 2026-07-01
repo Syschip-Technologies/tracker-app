@@ -509,7 +509,7 @@ const editorToolbarItems = [
 ];
 
 const selectedPanelLabel = computed(() => (
-  activePanel.value === 'memories' ? 'Memories' : 'Journal'
+  activePanel.value === 'memories' ? 'Media' : 'Journal'
 ));
 
 const uploadCounters = computed(() => {
@@ -2542,7 +2542,7 @@ onBeforeUnmount(() => {
                     :class="footerActivePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('memories')"
                   >
-                    <span>Memories</span>
+                    <span>Media</span>
                     <span
                       v-if="expectedMediaCount > 0"
                       class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
