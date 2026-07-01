@@ -793,12 +793,32 @@ const detectionYearLensAnchorViewportY = (canvasTopViewportY: number) => {
   return topAnchor + ((settledAnchor - topAnchor) * blendProgress);
 };
 
+const scrollTopForYearLensCanvasY = (pageTop: number, y: number) => {
+  const headerHeight = appHeaderHeightPx();
+  const topAnchor = headerHeight + YEAR_LENS_TOP_ANCHOR_OFFSET_PX;
+  const settledAnchor = settledYearLensAnchorViewportY();
+  const topProbeY = topAnchor - headerHeight;
+  const blendEndProbeY = detectionYearLensAnchorViewportY(headerHeight - YEAR_LENS_ANCHOR_BLEND_DISTANCE_PX)
+    - (headerHeight - YEAR_LENS_ANCHOR_BLEND_DISTANCE_PX);
+
+  if (y <= topProbeY) return Math.max(0, pageTop - headerHeight);
+
+  if (y < blendEndProbeY) {
+    const anchorTravel = settledAnchor - topAnchor;
+    const probeTravelRate = 1 + (anchorTravel / YEAR_LENS_ANCHOR_BLEND_DISTANCE_PX);
+    const scrollDepth = (y - topProbeY) / probeTravelRate;
+    return Math.max(0, pageTop - headerHeight + scrollDepth);
+  }
+
+  return Math.max(0, pageTop + y - settledAnchor);
+};
+
 const scrollCanvasYIntoView = (y: number) => {
   if (!import.meta.client) return;
   const el = canvasEl.value;
   if (!el) return;
   const pageTop = window.scrollY + el.getBoundingClientRect().top;
-  const targetTop = Math.max(0, pageTop + y - settledYearLensAnchorViewportY());
+  const targetTop = scrollTopForYearLensCanvasY(pageTop, y);
   window.scrollTo({ top: targetTop, behavior: 'smooth' });
 };
 const scrollToSectionKey = (sectionKey: string) => {
