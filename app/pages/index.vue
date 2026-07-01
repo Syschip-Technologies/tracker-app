@@ -1704,11 +1704,36 @@ onBeforeUnmount(() => {
 }
 
 .trust-list {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(168px, 1fr);
   background:
     radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.08), transparent 38%),
     rgba(255, 255, 255, 0.012);
+}
+
+.trust-list::before,
+.trust-list::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--lp-b);
+}
+
+.trust-list::before {
+  top: 66.666%;
+  right: 0;
+  left: 50%;
+  height: 1px;
+}
+
+.trust-list::after {
+  top: 66.666%;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
 }
 
 .trust-item {
@@ -1728,14 +1753,6 @@ onBeforeUnmount(() => {
 
 .trust-item:nth-child(2n) {
   border-left-color: var(--lp-b);
-}
-
-.trust-item:nth-child(4) {
-  border-bottom: 1px solid var(--lp-b);
-}
-
-.trust-item:nth-child(5) {
-  border-right: 1px solid var(--lp-b);
 }
 
 .trust-icon {
@@ -2112,6 +2129,11 @@ onBeforeUnmount(() => {
 @media (max-width: 760px) {
   .trust-list {
     grid-template-columns: 1fr;
+  }
+
+  .trust-list::before,
+  .trust-list::after {
+    display: none;
   }
 
   .trust-panel {
