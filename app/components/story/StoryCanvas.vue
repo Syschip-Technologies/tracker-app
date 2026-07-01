@@ -281,6 +281,7 @@ const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
 const DECADE_MARKER_WIDTH_PX = 112;
 const DECADE_MARKER_HEIGHT_PX = 34;
 const DECADE_MARKER_CLEARANCE_PX = 10;
+const DECADE_JUMP_VIEWPORT_BOTTOM_OFFSET_PX = 120;
 const phaseTokenFamilies = new Set([
   'blue',
   'rose',
@@ -825,16 +826,25 @@ const scrollCanvasYIntoView = (y: number) => {
   const targetTop = scrollTopForYearLensCanvasY(pageTop, y);
   window.scrollTo({ top: targetTop, behavior: 'smooth' });
 };
-const sectionJumpAnchorY = (layout: SectionLayout) => {
-  const { topY, bottomY } = sectionAnchorBand(layout);
-  // Jumping to the decade marker itself lands on a section boundary, where
-  // adjacent decades can both be plausible. Use an interior reading anchor so
-  // the visible-decade detector and selected dropdown state agree.
-  return topY + ((bottomY - topY) * 0.5);
+const scrollCanvasYToViewportAnchor = (y: number, viewportAnchorY: number) => {
+  if (!import.meta.client) return;
+  const el = canvasEl.value;
+  if (!el) return;
+  const pageTop = window.scrollY + el.getBoundingClientRect().top;
+  window.scrollTo({
+    top: Math.max(0, pageTop + y - viewportAnchorY),
+    behavior: 'smooth'
+  });
+};
+const decadeJumpViewportAnchorY = () => {
+  const headerHeight = appHeaderHeightPx();
+  const actualViewportHeight = Math.max(1, window.innerHeight || viewportHeightPx.value);
+  const lowerAnchor = actualViewportHeight - DECADE_JUMP_VIEWPORT_BOTTOM_OFFSET_PX;
+  return Math.max(headerHeight + 96, lowerAnchor);
 };
 const scrollToSectionKey = (sectionKey: string) => {
-  const layout = sectionLayoutByKey.value.get(sectionKey);
-  if (layout) scrollCanvasYIntoView(sectionJumpAnchorY(layout));
+  const marker = decadeMarkerLayouts.value.find((candidate) => candidate.sectionKey === sectionKey);
+  if (marker) scrollCanvasYToViewportAnchor(marker.y, decadeJumpViewportAnchorY());
 };
 const scrollToDateKey = (dateKey: string) => {
   const layouts = sectionLayouts.value;
