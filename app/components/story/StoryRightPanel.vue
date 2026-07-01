@@ -508,7 +508,15 @@ const lifeProgress = computed(() => {
                     :style="{ '--timeline-item-color': phaseColor(phase) }"
                     @click="jumpToPhase(phase)"
                   >
-                    <span class="relative h-4 w-4 shrink-0 rounded-full bg-[color:var(--story-right-panel-bg)] shadow-sm before:absolute before:left-1/2 before:top-1/2 before:h-2 before:w-2 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[color:var(--timeline-item-color)]" />
+                    <span
+                      class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[color:var(--story-right-panel-block-bg)]"
+                      aria-hidden="true"
+                    >
+                      <UIcon
+                        name="i-ph-intersection-duotone"
+                        class="h-[15px] w-[15px] text-[color:var(--timeline-item-color)]"
+                      />
+                    </span>
                     <span class="min-w-0 flex-1 rounded-sm bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]">
                       <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ phase.title }}</span>
                       <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ activePhaseDateRange(phase) }}</span>
