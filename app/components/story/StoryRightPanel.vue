@@ -155,7 +155,12 @@ const minSelectableYear = computed(() => Math.min(birthYear.value, currentYear.v
 const maxSelectableYear = computed(() => currentYear.value);
 
 const clampSelectedYear = (year: number) => Math.min(maxSelectableYear.value, Math.max(minSelectableYear.value, year));
-const selectedYearValue = computed(() => clampSelectedYear(props.viewportYear ?? currentYear.value));
+const selectedYearValue = computed(() => {
+  if (props.viewportDateKey) {
+    return clampSelectedYear(parseDateKeyToUTC(props.viewportDateKey).getUTCFullYear());
+  }
+  return clampSelectedYear(props.viewportYear ?? currentYear.value);
+});
 const selectedYearStart = computed(() => `${selectedYearValue.value}-01-01`);
 const selectedYearEnd = computed(() => `${selectedYearValue.value}-12-31`);
 const sectionOptions = computed(() => buildStoryTimelineSections({
