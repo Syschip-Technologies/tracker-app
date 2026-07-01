@@ -74,6 +74,9 @@ const phaseBaseColorKey = (phase: StoryPhase) => (
 );
 
 const phaseColor = (phase: StoryPhase) => storyColorValue(phaseBaseColorKey(phase));
+const eventColor = (event: StoryEvent) => storyColorValue(
+  storyCategoryColorKey(storyCategories.value, event.categoryId, event.colorKey ?? 'neutral')
+);
 
 const fullMonthFormatter = new Intl.DateTimeFormat('en', {
   month: 'long',
@@ -217,9 +220,6 @@ const yearStats = computed(() => [
   { label: 'Phases', value: phasesTouchingSelectedYear.value.length }
 ]);
 
-const selectedYearMemoriesPreview = computed(() => memoriesInSelectedYear.value.slice(0, 3));
-const selectedYearPhasesPreview = computed(() => phasesTouchingSelectedYear.value.slice(0, 3));
-
 const formatMonthDay = (dateKey: string) => monthDayFormatter.format(parseDateKeyToUTC(dateKey));
 const formatPhaseYearLensRange = (phase: StoryPhase) => {
   const clippedStart = phase.startDate < selectedYearStart.value ? selectedYearStart.value : phase.startDate;
@@ -230,6 +230,74 @@ const formatPhaseYearLensRange = (phase: StoryPhase) => {
   if (effectiveEnd > selectedYearEnd.value || !phase.endDate) return `From ${formatMonthDay(clippedStart)}`;
   if (clippedStart === clippedEnd) return formatMonthDay(clippedStart);
   return `${formatMonthDay(clippedStart)} - ${formatMonthDay(clippedEnd)}`;
+};
+
+type YearTimelineItem = {
+  id: string;
+  kind: 'event' | 'phase';
+  title: string;
+  sortDate: string;
+  meta: string;
+  color: string;
+  event?: StoryEvent;
+  phase?: StoryPhase;
+};
+
+const yearTimelineItems = computed<YearTimelineItem[]>(() => {
+  const eventItems = memoriesInSelectedYear.value.map((event) => ({
+    id: `event:${event.id}`,
+    kind: 'event' as const,
+    title: event.title,
+    sortDate: event.eventDate,
+    meta: formatMonthDay(event.eventDate),
+    color: eventColor(event),
+    event
+  }));
+
+  const phaseItems = phasesTouchingSelectedYear.value.map((phase) => {
+    const clippedStart = phase.startDate < selectedYearStart.value ? selectedYearStart.value : phase.startDate;
+    return {
+      id: `phase:${phase.id}`,
+      kind: 'phase' as const,
+      title: phase.title,
+      sortDate: clippedStart,
+      meta: formatPhaseYearLensRange(phase),
+      color: phaseColor(phase),
+      phase
+    };
+  });
+
+  return [...eventItems, ...phaseItems]
+    .sort((left, right) => {
+      if (left.sortDate !== right.sortDate) return right.sortDate.localeCompare(left.sortDate);
+      if (left.kind !== right.kind) return left.kind === 'event' ? -1 : 1;
+      return left.title.localeCompare(right.title);
+    })
+    .slice(0, 5);
+});
+
+const yearTimelineEnter = (item: YearTimelineItem) => {
+  if (item.kind === 'phase' && item.phase) {
+    emit('hover-phase', item.phase.id);
+    return;
+  }
+  if (item.event) emit('hover-month', item.event.eventDate.slice(0, 7));
+};
+
+const yearTimelineLeave = (item: YearTimelineItem) => {
+  if (item.kind === 'phase') {
+    emit('hover-phase', null);
+    return;
+  }
+  emit('hover-month', null);
+};
+
+const yearTimelineClick = (item: YearTimelineItem) => {
+  if (item.kind === 'phase' && item.phase) {
+    emit('edit-phase', item.phase.id);
+    return;
+  }
+  if (item.event) emit('edit-event', item.event.id);
 };
 
 const lifeProgress = computed(() => {
@@ -296,7 +364,7 @@ const lifeProgress = computed(() => {
         </div>
       </div>
 
-      <div class="space-y-3 border-b border-[color:var(--story-right-panel-divider)] pb-4">
+      <div class="space-y-3 border-b border-[color:var(--story-right-panel-bg)] pb-4">
         <div class="grid grid-cols-2 gap-2.5">
           <UButton
             block
@@ -323,7 +391,7 @@ const lifeProgress = computed(() => {
         <div class="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
           Life Progress
         </div>
-        <div class="group/life relative mt-4 h-9">
+        <div class="group/life relative mt-3 h-7">
           <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
           <div
             class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,var(--ui-text-highlighted))]"
@@ -340,7 +408,7 @@ const lifeProgress = computed(() => {
             {{ progressPercentLabel(lifeProgress.percent) }}
           </div>
           <div
-            class="pointer-events-none absolute left-1/2 top-9 z-10 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/life:opacity-100"
+            class="pointer-events-none absolute left-1/2 top-8 z-10 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/life:opacity-100"
           >
             <div class="flex justify-between gap-3">
               <span>Days lived</span>
@@ -354,14 +422,16 @@ const lifeProgress = computed(() => {
         </div>
       </section>
 
-      <div v-if="sectionOptions.length" class="flex justify-center">
+      <div v-if="sectionOptions.length" class="space-y-1.5 text-center">
+        <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+          Jump To
+        </div>
         <UPopover :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
+            class="inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
             aria-label="Jump to decade"
           >
-            <span>Jump to:</span>
             <span class="text-default">{{ currentSectionLabel }}</span>
             <UIcon name="i-lucide-chevron-down" class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -461,42 +531,38 @@ const lifeProgress = computed(() => {
           </div>
         </div>
 
-        <div v-if="selectedYearMemoriesPreview.length || selectedYearPhasesPreview.length" class="mt-4 space-y-4">
-          <div v-if="selectedYearMemoriesPreview.length" class="space-y-2">
-            <div class="text-center text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Memories</div>
+        <div v-if="yearTimelineItems.length" class="mt-4 rounded-sm bg-[color:color-mix(in_srgb,var(--story-right-panel-bg)_62%,transparent)] px-2.5 py-3">
+          <div class="relative space-y-2.5 pl-3">
+            <div class="absolute bottom-2 left-[7px] top-2 w-px bg-[color:var(--story-right-panel-timeline-rail)]" />
             <button
-              v-for="event in selectedYearMemoriesPreview"
-              :key="event.id"
+              v-for="item in yearTimelineItems"
+              :key="item.id"
               type="button"
-              class="group/item flex w-full items-center justify-between gap-3 rounded-sm px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
-              @mouseenter="emit('hover-month', event.eventDate.slice(0, 7))"
-              @mouseleave="emit('hover-month', null)"
-              @click="emit('edit-event', event.id)"
+              class="group/item relative flex w-full items-center gap-3 rounded-sm py-1.5 pr-1 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              :style="{ '--timeline-item-color': item.color }"
+              @mouseenter="yearTimelineEnter(item)"
+              @mouseleave="yearTimelineLeave(item)"
+              @click="yearTimelineClick(item)"
             >
-              <span class="min-w-0">
-                <span class="block truncate text-[12px] font-semibold text-default">{{ event.title }}</span>
-                <span class="block text-[11px] font-medium text-muted">{{ formatMonthDay(event.eventDate) }}</span>
-              </span>
-              <span class="h-2 w-2 shrink-0 rounded-full bg-[color:var(--story-event-target-fill)] opacity-80 group-hover/item:opacity-100" />
-            </button>
-          </div>
+              <span
+                v-if="item.kind === 'event'"
+                class="absolute left-[-9px] top-1/2 z-[1] h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-[color:var(--story-right-panel-block-bg)] bg-[color:var(--timeline-item-color)] shadow-sm"
+              />
+              <span
+                v-else
+                class="absolute left-[-11px] top-1/2 z-[1] h-4 w-4 -translate-y-1/2 rounded-full border border-[color:var(--story-right-panel-block-bg)] bg-[color:var(--story-right-panel-bg)] shadow-sm before:absolute before:left-1/2 before:top-1/2 before:h-2 before:w-2 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[color:var(--timeline-item-color)]"
+              />
 
-          <div v-if="selectedYearPhasesPreview.length" class="space-y-2">
-            <div class="text-center text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Phases</div>
-            <button
-              v-for="phase in selectedYearPhasesPreview"
-              :key="phase.id"
-              type="button"
-              class="group/item flex w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
-              :style="{ '--phase-dot-color': phaseColor(phase) }"
-              @mouseenter="emit('hover-phase', phase.id)"
-              @mouseleave="emit('hover-phase', null)"
-              @click="emit('edit-phase', phase.id)"
-            >
-              <span class="h-2 w-2 shrink-0 rounded-full bg-[color:var(--phase-dot-color)] opacity-90 group-hover/item:opacity-100" />
-              <span class="min-w-0">
-                <span class="block truncate text-[12px] font-semibold text-default">{{ phase.title }}</span>
-                <span class="block text-[11px] font-medium text-muted">{{ formatPhaseYearLensRange(phase) }}</span>
+              <span
+                v-if="item.kind === 'phase'"
+                class="ml-3 min-w-0 flex-1 rounded-sm border border-[color:color-mix(in_srgb,var(--timeline-item-color)_42%,transparent)] bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]"
+              >
+                <span class="block truncate text-[12px] font-bold leading-tight text-default">{{ item.title }}</span>
+                <span class="mt-0.5 block text-[10px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
+              </span>
+              <span v-else class="ml-3 min-w-0 flex-1">
+                <span class="block truncate text-[12px] font-bold leading-tight text-default">{{ item.title }}</span>
+                <span class="mt-0.5 block text-[10px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
               </span>
             </button>
           </div>
