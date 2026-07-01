@@ -143,6 +143,9 @@ const scrollStoryToYear = (year: number) => {
 const scrollStoryToSection = (sectionKey: string) => {
   storyCanvasRef.value?.scrollToSectionKey(sectionKey);
 };
+const scrollStoryToDate = (dateKey: string) => {
+  storyCanvasRef.value?.scrollToDateKey(dateKey);
+};
 
 const phaseModalOpen = ref(false);
 const phaseModalMode = ref<'create' | 'edit'>('create');
@@ -758,6 +761,7 @@ const handleConfirm = () => {
                   @update:section-mode="sectionMode = $event"
                   @jump-year="scrollStoryToYear"
                   @jump-section="scrollStoryToSection"
+                  @jump-date="scrollStoryToDate"
                   @create-phase="openCreatePhase"
                   @edit-phase="openEditPhase"
                   @create-event="openCreateEvent"
