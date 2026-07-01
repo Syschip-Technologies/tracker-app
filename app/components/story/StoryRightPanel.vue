@@ -695,7 +695,7 @@ const lifeProgress = computed(() => {
 
               <span
                 v-if="item.kind === 'phase'"
-                class="min-w-0 flex-1 px-2.5 py-1.5"
+                class="min-w-0 flex-1 rounded-sm bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]"
               >
                 <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ item.title }}</span>
                 <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
