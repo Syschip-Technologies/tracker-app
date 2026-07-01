@@ -234,7 +234,9 @@ const BASE_SECTION_PX_PER_DAY = MIN_SECTION_BODY_HEIGHT / (365 * 7);
 const STORY_TIME_SCALE_MULTIPLIER = 0.7;
 const EMPTY_STORY_VIEWPORT_HEIGHT_RATIO = 1.25;
 const EMPTY_STORY_MIN_SECTION_HEIGHT_PX = 260;
-const YEAR_LENS_ANCHOR_VIEWPORT_RATIO = 0.4;
+const YEAR_LENS_SETTLED_ANCHOR_VIEWPORT_RATIO = 0.4;
+const YEAR_LENS_TOP_ANCHOR_OFFSET_PX = 24;
+const YEAR_LENS_ANCHOR_BLEND_DISTANCE_PX = 280;
 const EMPTY_STORY_PANEL_WIDTH_PX = 300;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
@@ -776,10 +778,19 @@ const appHeaderHeightPx = () => (
   Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-h')) || 56
 );
 
-const yearLensAnchorViewportY = () => {
+const settledYearLensAnchorViewportY = () => {
   const headerHeight = appHeaderHeightPx();
   const readableViewportHeight = Math.max(1, viewportHeightPx.value - headerHeight);
-  return headerHeight + Math.round(readableViewportHeight * YEAR_LENS_ANCHOR_VIEWPORT_RATIO);
+  return headerHeight + Math.round(readableViewportHeight * YEAR_LENS_SETTLED_ANCHOR_VIEWPORT_RATIO);
+};
+
+const detectionYearLensAnchorViewportY = (canvasTopViewportY: number) => {
+  const headerHeight = appHeaderHeightPx();
+  const topAnchor = headerHeight + YEAR_LENS_TOP_ANCHOR_OFFSET_PX;
+  const settledAnchor = settledYearLensAnchorViewportY();
+  const scrollDepth = Math.max(0, headerHeight - canvasTopViewportY);
+  const blendProgress = Math.min(1, scrollDepth / YEAR_LENS_ANCHOR_BLEND_DISTANCE_PX);
+  return topAnchor + ((settledAnchor - topAnchor) * blendProgress);
 };
 
 const scrollCanvasYIntoView = (y: number) => {
@@ -787,7 +798,7 @@ const scrollCanvasYIntoView = (y: number) => {
   const el = canvasEl.value;
   if (!el) return;
   const pageTop = window.scrollY + el.getBoundingClientRect().top;
-  const targetTop = Math.max(0, pageTop + y - yearLensAnchorViewportY());
+  const targetTop = Math.max(0, pageTop + y - settledYearLensAnchorViewportY());
   window.scrollTo({ top: targetTop, behavior: 'smooth' });
 };
 const scrollToSectionKey = (sectionKey: string) => {
@@ -945,10 +956,7 @@ const updateViewportProbe = () => {
   const el = canvasEl.value;
   if (!el || !import.meta.client) return;
   const rect = el.getBoundingClientRect();
-  const headerHeight = appHeaderHeightPx();
-  const y = rect.top >= headerHeight - 1
-    ? 0
-    : yearLensAnchorViewportY() - rect.top;
+  const y = detectionYearLensAnchorViewportY(rect.top) - rect.top;
   viewportYearProbeY.value = Math.min(Math.max(0, y), Math.max(0, canvasHeight.value));
   canvasViewportLeftPx.value = Math.round(rect.left);
   canvasViewportTopPx.value = Math.round(rect.top);
