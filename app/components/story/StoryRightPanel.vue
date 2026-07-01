@@ -24,6 +24,7 @@ const emit = defineEmits<{
   'update:section-mode': [value: StorySectionMode];
   'jump-year': [year: number];
   'jump-section': [sectionKey: string];
+  'jump-date': [dateKey: string];
 }>();
 
 const MS_PER_DAY = 86_400_000;
@@ -143,6 +144,8 @@ const activePhases = computed(() => {
 });
 
 const activePhaseCards = computed(() => activePhases.value.slice(0, 3));
+const phaseSearchQuery = ref('');
+const memorySearchQuery = ref('');
 
 const currentYear = computed(() => parseDateKeyToUTC(todayDateKey.value).getUTCFullYear());
 const birthYear = computed(() => (
@@ -202,6 +205,30 @@ const memoriesInSelectedYear = computed(() => (
   })
 ));
 
+const allMemoriesSorted = computed(() => (
+  [...(props.events ?? [])].sort((left, right) => {
+    if (left.eventDate !== right.eventDate) return right.eventDate.localeCompare(left.eventDate);
+    return left.title.localeCompare(right.title);
+  })
+));
+
+const allPhasesSorted = computed(() => (
+  [...(props.phases ?? [])].sort((left, right) => {
+    if (left.startDate !== right.startDate) return right.startDate.localeCompare(left.startDate);
+    if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
+    return left.title.localeCompare(right.title);
+  })
+));
+
+const filterByTitle = <T extends { title: string }>(items: T[], query: string) => {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return items;
+  return items.filter((item) => item.title.toLowerCase().includes(normalized));
+};
+
+const filteredPhases = computed(() => filterByTitle(allPhasesSorted.value, phaseSearchQuery.value));
+const filteredMemories = computed(() => filterByTitle(allMemoriesSorted.value, memorySearchQuery.value));
+
 const phasesTouchingSelectedYear = computed(() => (
   (props.phases ?? []).filter((phase) => {
     const endDate = phase.endDate ?? todayDateKey.value;
@@ -214,11 +241,6 @@ const phasesTouchingSelectedYear = computed(() => (
     return left.title.localeCompare(right.title);
   })
 ));
-
-const yearStats = computed(() => [
-  { label: 'Memories', value: memoriesInSelectedYear.value.length },
-  { label: 'Phases', value: phasesTouchingSelectedYear.value.length }
-]);
 
 const formatMonthDay = (dateKey: string) => monthDayFormatter.format(parseDateKeyToUTC(dateKey));
 const formatPhaseYearLensRange = (phase: StoryPhase) => {
@@ -294,10 +316,18 @@ const yearTimelineLeave = (item: YearTimelineItem) => {
 
 const yearTimelineClick = (item: YearTimelineItem) => {
   if (item.kind === 'phase' && item.phase) {
-    emit('edit-phase', item.phase.id);
+    emit('jump-date', item.phase.startDate);
     return;
   }
-  if (item.event) emit('edit-event', item.event.id);
+  if (item.event) emit('jump-date', item.event.eventDate);
+};
+
+const jumpToPhase = (phase: StoryPhase) => {
+  emit('jump-date', phase.startDate);
+};
+
+const jumpToMemory = (event: StoryEvent) => {
+  emit('jump-date', event.eventDate);
 };
 
 const lifeProgress = computed(() => {
@@ -420,19 +450,108 @@ const lifeProgress = computed(() => {
             </div>
           </div>
         </div>
+        <div class="mt-4 grid grid-cols-2 gap-2">
+          <UPopover class="w-full" :content="{ align: 'start', side: 'bottom', sideOffset: 8 }">
+            <button
+              type="button"
+              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              aria-label="Show all phases"
+            >
+              <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Phases</div>
+              <div class="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-default">{{ allPhasesSorted.length }}</div>
+            </button>
+
+            <template #content>
+              <div class="w-72 overflow-hidden rounded-sm bg-[color:var(--story-right-panel-block-bg)] shadow-xl ring-1 ring-[color:var(--story-right-panel-divider)]">
+                <div class="p-2">
+                  <UInput
+                    v-model="phaseSearchQuery"
+                    size="sm"
+                    icon="i-lucide-search"
+                    placeholder="Search phases"
+                    :ui="{ root: 'w-full', base: 'rounded-sm' }"
+                  />
+                </div>
+                <div class="h-px bg-[color:var(--story-right-panel-divider)]" />
+                <div class="max-h-72 overflow-y-auto p-2">
+                  <button
+                    v-for="phase in filteredPhases"
+                    :key="phase.id"
+                    type="button"
+                    class="group/item flex w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+                    :style="{ '--timeline-item-color': phaseColor(phase) }"
+                    @click="jumpToPhase(phase)"
+                  >
+                    <span class="relative h-4 w-4 shrink-0 rounded-full bg-[color:var(--story-right-panel-bg)] shadow-sm before:absolute before:left-1/2 before:top-1/2 before:h-2 before:w-2 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[color:var(--timeline-item-color)]" />
+                    <span class="min-w-0 flex-1 rounded-sm bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]">
+                      <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ phase.title }}</span>
+                      <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ activePhaseDateRange(phase) }}</span>
+                    </span>
+                  </button>
+                  <div v-if="!filteredPhases.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">
+                    No phases found
+                  </div>
+                </div>
+              </div>
+            </template>
+          </UPopover>
+
+          <UPopover class="w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
+            <button
+              type="button"
+              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              aria-label="Show all memories"
+            >
+              <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Memories</div>
+              <div class="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-default">{{ allMemoriesSorted.length }}</div>
+            </button>
+
+            <template #content>
+              <div class="w-72 overflow-hidden rounded-sm bg-[color:var(--story-right-panel-block-bg)] shadow-xl ring-1 ring-[color:var(--story-right-panel-divider)]">
+                <div class="p-2">
+                  <UInput
+                    v-model="memorySearchQuery"
+                    size="sm"
+                    icon="i-lucide-search"
+                    placeholder="Search memories"
+                    :ui="{ root: 'w-full', base: 'rounded-sm' }"
+                  />
+                </div>
+                <div class="h-px bg-[color:var(--story-right-panel-divider)]" />
+                <div class="max-h-72 overflow-y-auto p-2">
+                  <button
+                    v-for="event in filteredMemories"
+                    :key="event.id"
+                    type="button"
+                    class="group/item flex w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+                    :style="{ '--timeline-item-color': eventColor(event) }"
+                    @click="jumpToMemory(event)"
+                  >
+                    <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[color:var(--timeline-item-color)] shadow-sm" />
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ event.title }}</span>
+                      <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ formatMonthDay(event.eventDate) }}</span>
+                    </span>
+                  </button>
+                  <div v-if="!filteredMemories.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">
+                    No memories found
+                  </div>
+                </div>
+              </div>
+            </template>
+          </UPopover>
+        </div>
       </section>
 
-      <div v-if="sectionOptions.length" class="space-y-1.5 text-center">
-        <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
-          Jump To
-        </div>
+      <div v-if="sectionOptions.length" class="text-center">
         <UPopover :content="{ align: 'center', side: 'bottom', sideOffset: 8 }">
           <button
             type="button"
-            class="inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
+            class="inline-flex max-w-full items-center justify-center gap-2 rounded-sm px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-muted transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)] hover:text-default"
             aria-label="Jump to decade"
           >
-            <span class="text-default">{{ currentSectionLabel }}</span>
+            <span class="whitespace-nowrap">Jump To</span>
+            <span class="whitespace-nowrap text-default">{{ currentSectionLabel }}</span>
             <UIcon name="i-lucide-chevron-down" class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
 
@@ -520,25 +639,14 @@ const lifeProgress = computed(() => {
           </div>
         </div>
 
-        <div class="mt-4 grid grid-cols-2 gap-2">
-          <div
-            v-for="stat in yearStats"
-            :key="stat.label"
-            class="rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
-          >
-            <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">{{ stat.label }}</div>
-            <div class="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-default">{{ stat.value }}</div>
-          </div>
-        </div>
-
-        <div v-if="yearTimelineItems.length" class="mt-4 rounded-sm bg-[color:color-mix(in_srgb,var(--story-right-panel-bg)_62%,transparent)] px-2.5 py-3">
-          <div class="relative space-y-2.5 pl-3">
-            <div class="absolute bottom-2 left-[7px] top-2 w-px bg-[color:var(--story-right-panel-timeline-rail)]" />
+        <div v-if="yearTimelineItems.length" class="mt-4 rounded-sm bg-[color:var(--story-right-panel-bg)] px-2.5 py-3">
+          <div class="relative space-y-2.5">
+            <div class="absolute bottom-1 left-2 top-1 w-px bg-[color:var(--story-right-panel-timeline-rail)]" />
             <button
               v-for="item in yearTimelineItems"
               :key="item.id"
               type="button"
-              class="group/item relative flex w-full items-center gap-3 rounded-sm py-1.5 pr-1 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              class="group/item relative flex w-full items-center gap-3 rounded-sm py-1.5 pl-6 pr-1 text-left transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
               :style="{ '--timeline-item-color': item.color }"
               @mouseenter="yearTimelineEnter(item)"
               @mouseleave="yearTimelineLeave(item)"
@@ -546,23 +654,23 @@ const lifeProgress = computed(() => {
             >
               <span
                 v-if="item.kind === 'event'"
-                class="absolute left-[-9px] top-1/2 z-[1] h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-[color:var(--story-right-panel-block-bg)] bg-[color:var(--timeline-item-color)] shadow-sm"
+                class="absolute left-[3px] top-1/2 z-[1] h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-[color:var(--story-right-panel-bg)] bg-[color:var(--timeline-item-color)] shadow-sm"
               />
               <span
                 v-else
-                class="absolute left-[-11px] top-1/2 z-[1] h-4 w-4 -translate-y-1/2 rounded-full border border-[color:var(--story-right-panel-block-bg)] bg-[color:var(--story-right-panel-bg)] shadow-sm before:absolute before:left-1/2 before:top-1/2 before:h-2 before:w-2 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[color:var(--timeline-item-color)]"
+                class="absolute left-0 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-bg)] shadow-sm before:absolute before:left-1/2 before:top-1/2 before:h-2 before:w-2 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-[color:var(--timeline-item-color)]"
               />
 
               <span
                 v-if="item.kind === 'phase'"
-                class="ml-3 min-w-0 flex-1 rounded-sm border border-[color:color-mix(in_srgb,var(--timeline-item-color)_42%,transparent)] bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]"
+                class="min-w-0 flex-1 rounded-sm bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]"
               >
-                <span class="block truncate text-[12px] font-bold leading-tight text-default">{{ item.title }}</span>
-                <span class="mt-0.5 block text-[10px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
+                <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ item.title }}</span>
+                <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
               </span>
-              <span v-else class="ml-3 min-w-0 flex-1">
-                <span class="block truncate text-[12px] font-bold leading-tight text-default">{{ item.title }}</span>
-                <span class="mt-0.5 block text-[10px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
+              <span v-else class="min-w-0 flex-1">
+                <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ item.title }}</span>
+                <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
               </span>
             </button>
           </div>
