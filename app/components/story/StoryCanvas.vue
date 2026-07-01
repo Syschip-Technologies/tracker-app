@@ -17,7 +17,7 @@ import {
   type StoryRibbonPhaseStartAnchor,
   type StoryRibbonVisibleDateRange
 } from '~~/lib/domain/storySpineRouting';
-import { formatStoryPhaseDurationLabel } from '~~/app/utils/storyPhaseDateDisplay';
+import { formatStoryPhaseDurationLabel, formatStoryPhaseRangeLabel } from '~~/app/utils/storyPhaseDateDisplay';
 
 type TimelineEntry =
   | {
@@ -1596,40 +1596,14 @@ const eventDateLabel = (dateKey: string) => {
     timeZone: 'UTC'
   }).format(parsed);
 };
-const shortPhaseMonthFormatter = new Intl.DateTimeFormat('en', {
-  month: 'short',
-  timeZone: 'UTC'
-});
-const shortPhaseDateParts = (dateKey: string) => {
-  const parsed = parseDateKeyToUTC(dateKey);
-  const month = shortPhaseMonthFormatter.format(parsed);
-  return {
-    month: month === 'Sep' ? 'Sept' : month,
-    year: parsed.getUTCFullYear()
-  };
-};
-const shortPhaseYear = (year: number) => `'${String(year).slice(-2)}`;
-const shortPhaseRangeLabel = (startDate: string, endDate: string | null) => {
-  const start = shortPhaseDateParts(startDate);
-  if (!endDate) return `${start.month} ${shortPhaseYear(start.year)} - Present`;
-
-  const end = shortPhaseDateParts(endDate);
-  if (start.year === end.year) {
-    return start.month === end.month
-      ? `${start.month} ${shortPhaseYear(start.year)}`
-      : `${start.month} - ${end.month} ${shortPhaseYear(end.year)}`;
-  }
-
-  return `${start.month} ${shortPhaseYear(start.year)} - ${end.month} ${shortPhaseYear(end.year)}`;
-};
 const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const startDate = typeof phase === 'string' ? phase : phase.startDate;
   const endDate = typeof phase === 'string' ? phase : phase.endDate;
   const effectiveEndDate = endDate ?? nowKey.value;
   const durationLabel = formatStoryPhaseDurationLabel(startDate, effectiveEndDate);
   return durationLabel === '<1M'
-    ? shortPhaseRangeLabel(startDate, endDate)
-    : `${shortPhaseRangeLabel(startDate, endDate)} | ${durationLabel}`;
+    ? formatStoryPhaseRangeLabel(startDate, endDate)
+    : `${formatStoryPhaseRangeLabel(startDate, endDate)} | ${durationLabel}`;
 };
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);
