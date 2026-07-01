@@ -1,6 +1,6 @@
-# Tracker App
+# All My Days
 
-A fast daily tracker built with Nuxt 4 + Nuxt UI, backed by NuxtHub storage on Cloudflare (D1/KV/R2) and Supabase Auth.
+All My Days is a fast daily tracker built with Nuxt 4 + Nuxt UI, backed by NuxtHub storage on Cloudflare (D1/KV/R2) and Supabase Auth.
 
 ## Setup
 

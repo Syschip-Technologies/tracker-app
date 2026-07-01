@@ -2,7 +2,7 @@
   <span class="inline-flex items-center justify-center overflow-hidden">
     <img
       src="/icon-192.png"
-      alt="Tracker logo"
+      alt="All My Days logo"
       class="block h-full w-full object-contain"
       loading="eager"
       decoding="async"
