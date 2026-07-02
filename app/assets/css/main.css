@@ -308,6 +308,7 @@
   --story-connector-arrow-stroke-opacity: 0.9;
   --story-connector-arrow-active-opacity: 0.94;
   --story-connector-arrow-active-stroke-opacity: 1;
+  --story-canvas-bg: var(--ui-bg);
   --story-phase-marker-bg-base: color-mix(in srgb, white 24%, var(--light-palette-100) 76%);
   --story-phase-marker-bg-strong: color-mix(in srgb, white 16%, var(--light-palette-200) 84%);
   --story-phase-marker-text: var(--ui-text-highlighted);
@@ -319,7 +320,7 @@
   --story-phase-target-fill-active: color-mix(in srgb, var(--ui-primary) 44%, var(--ui-text-highlighted) 56%);
   --story-phase-hover-filter: saturate(1.32) contrast(1.24) brightness(0.96);
   --story-event-target-fill: oklch(18% 0 0);
-  --story-event-target-outline: oklch(98% 0 0);
+  --story-event-target-outline: var(--story-canvas-bg);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 74%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
@@ -740,6 +741,7 @@
   --story-connector-arrow-stroke-opacity: 0.92;
   --story-connector-arrow-active-opacity: 0.96;
   --story-connector-arrow-active-stroke-opacity: 1;
+  --story-canvas-bg: var(--ui-bg);
   --story-phase-marker-bg-base: color-mix(in srgb, var(--ui-bg-elevated) 88%, black 12%);
   --story-phase-marker-bg-strong: color-mix(in srgb, var(--ui-bg-muted) 84%, black 16%);
   --story-phase-marker-text: var(--color-white);
@@ -751,7 +753,7 @@
   --story-phase-target-fill-active: color-mix(in srgb, white 62%, var(--ui-primary) 38%);
   --story-phase-hover-filter: saturate(1.3) contrast(1.24) brightness(1.12);
   --story-event-target-fill: oklch(92% 0 0);
-  --story-event-target-outline: oklch(12% 0 0);
+  --story-event-target-outline: var(--story-canvas-bg);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 14%, transparent);
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 90%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
