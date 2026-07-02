@@ -1200,8 +1200,8 @@ const open = computed({
               <div v-else-if="activeViewSection === 'story'" class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Life Progress</label>
-                    <UTooltip text="Show the life progress bar in the My Story Year panel" :content="{ side: 'top' }">
+                    <label class="text-sm font-medium">Life Progress Bar</label>
+                    <UTooltip text="Show the progress bar under Life So Far. Phase and memory counts stay visible." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>
@@ -1325,7 +1325,7 @@ const open = computed({
                   <div class="space-y-1">
                     <div class="flex items-center gap-1.5">
                       <label class="text-sm font-medium">Life Span Estimate</label>
-                      <UTooltip text="Used only for the optional Life Progress block in My Story." :content="{ side: 'top' }">
+                      <UTooltip text="Used only for the optional Life Progress Bar in My Story." :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>

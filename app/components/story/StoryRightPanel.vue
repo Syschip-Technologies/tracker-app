@@ -466,11 +466,11 @@ const lifeProgress = computed(() => {
         </div>
       </div>
 
-      <section v-if="storyShowStats && lifeProgress" class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
+      <section class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
         <div class="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
           Life So Far
         </div>
-        <div class="group/life relative mt-3 h-7">
+        <div v-if="storyShowStats && lifeProgress" class="group/life relative mt-3 h-7">
           <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
           <div
             class="absolute left-0 top-2 h-1.5 -translate-y-1/2 bg-[color:var(--story-right-panel-progress-fill)]"
