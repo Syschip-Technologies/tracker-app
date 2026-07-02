@@ -30,9 +30,8 @@ const emit = defineEmits<{
 const MS_PER_DAY = 86_400_000;
 const progressPercentLabel = (value: number) => `${Math.round(value)}%`;
 const numberFormatter = new Intl.NumberFormat('en');
-const monthDayFormatter = new Intl.DateTimeFormat('en', {
+const shortMonthFormatter = new Intl.DateTimeFormat('en', {
   month: 'short',
-  day: 'numeric',
   timeZone: 'UTC'
 });
 
@@ -256,14 +255,22 @@ const phasesTouchingSelectedYear = computed(() => (
   })
 ));
 
-const formatMonthDay = (dateKey: string) => monthDayFormatter.format(parseDateKeyToUTC(dateKey));
+const formatMonthDay = (dateKey: string) => {
+  const parsed = parseDateKeyToUTC(dateKey);
+  const month = shortMonthFormatter.format(parsed);
+  return `${String(parsed.getUTCDate()).padStart(2, '0')} ${month === 'Sep' ? 'Sept' : month}`;
+};
 const formatPhaseYearLensRange = (phase: StoryPhase) => {
   const clippedStart = phase.startDate < selectedYearStart.value ? selectedYearStart.value : phase.startDate;
   const effectiveEnd = phase.endDate ?? todayDateKey.value;
   const clippedEnd = effectiveEnd > selectedYearEnd.value ? selectedYearEnd.value : effectiveEnd;
+  const currentlyActive = phase.startDate <= todayDateKey.value && (!phase.endDate || phase.endDate >= todayDateKey.value);
   if (phase.startDate < selectedYearStart.value && effectiveEnd > selectedYearEnd.value) return 'Active all year';
+  if (!phase.endDate && phase.startDate < selectedYearStart.value) return `Ongoing through ${formatMonthDay(clippedEnd)}`;
+  if (currentlyActive && phase.startDate < selectedYearStart.value) return `Active through ${formatMonthDay(clippedEnd)}`;
+  if (!phase.endDate) return `Ongoing from ${formatMonthDay(clippedStart)}`;
   if (phase.startDate < selectedYearStart.value) return `Until ${formatMonthDay(clippedEnd)}`;
-  if (effectiveEnd > selectedYearEnd.value || !phase.endDate) return `From ${formatMonthDay(clippedStart)}`;
+  if (effectiveEnd > selectedYearEnd.value) return `From ${formatMonthDay(clippedStart)}`;
   if (clippedStart === clippedEnd) return formatMonthDay(clippedStart);
   return `${formatMonthDay(clippedStart)} - ${formatMonthDay(clippedEnd)}`;
 };
