@@ -9,7 +9,6 @@ import {
   journalTagSchema
 } from './journal';
 import {
-  cloneStoryCategories,
   createDefaultStoryCategories,
   storyCategorySchema
 } from './story';
