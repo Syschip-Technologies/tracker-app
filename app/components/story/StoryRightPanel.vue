@@ -258,21 +258,30 @@ const phasesTouchingSelectedYear = computed(() => (
 const formatMonthDay = (dateKey: string) => {
   const parsed = parseDateKeyToUTC(dateKey);
   const month = shortMonthFormatter.format(parsed);
-  return `${String(parsed.getUTCDate()).padStart(2, '0')} ${month === 'Sep' ? 'Sept' : month}`;
+  return `${parsed.getUTCDate()} ${month === 'Sep' ? 'Sept' : month}`;
 };
 const formatPhaseYearLensRange = (phase: StoryPhase) => {
-  const clippedStart = phase.startDate < selectedYearStart.value ? selectedYearStart.value : phase.startDate;
-  const effectiveEnd = phase.endDate ?? todayDateKey.value;
-  const clippedEnd = effectiveEnd > selectedYearEnd.value ? selectedYearEnd.value : effectiveEnd;
-  const currentlyActive = phase.startDate <= todayDateKey.value && (!phase.endDate || phase.endDate >= todayDateKey.value);
-  if (phase.startDate < selectedYearStart.value && effectiveEnd > selectedYearEnd.value) return 'Active all year';
-  if (!phase.endDate && phase.startDate < selectedYearStart.value) return `Ongoing through ${formatMonthDay(clippedEnd)}`;
-  if (currentlyActive && phase.startDate < selectedYearStart.value) return `Active through ${formatMonthDay(clippedEnd)}`;
-  if (!phase.endDate) return `Ongoing from ${formatMonthDay(clippedStart)}`;
-  if (phase.startDate < selectedYearStart.value) return `Until ${formatMonthDay(clippedEnd)}`;
-  if (effectiveEnd > selectedYearEnd.value) return `From ${formatMonthDay(clippedStart)}`;
-  if (clippedStart === clippedEnd) return formatMonthDay(clippedStart);
-  return `${formatMonthDay(clippedStart)} - ${formatMonthDay(clippedEnd)}`;
+  const startsInYear = phase.startDate >= selectedYearStart.value && phase.startDate <= selectedYearEnd.value;
+  const startsBeforeYear = phase.startDate < selectedYearStart.value;
+  const endsInYear = !!phase.endDate && phase.endDate >= selectedYearStart.value && phase.endDate <= selectedYearEnd.value;
+  const endsAfterYear = !phase.endDate || phase.endDate > selectedYearEnd.value;
+
+  if (!phase.endDate) {
+    return startsInYear
+      ? `Active since ${formatMonthDay(phase.startDate)}`
+      : 'Currently Active';
+  }
+
+  if (startsBeforeYear && endsAfterYear) return 'All Year';
+  if (startsInYear && endsInYear) {
+    return phase.startDate === phase.endDate
+      ? formatMonthDay(phase.startDate)
+      : `${formatMonthDay(phase.startDate)} - ${formatMonthDay(phase.endDate)}`;
+  }
+  if (endsInYear) return `Until ${formatMonthDay(phase.endDate)}`;
+  if (startsInYear) return `Since ${formatMonthDay(phase.startDate)}`;
+
+  return 'All Year';
 };
 
 type YearTimelineItem = {
