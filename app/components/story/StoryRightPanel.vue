@@ -477,7 +477,7 @@ const lifeProgress = computed(() => {
           </div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-2">
-          <UPopover v-model:open="phaseListPopoverOpen" class="w-full" :content="{ align: 'start', side: 'bottom', sideOffset: 8 }">
+          <UPopover v-model:open="phaseListPopoverOpen" class="order-2 w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
               class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
@@ -488,7 +488,7 @@ const lifeProgress = computed(() => {
             </button>
 
             <template #content>
-              <div class="w-72 overflow-hidden rounded-sm bg-[color:var(--story-right-panel-block-bg)] shadow-xl ring-1 ring-[color:var(--story-right-panel-divider)]">
+              <div class="w-72 overflow-hidden rounded-sm bg-[color:var(--story-right-panel-block-bg)] shadow-xl">
                 <div class="p-2">
                   <UInput
                     v-model="phaseSearchQuery"
@@ -530,7 +530,7 @@ const lifeProgress = computed(() => {
             </template>
           </UPopover>
 
-          <UPopover v-model:open="memoryListPopoverOpen" class="w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
+          <UPopover v-model:open="memoryListPopoverOpen" class="order-1 w-full" :content="{ align: 'start', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
               class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
@@ -541,7 +541,7 @@ const lifeProgress = computed(() => {
             </button>
 
             <template #content>
-              <div class="w-72 overflow-hidden rounded-sm bg-[color:var(--story-right-panel-block-bg)] shadow-xl ring-1 ring-[color:var(--story-right-panel-divider)]">
+              <div class="w-72 overflow-hidden rounded-sm bg-[color:var(--story-right-panel-block-bg)] shadow-xl">
                 <div class="p-2">
                   <UInput
                     v-model="memorySearchQuery"
@@ -590,7 +590,7 @@ const lifeProgress = computed(() => {
           </button>
 
           <template #content>
-            <div class="w-36 rounded-sm bg-[color:var(--story-right-panel-block-bg)] p-1.5 shadow-xl ring-1 ring-[color:var(--story-right-panel-divider)]">
+            <div class="w-36 rounded-sm bg-[color:var(--story-right-panel-block-bg)] p-1.5 shadow-xl">
               <button
                 v-for="section in sectionOptions"
                 :key="section.key"
@@ -628,7 +628,7 @@ const lifeProgress = computed(() => {
             </button>
 
             <template #content>
-              <div class="max-h-64 w-28 overflow-y-auto rounded-sm bg-[color:var(--story-right-panel-block-bg)] p-1.5 shadow-xl ring-1 ring-[color:var(--story-right-panel-divider)]">
+              <div class="max-h-64 w-28 overflow-y-auto rounded-sm bg-[color:var(--story-right-panel-block-bg)] p-1.5 shadow-xl">
                 <button
                   v-for="year in yearOptions"
                   :key="year"
