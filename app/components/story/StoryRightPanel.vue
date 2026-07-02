@@ -29,6 +29,9 @@ const emit = defineEmits<{
 
 const MS_PER_DAY = 86_400_000;
 const progressPercentLabel = (value: number) => `${Math.round(value)}%`;
+const progressFillRadiusClass = (value: number) => (
+  value >= 100 ? 'rounded-full' : 'rounded-l-full rounded-r-none'
+);
 const numberFormatter = new Intl.NumberFormat('en');
 const shortMonthFormatter = new Intl.DateTimeFormat('en', {
   month: 'short',
@@ -470,7 +473,8 @@ const lifeProgress = computed(() => {
         <div class="group/life relative mt-3 h-7">
           <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
           <div
-            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-fill)]"
+            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 bg-[color:var(--story-right-panel-progress-fill)]"
+            :class="progressFillRadiusClass(lifeProgress.percent)"
             :style="{ width: `${lifeProgress.percent}%` }"
           />
           <div
@@ -478,7 +482,7 @@ const lifeProgress = computed(() => {
             :style="{ left: `${lifeProgress.percent}%` }"
           />
           <div
-            class="absolute top-5 translate-x-[-50%] text-[10px] font-bold tabular-nums tracking-[0.06em] text-[color:var(--story-right-panel-progress-pin)]"
+            class="absolute top-5 translate-x-[-50%] text-[12px] font-bold tabular-nums tracking-[0.06em] text-[color:var(--story-right-panel-progress-pin)]"
             :style="{ left: `${lifeProgress.percent}%` }"
           >
             {{ progressPercentLabel(lifeProgress.percent) }}
@@ -539,7 +543,7 @@ const lifeProgress = computed(() => {
                     </span>
                     <span class="min-w-0 flex-1 rounded-sm bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]">
                       <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ phase.title }}</span>
-                      <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ activePhaseDateRange(phase) }}</span>
+                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ activePhaseDateRange(phase) }}</span>
                     </span>
                   </button>
                   <div v-if="!filteredPhases.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">
@@ -584,7 +588,7 @@ const lifeProgress = computed(() => {
                     <span class="h-3 w-3 shrink-0 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--story-right-panel-block-bg)] shadow-sm" />
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ event.title }}</span>
-                      <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ formatMonthDay(event.eventDate) }}</span>
+                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ formatMonthDay(event.eventDate) }}</span>
                     </span>
                   </button>
                   <div v-if="!filteredMemories.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">
@@ -673,7 +677,8 @@ const lifeProgress = computed(() => {
         <div v-if="showSelectedYearProgress" class="group/progress relative mt-4 mb-4 h-9">
           <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
           <div
-            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-fill)]"
+            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 bg-[color:var(--story-right-panel-progress-fill)]"
+            :class="progressFillRadiusClass(selectedYearProgress)"
             :style="{ width: `${selectedYearProgress}%` }"
           />
           <div
@@ -681,7 +686,7 @@ const lifeProgress = computed(() => {
             :style="{ left: `${selectedYearProgress}%` }"
           />
           <div
-            class="absolute top-5 translate-x-[-50%] text-[10px] font-bold tabular-nums tracking-[0.06em] text-[color:var(--story-right-panel-progress-pin)]"
+            class="absolute top-5 translate-x-[-50%] text-[12px] font-bold tabular-nums tracking-[0.06em] text-[color:var(--story-right-panel-progress-pin)]"
             :style="{ left: `${selectedYearProgress}%` }"
           >
             {{ progressPercentLabel(selectedYearProgress) }}
@@ -732,11 +737,11 @@ const lifeProgress = computed(() => {
                 class="min-w-0 flex-1 rounded-sm bg-[color:color-mix(in_srgb,var(--timeline-item-color)_16%,transparent)] px-2.5 py-1.5 transition-colors group-hover/item:bg-[color:color-mix(in_srgb,var(--timeline-item-color)_23%,transparent)]"
               >
                 <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ item.title }}</span>
-                <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
+                <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ item.meta }}</span>
               </span>
               <span v-else class="min-w-0 flex-1">
                 <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ item.title }}</span>
-                <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ item.meta }}</span>
+                <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ item.meta }}</span>
               </span>
             </button>
           </div>
