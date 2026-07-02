@@ -18,6 +18,9 @@ const props = withDefaults(defineProps<{
   title?: string;
   description?: string;
 }>(), {
+  open: false,
+  index: 0,
+  items: () => [],
   title: 'Media viewer',
   description: 'Review attached media.'
 });
