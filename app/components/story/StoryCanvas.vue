@@ -1706,7 +1706,7 @@ const eventCategoryColor = (event: StoryEvent) => {
   return phaseColor(storyCategoryColorKey(storyCategories.value, event.categoryId, 'neutral'));
 };
 const eventTargetMarkerStyle = (event: StoryEvent) => ({
-  fill: 'var(--story-event-target-outline)',
+  fill: 'var(--ui-bg)',
   stroke: eventCategoryColor(event) ?? 'var(--story-event-target-fill)'
 });
 const eventCardShellStyle = (eventId: string) => {
