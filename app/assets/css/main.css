@@ -335,7 +335,7 @@
   --story-right-panel-block-bg-hover: color-mix(in srgb, white 62%, var(--light-palette-200) 38%);
   --story-right-panel-mini-card-hover-bg: color-mix(in srgb, white 40%, var(--light-palette-200) 60%);
   --story-right-panel-tile-bg: color-mix(in srgb, var(--light-palette-100) 74%, white 26%);
-  --story-right-panel-divider: color-mix(in srgb, var(--ui-border) 58%, white 42%);
+  --story-right-panel-divider: var(--ui-border);
   --story-right-panel-progress-track: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
   --story-right-panel-progress-fill: color-mix(in srgb, var(--story-action-phase-text) 42%, var(--story-action-phase-bg) 58%);
   --story-right-panel-progress-pin: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-primary) 24%);
