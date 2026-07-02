@@ -3,6 +3,8 @@
  * Handles URL error parsing, link state, toasts, and navigation
  */
 
+import { useRoute, useToast } from '#imports';
+
 export type LinkState = 'valid' | 'expired' | 'processing' | 'error' | 'unknown';
 
 export interface AuthFlowError {

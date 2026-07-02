@@ -10,6 +10,10 @@ withDefaults(defineProps<{
 });
 
 const route = useRoute();
+const routePath = computed(() => {
+  const path = (route as { path?: unknown } | null | undefined)?.path;
+  return typeof path === 'string' && path.length > 0 ? path : '/app';
+});
 const editDayInput = useState<string>('journal.editDayInput', () => '');
 const todayIso = useTodayKeyState().value;
 
@@ -166,7 +170,7 @@ watch(anyPopoverOpen, (isOpen) => {
 
 // View navigation and active state
 const current = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
-  const p = route.path || '';
+  const p = routePath.value;
   if (p === '/app' || p === '/app/') return 'home';
   if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits')) return 'habits';
@@ -317,7 +321,7 @@ watch(sidebarWidth, () => {
 
 <template>
   <!-- Edge trigger when autoCollapse is true and sidebar closed -->
-  <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-40">
+  <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-[45]">
     <!-- subtle visible handle -->
     <div
       class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-sm"
@@ -334,7 +338,7 @@ watch(sidebarWidth, () => {
 
   <!-- Sidebar container -->
   <div
-    class="fixed left-0 z-40"
+    class="fixed left-0 z-[45]"
     :class="[autoCollapse ? 'pointer-events-auto' : 'top-0 bottom-0']"
     @mouseenter="onEnterSidebar"
     @mouseleave="onLeaveSidebar"

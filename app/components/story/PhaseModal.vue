@@ -1,45 +1,200 @@
 <script setup lang="ts">
-import { useTodayKeyState } from '~/composables/useTodayState';
+import { useToast } from '#imports';
 import { z } from 'zod';
-import type { StoryPhase } from '~~/lib/domain/story';
+import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
+import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
+import type { MediaKind } from '~~/lib/domain/media';
+import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
+import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
+
+type DraftMediaFile = {
+  id: string;
+  file: File;
+  mediaKind: MediaKind;
+  previewUrl: string;
+};
+
+type PhaseFormPayload = {
+  title: string;
+  startDate: string;
+  endDate: string | null;
+  categoryId: string | null;
+  colorKey: string;
+  description: string | null;
+};
+
+type PhoneSession = {
+  token: string;
+  uploadUrl: string;
+  absoluteUrl: string;
+  expiresAt: number;
+  targetTitle: string | null;
+  targetId: string | null;
+};
 
 const props = defineProps<{
   open: boolean;
   mode: 'create' | 'edit';
   phase?: StoryPhase | null;
   defaultStartDate?: string | null;
+  phases: StoryPhase[];
+  usedCategoryIds?: string[];
+  saving?: boolean;
+  submitError?: string | null;
 }>();
 
 const emit = defineEmits<{
   'update:open': [value: boolean];
-  save: [payload: { id?: string; create?: { title: string; startDate: string; endDate: string | null; colorKey: string; description: string | null }; patch?: { title?: string; startDate?: string; endDate?: string | null; colorKey?: string; description?: string | null } }];
+  save: [payload: {
+    id?: string;
+    create?: { title: string; startDate: string; endDate: string | null; categoryId: string | null; colorKey: string; description: string | null };
+    patch?: { title?: string; startDate?: string; endDate?: string | null; categoryId?: string | null; colorKey?: string; description?: string | null };
+    addMediaFiles?: File[];
+    phoneDraftId?: string | null;
+    close?: boolean;
+  }];
+  'attach-media': [phaseId: string, files: File[]];
   delete: [id: string];
+  'phone-media-attached': [phaseId: string, items: StoryEventMediaItem[]];
+  'category-deleted': [categoryId: string];
 }>();
 
 const open = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value)
 });
-const { weekStartsOn } = useUserPreferences();
+const { weekStartsOn, storyCategories } = useUserPreferences();
 
 const title = ref('');
 const startDate = ref('');
 const endDate = ref<string>('');
 const isOngoing = ref(false);
+const categoryId = ref<string | null>(null);
 const colorKey = ref('violet');
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
-const todayDateKey = useTodayKeyState();
+const lastAutoEndDate = ref<string | null>(null);
+let isApplyingAutoEndDate = false;
+const draftFiles = ref<DraftMediaFile[]>([]);
+const uploadInputEl = ref<HTMLInputElement | null>(null);
+const toast = useToast();
+const liveMedia = ref<StoryEventMediaItem[] | null>(null);
+const phoneDraftId = ref<string | null>(null);
+const phoneDraftMedia = ref<StoryEventMediaItem[]>([]);
+const phoneSession = ref<PhoneSession | null>(null);
+const phoneQr = ref<string | null>(null);
+const phoneDialogOpen = ref(false);
+const phoneSessionCreating = ref(false);
+const phoneNowTick = ref(Date.now());
+const completedSave = ref(false);
+let phonePollTimer: ReturnType<typeof setInterval> | null = null;
+let phoneLocalhostHintShown = false;
+let editAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let isApplyingPhaseState = false;
+const EDIT_AUTOSAVE_DELAY_MS = 650;
+const PHONE_POLL_INTERVAL_MS = 1000;
+let phoneRefreshRequestId = 0;
+let appliedFormKey: string | null = null;
+let lastEmittedPhaseSignature: string | null = null;
 
-const categoryOptions = [
-  { label: 'Work', value: 'blue' },
-  { label: 'Relationships', value: 'rose' },
-  { label: 'Health', value: 'emerald' },
-  { label: 'Home', value: 'amber' },
-  { label: 'Learning', value: 'violet' }
-];
+onBeforeUnmount(() => {
+  clearDraftFiles();
+  stopPhonePolling();
+  clearEditAutosaveTimer();
+});
+
+const existingMedia = computed(() => liveMedia.value ?? props.phase?.media ?? []);
+const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
+const resolvedCategoryColorKey = computed(() => (
+  categoryId.value ? storyCategoryColorKey(storyCategories.value, categoryId.value, colorKey.value) : 'neutral'
+));
+const modalHeaderTitle = computed(() => {
+  const value = title.value.trim();
+  return value || 'New Phase';
+});
+
+const mediaSignature = (items: StoryEventMediaItem[]) => (
+  items.map((item) => `${item.id}:${item.updatedAt}:${item.thumbUrl}`).join('|')
+);
+const phasePayloadSignature = (payload: PhaseFormPayload | null) => (
+  payload
+    ? JSON.stringify([
+        payload.title,
+        payload.startDate,
+        payload.endDate,
+        payload.categoryId,
+        payload.colorKey,
+        payload.description
+      ])
+    : null
+);
+
+const applyExistingMedia = (phaseId: string, items: StoryEventMediaItem[]) => {
+  if (mediaSignature(existingMedia.value) === mediaSignature(items)) return;
+  liveMedia.value = items;
+  emit('phone-media-attached', phaseId, items);
+};
+
+watch(
+  () => props.phase?.media ?? [],
+  (items) => {
+    if (!open.value || props.mode !== 'edit' || !props.phase) return;
+    const nextItems = items ?? [];
+    if (mediaSignature(existingMedia.value) === mediaSignature(nextItems)) return;
+    liveMedia.value = nextItems;
+  }
+);
+
+const modalContentOptions = { onOpenAutoFocus: (event: Event) => event.preventDefault() };
+const modalContentClass = computed(() => (
+  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
+    hasMediaRail.value
+      ? 'sm:w-[min(72rem,calc(100vw-1.5rem))]'
+      : 'sm:w-[min(27rem,calc(100vw-1.5rem))]'
+  }`
+));
+const modalShellClass = computed(() => (
+  hasMediaRail.value
+    ? 'grid w-full grid-cols-1 gap-0 md:grid-cols-[27rem_minmax(0,1fr)] md:items-start'
+    : 'grid w-full grid-cols-1 gap-0 md:grid-cols-[27rem] md:items-start'
+));
+const coreSurfaceClass = computed(() => (
+  hasMediaRail.value
+    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
+    : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+));
+const extensionPanelClass = 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:h-[78dvh] md:max-h-[78dvh] md:rounded-tl-none md:shadow-none';
+
+const encodeFileId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
+const formKey = computed(() => (
+  props.mode === 'edit'
+    ? `edit:${props.phase?.id ?? 'pending'}`
+    : `create:${props.defaultStartDate ?? ''}`
+));
+const draftMediaKind = (file: File): MediaKind | null => {
+  const type = (file.type || '').toLowerCase();
+  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('video/')) return 'video';
+  const name = (file.name || '').toLowerCase();
+  if (/\.(heic|heif|jpe?g|png|webp)$/.test(name)) return 'image';
+  if (/\.(mp4|webm|mov)$/.test(name)) return 'video';
+  return null;
+};
+const clearDraftFiles = () => {
+  for (const item of draftFiles.value) {
+    try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
+  }
+  draftFiles.value = [];
+};
+
+function clearEditAutosaveTimer() {
+  if (!editAutosaveTimer) return;
+  clearTimeout(editAutosaveTimer);
+  editAutosaveTimer = null;
+}
 
 const dateKeyToUTC = (key: string) => {
   const [yStr = '0', mStr = '1', dStr = '1'] = key.split('-');
@@ -60,42 +215,105 @@ const addYearsToKey = (key: string, years: number) => {
   next.setUTCFullYear(next.getUTCFullYear() + years);
   return utcDateToKey(next);
 };
-const shouldDefaultOngoing = (startKey: string) => {
-  const today = todayDateKey.value;
-  if (!startKey || startKey > today) return false;
-  const msPerDay = 86400000;
-  const deltaDays = Math.floor((dateKeyToUTC(today).getTime() - dateKeyToUTC(startKey).getTime()) / msPerDay);
-  return deltaDays >= 0 && deltaDays < 365;
+const clampDateKeyToToday = (key: string) => {
+  if (!dateKeySchema.safeParse(key).success) return '';
+  const today = todayKey();
+  return key > today ? today : key;
+};
+const defaultEndDateForStart = (startKey: string) => {
+  if (!dateKeySchema.safeParse(startKey).success) return '';
+  const oneYearOnward = addYearsToKey(startKey, 1);
+  return ongoingAllowedForStart(startKey) ? todayKey() : oneYearOnward;
+};
+const ongoingAllowedForStart = (startKey: string) => {
+  if (!dateKeySchema.safeParse(startKey).success) return false;
+  return todayKey() < addYearsToKey(startKey, 1);
+};
+const setAutoEndDateForStart = (startKey: string) => {
+  const nextEndDate = defaultEndDateForStart(startKey);
+  if (!nextEndDate) return;
+  isApplyingAutoEndDate = true;
+  endDate.value = nextEndDate;
+  lastAutoEndDate.value = nextEndDate;
+  queueMicrotask(() => {
+    isApplyingAutoEndDate = false;
+  });
+};
+const applyStartDateAutomation = (startKey: string) => {
+  if (!dateKeySchema.safeParse(startKey).success) return;
+  if (!isOngoing.value && endDate.value) return;
+  setAutoEndDateForStart(startKey);
+  isOngoing.value = ongoingAllowedForStart(startKey);
 };
 
 watch(
-  () => [props.open, props.mode, props.phase?.id] as const,
-  ([isOpen]) => {
-    if (!isOpen) return;
+  [() => props.open, () => formKey.value],
+  ([isOpen, key]) => {
+    if (!isOpen) {
+      appliedFormKey = null;
+      return;
+    }
+    if (appliedFormKey === key) return;
+    appliedFormKey = key;
+
+    isApplyingPhaseState = true;
     didAttemptSubmit.value = false;
     error.value = null;
+    completedSave.value = false;
+    lastEmittedPhaseSignature = null;
+    clearDraftFiles();
+    liveMedia.value = null;
+    const targetId = props.mode === 'edit' ? props.phase?.id ?? null : null;
+    const shouldPreservePhoneSession = !!targetId
+      && !!phoneSession.value
+      && phoneSession.value.targetId === targetId
+      && Date.now() < phoneSession.value.expiresAt;
+    phoneDraftId.value = shouldPreservePhoneSession ? phoneDraftId.value : encodeFileId();
+    phoneDraftMedia.value = [];
+    if (!shouldPreservePhoneSession) {
+      phoneSession.value = null;
+      phoneQr.value = null;
+    }
+    phoneDialogOpen.value = false;
+    phoneNowTick.value = Date.now();
 
     if (props.mode === 'edit' && props.phase) {
+      const phaseStartDate = clampDateKeyToToday(props.phase.startDate) || todayKey();
       title.value = props.phase.title;
-      startDate.value = props.phase.startDate;
-      endDate.value = props.phase.endDate ?? '';
-      isOngoing.value = !props.phase.endDate;
+      startDate.value = phaseStartDate;
+      if (props.phase.endDate) {
+        endDate.value = clampDateKeyToToday(props.phase.endDate);
+        isOngoing.value = false;
+      } else {
+        endDate.value = defaultEndDateForStart(phaseStartDate);
+        isOngoing.value = ongoingAllowedForStart(phaseStartDate);
+      }
+      lastAutoEndDate.value = null;
+      categoryId.value = props.phase.categoryId ?? null;
       colorKey.value = props.phase.colorKey || 'violet';
       description.value = props.phase.description ?? '';
+      queueMicrotask(() => {
+        lastEmittedPhaseSignature = phasePayloadSignature(buildPhasePayload());
+        isApplyingPhaseState = false;
+      });
     } else {
       title.value = '';
-      startDate.value = props.defaultStartDate ?? '';
-      isOngoing.value = !!startDate.value && shouldDefaultOngoing(startDate.value);
-      endDate.value = isOngoing.value || !startDate.value ? '' : addYearsToKey(startDate.value, 1);
-      colorKey.value = 'violet';
+      startDate.value = todayKey();
+      isOngoing.value = true;
+      setAutoEndDateForStart(startDate.value);
+      categoryId.value = null;
+      colorKey.value = 'neutral';
       description.value = '';
+      queueMicrotask(() => {
+        isApplyingPhaseState = false;
+      });
     }
   },
   { immediate: true }
 );
 
 const schema = z.object({
-  title: z.string().min(1).max(120),
+  title: z.string().min(1).max(STORY_FORM_TITLE_MAX_LENGTH),
   startDate: dateKeySchema,
   endDate: dateKeySchema.nullable()
 }).refine((data) => {
@@ -110,145 +328,768 @@ const endInvalid = computed(() => {
   if (!endDate.value) return false;
   return !dateKeySchema.safeParse(endDate.value).success;
 });
+const maxPhaseDate = computed(() => todayKey());
+const canUseOngoingForStart = computed(() => ongoingAllowedForStart(startDate.value));
 
-watch(isOngoing, (v) => {
-  if (v) {
-    endDate.value = '';
-    return;
-  }
-  if (!endDate.value && dateKeySchema.safeParse(startDate.value).success) {
-    endDate.value = addYearsToKey(startDate.value, 1);
-  }
-});
-
-const handleSave = () => {
-  didAttemptSubmit.value = true;
-  error.value = null;
-
+const phaseRuleEvaluation = computed(() => {
   const parsed = schema.safeParse({
     title: title.value.trim(),
     startDate: startDate.value,
     endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
   });
   if (!parsed.success) {
-    error.value = parsed.error.issues[0]?.message ?? 'Invalid values';
+    return {
+      blockingMessage: null,
+      advisoryMessage: null,
+      durationDays: null
+    };
+  }
+
+  return evaluateStoryPhaseRules({
+    phases: props.phases,
+    phaseId: props.mode === 'edit' ? (props.phase?.id ?? null) : null,
+    draft: {
+      id: props.mode === 'edit' ? (props.phase?.id ?? null) : null,
+      startDate: parsed.data.startDate,
+      endDate: parsed.data.endDate
+    },
+    todayDate: todayKey()
+  });
+});
+
+const visibleError = computed(() => error.value ?? props.submitError ?? phaseRuleEvaluation.value.blockingMessage);
+const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
+
+const handleStartDateUpdate = (value: string) => {
+  const nextValue = clampDateKeyToToday(value);
+  if (!nextValue) {
+    startDate.value = value;
+    return;
+  }
+  startDate.value = nextValue;
+  applyStartDateAutomation(nextValue);
+};
+const handleEndDateUpdate = (value: string) => {
+  endDate.value = clampDateKeyToToday(value);
+};
+
+const onFilesPicked = (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  input.value = '';
+  if (!files.length) return;
+
+  const next: DraftMediaFile[] = [];
+  for (const file of files) {
+    const mediaKind = draftMediaKind(file);
+    if (!mediaKind) continue;
+    const previewUrl = URL.createObjectURL(file);
+    next.push({ id: encodeFileId(), file, mediaKind, previewUrl });
+  }
+
+  if (!next.length) return;
+  if (props.mode === 'edit' && props.phase) {
+    if (!buildPhasePayload()) {
+      toast.add({ title: 'Save the phase details before adding media.' });
+      for (const item of next) {
+        try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
+      }
+      return;
+    }
+    emit('attach-media', props.phase.id, next.map((item) => item.file));
+    for (const item of next) {
+      try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
+    }
+    return;
+  }
+  draftFiles.value = [...draftFiles.value, ...next];
+};
+
+const removeDraftFile = (id: string) => {
+  const idx = draftFiles.value.findIndex((item) => item.id === id);
+  if (idx === -1) return;
+  const [removed] = draftFiles.value.splice(idx, 1);
+  if (removed) {
+    try { URL.revokeObjectURL(removed.previewUrl); } catch { /* ignore */ }
+  }
+};
+
+function normalizePhoneBaseUrl(base: string) {
+  try {
+    const url = new URL(base);
+    if (url.hostname === '0.0.0.0') url.hostname = '127.0.0.1';
+    return url.toString();
+  } catch {
+    return base;
+  }
+}
+
+const phoneSessionExpired = computed(() => {
+  const s = phoneSession.value;
+  if (!s) return false;
+  return phoneNowTick.value >= s.expiresAt;
+});
+
+const refreshPhoneDraftMedia = async () => {
+  const draftId = phoneDraftId.value;
+  if (!draftId) return;
+  const requestId = ++phoneRefreshRequestId;
+  const isCurrentRequest = () => requestId === phoneRefreshRequestId && open.value;
+
+  if (props.mode === 'edit' && props.phase?.id) {
+    const phaseId = props.phase.id;
+    const [targetResult, draftResult] = await Promise.allSettled([
+      $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media`),
+      $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`)
+    ]);
+    if (!isCurrentRequest()) return;
+
+    if (targetResult.status === 'fulfilled') {
+      applyExistingMedia(phaseId, targetResult.value.items ?? []);
+    }
+
+    if (draftResult.status === 'fulfilled') {
+      const draftItems = draftResult.value.items ?? [];
+      if (draftItems.length > 0) {
+        const attachRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
+          method: 'POST',
+          body: { phaseId }
+        });
+        if (!isCurrentRequest()) return;
+        phoneDraftMedia.value = [];
+        const items = attachRes.items ?? [];
+        applyExistingMedia(phaseId, items);
+      }
+    }
     return;
   }
 
-  const payload = {
+  try {
+    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`);
+    const items = res.items ?? [];
+    if (!isCurrentRequest()) return;
+    phoneDraftMedia.value = items;
+  } catch {
+    // Draft refresh is best-effort while the phone upload page is active.
+  }
+};
+
+function startPhonePolling() {
+  if (phonePollTimer) clearInterval(phonePollTimer);
+  void refreshPhoneDraftMedia();
+  phonePollTimer = setInterval(() => {
+    phoneNowTick.value = Date.now();
+    const s = phoneSession.value;
+    if (!s || !open.value) return;
+    if (Date.now() >= s.expiresAt) {
+      stopPhonePolling();
+      return;
+    }
+    void refreshPhoneDraftMedia();
+  }, PHONE_POLL_INTERVAL_MS);
+}
+
+function stopPhonePolling() {
+  if (phonePollTimer) {
+    clearInterval(phonePollTimer);
+    phonePollTimer = null;
+  }
+}
+
+async function startPhoneUpload(opts: { force?: boolean } = {}) {
+  const draftId = phoneDraftId.value;
+  if (!draftId) return;
+  const force = !!opts.force;
+  const existingSession = phoneSession.value;
+  const targetTitle = title.value.trim() || null;
+  const targetId = props.mode === 'edit' ? props.phase?.id ?? null : null;
+  const hasPackedToken = existingSession?.token.startsWith('1~') ?? false;
+  if (!force && hasPackedToken && existingSession && existingSession.targetTitle === targetTitle && existingSession.targetId === targetId && Date.now() < existingSession.expiresAt - 10_000) return;
+
+  phoneSessionCreating.value = true;
+  try {
+    const res = await $fetch<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
+      method: 'POST',
+      body: {
+        scope: 'story-event-draft',
+        draftId,
+        targetKind: 'phase',
+        targetTitle: targetTitle ?? undefined,
+        targetId: targetId ?? undefined
+      }
+    });
+
+    const cfg = useRuntimeConfig();
+    const configuredBase =
+      (typeof cfg.public?.phoneUploadBaseUrl === 'string' && cfg.public.phoneUploadBaseUrl.trim())
+        ? cfg.public.phoneUploadBaseUrl.trim()
+        : '';
+
+    if (!configuredBase && !phoneLocalhostHintShown) {
+      const host = window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1') {
+        phoneLocalhostHintShown = true;
+        toast.add({
+          title: 'Tip: localhost will not open on your phone',
+          description: 'Use your LAN IP with the same port, or set NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL.'
+        });
+      }
+    }
+
+    const base = normalizePhoneBaseUrl(configuredBase || window.location.origin);
+    const abs = new URL(res.uploadUrl, base).toString();
+    phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs, targetTitle, targetId };
+    phoneQr.value = null;
+    phoneNowTick.value = Date.now();
+    try {
+      phoneQr.value = await qrDataUrl(abs, { width: 256 });
+    } catch (err: any) {
+      toast.add({ title: 'QR code unavailable', description: err?.message ?? '' });
+    }
+    startPhonePolling();
+  } catch (err: any) {
+    toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+  } finally {
+    phoneSessionCreating.value = false;
+  }
+}
+
+function openPhoneUploadDialog() {
+  phoneDialogOpen.value = true;
+  void startPhoneUpload();
+}
+
+async function regeneratePhoneUploadLink() {
+  await startPhoneUpload({ force: true });
+}
+
+async function copyPhoneLink() {
+  const link = phoneSession.value?.absoluteUrl;
+  if (!link) return;
+  try {
+    await navigator.clipboard.writeText(link);
+    toast.add({ title: 'Link copied' });
+  } catch {
+    toast.add({ title: 'Copy failed' });
+  }
+}
+
+const removePhoneDraftMedia = async (mediaId: string) => {
+  const draftId = phoneDraftId.value;
+  if (!draftId) return;
+  const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/media/${encodeURIComponent(mediaId)}`, {
+    method: 'DELETE'
+  });
+  phoneDraftMedia.value = res.items ?? [];
+};
+
+const removeExistingMedia = async (mediaId: string) => {
+  const phaseId = props.phase?.id;
+  if (props.mode !== 'edit' || !phaseId) return;
+
+  const previous = existingMedia.value;
+  if (!previous.some((item) => item.id === mediaId)) return;
+
+  const optimistic = previous.filter((item) => item.id !== mediaId);
+  liveMedia.value = optimistic;
+  emit('phone-media-attached', phaseId, optimistic);
+
+  try {
+    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media/${encodeURIComponent(mediaId)}`, {
+      method: 'DELETE'
+    });
+    const items = res.items ?? [];
+    liveMedia.value = items;
+    emit('phone-media-attached', phaseId, items);
+  } catch (err: any) {
+    liveMedia.value = previous;
+    emit('phone-media-attached', phaseId, previous);
+    toast.add({ title: 'Could not remove media', description: err?.statusMessage ?? err?.message ?? '' });
+  }
+};
+
+function orderByIds<T extends { id: string }>(items: T[], ids: string[]) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const seen = new Set<string>();
+  const ordered: T[] = [];
+  for (const id of ids) {
+    const item = byId.get(id);
+    if (!item || seen.has(id)) continue;
+    seen.add(id);
+    ordered.push(item);
+  }
+  return [
+    ...ordered,
+    ...items.filter((item) => !seen.has(item.id))
+  ];
+}
+
+const reorderDraftFiles = (ids: string[]) => {
+  draftFiles.value = orderByIds(draftFiles.value, ids);
+};
+
+const reorderPhoneDraftMedia = async (ids: string[]) => {
+  const draftId = phoneDraftId.value;
+  if (!draftId) return;
+  const previous = phoneDraftMedia.value;
+  phoneDraftMedia.value = orderByIds(previous, ids);
+  try {
+    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/order`, {
+      method: 'PUT',
+      body: { mediaIds: ids }
+    });
+    phoneDraftMedia.value = res.items ?? [];
+  } catch (err: any) {
+    phoneDraftMedia.value = previous;
+    toast.add({ title: 'Could not reorder media', description: err?.statusMessage ?? err?.message ?? '' });
+  }
+};
+
+const reorderExistingMedia = async (ids: string[]) => {
+  const phaseId = props.phase?.id;
+  if (props.mode !== 'edit' || !phaseId) return;
+
+  const previous = existingMedia.value;
+  const optimistic = orderByIds(previous, ids);
+  liveMedia.value = optimistic;
+  emit('phone-media-attached', phaseId, optimistic);
+
+  try {
+    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media/order`, {
+      method: 'PUT',
+      body: { mediaIds: ids }
+    });
+    const items = res.items ?? [];
+    liveMedia.value = items;
+    emit('phone-media-attached', phaseId, items);
+  } catch (err: any) {
+    liveMedia.value = previous;
+    emit('phone-media-attached', phaseId, previous);
+    toast.add({ title: 'Could not reorder media', description: err?.statusMessage ?? err?.message ?? '' });
+  }
+};
+
+const discardPhoneDraft = async () => {
+  const draftId = phoneDraftId.value;
+  if (!draftId || completedSave.value) return;
+  if (!phoneDraftMedia.value.length && !phoneSession.value) return;
+  await $fetch(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' }).catch(() => {});
+  phoneDraftMedia.value = [];
+};
+
+watch(isOngoing, (v) => {
+  if (isApplyingPhaseState) return;
+  if (v) {
+    if (!ongoingAllowedForStart(startDate.value)) {
+      isOngoing.value = false;
+      return;
+    }
+    if (!endDate.value && dateKeySchema.safeParse(startDate.value).success) {
+      setAutoEndDateForStart(startDate.value);
+    }
+    return;
+  }
+  if (!endDate.value && dateKeySchema.safeParse(startDate.value).success) {
+    setAutoEndDateForStart(startDate.value);
+  }
+});
+
+watch(startDate, (value, previousValue) => {
+  if (isApplyingPhaseState || !dateKeySchema.safeParse(value).success) return;
+  if (previousValue === value) return;
+  const clampedValue = clampDateKeyToToday(value);
+  if (clampedValue && clampedValue !== value) {
+    startDate.value = clampedValue;
+    return;
+  }
+  applyStartDateAutomation(value);
+});
+
+watch(endDate, (value) => {
+  const clampedValue = clampDateKeyToToday(value);
+  if (clampedValue && clampedValue !== value) {
+    endDate.value = clampedValue;
+    return;
+  }
+  if (isApplyingAutoEndDate) return;
+  if (value !== lastAutoEndDate.value) {
+    lastAutoEndDate.value = null;
+  }
+});
+
+const handleClose = () => {
+  clearEditAutosaveTimer();
+  if (props.mode === 'edit') {
+    void emitPhaseSave({ close: false, includeMedia: false });
+  }
+  open.value = false;
+};
+
+function buildPhasePayload(): PhaseFormPayload | null {
+  const parsed = schema.safeParse({
+    title: title.value.trim(),
+    startDate: startDate.value,
+    endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
+  });
+  if (!parsed.success || phaseRuleEvaluation.value.blockingMessage) return null;
+
+  return {
     title: parsed.data.title,
     startDate: parsed.data.startDate,
     endDate: parsed.data.endDate,
-    colorKey: colorKey.value,
-    description: description.value.trim() ? description.value.trim() : null
+    categoryId: categoryId.value,
+    colorKey: resolvedCategoryColorKey.value,
+    description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
   };
+}
+
+function emitPhaseSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
+  const payload = buildPhasePayload();
+  if (!payload) return false;
 
   if (props.mode === 'edit' && props.phase) {
-    emit('save', { id: props.phase.id, patch: payload });
+    const signature = phasePayloadSignature(payload);
+    if (signature === lastEmittedPhaseSignature) return true;
+    lastEmittedPhaseSignature = signature;
+    emit('save', {
+      id: props.phase.id,
+      patch: payload,
+      close: options.close
+    });
   } else {
-    emit('save', { create: payload });
+    const addMediaFiles = options.mediaFiles ?? draftFiles.value.map((item) => item.file);
+    const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
+    if (options.includeMedia && draftId) completedSave.value = true;
+    emit('save', {
+      create: payload,
+      addMediaFiles,
+      phoneDraftId: draftId,
+      close: true
+    });
+  }
+  return true;
+}
+
+function emitPhaseAutosave() {
+  if (props.mode !== 'edit') return;
+  void emitPhaseSave({ close: false, includeMedia: false });
+}
+
+function queuePhaseAutosave() {
+  if (props.mode !== 'edit' || isApplyingPhaseState) return;
+  clearEditAutosaveTimer();
+  editAutosaveTimer = setTimeout(() => {
+    editAutosaveTimer = null;
+    emitPhaseAutosave();
+  }, EDIT_AUTOSAVE_DELAY_MS);
+}
+
+const handleSave = () => {
+  didAttemptSubmit.value = true;
+  error.value = null;
+
+  if (!buildPhasePayload()) {
+    const parsed = schema.safeParse({
+      title: title.value.trim(),
+      startDate: startDate.value,
+      endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
+    });
+    error.value = parsed.success
+      ? phaseRuleEvaluation.value.blockingMessage ?? 'Invalid values'
+      : parsed.error.issues[0]?.message ?? 'Invalid values';
+    return;
   }
 
-  emit('update:open', false);
+  const didEmit = emitPhaseSave({ close: props.mode !== 'edit', includeMedia: true });
+  if (!didEmit) return;
+  if (props.mode === 'edit') {
+    emit('update:open', false);
+  }
 };
 
 const handleDelete = () => {
   if (!props.phase) return;
-  // Minimal confirm: we can swap for a dedicated confirm modal later if needed.
-  if (!confirm('Delete this phase?')) return;
   emit('delete', props.phase.id);
-  emit('update:open', false);
 };
+
+watch(
+  () => phoneDialogOpen.value,
+  (isOpen) => {
+    if (isOpen && phoneSession.value && !phoneSessionExpired.value) startPhonePolling();
+  }
+);
+
+watch(
+  [() => open.value, () => phoneSession.value?.token ?? null, () => phoneSessionExpired.value],
+  ([isOpen, token, expired]) => {
+    if (isOpen && token && !expired) {
+      startPhonePolling();
+      return;
+    }
+    stopPhonePolling();
+  },
+  { immediate: true }
+);
+
+watch(
+  () => open.value,
+  (isOpen, wasOpen) => {
+    if (!isOpen && wasOpen) {
+      stopPhonePolling();
+      void discardPhoneDraft();
+    }
+  }
+);
+
+watch(
+  [title, startDate, endDate, isOngoing, categoryId, description],
+  () => queuePhaseAutosave()
+);
 </script>
 
 <template>
   <UModal
     v-model:open="open"
-    :title="mode === 'edit' ? 'Edit Phase' : 'New Phase'"
-    :description="mode === 'edit' ? 'Update the phase dates, category, and notes.' : 'Create a new phase with start and end dates, a category, and optional notes.'"
-    :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-xl' }"
+    title="Phase"
+    description="Create or edit a story phase."
+    :close="false"
+    :content="modalContentOptions"
+    :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
-    <template #content>
-      <UCard class="w-full max-w-xl" :ui="{ root: 'app-modal-card' }">
-        <template #header>
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Phase' : 'New Phase' }}</h3>
-            <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
-          </div>
-        </template>
+    <template #body>
+      <div class="w-full overflow-visible">
+        <input
+          ref="uploadInputEl"
+          type="file"
+          class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
+          :accept="MEDIA_UPLOAD_ACCEPT"
+          multiple
+          tabindex="-1"
+          aria-hidden="true"
+          @change="onFilesPicked"
+        >
 
-        <div class="space-y-4">
-          <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Title</div>
-            <UInput v-model="title" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="space-y-2">
-              <div class="text-sm font-medium text-default">Start</div>
-              <DatePopoverPicker
-                v-model="startDate"
-                :week-starts-on="weekStartsOn"
-                size="md"
-                trigger-class="w-full"
-                :invalid="startInvalid"
-                aria-label="Select start date"
-              />
-            </div>
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-3">
-                <div class="text-sm font-medium text-default">End</div>
-                <div class="flex items-center gap-2">
-                  <div class="text-xs text-muted">Ongoing</div>
-                  <UCheckbox v-model="isOngoing" />
+        <div :class="modalShellClass" @click.self="handleClose">
+          <div class="relative w-full md:w-[27rem] md:self-start">
+            <div :class="coreSurfaceClass">
+              <div class="relative overflow-hidden bg-default/95">
+                <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
+                  <div class="min-w-0">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Phase</p>
+                    <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
+                  </div>
+                  <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close phase composer" @click="handleClose" />
                 </div>
               </div>
-              <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
-                <DatePopoverPicker
-                  v-model="endDate"
-                  :week-starts-on="weekStartsOn"
-                  size="md"
-                  trigger-class="w-full"
-                  :invalid="endInvalid"
-                  aria-label="Select end date"
-                />
+
+              <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Title</label>
+                    <UInput
+                      v-model="title"
+                      :maxlength="STORY_FORM_TITLE_MAX_LENGTH"
+                      variant="ghost"
+                      class="w-full"
+                      :ui="{ base: ['h-10 min-h-10 rounded-md border-transparent bg-default/95 px-3.5 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0', titleInvalid ? 'ring-2 ring-error' : '!ring-0'].filter(Boolean).join(' ') }"
+                    />
+                  </div>
+
+                  <div class="space-y-2">
+                    <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>
+                    <StoryCategoryPicker
+                      v-model="categoryId"
+                      :used-category-ids="usedCategoryIds"
+                      @category-deleted="emit('category-deleted', $event)"
+                    />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <div class="flex h-5 items-center">
+                      <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Start</label>
+                    </div>
+                    <DatePopoverPicker
+                      :model-value="startDate"
+                      :week-starts-on="weekStartsOn"
+                      :max="maxPhaseDate"
+                      size="md"
+                      trigger-class="w-full"
+                      input-variant="ghost"
+                      input-class="h-10 min-h-10"
+                      input-ui-base-class="h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none transition-colors hover:bg-muted/20 focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30"
+                      :invalid="startInvalid"
+                      aria-label="Select start date"
+                      @update:model-value="handleStartDateUpdate"
+                    />
+                  </div>
+                  <div class="space-y-2">
+                    <div class="flex h-5 items-center justify-between gap-3">
+                      <label class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">End</label>
+                      <label
+                        class="flex items-center gap-2 text-xs text-muted"
+                        :class="canUseOngoingForStart ? '' : 'opacity-50'"
+                      >
+                        Ongoing
+                        <UCheckbox v-model="isOngoing" :disabled="!canUseOngoingForStart" />
+                      </label>
+                    </div>
+                    <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
+                      <DatePopoverPicker
+                        :model-value="endDate"
+                        :week-starts-on="weekStartsOn"
+                        :max="maxPhaseDate"
+                        size="md"
+                        trigger-class="w-full"
+                        input-variant="ghost"
+                        input-class="h-10 min-h-10"
+                        input-ui-base-class="h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none transition-colors hover:bg-muted/20 focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30"
+                        :invalid="endInvalid"
+                        aria-label="Select end date"
+                        @update:model-value="handleEndDateUpdate"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Description</label>
+                  <UTextarea
+                    v-model="description"
+                    :rows="4"
+                    :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH"
+                    autoresize
+                    variant="ghost"
+                    class="w-full"
+                    :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none hover:!bg-default/95 focus:!bg-default/95 focus:ring-0 focus-visible:!ring-0' }"
+                  />
+                </div>
+
+                <div class="flex justify-center">
+                  <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
+                    <UButton
+                      color="neutral"
+                      variant="outline"
+                      trailing-icon="i-lucide-chevron-down"
+                      class="app-soft-primary-action"
+                    >
+                      Add media
+                    </UButton>
+                    <template #content>
+                      <div class="w-44 space-y-1 p-1.5">
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
+                          @click="openPhoneUploadDialog"
+                        >
+                          <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
+                          <span>From phone</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20"
+                          @click="uploadInputEl?.click()"
+                        >
+                          <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
+                          <span>From computer</span>
+                        </button>
+                      </div>
+                    </template>
+                  </UPopover>
+                </div>
+
+                <UAlert v-if="visibleError" color="error" variant="soft" :title="visibleError" />
+                <UAlert v-else-if="durationWarning" color="warning" variant="soft" :title="durationWarning" />
+              </div>
+
+              <div class="flex items-center justify-between border-t border-default bg-default/95 px-4 py-3 sm:px-5">
+                <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
+                <div v-else />
+                <div class="flex items-center gap-2">
+                  <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
+                  <UButton
+                    color="neutral"
+                    variant="outline"
+                    class="app-soft-primary-action"
+                    :loading="mode === 'create' && !!saving"
+                    :disabled="(mode === 'create' && !!saving) || !!phaseRuleEvaluation.blockingMessage"
+                    @click="handleSave"
+                  >
+                    {{ mode === 'edit' ? 'Done' : 'Create' }}
+                  </UButton>
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Category</div>
-            <USelect v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
-          </div>
+          <StoryMediaRail
+            v-if="hasMediaRail"
+            :panel-class="extensionPanelClass"
+            :existing-media="existingMedia"
+            :draft-files="draftFiles"
+            :phone-draft-media="phoneDraftMedia"
+            @add-computer="uploadInputEl?.click()"
+            @add-phone="openPhoneUploadDialog"
+            @remove-existing="removeExistingMedia"
+            @remove-draft="removeDraftFile"
+            @remove-phone="removePhoneDraftMedia"
+            @reorder-existing="reorderExistingMedia"
+            @reorder-draft="reorderDraftFiles"
+            @reorder-phone="reorderPhoneDraftMedia"
+          />
+        </div>
+      </div>
+    </template>
+  </UModal>
 
-          <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Description</div>
-            <UTextarea v-model="description" :rows="4" placeholder="Optional" />
-          </div>
-
-          <UAlert v-if="error" color="error" variant="soft" :title="error" />
+  <UModal
+    v-model:open="phoneDialogOpen"
+    title="Upload media from phone"
+    description="Scan the QR code or open the link on your phone. Keep this phase modal open for live updates."
+    :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"
+  >
+    <template #body>
+      <div class="space-y-4">
+        <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
+          <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin" />
+          Creating secure upload link…
         </div>
 
-        <template #footer>
-          <div class="flex items-center justify-between">
-            <UButton
-              v-if="mode === 'edit'"
-              color="error"
-              variant="ghost"
-              @click="handleDelete"
-            >
-              Delete
-            </UButton>
-            <div v-else />
-            <div class="flex items-center gap-2">
-              <UButton variant="outline" color="neutral" class="app-soft-secondary-action" @click="open = false">Cancel</UButton>
-              <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
-                {{ mode === 'edit' ? 'Save' : 'Create' }}
-              </UButton>
+        <template v-else-if="phoneSession">
+          <div class="text-xs text-muted">
+            <span v-if="phoneSessionExpired">This link has expired.</span>
+            <span v-else>
+              Expires at
+              {{ new Date(phoneSession.expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) }}
+            </span>
+          </div>
+
+          <div class="flex items-start gap-3">
+            <img v-if="phoneQr" :src="phoneQr" alt="QR code" class="h-28 w-28 rounded border border-default bg-white p-1">
+            <div class="min-w-0 flex-1 space-y-2">
+              <UInput :model-value="phoneSession.absoluteUrl" readonly size="sm" />
+              <div class="flex flex-wrap gap-2">
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-copy" @click="copyPhoneLink">
+                  Copy
+                </UButton>
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-external-link" :to="phoneSession.absoluteUrl" target="_blank">
+                  Open
+                </UButton>
+                <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+                  Regenerate
+                </UButton>
+              </div>
             </div>
           </div>
         </template>
-      </UCard>
+
+        <div class="flex justify-end">
+          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="phoneDialogOpen = false">
+            Close
+          </UButton>
+        </div>
+      </div>
     </template>
   </UModal>
 </template>

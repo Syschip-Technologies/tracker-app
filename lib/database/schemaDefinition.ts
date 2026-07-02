@@ -65,6 +65,7 @@ export const expectedSchema = {
       'user_id',
       'title',
       'event_date',
+      'category',
       'color_key',
       'description',
       'phase_id',
@@ -76,6 +77,7 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       event_date TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'none',
       color_key TEXT,
       description TEXT,
       phase_id TEXT,
@@ -83,6 +85,62 @@ export const expectedSchema = {
       updated_at TEXT NOT NULL,
       PRIMARY KEY (user_id, id),
       FOREIGN KEY (user_id, phase_id) REFERENCES story_phases(user_id, id) ON DELETE SET NULL
+    )`
+  },
+  story_event_media: {
+    columns: [
+      'user_id',
+      'event_id',
+      'media_id',
+      'sort_order',
+      'created_at'
+    ],
+    createSql: `CREATE TABLE story_event_media (
+      user_id TEXT NOT NULL,
+      event_id TEXT NOT NULL,
+      media_id TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, event_id, media_id),
+      FOREIGN KEY (user_id, event_id) REFERENCES story_events(user_id, id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id, media_id) REFERENCES media(user_id, id) ON DELETE CASCADE
+    )`
+  },
+  story_phase_media: {
+    columns: [
+      'user_id',
+      'phase_id',
+      'media_id',
+      'sort_order',
+      'created_at'
+    ],
+    createSql: `CREATE TABLE story_phase_media (
+      user_id TEXT NOT NULL,
+      phase_id TEXT NOT NULL,
+      media_id TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, phase_id, media_id),
+      FOREIGN KEY (user_id, phase_id) REFERENCES story_phases(user_id, id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id, media_id) REFERENCES media(user_id, id) ON DELETE CASCADE
+    )`
+  },
+  story_event_media_drafts: {
+    columns: [
+      'user_id',
+      'draft_id',
+      'media_id',
+      'sort_order',
+      'created_at'
+    ],
+    createSql: `CREATE TABLE story_event_media_drafts (
+      user_id TEXT NOT NULL,
+      draft_id TEXT NOT NULL,
+      media_id TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, draft_id, media_id),
+      FOREIGN KEY (user_id, media_id) REFERENCES media(user_id, id) ON DELETE CASCADE
     )`
   },
   story_plans: {
@@ -276,6 +334,9 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS home_resurfacing_history',
   'DROP TABLE IF EXISTS home_resurfacing_daily_cache',
   'DROP TABLE IF EXISTS story_plans',
+  'DROP TABLE IF EXISTS story_event_media_drafts',
+  'DROP TABLE IF EXISTS story_phase_media',
+  'DROP TABLE IF EXISTS story_event_media',
   'DROP TABLE IF EXISTS story_events',
   'DROP TABLE IF EXISTS story_phases',
   'DROP TABLE IF EXISTS habit_entries',

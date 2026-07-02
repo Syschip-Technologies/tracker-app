@@ -1,5 +1,6 @@
 <script setup lang="ts">
-		import { useTodayKeyState } from '~/composables/useTodayState';
+			import { useToast } from '#imports';
+			import { useTodayKeyState } from '~/composables/useTodayState';
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';

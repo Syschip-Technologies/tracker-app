@@ -12,12 +12,15 @@ export type AppPhotoSlideshowItem = {
 };
 
 const props = withDefaults(defineProps<{
-  open: boolean;
-  index: number;
-  items: AppPhotoSlideshowItem[];
+  open?: boolean;
+  index?: number;
+  items?: AppPhotoSlideshowItem[];
   title?: string;
   description?: string;
 }>(), {
+  open: false,
+  index: 0,
+  items: () => [],
   title: 'Media viewer',
   description: 'Review attached media.'
 });

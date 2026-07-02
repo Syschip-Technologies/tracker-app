@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
 import {
+  coerceJournalSwatch,
   createDefaultJournalStatusSeries,
   createDefaultJournalTags,
   JOURNAL_MOOD_SERIES_ID,
   journalStatusSeriesSchema,
   journalTagSchema
 } from './journal';
+import {
+  createDefaultStoryCategories,
+  storyCategorySchema
+} from './story';
 
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
@@ -26,6 +31,7 @@ export const titleFontSchema = z.preprocess(
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
 export const journalCardStatusColoringModeSchema = z.enum(JOURNAL_CARD_STATUS_COLORING_MODES);
+export const storyDescriptionDisplayModeSchema = z.enum(['both', 'events', 'phases', 'neither']);
 export const habitChartRangeModeSchema = z.enum(['recent', 'calendar']);
 export const habitChartRecentPresetSchema = z.enum(['1w', '1m', '3m', '6m', '1y', 'all']);
 export const habitChartModalPreferenceSchema = z.object({
@@ -64,22 +70,62 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
   if (value.storyBirthDate == null && value.milestonesBirthDate != null) {
     value.storyBirthDate = value.milestonesBirthDate;
   }
-  if (value.storyExpectedLifespanYears == null && value.milestonesExpectedLifespanYears != null) {
-    value.storyExpectedLifespanYears = value.milestonesExpectedLifespanYears;
-  }
-  if (value.storyShowStats == null && value.milestonesShowStats != null) {
-    value.storyShowStats = value.milestonesShowStats;
-  }
   if (value.storyTimeZone == null && value.milestonesTimeZone != null) {
     value.storyTimeZone = value.milestonesTimeZone;
   }
 
+  if (Array.isArray(value.journalStatusSeries)) {
+    const defaultSeries = createDefaultJournalStatusSeries();
+    const defaultSeriesById = new Map(defaultSeries.map((series) => [series.id, series]));
+
+    value.journalStatusSeries = (value.journalStatusSeries as unknown[]).map((seriesLike) => {
+      if (!seriesLike || typeof seriesLike !== 'object' || Array.isArray(seriesLike)) return seriesLike;
+      const series = { ...(seriesLike as Record<string, unknown>) };
+      const defaultSeriesMatch = typeof series.id === 'string' ? defaultSeriesById.get(series.id) : null;
+
+      if (Array.isArray(series.options)) {
+        series.options = (series.options as unknown[]).map((optionLike, index) => {
+          if (!optionLike || typeof optionLike !== 'object' || Array.isArray(optionLike)) return optionLike;
+          const option = { ...(optionLike as Record<string, unknown>) };
+          const defaultOption = defaultSeriesMatch?.options[index];
+          option.swatch = coerceJournalSwatch(option.swatch, defaultOption?.swatch ?? 'blue');
+          return option;
+        });
+      }
+
+      return series;
+    });
+  }
+
   if (Array.isArray(value.journalTags)) {
+    const defaultTags = createDefaultJournalTags();
+    const defaultTagById = new Map(defaultTags.map((tag) => [tag.id, tag]));
     const rawTags = (value.journalTags as unknown[]).filter((tag): tag is Record<string, unknown> => (
       !!tag && typeof tag === 'object' && !Array.isArray(tag)
     ));
     value.journalTags = rawTags.map((tag, index) => ({
       ...tag,
+      swatch: coerceJournalSwatch(
+        tag.swatch,
+        typeof tag.id === 'string' ? (defaultTagById.get(tag.id)?.swatch ?? 'blue') : 'blue'
+      ),
+      sortOrder: index
+    }));
+  }
+
+  if (Array.isArray(value.storyCategories)) {
+    const defaultCategories = createDefaultStoryCategories();
+    const defaultCategoryById = new Map(defaultCategories.map((category) => [category.id, category]));
+    const rawCategories = (value.storyCategories as unknown[]).filter((category): category is Record<string, unknown> => (
+      !!category && typeof category === 'object' && !Array.isArray(category)
+    ));
+    value.storyCategories = rawCategories.map((category, index) => ({
+      ...category,
+      swatch: coerceJournalSwatch(
+        category.swatch,
+        typeof category.id === 'string' ? (defaultCategoryById.get(category.id)?.swatch ?? 'blue') : 'blue'
+      ),
+      enabled: category.enabled !== false,
       sortOrder: index
     }));
   }
@@ -109,9 +155,10 @@ const userPreferencesShape = z.object({
   habitsShowStreakPill: z.boolean().default(false),
   habitsUsePartialFill: z.boolean().default(false),
   storyBirthDate: dateKeySchema.nullable().default(null),
-  storyExpectedLifespanYears: z.number().int().min(40).max(120).default(80),
-  storyShowStats: z.boolean().default(true),
   storyTimeZone: z.string().min(1).max(64).nullable().default(null),
+  storyShowStats: z.boolean().default(true),
+  storyLifeExpectancyYears: z.number().int().min(40).max(130).default(80),
+  storyDescriptionDisplayMode: storyDescriptionDisplayModeSchema.default('both'),
   sidebarPinned: z.boolean().default(true),
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
@@ -121,6 +168,7 @@ const userPreferencesShape = z.object({
   journalCardTintStatusSeriesId: z.string().min(1).max(48).nullable().default(JOURNAL_MOOD_SERIES_ID),
   journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
   journalTags: z.array(journalTagSchema).default(createDefaultJournalTags()),
+  storyCategories: z.array(storyCategorySchema).default(createDefaultStoryCategories()),
   journalYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
   journalMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
   journalShowMonths: z.boolean().default(true),
@@ -140,6 +188,7 @@ export type TitleFont = z.infer<typeof titleFontSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
 export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
 export type JournalCardStatusColoringMode = z.infer<typeof journalCardStatusColoringModeSchema>;
+export type StoryDescriptionDisplayMode = z.infer<typeof storyDescriptionDisplayModeSchema>;
 export type HabitChartRangeMode = z.infer<typeof habitChartRangeModeSchema>;
 export type HabitChartRecentPreset = z.infer<typeof habitChartRecentPresetSchema>;
 export type HabitChartModalPreference = z.infer<typeof habitChartModalPreferenceSchema>;
