@@ -333,6 +333,7 @@
   --story-right-panel-bg: var(--app-sidebar-shell-frost-bg);
   --story-right-panel-block-bg: color-mix(in srgb, white 72%, var(--light-palette-100) 28%);
   --story-right-panel-block-bg-hover: color-mix(in srgb, white 62%, var(--light-palette-200) 38%);
+  --story-right-panel-mini-card-hover-bg: color-mix(in srgb, white 40%, var(--light-palette-200) 60%);
   --story-right-panel-tile-bg: color-mix(in srgb, var(--light-palette-100) 74%, white 26%);
   --story-right-panel-divider: color-mix(in srgb, var(--ui-border) 58%, white 42%);
   --story-right-panel-progress-track: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
@@ -764,6 +765,7 @@
   --story-right-panel-bg: var(--app-sidebar-shell-frost-bg);
   --story-right-panel-block-bg: color-mix(in srgb, var(--ui-bg-elevated) 70%, var(--ui-color-neutral-600) 30%);
   --story-right-panel-block-bg-hover: color-mix(in srgb, var(--ui-bg-elevated) 62%, var(--ui-color-neutral-500) 38%);
+  --story-right-panel-mini-card-hover-bg: var(--story-right-panel-block-bg-hover);
   --story-right-panel-tile-bg: color-mix(in srgb, var(--ui-bg) 60%, var(--ui-color-neutral-600) 40%);
   --story-right-panel-divider: color-mix(in srgb, white 18%, var(--ui-border) 82%);
   --story-right-panel-progress-track: color-mix(in srgb, var(--ui-color-neutral-500) 34%, var(--ui-bg) 66%);

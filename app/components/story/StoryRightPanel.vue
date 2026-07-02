@@ -422,24 +422,40 @@ const lifeProgress = computed(() => {
 
       <div class="space-y-3 border-b border-[color:var(--story-right-panel-divider)] pb-4">
         <div class="grid grid-cols-2 gap-2.5">
-          <UButton
-            block
-            color="neutral"
-            variant="soft"
-            icon="i-lucide-plus"
-            label="Phase"
-            class="justify-center rounded-sm bg-[color:var(--story-action-phase-bg)] text-[color:var(--story-action-phase-text)] hover:bg-[color:var(--story-action-phase-bg-hover)]"
-            @click="emit('create-phase')"
-          />
-          <UButton
-            block
-            color="neutral"
-            variant="soft"
-            icon="i-lucide-plus"
-            label="Memory"
-            class="justify-center rounded-sm bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
-            @click="emit('create-event', todayDateKey)"
-          />
+          <UTooltip class="w-full" :content="{ side: 'bottom' }">
+            <template #content>
+              <div class="space-y-1 text-[11px] font-medium leading-snug">
+                <div>Add a longer-running chapter that spans part of your life.</div>
+                <div class="text-muted">Example: First job</div>
+              </div>
+            </template>
+            <UButton
+              block
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-plus"
+              label="Phase"
+              class="justify-center rounded-sm bg-[color:var(--story-action-phase-bg)] text-[color:var(--story-action-phase-text)] hover:bg-[color:var(--story-action-phase-bg-hover)]"
+              @click="emit('create-phase')"
+            />
+          </UTooltip>
+          <UTooltip class="w-full" :content="{ side: 'bottom' }">
+            <template #content>
+              <div class="space-y-1 text-[11px] font-medium leading-snug">
+                <div>Add a specific dated moment to place on your story.</div>
+                <div class="text-muted">Example: Graduation day</div>
+              </div>
+            </template>
+            <UButton
+              block
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-plus"
+              label="Memory"
+              class="justify-center rounded-sm bg-[color:var(--story-action-memory-bg)] text-[color:var(--story-action-memory-text)] hover:bg-[color:var(--story-action-memory-bg-hover)]"
+              @click="emit('create-event', todayDateKey)"
+            />
+          </UTooltip>
         </div>
       </div>
 
@@ -480,7 +496,7 @@ const lifeProgress = computed(() => {
           <UPopover v-model:open="phaseListPopoverOpen" class="order-2 w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
-              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-mini-card-hover-bg)]"
               aria-label="Show all phases"
             >
               <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Phases</div>
@@ -533,7 +549,7 @@ const lifeProgress = computed(() => {
           <UPopover v-model:open="memoryListPopoverOpen" class="order-1 w-full" :content="{ align: 'start', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
-              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-block-bg-hover)]"
+              class="w-full rounded-sm bg-[color:var(--story-right-panel-bg)] px-3 py-3 text-center transition-colors hover:bg-[color:var(--story-right-panel-mini-card-hover-bg)]"
               aria-label="Show all memories"
             >
               <div class="text-[11px] font-bold uppercase leading-tight tracking-[0.12em] text-muted">Memories</div>
