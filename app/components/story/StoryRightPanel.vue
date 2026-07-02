@@ -565,7 +565,7 @@ const lifeProgress = computed(() => {
                     :style="{ '--timeline-item-color': eventColor(event) }"
                     @click="jumpToMemory(event)"
                   >
-                    <span class="h-3 w-3 shrink-0 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--ui-bg)] shadow-sm" />
+                    <span class="h-3 w-3 shrink-0 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--story-right-panel-block-bg)] shadow-sm" />
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ event.title }}</span>
                       <span class="mt-0.5 block text-[11px] font-semibold leading-tight text-muted">{{ formatMonthDay(event.eventDate) }}</span>
@@ -698,7 +698,7 @@ const lifeProgress = computed(() => {
               />
               <span
                 v-if="item.kind === 'event'"
-                class="absolute left-[2px] top-1/2 z-[1] h-3 w-3 -translate-y-1/2 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--ui-bg)] shadow-sm"
+                class="absolute left-[2px] top-1/2 z-[1] h-3 w-3 -translate-y-1/2 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--story-right-panel-block-bg)] shadow-sm"
               />
               <span
                 v-else
