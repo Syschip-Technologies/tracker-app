@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import type { StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
@@ -199,6 +200,16 @@ type StoryCardPlacementResult =
     targetY: number;
     previewPlan: PhaseMediaPreviewPlan;
   };
+type StoryCardPlacementBest = {
+  side: StoryCardPlacementSide;
+  cardLeft: number;
+  cardTop: number;
+  cardWidth: number;
+  cardHeight: number;
+  previewPlan: PhaseMediaPreviewPlan | null;
+  score: number;
+  rect: LayoutRect;
+};
 type DistributiveOmit<T, K extends keyof any> = T extends unknown ? Omit<T, K> : never;
 type DraftTimelineEntry = DistributiveOmit<TimelineEntry, 'spacerBefore' | 'top' | 'centerY'>;
 
@@ -1441,16 +1452,7 @@ const placeStoryCardCandidate = (
   reservedRectCount = 0
 ): StoryCardPlacementResult | null => {
   const sectionLayout = sectionLayoutByKey.value.get(candidate.sectionKey);
-  let best: null | {
-    side: StoryCardPlacementSide;
-    cardLeft: number;
-    cardTop: number;
-    cardWidth: number;
-    cardHeight: number;
-    previewPlan: PhaseMediaPreviewPlan | null;
-    score: number;
-    rect: LayoutRect;
-  } = null;
+  let best: StoryCardPlacementBest | null = null;
 
   candidate.sideOptions.forEach((side, sideIndex) => {
     const { cardWidth, cardHeight, previewPlan } = storyCardPlacementSize(candidate, side);
@@ -1521,17 +1523,18 @@ const placeStoryCardCandidate = (
   });
 
   if (!best) return null;
-  placedRects.push(best.rect);
+  const selected = best as StoryCardPlacementBest;
+  placedRects.push(selected.rect);
   if (candidate.kind === 'event') {
     return {
       kind: 'event',
       id: candidate.id,
       candidate,
-      side: best.side,
-      cardLeft: best.cardLeft,
-      cardTop: best.cardTop,
-      cardWidth: best.cardWidth,
-      cardHeight: best.cardHeight,
+      side: selected.side,
+      cardLeft: selected.cardLeft,
+      cardTop: selected.cardTop,
+      cardWidth: selected.cardWidth,
+      cardHeight: selected.cardHeight,
       targetY: candidate.targetY
     };
   }
@@ -1539,13 +1542,13 @@ const placeStoryCardCandidate = (
     kind: 'phase',
     id: candidate.id,
     candidate,
-    side: best.side,
-    cardLeft: best.cardLeft,
-    cardTop: best.cardTop,
-    cardWidth: best.cardWidth,
-    cardHeight: best.cardHeight,
+    side: selected.side,
+    cardLeft: selected.cardLeft,
+    cardTop: selected.cardTop,
+    cardWidth: selected.cardWidth,
+    cardHeight: selected.cardHeight,
     targetY: candidate.targetY,
-    previewPlan: best.previewPlan ?? buildPhasePreviewPlan(candidate.phase, best.cardWidth)
+    previewPlan: selected.previewPlan ?? buildPhasePreviewPlan(candidate.phase, selected.cardWidth)
   };
 };
 const storyCardPlacements = computed(() => {
@@ -1846,7 +1849,7 @@ const eventDescriptionCanExpand = (layout: EventCardLayout) => {
   const collapsedLines = eventDescriptionCollapsedLinesForPlan(event, layout.previewPlan.mediaHeight, layout.previewPlan.maxCardHeight);
   return eventDescriptionExpanded(event.id) || eventDescriptionLineCount(event, layout.cardWidth) > collapsedLines;
 };
-const eventDescriptionStyle = (layout: EventCardLayout) => {
+const eventDescriptionStyle = (layout: EventCardLayout): CSSProperties => {
   if (eventDescriptionExpanded(layout.entry.event.id)) return {};
   return {
     display: '-webkit-box',
@@ -1896,7 +1899,7 @@ const phaseDescriptionCanExpand = (marker: PhaseStartMarkerLayout) => {
   );
   return phaseDescriptionExpanded(marker.phase.id) || phaseDescriptionLineCount(marker.phase, marker.cardWidth) > collapsedLines;
 };
-const phaseDescriptionStyle = (marker: PhaseStartMarkerLayout) => {
+const phaseDescriptionStyle = (marker: PhaseStartMarkerLayout): CSSProperties => {
   if (phaseDescriptionExpanded(marker.phase.id)) return {};
   return {
     display: '-webkit-box',
