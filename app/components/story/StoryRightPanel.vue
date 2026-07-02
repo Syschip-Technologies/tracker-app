@@ -422,7 +422,7 @@ const lifeProgress = computed(() => {
 
       <div class="space-y-3 border-b border-[color:var(--story-right-panel-divider)] pb-4">
         <div class="grid grid-cols-2 gap-2.5">
-          <UTooltip class="w-full" text="Phase: a life chapter, e.g. First job." :content="{ side: 'bottom' }">
+          <UTooltip class="w-full" text="A chapter in your life, e.g. College years." :content="{ side: 'bottom' }" :delay-duration="1500">
             <UButton
               block
               color="neutral"
@@ -433,7 +433,7 @@ const lifeProgress = computed(() => {
               @click="emit('create-phase')"
             />
           </UTooltip>
-          <UTooltip class="w-full" text="Memory: a dated moment, e.g. Graduation day." :content="{ side: 'bottom' }">
+          <UTooltip class="w-full" text="A dated event in your life, e.g. Graduation day." :content="{ side: 'bottom' }" :delay-duration="1500">
             <UButton
               block
               color="neutral"
