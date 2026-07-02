@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useToast } from '#imports';
+import type { EditorToolbarItem } from '@nuxt/ui';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { MediaKind } from '~~/lib/domain/media';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
@@ -484,27 +484,26 @@ function scheduleCaptureGridMeasure(reset = false) {
 
 const editorToolbarItems = [
   [
-    { kind: 'undo', icon: 'i-lucide-undo-2' },
-    { kind: 'redo', icon: 'i-lucide-redo-2' }
+    { kind: 'undo', icon: 'i-lucide-undo-2', tooltip: { text: 'Undo' } },
+    { kind: 'redo', icon: 'i-lucide-redo-2', tooltip: { text: 'Redo' } }
   ],
   [
-    { kind: 'paragraph', label: 'P' },
-    { kind: 'heading', level: 1, label: 'H1' },
-    { kind: 'heading', level: 2, label: 'H2' }
+    { kind: 'paragraph', label: 'P', tooltip: { text: 'Paragraph' } },
+    { kind: 'heading', level: 1, label: 'H1', tooltip: { text: 'Heading 1' } },
+    { kind: 'heading', level: 2, label: 'H2', tooltip: { text: 'Heading 2' } }
   ],
   [
-    { kind: 'bulletList', icon: 'i-lucide-list' },
-    { kind: 'orderedList', icon: 'i-lucide-list-ordered' },
-    { kind: 'blockquote', icon: 'i-lucide-quote' },
-    { kind: 'codeBlock', icon: 'i-lucide-square-code' }
+    { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', tooltip: { text: 'Bold' } },
+    { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', tooltip: { text: 'Italic' } },
+    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } }
   ],
   [
-    { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold' },
-    { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic' },
-    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough' },
-    { kind: 'mark', mark: 'code', icon: 'i-lucide-code' }
+    { kind: 'bulletList', icon: 'i-lucide-list', tooltip: { text: 'Bullet list' } },
+    { kind: 'orderedList', icon: 'i-lucide-list-ordered', tooltip: { text: 'Numbered list' } },
+    { kind: 'blockquote', icon: 'i-lucide-text-quote', tooltip: { text: 'Quote' } },
+    { kind: 'horizontalRule', icon: 'i-lucide-separator-horizontal', tooltip: { text: 'Divider' } }
   ]
-];
+] satisfies EditorToolbarItem[][];
 
 const selectedPanelLabel = computed(() => (
   activePanel.value === 'memories' ? 'Media' : 'Journal'
@@ -2576,55 +2575,55 @@ onBeforeUnmount(() => {
           >
             <div v-if="panelShellOpen" :class="extensionPaneClass">
               <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-center bg-default/95 px-4 sm:px-5">
-                <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
-                  <span>{{ selectedPanelLabel }}</span>
-	                  <span
-	                    v-if="hasJournalContent"
-	                    class="inline-flex items-center justify-center text-primary"
-	                  >
-	                    <UIcon name="hugeicons:content-writing"/>
-	                  </span>
+                <div class="relative flex h-16 items-center justify-center bg-default/95 px-4 sm:px-5">
+                  <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
+                    <span>{{ selectedPanelLabel }}</span>
+                    <span
+                      v-if="hasJournalContent"
+                      class="inline-flex items-center justify-center text-primary"
+                    >
+                      <UIcon name="hugeicons:content-writing" />
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <ClientOnly>
-                <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <UEditor
-                    v-slot="{ editor }"
-                    v-model="journalEntry"
-                    content-type="markdown"
-                    :placeholder="{ placeholder: 'Write more...', mode: 'firstLine' }"
-                    class="flex min-h-0 flex-1 flex-col"
-                    :ui="{
-                      root: 'flex min-h-0 flex-1 flex-col',
-                      content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
-                      base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
-                    }"
-                  >
-                    <div class="bg-default/95 px-4 py-3 sm:px-5">
-                      <div class="mx-auto flex w-full max-w-[43rem] justify-center">
-                        <UEditorToolbar
-                          :editor="editor"
-                          :items="editorToolbarItems"
-                          size="sm"
-                          variant="ghost"
-                          active-variant="soft"
-                          :ui="{
-                            root: 'w-full bg-transparent',
-                            base: 'flex-wrap items-center justify-center gap-2',
-                            group: 'items-center gap-1',
-                            separator: 'mx-1 h-5 bg-default/50'
-                          }"
-                        />
+                <ClientOnly>
+                  <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <UEditor
+                      v-slot="{ editor }"
+                      v-model="journalEntry"
+                      content-type="markdown"
+                      :placeholder="{ placeholder: 'Write more...', mode: 'firstLine' }"
+                      class="flex min-h-0 flex-1 flex-col"
+                      :ui="{
+                        root: 'flex min-h-0 flex-1 flex-col',
+                        content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
+                        base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                      }"
+                    >
+                      <div class="-mt-2 bg-default/95 px-4 py-2 sm:px-5">
+                        <div class="mx-auto flex w-full max-w-[43rem] justify-center">
+                          <UEditorToolbar
+                            :editor="editor"
+                            :items="editorToolbarItems"
+                            size="sm"
+                            variant="ghost"
+                            active-variant="soft"
+                            :ui="{
+                              root: 'w-full bg-transparent',
+                              base: 'flex-wrap items-center justify-center gap-1.5',
+                              group: 'items-center gap-1',
+                              separator: 'mx-1 h-5 bg-default/50'
+                            }"
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </UEditor>
-                </div>
-                <template #fallback>
-                  <div class="app-skeleton app-skeleton-card min-h-0 flex-1 rounded-lg" />
-                </template>
-              </ClientOnly>
-            </section>
+                    </UEditor>
+                  </div>
+                  <template #fallback>
+                    <div class="app-skeleton app-skeleton-card min-h-0 flex-1 rounded-lg" />
+                  </template>
+                </ClientOnly>
+              </section>
 
             <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
               <div class="relative flex h-16 items-center justify-between gap-3 bg-default/95 px-4 sm:px-5">
