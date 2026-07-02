@@ -639,11 +639,11 @@ const handleHabitDayOptimistic = () => {
 
 <template>
   <section class="px-0 py-8">
-    <div v-if="homePageError && !homePayload" class="mx-auto ">
+    <div v-if="homePageError && !homePayload" class="mx-auto w-full max-w-7xl">
       <UAlert color="error" variant="soft" :title="homePageError" />
     </div>
 
-    <div v-else-if="!homePayload" class="mx-auto  space-y-4">
+    <div v-else-if="!homePayload" class="mx-auto w-full max-w-7xl space-y-4">
       <USkeleton class="app-skeleton h-12 w-72 rounded-full" />
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
         <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-[1.25rem]" />
@@ -654,7 +654,7 @@ const handleHabitDayOptimistic = () => {
       </div>
     </div>
 
-    <div v-else class="mx-auto  space-y-1.5">
+    <div v-else class="mx-auto w-full max-w-7xl space-y-1.5">
       <header class="flex-1 space-y-1.5">
         <div class="flex flex-col gap-2 pr-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
           <div class="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
