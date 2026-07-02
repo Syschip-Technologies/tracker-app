@@ -503,9 +503,6 @@ const editorToolbarItems = [
     { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic' },
     { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough' },
     { kind: 'mark', mark: 'code', icon: 'i-lucide-code' }
-  ],
-  [
-    { kind: 'link', icon: 'i-lucide-link' }
   ]
 ];
 
