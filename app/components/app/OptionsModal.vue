@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
-import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode } from '~~/lib/domain/userPreferences';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
@@ -63,6 +64,10 @@ const {
   setStoryBirthDate,
   storyShowStats,
   setStoryShowStats,
+  storyLifeExpectancyYears,
+  setStoryLifeExpectancyYears,
+  storyDescriptionDisplayMode,
+  setStoryDescriptionDisplayMode,
   bodyFont,
   setBodyFont,
   titleFont,
@@ -202,6 +207,18 @@ const effectiveJournalTintStatusSeriesId = computed(() => {
 const journalTintStatusSeriesModel = computed<string>({
   get: () => effectiveJournalTintStatusSeriesId.value,
   set: (value) => commitOption(() => setJournalCardTintStatusSeriesId(value))
+});
+
+const storyDescriptionDisplayOptions: Array<{ label: string; value: StoryDescriptionDisplayMode }> = [
+  { label: 'Events + Phases', value: 'both' },
+  { label: 'Events only', value: 'events' },
+  { label: 'Phases only', value: 'phases' },
+  { label: 'Neither', value: 'neither' }
+];
+
+const storyDescriptionDisplayModel = computed<StoryDescriptionDisplayMode>({
+  get: () => storyDescriptionDisplayMode.value as StoryDescriptionDisplayMode,
+  set: (value) => commitOption(() => setStoryDescriptionDisplayMode(value))
 });
 
 const makeJournalMetadataId = (prefix: string) => {
@@ -584,7 +601,12 @@ const commitHabitsUsePartialFill = (value: boolean) => commitOption(() => setHab
 const commitHabitsShowStreakPill = (value: boolean) => commitOption(() => setHabitsShowStreakPill(value));
 const commitHabitsShowHistoryFooter = (value: boolean) => commitOption(() => setHabitsShowHistoryFooter(value));
 const commitHabitsSectionCollapse = (value: boolean) => commitOption(() => setHabitsSectionCollapse(value));
-const commitStoryShowStats = (value: boolean) => commitOption(() => setStoryShowStats(value));
+const commitStoryShowStats = (value: boolean | undefined) => commitOption(() => setStoryShowStats(value === true));
+const commitStoryLifeExpectancyYears = (value: number | string) => {
+  const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed)) return;
+  commitOption(() => setStoryLifeExpectancyYears(parsed));
+};
 const loginDefaultDisplayName = computed(() => {
   const currentUser = user.value as any;
   const fullName = String(currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim();
@@ -657,6 +679,11 @@ const isConfirmingStoryDob = ref(false);
 const storyDobDraft = ref<string>('');
 const storyDobError = ref<string | null>(null);
 const storyDobTouched = ref(false);
+const storyLifeExpectancyDraft = ref<number>(80);
+
+watch(storyLifeExpectancyYears, (value) => {
+  storyLifeExpectancyDraft.value = value ?? 80;
+}, { immediate: true });
 
 watch(storyBirthDate, (value) => {
   if (!isEditingStoryDob.value) {
@@ -1181,9 +1208,25 @@ const open = computed({
                   <USwitch
                     :model-value="storyShowStats"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="commitStoryShowStats"
+                    @update:model-value="(value) => commitStoryShowStats(value)"
                   />
                 </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Descriptions</label>
+                    <UTooltip text="Choose which My Story cards show description snippets" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USelect
+                    v-model="storyDescriptionDisplayModel"
+                    :items="storyDescriptionDisplayOptions"
+                    class="max-w-xs"
+                    :ui="{ base: 'h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30' }"
+                  />
+                </div>
+
               </div>
             </div>
 
@@ -1275,6 +1318,34 @@ const open = computed({
                         </UButton>
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="space-y-1">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Life Span Estimate</label>
+                      <UTooltip text="Used only for the optional Life Progress block in My Story." :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <div class="text-xs text-muted">
+                      Default: 80 years
+                    </div>
+                  </div>
+
+                  <div class="flex max-w-40 items-center gap-2">
+                    <UInput
+                      v-model.number="storyLifeExpectancyDraft"
+                      type="number"
+                      min="40"
+                      max="130"
+                      step="1"
+                      class="w-24"
+                      @blur="commitStoryLifeExpectancyYears(storyLifeExpectancyDraft)"
+                      @keydown.enter.prevent="commitStoryLifeExpectancyYears(storyLifeExpectancyDraft)"
+                    />
+                    <span class="text-sm text-muted">years</span>
                   </div>
                 </div>
               </div>

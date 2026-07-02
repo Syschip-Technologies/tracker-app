@@ -15,10 +15,13 @@ import {
   type NeutralPalette,
   type WeekStartsOn,
   type JournalCardStatusColoringMode,
+  type StoryDescriptionDisplayMode,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
 import { cloneJournalStatusSeries, cloneJournalTags } from '~~/lib/domain/journal';
+import type { StoryCategory } from '~~/lib/domain/story';
+import { cloneStoryCategories } from '~~/lib/domain/story';
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
 const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
@@ -117,7 +120,7 @@ const writeLocalCache = (
 
 const readStorySetupCache = (
   userId: string | null | undefined
-): Pick<UserPreferences, 'storyBirthDate' | 'storyExpectedLifespanYears' | 'storyTimeZone'> | null => {
+): Pick<UserPreferences, 'storyBirthDate' | 'storyTimeZone' | 'storyLifeExpectancyYears'> | null => {
   if (!import.meta.client) {
     return null;
   }
@@ -134,10 +137,8 @@ const readStorySetupCache = (
     if (!prefs.storyBirthDate) return null;
     return {
       storyBirthDate: prefs.storyBirthDate ?? null,
-      storyExpectedLifespanYears: typeof prefs.storyExpectedLifespanYears === 'number'
-        ? prefs.storyExpectedLifespanYears
-        : 80,
-      storyTimeZone: prefs.storyTimeZone ?? null
+      storyTimeZone: prefs.storyTimeZone ?? null,
+      storyLifeExpectancyYears: prefs.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears
     };
   } catch {
     return null;
@@ -162,8 +163,8 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
       JSON.stringify({
         prefs: {
           storyBirthDate: prefs.storyBirthDate ?? null,
-          storyExpectedLifespanYears: prefs.storyExpectedLifespanYears,
-          storyTimeZone: prefs.storyTimeZone ?? null
+          storyTimeZone: prefs.storyTimeZone ?? null,
+          storyLifeExpectancyYears: prefs.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears
         }
       })
     );
@@ -264,6 +265,7 @@ export function useUserPreferences() {
   const neutralCookie = getCookie('tracker-neutral');
   const pinnedCookie = getCookie('tracker-sidebar-pinned');
   const showMonthsCookie = getCookie('tracker-journal-show-months');
+  const storyShowStatsCookie = getCookie('tracker-story-show-stats');
   const yearCookie = getCookie('tracker-journal-year');
   const monthCookie = getCookie('tracker-journal-month');
   const weekStartsOnCookie = getCookie('tracker-week-starts-on');
@@ -282,6 +284,9 @@ export function useUserPreferences() {
   }
   if (showMonthsCookie != null) {
     cookieDefaults.journalShowMonths = showMonthsCookie === '1' || showMonthsCookie === 'true';
+  }
+  if (storyShowStatsCookie != null) {
+    cookieDefaults.storyShowStats = storyShowStatsCookie === '1' || storyShowStatsCookie === 'true';
   }
   if (yearCookie) {
     const y = Number(yearCookie);
@@ -463,6 +468,22 @@ export function useUserPreferences() {
     });
   };
 
+  const applyStorySetupCache = (userId: string | null | undefined) => {
+    const storySetup = readStorySetupCache(userId ?? null);
+    if (!storySetup || state.value.storyBirthDate) return;
+
+    isApplying.value = true;
+    state.value = {
+      ...state.value,
+      storyBirthDate: storySetup.storyBirthDate,
+      storyTimeZone: storySetup.storyTimeZone,
+      storyLifeExpectancyYears: storySetup.storyLifeExpectancyYears
+    };
+    queueMicrotask(() => {
+      isApplying.value = false;
+    });
+  };
+
   if (import.meta.client && !isHydrated.value) {
     if (!isDemoMode.value) {
       const cached = readLocalCache(authUserId.value);
@@ -472,15 +493,7 @@ export function useUserPreferences() {
     }
     // Always rehydrate story setup from local cache (demo mode + pre-auth),
     // so refreshing the story view doesn't lose DOB/lifespan.
-    const storySetup = readStorySetupCache(authUserId.value ?? null);
-    if (storySetup && !state.value.storyBirthDate) {
-      state.value = {
-        ...state.value,
-        storyBirthDate: storySetup.storyBirthDate,
-        storyExpectedLifespanYears: Math.min(Math.max(40, Math.round(storySetup.storyExpectedLifespanYears ?? 80)), 120),
-        storyTimeZone: storySetup.storyTimeZone
-      };
-    }
+    applyStorySetupCache(authUserId.value ?? null);
     // Apply neutral palette immediately so tokens reflect the user's selection on first load,
     // even before theme toggles or any settings interaction.
     const effectiveNeutral = resolveNeutralPalette(state.value.neutralPalette);
@@ -592,7 +605,6 @@ export function useUserPreferences() {
           const nextPrefs = userPreferencesSchema.parse({
             ...response.prefs,
             storyBirthDate: state.value.storyBirthDate,
-            storyExpectedLifespanYears: state.value.storyExpectedLifespanYears,
             storyTimeZone: state.value.storyTimeZone
           });
           applyPreferences(nextPrefs, { updatedAt: response.updatedAt });
@@ -708,6 +720,7 @@ export function useUserPreferences() {
           if (cached) {
             applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
           }
+          applyStorySetupCache(uid);
         }
 
         await loadFromServer();
@@ -868,27 +881,10 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsUsePartialFill: value };
   };
 
-  const clampLifespan = (value: number) => {
-    if (!Number.isFinite(value)) return 80;
-    return Math.min(Math.max(40, Math.round(value)), 120);
-  };
-
   const setStoryBirthDate = (value: string | null) => {
     if (state.value.storyBirthDate === value) return;
     state.value = { ...state.value, storyBirthDate: value };
     writeStorySetupCache(authUserId.value ?? null, state.value);
-  };
-
-  const setStoryExpectedLifespanYears = (value: number) => {
-    const next = clampLifespan(value);
-    if (state.value.storyExpectedLifespanYears === next) return;
-    state.value = { ...state.value, storyExpectedLifespanYears: next };
-    writeStorySetupCache(authUserId.value ?? null, state.value);
-  };
-
-  const setStoryShowStats = (value: boolean) => {
-    if (state.value.storyShowStats === value) return;
-    state.value = { ...state.value, storyShowStats: value };
   };
 
   const setStoryTimeZone = (value: string | null) => {
@@ -896,6 +892,26 @@ export function useUserPreferences() {
     if (state.value.storyTimeZone === next) return;
     state.value = { ...state.value, storyTimeZone: next };
     writeStorySetupCache(authUserId.value ?? null, state.value);
+  };
+
+  const setStoryShowStats = (value: boolean) => {
+    if (state.value.storyShowStats === value) return;
+    state.value = { ...state.value, storyShowStats: value };
+    if (import.meta.client && !isDemoMode.value) {
+      try { document.cookie = `tracker-story-show-stats=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
+    }
+  };
+
+  const setStoryLifeExpectancyYears = (value: number) => {
+    const next = Math.min(130, Math.max(40, Math.round(value)));
+    if (state.value.storyLifeExpectancyYears === next) return;
+    state.value = { ...state.value, storyLifeExpectancyYears: next };
+    writeStorySetupCache(authUserId.value ?? null, state.value);
+  };
+
+  const setStoryDescriptionDisplayMode = (value: StoryDescriptionDisplayMode) => {
+    if (state.value.storyDescriptionDisplayMode === value) return;
+    state.value = { ...state.value, storyDescriptionDisplayMode: value };
   };
 
   const setTheme = (value: ThemePreference) => {
@@ -967,6 +983,14 @@ export function useUserPreferences() {
     state.value = {
       ...state.value,
       journalTags: next
+    };
+  };
+
+  const setStoryCategories = (value: StoryCategory[]) => {
+    const next = cloneStoryCategories(value);
+    state.value = {
+      ...state.value,
+      storyCategories: next
     };
   };
 
@@ -1112,9 +1136,10 @@ export function useUserPreferences() {
     habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
     storyBirthDate: computed(() => state.value.storyBirthDate),
-    storyExpectedLifespanYears: computed(() => state.value.storyExpectedLifespanYears),
-    storyShowStats: computed(() => state.value.storyShowStats),
     storyTimeZone: computed(() => state.value.storyTimeZone),
+    storyShowStats: computed(() => state.value.storyShowStats !== false),
+    storyLifeExpectancyYears: computed(() => state.value.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears),
+    storyDescriptionDisplayMode: computed(() => state.value.storyDescriptionDisplayMode ?? schemaDefaults.storyDescriptionDisplayMode),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
@@ -1125,6 +1150,7 @@ export function useUserPreferences() {
     journalCardTintStatusSeriesId: computed(() => state.value.journalCardTintStatusSeriesId),
     journalStatusSeries: computed(() => state.value.journalStatusSeries),
     journalTags: computed(() => state.value.journalTags),
+    storyCategories: computed(() => state.value.storyCategories),
     journalYear: computed(() => state.value.journalYear),
     journalMonth: computed(() => state.value.journalMonth),
     journalShowMonths: computed(() => state.value.journalShowMonths),
@@ -1149,9 +1175,10 @@ export function useUserPreferences() {
     setHabitsShowStreakPill,
     setHabitsUsePartialFill,
     setStoryBirthDate,
-    setStoryExpectedLifespanYears,
-    setStoryShowStats,
     setStoryTimeZone,
+    setStoryShowStats,
+    setStoryLifeExpectancyYears,
+    setStoryDescriptionDisplayMode,
     setTheme,
     setBodyFont,
     setTitleFont,
@@ -1161,6 +1188,7 @@ export function useUserPreferences() {
     setJournalCardTintStatusSeriesId,
     setJournalStatusSeries,
     setJournalTags,
+    setStoryCategories,
     setJournalYear,
     setJournalMonth,
     setJournalShowMonths,

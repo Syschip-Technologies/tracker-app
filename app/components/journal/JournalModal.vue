@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useToast } from '#imports';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { MediaKind } from '~~/lib/domain/media';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
@@ -110,6 +111,7 @@ type PhoneSession = {
   uploadUrl: string;
   absoluteUrl: string;
   expiresAt: number;
+  dayDate: string;
 };
 
 const authUserId = computed<string | null>(() => {
@@ -158,6 +160,12 @@ const initialPanelSelectionDateKey = ref<string | null>(null);
 const initialPanelUserInteracted = ref(false);
 
 const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
+const currentMediaSummary = () => ({
+  count: mediaItems.value.length,
+  firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null,
+  firstThumbKind: mediaItems.value[0]?.mediaKind ?? null,
+  firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null
+});
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0);
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const resolvedTagLibrary = computed<JournalTag[]>(() => resolveJournalTags(journalTags.value, tagIds.value));
@@ -230,6 +238,11 @@ const captureGridWrapClass = computed(() => 'overflow-y-auto pr-1');
 const captureGridContentClass = computed(() => (
   captureGridLayoutReady.value ? 'opacity-100' : 'pointer-events-none opacity-0'
 ));
+const mediaDragState = ref<{
+  id: string;
+  overId: string | null;
+  after: boolean;
+} | null>(null);
 
 let captureGridMeasureRaf: number | null = null;
 let activeMediaRequestId = 0;
@@ -372,12 +385,10 @@ type CaptureMasonryItem = { item: DayMediaItem; index: number };
 
 function buildCaptureMasonryColumns(items: DayMediaItem[], columnCount: number) {
   const columns: CaptureMasonryItem[][] = Array.from({ length: columnCount }, () => []);
-  const estimatedHeights = Array.from({ length: columnCount }, () => 0);
 
   items.forEach((item, index) => {
-    const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
+    const nextColumn = index % columnCount;
     columns[nextColumn].push({ item, index });
-    estimatedHeights[nextColumn] += 1 / displayedCaptureAspectRatio(item);
   });
 
   return columns;
@@ -393,14 +404,14 @@ function estimateCaptureMasonryHeight(width: number, columnCount: number) {
   const columnWidth = (width - CAPTURE_GRID_GAP_PX * (columnCount - 1)) / columnCount;
   const estimatedHeights = Array.from({ length: columnCount }, () => 0);
 
-  for (const item of mediaItems.value) {
-    const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
+  mediaItems.value.forEach((item, index) => {
+    const nextColumn = index % columnCount;
     const itemHeight = columnWidth / displayedCaptureAspectRatio(item);
     estimatedHeights[nextColumn] += itemHeight;
     if (estimatedHeights[nextColumn] > itemHeight) {
       estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
     }
-  }
+  });
 
   return Math.max(...estimatedHeights);
 }
@@ -499,7 +510,7 @@ const editorToolbarItems = [
 ];
 
 const selectedPanelLabel = computed(() => (
-  activePanel.value === 'memories' ? 'Memories' : 'Journal'
+  activePanel.value === 'memories' ? 'Media' : 'Journal'
 ));
 
 const uploadCounters = computed(() => {
@@ -1547,6 +1558,148 @@ async function removeMedia(id: string) {
   }
 }
 
+function orderMediaByIds(items: DayMediaItem[], ids: string[]) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const seen = new Set<string>();
+  const ordered: DayMediaItem[] = [];
+  for (const id of ids) {
+    const item = byId.get(id);
+    if (!item || seen.has(id)) continue;
+    seen.add(id);
+    ordered.push(item);
+  }
+  return [
+    ...ordered,
+    ...items.filter((item) => !seen.has(item.id))
+  ];
+}
+
+async function reorderMediaItems(ids: string[]) {
+  const previous = mediaItems.value;
+  const optimistic = orderMediaByIds(previous, ids);
+  if (optimistic.map((item) => item.id).join('|') === previous.map((item) => item.id).join('|')) return;
+
+  mediaItems.value = optimistic;
+  upsertMediaCache(props.dateKey, optimistic);
+  mediaError.value = null;
+
+  try {
+    const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
+      method: 'PUT',
+      body: { mediaIds: ids }
+    });
+    const nextItems = res.items ?? optimistic;
+    mediaItems.value = nextItems;
+    upsertMediaCache(props.dateKey, nextItems);
+  } catch (err: any) {
+    mediaItems.value = previous;
+    upsertMediaCache(props.dateKey, previous);
+    mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to reorder media';
+  }
+}
+
+function startMediaDrag(item: DayMediaItem, event: DragEvent) {
+  mediaDragState.value = { id: item.id, overId: item.id, after: false };
+  event.dataTransfer?.setData('text/plain', item.id);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+}
+
+function updateMediaDragTarget(item: DayMediaItem, event: DragEvent) {
+  const current = mediaDragState.value;
+  if (!current) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  const after = mediaDropAfterFromEvent(event);
+  mediaDragState.value = { ...current, overId: item.id, after };
+  autoScrollMediaGrid(event);
+}
+
+function mediaDropAfterFromEvent(event: DragEvent) {
+  const target = event.currentTarget as HTMLElement | null;
+  const rect = target?.getBoundingClientRect();
+  return rect ? event.clientY > rect.top + rect.height / 2 : false;
+}
+
+function commitMediaDrop(targetId: string, after: boolean, event: DragEvent) {
+  const current = mediaDragState.value;
+  if (!current) return;
+  event.preventDefault();
+  const fromIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.id);
+  const targetIndex = mediaItems.value.findIndex((candidate) => candidate.id === targetId);
+  if (fromIndex === -1 || targetIndex === -1) {
+    mediaDragState.value = null;
+    return;
+  }
+
+  const next = [...mediaItems.value];
+  const [moved] = next.splice(fromIndex, 1);
+  if (!moved) {
+    mediaDragState.value = null;
+    return;
+  }
+  let insertIndex = targetIndex + (after ? 1 : 0);
+  if (fromIndex < insertIndex) insertIndex -= 1;
+  next.splice(Math.max(0, Math.min(next.length, insertIndex)), 0, moved);
+  mediaDragState.value = null;
+  void reorderMediaItems(next.map((candidate) => candidate.id));
+}
+
+function dropMediaItem(item: DayMediaItem, event: DragEvent) {
+  // Recompute side from the drop event itself. Some browsers can dispatch
+  // drop before Vue has committed the latest dragover state used by the
+  // visual indicator, which made quick drops use a stale placement.
+  commitMediaDrop(item.id, mediaDropAfterFromEvent(event), event);
+}
+
+function dropMediaGrid(event: DragEvent) {
+  const current = mediaDragState.value;
+  if (!current?.overId) return;
+  commitMediaDrop(current.overId, current.after, event);
+}
+
+function endMediaDrag() {
+  mediaDragState.value = null;
+}
+
+function mediaDragIndicatorPosition(item: DayMediaItem) {
+  const current = mediaDragState.value;
+  if (!current || current.overId == null) return null;
+
+  const fromIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.id);
+  const targetIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.overId);
+  if (fromIndex === -1 || targetIndex === -1) return null;
+
+  let insertIndex = targetIndex + (current.after ? 1 : 0);
+  if (fromIndex < insertIndex) insertIndex -= 1;
+  if (insertIndex === fromIndex) return null;
+
+  const remaining = mediaItems.value.filter((candidate) => candidate.id !== current.id);
+  const nextItem = remaining[insertIndex];
+  if (nextItem) return nextItem.id === item.id ? 'top-0' : null;
+
+  return remaining.at(-1)?.id === item.id ? 'bottom-0' : null;
+}
+
+function autoScrollMediaGrid(event: DragEvent) {
+  const viewport = captureGridViewportRef.value;
+  if (!viewport) return;
+  const rect = viewport.getBoundingClientRect();
+  const edge = 72;
+  const distanceTop = event.clientY - rect.top;
+  const distanceBottom = rect.bottom - event.clientY;
+  if (distanceTop < edge) {
+    viewport.scrollTop -= Math.max(3, Math.round((edge - distanceTop) / 4));
+  } else if (distanceBottom < edge) {
+    viewport.scrollTop += Math.max(3, Math.round((edge - distanceBottom) / 4));
+  }
+}
+
+function handleMediaGridDragOver(event: DragEvent) {
+  if (!mediaDragState.value) return;
+  event.preventDefault();
+  autoScrollMediaGrid(event);
+}
+
 function startPhonePolling() {
   if (phonePollTimer) clearInterval(phonePollTimer);
   void refreshMedia({ silent: true, force: true });
@@ -1572,7 +1725,7 @@ function stopPhonePolling() {
 async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!canUpload.value) return;
   const force = !!opts.force;
-  if (!force && phoneSession.value && Date.now() < phoneSession.value.expiresAt - 10_000) {
+  if (!force && phoneSession.value && phoneSession.value.dayDate === props.dateKey && Date.now() < phoneSession.value.expiresAt - 10_000) {
     return;
   }
 
@@ -1613,7 +1766,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
     const base = normalizePhoneBaseUrl(configuredBase || window.location.origin);
     const abs = new URL(res.uploadUrl, base).toString();
-    phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs };
+    phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs, dayDate: props.dateKey };
     phoneQr.value = null;
     phoneNowTick.value = Date.now();
 
@@ -1785,6 +1938,7 @@ function primeSlideshowAround(index: number) {
 }
 
 function openSlideshow(index: number) {
+  if (mediaDragState.value) return;
   if (!mediaItems.value.length) return;
   const max = mediaItems.value.length - 1;
   slideshowIndex.value = Math.min(max, Math.max(0, index));
@@ -1816,6 +1970,11 @@ watch(
     if (!openNow) return;
     const [previousOpen, previousDateKey] = previous ?? [false, ''];
     if (!previousOpen || previousDateKey !== dateKey) {
+      if (phoneSession.value && phoneSession.value.dayDate !== dateKey) {
+        phoneSession.value = null;
+        phoneQr.value = null;
+        phoneDialogOpen.value = false;
+      }
       if (previousDateKey !== dateKey) {
         resetMemoryOriginalPreloadState();
       }
@@ -1898,12 +2057,6 @@ watch(
 watch(
   () => mediaItems.value.length,
   (len) => {
-    emit('media-count-change', {
-      count: len,
-      firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null,
-      firstThumbKind: mediaItems.value[0]?.mediaKind ?? null,
-      firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null
-    });
     if (len <= 0) {
       slideshowOpen.value = false;
       slideshowIndex.value = 0;
@@ -1914,6 +2067,14 @@ watch(
       slideshowIndex.value = len - 1;
     }
   }
+);
+
+watch(
+  () => currentMediaSummary(),
+  (summary) => {
+    emit('media-count-change', summary);
+  },
+  { deep: true }
 );
 
 watch(
@@ -2142,7 +2303,7 @@ onBeforeUnmount(() => {
                                       class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted transition-colors hover:bg-muted/25 hover:text-default"
                                       @click="selectStatus(series.id, STATUS_NONE_VALUE); setStatusPickerOpen(series.id, false)"
                                     >
-                                      <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-dashed border-default" />
+                                      <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-dashed border-[color:var(--ui-text-muted)] bg-transparent" />
                                       <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
                                     </button>
                                   </div>
@@ -2382,7 +2543,7 @@ onBeforeUnmount(() => {
                     :class="footerActivePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('memories')"
                   >
-                    <span>Memories</span>
+                    <span>Media</span>
                     <span
                       v-if="expectedMediaCount > 0"
                       class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
@@ -2593,6 +2754,8 @@ onBeforeUnmount(() => {
                   ref="captureGridViewportRef"
                   class="min-h-0 flex-1"
                   :class="captureGridWrapClass"
+                  @dragover="handleMediaGridDragOver"
+                  @drop="dropMediaGrid"
                 >
                   <div class="flex items-start gap-3" :class="captureGridContentClass">
                     <div
@@ -2600,10 +2763,26 @@ onBeforeUnmount(() => {
                       :key="`capture-column-${columnIndex}`"
                       class="flex min-w-0 flex-1 flex-col gap-3"
                     >
-                      <div v-for="{ item: m, index } in columnItems" :key="m.id" class="group relative">
+                      <div
+                        v-for="{ item: m, index } in columnItems"
+                        :key="m.id"
+                        draggable="true"
+                        class="group relative cursor-grab active:cursor-grabbing"
+                        :class="mediaDragState?.id === m.id ? 'opacity-55' : ''"
+                        @dragstart="startMediaDrag(m, $event)"
+                        @dragover="updateMediaDragTarget(m, $event)"
+                        @drop="dropMediaItem(m, $event)"
+                        @dragend="endMediaDrag"
+                      >
+                        <div
+                          v-if="mediaDragIndicatorPosition(m)"
+                          class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
+                          :class="mediaDragIndicatorPosition(m)"
+                        />
+
                         <button
                           type="button"
-                          class="relative block w-full overflow-hidden rounded-md border"
+                          class="relative block w-full cursor-grab overflow-hidden rounded-md border active:cursor-grabbing"
                           :class="isMemoryOriginalResolved(m) ? 'border-default bg-default' : 'border-transparent bg-transparent'"
                           :style="captureTileAspectStyle(m)"
                           @click="openSlideshow(index)"
@@ -2617,6 +2796,7 @@ onBeforeUnmount(() => {
                           <img
                             :src="memoryGalleryTileSrc(m)"
                             alt=""
+                            draggable="false"
                             class="absolute inset-0 block h-full w-full object-cover"
                             :class="isMemoryOriginalResolved(m) ? 'opacity-100' : 'opacity-0'"
                             loading="lazy"
@@ -2641,8 +2821,16 @@ onBeforeUnmount(() => {
                           </div>
                         </button>
 
+                        <div
+                          aria-hidden="true"
+                          class="pointer-events-none absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                        >
+                          <UIcon name="i-lucide-grip-vertical" class="h-4 w-4" />
+                        </div>
+
                         <button
                           type="button"
+                          draggable="false"
                           class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
                           :aria-label="`Remove media ${index + 1}`"
                           @click.stop="removeMedia(m.id)"

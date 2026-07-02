@@ -14,6 +14,7 @@ const props = withDefaults(defineProps<{
   fitContent?: boolean
   triggerClass?: string
   inputClass?: string
+  inputUiBaseClass?: string
   inputVariant?: PickerInputVariant
   overlayGapClass?: string
   overlayTextClass?: string
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<{
   fitContent: false,
   triggerClass: undefined,
   inputClass: undefined,
+  inputUiBaseClass: undefined,
   inputVariant: 'outline',
   overlayGapClass: 'gap-2',
   overlayTextClass: 'text-sm',
@@ -190,7 +192,11 @@ const monthItems = [
 ]
 
 const yearItems = computed(() => {
-  const maxY = calendarMax.value?.year ?? new Date().getFullYear()
+  const maxY = calendarMax.value?.year ?? Math.max(
+    new Date().getFullYear(),
+    calendarPlaceholder.value?.year ?? 0,
+    calendarValue.value?.year ?? 0
+  )
   const minY = calendarMin.value?.year ?? 1900
   const out: Array<{ label: string; value: number }> = []
   for (let y = maxY; y >= minY; y--) out.push({ label: String(y), value: y })
@@ -220,7 +226,11 @@ const calendarYearModel = computed<number>({
   set: (y) => {
     if (!Number.isFinite(y)) return
     const minY = calendarMin.value?.year ?? 1900
-    const maxY = calendarMax.value?.year ?? new Date().getFullYear()
+    const maxY = calendarMax.value?.year ?? Math.max(
+      new Date().getFullYear(),
+      calendarPlaceholder.value?.year ?? 0,
+      calendarValue.value?.year ?? 0
+    )
     if (y < minY || y > maxY) return
     calendarPlaceholder.value = new CalendarDate(y, calendarPlaceholder.value.month, 1)
   }
@@ -265,6 +275,7 @@ const focusInput = async () => {
         :class="[props.fitContent ? 'w-fit tabular-nums font-normal' : 'w-full tabular-nums font-normal', props.inputClass]"
         :ui="{
           base: [
+            props.inputUiBaseClass,
             effectiveInvalid ? 'ring-2 ring-error' : undefined,
             isEditing
               ? 'text-center placeholder:text-center'

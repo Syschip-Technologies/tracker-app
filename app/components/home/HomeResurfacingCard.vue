@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useToast } from '#imports';
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 
@@ -84,7 +85,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
       };
     case 'media-day':
       return {
-        label: 'Media Memory',
+        label: 'Journal Media',
         detailLabel: 'Captured that day',
         icon: 'i-lucide-image',
         supportingLabel: 'Saved memory'

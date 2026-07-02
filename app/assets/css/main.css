@@ -303,15 +303,131 @@
   --resurface-accent-highlight: color-mix(in srgb, white 14%, transparent);
 
   /* My Story canvas (light) */
-  --story-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
+  --story-divider: color-mix(in srgb, var(--ui-border) 86%, var(--ui-text-muted) 14%);
+  --story-connector-line: color-mix(in srgb, var(--ui-color-neutral-800) 78%, transparent);
+  --story-connector-line-active: var(--ui-color-neutral-950);
+  --story-connector-arrow-color: var(--ui-color-neutral-950);
+  --story-connector-arrow-active-color: var(--ui-color-neutral-950);
+  --story-connector-arrow-opacity: 0.86;
+  --story-connector-arrow-stroke-opacity: 0.9;
+  --story-connector-arrow-active-opacity: 0.94;
+  --story-connector-arrow-active-stroke-opacity: 1;
+  --story-phase-marker-bg-base: color-mix(in srgb, white 24%, var(--light-palette-100) 76%);
+  --story-phase-marker-bg-strong: color-mix(in srgb, white 16%, var(--light-palette-200) 84%);
+  --story-phase-marker-text: var(--ui-text-highlighted);
+  --story-phase-marker-muted: color-mix(in srgb, var(--ui-text-muted) 88%, var(--ui-text) 12%);
+  --story-category-card-tint: 24%;
+  --story-category-card-overlay-opacity: 0.24;
+  --story-category-card-divider-tint: 34%;
+  --story-phase-target-fill: color-mix(in srgb, var(--ui-text-muted) 34%, var(--ui-bg) 66%);
+  --story-phase-target-fill-active: color-mix(in srgb, var(--ui-primary) 44%, var(--ui-text-highlighted) 56%);
+  --story-phase-hover-filter: saturate(1.32) contrast(1.24) brightness(0.96);
+  --story-event-target-fill: oklch(18% 0 0);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 74%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
   --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
+  --story-default-time-phase: oklch(89% 0 0);
+  --story-decade-marker-text: color-mix(in srgb, var(--ui-text) 78%, var(--ui-bg));
+  --story-decade-marker-line: color-mix(in srgb, var(--ui-text-muted) 62%, transparent);
   --story-month-past: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --story-month-future: color-mix(in srgb, var(--ui-border) 6%, transparent);
   --story-right-panel-bg: var(--app-sidebar-shell-frost-bg);
+  --story-right-panel-block-bg: color-mix(in srgb, white 72%, var(--light-palette-100) 28%);
+  --story-right-panel-block-bg-hover: color-mix(in srgb, white 62%, var(--light-palette-200) 38%);
+  --story-right-panel-mini-card-hover-bg: color-mix(in srgb, white 40%, var(--light-palette-200) 60%);
+  --story-right-panel-tile-bg: color-mix(in srgb, var(--light-palette-100) 74%, white 26%);
+  --story-right-panel-divider: var(--ui-border);
+  --story-right-panel-progress-track: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
+  --story-right-panel-progress-fill: color-mix(in srgb, var(--story-action-phase-text) 42%, var(--story-action-phase-bg) 58%);
+  --story-right-panel-progress-pin: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-primary) 24%);
+  --story-right-panel-tooltip-bg: color-mix(in srgb, var(--ui-color-neutral-950) 94%, var(--ui-primary) 6%);
+  --story-right-panel-tooltip-text: color-mix(in srgb, white 92%, var(--ui-primary) 8%);
+  --story-right-panel-timeline-rail: color-mix(in srgb, var(--ui-text-highlighted) 42%, transparent);
+  --story-empty-panel-bg: color-mix(in srgb, var(--ui-bg-elevated) 92%, var(--light-palette-100) 8%);
+  --story-empty-canvas-blur-bg: color-mix(in srgb, var(--ui-bg) 52%, transparent);
+  --story-action-phase-bg: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-bg-elevated) 82%);
+  --story-action-phase-bg-hover: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-bg-elevated) 76%);
+  --story-action-phase-text: color-mix(in srgb, var(--ui-primary) 84%, var(--ui-text-highlighted) 16%);
+  --story-action-memory-bg: color-mix(in srgb, var(--ui-text-highlighted) 10%, var(--ui-bg-elevated) 90%);
+  --story-action-memory-bg-hover: color-mix(in srgb, var(--ui-text-highlighted) 16%, var(--ui-bg-elevated) 84%);
+  --story-action-memory-text: color-mix(in srgb, var(--ui-text-highlighted) 86%, var(--ui-primary) 14%);
+  --story-phase-blue-200: oklch(86% 0.09 244);
+  --story-phase-blue-300: oklch(76% 0.15 251);
+  --story-phase-blue-500: oklch(66% 0.16 257);
+  --story-phase-blue-700: oklch(53% 0.16 263);
+  --story-phase-blue-800: oklch(41% 0.13 266);
+  --story-phase-rose-200: oklch(87% 0.085 8);
+  --story-phase-rose-300: oklch(77% 0.15 10);
+  --story-phase-rose-500: oklch(68% 0.17 15);
+  --story-phase-rose-700: oklch(55% 0.17 18);
+  --story-phase-rose-800: oklch(43% 0.13 20);
+  --story-phase-emerald-200: oklch(87% 0.08 154);
+  --story-phase-emerald-300: oklch(78% 0.13 160);
+  --story-phase-emerald-500: oklch(67% 0.135 162);
+  --story-phase-emerald-700: oklch(53% 0.13 166);
+  --story-phase-emerald-800: oklch(41% 0.1 168);
+  --story-phase-amber-200: oklch(91% 0.095 86);
+  --story-phase-amber-300: oklch(84% 0.15 78);
+  --story-phase-amber-500: oklch(75% 0.155 67);
+  --story-phase-amber-700: oklch(60% 0.15 55);
+  --story-phase-amber-800: oklch(47% 0.115 50);
+  --story-phase-violet-200: oklch(87% 0.085 298);
+  --story-phase-violet-300: oklch(77% 0.145 294);
+  --story-phase-violet-500: oklch(68% 0.165 292);
+  --story-phase-violet-700: oklch(55% 0.17 290);
+  --story-phase-violet-800: oklch(43% 0.13 288);
+  --story-phase-cyan-200: oklch(88% 0.075 205);
+  --story-phase-cyan-300: oklch(78% 0.12 210);
+  --story-phase-cyan-500: oklch(67% 0.135 216);
+  --story-phase-cyan-700: oklch(53% 0.13 222);
+  --story-phase-cyan-800: oklch(41% 0.1 226);
+  --story-phase-lime-200: oklch(89% 0.08 132);
+  --story-phase-lime-300: oklch(79% 0.13 133);
+  --story-phase-lime-500: oklch(67% 0.145 134);
+  --story-phase-lime-700: oklch(53% 0.13 137);
+  --story-phase-lime-800: oklch(41% 0.1 140);
+  --story-phase-orange-200: oklch(91% 0.09 55);
+  --story-phase-orange-300: oklch(82% 0.15 50);
+  --story-phase-orange-500: oklch(71% 0.17 44);
+  --story-phase-orange-700: oklch(56% 0.16 38);
+  --story-phase-orange-800: oklch(43% 0.12 34);
+  --story-phase-pink-200: oklch(88% 0.08 345);
+  --story-phase-pink-300: oklch(78% 0.14 348);
+  --story-phase-pink-500: oklch(68% 0.17 352);
+  --story-phase-pink-700: oklch(54% 0.17 355);
+  --story-phase-pink-800: oklch(42% 0.13 358);
+  --story-phase-red-200: oklch(88% 0.09 27);
+  --story-phase-red-300: oklch(78% 0.15 27);
+  --story-phase-red-500: oklch(66% 0.19 27);
+  --story-phase-red-700: oklch(52% 0.18 27);
+  --story-phase-red-800: oklch(40% 0.14 27);
+  --story-phase-yellow-200: oklch(93% 0.1 98);
+  --story-phase-yellow-300: oklch(86% 0.15 96);
+  --story-phase-yellow-500: oklch(76% 0.16 91);
+  --story-phase-yellow-700: oklch(60% 0.14 84);
+  --story-phase-yellow-800: oklch(46% 0.11 78);
+  --story-phase-teal-200: oklch(89% 0.075 181);
+  --story-phase-teal-300: oklch(79% 0.12 183);
+  --story-phase-teal-500: oklch(67% 0.135 185);
+  --story-phase-teal-700: oklch(53% 0.125 188);
+  --story-phase-teal-800: oklch(41% 0.095 190);
+  --story-phase-indigo-200: oklch(87% 0.085 276);
+  --story-phase-indigo-300: oklch(77% 0.145 275);
+  --story-phase-indigo-500: oklch(66% 0.17 274);
+  --story-phase-indigo-700: oklch(53% 0.17 273);
+  --story-phase-indigo-800: oklch(41% 0.13 272);
+  --story-phase-purple-200: oklch(88% 0.08 318);
+  --story-phase-purple-300: oklch(78% 0.14 316);
+  --story-phase-purple-500: oklch(68% 0.17 314);
+  --story-phase-purple-700: oklch(54% 0.17 312);
+  --story-phase-purple-800: oklch(42% 0.13 310);
+  --story-phase-neutral-200: oklch(92% 0.018 250);
+  --story-phase-neutral-300: oklch(84% 0.024 252);
+  --story-phase-neutral-500: oklch(74% 0.03 254);
+  --story-phase-neutral-700: oklch(64% 0.032 256);
+  --story-phase-neutral-800: oklch(56% 0.03 258);
 
   /* Brand mapping */
   --ui-primary: var(--color-blue-600);
@@ -328,6 +444,28 @@
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 18%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 55%, var(--ui-bg));
+
+  /* Event card — light mode: sleek palette-aware plate, distinct from the canvas. */
+  --story-event-card-body-bg: color-mix(in srgb, var(--light-palette-100) 74%, white 26%);
+  --story-event-card-border: transparent;
+  --story-event-card-border-hover: color-mix(in srgb, var(--ui-primary) 28%, var(--light-palette-400) 72%);
+  --story-event-card-title: var(--ui-text-highlighted);
+  --story-event-card-muted: var(--ui-text-toned);
+  --story-event-card-kicker: var(--ui-text-toned);
+  --story-event-card-divider: color-mix(in srgb, var(--light-palette-400) 34%, white 66%);
+  --story-event-card-media-bg: color-mix(in srgb, var(--light-palette-200) 80%, white 20%);
+  --story-event-card-overlay: rgba(0 0 0 / 0.38);
+  --story-event-media-control-bg: color-mix(in srgb, var(--light-palette-50) 72%, transparent);
+  --story-event-media-control-fg: var(--ui-text-highlighted);
+  --story-event-media-control-shadow:
+    0 0 0 1px rgba(255 255 255 / 0.2),
+    0 10px 24px rgba(15 23 42 / 0.24);
+  --story-event-card-pill-bg: color-mix(in srgb, var(--light-palette-50) 62%, white 38%);
+  --story-event-card-pill-border: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
+  --story-event-card-shadow:
+    0 32px 78px -34px rgb(15 23 42 / 0.34),
+    0 16px 34px -20px rgb(15 23 42 / 0.20),
+    inset 0 1px 0 rgb(255 255 255 / 0.78);
 }
 .dark {
   /* Color scheme */
@@ -347,7 +485,7 @@
   --ui-card-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, black 12%);
   --ui-card-border: color-mix(in srgb, var(--ui-color-neutral-600) 44%, var(--ui-border));
   --app-modal-bg: color-mix(in srgb, var(--ui-bg) 82%, var(--ui-bg-elevated) 18%);
-  --app-modal-overlay-bg: color-mix(in srgb, var(--ui-color-neutral-800) 48%, transparent);;
+  --app-modal-overlay-bg: color-mix(in srgb, var(--ui-color-neutral-600) 38%, transparent);
   --app-modal-overlay-blur: 6px;
   --app-header-bg: var(--ui-bg);
   --app-header-border: color-mix(in srgb, white 8%, var(--ui-border) 92%);
@@ -601,15 +739,130 @@
 
   /* My Story canvas (dark) */
   --story-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
+  --story-connector-line: color-mix(in srgb, var(--ui-color-neutral-300) 80%, transparent);
+  --story-connector-line-active: var(--ui-color-neutral-50);
+  --story-connector-arrow-color: var(--ui-color-neutral-50);
+  --story-connector-arrow-active-color: var(--ui-color-neutral-50);
+  --story-connector-arrow-opacity: 0.88;
+  --story-connector-arrow-stroke-opacity: 0.92;
+  --story-connector-arrow-active-opacity: 0.96;
+  --story-connector-arrow-active-stroke-opacity: 1;
+  --story-phase-marker-bg-base: color-mix(in srgb, var(--ui-bg-elevated) 88%, black 12%);
+  --story-phase-marker-bg-strong: color-mix(in srgb, var(--ui-bg-muted) 84%, black 16%);
+  --story-phase-marker-text: var(--color-white);
+  --story-phase-marker-muted: color-mix(in srgb, var(--ui-text-muted) 86%, white 14%);
+  --story-category-card-tint: 40%;
+  --story-category-card-overlay-opacity: 0.4;
+  --story-category-card-divider-tint: 36%;
+  --story-phase-target-fill: color-mix(in srgb, var(--ui-text-muted) 42%, var(--ui-bg) 58%);
+  --story-phase-target-fill-active: color-mix(in srgb, white 62%, var(--ui-primary) 38%);
+  --story-phase-hover-filter: saturate(1.3) contrast(1.24) brightness(1.12);
+  --story-event-target-fill: oklch(92% 0 0);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 14%, transparent);
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 90%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
   --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
+  --story-default-time-phase: var(--ui-color-neutral-700);
+  --story-decade-marker-text: color-mix(in srgb, var(--ui-text) 82%, var(--ui-bg));
+  --story-decade-marker-line: color-mix(in srgb, var(--ui-text-muted) 70%, transparent);
   --story-month-past: color-mix(in srgb, var(--ui-border) 22%, transparent);
   --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --story-month-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-right-panel-bg: var(--app-sidebar-shell-frost-bg);
-
+  --story-right-panel-block-bg: color-mix(in srgb, var(--ui-bg-elevated) 70%, var(--ui-color-neutral-600) 30%);
+  --story-right-panel-block-bg-hover: color-mix(in srgb, var(--ui-bg-elevated) 62%, var(--ui-color-neutral-500) 38%);
+  --story-right-panel-mini-card-hover-bg: var(--story-right-panel-block-bg-hover);
+  --story-right-panel-tile-bg: color-mix(in srgb, var(--ui-bg) 60%, var(--ui-color-neutral-600) 40%);
+  --story-right-panel-divider: color-mix(in srgb, white 18%, var(--ui-border) 82%);
+  --story-right-panel-progress-track: color-mix(in srgb, var(--ui-color-neutral-500) 34%, var(--ui-bg) 66%);
+  --story-right-panel-progress-fill: color-mix(in srgb, var(--ui-primary) 82%, var(--ui-text-highlighted));
+  --story-right-panel-progress-pin: color-mix(in srgb, white 80%, var(--ui-primary) 20%);
+  --story-right-panel-tooltip-bg: color-mix(in srgb, black 74%, var(--ui-color-neutral-800) 26%);
+  --story-right-panel-tooltip-text: color-mix(in srgb, white 90%, var(--ui-primary) 10%);
+  --story-right-panel-timeline-rail: color-mix(in srgb, white 38%, transparent);
+  --story-empty-panel-bg: color-mix(in srgb, var(--ui-bg-elevated) 94%, var(--ui-color-neutral-700) 6%);
+  --story-empty-canvas-blur-bg: color-mix(in srgb, var(--ui-bg) 56%, transparent);
+  --story-action-phase-bg: color-mix(in srgb, var(--ui-primary) 30%, var(--ui-bg-elevated) 70%);
+  --story-action-phase-bg-hover: color-mix(in srgb, var(--ui-primary) 38%, var(--ui-bg-elevated) 62%);
+  --story-action-phase-text: color-mix(in srgb, white 88%, var(--ui-primary) 12%);
+  --story-action-memory-bg: color-mix(in srgb, white 12%, var(--ui-bg-elevated) 88%);
+  --story-action-memory-bg-hover: color-mix(in srgb, white 18%, var(--ui-bg-elevated) 82%);
+  --story-action-memory-text: color-mix(in srgb, white 86%, var(--ui-primary) 14%);
+  --story-phase-blue-200: oklch(90% 0.095 244);
+  --story-phase-blue-300: oklch(80% 0.17 251);
+  --story-phase-blue-500: oklch(68% 0.2 257);
+  --story-phase-blue-700: oklch(54% 0.2 263);
+  --story-phase-blue-800: oklch(43% 0.16 266);
+  --story-phase-rose-200: oklch(91% 0.09 8);
+  --story-phase-rose-300: oklch(81% 0.17 10);
+  --story-phase-rose-500: oklch(70% 0.22 15);
+  --story-phase-rose-700: oklch(57% 0.22 18);
+  --story-phase-rose-800: oklch(46% 0.17 20);
+  --story-phase-emerald-200: oklch(91% 0.095 154);
+  --story-phase-emerald-300: oklch(80% 0.16 160);
+  --story-phase-emerald-500: oklch(69% 0.16 162);
+  --story-phase-emerald-700: oklch(55% 0.16 166);
+  --story-phase-emerald-800: oklch(44% 0.12 168);
+  --story-phase-amber-200: oklch(94% 0.12 86);
+  --story-phase-amber-300: oklch(87% 0.18 78);
+  --story-phase-amber-500: oklch(78% 0.17 67);
+  --story-phase-amber-700: oklch(62% 0.17 55);
+  --story-phase-amber-800: oklch(49% 0.13 50);
+  --story-phase-violet-200: oklch(91% 0.09 298);
+  --story-phase-violet-300: oklch(81% 0.16 294);
+  --story-phase-violet-500: oklch(70% 0.21 292);
+  --story-phase-violet-700: oklch(57% 0.22 290);
+  --story-phase-violet-800: oklch(46% 0.17 288);
+  --story-phase-cyan-200: oklch(91% 0.095 205);
+  --story-phase-cyan-300: oklch(81% 0.16 210);
+  --story-phase-cyan-500: oklch(70% 0.18 216);
+  --story-phase-cyan-700: oklch(56% 0.18 222);
+  --story-phase-cyan-800: oklch(45% 0.14 226);
+  --story-phase-lime-200: oklch(92% 0.1 132);
+  --story-phase-lime-300: oklch(82% 0.17 133);
+  --story-phase-lime-500: oklch(70% 0.18 134);
+  --story-phase-lime-700: oklch(56% 0.17 137);
+  --story-phase-lime-800: oklch(45% 0.13 140);
+  --story-phase-orange-200: oklch(94% 0.11 55);
+  --story-phase-orange-300: oklch(85% 0.18 50);
+  --story-phase-orange-500: oklch(74% 0.2 44);
+  --story-phase-orange-700: oklch(59% 0.19 38);
+  --story-phase-orange-800: oklch(47% 0.15 34);
+  --story-phase-pink-200: oklch(92% 0.095 345);
+  --story-phase-pink-300: oklch(82% 0.17 348);
+  --story-phase-pink-500: oklch(71% 0.22 352);
+  --story-phase-pink-700: oklch(57% 0.21 355);
+  --story-phase-pink-800: oklch(46% 0.16 358);
+  --story-phase-red-200: oklch(92% 0.095 27);
+  --story-phase-red-300: oklch(82% 0.17 27);
+  --story-phase-red-500: oklch(69% 0.23 27);
+  --story-phase-red-700: oklch(55% 0.22 27);
+  --story-phase-red-800: oklch(44% 0.17 27);
+  --story-phase-yellow-200: oklch(95% 0.12 98);
+  --story-phase-yellow-300: oklch(89% 0.18 96);
+  --story-phase-yellow-500: oklch(80% 0.19 91);
+  --story-phase-yellow-700: oklch(64% 0.17 84);
+  --story-phase-yellow-800: oklch(50% 0.13 78);
+  --story-phase-teal-200: oklch(92% 0.095 181);
+  --story-phase-teal-300: oklch(82% 0.16 183);
+  --story-phase-teal-500: oklch(70% 0.17 185);
+  --story-phase-teal-700: oklch(56% 0.16 188);
+  --story-phase-teal-800: oklch(45% 0.12 190);
+  --story-phase-indigo-200: oklch(91% 0.09 276);
+  --story-phase-indigo-300: oklch(81% 0.16 275);
+  --story-phase-indigo-500: oklch(69% 0.21 274);
+  --story-phase-indigo-700: oklch(56% 0.21 273);
+  --story-phase-indigo-800: oklch(45% 0.16 272);
+  --story-phase-purple-200: oklch(92% 0.09 318);
+  --story-phase-purple-300: oklch(82% 0.17 316);
+  --story-phase-purple-500: oklch(71% 0.21 314);
+  --story-phase-purple-700: oklch(57% 0.21 312);
+  --story-phase-purple-800: oklch(46% 0.16 310);
+  --story-phase-neutral-200: oklch(91% 0.025 250);
+  --story-phase-neutral-300: oklch(80% 0.045 255);
+  --story-phase-neutral-500: oklch(66% 0.045 255);
+  --story-phase-neutral-700: oklch(52% 0.05 260);
+  --story-phase-neutral-800: oklch(40% 0.04 265);
   /* Journal badge tokens (dark) */
   --journal-amber-badge: rgb(255 137 4 / 0.8); /* orange-500 */
   --journal-red-badge: var(--color-red-700);
@@ -630,6 +883,28 @@
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 22%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
+  /* Event card — dark mode: blackened neutral plate with subtle palette sensitivity. */
+  --story-event-card-body-bg: color-mix(in srgb, black 42%, var(--ui-bg-muted) 58%);
+  --story-event-card-border: transparent;
+  --story-event-card-border-hover: color-mix(in srgb, var(--ui-text-muted) 26%, var(--ui-border) 74%);
+  --story-event-card-title: var(--color-white);
+  --story-event-card-muted: var(--ui-color-neutral-300);
+  --story-event-card-kicker: var(--ui-color-neutral-500);
+  --story-event-card-divider: color-mix(in srgb, var(--ui-text-muted) 24%, var(--story-event-card-body-bg) 76%);
+  --story-event-card-media-bg: color-mix(in srgb, black 58%, var(--ui-bg) 42%);
+  --story-event-card-overlay: rgba(0 0 0 / 0.52);
+  --story-event-media-control-bg: color-mix(in srgb, var(--ui-color-neutral-200) 68%, transparent);
+  --story-event-media-control-fg: var(--ui-color-neutral-950);
+  --story-event-media-control-shadow:
+    0 0 0 1px rgba(255 255 255 / 0.18),
+    0 12px 28px rgba(0 0 0 / 0.5);
+  --story-event-card-pill-bg: color-mix(in srgb, black 32%, var(--ui-bg-muted) 68%);
+  --story-event-card-pill-border: color-mix(in srgb, var(--ui-text-muted) 12%, var(--ui-border) 88%);
+  --story-event-card-shadow:
+    0 34px 82px -32px rgb(0 0 0 / 0.82),
+    0 16px 34px -18px rgb(0 0 0 / 0.56),
+    inset 0 1px 0 rgb(255 255 255 / 0.065),
+    inset 0 -1px 0 rgb(0 0 0 / 0.32);
 }
 
 /* ==========================================================================
@@ -1324,4 +1599,23 @@ body.app-fullscreen-viewport-lock {
 /* Utility: prevent wrapping in specific sidebar labels */
 .nowrap {
   white-space: nowrap;
+}
+
+.story-event-media-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.story-event-media-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.story-event-media-edge-shade {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.2),
+    transparent 18%,
+    transparent 82%,
+    rgba(0, 0, 0, 0.2)
+  );
 }

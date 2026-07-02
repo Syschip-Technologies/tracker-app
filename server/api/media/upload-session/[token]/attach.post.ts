@@ -2,6 +2,7 @@ import { createError } from 'h3';
 import { z } from 'zod';
 import { blob } from 'hub:blob';
 import { attachMediaToDay } from '~~/server/db/repositories/media';
+import { attachMediaToEvent, attachMediaToEventDraft, attachMediaToPhase } from '~~/server/db/repositories/story';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
 import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import {
@@ -36,9 +37,9 @@ export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
   const session = await requireValidMediaUploadToken(token);
   const parsed = BodySchema.parse(await readBody(event) ?? {});
-  const requestedDayDate = parsed.dayDate || session.dayDate;
+  const requestedDayDate = parsed.dayDate || (session.scope === 'journal' ? session.dayDate : '');
 
-  if (requestedDayDate > session.maxDayDate) {
+  if (session.scope === 'journal' && requestedDayDate > session.maxDayDate) {
     throw createError({ statusCode: 400, statusMessage: 'Future dates are not allowed' });
   }
 
@@ -115,7 +116,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  await attachMediaToDay(session.userId, requestedDayDate, {
+  const mediaInput = {
     mediaId: parsed.mediaId,
     mediaKind: parsed.mediaKind,
     originalPathname: parsed.originalPathname,
@@ -130,14 +131,26 @@ export default defineEventHandler(async (event) => {
     thumbHeight: parsed.thumbHeight ?? null,
     durationMs: parsed.mediaKind === 'video' ? parsed.durationMs ?? null : null,
     posterTimeMs: parsed.mediaKind === 'video' ? parsed.posterTimeMs ?? null : null,
-    source: 'phone',
+    source: 'phone' as const,
     originalFilename: parsed.originalFilename ?? null
-  });
+  };
 
-  invalidateAppDataCache(session.userId);
-  invalidateJournalMetaCache(session.userId);
-  invalidateHomeResurfacingCache(session.userId);
+  if (session.scope === 'story-event-draft') {
+    if (session.targetId && session.targetKind === 'phase') {
+      await attachMediaToPhase(session.userId, session.targetId, mediaInput);
+    } else if (session.targetId && session.targetKind === 'memory') {
+      await attachMediaToEvent(session.userId, session.targetId, mediaInput);
+    } else {
+      await attachMediaToEventDraft(session.userId, session.draftId, mediaInput);
+    }
+  } else {
+    await attachMediaToDay(session.userId, requestedDayDate, mediaInput);
+    invalidateAppDataCache(session.userId);
+    invalidateJournalMetaCache(session.userId);
+    invalidateHomeResurfacingCache(session.userId);
+  }
+
   disableCache(event);
   event.node.res.statusCode = 201;
-  return { ok: true, mediaId: parsed.mediaId, dayDate: requestedDayDate };
+  return { ok: true, mediaId: parsed.mediaId, dayDate: session.scope === 'journal' ? requestedDayDate : undefined };
 });

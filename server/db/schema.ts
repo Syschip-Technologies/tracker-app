@@ -147,6 +147,7 @@ export const storyPhases = sqliteTable('story_phases', {
   title: text('title').notNull(),
   startDate: text('start_date').notNull(),
   endDate: text('end_date'),
+  categoryId: text('category_id'),
   colorKey: text('color_key').notNull().default('violet'),
   description: text('description'),
   sortOrder: integer('sort_order').notNull().default(0),
@@ -163,6 +164,8 @@ export const storyEvents = sqliteTable('story_events', {
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
   eventDate: text('event_date').notNull(),
+  category: text('category').notNull().default('none'),
+  categoryId: text('category_id'),
   colorKey: text('color_key'),
   description: text('description'),
   phaseId: text('phase_id'),
@@ -177,6 +180,67 @@ export const storyEvents = sqliteTable('story_events', {
   })).onDelete('set null'),
   userEventDateIdx: index('idx_story_events_user_event_date').on(table.userId, table.eventDate),
   userPhaseIdx: index('idx_story_events_user_phase_id').on(table.userId, table.phaseId)
+}));
+
+export const storyEventMedia = sqliteTable('story_event_media', {
+  userId: text('user_id').notNull(),
+  eventId: text('event_id').notNull(),
+  mediaId: text('media_id').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.eventId, table.mediaId] }),
+  fkEvent: foreignKey(() => ({
+    columns: [table.userId, table.eventId],
+    foreignColumns: [storyEvents.userId, storyEvents.id],
+    name: 'fk_story_event_media_event'
+  })).onDelete('cascade'),
+  fkMedia: foreignKey(() => ({
+    columns: [table.userId, table.mediaId],
+    foreignColumns: [media.userId, media.id],
+    name: 'fk_story_event_media_media'
+  })).onDelete('cascade'),
+  eventSortIdx: index('idx_story_event_media_event_sort').on(table.userId, table.eventId, table.sortOrder, table.createdAt),
+  mediaIdx: index('idx_story_event_media_media').on(table.userId, table.mediaId)
+}));
+
+export const storyPhaseMedia = sqliteTable('story_phase_media', {
+  userId: text('user_id').notNull(),
+  phaseId: text('phase_id').notNull(),
+  mediaId: text('media_id').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.phaseId, table.mediaId] }),
+  fkPhase: foreignKey(() => ({
+    columns: [table.userId, table.phaseId],
+    foreignColumns: [storyPhases.userId, storyPhases.id],
+    name: 'fk_story_phase_media_phase'
+  })).onDelete('cascade'),
+  fkMedia: foreignKey(() => ({
+    columns: [table.userId, table.mediaId],
+    foreignColumns: [media.userId, media.id],
+    name: 'fk_story_phase_media_media'
+  })).onDelete('cascade'),
+  phaseSortIdx: index('idx_story_phase_media_phase_sort').on(table.userId, table.phaseId, table.sortOrder, table.createdAt),
+  mediaIdx: index('idx_story_phase_media_media').on(table.userId, table.mediaId)
+}));
+
+export const storyEventMediaDrafts = sqliteTable('story_event_media_drafts', {
+  userId: text('user_id').notNull(),
+  draftId: text('draft_id').notNull(),
+  mediaId: text('media_id').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.draftId, table.mediaId] }),
+  fkMedia: foreignKey(() => ({
+    columns: [table.userId, table.mediaId],
+    foreignColumns: [media.userId, media.id],
+    name: 'fk_story_event_media_drafts_media'
+  })).onDelete('cascade'),
+  draftSortIdx: index('idx_story_event_media_drafts_sort').on(table.userId, table.draftId, table.sortOrder, table.createdAt),
+  mediaIdx: index('idx_story_event_media_drafts_media').on(table.userId, table.mediaId)
 }));
 
 export const storyPlans = sqliteTable('story_plans', {
@@ -268,7 +332,9 @@ export const dayHabitsRelations = relations(dayHabits, ({ one }) => ({
 }));
 
 export const mediaRelations = relations(media, ({ many }) => ({
-  days: many(dayMedia)
+  days: many(dayMedia),
+  storyEvents: many(storyEventMedia),
+  storyPhases: many(storyPhaseMedia)
 }));
 
 export const dayMediaRelations = relations(dayMedia, ({ one }) => ({
@@ -278,6 +344,28 @@ export const dayMediaRelations = relations(dayMedia, ({ one }) => ({
   }),
   media: one(media, {
     fields: [dayMedia.userId, dayMedia.mediaId],
+    references: [media.userId, media.id]
+  })
+}));
+
+export const storyEventMediaRelations = relations(storyEventMedia, ({ one }) => ({
+  event: one(storyEvents, {
+    fields: [storyEventMedia.userId, storyEventMedia.eventId],
+    references: [storyEvents.userId, storyEvents.id]
+  }),
+  media: one(media, {
+    fields: [storyEventMedia.userId, storyEventMedia.mediaId],
+    references: [media.userId, media.id]
+  })
+}));
+
+export const storyPhaseMediaRelations = relations(storyPhaseMedia, ({ one }) => ({
+  phase: one(storyPhases, {
+    fields: [storyPhaseMedia.userId, storyPhaseMedia.phaseId],
+    references: [storyPhases.userId, storyPhases.id]
+  }),
+  media: one(media, {
+    fields: [storyPhaseMedia.userId, storyPhaseMedia.mediaId],
     references: [media.userId, media.id]
   })
 }));

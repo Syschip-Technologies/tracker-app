@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { clearDemoClientCaches, resetDemoStores } from '#imports';
+import { clearDemoClientCaches, resetDemoStores, useToast } from '#imports';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 

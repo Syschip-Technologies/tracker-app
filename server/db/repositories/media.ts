@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
-import { dayHabits, dayMedia, days, media } from '~~/server/db/schema';
+import { dayHabits, dayMedia, days, media, storyEventMedia, storyEventMediaDrafts, storyPhaseMedia } from '~~/server/db/schema';
 import type { MediaKind } from '~~/lib/domain/media';
 
 const nowIso = () => new Date().toISOString();
@@ -272,8 +272,29 @@ export async function detachMediaFromDay(userId: string, dayDate: string, mediaI
     .get();
   const typedStillReferenced = stillReferenced as { id: string } | undefined;
 
+  const stillReferencedByStoryEvent = await db
+    .select({ id: storyEventMedia.mediaId })
+    .from(storyEventMedia)
+    .where(and(eq(storyEventMedia.userId, userId), eq(storyEventMedia.mediaId, mediaId)))
+    .limit(1)
+    .get() as { id: string } | undefined;
+
+  const stillReferencedByStoryPhase = await db
+    .select({ id: storyPhaseMedia.mediaId })
+    .from(storyPhaseMedia)
+    .where(and(eq(storyPhaseMedia.userId, userId), eq(storyPhaseMedia.mediaId, mediaId)))
+    .limit(1)
+    .get() as { id: string } | undefined;
+
+  const stillReferencedByStoryDraft = await db
+    .select({ id: storyEventMediaDrafts.mediaId })
+    .from(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.mediaId, mediaId)))
+    .limit(1)
+    .get() as { id: string } | undefined;
+
   let deleted: { originalPathname: string; thumbPathname: string } | null = null;
-  if (!typedStillReferenced?.id) {
+  if (!typedStillReferenced?.id && !stillReferencedByStoryEvent?.id && !stillReferencedByStoryPhase?.id && !stillReferencedByStoryDraft?.id) {
     const existing = await getMediaRow(userId, mediaId);
     if (existing) {
       deleted = { originalPathname: existing.originalPathname, thumbPathname: existing.thumbPathname };
@@ -284,4 +305,30 @@ export async function detachMediaFromDay(userId: string, dayDate: string, mediaI
   await maybeDeleteEmptyDay(userId, dayDate);
 
   return { deleted };
+}
+
+export async function reorderMediaForDay(userId: string, dayDate: string, mediaIds: string[]): Promise<DayMediaItem[]> {
+  const db = getDb();
+  const current = await listMediaForDay(userId, dayDate);
+  const currentIds = new Set(current.map((item) => item.id));
+  const seen = new Set<string>();
+  const requested = mediaIds.filter((id) => {
+    if (!currentIds.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const finalOrder = [
+    ...requested,
+    ...current.map((item) => item.id).filter((id) => !seen.has(id))
+  ];
+
+  for (let index = 0; index < finalOrder.length; index += 1) {
+    const mediaId = finalOrder[index]!;
+    await db.update(dayMedia)
+      .set({ sortOrder: index })
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate), eq(dayMedia.mediaId, mediaId)))
+      .run();
+  }
+
+  return await listMediaForDay(userId, dayDate);
 }
