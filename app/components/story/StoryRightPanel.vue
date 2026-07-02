@@ -450,7 +450,7 @@ const lifeProgress = computed(() => {
         <div class="group/life relative mt-3 h-7">
           <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
           <div
-            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,var(--ui-text-highlighted))]"
+            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-fill)]"
             :style="{ width: `${lifeProgress.percent}%` }"
           />
           <div
@@ -653,7 +653,7 @@ const lifeProgress = computed(() => {
         <div v-if="showSelectedYearProgress" class="group/progress relative mt-4 mb-4 h-9">
           <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
           <div
-            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_82%,var(--ui-text-highlighted))]"
+            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-fill)]"
             :style="{ width: `${selectedYearProgress}%` }"
           />
           <div
