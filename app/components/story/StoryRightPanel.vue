@@ -422,13 +422,7 @@ const lifeProgress = computed(() => {
 
       <div class="space-y-3 border-b border-[color:var(--story-right-panel-divider)] pb-4">
         <div class="grid grid-cols-2 gap-2.5">
-          <UTooltip class="w-full" :content="{ side: 'bottom' }">
-            <template #content>
-              <div class="space-y-1 text-[11px] font-medium leading-snug">
-                <div>Add a longer-running chapter that spans part of your life.</div>
-                <div class="text-muted">Example: First job</div>
-              </div>
-            </template>
+          <UTooltip class="w-full" text="Phase: a life chapter, e.g. First job." :content="{ side: 'bottom' }">
             <UButton
               block
               color="neutral"
@@ -439,13 +433,7 @@ const lifeProgress = computed(() => {
               @click="emit('create-phase')"
             />
           </UTooltip>
-          <UTooltip class="w-full" :content="{ side: 'bottom' }">
-            <template #content>
-              <div class="space-y-1 text-[11px] font-medium leading-snug">
-                <div>Add a specific dated moment to place on your story.</div>
-                <div class="text-muted">Example: Graduation day</div>
-              </div>
-            </template>
+          <UTooltip class="w-full" text="Memory: a dated moment, e.g. Graduation day." :content="{ side: 'bottom' }">
             <UButton
               block
               color="neutral"
