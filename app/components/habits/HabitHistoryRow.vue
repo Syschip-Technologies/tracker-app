@@ -124,7 +124,7 @@ function barHeightFor(item: HabitHistoryItem) {
   if (isMostRecentHistoryItem(item)) return '25%';
   if (!item.isCurrent && item.tone === 'neutral') return '25%';
   if (item.tone === 'success') return '25%';
-  if (item.tone === 'warning' || item.tone === 'error') return '25%';
+  if (item.tone === 'warning' || item.tone === 'error') return '14%';
   return '0%';
 }
 

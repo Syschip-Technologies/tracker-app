@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
-import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
+import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
@@ -40,12 +40,6 @@ const contentBlurClass = computed(() => (
     : 'blur-0'
 ));
 
-type PhotoLayoutMode = 'single' | 'duo-columns' | 'duo-stack' | 'duo-feature-left' | 'duo-feature-right';
-type PhotoPresentation = {
-  mode: PhotoLayoutMode;
-  items: ResurfacingMedia[];
-};
-
 const bodyText = computed(() => {
   const text = props.card.snippet || props.card.longText || '';
   const normalised = text.trim().toLowerCase();
@@ -76,7 +70,6 @@ type ResurfacingTheme = {
   label: string;
   detailLabel: string;
   icon: string;
-  accent: string;
   supportingLabel: string;
 };
 
@@ -87,23 +80,20 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Journal Entry',
         detailLabel: 'From your journal',
         icon: 'i-lucide-notebook-pen',
-        accent: 'var(--ui-primary)',
-        supportingLabel: 'Journal media'
+        supportingLabel: 'Journal memory'
       };
     case 'media-day':
       return {
         label: 'Journal Media',
         detailLabel: 'Captured that day',
         icon: 'i-lucide-image',
-        accent: 'var(--ui-primary)',
-        supportingLabel: 'Saved media'
+        supportingLabel: 'Saved memory'
       };
     case 'story-event':
       return {
         label: 'Story Event',
         detailLabel: 'Saved in My Story',
         icon: 'i-lucide-flag',
-        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story event'
       };
     case 'phase-start':
@@ -111,7 +101,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase Start',
         detailLabel: 'A new phase began',
         icon: 'i-lucide-milestone',
-        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story marker'
       };
     case 'phase-end':
@@ -119,7 +108,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase End',
         detailLabel: 'A phase came to a close',
         icon: 'i-lucide-milestone',
-        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story marker'
       };
     case 'habit-milestone':
@@ -127,7 +115,6 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Habit Achievement',
         detailLabel: 'A consistency milestone',
         icon: 'i-lucide-sparkles',
-        accent: 'var(--journal-green-bg)',
         supportingLabel: 'Achievement'
       };
     default:
@@ -135,21 +122,28 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Memory',
         detailLabel: 'From your history',
         icon: 'i-lucide-history',
-        accent: 'var(--ui-primary)',
         supportingLabel: 'Saved memory'
       };
   }
 });
 
-const cardToneStyle = computed<Record<string, string>>(() => ({
-  '--resurface-accent': sourceTheme.value.accent,
-  '--home-card-accent': props.card.sourceKind === 'habit-milestone'
-    ? 'var(--resurface-habit-accent)'
-    : sourceTheme.value.accent,
-  '--resurface-photo-surface': 'color-mix(in srgb, var(--resurface-accent) 11%, var(--home-panel-elevated-bg))',
-  '--home-card-accent-top-strength': '16%',
-  '--home-card-accent-bottom-strength': '9%'
-}));
+const resurfacingToneClass = computed(() => {
+  switch (props.card.sourceKind) {
+    case 'journal-day':
+      return 'home-resurfacing-card--journal';
+    case 'media-day':
+      return 'home-resurfacing-card--media';
+    case 'story-event':
+      return 'home-resurfacing-card--story';
+    case 'phase-start':
+    case 'phase-end':
+      return 'home-resurfacing-card--phase';
+    case 'habit-milestone':
+      return 'home-resurfacing-card--habit';
+    default:
+      return 'home-resurfacing-card--default';
+  }
+});
 
 const captionHeadline = computed(() => {
   const headline = props.card.headline.trim();
@@ -177,7 +171,7 @@ const photoCaptionText = computed(() => {
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
 const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
-const bodySectionLabelOrnamentClass = 'inline-flex items-center text-[color:color-mix(in_srgb,var(--resurface-accent)_42%,var(--ui-text-muted))]';
+const bodySectionLabelOrnamentClass = 'home-resurfacing-section-ornament inline-flex items-center';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
 const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
 const photoResurfacingTextSectionClass = 'space-y-2.5 text-center';
@@ -186,50 +180,20 @@ const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
 const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 const photoFrameClass = computed(() => [
   'home-resurfacing-media-frame relative overflow-hidden rounded-t-sm border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
+  `home-resurfacing-media-frame--${activePhotoPresentation.value.mode}`,
   hasPhotoText.value ? 'rounded-b-none border-b-0' : 'rounded-b-sm'
 ].join(' '));
-const photoCellDividerClass = (index: number) => {
-  if (!isRenderedPhotoDuo.value || index !== 0) return '';
-  return activePhotoPresentation.value.mode === 'duo-stack'
-    ? 'border-b-8 border-[color:var(--resurface-photo-surface)]'
-    : 'border-r-8 border-[color:var(--resurface-photo-surface)]';
-};
 
 const bestSinglePhoto = computed(() => {
   const items = mediaItems.value;
   return items[0] ?? null;
 });
 
-const bestDuoLayout = computed(() => {
-  const items = mediaItems.value.slice(0, 2);
-  if (items.length < 2) {
-    return 'duo-columns' as PhotoLayoutMode;
-  }
-  return 'duo-columns' as PhotoLayoutMode;
-});
-
-const computedPhotoPresentation = computed<PhotoPresentation>(() => {
-  if (!hasMedia.value) return { mode: 'single', items: [] };
-  const items = mediaItems.value;
-  const primary = items[0] ?? null;
-  if (!primary) return { mode: 'single', items: [] };
-
-  const prefersDuo = props.card.layout === 'photo-duo' && mediaItems.value.length >= 2;
-  if (!prefersDuo) {
-    return { mode: 'single', items: [primary] };
-  }
-
-  return {
-    mode: bestDuoLayout.value,
-    items: items.slice(0, 2)
-  };
-});
-
-const activePhotoPresentation = computed<PhotoPresentation>(() => computedPhotoPresentation.value);
-const isRenderedPhotoDuo = computed(() => activePhotoPresentation.value.mode !== 'single' && activePhotoPresentation.value.items.length >= 2);
+const activePhotoPresentation = computed(() => chooseHomeResurfacingPhotoPresentation(props.card));
+const isRenderedPhotoGrid = computed(() => activePhotoPresentation.value.mode !== 'single' && activePhotoPresentation.value.items.length >= 2);
 const primaryMediaItem = computed(() => activePhotoPresentation.value.items[0] ?? bestSinglePhoto.value ?? mediaItems.value[0] ?? null);
 const renderedMediaItems = computed(() => {
-  if (isRenderedPhotoDuo.value) return activePhotoPresentation.value.items.slice(0, 2);
+  if (isRenderedPhotoGrid.value) return activePhotoPresentation.value.items;
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
 
@@ -273,10 +237,13 @@ const exportFileName = computed(() => {
   const sourcePart = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   return `from-your-journey-${sourcePart}-${datePart}.png`;
 });
-const duoGridClass = computed(() => {
-  if (activePhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
-  return 'grid-cols-[var(--resurface-duo-col-a)_var(--resurface-duo-col-b)]';
-});
+const photoGridClass = computed(() => `home-resurfacing-photo-grid home-resurfacing-photo-grid--${activePhotoPresentation.value.mode}`);
+const photoCellClass = (index: number) => [
+  'home-resurfacing-photo-cell flex min-h-0 items-center justify-center overflow-hidden rounded-none',
+  index === 0 ? 'home-resurfacing-photo-cell--primary' : '',
+  index >= 2 ? 'home-resurfacing-photo-cell--optional' : '',
+  index >= 3 ? 'home-resurfacing-photo-cell--large-only' : ''
+].filter(Boolean).join(' ');
 
 const photoLayoutStyle = computed<Record<string, string>>(() => getHomeResurfacingLayoutStyle(props.card));
 
@@ -288,13 +255,18 @@ function displayMediaSrc(item: ResurfacingMedia) {
   return item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl;
 }
 
-const cardStyle = computed<Record<string, string>>(() => ({
-  ...cardToneStyle.value,
-  ...photoLayoutStyle.value
-}));
+function mediaLoading(index: number) {
+  return index < 2 ? 'eager' : 'lazy';
+}
+
+function mediaFetchPriority(index: number) {
+  if (index === 0) return 'high';
+  if (index === 1) return 'auto';
+  return 'low';
+}
 
 useHead(() => ({
-  link: renderedMediaItems.value.map((item, index) => ({
+  link: renderedMediaItems.value.slice(0, 2).map((item, index) => ({
     key: `resurfacing-media-${props.card.candidateKey}-${item.mediaId}`,
     rel: 'preload',
     as: 'image',
@@ -439,8 +411,8 @@ watch(
 <template>
   <div
     ref="cardShell"
-    class="home-resurfacing-card-shell w-full"
-    :style="cardStyle"
+    :class="['home-resurfacing-card-shell w-full', resurfacingToneClass]"
+    :style="photoLayoutStyle"
   >
     <UCard
       :ui="{
@@ -517,31 +489,29 @@ watch(
           <div class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-t from-black/28 via-black/6 to-transparent" />
 
           <div
-            v-if="isRenderedPhotoDuo"
-            class="grid h-full w-full min-h-0 gap-0"
-            :class="duoGridClass"
+            v-if="isRenderedPhotoGrid"
+            :class="photoGridClass"
           >
             <div
               v-for="(item, index) in renderedMediaItems"
               :key="item.mediaId"
-              class="flex min-h-0 items-center justify-center overflow-hidden rounded-none"
-              :class="photoCellDividerClass(index)"
+              :class="photoCellClass(index)"
             >
               <button
                 type="button"
                 class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
                 :class="isVideoMediaItem(item) ? 'cursor-pointer' : 'cursor-zoom-in'"
-                :aria-label="`Open media ${renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId) + 1}`"
-                @click="openSlideshow(renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId))"
+                :aria-label="`Open media ${index + 1}`"
+                @click="openSlideshow(index)"
               >
                 <img
                   :src="displayMediaSrc(item)"
                   :data-resurfacing-media-id="item.mediaId"
                   alt=""
                   class="app-image-cover-bleed"
-                  loading="eager"
+                  :loading="mediaLoading(index)"
                   decoding="async"
-                  fetchpriority="high"
+                  :fetchpriority="mediaFetchPriority(index)"
                 >
                 <div
                   v-if="isVideoMediaItem(item)"
@@ -617,7 +587,7 @@ watch(
                 </p>
                 <p v-if="habitAchievementContext" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-toned [text-wrap:balance]">
                   in your
-                  <span class="font-semibold text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
+                  <span class="home-resurfacing-habit-context font-semibold text-highlighted underline underline-offset-4 decoration-dotted">
                     {{ habitAchievementContext }}
                   </span>
                   habit!
@@ -626,7 +596,7 @@ watch(
             </div>
 
             <div v-if="habitAchievementMessage" class="-mx-5 w-auto pb-2 pt-3 sm:-mx-6">
-              <div class="w-full bg-[radial-gradient(136%_124%_at_50%_14%,var(--resurface-habit-surface)_0%,var(--resurface-habit-surface)_44%,var(--resurface-habit-surface-soft)_100%)] px-5 py-3 sm:px-6">
+              <div class="home-resurfacing-habit-message w-full px-5 py-3 sm:px-6">
                 <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
                   {{ habitAchievementMessage }}
                 </p>
@@ -641,7 +611,7 @@ watch(
         >
           <div
             v-if="hasPhotoText"
-            class="mx-auto w-full rounded-b-sm rounded-t-none bg-[radial-gradient(138%_126%_at_50%_14%,var(--resurface-photo-surface)_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
+            class="home-resurfacing-photo-caption mx-auto w-full rounded-b-sm rounded-t-none px-5 py-4"
           >
             <div :class="photoResurfacingTextSectionClass">
               <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">
@@ -732,6 +702,7 @@ watch(
 
 <style scoped>
 .home-resurfacing-card-shell {
+  container-type: inline-size;
   max-width: var(--resurface-card-max-width, 100%);
   min-width: var(--resurface-card-min-width, 0);
   margin-inline: auto;
@@ -743,6 +714,33 @@ watch(
   max-height: max(14rem, var(--resurface-media-max-height, 34rem));
   max-width: 100%;
   width: 100%;
+}
+
+.home-resurfacing-photo-grid {
+  background: var(--resurface-photo-surface);
+  display: grid;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+}
+
+.home-resurfacing-photo-grid--duo-columns {
+  grid-template-columns: minmax(0, var(--resurface-duo-col-a)) minmax(0, var(--resurface-duo-col-b));
+}
+
+.home-resurfacing-photo-grid--mosaic-three {
+  grid-template-columns: minmax(0, var(--resurface-feature-col, 2fr)) minmax(0, var(--resurface-side-col, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell--primary {
+  grid-row: span 2;
+}
+
+.home-resurfacing-photo-grid--quad-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
 }
 
 .home-resurfacing-photo-button {
@@ -774,6 +772,70 @@ watch(
   .home-resurfacing-card-shell {
     margin-inline: auto 0;
     width: 100%;
+  }
+}
+
+@container (max-width: 37.99rem) {
+  .home-resurfacing-media-frame--mosaic-three,
+  .home-resurfacing-media-frame--quad-grid {
+    aspect-ratio: var(--resurface-single-frame-ratio, var(--resurface-frame-ratio, 1.333));
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three,
+  .home-resurfacing-photo-grid--quad-grid {
+    display: block;
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell,
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell {
+    height: 100%;
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell:nth-child(n+2),
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell:nth-child(n+2) {
+    display: none;
+  }
+}
+
+@container (min-width: 38rem) and (max-width: 51.99rem) {
+  .home-resurfacing-media-frame--mosaic-three,
+  .home-resurfacing-media-frame--quad-grid {
+    aspect-ratio: var(--resurface-compact-frame-ratio, var(--resurface-frame-ratio, 1.333));
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three,
+  .home-resurfacing-photo-grid--quad-grid {
+    grid-template-columns: minmax(0, var(--resurface-duo-col-a)) minmax(0, var(--resurface-duo-col-b));
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell--primary,
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell--primary {
+    grid-row: auto;
+  }
+
+  .home-resurfacing-photo-grid--mosaic-three .home-resurfacing-photo-cell:nth-child(n+3),
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell:nth-child(n+3) {
+    display: none;
+  }
+}
+
+@container (min-width: 52rem) and (max-width: 61.99rem) {
+  .home-resurfacing-media-frame--quad-grid {
+    aspect-ratio: var(--resurface-medium-frame-ratio, var(--resurface-frame-ratio, 1.333));
+  }
+
+  .home-resurfacing-photo-grid--quad-grid {
+    grid-template-columns: minmax(0, var(--resurface-feature-col, 2fr)) minmax(0, var(--resurface-side-col, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell--primary {
+    grid-row: span 2;
+  }
+
+  .home-resurfacing-photo-grid--quad-grid .home-resurfacing-photo-cell:nth-child(n+4) {
+    display: none;
   }
 }
 </style>

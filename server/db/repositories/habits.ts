@@ -308,7 +308,7 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
   const configId = crypto.randomUUID();
   const now = nowIso();
   const startDate = parsed.startDate ?? todayKey();
-  const missedEntryMode = parsed.missedEntryMode ?? 'neutral';
+  const missedEntryMode = parsed.missedEntryMode ?? (parsed.config.direction === 'at-least' ? 'not-done' : 'neutral');
   const db = getDb();
 
   const nextSortRow = await db

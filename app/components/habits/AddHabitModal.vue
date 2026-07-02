@@ -227,7 +227,9 @@ const measurementEveryUnit = ref<'day' | 'week' | 'month'>('day');
 const customCountLabel = ref(false);
 const customCountSingular = ref('');
 const customCountPlural = ref('');
-const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
+const defaultMissedEntryModeForDirection = (direction: 'at-least' | 'at-most') => direction === 'at-least' ? 'not-done' : 'neutral';
+const missedEntryMode = ref<'neutral' | 'not-done'>(defaultMissedEntryModeForDirection('at-least'));
+const missedEntryModeTouched = ref(false);
 const startDate = ref(todayDateKey.value);
 const endDate = ref<string | null>(null);
 const habitsApi = useHabitsApi();
@@ -810,6 +812,11 @@ watch([measurementEveryUnit, measurementEveryInterval], () => {
   if (next !== raw) measurementEveryInterval.value = next;
 });
 
+watch(goalDirection, (direction) => {
+  if (mode.value !== 'create' || missedEntryModeTouched.value) return;
+  missedEntryMode.value = defaultMissedEntryModeForDirection(direction);
+});
+
 watch(isDailyOncePerDay, (v) => {
   if (v) frequencyCount.value = 1;
 });
@@ -1013,7 +1020,8 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
   customCountLabel.value = false;
   customCountSingular.value = '';
   customCountPlural.value = '';
-  missedEntryMode.value = 'neutral';
+  missedEntryMode.value = defaultMissedEntryModeForDirection('at-least');
+  missedEntryModeTouched.value = false;
   startDate.value = todayDateKey.value;
 	  endDate.value = null;
 	  applyScope.value = 'future';
@@ -1449,7 +1457,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
                 <div class="space-y-4 mt-1">
                   <div class="space-y-3">
                     <UFormField label="Mark days where you've missed an entry as:">
-                      <URadioGroup v-model="missedEntryMode" :items="missedOptions" />
+                      <URadioGroup v-model="missedEntryMode" :items="missedOptions" @update:model-value="missedEntryModeTouched = true" />
                     </UFormField>
                   </div>
 

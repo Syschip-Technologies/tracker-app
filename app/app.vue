@@ -1,7 +1,7 @@
 <script setup lang="ts">
 useSeoMeta({
-  title: 'Tracker App',
-  description: 'A personal life logging and habit tracker app.'
+  title: 'All My Days',
+  description: 'A personal life logging, memory, and habit tracking app.'
 })
 
 const overlayScrollBody = { padding: 0, margin: 0 } as const;

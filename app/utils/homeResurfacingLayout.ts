@@ -1,5 +1,12 @@
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
 
+export type HomeResurfacingPhotoLayoutMode = 'single' | 'duo-columns' | 'mosaic-three' | 'quad-grid';
+
+export type HomeResurfacingPhotoPresentation = {
+  mode: HomeResurfacingPhotoLayoutMode;
+  items: ResurfacingMedia[];
+};
+
 function mediaRatio(item: ResurfacingMedia | null | undefined) {
   if (!item) return 4 / 3;
   if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
@@ -17,6 +24,39 @@ function roundedRatio(value: number) {
   return Math.max(0.45, Math.min(3.4, value));
 }
 
+function layoutRatio(value: number) {
+  return Math.max(0.7, Math.min(2.9, value));
+}
+
+function isExtremeRatio(item: ResurfacingMedia) {
+  const ratio = mediaRatio(item);
+  return ratio < 0.55 || ratio > 2.35;
+}
+
+function isPortrait(item: ResurfacingMedia) {
+  return mediaRatio(item) < 0.88;
+}
+
+export function chooseHomeResurfacingPhotoPresentation(
+  card: ResurfacingCardPayload | null | undefined
+): HomeResurfacingPhotoPresentation {
+  const items = card?.media.slice(0, 4) ?? [];
+  const primary = items[0] ?? null;
+  if (!primary) return { mode: 'single', items: [] };
+
+  const prefersMultiPhoto = card?.layout === 'photo-duo' && items.length >= 2;
+  if (!prefersMultiPhoto) return { mode: 'single', items: [primary] };
+  if (items.length === 2) return { mode: 'duo-columns', items };
+
+  const hasExtremeMedia = items.some(isExtremeRatio);
+  if (hasExtremeMedia) return { mode: 'duo-columns', items: items.slice(0, 2) };
+
+  const portraitCount = items.filter(isPortrait).length;
+  if (items.length >= 4 && portraitCount <= 1) return { mode: 'quad-grid', items };
+
+  return { mode: 'mosaic-three', items: items.slice(0, 3) };
+}
+
 export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | null | undefined): Record<string, string> {
   if (!card || card.media.length === 0) {
     return {
@@ -27,25 +67,44 @@ export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | nul
 
   const hasPhotoText = Boolean((card.snippet || '').trim()) || Boolean((card.longText || '').trim());
   const chromeRem = hasPhotoText ? 16.5 : 12.5;
-  const items = card.media.slice(0, 2);
-  const isDuo = (card.layout === 'photo-duo' || items.length > 1) && items.length >= 2;
+  const presentation = chooseHomeResurfacingPhotoPresentation(card);
+  const items = presentation.items;
   const firstRatio = roundedRatio(mediaRatio(items[0]));
   const secondRatio = roundedRatio(mediaRatio(items[1]));
-  const frameRatio = isDuo
-    ? roundedRatio(firstRatio + secondRatio)
-    : firstRatio;
-  const targetMaxRem = isDuo
-    ? 58
-    : frameRatio < 0.9
-      ? 34
-      : frameRatio > 1.35
-        ? 54
-        : 42;
+  const thirdRatio = roundedRatio(mediaRatio(items[2]));
+  const fourthRatio = roundedRatio(mediaRatio(items[3]));
+  const duoRatio = roundedRatio(firstRatio + secondRatio);
+  const mosaicRatio = layoutRatio(firstRatio + ((secondRatio + thirdRatio) / 4));
+  const quadRatio = layoutRatio((firstRatio + secondRatio + thirdRatio + fourthRatio) / 4);
+  const frameRatio = presentation.mode === 'quad-grid'
+    ? quadRatio
+    : presentation.mode === 'mosaic-three'
+      ? mosaicRatio
+      : presentation.mode === 'duo-columns'
+        ? duoRatio
+        : firstRatio;
+  const compactFrameRatio = items.length >= 2 ? duoRatio : firstRatio;
+  const targetMaxRem = presentation.mode === 'quad-grid'
+    ? 56
+    : presentation.mode === 'mosaic-three'
+      ? 54
+      : presentation.mode === 'duo-columns'
+        ? 58
+        : frameRatio < 0.9
+          ? 34
+          : frameRatio > 1.35
+            ? 54
+            : 42;
 
   return {
     '--resurface-frame-ratio': String(frameRatio),
+    '--resurface-single-frame-ratio': String(firstRatio),
+    '--resurface-compact-frame-ratio': String(compactFrameRatio),
+    '--resurface-medium-frame-ratio': String(mosaicRatio),
     '--resurface-duo-col-a': `${firstRatio}fr`,
     '--resurface-duo-col-b': `${secondRatio}fr`,
+    '--resurface-feature-col': `${firstRatio}fr`,
+    '--resurface-side-col': `${Math.max(0.7, ((secondRatio + thirdRatio) / 2) / 2)}fr`,
     '--resurface-photo-chrome': `${chromeRem}rem`,
     '--resurface-card-min-width': 'min(100%, 22rem)',
     '--resurface-card-target-max': `${targetMaxRem}rem`,
