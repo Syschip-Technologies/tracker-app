@@ -232,7 +232,6 @@ const showPhaseDescriptions = computed(() => (
 ));
 
 const EVENT_ROW_HEIGHT = 248;
-const EVENT_ROW_PADDING_Y = 24;
 const MARKER_ROW_HEIGHT = 92;
 const SECTION_HEADER_HEIGHT = 0;
 const CANVAS_CONTENT_TOP_PX = 0;
@@ -283,7 +282,6 @@ const PHASE_MARKER_DATE_CHAR_WIDTH_PX = 7.8;
 const PHASE_MARKER_DATE_CHROME_WIDTH_PX = 64;
 const PHASE_MARKER_TITLE_LINE_HEIGHT_PX = 19;
 const PHASE_MARKER_TEXT_CHROME_HEIGHT_PX = 62;
-const PHASE_MARKER_GAP_PX = 8;
 const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
 const PHASE_MARKER_CLEARANCE_PX = 14;
@@ -741,7 +739,6 @@ const storyFieldRightPx = computed(() => Math.max(storyFieldLeftPx.value, canvas
 const storyFieldWidthPx = computed(() => Math.max(1, storyFieldRightPx.value - storyFieldLeftPx.value));
 const centerlineX = computed(() => Math.round(storyFieldLeftPx.value + (storyFieldWidthPx.value / 2)));
 const eventCardMinLeftPx = computed(() => storyFieldLeftPx.value);
-const spineCorridorHalfWidthPx = computed(() => Math.max(48, Math.min(72, Math.round(storyFieldWidthPx.value * 0.046))));
 const spineOuterGapPx = computed(() => CARD_SPINE_MIN_GAP_PX + Math.ceil(STORY_RIBBON_BAND_THICKNESS_PX / 2));
 const eventCardWidthPx = computed(() => {
   const leftAvailableWidth = centerlineX.value - spineOuterGapPx.value - eventCardMinLeftPx.value;

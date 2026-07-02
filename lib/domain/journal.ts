@@ -14,7 +14,6 @@ export const JOURNAL_PRESET_SWATCH_VALUES = [
   'orange',
   'pink',
   'red',
-  'yellow',
   'teal',
   'indigo',
   'purple'
@@ -102,7 +101,6 @@ export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: 
   { value: 'orange', label: 'Orange' },
   { value: 'pink', label: 'Pink' },
   { value: 'red', label: 'Red' },
-  { value: 'yellow', label: 'Yellow' },
   { value: 'teal', label: 'Teal' },
   { value: 'indigo', label: 'Indigo' },
   { value: 'purple', label: 'Purple' }

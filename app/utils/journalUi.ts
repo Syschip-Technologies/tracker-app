@@ -12,7 +12,6 @@ const JOURNAL_SWATCH_VARS: Record<JournalPresetSwatch, string> = {
   orange: '--color-orange-500',
   pink: '--color-pink-500',
   red: '--color-red-500',
-  yellow: '--color-yellow-500',
   teal: '--color-teal-500',
   indigo: '--color-indigo-500',
   purple: '--color-purple-500'
