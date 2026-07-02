@@ -515,7 +515,7 @@ export function getHomeHabitStatusSummary(
   }
 
   if (hasExplicitNegativeBinaryAtLeastReport) {
-    return makeSummary('at-risk', 'Not done', 'neutral', 'in-progress');
+    return makeSummary('behind-goal', 'Not done', 'error', 'behind');
   }
 
   if (isDaily && !hasTodayReport) {

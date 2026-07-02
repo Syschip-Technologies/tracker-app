@@ -788,7 +788,7 @@ const open = computed({
   <UModal
     v-model:open="open"
     title="Settings"
-    description="Update your tracker preferences."
+    description="Update your All My Days preferences."
     :ui="{ header: 'sr-only', content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg border-0 ring-0 shadow-none overflow-hidden' }"
   >
     <template #content>

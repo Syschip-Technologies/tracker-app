@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { defineShortcuts } from '#imports';
 import { useTodayDateParts } from '~/composables/useTodayState';
 
 const route = useRoute();
@@ -118,7 +117,7 @@ const toggleStoryPanel = () => {
 };
 
 const breadcrumbItems = computed(() => {
-  const items: Array<{ label: string; to: string }> = [{ label: 'Tracker', to: '/app' }];
+  const items: Array<{ label: string; to: string }> = [{ label: 'All My Days', to: '/app' }];
   const view = currentView.value;
 
   if (view === 'home') return items;
@@ -195,14 +194,33 @@ const handleNext = () => {
   setYear(year.value + 1);
 };
 
-defineShortcuts(computed(() => ({
-  arrowleft: showJournalControls.value && !prevDisabled.value
-    ? { usingInput: false, handler: handlePrev }
-    : false,
-  arrowright: showJournalControls.value && !nextDisabled.value
-    ? { usingInput: false, handler: handleNext }
-    : false
-})));
+const isUsingTextInput = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) return false;
+  const tagName = target.tagName;
+  return tagName === 'INPUT'
+    || tagName === 'TEXTAREA'
+    || target.isContentEditable;
+};
+
+const onHeaderKeydown = (event: KeyboardEvent) => {
+  if (!showJournalControls.value || isUsingTextInput(event.target)) return;
+  if (event.key === 'ArrowLeft' && !prevDisabled.value) {
+    event.preventDefault();
+    handlePrev();
+  } else if (event.key === 'ArrowRight' && !nextDisabled.value) {
+    event.preventDefault();
+    handleNext();
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', onHeaderKeydown);
+});
+onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener('keydown', onHeaderKeydown);
+  }
+});
 
 const menuOpen = ref(false);
 const openOptionsModal = () => {
@@ -278,11 +296,11 @@ const journalControlsStyle = computed(() => ({
           />
         </UTooltip>
 
-        <Logo class="h-7 w-7 flex-none" />
+        <Logo class="h-6 flex-none" />
         <UBreadcrumb
           :key="routePath"
           :items="breadcrumbItems"
-          class="min-w-0 font-display text-base leading-tight"
+          class="min-w-0 font-display text-base"
           :ui="{ root: 'min-w-0', list: 'flex min-w-0 items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight min-w-0', linkLabel: 'truncate text-base leading-tight' }"
         >
           <template #separator>

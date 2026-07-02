@@ -92,6 +92,25 @@ const previewKvNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, '
 const previewCacheNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'CACHE', 'id')
 const previewR2BucketName = extractWranglerBindingValue(previewWranglerJsonc, 'BLOB', 'bucket_name')
 
+const VITE_OPTIMIZE_DEPS_INCLUDE = [
+  '@internationalized/date',
+  '@sentry/browser',
+  '@sentry/nuxt',
+  '@nuxt/ui > prosemirror-state',
+  '@nuxt/ui > prosemirror-transform',
+  '@nuxt/ui > prosemirror-model',
+  '@nuxt/ui > prosemirror-view',
+  '@nuxt/ui > prosemirror-gapcursor',
+  '@supabase/supabase-js',
+  '@vueuse/core',
+  'html-to-image',
+  'uqr',
+  'vidstack/player',
+  'vidstack/player/layouts/plyr',
+  'vidstack/player/ui',
+  'zod',
+]
+
 if (isLocalDev && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
   throw new Error(
     'Missing Cloudflare credentials for local remote dev. Set NUXT_HUB_CLOUDFLARE_ACCOUNT_ID and NUXT_HUB_CLOUDFLARE_API_TOKEN.'
@@ -249,12 +268,12 @@ export default defineNuxtConfig({
   app: {
     head: {
       link: [
-        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
-        { rel: 'shortcut icon', href: '/favicon.ico' },
-        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
-        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
-        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png' },
-        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/icon-512.png' }
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=2' },
+        { rel: 'shortcut icon', href: '/favicon.ico?v=2' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png?v=2' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png?v=2' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png?v=2' },
+        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/icon-512.png?v=2' }
       ],
       script: []
     }
@@ -601,32 +620,26 @@ export default defineNuxtConfig({
     }
   },
   vite: {
-    cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : 'node_modules/.cache/vite',
+    cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : '.cache/vite',
     server: disableHmr ? { hmr: false } : undefined,
     optimizeDeps: {
-      include: [
-        '@internationalized/date',
-        '@sentry/browser',
-        '@sentry/nuxt',
-        '@nuxt/ui > prosemirror-state',
-        '@nuxt/ui > prosemirror-transform',
-        '@nuxt/ui > prosemirror-model',
-        '@nuxt/ui > prosemirror-view',
-        '@nuxt/ui > prosemirror-gapcursor',
-        '@supabase/supabase-js',
-        '@vueuse/core',
-        'cookie',
-        'html-to-image',
-        'prosemirror-state',
-        'prosemirror-transform',
-        'prosemirror-model',
-        'prosemirror-view',
-        'prosemirror-gapcursor',
-        'uqr',
-        'zod',
-      ]
+      include: VITE_OPTIMIZE_DEPS_INCLUDE,
     },
     plugins: [
+      {
+        name: 'tracker:optimize-client-dependencies',
+        configEnvironment: {
+          order: 'post',
+          handler(name, config) {
+            if (name !== 'client') return
+            config.optimizeDeps ||= {}
+            config.optimizeDeps.include = Array.from(new Set([
+              ...(config.optimizeDeps.include ?? []),
+              ...VITE_OPTIMIZE_DEPS_INCLUDE,
+            ]))
+          },
+        },
+      },
       {
         name: 'fix-cookie-cjs-in-browser',
         enforce: 'pre',

@@ -6,18 +6,11 @@ import type { JournalStatusSelections } from '~~/lib/domain/journal';
 import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
-import { resolveThemeMode } from '~~/lib/utils/themePreferences';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 
 definePageMeta({ appView: 'home' });
 
 const todayKey = useTodayKeyState().value;
-const ssrModeCookie = import.meta.server ? useCookie<string | null>('nuxt-color-mode').value : null;
-const ssrResolvedThemeCookie = import.meta.server ? useCookie<string | null>('tracker-theme-resolved').value : null;
-const ssrTheme = import.meta.server
-  ? resolveThemeMode(ssrModeCookie, ssrResolvedThemeCookie)
-  : 'light';
-const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: ssrTheme } as any);
 
 const supabaseUser = useSupabaseUser();
 const {
@@ -154,35 +147,6 @@ const mobileHeaderDateLabel = computed(() => {
     year: 'numeric'
   }).format(date);
 });
-
-const activePhaseHeaderStyle = computed(() => ({
-  background: colorMode.value === 'dark'
-    ? 'color-mix(in srgb, var(--ui-primary) 34%, var(--home-panel-elevated-bg))'
-    : `
-      radial-gradient(
-        158% 138% at 50% 22%,
-        color-mix(in srgb, var(--ui-primary) 20%, var(--home-panel-glass-top)) 0%,
-        color-mix(in srgb, var(--ui-primary) 11%, transparent) 44%,
-        transparent 78%
-      ),
-      radial-gradient(
-        136% 124% at 50% 34%,
-        color-mix(in srgb, var(--home-panel-glass-top) 82%, transparent) 0%,
-        color-mix(in srgb, var(--home-panel-glass-mid) 74%, transparent) 42%,
-        transparent 86%
-      ),
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--home-panel-glass-top) 36%, transparent) 0%,
-        color-mix(in srgb, var(--home-panel-glass-mid) 42%, transparent) 22%,
-        transparent 100%
-      ),
-      linear-gradient(180deg, color-mix(in srgb, var(--home-panel-bg) 98%, var(--home-panel-glass-bottom) 2%) 0%, var(--home-panel-bg) 100%)
-    `,
-  color: colorMode.value === 'dark'
-    ? 'color-mix(in srgb, white 92%, var(--ui-primary))'
-    : 'var(--ui-text)'
-}));
 
 const journalDayEntry = computed(() => getDay(todayKey));
 const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
@@ -675,11 +639,11 @@ const handleHabitDayOptimistic = () => {
 
 <template>
   <section class="px-0 py-8">
-    <div v-if="homePageError && !homePayload" class="mx-auto ">
+    <div v-if="homePageError && !homePayload" class="mx-auto w-full max-w-7xl">
       <UAlert color="error" variant="soft" :title="homePageError" />
     </div>
 
-    <div v-else-if="!homePayload" class="mx-auto  space-y-4">
+    <div v-else-if="!homePayload" class="mx-auto w-full max-w-7xl space-y-4">
       <USkeleton class="app-skeleton h-12 w-72 rounded-full" />
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
         <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-[1.25rem]" />
@@ -690,7 +654,7 @@ const handleHabitDayOptimistic = () => {
       </div>
     </div>
 
-    <div v-else class="mx-auto  space-y-1.5">
+    <div v-else class="mx-auto w-full max-w-7xl space-y-1.5">
       <header class="flex-1 space-y-1.5">
         <div class="flex flex-col gap-2 pr-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
           <div class="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
@@ -700,8 +664,7 @@ const handleHabitDayOptimistic = () => {
             <NuxtLink
               v-if="activePhases.length"
               to="/app/story"
-              class="inline-flex min-h-9 items-center rounded-sm px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-opacity hover:opacity-85"
-              :style="activePhaseHeaderStyle"
+              class="home-active-phase-pill inline-flex min-h-9 items-center rounded-sm px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-colors"
             >
               <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <template v-for="(phase, index) in activePhases" :key="phase.id">

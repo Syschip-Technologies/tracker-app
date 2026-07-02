@@ -182,7 +182,7 @@ export const habitCreateSchema = z.object({
   description: z.string().optional().nullable(),
   startDate: dateKeySchema.optional(),
   endDate: dateKeySchema.optional().nullable(),
-  missedEntryMode: habitMissedEntryModeSchema.optional().default('neutral'),
+  missedEntryMode: habitMissedEntryModeSchema.optional(),
   config: habitConfigInputSchema
 });
 

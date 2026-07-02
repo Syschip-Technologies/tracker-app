@@ -100,7 +100,7 @@ const confirmDeleting = computed(() => {
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
-const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-8 xl:gap-9';
+const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -596,7 +596,7 @@ function markerVisualForDay(
     todayKey.value,
     periodOptions.value
   ).color;
-  const unreportedCadenceWindow = usesMultiDayCadence(habit) && !periodStatus.hasReports && actual <= 0;
+  const unreportedCadenceDay = usesMultiDayCadence(habit) && !hasReport && actual <= 0;
   const isCurrentCadenceWindow = periodStatus.start <= todayKey.value && periodStatus.end >= todayKey.value;
 
   let fill = 0;
@@ -622,7 +622,7 @@ function markerVisualForDay(
       if (actual > 0) {
         fill = markerFillForUi(1);
         tone = 'success';
-      } else if (unreportedCadenceWindow) {
+      } else if (unreportedCadenceDay) {
         fill = 0;
         tone = 'neutral';
       } else {
@@ -634,7 +634,10 @@ function markerVisualForDay(
       fill = markerFillForUi(ratio);
 
       if (direction === 'at-most') {
-        if (hasReport && actual <= 0) {
+        if (unreportedCadenceDay) {
+          fill = 0;
+          tone = 'neutral';
+        } else if (hasReport && actual <= 0) {
           // Explicit "not done" report for avoid goals should show a solid success fill.
           fill = markerFillForUi(1);
           tone = 'success';
@@ -657,7 +660,7 @@ function markerVisualForDay(
         } else {
           tone = periodVisualTone;
         }
-        if (unreportedCadenceWindow) {
+        if (unreportedCadenceDay) {
           tone = 'neutral';
           fill = 0;
         } else if (tone === 'error' && actual <= 0) {
@@ -672,7 +675,7 @@ function markerVisualForDay(
     }
 
     const noProgressOrFill = actual <= 0 && fill <= 0;
-    if (outcomeCollapsed && noProgressOrFill) {
+    if (outcomeCollapsed && noProgressOrFill && !unreportedCadenceDay) {
       if (isPastDay || dateKey === todayKey.value) {
         tone = periodVisualTone;
       }
@@ -892,7 +895,8 @@ function progressDisplayForPeriod(
     end,
     actual,
     required,
-    satisfied: decision.successDecided ? true : decision.failureDecided ? false : null
+    satisfied: decision.successDecided ? true : decision.failureDecided ? false : null,
+    hasReports
   } as ReturnType<typeof getHabitPeriodStatus>;
   const markers = layout === 'single-day' ? [] : buildPeriodMarkers(habit, start, end, periodStatus);
 
@@ -1362,7 +1366,7 @@ function handleSaved() {
                 :aria-expanded="isSectionExpanded(section.key)"
                 @click="toggleSectionExpanded(section.key)"
               >
-                <span class="text-[1.05rem] font-medium tracking-tight text-highlighted">
+                <span class="text-md font-medium tracking-tight text-highlighted">
                   {{ section.title }}
                 </span>
                 <span

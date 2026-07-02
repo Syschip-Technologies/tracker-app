@@ -26,7 +26,7 @@ const PRESET_SWATCH_GRID: Array<{ value: JournalSwatch; label: string }> = [
   { value: '#F97316', label: 'Orange' },
   { value: 'orange', label: 'Tangerine' },
   { value: 'amber', label: 'Amber' },
-  { value: '#EAB308', label: 'Yellow' },
+  { value: 'yellow', label: 'Yellow' },
   { value: '#84CC16', label: 'Lime' },
   { value: 'lime', label: 'Leaf' },
   { value: 'emerald', label: 'Emerald' },

@@ -1,4 +1,4 @@
-# Tracker App — Project Map (read once)
+# All My Days — Project Map (read once)
 
 This is a **small, high‑leverage map** of where things live. Read it **once at the start of a new slot session** (or when you feel lost). Don’t reread every turn.
 

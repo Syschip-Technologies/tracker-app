@@ -487,6 +487,20 @@ const isPassiveSuccessTile = (marker: HabitPeriodMarker) => (
   marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0
 );
 
+const visibleCycleTileFill = (marker: HabitPeriodMarker) => {
+  if (marker.isInactive || marker.isFuture) return 0;
+  return marker.tone === 'success'
+    ? Math.max(marker.fill, marker.overFill, 0.22)
+    // Never synthesize fill for unmet (warning/error) when progress is 0.
+    : Math.max(marker.fill, marker.overFill, 0);
+};
+
+const hasPartialCycleTileFill = (marker: HabitPeriodMarker) => {
+  if (isPassiveSuccessTile(marker)) return false;
+  const visibleFill = clamp01(visibleCycleTileFill(marker));
+  return visibleFill > 0 && visibleFill < 1;
+};
+
 const cycleTileFillClass = (marker: HabitPeriodMarker) => {
   if (marker.tone === 'success') return 'bg-[color:var(--habit-history-fill-success)]';
   if (marker.tone === 'warning') return 'bg-[color:var(--habit-history-fill-warning)]';
@@ -495,12 +509,7 @@ const cycleTileFillClass = (marker: HabitPeriodMarker) => {
 };
 
 const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
-  if (marker.isInactive || marker.isFuture) return { height: '0%' };
-  const visibleFill = marker.tone === 'success'
-    ? Math.max(marker.fill, marker.overFill, 0.22)
-    // Never synthesize fill for unmet (warning/error) when progress is 0.
-    : Math.max(marker.fill, marker.overFill, 0);
-  const pct = Math.round(clamp01(visibleFill) * 100);
+  const pct = Math.round(clamp01(visibleCycleTileFill(marker)) * 100);
   return pct <= 0 ? { height: '0%' } : { height: `${pct}%` };
 };
 
@@ -749,6 +758,11 @@ const activeSingleDayChipClass = computed(() => {
                       :style="cycleTileFillStyle(marker)"
                     />
                     <div
+                      v-if="hasPartialCycleTileFill(marker)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.35rem] border border-[color:var(--habit-tile-muted-bg)]"
+                    />
+                    <div
                       v-if="marker.isToday"
                       aria-hidden="true"
                       class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-2 border-[color:var(--habit-current-marker-border)]"
@@ -772,6 +786,11 @@ const activeSingleDayChipClass = computed(() => {
                       class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.35rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
+                    />
+                    <div
+                      v-if="hasPartialCycleTileFill(marker)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.35rem] border border-[color:var(--habit-tile-muted-bg)]"
                     />
                     <div
                       v-if="marker.isToday"
@@ -826,6 +845,11 @@ const activeSingleDayChipClass = computed(() => {
                       :style="cycleTileFillStyle(marker)"
                     />
                     <div
+                      v-if="hasPartialCycleTileFill(marker)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.25rem] border border-[color:var(--habit-tile-muted-bg)]"
+                    />
+                    <div
                       v-if="marker.isToday"
                       aria-hidden="true"
                       class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-2 border-[color:var(--habit-current-marker-border)]"
@@ -848,6 +872,11 @@ const activeSingleDayChipClass = computed(() => {
                       class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.25rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
+                    />
+                    <div
+                      v-if="hasPartialCycleTileFill(marker)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-10 rounded-[0.25rem] border border-[color:var(--habit-tile-muted-bg)]"
                     />
                     <div
                       v-if="marker.isToday"

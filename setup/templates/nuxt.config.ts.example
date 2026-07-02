@@ -86,7 +86,7 @@ export default defineNuxtConfig({
   // NuxtHub v0.10: we enable KV/cache/blob.
   // DB is intentionally *not* configured here because local dev is remote-only.
   // If you need D1 access in Node local dev, use a small helper that calls the D1 HTTP API.
-  // (See Tracker App's `server/database/client.ts` for a concrete implementation.)
+  // (See All My Days' `server/database/client.ts` for a concrete implementation.)
   hub: {
     db: false,
     kv: isLocalDev
