@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useToast } from '#imports';
 import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useToast } from '#imports';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { ref, computed, watch, watchEffect, nextTick } from 'vue';
 import { z } from 'zod';

@@ -12,9 +12,9 @@ export type AppPhotoSlideshowItem = {
 };
 
 const props = withDefaults(defineProps<{
-  open: boolean;
-  index: number;
-  items: AppPhotoSlideshowItem[];
+  open?: boolean;
+  index?: number;
+  items?: AppPhotoSlideshowItem[];
   title?: string;
   description?: string;
 }>(), {
