@@ -1186,11 +1186,9 @@ const scrollMediaStrip = (strip: MediaStripModel, direction: 'previous' | 'next'
   const totalCount = strip.mediaItems.length;
   if (totalCount <= 1) return;
   const currentIndex = mediaStripIndex(strip.id, totalCount);
-  const nextIndex = clampNumber(
-    direction === 'previous' ? currentIndex - 1 : currentIndex + 1,
-    0,
-    totalCount - 1
-  );
+  const nextIndex = direction === 'next'
+    ? (currentIndex >= totalCount - 1 ? 0 : currentIndex + 1)
+    : clampNumber(currentIndex - 1, 0, totalCount - 1);
   if (nextIndex === currentIndex) return;
 
   transitioningMediaStripId.value = strip.id;
@@ -2005,8 +2003,7 @@ const eventMediaCanGoPrevious = (layout: EventCardLayout) => {
 };
 const eventMediaCanGoNext = (layout: EventCardLayout) => {
   const strip = eventMediaStripModel(layout);
-  return mediaStripCanNavigate(strip)
-    && eventMediaStripIndex(layout.entry.event.id, layout.previewPlan.mediaItems.length) < layout.previewPlan.mediaItems.length - 1;
+  return mediaStripCanNavigate(strip);
 };
 const eventMediaCanNavigate = (layout: EventCardLayout) => mediaStripCanNavigate(eventMediaStripModel(layout));
 const mediaStripCanGoPrevious = (strip: MediaStripModel) => {
@@ -2014,8 +2011,7 @@ const mediaStripCanGoPrevious = (strip: MediaStripModel) => {
     && mediaStripIndex(strip.id, strip.mediaItems.length) > 0;
 };
 const mediaStripCanGoNext = (strip: MediaStripModel) => {
-  return mediaStripCanNavigate(strip)
-    && mediaStripIndex(strip.id, strip.mediaItems.length) < strip.mediaItems.length - 1;
+  return mediaStripCanNavigate(strip);
 };
 const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
   const mediaItems = strip.mediaItems;
@@ -2026,7 +2022,9 @@ const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
     return {
       media,
       originalIndex: index,
-      itemStyle: {}
+      itemStyle: {
+        width: `${mediaStripItemWidth(strip, media)}px`
+      }
     };
   });
 
@@ -2400,7 +2398,7 @@ watch(viewportDateKey, (dateKey) => {
             </button>
             <div
               v-if="eventMediaCanNavigate(layout)"
-              class="flex flex-col justify-center items-center pointer-events-none absolute bottom-1 right-3 z-20 rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md aspect-square transition-opacity duration-150 group-hover/card:opacity-100"
+              class="flex flex-col justify-center items-center pointer-events-none absolute bottom-2 right-3 z-20 rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md aspect-square transition-opacity duration-150 group-hover/card:opacity-100"
               :style="mediaCounterStyle"
             >
               {{ eventMediaStripIndex(layout.entry.event.id, layout.previewPlan.mediaItems.length) + 1 }} / {{ layout.previewPlan.mediaItems.length }}
@@ -2589,7 +2587,7 @@ watch(viewportDateKey, (dateKey) => {
             </button>
             <div
               v-if="mediaStripCanNavigate(phaseMediaStripModel(marker))"
-              class="pointer-events-none absolute bottom-1 right-3 z-20 flex aspect-square items-center justify-center rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              class="pointer-events-none absolute bottom-2 right-3 z-20 flex aspect-square items-center justify-center rounded-full p-1.5 text-[9px] font-semibold leading-none opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
               :style="mediaCounterStyle"
             >
               {{ phaseMediaStripIndex(marker) + 1 }} / {{ marker.previewPlan.mediaItems.length }}
