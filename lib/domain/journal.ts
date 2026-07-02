@@ -26,6 +26,22 @@ const journalCustomSwatchSchema = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA
 export const journalSwatchSchema = z.union([journalPresetSwatchSchema, journalCustomSwatchSchema]);
 
 const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const PRESET_HEX_SWATCH_ALIASES: Record<string, JournalPresetSwatch> = {
+  '#10b981': 'emerald',
+  '#f59e0b': 'amber',
+  '#eab308': 'yellow',
+  '#f43f5e': 'rose',
+  '#3b82f6': 'blue',
+  '#8b5cf6': 'violet',
+  '#06b6d4': 'cyan',
+  '#84cc16': 'lime',
+  '#f97316': 'orange',
+  '#ec4899': 'pink',
+  '#ef4444': 'red',
+  '#14b8a6': 'teal',
+  '#6366f1': 'indigo',
+  '#a855f7': 'purple'
+};
 const LEGACY_SWATCH_ALIASES: Record<string, JournalPresetSwatch> = {
   aqua: 'cyan',
   cobalt: 'blue',
@@ -49,7 +65,10 @@ export const coerceJournalSwatch = (
   if (typeof value !== 'string') return fallback;
   const trimmed = value.trim();
   if (!trimmed) return fallback;
-  if (HEX_COLOR_PATTERN.test(trimmed)) return `#${trimmed.slice(1).toUpperCase()}`;
+  if (HEX_COLOR_PATTERN.test(trimmed)) {
+    const normalizedHex = trimmed.slice(0, 7).toLocaleLowerCase();
+    return PRESET_HEX_SWATCH_ALIASES[normalizedHex] ?? `#${trimmed.slice(1).toUpperCase()}`;
+  }
 
   const normalized = trimmed.toLocaleLowerCase();
   if (JOURNAL_PRESET_SWATCH_VALUES.includes(normalized as JournalPresetSwatch)) {
