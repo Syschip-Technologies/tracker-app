@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useToast } from '#imports';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { MediaKind } from '~~/lib/domain/media';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';

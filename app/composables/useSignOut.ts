@@ -1,5 +1,6 @@
 import type { AuthError} from '@supabase/supabase-js';
 import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js'
+import { useSupabaseClient, useToast } from '#imports'
 
 type SignOutOutcome = 'success' | 'noop' | 'error'
 
