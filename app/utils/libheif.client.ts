@@ -9,15 +9,25 @@ type LibheifImage = {
 
 type LibheifModule = {
   HeifDecoder?: new () => {
-    decode: (buffer: ArrayBuffer) => LibheifImage[] | LibheifImage | null;
+    decode: (buffer: Uint8Array) => LibheifImage[] | LibheifImage | null;
   };
 };
 
 let libheifModulePromise: Promise<LibheifModule> | null = null;
 
+async function resolveLibheifModule(mod: any): Promise<LibheifModule> {
+  if (mod?.HeifDecoder) return mod;
+
+  const factory = mod?.default ?? mod;
+  if (typeof factory !== 'function') return factory;
+
+  const initialized = await factory();
+  return initialized?.default ?? initialized;
+}
+
 function loadLibheifModule() {
   libheifModulePromise ??= import(/* @vite-ignore */ LIBHEIF_WASM_BUNDLE_URL)
-    .then((mod: any) => mod?.default ?? mod);
+    .then(resolveLibheifModule);
   return libheifModulePromise;
 }
 
@@ -31,7 +41,7 @@ export async function decodeHeicToJpegWithLibheif(file: File, opts: { quality?: 
 
   const buffer = await file.arrayBuffer();
   const decoder = new libheif.HeifDecoder();
-  const decoded = decoder.decode(buffer);
+  const decoded = decoder.decode(new Uint8Array(buffer));
   const image = Array.isArray(decoded) ? decoded[0] : decoded;
 
   if (!image) {
