@@ -3,7 +3,6 @@ import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 
 const isOptionsModalOpen = ref(false);
 
-const { status } = useSaveStatus();
 const { pinned, width } = useSidebarState();
 
 // Habits modals: centralize sequencing
@@ -60,9 +59,5 @@ onBeforeUnmount(() => {
     >
       <slot />
     </main>
-    <!-- Floating Save Indicator bottom-right -->
-    <div class="fixed bottom-4 right-4 z-40">
-      <SaveIndicator :status="status" />
-    </div>
   </div>
 </template>
