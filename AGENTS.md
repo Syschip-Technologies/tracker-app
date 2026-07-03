@@ -21,6 +21,7 @@
 
 You are expected to use these MCP tools liberally and as an when needed to get the relevant information for any changes or information.
 
+- Prefer codebase-memory-mcp for code discovery before grep/file search: `search_graph`, `trace_path`, `get_code_snippet`, `query_graph`, then `get_architecture`. Fall back to `rg`/file search for string literals, error text, config/non-code files, or insufficient graph results.
 - nuxt/nuxt_ui mcp for general nuxt and nuxt UI relevant documentation.
 - Context7 mcp or web search to look up relevant documentation. Its a tool that allows you to look up docs, details and info for the project.
 - USE serena MCP for semantic code search (symbols/references) to avoid missed renames and reduce unnecessary file reads.
