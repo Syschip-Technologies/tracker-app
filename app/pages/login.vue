@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
 import { clearDemoClientCaches, resetDemoStores, useToast } from '#imports';
@@ -17,6 +20,7 @@ const route = useRoute();
 const toast = useToast();
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
+const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 
 watch([user, session], () => {
   if (!authBootstrapReady.value) {
@@ -57,6 +61,84 @@ const currentEmail = ref('');
 const forgotPasswordError = ref('');
 const signInForm = useTemplateRef<{ formRef?: { clear?: () => void }; state?: Record<string, unknown> }>('signInForm');
 let oauthPopupMonitor: number | null = null;
+let nativeAuthUrlListener: PluginListenerHandle | null = null;
+
+const isNativeAuthCallbackUrl = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'allmydays:' && parsed.host === 'auth' && parsed.pathname.replace(/\/+$/, '') === '/callback';
+  } catch {
+    return false;
+  }
+};
+
+const getNativeAuthParams = (url: string) => {
+  const parsed = new URL(url);
+  const params = new URLSearchParams(parsed.search);
+  if (parsed.hash.startsWith('#')) {
+    const hashParams = new URLSearchParams(parsed.hash.slice(1));
+    hashParams.forEach((value, key) => {
+      if (!params.has(key)) {
+        params.set(key, value);
+      }
+    });
+  }
+  return params;
+};
+
+const closeNativeBrowser = async () => {
+  try {
+    await Browser.close();
+  } catch {
+    // Browser may already be closed by the platform after the deep link opens.
+  }
+};
+
+const handleNativeAuthCallback = async (url: string) => {
+  if (!isNativeAuthCallbackUrl(url)) {
+    return;
+  }
+
+  loading.value = true;
+  error.value = '';
+
+  try {
+    const params = getNativeAuthParams(url);
+    const errorCode = params.get('error_code') || params.get('error');
+    if (errorCode) {
+      throw new Error(params.get('error_description') || errorCode);
+    }
+
+    const code = params.get('code');
+    if (code) {
+      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+      if (exchangeError) throw exchangeError;
+      await closeNativeBrowser();
+      await navigateTo('/app', { replace: true });
+      return;
+    }
+
+    const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token');
+    if (accessToken && refreshToken) {
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken
+      });
+      if (sessionError) throw sessionError;
+      await closeNativeBrowser();
+      await navigateTo('/app', { replace: true });
+      return;
+    }
+
+    throw new Error('Sign-in did not return a usable session. Please try again.');
+  } catch (err) {
+    error.value = normalizeAuthError(err, 'Failed to finish Google sign-in');
+    await closeNativeBrowser();
+  } finally {
+    loading.value = false;
+  }
+};
 
 const handleOAuthResult = (payload?: { type?: string; status?: string; message?: string } | null) => {
   if (payload?.type !== 'supabase:auth:oauth') {
@@ -109,6 +191,20 @@ onMounted(() => {
     window.addEventListener('message', handleAuthMessage);
     window.addEventListener('storage', handleAuthStorage);
   }
+
+  if (isCapacitorNativeRuntime()) {
+    void App.addListener('appUrlOpen', (event) => {
+      void handleNativeAuthCallback(event.url);
+    }).then((listener) => {
+      nativeAuthUrlListener = listener;
+    });
+
+    void App.getLaunchUrl().then((launchUrl) => {
+      if (launchUrl?.url) {
+        void handleNativeAuthCallback(launchUrl.url);
+      }
+    });
+  }
 });
 
 onBeforeUnmount(() => {
@@ -116,6 +212,9 @@ onBeforeUnmount(() => {
     window.removeEventListener('message', handleAuthMessage);
     window.removeEventListener('storage', handleAuthStorage);
   }
+
+  void nativeAuthUrlListener?.remove();
+  nativeAuthUrlListener = null;
 });
 
 // Handler to update email and clear forgot password error
@@ -318,6 +417,27 @@ const handleGoogleSignIn = async () => {
   loading.value = true;
 
   try {
+    if (isCapacitorNativeRuntime()) {
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: NATIVE_AUTH_CALLBACK_URL,
+          skipBrowserRedirect: true,
+          queryParams: {
+            prompt: 'select_account'
+          }
+        }
+      });
+
+      if (oauthError) throw oauthError;
+      if (!data?.url) {
+        throw new Error('Unable to start Google sign-in. Please try again.');
+      }
+
+      await Browser.open({ url: data.url });
+      return;
+    }
+
     // In popup-based OAuth, mark the callback as a popup flow so the
     // confirmation page can immediately postMessage + close the window
     // without navigating to /app inside the popup.
