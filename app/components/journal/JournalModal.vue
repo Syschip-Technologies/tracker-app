@@ -383,21 +383,30 @@ function captureTileAspectStyle(item: DayMediaItem) {
   };
 }
 
-type CaptureMasonryItem = { item: DayMediaItem; index: number };
+type CaptureGridItem = { item: DayMediaItem; index: number };
 
-function buildCaptureMasonryColumns(items: DayMediaItem[], columnCount: number) {
-  const columns: CaptureMasonryItem[][] = Array.from({ length: columnCount }, () => []);
+const captureGridItems = computed<CaptureGridItem[]>(() => (
+  mediaItems.value.map((item, index) => ({ item, index }))
+));
 
-  items.forEach((item, index) => {
-    const nextColumn = index % columnCount;
-    columns[nextColumn].push({ item, index });
+function buildCaptureMasonryColumns(items: CaptureGridItem[], columnCount: number) {
+  const columns: CaptureGridItem[][] = Array.from({ length: columnCount }, () => []);
+  const columnHeights = Array.from({ length: columnCount }, () => 0);
+
+  items.forEach((item) => {
+    const nextColumn = columnHeights.reduce(
+      (shortestIndex, height, index) => (height < columnHeights[shortestIndex]! ? index : shortestIndex),
+      0
+    );
+    columns[nextColumn]!.push(item);
+    columnHeights[nextColumn] += 1 / displayedCaptureAspectRatio(item.item);
   });
 
   return columns;
 }
 
 const captureMasonryColumns = computed(() => (
-  buildCaptureMasonryColumns(mediaItems.value, captureGridColumns.value)
+  buildCaptureMasonryColumns(captureGridItems.value, captureGridColumns.value)
 ));
 
 function estimateCaptureMasonryHeight(width: number, columnCount: number) {
@@ -406,13 +415,14 @@ function estimateCaptureMasonryHeight(width: number, columnCount: number) {
   const columnWidth = (width - CAPTURE_GRID_GAP_PX * (columnCount - 1)) / columnCount;
   const estimatedHeights = Array.from({ length: columnCount }, () => 0);
 
-  mediaItems.value.forEach((item, index) => {
-    const nextColumn = index % columnCount;
+  mediaItems.value.forEach((item) => {
+    const nextColumn = estimatedHeights.reduce(
+      (shortestIndex, height, index) => (height < estimatedHeights[shortestIndex]! ? index : shortestIndex),
+      0
+    );
     const itemHeight = columnWidth / displayedCaptureAspectRatio(item);
+    if (estimatedHeights[nextColumn]! > 0) estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
     estimatedHeights[nextColumn] += itemHeight;
-    if (estimatedHeights[nextColumn] > itemHeight) {
-      estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
-    }
   });
 
   return Math.max(...estimatedHeights);
@@ -1663,7 +1673,7 @@ function updateMediaDragTarget(item: DayMediaItem, event: DragEvent) {
 function mediaDropAfterFromEvent(event: DragEvent) {
   const target = event.currentTarget as HTMLElement | null;
   const rect = target?.getBoundingClientRect();
-  return rect ? event.clientY > rect.top + rect.height / 2 : false;
+  return rect ? event.clientX > rect.left + rect.width / 2 : false;
 }
 
 function commitMediaDrop(targetId: string, after: boolean, event: DragEvent) {
@@ -1710,16 +1720,13 @@ function endMediaDrag() {
 function mediaDragIndicatorPosition(item: DayMediaItem) {
   const current = mediaDragState.value;
   if (!current || current.overId == null) return null;
+  if (current.overId === current.id) return null;
 
   const fromIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.id);
   const targetIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.overId);
   if (fromIndex === -1 || targetIndex === -1) return null;
 
-  let insertIndex = targetIndex + (current.after ? 1 : 0);
-  if (fromIndex < insertIndex) insertIndex -= 1;
-  if (insertIndex === fromIndex) return null;
-
-  return current.overId === item.id ? (current.after ? 'bottom-0' : 'top-0') : null;
+  return current.overId === item.id ? (current.after ? 'right-0' : 'left-0') : null;
 }
 
 function autoScrollMediaGrid(event: DragEvent) {
@@ -2818,7 +2825,7 @@ onBeforeUnmount(() => {
                       >
                         <div
                           v-if="mediaDragIndicatorPosition(m)"
-                          class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
+                          class="pointer-events-none absolute inset-y-0 z-30 w-1 rounded-full bg-primary shadow-sm"
                           :class="mediaDragIndicatorPosition(m)"
                         />
 
@@ -2873,7 +2880,7 @@ onBeforeUnmount(() => {
                         <button
                           type="button"
                           draggable="false"
-                          class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
+                          class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-black focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary group-hover:opacity-100"
                           :aria-label="`Remove media ${index + 1}`"
                           @click.stop="removeMedia(m.id)"
                         >

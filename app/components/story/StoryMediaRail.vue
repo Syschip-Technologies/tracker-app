@@ -128,9 +128,15 @@ const slideshowItems = computed(() => railItems.value.map((item) => ({
 
 function buildMasonryColumns(items: RailItem[], columnCount: number) {
   const columns: RailItem[][] = Array.from({ length: columnCount }, () => []);
+  const columnHeights = Array.from({ length: columnCount }, () => 0);
 
-  items.forEach((item, index) => {
-    columns[index % columnCount]!.push(item);
+  items.forEach((item) => {
+    const nextColumn = columnHeights.reduce(
+      (shortestIndex, height, index) => (height < columnHeights[shortestIndex]! ? index : shortestIndex),
+      0
+    );
+    columns[nextColumn]!.push(item);
+    columnHeights[nextColumn] += 1 / Math.max(0.72, item.aspectRatio);
   });
 
   return columns;
@@ -146,13 +152,14 @@ function estimateMasonryHeight(width: number, columnCount: number) {
   const columnWidth = (width - MEDIA_RAIL_GRID_GAP_PX * (columnCount - 1)) / columnCount;
   const estimatedHeights = Array.from({ length: columnCount }, () => 0);
 
-  railItems.value.forEach((item, index) => {
-    const nextColumn = index % columnCount;
+  railItems.value.forEach((item) => {
+    const nextColumn = estimatedHeights.reduce(
+      (shortestIndex, height, index) => (height < estimatedHeights[shortestIndex]! ? index : shortestIndex),
+      0
+    );
     const itemHeight = columnWidth / Math.max(0.72, item.aspectRatio);
+    if (estimatedHeights[nextColumn]! > 0) estimatedHeights[nextColumn] += MEDIA_RAIL_GRID_GAP_PX;
     estimatedHeights[nextColumn] += itemHeight;
-    if (estimatedHeights[nextColumn] > itemHeight) {
-      estimatedHeights[nextColumn] += MEDIA_RAIL_GRID_GAP_PX;
-    }
   });
 
   return Math.max(...estimatedHeights);
@@ -293,11 +300,15 @@ function updateMediaDragTarget(item: RailItem, event: DragEvent) {
   event.preventDefault();
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 
-  const target = event.currentTarget as HTMLElement | null;
-  const rect = target?.getBoundingClientRect();
-  const after = rect ? event.clientY > rect.top + rect.height / 2 : false;
+  const after = mediaDropAfterFromEvent(event);
   dragState.value = { ...current, overKey: item.key, after };
   autoScrollMediaRail(event);
+}
+
+function mediaDropAfterFromEvent(event: DragEvent) {
+  const target = event.currentTarget as HTMLElement | null;
+  const rect = target?.getBoundingClientRect();
+  return rect ? event.clientX > rect.left + rect.width / 2 : false;
 }
 
 function dropMediaItem(item: RailItem, event: DragEvent) {
@@ -318,7 +329,8 @@ function dropMediaItem(item: RailItem, event: DragEvent) {
     dragState.value = null;
     return;
   }
-  let insertIndex = targetIndex + (current.after ? 1 : 0);
+  const after = mediaDropAfterFromEvent(event);
+  let insertIndex = targetIndex + (after ? 1 : 0);
   if (fromIndex < insertIndex) insertIndex -= 1;
   next.splice(Math.max(0, Math.min(next.length, insertIndex)), 0, moved);
 
@@ -336,17 +348,14 @@ function endMediaDrag() {
 function dragIndicatorPosition(item: RailItem) {
   const current = dragState.value;
   if (!current || current.source !== item.source || current.overKey == null) return null;
+  if (current.overKey === current.key) return null;
 
   const sourceItems = railItems.value.filter((candidate) => candidate.source === current.source);
   const fromIndex = sourceItems.findIndex((candidate) => candidate.key === current.key);
   const targetIndex = sourceItems.findIndex((candidate) => candidate.key === current.overKey);
   if (fromIndex === -1 || targetIndex === -1) return null;
 
-  let insertIndex = targetIndex + (current.after ? 1 : 0);
-  if (fromIndex < insertIndex) insertIndex -= 1;
-  if (insertIndex === fromIndex) return null;
-
-  return current.overKey === item.key ? (current.after ? 'bottom-0' : 'top-0') : null;
+  return current.overKey === item.key ? (current.after ? 'right-0' : 'left-0') : null;
 }
 
 function autoScrollMediaRail(event: DragEvent) {
@@ -444,7 +453,7 @@ function handleRailDragOver(event: DragEvent) {
             >
               <div
                 v-if="dragIndicatorPosition(item)"
-                class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
+                class="pointer-events-none absolute inset-y-0 z-30 w-1 rounded-full bg-primary shadow-sm"
                 :class="dragIndicatorPosition(item)"
               />
 
@@ -512,7 +521,7 @@ function handleRailDragOver(event: DragEvent) {
               <button
                 type="button"
                 draggable="false"
-                class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
+                class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-black focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary group-hover:opacity-100"
                 :aria-label="removeLabel(item)"
                 @click.stop="removeItem(item)"
               >
