@@ -231,7 +231,7 @@ const CAPTURE_MODAL_CORE_WIDTH_REM = 26.5;
 const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
 const CAPTURE_FALLBACK_ASPECT_RATIO = 1;
 const CAPTURE_MIN_TILE_ASPECT_RATIO = 0.72;
-const CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT = 5;
+const CAPTURE_THREE_COLUMN_MIN_COUNT = 9;
 const CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER = 1.55;
 const captureGridViewportRef = ref<HTMLElement | null>(null);
 const captureGridColumns = ref<2 | 3>(2);
@@ -463,7 +463,7 @@ function measureCaptureGridColumns() {
   }
 
   const twoColumnHeight = estimateCaptureMasonryHeight(width, 2);
-  const shouldUseThreeColumns = mediaItems.value.length > CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT
+  const shouldUseThreeColumns = mediaItems.value.length >= CAPTURE_THREE_COLUMN_MIN_COUNT
     && twoColumnHeight > height * CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER;
 
   captureGridColumns.value = shouldUseThreeColumns ? 3 : 2;
@@ -1719,11 +1719,7 @@ function mediaDragIndicatorPosition(item: DayMediaItem) {
   if (fromIndex < insertIndex) insertIndex -= 1;
   if (insertIndex === fromIndex) return null;
 
-  const remaining = mediaItems.value.filter((candidate) => candidate.id !== current.id);
-  const nextItem = remaining[insertIndex];
-  if (nextItem) return nextItem.id === item.id ? 'top-0' : null;
-
-  return remaining.at(-1)?.id === item.id ? 'bottom-0' : null;
+  return current.overId === item.id ? (current.after ? 'bottom-0' : 'top-0') : null;
 }
 
 function autoScrollMediaGrid(event: DragEvent) {

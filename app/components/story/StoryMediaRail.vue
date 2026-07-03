@@ -48,12 +48,18 @@ const loadedByKey = ref<Record<string, boolean>>({});
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const railViewportRef = ref<HTMLElement | null>(null);
+const MEDIA_RAIL_GRID_GAP_PX = 12;
+const MEDIA_RAIL_THREE_COLUMN_MIN_COUNT = 9;
+const MEDIA_RAIL_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER = 1.55;
+const masonryColumnCount = ref<2 | 3>(2);
 const dragState = ref<{
   key: string;
   source: RailItem['source'];
   overKey: string | null;
   after: boolean;
 } | null>(null);
+let railMeasureRaf: number | null = null;
+let railResizeObserver: ResizeObserver | null = null;
 
 function aspectForMedia(item: Pick<StoryEventMediaItem, 'aspectRatio' | 'width' | 'height'>) {
   if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
@@ -120,15 +126,80 @@ const slideshowItems = computed(() => railItems.value.map((item) => ({
   alt: props.title
 })));
 
-const masonryColumns = computed(() => {
-  const columns: RailItem[][] = [[], []];
+function buildMasonryColumns(items: RailItem[], columnCount: number) {
+  const columns: RailItem[][] = Array.from({ length: columnCount }, () => []);
 
-  railItems.value.forEach((item, index) => {
-    columns[index % columns.length]!.push(item);
+  items.forEach((item, index) => {
+    columns[index % columnCount]!.push(item);
   });
 
   return columns;
-});
+}
+
+const masonryColumns = computed(() => (
+  buildMasonryColumns(railItems.value, masonryColumnCount.value)
+));
+
+function estimateMasonryHeight(width: number, columnCount: number) {
+  if (!railItems.value.length) return 0;
+
+  const columnWidth = (width - MEDIA_RAIL_GRID_GAP_PX * (columnCount - 1)) / columnCount;
+  const estimatedHeights = Array.from({ length: columnCount }, () => 0);
+
+  railItems.value.forEach((item, index) => {
+    const nextColumn = index % columnCount;
+    const itemHeight = columnWidth / Math.max(0.72, item.aspectRatio);
+    estimatedHeights[nextColumn] += itemHeight;
+    if (estimatedHeights[nextColumn] > itemHeight) {
+      estimatedHeights[nextColumn] += MEDIA_RAIL_GRID_GAP_PX;
+    }
+  });
+
+  return Math.max(...estimatedHeights);
+}
+
+function measureMasonryColumns() {
+  const viewport = railViewportRef.value;
+  if (!viewport || railItems.value.length === 0) {
+    masonryColumnCount.value = 2;
+    return;
+  }
+
+  const width = viewport.clientWidth;
+  const height = viewport.clientHeight;
+  if (width <= 0 || height <= 0) return;
+
+  const twoColumnHeight = estimateMasonryHeight(width, 2);
+  const shouldUseThreeColumns = railItems.value.length >= MEDIA_RAIL_THREE_COLUMN_MIN_COUNT
+    && twoColumnHeight > height * MEDIA_RAIL_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER;
+
+  masonryColumnCount.value = shouldUseThreeColumns ? 3 : 2;
+}
+
+function scheduleMasonryMeasure() {
+  if (!import.meta.client) return;
+  if (railMeasureRaf != null) {
+    window.cancelAnimationFrame(railMeasureRaf);
+  }
+  railMeasureRaf = window.requestAnimationFrame(() => {
+    railMeasureRaf = null;
+    measureMasonryColumns();
+  });
+}
+
+function observeRailViewport(viewport: HTMLElement | null) {
+  if (railResizeObserver) {
+    railResizeObserver.disconnect();
+    railResizeObserver = null;
+  }
+  if (!import.meta.client || !viewport || typeof ResizeObserver === 'undefined') {
+    scheduleMasonryMeasure();
+    return;
+  }
+  railResizeObserver = new ResizeObserver(() => scheduleMasonryMeasure());
+  railResizeObserver.observe(viewport);
+  scheduleMasonryMeasure();
+}
 
 watch(
   () => railItems.value.map((item) => `${item.key}:${item.src}`).join('|'),
@@ -137,8 +208,24 @@ watch(
     loadedByKey.value = Object.fromEntries(
       Object.entries(loadedByKey.value).filter(([key]) => keys.has(key))
     );
+    scheduleMasonryMeasure();
   }
 );
+
+watch(railViewportRef, observeRailViewport, { flush: 'post' });
+
+onMounted(() => scheduleMasonryMeasure());
+
+onBeforeUnmount(() => {
+  if (railMeasureRaf != null) {
+    window.cancelAnimationFrame(railMeasureRaf);
+    railMeasureRaf = null;
+  }
+  if (railResizeObserver) {
+    railResizeObserver.disconnect();
+    railResizeObserver = null;
+  }
+});
 
 function markLoaded(key: string) {
   loadedByKey.value = { ...loadedByKey.value, [key]: true };
@@ -259,11 +346,7 @@ function dragIndicatorPosition(item: RailItem) {
   if (fromIndex < insertIndex) insertIndex -= 1;
   if (insertIndex === fromIndex) return null;
 
-  const remaining = sourceItems.filter((candidate) => candidate.key !== current.key);
-  const nextItem = remaining[insertIndex];
-  if (nextItem) return nextItem.key === item.key ? 'top-0' : null;
-
-  return remaining.at(-1)?.key === item.key ? 'bottom-0' : null;
+  return current.overKey === item.key ? (current.after ? 'bottom-0' : 'top-0') : null;
 }
 
 function autoScrollMediaRail(event: DragEvent) {
