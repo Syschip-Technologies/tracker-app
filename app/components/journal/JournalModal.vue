@@ -56,6 +56,7 @@ const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
+const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
 const { journalStatusSeries, journalTags, setJournalStatusSeries, setJournalTags, persistNow } = useUserPreferences();
 const { data: journalData, removeMetadataReferences } = useJournalData();
 
@@ -140,6 +141,7 @@ const phoneSessionCreating = ref(false);
 const phoneNowTick = ref(Date.now());
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
+let phoneRefreshInFlight = false;
 const nextQueueOrder = ref(1);
 
 const slideshowOpen = ref(false);
@@ -229,7 +231,7 @@ const CAPTURE_MODAL_CORE_WIDTH_REM = 26.5;
 const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
 const CAPTURE_FALLBACK_ASPECT_RATIO = 1;
 const CAPTURE_MIN_TILE_ASPECT_RATIO = 0.72;
-const CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT = 5;
+const CAPTURE_THREE_COLUMN_MIN_COUNT = 9;
 const CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER = 1.55;
 const captureGridViewportRef = ref<HTMLElement | null>(null);
 const captureGridColumns = ref<2 | 3>(2);
@@ -381,21 +383,30 @@ function captureTileAspectStyle(item: DayMediaItem) {
   };
 }
 
-type CaptureMasonryItem = { item: DayMediaItem; index: number };
+type CaptureGridItem = { item: DayMediaItem; index: number };
 
-function buildCaptureMasonryColumns(items: DayMediaItem[], columnCount: number) {
-  const columns: CaptureMasonryItem[][] = Array.from({ length: columnCount }, () => []);
+const captureGridItems = computed<CaptureGridItem[]>(() => (
+  mediaItems.value.map((item, index) => ({ item, index }))
+));
 
-  items.forEach((item, index) => {
-    const nextColumn = index % columnCount;
-    columns[nextColumn].push({ item, index });
+function buildCaptureMasonryColumns(items: CaptureGridItem[], columnCount: number) {
+  const columns: CaptureGridItem[][] = Array.from({ length: columnCount }, () => []);
+  const columnHeights = Array.from({ length: columnCount }, () => 0);
+
+  items.forEach((item) => {
+    const nextColumn = columnHeights.reduce(
+      (shortestIndex, height, index) => (height < columnHeights[shortestIndex]! ? index : shortestIndex),
+      0
+    );
+    columns[nextColumn]!.push(item);
+    columnHeights[nextColumn] += 1 / displayedCaptureAspectRatio(item.item);
   });
 
   return columns;
 }
 
 const captureMasonryColumns = computed(() => (
-  buildCaptureMasonryColumns(mediaItems.value, captureGridColumns.value)
+  buildCaptureMasonryColumns(captureGridItems.value, captureGridColumns.value)
 ));
 
 function estimateCaptureMasonryHeight(width: number, columnCount: number) {
@@ -404,13 +415,14 @@ function estimateCaptureMasonryHeight(width: number, columnCount: number) {
   const columnWidth = (width - CAPTURE_GRID_GAP_PX * (columnCount - 1)) / columnCount;
   const estimatedHeights = Array.from({ length: columnCount }, () => 0);
 
-  mediaItems.value.forEach((item, index) => {
-    const nextColumn = index % columnCount;
+  mediaItems.value.forEach((item) => {
+    const nextColumn = estimatedHeights.reduce(
+      (shortestIndex, height, index) => (height < estimatedHeights[shortestIndex]! ? index : shortestIndex),
+      0
+    );
     const itemHeight = columnWidth / displayedCaptureAspectRatio(item);
+    if (estimatedHeights[nextColumn]! > 0) estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
     estimatedHeights[nextColumn] += itemHeight;
-    if (estimatedHeights[nextColumn] > itemHeight) {
-      estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
-    }
   });
 
   return Math.max(...estimatedHeights);
@@ -461,7 +473,7 @@ function measureCaptureGridColumns() {
   }
 
   const twoColumnHeight = estimateCaptureMasonryHeight(width, 2);
-  const shouldUseThreeColumns = mediaItems.value.length > CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT
+  const shouldUseThreeColumns = mediaItems.value.length >= CAPTURE_THREE_COLUMN_MIN_COUNT
     && twoColumnHeight > height * CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER;
 
   captureGridColumns.value = shouldUseThreeColumns ? 3 : 2;
@@ -1146,6 +1158,18 @@ function shouldRefreshMediaOnOpen() {
   return !mediaCacheMatchesEntry(cached, summary);
 }
 
+function applyMediaItemsForDate(date: string, items: DayMediaItem[]) {
+  mediaItems.value = items;
+  primeMemoryOriginalPreload(items);
+  upsertMediaCache(date, items);
+  emit('media-count-change', {
+    count: items.length,
+    firstThumbUrl: items[0]?.thumbUrl ?? null,
+    firstThumbKind: items[0]?.mediaKind ?? null,
+    firstThumbDurationMs: items[0]?.durationMs ?? null
+  });
+}
+
 function scheduleUploadItemClear(localId: string, delayMs = UPLOAD_DONE_AUTO_CLEAR_DELAY_MS) {
   const existing = clearUploadTimers.get(localId);
   if (existing) clearTimeout(existing);
@@ -1235,20 +1259,52 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${requestDateKey}/media`);
     if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
     const items = res.items ?? [];
-    mediaItems.value = items;
-    primeMemoryOriginalPreload(items);
-    upsertMediaCache(requestDateKey, items);
-    emit('media-count-change', {
-      count: items.length,
-      firstThumbUrl: items[0]?.thumbUrl ?? null,
-      firstThumbKind: items[0]?.mediaKind ?? null,
-      firstThumbDurationMs: items[0]?.durationMs ?? null
-    });
+    applyMediaItemsForDate(requestDateKey, items);
   } catch (err: any) {
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
       mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load media';
     }
   } finally {
+    if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
+      mediaLoading.value = false;
+    }
+  }
+}
+
+async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
+  if (phoneRefreshInFlight) return;
+  const session = phoneSession.value;
+  if (!session) {
+    await refreshMedia(opts);
+    return;
+  }
+  if (!props.isOpen) return;
+  phoneRefreshInFlight = true;
+
+  const silent = !!opts.silent;
+  const requestDateKey = props.dateKey;
+  const requestToken = session.token;
+  const requestId = ++activeMediaRequestId;
+
+  if (!silent) {
+    mediaLoading.value = true;
+    mediaError.value = null;
+  }
+
+  try {
+    const res = await fetchMediaUploadSessionStatus(requestToken);
+    if (res.scope !== 'journal') return;
+    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
+    if (phoneSession.value?.token !== requestToken) return;
+    if (res.mediaDayDate !== requestDateKey) return;
+
+    applyMediaItemsForDate(requestDateKey, res.items);
+  } catch (err: any) {
+    if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
+      mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load media';
+    }
+  } finally {
+    phoneRefreshInFlight = false;
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
       mediaLoading.value = false;
     }
@@ -1486,17 +1542,21 @@ async function runUploadQueue() {
   uploadQueueRunning.value = true;
 
   try {
-    for (const item of uploadItems.value) {
-      if (item.status !== 'queued') continue;
-      await prepareUploadItem(item);
-    }
+    while (true) {
+      for (const item of uploadItems.value) {
+        if (item.status !== 'queued') continue;
+        await prepareUploadItem(item);
+      }
 
-    // Preserve user-selected order by uploading one item at a time in queue order.
-    const readyItems = uploadItems.value
-      .filter((item) => item.status === 'ready')
-      .sort((a, b) => a.queueOrder - b.queueOrder);
-    for (const item of readyItems) {
-      await uploadWithRetry(item);
+      // Preserve user-selected order by uploading one item at a time in queue order.
+      const readyItems = uploadItems.value
+        .filter((item) => item.status === 'ready')
+        .sort((a, b) => a.queueOrder - b.queueOrder);
+      if (!readyItems.length) break;
+
+      for (const item of readyItems) {
+        await uploadWithRetry(item);
+      }
     }
 
     if (uploadCounters.value.done > 0) {
@@ -1613,7 +1673,7 @@ function updateMediaDragTarget(item: DayMediaItem, event: DragEvent) {
 function mediaDropAfterFromEvent(event: DragEvent) {
   const target = event.currentTarget as HTMLElement | null;
   const rect = target?.getBoundingClientRect();
-  return rect ? event.clientY > rect.top + rect.height / 2 : false;
+  return rect ? event.clientX > rect.left + rect.width / 2 : false;
 }
 
 function commitMediaDrop(targetId: string, after: boolean, event: DragEvent) {
@@ -1660,20 +1720,13 @@ function endMediaDrag() {
 function mediaDragIndicatorPosition(item: DayMediaItem) {
   const current = mediaDragState.value;
   if (!current || current.overId == null) return null;
+  if (current.overId === current.id) return null;
 
   const fromIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.id);
   const targetIndex = mediaItems.value.findIndex((candidate) => candidate.id === current.overId);
   if (fromIndex === -1 || targetIndex === -1) return null;
 
-  let insertIndex = targetIndex + (current.after ? 1 : 0);
-  if (fromIndex < insertIndex) insertIndex -= 1;
-  if (insertIndex === fromIndex) return null;
-
-  const remaining = mediaItems.value.filter((candidate) => candidate.id !== current.id);
-  const nextItem = remaining[insertIndex];
-  if (nextItem) return nextItem.id === item.id ? 'top-0' : null;
-
-  return remaining.at(-1)?.id === item.id ? 'bottom-0' : null;
+  return current.overId === item.id ? (current.after ? 'right-0' : 'left-0') : null;
 }
 
 function autoScrollMediaGrid(event: DragEvent) {
@@ -1698,7 +1751,7 @@ function handleMediaGridDragOver(event: DragEvent) {
 
 function startPhonePolling() {
   if (phonePollTimer) clearInterval(phonePollTimer);
-  void refreshMedia({ silent: true, force: true });
+  void refreshPhoneSessionMedia({ silent: true });
   phonePollTimer = setInterval(() => {
     phoneNowTick.value = Date.now();
     const s = phoneSession.value;
@@ -1707,7 +1760,7 @@ function startPhonePolling() {
       stopPhonePolling();
       return;
     }
-    void refreshMedia({ silent: true, force: true });
+    void refreshPhoneSessionMedia({ silent: true });
   }, PHONE_POLL_INTERVAL_MS);
 }
 
@@ -2772,7 +2825,7 @@ onBeforeUnmount(() => {
                       >
                         <div
                           v-if="mediaDragIndicatorPosition(m)"
-                          class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
+                          class="pointer-events-none absolute inset-y-0 z-30 w-1 rounded-full bg-primary shadow-sm"
                           :class="mediaDragIndicatorPosition(m)"
                         />
 
@@ -2827,7 +2880,7 @@ onBeforeUnmount(() => {
                         <button
                           type="button"
                           draggable="false"
-                          class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
+                          class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-black focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary group-hover:opacity-100"
                           :aria-label="`Remove media ${index + 1}`"
                           @click.stop="removeMedia(m.id)"
                         >

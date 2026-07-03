@@ -1,11 +1,39 @@
-function getLibheifModule(mod: any) {
-  return mod?.default ?? mod;
+const LIBHEIF_WASM_BUNDLE_URL =
+  'https://cdn.jsdelivr.net/npm/libheif-js@1.19.8/libheif-wasm/libheif-bundle.mjs';
+
+type LibheifImage = {
+  get_width: () => number;
+  get_height: () => number;
+  display: (imageData: ImageData, callback: (displayData: ImageData | null) => void) => void;
+};
+
+type LibheifModule = {
+  HeifDecoder?: new () => {
+    decode: (buffer: Uint8Array) => LibheifImage[] | LibheifImage | null;
+  };
+};
+
+let libheifModulePromise: Promise<LibheifModule> | null = null;
+
+async function resolveLibheifModule(mod: any): Promise<LibheifModule> {
+  if (mod?.HeifDecoder) return mod;
+
+  const factory = mod?.default ?? mod;
+  if (typeof factory !== 'function') return factory;
+
+  const initialized = await factory();
+  return initialized?.default ?? initialized;
+}
+
+function loadLibheifModule() {
+  libheifModulePromise ??= import(/* @vite-ignore */ LIBHEIF_WASM_BUNDLE_URL)
+    .then(resolveLibheifModule);
+  return libheifModulePromise;
 }
 
 export async function decodeHeicToJpegWithLibheif(file: File, opts: { quality?: number } = {}) {
   const { quality = 0.92 } = opts;
-  const mod = await import('libheif-js/wasm-bundle.js');
-  const libheif = getLibheifModule(mod);
+  const libheif = await loadLibheifModule();
 
   if (!libheif?.HeifDecoder) {
     throw new Error('libheif unavailable');
@@ -13,8 +41,8 @@ export async function decodeHeicToJpegWithLibheif(file: File, opts: { quality?: 
 
   const buffer = await file.arrayBuffer();
   const decoder = new libheif.HeifDecoder();
-  const decoded = decoder.decode(buffer);
-  const image = Array.isArray(decoded) ? decoded[0] : null;
+  const decoded = decoder.decode(new Uint8Array(buffer));
+  const image = Array.isArray(decoded) ? decoded[0] : decoded;
 
   if (!image) {
     throw new Error('HEIF decode failed');

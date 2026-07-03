@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node ./node_modules/nuxt/bin/nuxt.mjs dev",
     "dev:stable": "NUXT_DEV_DISABLE_HMR=1 node ./node_modules/nuxt/bin/nuxt.mjs dev",
-    "build": "node ./node_modules/nuxt/bin/nuxt.mjs build",
+    "build": "node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs build",
     "preview": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler dev --remote --config wrangler.staging.jsonc",
     "deploy:prod": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler deploy --config wrangler.jsonc",
     "deploy:staging": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler deploy --config wrangler.staging.jsonc",
@@ -37,7 +37,6 @@
     "heic2any": "^0.0.4",
     "html-to-image": "^1.11.13",
     "import-in-the-middle": "^3.0.0",
-    "libheif-js": "^1.19.8",
     "lucide-vue-next": "^0.546.0",
     "mime": "^4.1.0",
     "nuxt-security": "^2.5.1",

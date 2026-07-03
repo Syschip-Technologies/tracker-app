@@ -14,7 +14,6 @@ definePageMeta({
   appView: 'journal'
 });
 
-const { setStatus } = useSaveStatus();
 const {
   mode,
   journalLayout,
@@ -641,14 +640,11 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   }
 
   const dateKey = selectedEntry.value;
-  setStatus('Saving…');
 
   try {
     await upsertDay(dateKey, patch);
-    setStatus('Saved');
     clearJournalDetailsDraft();
   } catch (err) {
-    setStatus('Error saving');
     console.error('Failed to save:', err);
   }
 };
