@@ -29,6 +29,7 @@ _ops
 playwright/.auth
 .agent-commit.lock
 /.serena/
+/.codebase-memory/
 
 # Playwright output
 playwright-report
