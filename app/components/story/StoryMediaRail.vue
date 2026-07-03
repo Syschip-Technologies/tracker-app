@@ -48,12 +48,18 @@ const loadedByKey = ref<Record<string, boolean>>({});
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const railViewportRef = ref<HTMLElement | null>(null);
+const MEDIA_RAIL_GRID_GAP_PX = 12;
+const MEDIA_RAIL_THREE_COLUMN_MIN_COUNT = 9;
+const MEDIA_RAIL_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER = 1.55;
+const masonryColumnCount = ref<2 | 3>(2);
 const dragState = ref<{
   key: string;
   source: RailItem['source'];
   overKey: string | null;
   after: boolean;
 } | null>(null);
+let railMeasureRaf: number | null = null;
+let railResizeObserver: ResizeObserver | null = null;
 
 function aspectForMedia(item: Pick<StoryEventMediaItem, 'aspectRatio' | 'width' | 'height'>) {
   if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
@@ -120,15 +126,87 @@ const slideshowItems = computed(() => railItems.value.map((item) => ({
   alt: props.title
 })));
 
-const masonryColumns = computed(() => {
-  const columns: RailItem[][] = [[], []];
+function buildMasonryColumns(items: RailItem[], columnCount: number) {
+  const columns: RailItem[][] = Array.from({ length: columnCount }, () => []);
+  const columnHeights = Array.from({ length: columnCount }, () => 0);
 
-  railItems.value.forEach((item, index) => {
-    columns[index % columns.length]!.push(item);
+  items.forEach((item) => {
+    const nextColumn = columnHeights.reduce(
+      (shortestIndex, height, index) => (height < columnHeights[shortestIndex]! ? index : shortestIndex),
+      0
+    );
+    columns[nextColumn]!.push(item);
+    columnHeights[nextColumn] += 1 / Math.max(0.72, item.aspectRatio);
   });
 
   return columns;
-});
+}
+
+const masonryColumns = computed(() => (
+  buildMasonryColumns(railItems.value, masonryColumnCount.value)
+));
+
+function estimateMasonryHeight(width: number, columnCount: number) {
+  if (!railItems.value.length) return 0;
+
+  const columnWidth = (width - MEDIA_RAIL_GRID_GAP_PX * (columnCount - 1)) / columnCount;
+  const estimatedHeights = Array.from({ length: columnCount }, () => 0);
+
+  railItems.value.forEach((item) => {
+    const nextColumn = estimatedHeights.reduce(
+      (shortestIndex, height, index) => (height < estimatedHeights[shortestIndex]! ? index : shortestIndex),
+      0
+    );
+    const itemHeight = columnWidth / Math.max(0.72, item.aspectRatio);
+    if (estimatedHeights[nextColumn]! > 0) estimatedHeights[nextColumn] += MEDIA_RAIL_GRID_GAP_PX;
+    estimatedHeights[nextColumn] += itemHeight;
+  });
+
+  return Math.max(...estimatedHeights);
+}
+
+function measureMasonryColumns() {
+  const viewport = railViewportRef.value;
+  if (!viewport || railItems.value.length === 0) {
+    masonryColumnCount.value = 2;
+    return;
+  }
+
+  const width = viewport.clientWidth;
+  const height = viewport.clientHeight;
+  if (width <= 0 || height <= 0) return;
+
+  const twoColumnHeight = estimateMasonryHeight(width, 2);
+  const shouldUseThreeColumns = railItems.value.length >= MEDIA_RAIL_THREE_COLUMN_MIN_COUNT
+    && twoColumnHeight > height * MEDIA_RAIL_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER;
+
+  masonryColumnCount.value = shouldUseThreeColumns ? 3 : 2;
+}
+
+function scheduleMasonryMeasure() {
+  if (!import.meta.client) return;
+  if (railMeasureRaf != null) {
+    window.cancelAnimationFrame(railMeasureRaf);
+  }
+  railMeasureRaf = window.requestAnimationFrame(() => {
+    railMeasureRaf = null;
+    measureMasonryColumns();
+  });
+}
+
+function observeRailViewport(viewport: HTMLElement | null) {
+  if (railResizeObserver) {
+    railResizeObserver.disconnect();
+    railResizeObserver = null;
+  }
+  if (!import.meta.client || !viewport || typeof ResizeObserver === 'undefined') {
+    scheduleMasonryMeasure();
+    return;
+  }
+  railResizeObserver = new ResizeObserver(() => scheduleMasonryMeasure());
+  railResizeObserver.observe(viewport);
+  scheduleMasonryMeasure();
+}
 
 watch(
   () => railItems.value.map((item) => `${item.key}:${item.src}`).join('|'),
@@ -137,8 +215,24 @@ watch(
     loadedByKey.value = Object.fromEntries(
       Object.entries(loadedByKey.value).filter(([key]) => keys.has(key))
     );
+    scheduleMasonryMeasure();
   }
 );
+
+watch(railViewportRef, observeRailViewport, { flush: 'post' });
+
+onMounted(() => scheduleMasonryMeasure());
+
+onBeforeUnmount(() => {
+  if (railMeasureRaf != null) {
+    window.cancelAnimationFrame(railMeasureRaf);
+    railMeasureRaf = null;
+  }
+  if (railResizeObserver) {
+    railResizeObserver.disconnect();
+    railResizeObserver = null;
+  }
+});
 
 function markLoaded(key: string) {
   loadedByKey.value = { ...loadedByKey.value, [key]: true };
@@ -206,11 +300,15 @@ function updateMediaDragTarget(item: RailItem, event: DragEvent) {
   event.preventDefault();
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 
-  const target = event.currentTarget as HTMLElement | null;
-  const rect = target?.getBoundingClientRect();
-  const after = rect ? event.clientY > rect.top + rect.height / 2 : false;
+  const after = mediaDropAfterFromEvent(event);
   dragState.value = { ...current, overKey: item.key, after };
   autoScrollMediaRail(event);
+}
+
+function mediaDropAfterFromEvent(event: DragEvent) {
+  const target = event.currentTarget as HTMLElement | null;
+  const rect = target?.getBoundingClientRect();
+  return rect ? event.clientX > rect.left + rect.width / 2 : false;
 }
 
 function dropMediaItem(item: RailItem, event: DragEvent) {
@@ -231,7 +329,8 @@ function dropMediaItem(item: RailItem, event: DragEvent) {
     dragState.value = null;
     return;
   }
-  let insertIndex = targetIndex + (current.after ? 1 : 0);
+  const after = mediaDropAfterFromEvent(event);
+  let insertIndex = targetIndex + (after ? 1 : 0);
   if (fromIndex < insertIndex) insertIndex -= 1;
   next.splice(Math.max(0, Math.min(next.length, insertIndex)), 0, moved);
 
@@ -249,21 +348,14 @@ function endMediaDrag() {
 function dragIndicatorPosition(item: RailItem) {
   const current = dragState.value;
   if (!current || current.source !== item.source || current.overKey == null) return null;
+  if (current.overKey === current.key) return null;
 
   const sourceItems = railItems.value.filter((candidate) => candidate.source === current.source);
   const fromIndex = sourceItems.findIndex((candidate) => candidate.key === current.key);
   const targetIndex = sourceItems.findIndex((candidate) => candidate.key === current.overKey);
   if (fromIndex === -1 || targetIndex === -1) return null;
 
-  let insertIndex = targetIndex + (current.after ? 1 : 0);
-  if (fromIndex < insertIndex) insertIndex -= 1;
-  if (insertIndex === fromIndex) return null;
-
-  const remaining = sourceItems.filter((candidate) => candidate.key !== current.key);
-  const nextItem = remaining[insertIndex];
-  if (nextItem) return nextItem.key === item.key ? 'top-0' : null;
-
-  return remaining.at(-1)?.key === item.key ? 'bottom-0' : null;
+  return current.overKey === item.key ? (current.after ? 'right-0' : 'left-0') : null;
 }
 
 function autoScrollMediaRail(event: DragEvent) {
@@ -361,7 +453,7 @@ function handleRailDragOver(event: DragEvent) {
             >
               <div
                 v-if="dragIndicatorPosition(item)"
-                class="pointer-events-none absolute inset-x-0 z-30 h-1 rounded-full bg-primary shadow-sm"
+                class="pointer-events-none absolute inset-y-0 z-30 w-1 rounded-full bg-primary shadow-sm"
                 :class="dragIndicatorPosition(item)"
               />
 
@@ -429,7 +521,7 @@ function handleRailDragOver(event: DragEvent) {
               <button
                 type="button"
                 draggable="false"
-                class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
+                class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-black focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary group-hover:opacity-100"
                 :aria-label="removeLabel(item)"
                 @click.stop="removeItem(item)"
               >
