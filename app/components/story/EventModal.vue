@@ -79,6 +79,7 @@ const error = ref<string | null>(null);
 const draftFiles = ref<DraftMediaFile[]>([]);
 const uploadInputEl = ref<HTMLInputElement | null>(null);
 const toast = useToast();
+const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
 const liveMedia = ref<StoryEventMediaItem[] | null>(null);
 
 type PhoneSession = {
@@ -332,8 +333,45 @@ const phoneSessionExpired = computed(() => {
 const refreshPhoneDraftMedia = async () => {
   const draftId = phoneDraftId.value;
   if (!draftId) return;
+  const session = phoneSession.value;
   const requestId = ++phoneRefreshRequestId;
   const isCurrentRequest = () => requestId === phoneRefreshRequestId && open.value;
+
+  if (session) {
+    try {
+      const res = await fetchMediaUploadSessionStatus(session.token);
+      if (!isCurrentRequest()) return;
+      if (res.scope !== 'story-event-draft' || res.draftId !== draftId) return;
+      if (phoneSession.value?.token !== session.token) return;
+
+      if (props.mode === 'edit' && props.event?.id) {
+        const eventId = props.event.id;
+        let handled = false;
+        if (res.targetId === eventId && res.targetKind === 'memory' && res.targetItems) {
+          applyExistingMedia(eventId, res.targetItems);
+          handled = true;
+        }
+        if (res.draftItems.length > 0) {
+          const attachRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
+            method: 'POST',
+            body: { eventId }
+          });
+          if (!isCurrentRequest()) return;
+          phoneDraftMedia.value = [];
+          applyExistingMedia(eventId, attachRes.items ?? []);
+          handled = true;
+        }
+        if (handled) {
+          return;
+        }
+      } else {
+        phoneDraftMedia.value = res.draftItems;
+        return;
+      }
+    } catch {
+      // Fall back to the direct media endpoints below.
+    }
+  }
 
   if (props.mode === 'edit' && props.event?.id) {
     const eventId = props.event.id;
