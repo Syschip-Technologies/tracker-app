@@ -141,6 +141,7 @@ const phoneSessionCreating = ref(false);
 const phoneNowTick = ref(Date.now());
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
+let phoneRefreshInFlight = false;
 const nextQueueOrder = ref(1);
 
 const slideshowOpen = ref(false);
@@ -1261,12 +1262,14 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
 }
 
 async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
+  if (phoneRefreshInFlight) return;
   const session = phoneSession.value;
   if (!session) {
     await refreshMedia(opts);
     return;
   }
   if (!props.isOpen) return;
+  phoneRefreshInFlight = true;
 
   const silent = !!opts.silent;
   const requestDateKey = props.dateKey;
@@ -1291,6 +1294,7 @@ async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
       mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load media';
     }
   } finally {
+    phoneRefreshInFlight = false;
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
       mediaLoading.value = false;
     }
@@ -1528,17 +1532,21 @@ async function runUploadQueue() {
   uploadQueueRunning.value = true;
 
   try {
-    for (const item of uploadItems.value) {
-      if (item.status !== 'queued') continue;
-      await prepareUploadItem(item);
-    }
+    while (true) {
+      for (const item of uploadItems.value) {
+        if (item.status !== 'queued') continue;
+        await prepareUploadItem(item);
+      }
 
-    // Preserve user-selected order by uploading one item at a time in queue order.
-    const readyItems = uploadItems.value
-      .filter((item) => item.status === 'ready')
-      .sort((a, b) => a.queueOrder - b.queueOrder);
-    for (const item of readyItems) {
-      await uploadWithRetry(item);
+      // Preserve user-selected order by uploading one item at a time in queue order.
+      const readyItems = uploadItems.value
+        .filter((item) => item.status === 'ready')
+        .sort((a, b) => a.queueOrder - b.queueOrder);
+      if (!readyItems.length) break;
+
+      for (const item of readyItems) {
+        await uploadWithRetry(item);
+      }
     }
 
     if (uploadCounters.value.done > 0) {
