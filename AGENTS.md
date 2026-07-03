@@ -21,11 +21,12 @@
 
 You are expected to use these MCP tools liberally and as an when needed to get the relevant information for any changes or information.
 
-- Prefer codebase-memory-mcp for code discovery before grep/file search: `search_graph`, `trace_path`, `get_code_snippet`, `query_graph`, then `get_architecture`. Fall back to `rg`/file search for string literals, error text, config/non-code files, or insufficient graph results.
+- Use codebase-memory-mcp first for structural code discovery and impact analysis: `search_graph`, `search_code`, `trace_path`, `get_code_snippet`, `query_graph`, then `get_architecture`.
+- Use Serena after a target file/symbol is known: symbol overview, references, and symbolic edits for shared code or refactors.
+- Use desktop_commander for partial file reads, directory listings, local commands/processes, logs, generated files, and structured local-file analysis.
+- Use `rg`/shell first for string literals, routes by filename, Vue template text, CSS classes, config/env values, error messages, docs, and non-code files; also use it when MCP results are insufficient.
 - nuxt/nuxt_ui mcp for general nuxt and nuxt UI relevant documentation.
 - Context7 mcp or web search to look up relevant documentation. Its a tool that allows you to look up docs, details and info for the project.
-- USE serena MCP for semantic code search (symbols/references) to avoid missed renames and reduce unnecessary file reads.
-- USE desktop_commander MCP for fast partial reads, directory listings, and safe file operations.
 
 - Playwright CLI (UI verification):
   - ONLY trigger when the user requests UI checks.
