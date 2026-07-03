@@ -975,7 +975,7 @@ if [[ -z \"\${NUXT_HUB_CLOUDFLARE_ACCOUNT_ID:-}\" || -z \"\${NUXT_HUB_CLOUDFLARE
   exit 1; \
 fi; \
 echo \"== dev ($target) ==\"; echo \"URL: $base_url\"; echo \"LOG: $dev_log_file\"; echo; \
-pnpm dev --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
+pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
 
   echo "Launching dev server in new terminal: $target ($base_url)"
   if ! open_in_new_terminal "$title" "$cmd"; then
