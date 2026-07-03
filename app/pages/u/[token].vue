@@ -634,10 +634,6 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-else class="space-y-4">
-          <p class="text-center text-sm text-muted">
-            Choose photos or videos and keep this tab open until uploads finish.
-          </p>
-
           <p v-if="banner" class="text-center text-sm text-amber-700 dark:text-amber-300">{{ banner }}</p>
 
           <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 text-center">
