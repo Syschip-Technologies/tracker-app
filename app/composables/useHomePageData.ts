@@ -1,13 +1,13 @@
 import { homePayloadSchema } from '~~/lib/domain/home';
 
 export function useHomePageData(forDate: string) {
-  const requestFetch = useRequestFetch();
+  const appApi = useAppApi();
   const homeData = useHomeData();
 
   const result = useAsyncData(
     `page:home:${forDate}`,
     async (_nuxtApp, { signal }) => {
-      const homeResponse = await requestFetch('/api/home', {
+      const homeResponse = await appApi.fetchApi('/api/home', {
         query: { forDate },
         signal
       });

@@ -39,6 +39,7 @@ const isDateKey = (value: unknown): value is string =>
 export function useJournalData() {
   const nuxtApp = useNuxtApp();
   const requestFetch = useRequestFetch();
+  const appApi = useAppApi();
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
@@ -611,7 +612,7 @@ export function useJournalData() {
 
     try {
       const res = await retryWithBackoff(
-        () => $fetch.raw(`/api/day/${dateKey}`, {
+        () => appApi.fetchApiRaw(`/api/day/${dateKey}`, {
           method: 'PUT',
           body: patch,
         }),

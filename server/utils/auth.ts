@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3';
-import { createError, deleteCookie, parseCookies, setResponseHeader } from 'h3';
-import { serverSupabaseUser } from '#supabase/server';
+import { createError, deleteCookie, getHeader, parseCookies, setResponseHeader } from 'h3';
+import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
 
 type AuthMeta = {
   userId: string;
@@ -51,6 +51,28 @@ function clearSupabaseAuthCookies(event: H3Event) {
   }
 }
 
+function getBearerToken(event: H3Event): string | null {
+  const authorization = getHeader(event, 'authorization');
+  if (!authorization) return null;
+
+  const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
+  const token = match?.[1]?.trim() ?? '';
+  return token.length > 0 ? token : null;
+}
+
+async function getValidatedBearerUserId(event: H3Event): Promise<string | null> {
+  const token = getBearerToken(event);
+  if (!token) return null;
+
+  const supabase = await serverSupabaseClient(event);
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user?.id) {
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
+  }
+
+  return data.user.id;
+}
+
 export async function requireUserId(event: H3Event, options: { allowDemo?: boolean } = {}) {
   const allowDemo = options.allowDemo !== false;
   let claims: unknown = null;
@@ -69,6 +91,12 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   if (userId) {
     setRequestAuth(event, { userId, source: 'supabase', isDemo: false });
     return userId as string;
+  }
+
+  const bearerUserId = await getValidatedBearerUserId(event);
+  if (bearerUserId) {
+    setRequestAuth(event, { userId: bearerUserId, source: 'supabase', isDemo: false });
+    return bearerUserId;
   }
 
   if (allowDemo) {
