@@ -47,7 +47,6 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 
 ### My Story
 - `/app/story` → `app/pages/app/story.vue`
-  - Legacy redirect: `/app/milestones` → `app/pages/app/milestones.vue`
   - Canvas: `app/components/story/StoryCanvas.vue`
   - Right panel: `app/components/story/StoryRightPanel.vue`
   - Modals: `app/components/story/{PhaseModal,EventModal,PlanModal}.vue`
