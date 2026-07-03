@@ -56,6 +56,7 @@ const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
+const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
 const { journalStatusSeries, journalTags, setJournalStatusSeries, setJournalTags, persistNow } = useUserPreferences();
 const { data: journalData, removeMetadataReferences } = useJournalData();
 
@@ -1146,6 +1147,18 @@ function shouldRefreshMediaOnOpen() {
   return !mediaCacheMatchesEntry(cached, summary);
 }
 
+function applyMediaItemsForDate(date: string, items: DayMediaItem[]) {
+  mediaItems.value = items;
+  primeMemoryOriginalPreload(items);
+  upsertMediaCache(date, items);
+  emit('media-count-change', {
+    count: items.length,
+    firstThumbUrl: items[0]?.thumbUrl ?? null,
+    firstThumbKind: items[0]?.mediaKind ?? null,
+    firstThumbDurationMs: items[0]?.durationMs ?? null
+  });
+}
+
 function scheduleUploadItemClear(localId: string, delayMs = UPLOAD_DONE_AUTO_CLEAR_DELAY_MS) {
   const existing = clearUploadTimers.get(localId);
   if (existing) clearTimeout(existing);
@@ -1235,15 +1248,44 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${requestDateKey}/media`);
     if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
     const items = res.items ?? [];
-    mediaItems.value = items;
-    primeMemoryOriginalPreload(items);
-    upsertMediaCache(requestDateKey, items);
-    emit('media-count-change', {
-      count: items.length,
-      firstThumbUrl: items[0]?.thumbUrl ?? null,
-      firstThumbKind: items[0]?.mediaKind ?? null,
-      firstThumbDurationMs: items[0]?.durationMs ?? null
-    });
+    applyMediaItemsForDate(requestDateKey, items);
+  } catch (err: any) {
+    if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
+      mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load media';
+    }
+  } finally {
+    if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
+      mediaLoading.value = false;
+    }
+  }
+}
+
+async function refreshPhoneSessionMedia(opts: { silent?: boolean } = {}) {
+  const session = phoneSession.value;
+  if (!session) {
+    await refreshMedia(opts);
+    return;
+  }
+  if (!props.isOpen) return;
+
+  const silent = !!opts.silent;
+  const requestDateKey = props.dateKey;
+  const requestToken = session.token;
+  const requestId = ++activeMediaRequestId;
+
+  if (!silent) {
+    mediaLoading.value = true;
+    mediaError.value = null;
+  }
+
+  try {
+    const res = await fetchMediaUploadSessionStatus(requestToken);
+    if (res.scope !== 'journal') return;
+    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
+    if (phoneSession.value?.token !== requestToken) return;
+    if (res.mediaDayDate !== requestDateKey) return;
+
+    applyMediaItemsForDate(requestDateKey, res.items);
   } catch (err: any) {
     if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
       mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load media';
@@ -1698,7 +1740,7 @@ function handleMediaGridDragOver(event: DragEvent) {
 
 function startPhonePolling() {
   if (phonePollTimer) clearInterval(phonePollTimer);
-  void refreshMedia({ silent: true, force: true });
+  void refreshPhoneSessionMedia({ silent: true });
   phonePollTimer = setInterval(() => {
     phoneNowTick.value = Date.now();
     const s = phoneSession.value;
@@ -1707,7 +1749,7 @@ function startPhonePolling() {
       stopPhonePolling();
       return;
     }
-    void refreshMedia({ silent: true, force: true });
+    void refreshPhoneSessionMedia({ silent: true });
   }, PHONE_POLL_INTERVAL_MS);
 }
 

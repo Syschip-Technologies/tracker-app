@@ -1,4 +1,6 @@
 import { disableCache } from '~~/server/utils/auth';
+import { listMediaForDay } from '~~/server/db/repositories/media';
+import { listMediaForEvent, listMediaForEventDraft, listMediaForPhase } from '~~/server/db/repositories/story';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
 
 export default defineEventHandler(async (event) => {
@@ -7,21 +9,38 @@ export default defineEventHandler(async (event) => {
 
   disableCache(event);
   if (session.scope === 'journal') {
+    const items = await listMediaForDay(session.userId, session.dayDate);
+
     return {
       scope: session.scope,
       dayDate: session.dayDate,
+      mediaDayDate: session.dayDate,
+      items,
       maxDayDate: session.maxDayDate,
       expiresAt: session.expiresAt,
       uploadPrefix: `users/${session.userId}/media`
     };
   }
 
+  const targetKind = session.targetKind ?? 'memory';
+  const targetId = session.targetId ?? null;
+  const [draftItems, targetItems] = await Promise.all([
+    listMediaForEventDraft(session.userId, session.draftId),
+    targetId
+      ? targetKind === 'phase'
+        ? listMediaForPhase(session.userId, targetId)
+        : listMediaForEvent(session.userId, targetId)
+      : Promise.resolve(null)
+  ]);
+
   return {
     scope: session.scope,
     draftId: session.draftId,
-    targetKind: session.targetKind ?? 'memory',
+    targetKind,
     targetTitle: session.targetTitle ?? null,
-    targetId: session.targetId ?? null,
+    targetId,
+    draftItems,
+    targetItems,
     expiresAt: session.expiresAt,
     uploadPrefix: `users/${session.userId}/media`
   };
