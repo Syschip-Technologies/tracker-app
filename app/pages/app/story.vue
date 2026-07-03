@@ -265,19 +265,48 @@ const replaceEventMediaInStoryState = (eventId: string, items: StoryEventMediaIt
   events.value = next;
 };
 
+const storyMediaUploadQueues = new Map<string, Promise<void>>();
+
+const enqueueStoryMediaUploads = async (args: {
+  target: 'event' | 'phase';
+  targetId: string;
+  files: File[];
+  replaceMedia: (targetId: string, items: StoryEventMediaItem[]) => void;
+}) => {
+  const queueKey = `${args.target}:${args.targetId}`;
+  const previous = storyMediaUploadQueues.get(queueKey);
+  const base = previous ? previous.catch(() => {}) : Promise.resolve();
+  const run = base.then(async () => {
+    for (const file of args.files) {
+      const items = await uploadAndAttachStoryMedia({
+        target: args.target,
+        targetId: args.targetId,
+        file
+      });
+      args.replaceMedia(args.targetId, items);
+    }
+  });
+  const tracked = run.finally(() => {
+    if (storyMediaUploadQueues.get(queueKey) === tracked) {
+      storyMediaUploadQueues.delete(queueKey);
+    }
+  });
+
+  storyMediaUploadQueues.set(queueKey, tracked);
+  await tracked;
+};
+
 const handleAttachPhaseMedia = async (phaseId: string, files: File[]) => {
   const phaseExists = phases.value.some((phase) => phase.id === phaseId);
   if (!phaseExists) return;
 
   try {
-    for (const file of files) {
-      const items = await uploadAndAttachStoryMedia({
-        target: 'phase',
-        targetId: phaseId,
-        file
-      });
-      if (items) replacePhaseMediaInStoryState(phaseId, items);
-    }
+    await enqueueStoryMediaUploads({
+      target: 'phase',
+      targetId: phaseId,
+      files,
+      replaceMedia: replacePhaseMediaInStoryState
+    });
   } catch (error: any) {
     toast.add({
       title: 'Could not add phase media',
@@ -292,14 +321,12 @@ const handleAttachEventMedia = async (eventId: string, files: File[]) => {
   if (!eventExists) return;
 
   try {
-    for (const file of files) {
-      const items = await uploadAndAttachStoryMedia({
-        target: 'event',
-        targetId: eventId,
-        file
-      });
-      if (items) replaceEventMediaInStoryState(eventId, items);
-    }
+    await enqueueStoryMediaUploads({
+      target: 'event',
+      targetId: eventId,
+      files,
+      replaceMedia: replaceEventMediaInStoryState
+    });
   } catch (error: any) {
     toast.add({
       title: 'Could not add memory media',
