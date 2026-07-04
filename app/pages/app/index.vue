@@ -691,7 +691,7 @@ const handleHabitDayOptimistic = () => {
         </div>
       </header>
 
-      <div class="space-y-4 lg:hidden">
+      <div class="space-y-5 lg:hidden">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
@@ -747,12 +747,12 @@ const handleHabitDayOptimistic = () => {
       </div>
 
       <div
-        class="hidden items-start gap-4 lg:grid"
+        class="hidden items-start gap-5 lg:grid"
         :class="desktopHomeGridClass"
         :style="resurfacingColumnStyle"
       >
-        <div class="space-y-4">
-          <div class="space-y-4">
+        <div class="space-y-5">
+          <div class="space-y-5">
             <HomeJournalCard
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
@@ -792,13 +792,13 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div
-          class="space-y-4"
-          :class="hasResurfacing ? 'home-dashboard-resurfacing-column justify-self-end' : ''"
+          class="space-y-5"
+          :class="hasResurfacing ? 'home-dashboard-resurfacing-column' : ''"
           :style="resurfacingColumnStyle"
         >
           <div
             v-if="homePayload.resurfacing || (!hasResurfacing && showHomeHabitsCard)"
-            class="space-y-4"
+            class="space-y-5"
             :class="hasResurfacing ? 'w-full' : ''"
           >
             <HomeResurfacingCard
@@ -846,12 +846,13 @@ const handleHabitDayOptimistic = () => {
 .home-dashboard-grid--resurfacing {
   grid-template-columns: var(
     --home-resurfacing-grid-template,
-    minmax(33vw, 1fr) fit-content(var(--resurface-card-max-width, 100%))
+    minmax(0, 1fr) minmax(0, 1fr)
   );
 }
 
 .home-dashboard-resurfacing-column {
+  width: 100%;
   max-width: var(--resurface-card-max-width, 100%);
-  margin-inline: auto 0;
+  margin-inline: 0 auto;
 }
 </style>
