@@ -208,6 +208,12 @@ slot_port() {
   esac
 }
 
+dev_hmr_port() {
+  local port="$1"
+  [[ -n "$port" ]] || return 1
+  echo "$((20000 + port))"
+}
+
 dev_server_running() {
   local port="$1"
   local base_url="$2"
@@ -932,7 +938,7 @@ cmd_dev() {
   done
   [[ -n "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w5> [--force]"
 
-  local wt_path port base_url dev_log_file title
+  local wt_path port hmr_port base_url dev_log_file title
   if [[ "$target" == "root" ]]; then
     wt_path="$REPO_ROOT"
     port="3000"
@@ -950,6 +956,7 @@ cmd_dev() {
     dev_log_file="$OPS_DIR/dev_logs/$target.log"
     title="${target}-dev"
   fi
+  hmr_port="$(dev_hmr_port "$port")"
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
 
   if [[ "$force" -ne 1 ]] && dev_server_running "$port" "$base_url"; then
@@ -974,8 +981,8 @@ if [[ -z \"\${NUXT_HUB_CLOUDFLARE_ACCOUNT_ID:-}\" || -z \"\${NUXT_HUB_CLOUDFLARE
   echo \"Fix: copy .env.example -> .env at repo root and fill values.\"; \
   exit 1; \
 fi; \
-echo \"== dev ($target) ==\"; echo \"URL: $base_url\"; echo \"LOG: $dev_log_file\"; echo; \
-pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
+echo \"== dev ($target) ==\"; echo \"URL: $base_url\"; echo \"HMR: ws://127.0.0.1:$hmr_port\"; echo \"LOG: $dev_log_file\"; echo; \
+NUXT_DEV_HMR_PORT=$hmr_port pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
 
   echo "Launching dev server in new terminal: $target ($base_url)"
   if ! open_in_new_terminal "$title" "$cmd"; then
