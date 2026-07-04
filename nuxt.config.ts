@@ -1,7 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
 import { readFileSync } from 'node:fs'
-import { createServer } from 'node:http'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -9,15 +8,6 @@ const isLocalDev =
   process.argv.includes('dev')
 
 const disableHmr = process.env.NUXT_DEV_DISABLE_HMR === '1'
-const devHmrPort = Number.parseInt(process.env.NUXT_DEV_HMR_PORT || '', 10)
-const devHmrServer = isLocalDev && !disableHmr && Number.isInteger(devHmrPort) && devHmrPort > 0
-  ? createServer().listen(devHmrPort, '0.0.0.0')
-  : null
-const viteDevServer = disableHmr
-  ? { hmr: false }
-  : devHmrServer
-    ? { hmr: { server: devHmrServer, port: devHmrPort, clientPort: devHmrPort } }
-    : undefined
 const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
@@ -631,7 +621,7 @@ export default defineNuxtConfig({
   },
   vite: {
     cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : '.cache/vite',
-    server: viteDevServer,
+    server: disableHmr ? { hmr: false } : undefined,
     optimizeDeps: {
       include: VITE_OPTIMIZE_DEPS_INCLUDE,
     },
