@@ -682,7 +682,10 @@ const handleHabitDayOptimistic = () => {
               </span>
             </NuxtLink>
           </div>
-          <div class="hidden min-w-[12.5rem] self-stretch text-right sm:flex lg:w-full lg:min-w-0">
+          <div
+            class="hidden min-w-[12.5rem] self-stretch text-right sm:flex lg:w-full lg:min-w-0"
+            :class="hasResurfacing ? 'home-dashboard-resurfacing-column' : ''"
+          >
             <div class="flex h-full w-full flex-col gap-1 items-end">
               <div class="flex h-[50%] font-medium leading-none text-toned">{{ headerWeekdayLabel }}</div>
               <div class="flex h-[50%] leading-none text-muted">{{ headerDateLabel }}</div>
