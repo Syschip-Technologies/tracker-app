@@ -28,6 +28,10 @@ Created: 2026-07-03 00:00
 
 ### Scope
 
+#### Scope clarification
+
+- UI design/polish is intentionally deferred. Keep any mobile shell or route changes basic and functional, only as needed to prove the native Today tracer path.
+
 #### In scope
 
 - Add Capacitor dependencies and root native configuration.
