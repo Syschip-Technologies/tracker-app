@@ -16,7 +16,7 @@ const isLocalDev =
   process.env.NUXT_COMMAND === 'dev' ||
   process.argv.includes('dev')
 
-// Optional: set in CI/worktrees to keep Nuxt build output/caches repo-local (avoids EACCES with symlinked node_modules).
+// Optional: set in CI/slot clones to keep Nuxt build output/caches repo-local (avoids EACCES with symlinked node_modules).
 const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null

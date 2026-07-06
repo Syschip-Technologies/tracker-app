@@ -1,8 +1,11 @@
 {
   "files.watcherExclude": {
-    "**/worktrees/**": true,
+    "**/w1/**": true,
+    "**/w2/**": true,
+    "**/w3/**": true,
+    "**/w4/**": true,
+    "**/w5/**": true,
     "**/ops/**": true,
-    "**/*-worktrees/**": true,
     "**/*-ops/**": true,
     "**/_slots/**": true,
     "**/_ops/**": true,
@@ -21,9 +24,12 @@
     "**/test-results/**": true
   },
   "search.exclude": {
-    "**/worktrees/**": true,
+    "**/w1/**": true,
+    "**/w2/**": true,
+    "**/w3/**": true,
+    "**/w4/**": true,
+    "**/w5/**": true,
     "**/ops/**": true,
-    "**/*-worktrees/**": true,
     "**/*-ops/**": true,
     "**/_slots/**": true,
     "**/_ops/**": true,
@@ -41,7 +47,11 @@
   },
   "files.exclude": {
     "**/ops": true,
-    "**/worktrees": true,
+    "**/w1": true,
+    "**/w2": true,
+    "**/w3": true,
+    "**/w4": true,
+    "**/w5": true,
     "**/.nuxt": true,
     "**/.output": true,
     "**/dist": true,

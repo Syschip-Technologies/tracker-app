@@ -31,7 +31,7 @@ If you’re new to this, start here:
 
 - Scripts (small, repo-local wrappers)
 - `scripts/lint` (ESLint v9 arg-safe wrapper)
-- `scripts/gate` (runs lint + typecheck + build; sets worktree-safe cache env)
+- `scripts/gate` (runs lint + typecheck + build; sets slot-safe cache env)
 
 - ESLint config (flat)
 - `eslint.config.mjs` (uses `@nuxt/eslint-config/flat` and local overrides)
@@ -39,8 +39,8 @@ If you’re new to this, start here:
 - TypeScript overrides (Nuxt-friendly)
 - `tsconfig.json` (sets `vueCompilerOptions.globalTypesPath` and overrides `noUncheckedIndexedAccess` to `false`)
 
-- (Optional) Nuxt worktree-safe caches
-- In `nuxt.config.ts`, allow `NUXT_WORKSPACE_DIR` to override `workspaceDir` + `buildDir` so CI/worktrees never write into a symlinked `node_modules` cache.
+- (Optional) Nuxt slot-safe caches
+- In `nuxt.config.ts`, allow `NUXT_WORKSPACE_DIR` to override `workspaceDir` + `buildDir` so CI/slot clones never write into a symlinked `node_modules` cache.
 
 - `package.json` scripts
 - Add (or copy) the scripts shown in `setup/templates/package.scripts.md`

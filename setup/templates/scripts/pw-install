@@ -17,18 +17,9 @@ if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
   grandparent_dir="$(cd "$ROOT/../.." && pwd)"
   if [[ "$parent_dir" == "_slots" ]]; then
     INTEGRATION_ROOT="$grandparent_dir"
-  elif [[ "$parent_dir" == "worktrees" ]]; then
-    inferred_main="$grandparent_dir/main"
-    if [[ -d "$inferred_main/.git" || -f "$inferred_main/.git" ]]; then
-      INTEGRATION_ROOT="$(cd "$inferred_main" && pwd)"
-      PROJECT_SLUG="$(basename "$grandparent_dir")"
-    fi
-  elif [[ "$parent_dir" =~ ^(.+)-worktrees$ ]]; then
-    inferred_main="$(cd "$ROOT/.." && pwd)/../${BASH_REMATCH[1]}-main"
-    if [[ -d "$inferred_main/.git" || -f "$inferred_main/.git" ]]; then
-      INTEGRATION_ROOT="$(cd "$inferred_main" && pwd)"
-      PROJECT_SLUG="${BASH_REMATCH[1]}"
-    fi
+  elif [[ -d "$ROOT_PARENT/main/.git" || -f "$ROOT_PARENT/main/.git" ]]; then
+    INTEGRATION_ROOT="$(cd "$ROOT_PARENT/main" && pwd)"
+    PROJECT_SLUG="$parent_dir"
   fi
 fi
 cd "$INTEGRATION_ROOT"

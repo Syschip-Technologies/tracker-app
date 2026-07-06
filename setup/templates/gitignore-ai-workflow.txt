@@ -1,10 +1,13 @@
 # AI parallel development workflow
 ops/
-worktrees/
+w1/
+w2/
+w3/
+w4/
+w5/
 _ops/
 _slots/
 *-ops/
-*-worktrees/
 .agent-commit.lock
 
 # Agent and browser state
