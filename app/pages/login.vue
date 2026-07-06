@@ -22,8 +22,14 @@ const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 
+const nativeOAuthCompleting = ref(false);
+
 watch([user, session], () => {
   if (!authBootstrapReady.value) {
+    return;
+  }
+
+  if (isCapacitorNativeRuntime() && nativeOAuthCompleting.value) {
     return;
   }
 
@@ -33,6 +39,10 @@ watch([user, session], () => {
 }, { immediate: true });
 
 watch(authBootstrapReady, (ready) => {
+  if (isCapacitorNativeRuntime() && nativeOAuthCompleting.value) {
+    return;
+  }
+
   if (ready && (user.value || session.value)) {
     navigateTo('/app', { replace: true });
   }
@@ -62,6 +72,11 @@ const forgotPasswordError = ref('');
 const signInForm = useTemplateRef<{ formRef?: { clear?: () => void }; state?: Record<string, unknown> }>('signInForm');
 let oauthPopupMonitor: number | null = null;
 let nativeAuthUrlListener: PluginListenerHandle | null = null;
+let nativeBrowserListener: PluginListenerHandle | null = null;
+let nativeAuthCallbackInFlight: string | null = null;
+const NATIVE_AUTH_CALLBACK_SEEN_KEY = 'tracker.auth.native.callback.seen';
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const isNativeAuthCallbackUrl = (url: string) => {
   try {
@@ -86,6 +101,47 @@ const getNativeAuthParams = (url: string) => {
   return params;
 };
 
+const getNativeCallbackKey = (url: string) => {
+  const params = getNativeAuthParams(url);
+  return params.get('code') || params.get('access_token') || params.get('error') || url;
+};
+
+const wasNativeCallbackHandled = (key: string) => {
+  if (!import.meta.client) {
+    return false;
+  }
+
+  try {
+    return sessionStorage.getItem(NATIVE_AUTH_CALLBACK_SEEN_KEY) === key;
+  } catch {
+    return false;
+  }
+};
+
+const markNativeCallbackHandled = (key: string) => {
+  if (!import.meta.client) {
+    return;
+  }
+
+  try {
+    sessionStorage.setItem(NATIVE_AUTH_CALLBACK_SEEN_KEY, key);
+  } catch {
+    // ignore unavailable storage
+  }
+};
+
+const hasNativePkceVerifier = () => {
+  if (!import.meta.client) {
+    return false;
+  }
+
+  try {
+    return Object.keys(localStorage).some((key) => key.startsWith('sb-') && key.endsWith('-code-verifier'));
+  } catch {
+    return false;
+  }
+};
+
 const closeNativeBrowser = async () => {
   try {
     await Browser.close();
@@ -94,12 +150,26 @@ const closeNativeBrowser = async () => {
   }
 };
 
+const finishNativeAuthSuccess = async () => {
+  await closeNativeBrowser();
+  // Give the native browser dismissal and WebView paint a short transition beat.
+  await wait(180);
+  await navigateTo('/app', { replace: true });
+};
+
 const handleNativeAuthCallback = async (url: string) => {
   if (!isNativeAuthCallbackUrl(url)) {
     return;
   }
 
+  const callbackKey = getNativeCallbackKey(url);
+  if (wasNativeCallbackHandled(callbackKey) || nativeAuthCallbackInFlight === callbackKey) {
+    return;
+  }
+
   loading.value = true;
+  nativeOAuthCompleting.value = true;
+  nativeAuthCallbackInFlight = callbackKey;
   error.value = '';
 
   try {
@@ -111,10 +181,15 @@ const handleNativeAuthCallback = async (url: string) => {
 
     const code = params.get('code');
     if (code) {
+      if (!hasNativePkceVerifier()) {
+        markNativeCallbackHandled(callbackKey);
+        return;
+      }
+
       const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
-      await closeNativeBrowser();
-      await navigateTo('/app', { replace: true });
+      markNativeCallbackHandled(callbackKey);
+      await finishNativeAuthSuccess();
       return;
     }
 
@@ -126,8 +201,8 @@ const handleNativeAuthCallback = async (url: string) => {
         refresh_token: refreshToken
       });
       if (sessionError) throw sessionError;
-      await closeNativeBrowser();
-      await navigateTo('/app', { replace: true });
+      markNativeCallbackHandled(callbackKey);
+      await finishNativeAuthSuccess();
       return;
     }
 
@@ -136,6 +211,8 @@ const handleNativeAuthCallback = async (url: string) => {
     error.value = normalizeAuthError(err, 'Failed to finish Google sign-in');
     await closeNativeBrowser();
   } finally {
+    nativeAuthCallbackInFlight = null;
+    nativeOAuthCompleting.value = false;
     loading.value = false;
   }
 };
@@ -199,6 +276,14 @@ onMounted(() => {
       nativeAuthUrlListener = listener;
     });
 
+    void Browser.addListener('browserFinished', () => {
+      if (!nativeOAuthCompleting.value) {
+        loading.value = false;
+      }
+    }).then((listener) => {
+      nativeBrowserListener = listener;
+    });
+
     void App.getLaunchUrl().then((launchUrl) => {
       if (launchUrl?.url) {
         void handleNativeAuthCallback(launchUrl.url);
@@ -215,6 +300,8 @@ onBeforeUnmount(() => {
 
   void nativeAuthUrlListener?.remove();
   nativeAuthUrlListener = null;
+  void nativeBrowserListener?.remove();
+  nativeBrowserListener = null;
 });
 
 // Handler to update email and clear forgot password error
@@ -698,5 +785,24 @@ async function tryDemo() {
         </div>
       </UCard>
     </div>
+
+    <Transition
+      enter-active-class="transition-opacity duration-200 ease-out"
+      enter-from-class="opacity-0"
+      enter-to-class="opacity-100"
+      leave-active-class="transition-opacity duration-150 ease-in"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-if="nativeOAuthCompleting"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-default/95 backdrop-blur-sm"
+      >
+        <div class="flex flex-col items-center gap-3 text-center">
+          <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-primary" />
+          <div class="text-sm font-medium text-default">Signing you in</div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
