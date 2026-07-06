@@ -2030,12 +2030,11 @@ const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
   });
 
   if (!isOverflowing) {
+    const centerOffset = Math.round((mediaStripViewportWidth(strip) - mediaStripTotalWidth(strip)) / 2);
     return {
       tiles,
       contentStyle: {
-        width: `${mediaStripTotalWidth(strip)}px`,
-        marginLeft: 'auto',
-        marginRight: 'auto'
+        transform: `translateX(${centerOffset}px)`
       }
     };
   }
@@ -2364,7 +2363,7 @@ watch(viewportDateKey, (dateKey) => {
                   v-for="tile in eventMediaStripView(layout).tiles"
                   :key="tile.media.id"
                   type="button"
-                  class="relative h-full shrink-0 snap-center overflow-visible bg-transparent"
+                  class="relative flex h-full shrink-0 snap-center items-center justify-center overflow-visible bg-transparent"
                   :style="tile.itemStyle"
                   @click.stop="openLightbox(layout.entry.event.title, layout.previewPlan.mediaItems, tile.originalIndex)"
                 >
@@ -2553,7 +2552,7 @@ watch(viewportDateKey, (dateKey) => {
                   v-for="tile in phaseMediaStripView(marker).tiles"
                   :key="tile.media.id"
                   type="button"
-                  class="relative h-full shrink-0 snap-center overflow-visible bg-transparent"
+                  class="relative flex h-full shrink-0 snap-center items-center justify-center overflow-visible bg-transparent"
                   :style="tile.itemStyle"
                   @click.stop="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
                 >
