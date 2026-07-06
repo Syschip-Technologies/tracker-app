@@ -2335,14 +2335,14 @@ watch(viewportDateKey, (dateKey) => {
           <!-- Photos: horizontal filmstrip with a single active-image wash behind it. -->
           <div
             v-if="layout.previewPlan.mediaItems.length"
-            class="relative overflow-hidden bg-[color:var(--story-event-card-body-bg)]"
+            class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
             :style="{ height: `${layout.previewPlan.mediaHeight}px` }"
           >
             <img
               v-if="eventMediaBleedUrl(layout)"
               :src="eventMediaBleedUrl(layout)!"
               alt=""
-              class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-2xl saturate-150"
+              class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-[var(--story-event-card-media-bleed-opacity)] blur-2xl saturate-150"
               loading="lazy"
               decoding="async"
               aria-hidden="true"
@@ -2531,14 +2531,14 @@ watch(viewportDateKey, (dateKey) => {
           </div>
           <div
             v-if="marker.previewPlan.mediaItems.length"
-            class="relative overflow-hidden bg-[color:var(--story-event-card-body-bg)]"
+            class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
             :style="{ height: `${marker.previewPlan.mediaHeight}px` }"
           >
             <img
               v-if="phaseMediaBleedUrl(marker)"
               :src="phaseMediaBleedUrl(marker)!"
               alt=""
-              class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-2xl saturate-150"
+              class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-[var(--story-event-card-media-bleed-opacity)] blur-2xl saturate-150"
               loading="lazy"
               decoding="async"
               aria-hidden="true"
