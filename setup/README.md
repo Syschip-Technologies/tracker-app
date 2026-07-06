@@ -1,101 +1,92 @@
-# Setup (Nuxt 4 + Supabase Auth + Cloudflare Workers + NuxtHub)
+# Setup Framework
 
-Goal: from a fresh **Nuxt 4 init**, end with:
-- Nuxt 4 + Nuxt UI
-- Supabase Auth (`@nuxtjs/supabase`)
-- NuxtHub runtime (`@nuxthub/core`) backed by Cloudflare D1/KV/R2/Cache
-- Cloudflare Workers Builds CI/CD:
-  - `dev` → preview Worker `tracker-app-preview`
-  - `main` → prod Worker `tracker-app`
+Goal: take a fresh Nuxt repo to a production-ready app foundation and an AI-led parallel development workflow that can start work quickly.
 
-This folder is a **copy/paste kit**. Copy `setup/` into your new repo, then follow the steps below in order.
+This folder is a copy/paste kit. It has two layers:
 
-## Prereqs (one-time)
-- Node.js + `pnpm`
-- Cloudflare account + `wrangler` access
-- Supabase project (URL + anon/public key)
+- **App runtime layer:** Nuxt 4, Nuxt UI, Supabase Auth, NuxtHub, Cloudflare Workers, quality gates.
+- **AI workflow layer:** planner/worker commands, sibling git worktrees, isolated Codex homes, Playwright profiles, logs, artifacts, and editor exclusions.
 
-## New repo: Nuxt init → working dev+prod (chronological)
+## Human Quickstart
 
-### 1) Create the Nuxt app
+Prerequisites for the full setup: `pnpm`, `git`, the Codex CLI, `playwright-cli`, and the deployment CLIs used by the runtime layer (`wrangler`, Supabase tooling if your app uses Supabase).
+
+### 1) Create the app
+
 ```bash
-pnpm dlx nuxi@latest init tracker-app
-cd tracker-app
+pnpm dlx nuxi@latest init <app>-main
+cd <app>-main
+git init
 ```
 
-### 2) Copy `setup/` into the new repo
-- Copy this repo’s `setup/` folder into your new repo root (same path: `./setup`).
+Copy this `setup/` folder into the repo root.
 
-### 3) Install deps
+### 2) Install the app runtime
+
 ```bash
 pnpm add @nuxt/ui @nuxt/fonts @nuxtjs/supabase @nuxthub/core @nuxtjs/color-mode drizzle-orm zod unstorage aws4fetch
 pnpm add -D @cloudflare/workers-types wrangler drizzle-kit eslint @nuxt/eslint-config
 ```
 
-### 4) Copy templates into place
-Follow: `setup/templates/README.md`
+Copy the app templates listed in `setup/templates/README.md`, then configure:
 
-Minimum set:
-- `setup/templates/nuxt.config.ts.example` → `nuxt.config.ts`
-- `setup/templates/server/middleware/00.cloudflare-env.ts` → `server/middleware/00.cloudflare-env.ts`
-- `setup/templates/app/plugins/supabase-session.client.ts` → `app/plugins/supabase-session.client.ts`
-- `setup/templates/server/api/_supabase/session.post.ts` → `server/api/_supabase/session.post.ts`
-- `setup/templates/.env.example` → `.env`
+- Supabase: URL, anon key, redirect URLs.
+- Cloudflare: D1, KV, R2, Cache bindings for preview and prod.
+- Quality gates: `scripts/lint`, `scripts/gate`, `eslint.config.mjs`, `tsconfig.json`.
 
-### 5) Create Cloudflare resources + Wrangler configs
-Follow: `setup/guides/cloudflare-workers-builds.md` (Sections 1–2)
+Runtime guides:
 
-### 6) Configure Supabase Auth
-Follow: `setup/guides/supabase-auth.md`
+- `setup/guides/cloudflare-workers-builds.md`
+- `setup/guides/supabase-auth.md`
+- `setup/guides/quality-gates.md`
 
-### 7) Add package scripts (optional but recommended)
-- Copy the `scripts` block from `setup/templates/package.scripts.md` into your `package.json`.
+### 3) Install the AI workflow layer
 
-### 7.1) Add quality gates (recommended)
-Follow: `setup/guides/quality-gates.md`
+Recommended folder layout:
 
-Minimum set to copy into your repo root:
-- `eslint.config.mjs`
-- `tsconfig.json` (or at least the `vueCompilerOptions.globalTypesPath` snippet)
-- `scripts/gate`
-- `scripts/lint`
+```text
+~/projects/<app>-main/
+~/projects/<app>-worktrees/w1..w5/
+~/projects/<app>-ops/
+```
 
-**DoD (green):** `pnpm -s gate` exits `0`.
+Copy:
 
-### 8) Configure Workers Builds CI/CD (preview + prod)
-Follow: `setup/guides/cloudflare-workers-builds.md` (Sections 3–4)
+- `setup/templates/scripts/agent` -> `scripts/agent`
+- `setup/templates/scripts/pw-open` -> `scripts/pw-open`
+- `setup/templates/scripts/pw-auth` -> `scripts/pw-auth`
+- `setup/templates/scripts/pw-install` -> `scripts/pw-install`
+- `setup/templates/vscode/main-settings.json` -> `.vscode/settings.json`
+- `setup/templates/vscode/slot-settings.json` -> each slot `.vscode/settings.json` after `./scripts/agent init`
+- `setup/templates/gitignore-ai-workflow.txt` -> append relevant entries to `.gitignore`
 
-### 9) Run locally
+Then run:
+
 ```bash
+chmod +x scripts/agent scripts/pw-open scripts/pw-auth scripts/pw-install
+./scripts/agent init
+./scripts/agent pw-install chromium
+```
+
+AI workflow guide:
+
+- `setup/guides/ai-parallel-dev.md`
+- `setup/guides/agent-commands.md`
+
+## Recommended Defaults
+
+- Use sibling worktrees, not `_slots` inside the main repo, for new projects.
+- Keep ops state outside source: Codex homes, Playwright profiles, logs, screenshots, browser downloads.
+- Open VS Code on the active worktree, not the parent containing all worktrees.
+- Use one planner to create tickets and one worker per slot to implement.
+- Land through PRs only: sync, verify, push, open PR.
+
+## Existing Repo Quick Start
+
+```bash
+pnpm install
+cp setup/templates/.env.example .env
 pnpm dev
 ```
 
-Done when:
-- `/login` loads locally and you can sign in
-- Pushing to `dev` updates preview Worker
-- Pushing to `main` updates prod Worker
-
-## Existing repo: quick start
-1) `pnpm install`
-2) `.env` from `.env.example` (at least `SUPABASE_URL`, `SUPABASE_KEY`)
-3) `pnpm dev`
-
-## Infra drift checks (recommended)
-
-This repo keeps two Wrangler configs:
-- `wrangler.jsonc` → prod Worker (main branch)
-- `wrangler.staging.jsonc` → preview Worker (dev branch)
-
-Verify they stay structurally aligned (ignoring env-specific IDs/names):
-
-```bash
-node tools/check-wrangler-alignment.mjs
-```
-
-Before release, also compare `dev` vs `main`:
-
-```bash
-node tools/check-wrangler-alignment.mjs --compare-branches dev main
-```
-
-**DoD (green):** prints `OK:` and exits `0`.
+For existing repos that already use `_slots`, keep that layout until a separate migration is planned. The agent script template still supports the legacy layout through `SLOT_BASE` and `OPS_DIR`.

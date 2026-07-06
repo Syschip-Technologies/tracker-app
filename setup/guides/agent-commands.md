@@ -1,35 +1,82 @@
-# Agent Commands (Slots + Gates)
+# Agent Commands
 
-## Read first (once per slot session)
-- `STRUCTURE.md` (project map)
-- `AGENTS.md` (rules + end process)
-- Tickets: `tickets/T####__*.md` (template: `tickets/TEMPLATE.md`)
+These commands assume `setup/templates/scripts/agent` has been copied to `scripts/agent`.
 
-## Typical flow (human)
-1. `./scripts/agent init`
-2. `./scripts/agent plan ui|api|ui+api "Title"` (Planner writes ticket only after you explicitly confirm)
-3. `./scripts/agent start-worker T#### [wN]` (or `./scripts/agent start wN T####` if popups fail)
-4. When ready to land: tell the worker to run the Worker override end process (sync → verify loop with dev+gate+MCP → sync again → PR → summary)
+## First Reads
 
-## Commands (human)
-- `./scripts/agent init` — set up/update slots + shared ops dirs
-- `./scripts/agent plan ui|api|ui+api "Title"` — open Planner (writes ticket only after you confirm)
-- `./scripts/agent start-worker T#### [wN]` — preferred: start Worker in a new terminal tab (auto-picks slot unless specified)
-- `./scripts/agent start wN T####` — fallback: start Worker in the current terminal (same behavior, no popup)
-- `./scripts/agent resume wN` — resume the last Worker session for that slot
-- `./scripts/agent resume-planner` — resume the last Planner session (keeps the planning conversation)
-- `./scripts/agent dev wN` — run slot dev server on `:310X` and append logs to `_ops/dev_logs/wN.log`
-- `./scripts/agent pw-auth` — detect planner/root authenticated Playwright profile and sync it to all slot profiles
-- `./scripts/agent sync wN` — merge latest base (`dev`) into the slot branch
-- `./scripts/agent pr wN` — push slot branch and open a PR compare URL
-- `./scripts/agent status` — show slot → current branch
+Each agent session should read:
 
-## Commands (worker / DoD)
-- `pnpm -s gate` — required gate: lint + typecheck + build
-  - If you must allow typecheck failures temporarily: `pnpm -s gate --allow-typecheck-fail`
-- Optional UI quick-check (off by default):
-  - `pnpm -s gate T#### --ui-check --base-url http://127.0.0.1:31XX` — runs a short Playwright smoke (fast, critical clicks only) against the running dev server
+- `STRUCTURE.md` for the project map.
+- `AGENTS.md` for rules and working method.
+- The assigned `tickets/T####__*.md` file.
 
-## Notes
-- Landing is PR-only. Never merge to `dev` directly.
-- Beginner quickstart: `setup/guides/quality-basics.md`
+## Human Flow
+
+```bash
+./scripts/agent init
+./scripts/agent plan ui|api|ui+api "Title"
+./scripts/agent start-worker T#### [wN]
+```
+
+When a ticket is ready to land, tell the worker to run the end process:
+
+```bash
+./scripts/agent sync wN
+pnpm -s gate
+./scripts/agent pr wN
+```
+
+## Core Commands
+
+- `./scripts/agent init` - create/update worktrees and ops directories.
+- `./scripts/agent plan ui|api|ui+api "Title"` - open Planner; Planner writes ticket files only.
+- `./scripts/agent start-worker T#### [wN]` - start Worker in a new terminal, auto-picking a free slot when possible.
+- `./scripts/agent start wN T####` - start Worker in the current terminal.
+- `./scripts/agent resume planner|wN` - resume the latest session.
+- `./scripts/agent r planner|wN` - short resume alias.
+- `./scripts/agent new-session planner|wN` - start a fresh session while keeping resume available later.
+- `./scripts/agent dev root|wN [--force]` - run a dev server and write logs under the ops directory.
+- `./scripts/agent pw-open root|wN` - open/reuse a headed Playwright CLI browser.
+- `./scripts/agent pw root|wN <command...>` - run Playwright CLI commands against the named profile.
+- `./scripts/agent pw-login root|wN` - repair/login the named browser profile.
+- `./scripts/agent pw-auth` - sync an authenticated root/planner profile to worker profiles.
+- `./scripts/agent sync wN` - merge latest base into the worker branch.
+- `./scripts/agent pr wN` - push the worker branch and open a PR compare URL.
+- `./scripts/agent status` - show slot, branch, and ticket state.
+
+## Defaults and Overrides
+
+Recommended default for new repos:
+
+```bash
+SLOT_BASE=../<app>-worktrees
+OPS_DIR=../<app>-ops
+```
+
+The template computes these from the repo name when possible. Override them when your folder names differ:
+
+```bash
+SLOT_BASE="$HOME/projects/myapp-worktrees" \
+OPS_DIR="$HOME/projects/myapp-ops" \
+./scripts/agent init
+```
+
+Legacy internal layout is still supported:
+
+```bash
+SLOT_BASE="$PWD/_slots" OPS_DIR="$PWD/_ops" ./scripts/agent init
+```
+
+If commands are launched from a worker checkout and the main checkout is not named `<app>-main`, set `INTEGRATION_ROOT` to the main checkout:
+
+```bash
+INTEGRATION_ROOT="$HOME/projects/myapp-main" ./scripts/agent status
+```
+
+## Worker Done Criteria
+
+- Code changes are scoped to the ticket.
+- `pnpm -s gate` passes before landing.
+- UI work includes Playwright CLI screenshots and console review when requested by project rules.
+- The worker syncs before opening a PR.
+- The worker never merges directly to the base branch.
