@@ -1,3 +1,7 @@
+import type { Session } from '@supabase/supabase-js';
+
+const CLAIMS_REFRESH_TIMEOUT_MS = 1500;
+
 export default defineNuxtPlugin(async () => {
   await callOnce('supabase-session-bootstrap', async () => {
     const supabase = useSupabaseClient();
@@ -17,8 +21,23 @@ export default defineNuxtPlugin(async () => {
       return /fetch failed|network|timed out|etimedout|econn|failed to fetch/i.test(msg);
     };
 
-    const syncAuthState = async (sessionOverride?: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']) => {
-      const session = sessionOverride ?? (await supabase.auth.getSession()).data.session;
+    const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          promise,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('claims-refresh-timeout')), timeoutMs);
+          })
+        ]);
+      } finally {
+        if (timer) {
+          clearTimeout(timer);
+        }
+      }
+    };
+
+    const applySessionState = (session: Session | null) => {
       currentSession.value = session as any;
 
       if (!session?.user) {
@@ -26,11 +45,28 @@ export default defineNuxtPlugin(async () => {
         return;
       }
 
+      currentUser.value = session.user as any;
+    };
+
+    const refreshClaims = async (session: Session) => {
       try {
-        const { data } = await supabase.auth.getClaims();
+        const { data } = await withTimeout(supabase.auth.getClaims(), CLAIMS_REFRESH_TIMEOUT_MS);
+        if ((currentSession.value as any)?.access_token !== session.access_token) {
+          return;
+        }
         currentUser.value = (data?.claims ?? session.user) as any;
       } catch {
-        currentUser.value = session.user as any;
+        if ((currentSession.value as any)?.access_token === session.access_token) {
+          currentUser.value = session.user as any;
+        }
+      }
+    };
+
+    const syncAuthState = async (sessionOverride?: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']) => {
+      const session = sessionOverride ?? (await supabase.auth.getSession()).data.session;
+      applySessionState(session);
+      if (session?.user) {
+        await refreshClaims(session);
       }
     };
 
@@ -62,9 +98,12 @@ export default defineNuxtPlugin(async () => {
 
     supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-        await syncAuthState(session);
+        applySessionState(session);
         authBootstrapReady.value = true;
         serviceUnavailable.value = false;
+        if (session?.user) {
+          void refreshClaims(session);
+        }
       } else if (event === 'SIGNED_OUT') {
         currentSession.value = null;
         currentUser.value = null;
