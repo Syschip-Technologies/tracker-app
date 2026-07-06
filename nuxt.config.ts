@@ -13,7 +13,7 @@ const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
 const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
 const isCapacitorTarget = appTarget === 'capacitor'
 const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
-const capacitorHubBlobStub = fileURLToPath(new URL('./server/utils/capacitorHubBlobStub.ts', import.meta.url))
+const capacitorHubBlobStub = fileURLToPath(new URL('./stubs/capacitorHubBlobStub.ts', import.meta.url))
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
