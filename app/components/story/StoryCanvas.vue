@@ -1668,9 +1668,9 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     color: 'var(--story-phase-marker-text)'
   };
 };
-const phaseMarkerColorSurfaceStyle = () => ({
+const phaseMarkerColorSurfaceStyle = (marker: PhaseStartMarkerLayout) => ({
   background: 'var(--story-event-card-body-bg)',
-  '--story-event-card-local-divider': 'var(--story-event-card-divider)'
+  '--story-event-card-local-divider': `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
 });
 const phaseMarkerColorOverlayStyle = (marker: PhaseStartMarkerLayout, options: { hoverReactive: boolean } = { hoverReactive: false }) => {
   const active = highlightedPhaseId.value === marker.phase.id;
@@ -2032,7 +2032,11 @@ const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
   if (!isOverflowing) {
     return {
       tiles,
-      contentStyle: { justifyContent: 'center' }
+      contentStyle: {
+        width: `${mediaStripTotalWidth(strip)}px`,
+        marginLeft: 'auto',
+        marginRight: 'auto'
+      }
     };
   }
 
@@ -2505,7 +2509,7 @@ watch(viewportDateKey, (dateKey) => {
           <div
             class="relative flex min-w-0 flex-col gap-2 overflow-hidden py-4 text-center"
             :style="{
-              ...phaseMarkerColorSurfaceStyle(),
+              ...phaseMarkerColorSurfaceStyle(marker),
               color: 'var(--story-phase-marker-text)',
               '--story-category-card-title': 'var(--story-phase-marker-text)',
               '--story-category-card-muted': 'var(--story-phase-marker-muted)'
@@ -2602,7 +2606,7 @@ watch(viewportDateKey, (dateKey) => {
           <div
             v-if="marker.previewPlan.descriptionLines > 0"
             class="relative overflow-hidden px-4 pb-4 pt-3"
-            :style="phaseMarkerColorSurfaceStyle()"
+            :style="phaseMarkerColorSurfaceStyle(marker)"
           >
             <span
               class="pointer-events-none absolute inset-0 transition-[filter] duration-150"
@@ -2611,7 +2615,7 @@ watch(viewportDateKey, (dateKey) => {
             />
             <div
               v-if="!marker.previewPlan.mediaItems.length"
-              class="relative mb-3 h-px w-full"
+              class="relative mb-1 h-px w-full"
               :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
             <p
