@@ -3,6 +3,7 @@
 const colorMode = useColorMode()
 const isDark = computed(() => colorMode.value === 'dark')
 const currentYear = useState<number>('landing.current-year', () => new Date().getFullYear())
+const isNativeRuntime = computed(() => isCapacitorNativeRuntime())
 const toggleTheme = () => {
   colorMode.preference = isDark.value ? 'light' : 'dark'
 }
@@ -21,7 +22,7 @@ const footerLinks = {
 <template>
   <div class="landing-layout min-h-screen bg-default text-default flex flex-col">
     <!-- Top Nav -->
-    <header class="border-b border-default/60 bg-default/80 backdrop-blur sticky top-0 z-10">
+    <header v-if="!isNativeRuntime" class="border-b border-default/60 bg-default/80 backdrop-blur sticky top-0 z-10">
       <div class="mx-auto w-full max-w-screen-xl py-3 px-4 sm:px-6 lg:px-8">
         <div class="grid grid-cols-3 items-center font-display w-full">
           <!-- Left: Logo -->
@@ -56,7 +57,7 @@ const footerLinks = {
     </main>
 
     <!-- Footer -->
-    <footer class="mt-8 border-t border-default/60 bg-default/60">
+    <footer v-if="!isNativeRuntime" class="mt-8 border-t border-default/60 bg-default/60">
       <div class="mx-auto w-full max-w-screen-xl py-8 px-4 sm:px-6 lg:px-8 grid gap-6 sm:grid-cols-2">
         <div>
           <div class="flex items-center gap-2">
