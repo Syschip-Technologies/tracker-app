@@ -101,20 +101,20 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
       return {
         label: 'Phase Start',
         detailLabel: 'A new phase began',
-        icon: 'i-lucide-milestone',
+        icon: 'i-lucide-signpost',
         supportingLabel: 'Story marker'
       };
     case 'phase-end':
       return {
         label: 'Phase End',
         detailLabel: 'A phase came to a close',
-        icon: 'i-lucide-milestone',
+        icon: 'i-lucide-signpost',
         supportingLabel: 'Story marker'
       };
     case 'habit-milestone':
       return {
         label: 'Habit Achievement',
-        detailLabel: 'A consistency milestone',
+        detailLabel: 'A consistency achievement',
         icon: 'i-lucide-sparkles',
         supportingLabel: 'Achievement'
       };

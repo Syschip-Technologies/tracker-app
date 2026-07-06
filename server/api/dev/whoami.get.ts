@@ -2,6 +2,8 @@ import { serverSupabaseUser } from '#supabase/server';
 import { getDemoSession } from '~~/server/utils/demo';
 
 export default defineEventHandler(async (event) => {
+  assertDevApiRoute(event);
+
   const claims = await serverSupabaseUser(event);
   const id = (claims as any)?.sub || (claims as any)?.id || null;
   if (id) {
