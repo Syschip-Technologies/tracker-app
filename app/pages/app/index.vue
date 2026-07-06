@@ -661,7 +661,7 @@ const handleHabitDayOptimistic = () => {
           :class="desktopHomeGridClass"
           :style="resurfacingColumnStyle"
         >
-          <div class="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
+          <div class="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3 lg:col-span-2 lg:row-start-1 lg:pr-[13.75rem]">
             <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
               {{ greetingPhrase }}, {{ greetingName }}
             </h1>
@@ -683,12 +683,12 @@ const handleHabitDayOptimistic = () => {
             </NuxtLink>
           </div>
           <div
-            class="hidden min-w-[12.5rem] self-stretch text-right sm:flex lg:w-full lg:min-w-0"
+            class="hidden min-w-[12.5rem] text-right sm:flex lg:col-start-2 lg:row-start-1 lg:w-full lg:min-w-0 lg:self-end"
             :class="hasResurfacing ? 'home-dashboard-resurfacing-column' : ''"
           >
-            <div class="flex h-full w-full flex-col gap-1 items-end">
-              <div class="flex h-[50%] font-medium leading-none text-toned">{{ headerWeekdayLabel }}</div>
-              <div class="flex h-[50%] leading-none text-muted">{{ headerDateLabel }}</div>
+            <div class="flex w-full flex-col items-end gap-2">
+              <div class="font-medium leading-none text-toned">{{ headerWeekdayLabel }}</div>
+              <div class="leading-none text-muted">{{ headerDateLabel }}</div>
             </div>
           </div>
         </div>
