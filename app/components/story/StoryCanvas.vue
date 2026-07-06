@@ -2506,8 +2506,7 @@ watch(viewportDateKey, (dateKey) => {
           @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
           <div
-            class="relative flex min-w-0 flex-col gap-2 overflow-hidden px-4 text-center"
-            :class="marker.previewPlan.descriptionLines > 0 && !marker.previewPlan.mediaItems.length ? 'pb-3 pt-3' : 'py-4'"
+            class="relative flex min-w-0 flex-col gap-2.5 overflow-hidden px-4 py-4.5 text-center"
             :style="{
               ...phaseMarkerColorSurfaceStyle(marker),
               color: 'var(--story-phase-marker-text)',
