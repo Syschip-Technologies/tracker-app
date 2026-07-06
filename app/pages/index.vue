@@ -5,7 +5,6 @@ const colorMode = useColorMode()
 const nativeUser = useSupabaseUser()
 const nativeSession = useSupabaseSession()
 const { ready: nativeAuthReady } = useAuthBootstrap()
-const showNativeLaunchScreen = computed(() => isCapacitorNativeRuntime())
 
 const routeNativeLaunch = () => {
   if (!isCapacitorNativeRuntime() || !nativeAuthReady.value) {
@@ -58,18 +57,7 @@ const stats = [
 </script>
 
 <template>
-  <div
-    v-if="showNativeLaunchScreen"
-    class="min-h-screen bg-default text-default flex items-center justify-center p-6"
-  >
-    <div class="flex flex-col items-center gap-3 text-center">
-      <Logo class="h-10 w-10" />
-      <div class="text-base font-semibold">All My Days</div>
-      <UIcon name="i-lucide-loader-circle" class="h-6 w-6 animate-spin text-primary" />
-    </div>
-  </div>
-
-  <div v-else>
+  <div>
     <!-- Hero -->
     <section class="min-h-[calc(100vh-3.5rem)] flex items-center pt-12 pb-16 lg:pt-16 lg:pb-20">
       <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
