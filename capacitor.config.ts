@@ -5,9 +5,13 @@ const config: CapacitorConfig = {
   appName: 'All My Days',
   webDir: '.output/public',
   bundledWebRuntime: false,
+  server: {
+    appStartPath: '/native-launch'
+  },
   ...(process.env.CAPACITOR_DEV_SERVER_URL
     ? {
         server: {
+          appStartPath: '/native-launch',
           url: process.env.CAPACITOR_DEV_SERVER_URL,
           cleartext: true
         }
