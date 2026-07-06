@@ -14,8 +14,10 @@ Prerequisites for the full setup: `pnpm`, `git`, the Codex CLI, `playwright-cli`
 ### 1) Create the app
 
 ```bash
-pnpm dlx nuxi@latest init <app>-main
-cd <app>-main
+mkdir -p ~/projects/<app>
+cd ~/projects/<app>
+pnpm dlx nuxi@latest init main
+cd main
 git init
 ```
 
@@ -45,9 +47,10 @@ Runtime guides:
 Recommended folder layout:
 
 ```text
-~/projects/<app>-main/
-~/projects/<app>-worktrees/w1..w5/
-~/projects/<app>-ops/
+~/projects/<app>/
+  main/                  # canonical repo checkout; planner runs here
+  worktrees/w1..w5/      # worker worktrees
+  ops/                   # Codex homes, browser profiles, logs, artifacts
 ```
 
 Copy:
@@ -58,6 +61,7 @@ Copy:
 - `setup/templates/scripts/pw-install` -> `scripts/pw-install`
 - `setup/templates/vscode/main-settings.json` -> `.vscode/settings.json`
 - `setup/templates/vscode/slot-settings.json` -> each slot `.vscode/settings.json` after `./scripts/agent init`
+- `setup/templates/vscode/parent-settings.json` -> `~/projects/<app>/.vscode/settings.json` only if you open the parent folder in VS Code
 - `setup/templates/gitignore-ai-workflow.txt` -> append relevant entries to `.gitignore`
 
 Then run:
@@ -76,8 +80,9 @@ AI workflow guide:
 ## Recommended Defaults
 
 - Use sibling worktrees, not `_slots` inside the main repo, for new projects.
+- Keep the planner on the canonical `main/` checkout. Do not create a separate planner worktree.
 - Keep ops state outside source: Codex homes, Playwright profiles, logs, screenshots, browser downloads.
-- Open VS Code on the active worktree, not the parent containing all worktrees.
+- Open VS Code on `main/` or one active worker worktree, not the parent folder containing everything.
 - Use one planner to create tickets and one worker per slot to implement.
 - Land through PRs only: sync, verify, push, open PR.
 

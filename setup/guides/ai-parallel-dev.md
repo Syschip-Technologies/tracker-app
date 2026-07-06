@@ -7,13 +7,14 @@ This guide sets up a repo so multiple AI workers can build in parallel without f
 Use sibling directories:
 
 ```text
-~/projects/<app>-main/              # integration checkout and source of tickets
-~/projects/<app>-worktrees/w1/      # worker worktree
-~/projects/<app>-worktrees/w2/
-~/projects/<app>-worktrees/w3/
-~/projects/<app>-worktrees/w4/
-~/projects/<app>-worktrees/w5/
-~/projects/<app>-ops/
+~/projects/<app>/
+  main/                            # integration checkout, source of tickets, planner slot
+  worktrees/w1/                    # worker worktree
+  worktrees/w2/
+  worktrees/w3/
+  worktrees/w4/
+  worktrees/w5/
+  ops/
   codex-home/planner/
   codex-home/w1/
   auth/pw-cli-profile/root/
@@ -22,7 +23,9 @@ Use sibling directories:
   dev_logs/
 ```
 
-This is better than putting worktrees under `<app>-main/_slots` because tools opened at the main repo no longer scan every worker checkout, generated Nuxt folder, browser profile, Codex cache, and log file.
+This is better than putting worktrees under `main/_slots` because tools opened at the main repo no longer scan every worker checkout, generated Nuxt folder, browser profile, Codex cache, and log file. The parent `<app>/` folder keeps the whole system organized under `~/projects` without making `main/` responsible for ops state.
+
+The planner slot is the `main/` checkout. It owns `tickets/` and integration decisions. Workers get separate worktrees under `worktrees/`.
 
 Legacy fallback:
 
@@ -36,7 +39,7 @@ Use it only when sibling directories are inconvenient. If you use it, keep aggre
 ## Roles
 
 - **Human:** chooses priorities, approves tickets, decides when to land.
-- **Planner:** turns intent into ticket files under `tickets/` only.
+- **Planner:** runs from `main/` and turns intent into ticket files under `tickets/` only.
 - **Worker:** implements one ticket in one worktree, verifies it, then opens a PR.
 
 This separation keeps planning, implementation, and landing decisions explicit.
@@ -45,7 +48,7 @@ This separation keeps planning, implementation, and landing decisions explicit.
 
 Prerequisites: `git`, `pnpm`, the Codex CLI, and `playwright-cli` available on `PATH`. The deployment/runtime guides may add app-specific CLIs such as `wrangler`.
 
-From `<app>-main`:
+From `~/projects/<app>/main`:
 
 ```bash
 mkdir -p scripts .vscode
@@ -63,18 +66,25 @@ After `init`, each worktree can receive the slot VS Code settings:
 
 ```bash
 for slot in w1 w2 w3 w4 w5; do
-  mkdir -p "../<app>-worktrees/$slot/.vscode"
-  cp setup/templates/vscode/slot-settings.json "../<app>-worktrees/$slot/.vscode/settings.json"
+  mkdir -p "../worktrees/$slot/.vscode"
+  cp setup/templates/vscode/slot-settings.json "../worktrees/$slot/.vscode/settings.json"
 done
+```
+
+If you sometimes open the parent folder, install parent-level watcher exclusions:
+
+```bash
+mkdir -p ../.vscode
+cp setup/templates/vscode/parent-settings.json ../.vscode/settings.json
 ```
 
 Optional overrides:
 
 ```bash
-SLOT_BASE=../<app>-worktrees OPS_DIR=../<app>-ops ./scripts/agent init
+SLOT_BASE=../worktrees OPS_DIR=../ops ./scripts/agent init
 ```
 
-The template defaults to sibling worktrees and sibling ops using the repo name. Override paths only when your folder names differ.
+The template defaults to `../worktrees` and `../ops` when the repo checkout is named `main`. Override paths only when your folder names differ.
 
 ## Normal Workflow
 
@@ -97,10 +107,10 @@ Workers should not merge directly to the base branch.
 
 ## Editor and Cache Rules
 
-- Open VS Code on one active worktree, for example `code ~/projects/<app>-worktrees/w1`.
-- Avoid opening the parent directory that contains all worktrees.
+- Open VS Code on `~/projects/<app>/main` for planning or one active worktree, for example `code ~/projects/<app>/worktrees/w1`.
+- Avoid opening `~/projects/<app>` as the editor workspace unless `setup/templates/vscode/parent-settings.json` is installed.
 - Keep generated/cache directories excluded from file watchers and search.
-- Keep Codex homes, Playwright profiles, screenshots, logs, and browser downloads under `<app>-ops`, not inside source.
+- Keep Codex homes, Playwright profiles, screenshots, logs, and browser downloads under `~/projects/<app>/ops`, not inside source.
 - Keep Nuxt/Jiti caches repo-local during gates through `NUXT_WORKSPACE_DIR`, `XDG_CACHE_HOME`, `JITI_FS_CACHE=0`, and `JITI_CACHE=0`.
 
 ## Design Rules for the Agent Script
@@ -109,4 +119,4 @@ Workers should not merge directly to the base branch.
 - `dev <slot>` should be idempotent and refuse duplicate dev servers unless `--force` is explicit.
 - `resume` and short alias `r` should work for planner and workers.
 - Slot state should be explicit: branch, ticket mapping, Codex home, dev log, Playwright profile, artifact dir.
-- The script should support sibling worktrees by default and legacy `_slots` through `SLOT_BASE`/`OPS_DIR`.
+- The script should support the parent-folder layout by default and legacy `_slots` or sibling `*-worktrees` layouts through `SLOT_BASE`/`OPS_DIR`.
