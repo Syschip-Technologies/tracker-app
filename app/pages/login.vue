@@ -86,6 +86,7 @@ let nativeAuthUrlListener: PluginListenerHandle | null = null;
 let nativeBrowserListener: PluginListenerHandle | null = null;
 let nativeAuthCallbackInFlight: string | null = null;
 const NATIVE_AUTH_CALLBACK_SEEN_KEY = 'tracker.auth.native.callback.seen';
+const NATIVE_AUTH_PENDING_KEY = 'tracker.auth.native.pending';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -141,16 +142,45 @@ const markNativeCallbackHandled = (key: string) => {
   }
 };
 
-const hasNativePkceVerifier = () => {
+const setNativeAuthPending = () => {
+  if (!import.meta.client) {
+    return;
+  }
+
+  try {
+    sessionStorage.setItem(NATIVE_AUTH_PENDING_KEY, String(Date.now()));
+  } catch {
+    // ignore unavailable storage
+  }
+};
+
+const clearNativeAuthPending = () => {
+  if (!import.meta.client) {
+    return;
+  }
+
+  try {
+    sessionStorage.removeItem(NATIVE_AUTH_PENDING_KEY);
+  } catch {
+    // ignore unavailable storage
+  }
+};
+
+const hasNativeAuthPending = () => {
   if (!import.meta.client) {
     return false;
   }
 
   try {
-    return Object.keys(localStorage).some((key) => key.startsWith('sb-') && key.endsWith('-code-verifier'));
+    return !!sessionStorage.getItem(NATIVE_AUTH_PENDING_KEY);
   } catch {
     return false;
   }
+};
+
+const isPkceVerifierMissingError = (value: unknown) => {
+  const message = String((value as any)?.message ?? value ?? '');
+  return /pkce code verifier.*not found|code verifier.*not found/i.test(message);
 };
 
 const closeNativeBrowser = async () => {
@@ -192,14 +222,10 @@ const handleNativeAuthCallback = async (url: string) => {
 
     const code = params.get('code');
     if (code) {
-      if (!hasNativePkceVerifier()) {
-        markNativeCallbackHandled(callbackKey);
-        return;
-      }
-
       const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
       markNativeCallbackHandled(callbackKey);
+      clearNativeAuthPending();
       await finishNativeAuthSuccess();
       return;
     }
@@ -213,13 +239,21 @@ const handleNativeAuthCallback = async (url: string) => {
       });
       if (sessionError) throw sessionError;
       markNativeCallbackHandled(callbackKey);
+      clearNativeAuthPending();
       await finishNativeAuthSuccess();
       return;
     }
 
     throw new Error('Sign-in did not return a usable session. Please try again.');
   } catch (err) {
+    if (isPkceVerifierMissingError(err) && !hasNativeAuthPending()) {
+      markNativeCallbackHandled(callbackKey);
+      await closeNativeBrowser();
+      return;
+    }
+
     error.value = normalizeAuthError(err, 'Failed to finish Google sign-in');
+    clearNativeAuthPending();
     await closeNativeBrowser();
   } finally {
     nativeAuthCallbackInFlight = null;
@@ -289,6 +323,7 @@ onMounted(() => {
 
     void Browser.addListener('browserFinished', () => {
       if (!nativeOAuthCompleting.value) {
+        clearNativeAuthPending();
         loading.value = false;
       }
     }).then((listener) => {
@@ -532,6 +567,7 @@ const handleGoogleSignIn = async () => {
         throw new Error('Unable to start Google sign-in. Please try again.');
       }
 
+      setNativeAuthPending();
       await Browser.open({ url: data.url });
       return;
     }
@@ -588,6 +624,7 @@ const handleGoogleSignIn = async () => {
     }, 600);
   } catch (err) {
     error.value = normalizeAuthError(err, 'Failed to sign in with Google');
+    clearNativeAuthPending();
     if (oauthPopupMonitor) {
       clearInterval(oauthPopupMonitor);
       oauthPopupMonitor = null;
