@@ -2506,7 +2506,8 @@ watch(viewportDateKey, (dateKey) => {
           @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
         >
           <div
-            class="relative flex min-w-0 flex-col gap-2 overflow-hidden py-4 text-center"
+            class="relative flex min-w-0 flex-col gap-2 overflow-hidden px-4 text-center"
+            :class="marker.previewPlan.descriptionLines > 0 && !marker.previewPlan.mediaItems.length ? 'pb-3 pt-3' : 'py-4'"
             :style="{
               ...phaseMarkerColorSurfaceStyle(marker),
               color: 'var(--story-phase-marker-text)',
@@ -2604,7 +2605,8 @@ watch(viewportDateKey, (dateKey) => {
           </div>
           <div
             v-if="marker.previewPlan.descriptionLines > 0"
-            class="relative overflow-hidden px-4 pb-4 pt-3"
+            class="relative overflow-hidden px-4 pb-4"
+            :class="marker.previewPlan.mediaItems.length ? 'pt-3' : 'pt-0'"
             :style="phaseMarkerColorSurfaceStyle(marker)"
           >
             <span
@@ -2614,7 +2616,7 @@ watch(viewportDateKey, (dateKey) => {
             />
             <div
               v-if="!marker.previewPlan.mediaItems.length"
-              class="relative mb-1 h-px w-full"
+              class="relative mb-3 h-px w-full"
               :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
             <p
