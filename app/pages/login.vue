@@ -23,6 +23,17 @@ const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 
 const nativeOAuthCompleting = ref(false);
+const shouldHoldLoginScreen = computed(() => {
+  if (nativeOAuthCompleting.value) {
+    return true;
+  }
+
+  if (!authBootstrapReady.value) {
+    return true;
+  }
+
+  return !!user.value || !!session.value;
+});
 
 watch([user, session], () => {
   if (!authBootstrapReady.value) {
@@ -671,7 +682,12 @@ async function tryDemo() {
 
 <template>
   <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
-    <div class="w-full max-w-sm">
+    <div v-if="shouldHoldLoginScreen" class="flex flex-col items-center gap-3 text-center">
+      <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-primary" />
+      <div class="text-sm font-medium text-default">Checking your session</div>
+    </div>
+
+    <div v-else class="w-full max-w-sm">
       <div class="text-center mb-8">
         <h1 class="text-3xl font-bold text-default mb-2">Welcome</h1>
         <p class="text-sm text-muted">Sign in to your account or create a new one</p>

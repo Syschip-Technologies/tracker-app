@@ -66,7 +66,7 @@ export default defineNuxtPlugin(async () => {
       const session = sessionOverride ?? (await supabase.auth.getSession()).data.session;
       applySessionState(session);
       if (session?.user) {
-        await refreshClaims(session);
+        void refreshClaims(session);
       }
     };
 
