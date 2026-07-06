@@ -1669,7 +1669,8 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   };
 };
 const phaseMarkerColorSurfaceStyle = () => ({
-  background: 'var(--story-event-card-body-bg)'
+  background: 'var(--story-event-card-body-bg)',
+  '--story-event-card-local-divider': 'var(--story-event-card-divider)'
 });
 const phaseMarkerColorOverlayStyle = (marker: PhaseStartMarkerLayout, options: { hoverReactive: boolean } = { hoverReactive: false }) => {
   const active = highlightedPhaseId.value === marker.phase.id;
@@ -2028,12 +2029,17 @@ const mediaStripView = (strip: MediaStripModel): EventMediaStripView => {
     };
   });
 
+  if (!isOverflowing) {
+    return {
+      tiles,
+      contentStyle: { justifyContent: 'center' }
+    };
+  }
+
   if (activeIndex === 0) {
     return {
       tiles,
-      contentStyle: isOverflowing
-        ? { transform: 'translateX(0px)' }
-        : { justifyContent: 'center' }
+      contentStyle: { transform: 'translateX(0px)' }
     };
   }
 
@@ -2599,9 +2605,14 @@ watch(viewportDateKey, (dateKey) => {
             :style="phaseMarkerColorSurfaceStyle()"
           >
             <span
-              class="pointer-events-none absolute inset-0"
-              :style="phaseMarkerColorOverlayStyle(marker)"
+              class="pointer-events-none absolute inset-0 transition-[filter] duration-150"
+              :style="phaseMarkerColorOverlayStyle(marker, { hoverReactive: true })"
               aria-hidden="true"
+            />
+            <div
+              v-if="!marker.previewPlan.mediaItems.length"
+              class="relative mb-3 h-px w-full"
+              :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
             <p
               class="relative text-[15px] leading-[1.56] text-[color:var(--story-phase-marker-muted)]"
