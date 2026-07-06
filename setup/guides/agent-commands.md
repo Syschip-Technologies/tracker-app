@@ -49,15 +49,18 @@ pnpm -s gate
 Recommended default for new repos:
 
 ```bash
-SLOT_BASE=../<app>-worktrees
-OPS_DIR=../<app>-ops
+~/projects/<app>/main
+~/projects/<app>/worktrees/w1..w5
+~/projects/<app>/ops
 ```
 
-The template computes these from the repo name when possible. Override them when your folder names differ:
+When `scripts/agent` runs from `main/`, it defaults to `../worktrees` and `../ops`. The planner is the `main/` checkout, not a separate worktree.
+
+Override paths when your folder names differ:
 
 ```bash
-SLOT_BASE="$HOME/projects/myapp-worktrees" \
-OPS_DIR="$HOME/projects/myapp-ops" \
+SLOT_BASE="$HOME/projects/myapp/worktrees" \
+OPS_DIR="$HOME/projects/myapp/ops" \
 ./scripts/agent init
 ```
 
@@ -67,10 +70,10 @@ Legacy internal layout is still supported:
 SLOT_BASE="$PWD/_slots" OPS_DIR="$PWD/_ops" ./scripts/agent init
 ```
 
-If commands are launched from a worker checkout and the main checkout is not named `<app>-main`, set `INTEGRATION_ROOT` to the main checkout:
+If commands are launched from a worker checkout and the main checkout is not `../main`, set `INTEGRATION_ROOT` to the main checkout:
 
 ```bash
-INTEGRATION_ROOT="$HOME/projects/myapp-main" ./scripts/agent status
+INTEGRATION_ROOT="$HOME/projects/myapp/main" ./scripts/agent status
 ```
 
 ## Worker Done Criteria

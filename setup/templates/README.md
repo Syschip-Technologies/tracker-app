@@ -20,6 +20,7 @@ From your repo root, copy templates into the same paths (examples):
   - `setup/templates/scripts/pw-install` -> `scripts/pw-install`
   - `setup/templates/vscode/main-settings.json` -> `.vscode/settings.json`
   - `setup/templates/vscode/slot-settings.json` -> each worker worktree `.vscode/settings.json`
+  - `setup/templates/vscode/parent-settings.json` -> parent folder `.vscode/settings.json` if you open the parent folder
   - `setup/templates/gitignore-ai-workflow.txt` -> append to `.gitignore`
 - `setup/templates/server/middleware/00.cloudflare-env.ts` -> `server/middleware/00.cloudflare-env.ts`
 - `setup/templates/app/plugins/supabase-session.client.ts` -> `app/plugins/supabase-session.client.ts`
@@ -40,7 +41,7 @@ Package scripts (recommended):
   - KV namespace ids
   - R2 bucket name
 - AI workflow:
-  - app slug/folder names if not using `<app>-main`, `<app>-worktrees`, `<app>-ops`
+  - app slug/folder names if not using `<app>/main`, `<app>/worktrees`, `<app>/ops`
   - base branch name if not using `dev`
   - number of worker slots if not using `w1..w5`
 

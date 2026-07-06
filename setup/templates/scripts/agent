@@ -2,10 +2,22 @@
 set -euo pipefail
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROJECT_SLUG="${PROJECT_SLUG:-"$(basename "$SCRIPT_ROOT" | sed -E 's/-(main|repo|app)$//')"}"
+SCRIPT_ROOT_NAME="$(basename "$SCRIPT_ROOT")"
+SCRIPT_ROOT_PARENT="$(cd "$SCRIPT_ROOT/.." && pwd)"
+if [[ -z "${PROJECT_SLUG:-}" ]]; then
+  if [[ "$SCRIPT_ROOT_NAME" == "main" ]]; then
+    PROJECT_SLUG="$(basename "$SCRIPT_ROOT_PARENT")"
+  else
+    PROJECT_SLUG="$(basename "$SCRIPT_ROOT" | sed -E 's/-(main|repo|app)$//')"
+  fi
+fi
 
 # If this script is run from a worker checkout, treat the main checkout as the
 # integration root. Preferred layout:
+#   <project>/main/
+#   <project>/worktrees/w1
+#   <project>/ops/
+# Sibling layout is also recognized:
 #   <project>-main/
 #   <project>-worktrees/w1
 #   <project>-ops/
@@ -18,6 +30,12 @@ if [[ "$(basename "$SCRIPT_ROOT")" =~ ^w[0-9]+$ ]]; then
   grandparent_dir="$(cd "$SCRIPT_ROOT/../.." && pwd)"
   if [[ "$parent_dir" == "_slots" ]]; then
     INTEGRATION_ROOT="$grandparent_dir"
+  elif [[ "$parent_dir" == "worktrees" ]]; then
+    inferred_main="$grandparent_dir/main"
+    if [[ -d "$inferred_main/.git" || -f "$inferred_main/.git" ]]; then
+      INTEGRATION_ROOT="$(cd "$inferred_main" && pwd)"
+      PROJECT_SLUG="$(basename "$grandparent_dir")"
+    fi
   elif [[ "$parent_dir" =~ ^(.+)-worktrees$ ]]; then
     inferred_main="$(cd "$SCRIPT_ROOT/.." && pwd)/../${BASH_REMATCH[1]}-main"
     if [[ -d "$inferred_main/.git" || -f "$inferred_main/.git" ]]; then
@@ -32,8 +50,15 @@ cd "$REPO_ROOT"
 
 SLOTS=(w1 w2 w3 w4 w5)
 
-SLOT_BASE="${SLOT_BASE:-"$(cd "$REPO_ROOT/.." && pwd)/${PROJECT_SLUG}-worktrees"}"
-OPS_DIR="${OPS_DIR:-"$(cd "$REPO_ROOT/.." && pwd)/${PROJECT_SLUG}-ops"}"
+REPO_ROOT_NAME="$(basename "$REPO_ROOT")"
+REPO_PARENT="$(cd "$REPO_ROOT/.." && pwd)"
+if [[ "$REPO_ROOT_NAME" == "main" ]]; then
+  SLOT_BASE="${SLOT_BASE:-"$REPO_PARENT/worktrees"}"
+  OPS_DIR="${OPS_DIR:-"$REPO_PARENT/ops"}"
+else
+  SLOT_BASE="${SLOT_BASE:-"$REPO_PARENT/${PROJECT_SLUG}-worktrees"}"
+  OPS_DIR="${OPS_DIR:-"$REPO_PARENT/${PROJECT_SLUG}-ops"}"
+fi
 TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
 PLAYWRIGHT_CLI_PROFILE_ROOT="${PLAYWRIGHT_CLI_PROFILE_ROOT:-"$OPS_DIR/auth/pw-cli-profile"}"
 

@@ -1,4 +1,6 @@
 # AI parallel development workflow
+ops/
+worktrees/
 _ops/
 _slots/
 *-ops/
