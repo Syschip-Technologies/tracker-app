@@ -1,15 +1,10 @@
 import * as Sentry from '@sentry/nuxt'
 
 export default defineEventHandler(async (event) => {
+  assertDevApiRoute(event);
+
   const runtimeConfig = useRuntimeConfig(event)
   const appEnv = runtimeConfig.public.appEnv || 'unknown'
-
-  if (appEnv === 'production') {
-    throw createError({
-      statusCode: 404,
-      statusMessage: 'Not found.'
-    })
-  }
 
   const marker = `${new Date().toISOString()}-${crypto.randomUUID().slice(0, 8)}`
   const error = new Error(`Nuxt Backend Smoke Test ${marker}`)

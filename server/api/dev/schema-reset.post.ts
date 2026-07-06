@@ -2,7 +2,9 @@ import { dropStatements, expectedSchema, expectedTables } from '~~/lib/database/
 import { sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
 
-export default defineEventHandler(async () => {
+export default defineEventHandler(async (event) => {
+  assertDevApiRoute(event);
+
   const db = getDb();
 
   await db.run(sql`PRAGMA foreign_keys = OFF`);

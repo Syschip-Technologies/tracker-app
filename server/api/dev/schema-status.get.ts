@@ -17,7 +17,9 @@ type SchemaStatus = {
   tables: TableStatus[];
 };
 
-export default defineEventHandler(async (): Promise<SchemaStatus> => {
+export default defineEventHandler(async (event): Promise<SchemaStatus> => {
+  assertDevApiRoute(event);
+
   const db = getDb();
 
   const tableRows = await db.run(

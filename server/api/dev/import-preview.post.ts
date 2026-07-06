@@ -46,6 +46,8 @@ function parseSqlValues(row: string): (string | null)[] {
 }
 
 export default defineEventHandler(async (event) => {
+  assertDevApiRoute(event)
+
   const db = getDb()
   const body = await readBody<{ userId?: string, file?: string }>(event)
   const userId = body?.userId
