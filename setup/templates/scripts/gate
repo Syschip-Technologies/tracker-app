@@ -4,9 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Worktree-safe caches:
+# Slot-safe caches:
 # Nuxt uses jiti which defaults to writing under node_modules/.cache/jiti.
-# In slot worktrees we symlink node_modules to the integration checkout, which can cause EACCES.
+# In slot clones we may symlink node_modules to the integration checkout, which can cause EACCES.
 # jiti does not currently allow redirecting fs cache dir via env, so disable it for gates.
 CACHE_ROOT="${GATE_CACHE_ROOT:-"$ROOT/.cache"}"
 mkdir -p "$CACHE_ROOT/xdg"

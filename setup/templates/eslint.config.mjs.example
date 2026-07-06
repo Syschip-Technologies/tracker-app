@@ -23,7 +23,7 @@ export default createConfigForNuxt(
       '.output/**',
       'dist/**',
 
-      // Worktrees / agent ops (optional, but safe defaults)
+      // Agent clone slots / ops (optional, but safe defaults)
       '_slots/**',
       '_ops/**',
     ],

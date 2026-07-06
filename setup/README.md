@@ -5,7 +5,7 @@ Goal: take a fresh Nuxt repo to a production-ready app foundation and an AI-led 
 This folder is a copy/paste kit. It has two layers:
 
 - **App runtime layer:** Nuxt 4, Nuxt UI, Supabase Auth, NuxtHub, Cloudflare Workers, quality gates.
-- **AI workflow layer:** planner/worker commands, sibling git worktrees, isolated Codex homes, Playwright profiles, logs, artifacts, and editor exclusions.
+- **AI workflow layer:** planner/worker commands, independent slot clones, isolated Codex homes, Playwright profiles, logs, artifacts, and editor exclusions.
 
 ## Human Quickstart
 
@@ -22,6 +22,8 @@ git init
 ```
 
 Copy this `setup/` folder into the repo root.
+
+Before creating AI worker clones, add/push an `origin` remote for the repo. Clone slots are independent Git clones, so `./scripts/agent init` needs `origin/<base-branch>` to exist.
 
 ### 2) Install the app runtime
 
@@ -49,7 +51,7 @@ Recommended folder layout:
 ```text
 ~/projects/<app>/
   main/                  # canonical repo checkout; planner runs here
-  worktrees/w1..w5/      # worker worktrees
+  w1..w5/                # independent worker clones
   ops/                   # Codex homes, browser profiles, logs, artifacts
 ```
 
@@ -68,6 +70,7 @@ Then run:
 
 ```bash
 chmod +x scripts/agent scripts/pw-open scripts/pw-auth scripts/pw-install
+# Required first: git remote add origin <repo-url>, commit, and push the base branch.
 ./scripts/agent init
 ./scripts/agent pw-install chromium
 ```
@@ -79,10 +82,10 @@ AI workflow guide:
 
 ## Recommended Defaults
 
-- Use sibling worktrees, not `_slots` inside the main repo, for new projects.
-- Keep the planner on the canonical `main/` checkout. Do not create a separate planner worktree.
+- Use independent clone slots as direct siblings of `main/` (`w1`, `w2`, etc.), not Git worktrees and not `_slots` inside the main repo, for new projects.
+- Keep the planner on the canonical `main/` checkout. Do not create a separate planner clone.
 - Keep ops state outside source: Codex homes, Playwright profiles, logs, screenshots, browser downloads.
-- Open VS Code on `main/` or one active worker worktree, not the parent folder containing everything.
+- Open VS Code on `main/` or one active worker clone, not the parent folder containing everything.
 - Use one planner to create tickets and one worker per slot to implement.
 - Land through PRs only: sync, verify, push, open PR.
 

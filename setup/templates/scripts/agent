@@ -12,15 +12,11 @@ if [[ -z "${PROJECT_SLUG:-}" ]]; then
   fi
 fi
 
-# If this script is run from a worker checkout, treat the main checkout as the
+# If this script is run from a worker clone, treat the main checkout as the
 # integration root. Preferred layout:
 #   <project>/main/
-#   <project>/worktrees/w1
+#   <project>/w1
 #   <project>/ops/
-# Sibling layout is also recognized:
-#   <project>-main/
-#   <project>-worktrees/w1
-#   <project>-ops/
 # Legacy layout remains supported:
 #   <project>/_slots/w1
 #   <project>/_ops/
@@ -30,18 +26,9 @@ if [[ "$(basename "$SCRIPT_ROOT")" =~ ^w[0-9]+$ ]]; then
   grandparent_dir="$(cd "$SCRIPT_ROOT/../.." && pwd)"
   if [[ "$parent_dir" == "_slots" ]]; then
     INTEGRATION_ROOT="$grandparent_dir"
-  elif [[ "$parent_dir" == "worktrees" ]]; then
-    inferred_main="$grandparent_dir/main"
-    if [[ -d "$inferred_main/.git" || -f "$inferred_main/.git" ]]; then
-      INTEGRATION_ROOT="$(cd "$inferred_main" && pwd)"
-      PROJECT_SLUG="$(basename "$grandparent_dir")"
-    fi
-  elif [[ "$parent_dir" =~ ^(.+)-worktrees$ ]]; then
-    inferred_main="$(cd "$SCRIPT_ROOT/.." && pwd)/../${BASH_REMATCH[1]}-main"
-    if [[ -d "$inferred_main/.git" || -f "$inferred_main/.git" ]]; then
-      INTEGRATION_ROOT="$(cd "$inferred_main" && pwd)"
-      PROJECT_SLUG="${BASH_REMATCH[1]}"
-    fi
+  elif [[ -d "$SCRIPT_ROOT_PARENT/main/.git" || -f "$SCRIPT_ROOT_PARENT/main/.git" ]]; then
+    INTEGRATION_ROOT="$(cd "$SCRIPT_ROOT_PARENT/main" && pwd)"
+    PROJECT_SLUG="$parent_dir"
   fi
 fi
 
@@ -53,10 +40,10 @@ SLOTS=(w1 w2 w3 w4 w5)
 REPO_ROOT_NAME="$(basename "$REPO_ROOT")"
 REPO_PARENT="$(cd "$REPO_ROOT/.." && pwd)"
 if [[ "$REPO_ROOT_NAME" == "main" ]]; then
-  SLOT_BASE="${SLOT_BASE:-"$REPO_PARENT/worktrees"}"
+  SLOT_BASE="${SLOT_BASE:-"$REPO_PARENT"}"
   OPS_DIR="${OPS_DIR:-"$REPO_PARENT/ops"}"
 else
-  SLOT_BASE="${SLOT_BASE:-"$REPO_PARENT/${PROJECT_SLUG}-worktrees"}"
+  SLOT_BASE="${SLOT_BASE:-"$REPO_PARENT"}"
   OPS_DIR="${OPS_DIR:-"$REPO_PARENT/${PROJECT_SLUG}-ops"}"
 fi
 TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
@@ -315,6 +302,10 @@ base_ref() {
   echo "$b"
 }
 
+origin_url() {
+  git config --get remote.origin.url 2>/dev/null || true
+}
+
 slugify() {
   echo "$*" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'
 }
@@ -390,7 +381,7 @@ write_slot_override() {
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) - SLOT $slot
 
-You are a Worker agent running inside worktree slot: $slot
+You are a Worker agent running inside independent clone slot: $slot
 
 ## First reads (do once per slot session)
 - Read \`STRUCTURE.md\` once for the project map.
@@ -657,7 +648,7 @@ cmd_start_worker() {
   fi
 
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
-  [[ -d "$SLOT_BASE/$slot" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
+  [[ -d "$SLOT_BASE/$slot" ]] || die "Clone slot $slot does not exist. Run: ./scripts/agent init"
 
   persist_ticket_slot "$tid" "$slot"
 
@@ -668,7 +659,7 @@ cmd_start_worker() {
   cache_root="$wt_path/.cache"
   cache_xdg="$cache_root/xdg"
 
-  # Ensure worktree-local caches and disable jiti FS cache to avoid EACCES when node_modules is shared/symlinked.
+  # Ensure clone-local caches and disable jiti FS cache to avoid EACCES when node_modules is shared/symlinked.
   run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; echo \"== slot: sanity ==\"; echo \"slot=$slot ticket=$tid\"; echo \"path=$wt_path\"; git -C \"$wt_path\" --no-pager log -1 --oneline 2>/dev/null || true; echo \"tsconfig: vueCompilerOptions\"; grep -nE \"vueCompilerOptions|globalTypesPath\" \"$wt_path/tsconfig.json\" 2>/dev/null || true; echo; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\""
 
   # Keep the window open even if the worker process exits immediately (so failures are visible).
@@ -714,8 +705,13 @@ cmd_init() {
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
 
   local base
-  base="$(base_ref)"
+  base="$(base_branch)"
   git fetch origin --prune >/dev/null 2>&1 || true
+  git show-ref --verify --quiet "refs/remotes/origin/$base" || die "Missing origin/$base. Push/set the base branch on origin before creating clone slots."
+
+  local remote_url
+  remote_url="$(origin_url)"
+  [[ -n "$remote_url" ]] || die "Missing remote.origin.url. Independent clone slots require an origin remote for sync and PR."
 
   for s in "${SLOTS[@]}"; do
     local path="$SLOT_BASE/$s"
@@ -727,13 +723,16 @@ cmd_init() {
     strip_playwright_mcp_config "$slot_home/config.toml"
     mkdir -p "$PLAYWRIGHT_CLI_PROFILE_ROOT" "$(playwright_cli_profile_dir root)" "$(playwright_cli_profile_dir "$s")" "$OPS_DIR/artifacts/$s/pw-cli" >/dev/null 2>&1 || true
     if [[ -d "$path" ]]; then
-      echo "OK: $s exists at $path"
+      [[ -d "$path/.git" ]] || die "Slot path exists but is not an independent clone: $path"
+      echo "OK: $s clone exists at $path"
     else
-      echo "Creating worktree $s at $path (branch $slot_branch) from $base"
-      git worktree add -b "$slot_branch" "$path" "$base" >/dev/null
+      echo "Creating independent clone $s at $path (branch $slot_branch from origin/$base)"
+      git clone --branch "$base" "$remote_url" "$path" >/dev/null
+      git -C "$path" fetch origin --prune >/dev/null 2>&1 || true
+      git -C "$path" checkout -B "$slot_branch" "origin/$base" >/dev/null
     fi
 
-    # Share node_modules from integration checkout to avoid repeated installs per slot.
+    # Share node_modules from integration checkout to avoid repeated installs per clone.
     # This keeps UI tooling usable immediately in every slot.
     ensure_slot_env_files "$path"
 
@@ -870,7 +869,7 @@ cmd_start() {
   local ticket_file wt_path base branch
   ticket_file="$(resolve_ticket_file "$tid")"
   wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
+  [[ -d "$wt_path" ]] || die "Clone slot $slot does not exist. Run: ./scripts/agent init"
 
   # Slots are isolated clones. Always base ticket branches on the remote base branch
   # to avoid using a stale local `dev` in the slot clone.
@@ -891,8 +890,8 @@ cmd_start() {
   # Note: we DO NOT auto-sync the base branch on worker start.
   # Keep the start path fast; do sync at the end-process (or if the worker detects it is behind).
 
-  # Worktree slots do not include untracked/ignored files from the integration checkout.
-  # Ensure agent instruction files exist in the slot checkout.
+  # Clone slots do not include untracked/ignored files from the integration checkout.
+  # Ensure agent instruction files exist in the slot clone.
   if [[ -f "$REPO_ROOT/AGENTS.md" && ! -f "$wt_path/AGENTS.md" ]]; then
     cp "$REPO_ROOT/AGENTS.md" "$wt_path/AGENTS.md" 2>/dev/null || true
   fi
@@ -933,7 +932,7 @@ cmd_start() {
   echo ""
   echo "Launching Codex Worker..."
 
-  # Ensure Codex (and any commands it runs) inherit worktree-safe cache settings.
+  # Ensure Codex (and any commands it runs) inherit clone-safe cache settings.
   # This avoids jiti trying to write into shared/symlinked node_modules caches (EACCES).
   local cache_xdg
   cache_xdg="$wt_path/.cache/xdg"
@@ -1001,7 +1000,7 @@ cmd_dev() {
   else
     [[ " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid dev target. Use: root or ${SLOTS[*]}"
     wt_path="$SLOT_BASE/$target"
-    [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+    [[ -d "$wt_path" ]] || die "Missing clone slot: $wt_path"
     ensure_slot_env_files "$wt_path"
     port="$(slot_port "$target")"
     [[ -n "$port" ]] || die "Invalid slot: $target"
@@ -1068,7 +1067,7 @@ cmd_new_session() {
 
   [[ " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: planner or ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$target"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing clone slot: $wt_path"
   ensure_slot_env_files "$wt_path"
   bootstrap_codex_home "$CODEX_HOME_ROOT/$target"
   strip_playwright_mcp_config "$CODEX_HOME_ROOT/$target/config.toml"
@@ -1099,7 +1098,7 @@ cmd_resume() {
   fi
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing clone slot: $wt_path"
   local model effort
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
@@ -1144,7 +1143,7 @@ cmd_sync() {
   [[ -n "$slot" ]] || die "Usage: ./scripts/agent sync <w1..w5>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing clone slot: $wt_path"
 
   local base
   base="$(base_branch)"
@@ -1177,7 +1176,7 @@ cmd_pr() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
 
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing clone slot: $wt_path"
 
   local branch base
   branch="$(git -C "$wt_path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"

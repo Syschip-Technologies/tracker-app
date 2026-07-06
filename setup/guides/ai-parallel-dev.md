@@ -4,28 +4,28 @@ This guide sets up a repo so multiple AI workers can build in parallel without f
 
 ## Recommended Layout
 
-Use sibling directories:
+Use one parent folder per app:
 
 ```text
 ~/projects/<app>/
   main/                            # integration checkout, source of tickets, planner slot
-  worktrees/w1/                    # worker worktree
-  worktrees/w2/
-  worktrees/w3/
-  worktrees/w4/
-  worktrees/w5/
+  w1/                              # independent worker clone
+  w2/
+  w3/
+  w4/
+  w5/
   ops/
-  codex-home/planner/
-  codex-home/w1/
-  auth/pw-cli-profile/root/
-  auth/pw-cli-profile/w1/
-  artifacts/
-  dev_logs/
+    codex-home/planner/
+    codex-home/w1/
+    auth/pw-cli-profile/root/
+    auth/pw-cli-profile/w1/
+    artifacts/
+    dev_logs/
 ```
 
-This is better than putting worktrees under `main/_slots` because tools opened at the main repo no longer scan every worker checkout, generated Nuxt folder, browser profile, Codex cache, and log file. The parent `<app>/` folder keeps the whole system organized under `~/projects` without making `main/` responsible for ops state.
+This is better than putting worker checkouts under `main/_slots` because tools opened at the main repo no longer scan every worker checkout, generated Nuxt folder, browser profile, Codex cache, and log file. The parent `<app>/` folder keeps the whole system organized under `~/projects` without making `main/` responsible for ops state.
 
-The planner slot is the `main/` checkout. It owns `tickets/` and integration decisions. Workers get separate worktrees under `worktrees/`.
+The planner slot is the `main/` checkout. It owns `tickets/` and integration decisions. Workers get separate independent clones as direct siblings (`w1`, `w2`, etc.). Do not use `git worktree` for worker slots; clone slots stay connected through `./scripts/agent sync`, normal branch pushes, and PRs.
 
 Legacy fallback:
 
@@ -40,7 +40,7 @@ Use it only when sibling directories are inconvenient. If you use it, keep aggre
 
 - **Human:** chooses priorities, approves tickets, decides when to land.
 - **Planner:** runs from `main/` and turns intent into ticket files under `tickets/` only.
-- **Worker:** implements one ticket in one worktree, verifies it, then opens a PR.
+- **Worker:** implements one ticket in one independent clone, verifies it, then opens a PR.
 
 This separation keeps planning, implementation, and landing decisions explicit.
 
@@ -48,7 +48,7 @@ This separation keeps planning, implementation, and landing decisions explicit.
 
 Prerequisites: `git`, `pnpm`, the Codex CLI, and `playwright-cli` available on `PATH`. The deployment/runtime guides may add app-specific CLIs such as `wrangler`.
 
-From `~/projects/<app>/main`:
+From `~/projects/<app>/main`, after the repo has an `origin` remote and the base branch has been pushed:
 
 ```bash
 mkdir -p scripts .vscode
@@ -62,12 +62,14 @@ cat setup/templates/gitignore-ai-workflow.txt >> .gitignore
 ./scripts/agent init
 ```
 
-After `init`, each worktree can receive the slot VS Code settings:
+`./scripts/agent init` creates each worker slot with `git clone <origin> ../wN`, then checks out a slot branch from `origin/<base-branch>`. It intentionally does not use `git worktree`.
+
+After `init`, each clone can receive the slot VS Code settings:
 
 ```bash
 for slot in w1 w2 w3 w4 w5; do
-  mkdir -p "../worktrees/$slot/.vscode"
-  cp setup/templates/vscode/slot-settings.json "../worktrees/$slot/.vscode/settings.json"
+  mkdir -p "../$slot/.vscode"
+  cp setup/templates/vscode/slot-settings.json "../$slot/.vscode/settings.json"
 done
 ```
 
@@ -81,10 +83,10 @@ cp setup/templates/vscode/parent-settings.json ../.vscode/settings.json
 Optional overrides:
 
 ```bash
-SLOT_BASE=../worktrees OPS_DIR=../ops ./scripts/agent init
+SLOT_BASE=.. OPS_DIR=../ops ./scripts/agent init
 ```
 
-The template defaults to `../worktrees` and `../ops` when the repo checkout is named `main`. Override paths only when your folder names differ.
+The template defaults to `..` for slot clones and `../ops` when the repo checkout is named `main`. Override paths only when your folder names differ.
 
 ## Normal Workflow
 
@@ -107,7 +109,7 @@ Workers should not merge directly to the base branch.
 
 ## Editor and Cache Rules
 
-- Open VS Code on `~/projects/<app>/main` for planning or one active worktree, for example `code ~/projects/<app>/worktrees/w1`.
+- Open VS Code on `~/projects/<app>/main` for planning or one active clone, for example `code ~/projects/<app>/w1`.
 - Avoid opening `~/projects/<app>` as the editor workspace unless `setup/templates/vscode/parent-settings.json` is installed.
 - Keep generated/cache directories excluded from file watchers and search.
 - Keep Codex homes, Playwright profiles, screenshots, logs, and browser downloads under `~/projects/<app>/ops`, not inside source.
@@ -119,4 +121,4 @@ Workers should not merge directly to the base branch.
 - `dev <slot>` should be idempotent and refuse duplicate dev servers unless `--force` is explicit.
 - `resume` and short alias `r` should work for planner and workers.
 - Slot state should be explicit: branch, ticket mapping, Codex home, dev log, Playwright profile, artifact dir.
-- The script should support the parent-folder layout by default and legacy `_slots` or sibling `*-worktrees` layouts through `SLOT_BASE`/`OPS_DIR`.
+- The script should support the parent-folder clone layout by default and legacy `_slots` layouts through `SLOT_BASE`/`OPS_DIR`.
