@@ -1,5 +1,6 @@
 import { getDb } from '~~/server/db/client';
 import { sql } from 'drizzle-orm';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 // readBody is auto-imported
 
 export default defineEventHandler(async (event) => {

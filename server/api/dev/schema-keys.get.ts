@@ -2,6 +2,7 @@ import { expectedTables } from '~~/lib/database/schemaDefinition';
 import { sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
 import { unwrapRows } from '~~/server/db/utils';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 type ForeignKey = {
   id: number;

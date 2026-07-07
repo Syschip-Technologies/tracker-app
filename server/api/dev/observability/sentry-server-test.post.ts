@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nuxt'
+import { assertDevApiRoute } from '~~/server/utils/devApi'
 
 export default defineEventHandler(async (event) => {
   assertDevApiRoute(event);
