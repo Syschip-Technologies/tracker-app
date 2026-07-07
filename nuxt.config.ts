@@ -283,6 +283,9 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }
+      ],
       link: [
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=2' },
         { rel: 'shortcut icon', href: '/favicon.ico?v=2' },
@@ -372,6 +375,11 @@ export default defineNuxtConfig({
     cache: isLocalDev ? false : true,
   },
   runtimeConfig: {
+    fcm: {
+      projectId: process.env.FCM_PROJECT_ID || '',
+      clientEmail: process.env.FCM_CLIENT_EMAIL || '',
+      privateKey: process.env.FCM_PRIVATE_KEY || ''
+    },
     hubRemoteDev: {
       previewD1DatabaseId: previewD1DatabaseId ?? '',
       previewKvNamespaceId: previewKvNamespaceId ?? '',
