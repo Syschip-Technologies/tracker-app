@@ -1133,7 +1133,7 @@ cmd_mobile() {
   need pnpm
   local slot="${1:-}"
   local mode="${2:-android-live}"
-  local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://allmydays.co}}"
+  local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
   [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w5> [android-live|android-bundled] [api-origin]"
   [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-bundled)"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
