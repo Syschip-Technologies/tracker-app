@@ -1,6 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -9,6 +10,10 @@ const isLocalDev =
 
 const disableHmr = process.env.NUXT_DEV_DISABLE_HMR === '1'
 const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
+const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
+const isCapacitorTarget = appTarget === 'capacitor'
+const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
+const capacitorHubBlobStub = fileURLToPath(new URL('./stubs/capacitorHubBlobStub.ts', import.meta.url))
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
@@ -93,6 +98,9 @@ const previewCacheNamespaceId = extractWranglerBindingValue(previewWranglerJsonc
 const previewR2BucketName = extractWranglerBindingValue(previewWranglerJsonc, 'BLOB', 'bucket_name')
 
 const VITE_OPTIMIZE_DEPS_INCLUDE = [
+  '@capacitor/app',
+  '@capacitor/browser',
+  '@capacitor/core',
   '@internationalized/date',
   '@sentry/browser',
   '@sentry/nuxt',
@@ -110,6 +118,12 @@ const VITE_OPTIMIZE_DEPS_INCLUDE = [
   'vidstack/player/ui',
   'zod',
 ]
+
+if (isCapacitorTarget && !mobileApiOrigin) {
+  throw new Error(
+    'Missing NUXT_PUBLIC_MOBILE_API_ORIGIN for Capacitor builds. Set it to the deployed backend origin, for example https://allmydays.co.'
+  )
+}
 
 if (isLocalDev && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
   throw new Error(
@@ -177,6 +191,7 @@ export default defineNuxtConfig({
   ...(NUXT_WORKSPACE_DIR
     ? { workspaceDir: NUXT_WORKSPACE_DIR, buildDir: `${NUXT_WORKSPACE_DIR}/.nuxt` }
     : {}),
+  ssr: !isCapacitorTarget,
   compatibilityDate: '2025-04-25',
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
@@ -193,11 +208,12 @@ export default defineNuxtConfig({
   // Nuxt Modules
   // https://nuxt.com/modules
   alias: {
+    ...(isCapacitorTarget ? { 'hub:blob': capacitorHubBlobStub } : {}),
     'node:path': 'pathe',
     path: 'pathe',
   },
   modules: [
-    '@nuxthub/core',
+    ...(isCapacitorTarget ? [] : ['@nuxthub/core']),
     '@nuxt/fonts',
     '@nuxt/ui',
     '@nuxtjs/supabase',
@@ -372,6 +388,8 @@ export default defineNuxtConfig({
       analytics: {
         enabled: analyticsEnabled
       },
+      appTarget,
+      mobileApiOrigin,
       posthog: {
         publicKey: posthogPublicKey,
         host: posthogHost,
@@ -382,6 +400,13 @@ export default defineNuxtConfig({
         tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
         release: sentryRelease,
         dist: sentryDist
+      }
+    }
+  },
+  hooks: {
+    'prerender:routes'({ routes }) {
+      if (isCapacitorTarget) {
+        routes.clear()
       }
     }
   },
@@ -400,7 +425,7 @@ export default defineNuxtConfig({
       throwError: true
     },
     allowedMethodsRestricter: {
-      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       throwError: true
     },
     hidePoweredBy: true,
@@ -612,6 +637,7 @@ export default defineNuxtConfig({
     // Use `cloudflare-module` only for build/deploy.
     preset: isLocalDev ? 'node-server' : 'cloudflare-module',
     alias: {
+      ...(isCapacitorTarget ? { 'hub:blob': capacitorHubBlobStub } : {}),
       'node:path': 'pathe',
       path: 'pathe',
     },

@@ -19,6 +19,8 @@ export default createConfigForNuxt(
       '.nuxt/**',
       '.output/**',
       'dist/**',
+      'android/**/build/**',
+      'ios/**/build/**',
 
       // Worktrees / agent ops
       '_slots/**',

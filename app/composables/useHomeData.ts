@@ -10,6 +10,7 @@ type RefreshOptions = {
 
 export function useHomeData() {
   const nuxtApp = useNuxtApp();
+  const appApi = useAppApi();
   const payload = useState<HomePayload | null>('home.payload', () => null);
   const loading = useState<boolean>('home.loading', () => false);
   const error = useState<string | null>('home.error', () => null);
@@ -54,7 +55,7 @@ export function useHomeData() {
 
     const request = (async () => {
       try {
-        const response = await $fetch('/api/home', {
+        const response = await appApi.fetchApi('/api/home', {
           query: options.forDate ? { forDate: options.forDate } : undefined
         });
         payload.value = homePayloadSchema.parse(response);
