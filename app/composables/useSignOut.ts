@@ -1,6 +1,7 @@
 import type { AuthError} from '@supabase/supabase-js';
 import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js'
-import { useSupabaseClient, useToast } from '#imports'
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { useSupabaseClient } from '#imports'
 
 type SignOutOutcome = 'success' | 'noop' | 'error'
 

@@ -2,9 +2,10 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import type { PluginListenerHandle } from '@capacitor/core';
+import { useToast } from '@nuxt/ui/composables/useToast';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { clearDemoClientCaches, resetDemoStores, useToast } from '#imports';
+import { clearDemoClientCaches, resetDemoStores } from '#imports';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 

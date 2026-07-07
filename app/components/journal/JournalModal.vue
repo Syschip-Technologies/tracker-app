@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { EditorToolbarItem } from '@nuxt/ui';
+import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { MediaKind } from '~~/lib/domain/media';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
