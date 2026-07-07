@@ -1,6 +1,7 @@
 import { dropStatements, expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition';
 import { sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 export default defineEventHandler(async (event) => {
   assertDevApiRoute(event);

@@ -1,6 +1,7 @@
 import { createError, readBody } from 'h3';
 import { sql as sqlTag } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 type SqlBody = {
   sql?: string;
