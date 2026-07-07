@@ -63,8 +63,11 @@ export function useAppApi() {
 
   const fetchApiRaw = async <T = unknown>(path: string, options: AppApiOptions = {}) => {
     const requestOptions = await withNativeAuth(options)
-    const fetcher = isCapacitorNativeRuntime() ? $fetch : requestFetch
-    return await fetcher.raw<T>(resolveUrl(path), requestOptions as any)
+    if (isCapacitorNativeRuntime()) {
+      return await $fetch.raw<T>(resolveUrl(path), requestOptions as any)
+    }
+
+    return await (requestFetch as typeof $fetch).raw<T>(resolveUrl(path), requestOptions as any)
   }
 
   return {
