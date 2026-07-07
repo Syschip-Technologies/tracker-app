@@ -1,5 +1,6 @@
 import { serverSupabaseUser } from '#supabase/server';
 import { getDemoSession } from '~~/server/utils/demo';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 export default defineEventHandler(async (event) => {
   assertDevApiRoute(event);

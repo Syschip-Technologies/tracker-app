@@ -1,3 +1,5 @@
+import { assertDevApiRoute } from '~~/server/utils/devApi';
+
 export default defineEventHandler(async (event) => {
   assertDevApiRoute(event);
 

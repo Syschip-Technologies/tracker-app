@@ -1,6 +1,7 @@
 import { getDb } from '~~/server/db/client';
 import { sql } from 'drizzle-orm';
 import { unwrapRows } from '~~/server/db/utils';
+import { assertDevApiRoute } from '~~/server/utils/devApi';
 
 export default defineEventHandler(async (event) => {
   assertDevApiRoute(event);
