@@ -2,6 +2,19 @@
 definePageMeta({ layout: 'landing', ssr: true });
 
 const colorMode = useColorMode()
+const nativeUser = useSupabaseUser()
+const nativeSession = useSupabaseSession()
+const { ready: nativeAuthReady } = useAuthBootstrap()
+
+const routeNativeLaunch = () => {
+  if (!isCapacitorNativeRuntime() || !nativeAuthReady.value) {
+    return
+  }
+
+  void navigateTo(nativeUser.value || nativeSession.value ? '/app' : '/login', { replace: true })
+}
+
+watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })
 
 // Rotating word in headline
 const rotatingWords = ['Life', 'Habits', 'Journal', 'Story'] as const
@@ -18,6 +31,7 @@ const wordColor = computed(() => {
 
 let wordTimer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
+  routeNativeLaunch()
   wordTimer = setInterval(() => {
     wordIndex.value = (wordIndex.value + 1) % rotatingWords.length
   }, 2800)

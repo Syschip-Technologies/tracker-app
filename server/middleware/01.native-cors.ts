@@ -1,0 +1,36 @@
+import {
+  defineEventHandler,
+  getHeader,
+  getRequestURL,
+  setResponseHeader,
+  setResponseStatus
+} from 'h3'
+
+const NATIVE_API_ORIGINS = new Set([
+  'capacitor://localhost',
+  'http://localhost',
+  'https://localhost'
+])
+
+export default defineEventHandler((event) => {
+  const url = getRequestURL(event)
+  if (!url.pathname.startsWith('/api/')) {
+    return
+  }
+
+  const origin = getHeader(event, 'origin')
+  if (!origin || !NATIVE_API_ORIGINS.has(origin)) {
+    return
+  }
+
+  setResponseHeader(event, 'Access-Control-Allow-Origin', origin)
+  setResponseHeader(event, 'Access-Control-Allow-Credentials', 'true')
+  setResponseHeader(event, 'Access-Control-Allow-Headers', 'authorization, content-type')
+  setResponseHeader(event, 'Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
+  setResponseHeader(event, 'Vary', 'Origin')
+
+  if (event.node.req.method === 'OPTIONS') {
+    setResponseStatus(event, 204)
+    return ''
+  }
+})
