@@ -1081,25 +1081,20 @@ android_device_serial() {
   esac
 }
 
-mobile_wait_for_dev_server() {
+mobile_note_dev_server_status() {
   local port="$1"
   local base_url="$2"
   local dev_log_file="$3"
-  local waited=0
-  while [[ "$waited" -lt 90 ]]; do
-    if dev_server_running "$port" "$base_url"; then
-      return 0
-    fi
-    sleep 3
-    waited=$((waited + 3))
-  done
 
-  echo "Nuxt dev server did not become ready at $base_url within 90s." >&2
-  if [[ -f "$dev_log_file" ]]; then
-    echo "Recent dev log:" >&2
-    tail -n 80 "$dev_log_file" >&2 || true
+  if dev_server_running "$port" "$base_url"; then
+    echo "Nuxt dev server is reachable at $base_url."
+    return 0
   fi
-  return 1
+
+  echo "Nuxt dev server launched but is not reachable yet at $base_url."
+  echo "Continuing with Android setup while Nuxt warms up."
+  echo "Dev log: $dev_log_file"
+  return 0
 }
 
 mobile_start_or_reuse_dev_server() {
@@ -1146,7 +1141,7 @@ pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
     return 1
   fi
 
-  mobile_wait_for_dev_server "$port" "$base_url" "$dev_log_file"
+  mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
 }
 
 cmd_mobile() {
