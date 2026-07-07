@@ -86,7 +86,7 @@ export default defineEventHandler(async (event) => {
 
   if (parsed.mediaKind === 'video' && thumbType !== IMAGE_MEDIA_CONTENT_TYPES[0]) {
     await cleanupUploads();
-    throw createError({ statusCode: 400, statusMessage: 'Video poster must be JPEG' });
+    throw createError({ statusCode: 400, statusMessage: 'Video preview must be JPEG' });
   }
 
   if ((typeof originalBytes === 'number' && originalBytes <= 0) || (typeof thumbBytes === 'number' && thumbBytes <= 0)) {
@@ -111,7 +111,7 @@ export default defineEventHandler(async (event) => {
     if (parsed.posterTimeMs !== null && parsed.posterTimeMs !== undefined) {
       if (!Number.isFinite(parsed.posterTimeMs) || parsed.posterTimeMs < 0 || parsed.posterTimeMs > parsed.durationMs) {
         await cleanupUploads();
-        throw createError({ statusCode: 400, statusMessage: 'Invalid poster time' });
+        throw createError({ statusCode: 400, statusMessage: 'Invalid video preview time' });
       }
     }
   }

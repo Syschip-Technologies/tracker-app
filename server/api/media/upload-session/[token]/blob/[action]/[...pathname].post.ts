@@ -3,6 +3,14 @@ import { blob } from 'hub:blob';
 import { isImageMediaContentType, isVideoMediaContentType } from '~~/lib/domain/media';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
 
+function isStorageLimitError(err: unknown) {
+  const message = String((err as any)?.message || err || '').toLowerCase();
+  return message.includes('quota')
+    || message.includes('storage')
+    || message.includes('limit exceeded')
+    || message.includes('insufficient');
+}
+
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
   const session = await requireValidMediaUploadToken(token);
@@ -27,9 +35,17 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported content type' });
   }
 
-  return blob.handleMultipartUpload(event, {
-    access: 'private',
-    contentType,
-    customMetadata: { userId: session.userId, source: 'phone' }
-  });
+  try {
+    return await blob.handleMultipartUpload(event, {
+      access: 'private',
+      contentType,
+      customMetadata: { userId: session.userId, source: 'phone' }
+    });
+  } catch (err) {
+    const isStorageLimit = isStorageLimitError(err);
+    throw createError({
+      statusCode: isStorageLimit ? 507 : 500,
+      statusMessage: isStorageLimit ? 'Storage limit exceeded' : 'Upload failed'
+    });
+  }
 });

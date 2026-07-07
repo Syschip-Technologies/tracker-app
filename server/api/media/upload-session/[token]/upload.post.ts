@@ -43,6 +43,14 @@ function formMediaKind(parts: Awaited<ReturnType<typeof readMultipartFormData>>)
   return (MEDIA_KIND_VALUES as readonly string[]).includes(value) ? value as MediaKind : null;
 }
 
+function isStorageLimitError(err: unknown) {
+  const message = String((err as any)?.message || err || '').toLowerCase();
+  return message.includes('quota')
+    || message.includes('storage')
+    || message.includes('limit exceeded')
+    || message.includes('insufficient');
+}
+
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
   const session = await requireValidMediaUploadToken(token);
@@ -82,7 +90,7 @@ export default defineEventHandler(async (event) => {
   }
   if (mediaKind === 'video' && thumbType !== IMAGE_MEDIA_CONTENT_TYPES[0]) {
     disableCache(event);
-    return { ok: false, error: 'Video poster must be JPEG' };
+    return { ok: false, error: 'Video preview must be JPEG' };
   }
 
   const originalBytes = original.data?.length ?? 0;
@@ -105,7 +113,7 @@ export default defineEventHandler(async (event) => {
     }
     if (posterTimeMs !== null && posterTimeMs > durationMs) {
       disableCache(event);
-      return { ok: false, error: 'Invalid poster time' };
+      return { ok: false, error: 'Invalid video preview time' };
     }
   }
 
@@ -128,7 +136,12 @@ export default defineEventHandler(async (event) => {
   } catch (err) {
     console.error('[media] Phone upload blob.put failed', err);
     disableCache(event);
-    return { ok: false, error: 'Upload failed' };
+    return {
+      ok: false,
+      error: isStorageLimitError(err)
+        ? 'Storage limit exceeded'
+        : 'Upload failed'
+    };
   }
 
   try {
