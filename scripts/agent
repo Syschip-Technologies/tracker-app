@@ -408,7 +408,7 @@ Usage:
   ./scripts/agent start-worker <T0001> [w1..w5]
   ./scripts/agent start <w1..w5> <T0001>
   ./scripts/agent dev <root|w1..w5> [--force]
-  ./scripts/agent mobile <w1..w5> [android-live]
+  ./scripts/agent mobile <w1..w5> [android-live|android-bundled] [api-origin]
   ./scripts/agent new-session <planner|w1..w5>
   ./scripts/agent new <planner|w1..w5>
   ./scripts/agent resume <planner|w1..w5>
@@ -1133,8 +1133,9 @@ cmd_mobile() {
   need pnpm
   local slot="${1:-}"
   local mode="${2:-android-live}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w5> [android-live]"
-  [[ "$mode" == "android-live" ]] || die "Unsupported mobile mode: $mode (supported: android-live)"
+  local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://allmydays.co}}"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w5> [android-live|android-bundled] [api-origin]"
+  [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-bundled)"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
 
   local wt_path="$SLOT_BASE/$slot"
@@ -1148,7 +1149,9 @@ cmd_mobile() {
   phone_base_url="http://localhost:$port"
   dev_log_file="$OPS_DIR/dev_logs/$slot.log"
 
-  mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
+  if [[ "$mode" == "android-live" ]]; then
+    mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
+  fi
 
   local adb serial model android_release
   adb="$(android_adb_path)"
@@ -1157,9 +1160,6 @@ cmd_mobile() {
   model="$("$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
   android_release="$("$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
   echo "Using Android device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
-
-  echo "Setting adb reverse: device tcp:$port -> host tcp:$port"
-  "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
 
   local android_dev_home java_home android_home
   android_dev_home="${ANDROID_DEV_HOME:-"$HOME/.local/android-dev"}"
@@ -1172,17 +1172,48 @@ cmd_mobile() {
 
   printf 'sdk.dir=%s\n' "$android_home" > "$wt_path/android/local.properties"
 
-  echo "Syncing Capacitor Android config for live reload..."
-  (
-    cd "$wt_path"
-    export JAVA_HOME="$java_home"
-    export ANDROID_HOME="$android_home"
-    export ANDROID_SDK_ROOT="$android_home"
-    export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
-    export CAPACITOR_DEV_SERVER_URL="$phone_base_url"
-    export NUXT_PUBLIC_MOBILE_API_ORIGIN="$phone_base_url"
-    pnpm exec cap sync android
-  )
+  case "$mode" in
+    android-live)
+      echo "Setting adb reverse: device tcp:$port -> host tcp:$port"
+      "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
+
+      echo "Syncing Capacitor Android config for live reload..."
+      (
+        cd "$wt_path"
+        export JAVA_HOME="$java_home"
+        export ANDROID_HOME="$android_home"
+        export ANDROID_SDK_ROOT="$android_home"
+        export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+        export CAPACITOR_DEV_SERVER_URL="$phone_base_url"
+        export NUXT_PUBLIC_MOBILE_API_ORIGIN="$phone_base_url"
+        pnpm exec cap sync android
+      )
+      ;;
+    android-bundled)
+      bundled_api_origin="${bundled_api_origin%/}"
+      [[ -n "$bundled_api_origin" ]] || die "Missing bundled API origin. Pass it as the third arg or set NUXT_PUBLIC_MOBILE_API_ORIGIN."
+      local bundled_app_env="${NUXT_PUBLIC_APP_ENV:-production}"
+
+      echo "Removing adb reverse for tcp:$port if present..."
+      "$adb" -s "$serial" reverse --remove "tcp:$port" >/dev/null 2>&1 || true
+
+      echo "Generating and syncing bundled Capacitor Android app..."
+      echo "  API origin: $bundled_api_origin"
+      echo "  App env: $bundled_app_env"
+      (
+        cd "$wt_path"
+        export JAVA_HOME="$java_home"
+        export ANDROID_HOME="$android_home"
+        export ANDROID_SDK_ROOT="$android_home"
+        export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+        unset CAPACITOR_DEV_SERVER_URL
+        export NUXT_PUBLIC_APP_ENV="$bundled_app_env"
+        export NUXT_PUBLIC_MOBILE_API_ORIGIN="$bundled_api_origin"
+        pnpm mobile:generate
+        pnpm exec cap sync android
+      )
+      ;;
+  esac
 
   if [[ -d "$wt_path/android/app/src/main/assets/public" ]]; then
     find "$wt_path/android/app/src/main/assets/public" -type f \( -name '*.gz' -o -name '*.br' \) -delete
@@ -1202,11 +1233,20 @@ cmd_mobile() {
   "$adb" -s "$serial" shell monkey -p co.allmydays.app 1 >/dev/null
 
   echo ""
-  echo "Mobile live reload is running."
+  if [[ "$mode" == "android-live" ]]; then
+    echo "Mobile live reload is running."
+  else
+    echo "Mobile bundled app is installed and running."
+  fi
   echo "  Slot: $slot"
-  echo "  Nuxt: $base_url"
-  echo "  Phone URL via adb reverse: $phone_base_url"
-  echo "  Dev log: $dev_log_file"
+  echo "  Mode: $mode"
+  if [[ "$mode" == "android-live" ]]; then
+    echo "  Nuxt: $base_url"
+    echo "  Phone URL via adb reverse: $phone_base_url"
+    echo "  Dev log: $dev_log_file"
+  else
+    echo "  API origin: $bundled_api_origin"
+  fi
 }
 
 cmd_new_session() {
