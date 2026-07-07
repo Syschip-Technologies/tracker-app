@@ -638,12 +638,12 @@ const handleHabitDayOptimistic = () => {
 </script>
 
 <template>
-  <section class="px-0 py-8">
-    <div v-if="homePageError && !homePayload" class="mx-auto w-full max-w-7xl">
+  <section class="px-4 py-8 sm:px-6 lg:px-8">
+    <div v-if="homePageError && !homePayload" class="w-full">
       <UAlert color="error" variant="soft" :title="homePageError" />
     </div>
 
-    <div v-else-if="!homePayload" class="mx-auto w-full max-w-7xl space-y-4">
+    <div v-else-if="!homePayload" class="w-full space-y-4">
       <USkeleton class="app-skeleton h-12 w-72 rounded-full" />
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
         <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-[1.25rem]" />
@@ -654,9 +654,13 @@ const handleHabitDayOptimistic = () => {
       </div>
     </div>
 
-    <div v-else class="mx-auto w-full max-w-7xl space-y-1.5">
+    <div v-else class="w-full space-y-1.5">
       <header class="flex-1 space-y-1.5">
-        <div class="flex flex-col gap-2 pr-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div
+          class="flex flex-col gap-2 pr-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4 lg:grid lg:items-end lg:gap-5"
+          :class="desktopHomeGridClass"
+          :style="resurfacingColumnStyle"
+        >
           <div class="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
             <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
               {{ greetingPhrase }}, {{ greetingName }}
@@ -678,7 +682,10 @@ const handleHabitDayOptimistic = () => {
               </span>
             </NuxtLink>
           </div>
-          <div class="hidden min-w-[12.5rem] self-stretch text-right sm:flex">
+          <div
+            class="hidden min-w-[12.5rem] self-stretch text-right sm:flex lg:w-full lg:min-w-0"
+            :class="hasResurfacing ? 'home-dashboard-resurfacing-column' : ''"
+          >
             <div class="flex h-full w-full flex-col gap-1 items-end">
               <div class="flex h-[50%] font-medium leading-none text-toned">{{ headerWeekdayLabel }}</div>
               <div class="flex h-[50%] leading-none text-muted">{{ headerDateLabel }}</div>
@@ -691,7 +698,7 @@ const handleHabitDayOptimistic = () => {
         </div>
       </header>
 
-      <div class="space-y-4 lg:hidden">
+      <div class="space-y-5 lg:hidden">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
@@ -747,12 +754,12 @@ const handleHabitDayOptimistic = () => {
       </div>
 
       <div
-        class="hidden items-start gap-4 lg:grid"
+        class="hidden items-start gap-5 lg:grid"
         :class="desktopHomeGridClass"
         :style="resurfacingColumnStyle"
       >
-        <div class="space-y-4">
-          <div class="space-y-4">
+        <div class="space-y-5">
+          <div class="space-y-5">
             <HomeJournalCard
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
@@ -792,13 +799,13 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div
-          class="space-y-4"
-          :class="hasResurfacing ? 'home-dashboard-resurfacing-column justify-self-end' : ''"
+          class="space-y-5"
+          :class="hasResurfacing ? 'home-dashboard-resurfacing-column' : ''"
           :style="resurfacingColumnStyle"
         >
           <div
             v-if="homePayload.resurfacing || (!hasResurfacing && showHomeHabitsCard)"
-            class="space-y-4"
+            class="space-y-5"
             :class="hasResurfacing ? 'w-full' : ''"
           >
             <HomeResurfacingCard
@@ -846,12 +853,13 @@ const handleHabitDayOptimistic = () => {
 .home-dashboard-grid--resurfacing {
   grid-template-columns: var(
     --home-resurfacing-grid-template,
-    minmax(33vw, 1fr) fit-content(var(--resurface-card-max-width, 100%))
+    minmax(0, 1fr) minmax(0, 1fr)
   );
 }
 
 .home-dashboard-resurfacing-column {
+  width: 100%;
   max-width: var(--resurface-card-max-width, 100%);
-  margin-inline: auto 0;
+  margin-inline: 0 auto;
 }
 </style>

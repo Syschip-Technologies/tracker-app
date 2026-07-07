@@ -211,10 +211,22 @@ slot_port() {
 dev_server_running() {
   local port="$1"
   local base_url="$2"
-  if command -v curl >/dev/null 2>&1; then
-    curl -sS --max-time 1 -o /dev/null "$base_url" >/dev/null 2>&1 && return 0
+  if command -v ss >/dev/null 2>&1; then
+    ss -ltnH "sport = :$port" 2>/dev/null | grep -q . && return 0
   fi
-  (echo >"/dev/tcp/127.0.0.1/$port") >/dev/null 2>&1 && return 0
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 && return 0
+  fi
+  if command -v timeout >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+    timeout 2s curl -fsS --connect-timeout 0.5 --max-time 1 -o /dev/null "$base_url" >/dev/null 2>&1 && return 0
+  elif command -v curl >/dev/null 2>&1; then
+    curl -fsS --connect-timeout 0.5 --max-time 1 -o /dev/null "$base_url" >/dev/null 2>&1 && return 0
+  fi
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 1s bash -c ":</dev/tcp/127.0.0.1/$port" >/dev/null 2>&1 && return 0
+  else
+    (echo >"/dev/tcp/127.0.0.1/$port") >/dev/null 2>&1 && return 0
+  fi
   return 1
 }
 
@@ -488,13 +500,14 @@ open_in_new_terminal() {
 
   try_spawn() {
     local log_file="/tmp/agent-terminal-launch.$$.$RANDOM.log"
-    "$@" >"$log_file" 2>&1 &
+    "$@" </dev/null >"$log_file" 2>&1 &
     local pid=$!
     sleep 0.25 || true
     if kill -0 "$pid" >/dev/null 2>&1; then
       # Give the launcher a moment to fail fast (common for display/pty/font issues).
       sleep 0.75 || true
       if kill -0 "$pid" >/dev/null 2>&1; then
+        disown "$pid" 2>/dev/null || true
         return 0
       fi
 
@@ -536,8 +549,15 @@ printf '\033]0;%s\007' "\$TITLE"
 $cmd
 EOF
     chmod +x "$tmp" || true
-    # Use an interactive login shell so user env (e.g. nvm/node/codex) is available.
-    try_spawn wt.exe new-tab --title "$title" wsl.exe -e bash -lic "$tmp" && return 0
+    # Preserve the current command PATH but skip interactive startup files; a
+    # blocking .bashrc makes the tab sit idle until Ctrl+C.
+    try_spawn wt.exe new-tab --title "$title" wsl.exe -e env \
+      "PATH=$PATH" \
+      "HOME=$HOME" \
+      "USER=${USER:-}" \
+      "LOGNAME=${LOGNAME:-${USER:-}}" \
+      "SHELL=${SHELL:-/bin/bash}" \
+      bash --noprofile --norc "$tmp" && return 0
   fi
 
   if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
