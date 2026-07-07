@@ -38,6 +38,7 @@ Created: 2026-07-07 00:00
 - [ ] Android and iOS native configuration is updated for the added capabilities where changes can be checked into the repo.
 - [ ] Documentation notes are added for Firebase/APNs/manual setup that cannot be completed purely in repo.
 - [ ] `pnpm mobile:generate` and `pnpm mobile:sync` complete successfully.
+- [ ] iOS code/config work continues normally even if Apple Developer Program enrollment is not yet complete; only TestFlight/App Store distribution and real APNs push verification should be marked externally blocked.
 
 ### Scope
 
@@ -186,6 +187,7 @@ Created: 2026-07-07 00:00
 - Direct FCM is the selected v1 architecture. Do not reopen provider selection unless implementation proves it impossible.
 - OneSignal is intentionally deferred. It is useful for managed campaigns later, but it adds a second SDK/control plane before this app needs it.
 - Supabase is not the push orchestration layer for this app. Keep backend ownership in the existing Cloudflare/NuxtHub stack.
+- Apple Developer Program enrollment is deferred until iOS beta/release readiness unless it becomes the active blocker. Continue implementing iOS Capacitor/Firebase/plist/orientation/privacy configuration in repo, and use Android to validate the shared native foundation and FCM backend path first.
 - Do not request notification permission on first launch. Use a user-initiated settings/reminder/test action.
 - Keep notification defaults ethical and quiet. This app should build useful reminder loops, not spam loops.
 - Treat secure storage as a way to remove plain-token storage, not as an excuse to add duplicated session state.
