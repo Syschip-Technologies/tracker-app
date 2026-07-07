@@ -9,7 +9,7 @@ const overlayScrollBody = { padding: 0, margin: 0 } as const;
 
 <template>
   <UApp :toaster="{ position: 'bottom-right' }" :scroll-body="overlayScrollBody">
-    <Body>
+    <Body class="native-safe-area-root">
       <NuxtLayout>
         <NuxtPage />
       </NuxtLayout>

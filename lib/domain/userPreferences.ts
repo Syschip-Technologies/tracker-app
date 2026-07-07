@@ -41,6 +41,7 @@ export const habitChartModalPreferenceSchema = z.object({
   showGoalLine: z.boolean().default(true),
   showBarColors: z.boolean().default(true)
 });
+export const dailyReminderTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('09:00');
 export const displayNameSchema = z.preprocess((value) => {
   if (typeof value !== 'string') return value == null ? null : value;
   const trimmed = value.trim().replace(/\s+/g, ' ');
@@ -173,6 +174,9 @@ const userPreferencesShape = z.object({
   journalMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
   journalShowMonths: z.boolean().default(true),
   habitChartModalByHabitId: z.record(z.string(), habitChartModalPreferenceSchema).default({}),
+  notificationsEnabled: z.boolean().default(false),
+  dailyReminderEnabled: z.boolean().default(false),
+  dailyReminderTime: dailyReminderTimeSchema,
   // Internal: used for demo base dataset freshness/versioning; harmless for real users
   demoInternalVersion: z.number().int().default(0)
 });

@@ -1080,6 +1080,22 @@ export function useUserPreferences() {
     };
   };
 
+  const setNotificationsEnabled = (value: boolean) => {
+    if (state.value.notificationsEnabled === value) return;
+    state.value = { ...state.value, notificationsEnabled: value };
+  };
+
+  const setDailyReminderEnabled = (value: boolean) => {
+    if (state.value.dailyReminderEnabled === value) return;
+    state.value = { ...state.value, dailyReminderEnabled: value };
+  };
+
+  const setDailyReminderTime = (value: string) => {
+    const next = /^\d{2}:\d{2}$/.test(value) ? value : schemaDefaults.dailyReminderTime;
+    if (state.value.dailyReminderTime === next) return;
+    state.value = { ...state.value, dailyReminderTime: next };
+  };
+
   const persistNow = async () => {
     if (!import.meta.client) return;
     const uid = authUserId.value;
@@ -1155,6 +1171,9 @@ export function useUserPreferences() {
     journalMonth: computed(() => state.value.journalMonth),
     journalShowMonths: computed(() => state.value.journalShowMonths),
     habitChartModalByHabitId: computed(() => state.value.habitChartModalByHabitId),
+    notificationsEnabled: computed(() => state.value.notificationsEnabled),
+    dailyReminderEnabled: computed(() => state.value.dailyReminderEnabled),
+    dailyReminderTime: computed(() => state.value.dailyReminderTime),
     // neutralColor removed
     hydrated: computed(() => isHydrated.value),
     applying: computed(() => isApplying.value),
@@ -1192,6 +1211,9 @@ export function useUserPreferences() {
     setJournalYear,
     setJournalMonth,
     setJournalShowMonths,
-    setHabitChartModalPreference
+    setHabitChartModalPreference,
+    setNotificationsEnabled,
+    setDailyReminderEnabled,
+    setDailyReminderTime
   };
 }

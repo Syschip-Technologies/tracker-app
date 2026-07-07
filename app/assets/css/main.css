@@ -21,6 +21,11 @@
   --font-display: var(--font-display-default);
   --font-title: var(--font-title-default);
   --app-header-h: 57px;
+  --native-safe-area-top: 0px;
+  --native-safe-area-right: 0px;
+  --native-safe-area-bottom: 0px;
+  --native-safe-area-left: 0px;
+  --native-keyboard-height: 0px;
 
   /* Color scheme */
   color-scheme: light;
@@ -468,6 +473,28 @@
     0 16px 34px -20px rgb(15 23 42 / 0.20),
     inset 0 1px 0 rgb(255 255 255 / 0.78);
 }
+
+html.is-capacitor-native {
+  --native-safe-area-top: env(safe-area-inset-top);
+  --native-safe-area-right: env(safe-area-inset-right);
+  --native-safe-area-bottom: env(safe-area-inset-bottom);
+  --native-safe-area-left: env(safe-area-inset-left);
+}
+
+html.is-capacitor-native .native-safe-area-root {
+  padding-top: var(--native-safe-area-top);
+  padding-right: var(--native-safe-area-right);
+  padding-bottom: max(var(--native-safe-area-bottom), var(--native-keyboard-height));
+  padding-left: var(--native-safe-area-left);
+}
+
+.native-safe-area-inset {
+  padding-top: var(--native-safe-area-top);
+  padding-right: var(--native-safe-area-right);
+  padding-bottom: var(--native-safe-area-bottom);
+  padding-left: var(--native-safe-area-left);
+}
+
 .dark {
   /* Color scheme */
   color-scheme: dark;

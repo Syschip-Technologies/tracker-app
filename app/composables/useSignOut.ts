@@ -99,6 +99,9 @@ export const useSignOut = () => {
       }
       if (!sessionResult.data.session) {
         clearClientAuthState()
+        if (isCapacitorNativeRuntime()) {
+          await useNativeCapabilities().revokeDeviceToken()
+        }
         await redirectToLogin()
         return 'success'
       }
@@ -120,6 +123,9 @@ export const useSignOut = () => {
       }
 
       clearClientAuthState()
+      if (isCapacitorNativeRuntime()) {
+        await useNativeCapabilities().revokeDeviceToken()
+      }
 
       toast.add({
         title: 'Signed out successfully',
