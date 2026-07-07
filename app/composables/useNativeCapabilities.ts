@@ -179,7 +179,7 @@ export function useNativeCapabilities() {
     })
   }
 
-  const revokeDeviceToken = async () => {
+  const revokeDeviceToken = async (authorizationToken?: string | null) => {
     if (!isNative()) return
 
     const deviceId = await getNativeAppDeviceId()
@@ -188,6 +188,9 @@ export function useNativeCapabilities() {
       if (deviceId || token) {
         await api.fetchApi('/api/native/push-token', {
           method: 'DELETE',
+          headers: authorizationToken
+            ? { Authorization: `Bearer ${authorizationToken}` }
+            : undefined,
           body: {
             deviceId,
             fcmToken: token
