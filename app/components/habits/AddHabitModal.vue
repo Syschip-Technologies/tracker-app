@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useToast } from '#imports';
+import { useToast } from '@nuxt/ui/composables/useToast';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { ref, computed, watch, watchEffect, nextTick } from 'vue';
 import { z } from 'zod';
