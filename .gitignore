@@ -49,6 +49,10 @@ coverage
 .env.*
 !.env.example
 
+# Native Firebase app config files (provide locally/CI; do not commit by default)
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+
 # Custom
 CLAUDE.md
 /extras
