@@ -8,6 +8,7 @@ export default defineNuxtPlugin(async () => {
   const native = useNativeCapabilities()
   const router = useRouter()
   const supabase = useSupabaseClient()
+  const toast = useToast()
   const homeData = useHomeData()
   const todayKey = useTodayKeyState()
   const listenerHandles: Array<{ remove: () => Promise<void> }> = []
@@ -48,6 +49,24 @@ export default defineNuxtPlugin(async () => {
     }, 300)
   }
 
+  const setupPushNotificationListeners = async () => {
+    const { PushNotifications } = await import('@capacitor/push-notifications')
+    const receivedHandle = await PushNotifications.addListener('pushNotificationReceived', (notification) => {
+      toast.add({
+        title: notification.title || 'Notification received',
+        description: notification.body || undefined,
+        color: 'primary',
+        icon: 'i-lucide-bell'
+      })
+    })
+    const actionHandle = await PushNotifications.addListener('pushNotificationActionPerformed', () => {
+      if (router.currentRoute.value.path !== '/app') {
+        void router.push('/app')
+      }
+    })
+    return [receivedHandle, actionHandle]
+  }
+
   native.attachSafeAreaClass()
   await native.configureStatusBar()
   listenerHandles.push(...await native.setupKeyboard())
@@ -56,6 +75,7 @@ export default defineNuxtPlugin(async () => {
     listenerHandles.push(networkHandle)
   }
   await native.hideSplashWhenReady()
+  listenerHandles.push(...await setupPushNotificationListeners())
   void native.registerPushIfAlreadyPermitted()
 
   const appStateHandle = await App.addListener('appStateChange', ({ isActive }) => {

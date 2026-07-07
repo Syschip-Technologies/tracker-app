@@ -420,7 +420,7 @@ Usage:
   ./scripts/agent start-worker <T0001> [w1..w5]
   ./scripts/agent start <w1..w5> <T0001>
   ./scripts/agent dev <root|w1..w5> [--force]
-  ./scripts/agent mobile <w1..w5> [android-live|android-bundled] [api-origin]
+  ./scripts/agent mobile <w1..w5> [android-live|android-bundled|status] [api-origin]
   ./scripts/agent new-session <planner|w1..w5>
   ./scripts/agent new <planner|w1..w5>
   ./scripts/agent resume <planner|w1..w5>
@@ -1081,6 +1081,38 @@ android_device_serial() {
   esac
 }
 
+android_adb_quick() {
+  local adb="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "${ANDROID_ADB_TIMEOUT:-8s}" "$adb" "$@"
+    return $?
+  fi
+  "$adb" "$@"
+}
+
+android_device_serial_quick() {
+  local adb="$1"
+  local serial="${ANDROID_SERIAL:-}"
+  local devices
+
+  mapfile -t devices < <(android_adb_quick "$adb" devices 2>/dev/null | awk '{ gsub(/\r/, "") } NR > 1 && $2 == "device" { print $1 }')
+
+  if [[ -n "$serial" ]]; then
+    local device
+    for device in "${devices[@]}"; do
+      [[ "$device" == "$serial" ]] && {
+        echo "$serial"
+        return 0
+      }
+    done
+    return 1
+  fi
+
+  [[ "${#devices[@]}" -eq 1 ]] || return 1
+  echo "${devices[0]}"
+}
+
 mobile_note_dev_server_status() {
   local port="$1"
   local base_url="$2"
@@ -1095,6 +1127,110 @@ mobile_note_dev_server_status() {
   echo "Continuing with Android setup while Nuxt warms up."
   echo "Dev log: $dev_log_file"
   return 0
+}
+
+mobile_android_status() {
+  local slot="$1"
+  local wt_path="$2"
+  local port="$3"
+  local base_url="$4"
+  local phone_base_url="$5"
+  local dev_log_file="$6"
+  local package_name="co.allmydays.app"
+
+  local adb
+  adb="$(android_adb_path)"
+
+  echo "Mobile status"
+  echo "  Slot: $slot"
+  echo "  Package: $package_name"
+  echo "  ADB: $adb"
+
+  local serial
+  if ! serial="$(android_device_serial_quick "$adb")"; then
+    echo "  State: off/inactive"
+    echo "  Reason: no single authorized Android device was reachable quickly."
+    echo "  Hint: connect one USB-debugging device, then run: $adb devices -l"
+    return 0
+  fi
+
+  local model android_release
+  model="$(android_adb_quick "$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
+  android_release="$(android_adb_quick "$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+  echo "  Device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
+
+  local package_path
+  package_path="$(android_adb_quick "$adb" -s "$serial" shell pm path "$package_name" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n 1 || true)"
+  if [[ -z "$package_path" ]]; then
+    echo "  State: off/inactive"
+    echo "  Reason: app is not installed on the connected device."
+    echo "  Hint: install with ./scripts/agent mobile $slot android-live or ./scripts/agent mobile $slot android-bundled"
+    return 0
+  fi
+
+  local pid running_state
+  pid="$(android_adb_quick "$adb" -s "$serial" shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  if [[ -n "$pid" ]]; then
+    running_state="running (pid $pid)"
+  else
+    running_state="not running"
+  fi
+
+  local tmp_apk config_json server_url mode
+  tmp_apk="$(mktemp -t allmydays-status.XXXXXX.apk)"
+  config_json=""
+  if android_adb_quick "$adb" -s "$serial" pull "$package_path" "$tmp_apk" >/dev/null 2>&1; then
+    config_json="$(unzip -p "$tmp_apk" assets/capacitor.config.json 2>/dev/null || true)"
+  fi
+  rm -f "$tmp_apk" >/dev/null 2>&1 || true
+
+  server_url="$(printf '%s' "$config_json" | sed -nE 's/.*"url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)"
+  if [[ -z "$config_json" ]]; then
+    mode="unknown"
+  elif [[ -n "$server_url" ]]; then
+    mode="live"
+  else
+    mode="bundled"
+  fi
+
+  local reverse_list reverse_state
+  reverse_list="$(android_adb_quick "$adb" -s "$serial" reverse --list 2>/dev/null | tr -d '\r' || true)"
+  if printf '%s\n' "$reverse_list" | grep -q "tcp:$port[[:space:]]\+tcp:$port"; then
+    reverse_state="active for tcp:$port"
+  else
+    reverse_state="not active for tcp:$port"
+  fi
+
+  local dev_state="not reachable"
+  if dev_server_running "$port" "$base_url"; then
+    dev_state="reachable"
+  fi
+
+  if [[ "$mode" == "live" && "$server_url" == "$phone_base_url"* ]]; then
+    echo "  Mode: live"
+  elif [[ "$mode" == "live" ]]; then
+    echo "  Mode: live/custom-server"
+  elif [[ "$mode" == "bundled" ]]; then
+    echo "  Mode: bundled"
+  else
+    echo "  Mode: unknown"
+  fi
+
+  echo "  App: $running_state"
+  echo "  APK config: ${server_url:-bundled assets (no server.url)}"
+  echo "  ADB reverse: $reverse_state"
+  echo "  Dev server: $dev_state at $base_url"
+  echo "  Dev log: $dev_log_file"
+
+  if [[ "$mode" == "live" && "$reverse_state" != "active for tcp:$port" ]]; then
+    echo "  Warning: live APK is installed but adb reverse is missing; the app may not reach $phone_base_url."
+  fi
+  if [[ "$mode" == "live" && "$dev_state" != "reachable" ]]; then
+    echo "  Warning: live APK is installed but the slot dev server is not reachable."
+  fi
+  if [[ "$mode" == "bundled" && "$reverse_state" == "active for tcp:$port" ]]; then
+    echo "  Note: bundled APK is installed, but adb reverse is still active from an earlier live session."
+  fi
 }
 
 mobile_start_or_reuse_dev_server() {
@@ -1145,17 +1281,19 @@ pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
 }
 
 cmd_mobile() {
-  need pnpm
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w5> [android-live|android-bundled] [api-origin]"
-  [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-bundled)"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w5> [android-live|android-bundled|status] [api-origin]"
+  [[ "$mode" == "android-live" || "$mode" == "android-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-bundled, status)"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
 
   local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
-  ensure_slot_env_files "$wt_path"
+  if [[ "$mode" != "status" ]]; then
+    need pnpm
+    ensure_slot_env_files "$wt_path"
+  fi
 
   local port base_url phone_base_url dev_log_file
   port="$(slot_port "$slot")"
@@ -1163,6 +1301,11 @@ cmd_mobile() {
   base_url="http://127.0.0.1:$port"
   phone_base_url="http://localhost:$port"
   dev_log_file="$OPS_DIR/dev_logs/$slot.log"
+
+  if [[ "$mode" == "status" ]]; then
+    mobile_android_status "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
+    return 0
+  fi
 
   if [[ "$mode" == "android-live" ]]; then
     mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
