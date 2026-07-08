@@ -28,7 +28,7 @@ const { journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreference
 
 const savedButtonClass = computed(() => {
   return props.isSaving
-    ? 'border-default/65 bg-default/55 text-muted'
+    ? 'border-[color:var(--home-journal-saving-border)] bg-[color:var(--home-journal-saving-bg)] text-[var(--home-journal-saving-text)]'
     : 'border-[color:var(--home-journal-saved-border)] bg-[color:var(--home-journal-saved-bg)] text-[var(--home-journal-saved-text)]';
 });
 
@@ -160,7 +160,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
             <span
               class="inline-flex size-4 items-center justify-center rounded-full"
-              :class="isSaving ? 'bg-default/70 text-default' : 'bg-[color:var(--home-journal-saved-icon-bg)] text-[var(--home-journal-saved-text)]'"
+              :class="isSaving ? 'bg-[color:var(--home-journal-saving-icon-bg)] text-[var(--home-journal-saving-text)]' : 'bg-[color:var(--home-journal-saved-icon-bg)] text-[var(--home-journal-saved-text)]'"
               aria-hidden="true"
             >
               <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
