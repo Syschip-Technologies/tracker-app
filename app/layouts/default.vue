@@ -4,6 +4,7 @@ import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 const isOptionsModalOpen = ref(false);
 
 const { pinned, width } = useSidebarState();
+const useMobileShell = computed(() => import.meta.client && isCapacitorNativeRuntime());
 
 // Habits modals: centralize sequencing
 useHabitsManager();
@@ -27,6 +28,10 @@ const onOpenOptionsModal = () => {
   isOptionsModalOpen.value = true;
 };
 
+const openOptionsModal = () => {
+  isOptionsModalOpen.value = true;
+};
+
 onMounted(() => {
   if (!import.meta.client) return;
   window.addEventListener('open-options-modal', onOpenOptionsModal);
@@ -42,17 +47,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-default text-default flex flex-col">
+  <MobileAppShell
+    v-if="useMobileShell"
+    @settings="openOptionsModal"
+  >
+    <slot />
+  </MobileAppShell>
+  <div v-else class="min-h-screen bg-default text-default flex flex-col">
     <!-- Thin sticky app header -->
     <AppHeader/>
     <!-- Sidebar shell overlays/pushes content -->
     <SidebarShell />
-    <OptionsModal
-      v-model:open="isOptionsModalOpen"
-    />
-    <HabitsManagerModal @add-habit="() => launchAddHabitModal(true)" />
-    <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
-    <AddHabitModal />
     <main
       :class="'flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
       :style="Object.assign(pinned ? { marginLeft: width + 'px' } : {})"
@@ -60,4 +65,10 @@ onBeforeUnmount(() => {
       <slot />
     </main>
   </div>
+  <OptionsModal
+    v-model:open="isOptionsModalOpen"
+  />
+  <HabitsManagerModal @add-habit="() => launchAddHabitModal(true)" />
+  <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
+  <AddHabitModal />
 </template>

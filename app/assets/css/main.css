@@ -495,6 +495,112 @@ html.is-capacitor-native .native-safe-area-root {
   padding-left: var(--native-safe-area-left);
 }
 
+.mobile-app-frame {
+  --mobile-tabbar-height: 64px;
+  min-height: 100dvh;
+}
+
+.mobile-app-content {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--mobile-tabbar-height) + max(12px, var(--native-safe-area-bottom)));
+  overflow-x: hidden;
+}
+
+.mobile-bottom-tabs {
+  min-height: calc(var(--mobile-tabbar-height) + var(--native-safe-area-bottom));
+  padding-bottom: max(6px, var(--native-safe-area-bottom));
+}
+
+.mobile-tab-button {
+  min-width: 44px;
+  min-height: 52px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 8px;
+  color: var(--ui-text-muted);
+  outline: none;
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-tab-button:active {
+  transform: translateY(1px);
+  background: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+}
+
+.mobile-tab-button:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-primary) 45%, transparent);
+}
+
+.mobile-tab-button-active {
+  color: var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+}
+
+.mobile-tab-button-primary {
+  min-height: 58px;
+  color: var(--ui-text-highlighted);
+}
+
+.mobile-tab-button-primary.mobile-tab-button-active {
+  color: var(--ui-primary-foreground);
+  background: var(--ui-primary);
+}
+
+.mobile-scroll-surface {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.mobile-row {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--ui-text);
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-row:active {
+  background: color-mix(in srgb, var(--ui-text-muted) 10%, transparent);
+}
+
+.mobile-row:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ui-primary) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.mobile-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.mobile-row-icon {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+  color: var(--ui-primary);
+}
+
+.mobile-state {
+  display: grid;
+  gap: 10px;
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--ui-bg-muted);
+}
+
 .dark {
   /* Color scheme */
   color-scheme: dark;
