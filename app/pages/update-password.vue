@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useToast } from '#imports';
+import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 
 definePageMeta({
