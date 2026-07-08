@@ -3,6 +3,7 @@ package co.allmydays.app;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,10 +22,20 @@ public class MainActivity extends BridgeActivity {
     private ImageView resumeSnapshotOverlay;
     private Bitmap resumeSnapshotBitmap;
 
+    private final Runnable hideResumeSnapshotRunnable = () -> {
+        if (resumeSnapshotOverlay == null || resumeSnapshotOverlay.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        resumeSnapshotOverlay.setVisibility(View.GONE);
+        resumeSnapshotOverlay.setImageDrawable(null);
+        recycleResumeSnapshot();
+    };
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         applySurfaceFallbacks();
+        configureWebViewHardening();
         ensureResumeSnapshotOverlay();
     }
 
@@ -32,6 +43,7 @@ public class MainActivity extends BridgeActivity {
     public void onStart() {
         super.onStart();
         applySurfaceFallbacks();
+        configureWebViewHardening();
     }
 
     @Override
@@ -57,8 +69,40 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        mainHandler.removeCallbacks(hideResumeSnapshotRunnable);
         recycleResumeSnapshot();
         super.onDestroy();
+    }
+
+    private void applySurfaceFallbacks() {
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        applySurfaceFallbacks(webView);
+    }
+
+    private void applySurfaceFallbacks(WebView webView) {
+        int backgroundColor = getColor(R.color.app_window_background);
+        getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
+        getWindow().setStatusBarColor(backgroundColor);
+        getWindow().setNavigationBarColor(backgroundColor);
+        getWindow().getDecorView().setBackgroundColor(backgroundColor);
+        if (webView != null) {
+            webView.setBackgroundColor(backgroundColor);
+        }
+    }
+
+    private void configureWebViewHardening() {
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView == null) {
+            return;
+        }
+
+        applySurfaceFallbacks(webView);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            webView.getSettings().setOffscreenPreRaster(true);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
     }
 
     private void ensureResumeSnapshotOverlay() {
@@ -87,26 +131,35 @@ public class MainActivity extends BridgeActivity {
 
     private void showResumeSnapshotOverlay() {
         ensureResumeSnapshotOverlay();
+        mainHandler.removeCallbacks(hideResumeSnapshotRunnable);
         if (resumeSnapshotOverlay == null) {
             return;
         }
 
         FrameLayout content = findViewById(android.R.id.content);
         if (content == null || content.getWidth() <= 0 || content.getHeight() <= 0) {
+            resumeSnapshotOverlay.setVisibility(View.GONE);
+            recycleResumeSnapshot();
             return;
         }
 
         resumeSnapshotOverlay.setVisibility(View.GONE);
         recycleResumeSnapshot();
 
-        Bitmap snapshot = Bitmap.createBitmap(content.getWidth(), content.getHeight(), Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(snapshot);
-        content.draw(canvas);
+        try {
+            Bitmap snapshot = Bitmap.createBitmap(content.getWidth(), content.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(snapshot);
+            content.draw(canvas);
 
-        resumeSnapshotBitmap = snapshot;
-        resumeSnapshotOverlay.setImageBitmap(snapshot);
-        resumeSnapshotOverlay.setVisibility(View.VISIBLE);
-        resumeSnapshotOverlay.bringToFront();
+            resumeSnapshotBitmap = snapshot;
+            resumeSnapshotOverlay.setImageBitmap(snapshot);
+            resumeSnapshotOverlay.setVisibility(View.VISIBLE);
+            resumeSnapshotOverlay.bringToFront();
+        } catch (OutOfMemoryError | RuntimeException error) {
+            resumeSnapshotOverlay.setImageDrawable(null);
+            resumeSnapshotOverlay.setVisibility(View.GONE);
+            recycleResumeSnapshot();
+        }
     }
 
     private void hideResumeSnapshotWhenWebViewIsReady() {
@@ -115,26 +168,20 @@ public class MainActivity extends BridgeActivity {
         }
 
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
-        if (webView != null) {
-            webView.postVisualStateCallback(System.nanoTime(), (new WebView.VisualStateCallback() {
+        if (webView != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            webView.postVisualStateCallback(System.nanoTime(), new WebView.VisualStateCallback() {
                 @Override
                 public void onComplete(long requestId) {
                     hideResumeSnapshotAfter(SNAPSHOT_HIDE_AFTER_VISUAL_STATE_MS);
                 }
-            }));
+            });
         }
         hideResumeSnapshotAfter(SNAPSHOT_HIDE_FALLBACK_MS);
     }
 
     private void hideResumeSnapshotAfter(long delayMs) {
-        mainHandler.postDelayed(() -> {
-            if (resumeSnapshotOverlay == null || resumeSnapshotOverlay.getVisibility() != View.VISIBLE) {
-                return;
-            }
-            resumeSnapshotOverlay.setVisibility(View.GONE);
-            resumeSnapshotOverlay.setImageDrawable(null);
-            recycleResumeSnapshot();
-        }, delayMs);
+        mainHandler.removeCallbacks(hideResumeSnapshotRunnable);
+        mainHandler.postDelayed(hideResumeSnapshotRunnable, delayMs);
     }
 
     private void recycleResumeSnapshot() {
@@ -143,21 +190,5 @@ public class MainActivity extends BridgeActivity {
         }
         resumeSnapshotBitmap.recycle();
         resumeSnapshotBitmap = null;
-    }
-
-    private void applySurfaceFallbacks() {
-        WebView webView = getBridge() == null ? null : getBridge().getWebView();
-        applySurfaceFallbacks(webView);
-    }
-
-    private void applySurfaceFallbacks(WebView webView) {
-        int backgroundColor = getColor(R.color.app_window_background);
-        getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
-        getWindow().setStatusBarColor(backgroundColor);
-        getWindow().setNavigationBarColor(backgroundColor);
-        getWindow().getDecorView().setBackgroundColor(backgroundColor);
-        if (webView != null) {
-            webView.setBackgroundColor(backgroundColor);
-        }
     }
 }
