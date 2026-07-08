@@ -14,6 +14,53 @@ SLOTS=(w1 w2 w3 w4 w5)
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
 
+wslg_copy_mode_detected() {
+  [[ -n "${WSL_DISTRO_NAME:-}" ]] || return 1
+
+  if command -v powershell.exe >/dev/null 2>&1; then
+    local titles
+    titles="$(powershell.exe -NoProfile -Command \
+      "Get-Process msrdc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty MainWindowTitle" 2>/dev/null | tr -d '\000\r' || true)"
+    if grep -qi '\[WARN[: ]COPY MODE\]' <<<"$titles"; then
+      return 0
+    fi
+  fi
+
+  if [[ -f /mnt/wslg/weston.log ]] && tail -n 400 /mnt/wslg/weston.log 2>/dev/null \
+    | grep -qiE 'rdp_allocate_shared_memory: Failed|enable_copy_warning_title = 1'; then
+    return 0
+  fi
+
+  return 1
+}
+
+ensure_wslg_usable() {
+  if ! wslg_copy_mode_detected; then
+    return 0
+  fi
+
+  cat >&2 <<'EOF'
+ERROR: WSLg is running in [WARN:COPY MODE].
+
+This is a WSLg/Windows RemoteApp transport failure, not a Playwright or app issue.
+Headed browser windows may exist but appear blank or non-interactive in Windows.
+
+Recovery:
+  1. From Windows PowerShell or Windows Terminal, run:
+       wsl --shutdown
+  2. Reopen Ubuntu/WSL.
+  3. Restart the dev server if needed:
+       ./scripts/agent dev w4
+  4. Reopen Playwright:
+       ./scripts/agent pw-open w4
+
+If this keeps returning after shutdown, run:
+  wsl --update
+then reboot Windows.
+EOF
+  exit 1
+}
+
 usage() {
   cat <<EOF
 Usage:
@@ -225,6 +272,7 @@ main() {
   esac
 
   ensure_dirs
+  ensure_wslg_usable
 
   local base_url profile_path url
   base_url="$(target_base_url "$target")"
