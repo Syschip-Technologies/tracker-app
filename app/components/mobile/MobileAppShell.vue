@@ -1,0 +1,27 @@
+<script setup lang="ts">
+const route = useRoute()
+
+const emit = defineEmits<{
+  settings: []
+}>()
+
+const activeTab = computed(() => {
+  if (route.path === '/app') return 'today'
+  if (route.path.startsWith('/app/journal')) return 'journal'
+  if (route.path.startsWith('/app/habits')) return 'habits'
+  if (route.path.startsWith('/app/story')) return 'story'
+  return null
+})
+</script>
+
+<template>
+  <div class="mobile-app-frame min-h-dvh bg-default text-default">
+    <main class="mobile-app-content">
+      <slot />
+    </main>
+    <MobileBottomTabs
+      :active-key="activeTab"
+      @settings="emit('settings')"
+    />
+  </div>
+</template>
