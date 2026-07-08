@@ -14,6 +14,9 @@ const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
 const isCapacitorTarget = appTarget === 'capacitor'
 const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
 const capacitorHubBlobStub = fileURLToPath(new URL('./stubs/capacitorHubBlobStub.ts', import.meta.url))
+const vidstackProdPlayer = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player.js', import.meta.url))
+const vidstackProdPlayerUi = fileURLToPath(new URL('./node_modules/vidstack/prod/define/vidstack-player-ui.js', import.meta.url))
+const vidstackProdPlyrLayout = fileURLToPath(new URL('./node_modules/vidstack/prod/define/plyr-layout.js', import.meta.url))
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
@@ -113,9 +116,6 @@ const VITE_OPTIMIZE_DEPS_INCLUDE = [
   '@vueuse/core',
   'html-to-image',
   'uqr',
-  'vidstack/player',
-  'vidstack/player/layouts/plyr',
-  'vidstack/player/ui',
   'zod',
 ]
 
@@ -655,6 +655,13 @@ export default defineNuxtConfig({
   },
   vite: {
     cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : '.cache/vite',
+    resolve: {
+      alias: [
+        { find: /^vidstack\/player$/, replacement: vidstackProdPlayer },
+        { find: /^vidstack\/player\/ui$/, replacement: vidstackProdPlayerUi },
+        { find: /^vidstack\/player\/layouts\/plyr$/, replacement: vidstackProdPlyrLayout },
+      ],
+    },
     server: disableHmr ? { hmr: false } : undefined,
     optimizeDeps: {
       include: VITE_OPTIMIZE_DEPS_INCLUDE,
