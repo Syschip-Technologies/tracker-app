@@ -12,7 +12,7 @@ export default defineNuxtPlugin(async () => {
   const homeData = useHomeData()
   const todayKey = useTodayKeyState()
   const listenerHandles: Array<{ remove: () => Promise<void> }> = []
-  let resumeRefreshTimer: ReturnType<typeof setTimeout> | null = null
+  let resumeRefreshTimer: number | null = null
 
   const clearResumeRefreshTimer = () => {
     if (!resumeRefreshTimer) {
