@@ -721,8 +721,8 @@ html.is-capacitor-native .native-safe-area-root {
   --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 92%, var(--ui-color-neutral-700) 8%);
   --home-panel-secondary-action-hover-border: color-mix(in srgb, white 18%, var(--ui-border) 82%);
   --home-panel-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
-  --home-card-accent-top-strength: 9%;
-  --home-card-accent-bottom-strength: 4%;
+  --home-card-accent-top-strength: 24%;
+  --home-card-accent-bottom-strength: 5%;
   --home-card-accent-radial-x: 166%;
   --home-card-accent-radial-y: 164%;
   --home-card-accent-radial-focus-y: 54%;
