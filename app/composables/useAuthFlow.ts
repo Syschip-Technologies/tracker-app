@@ -3,7 +3,8 @@
  * Handles URL error parsing, link state, toasts, and navigation
  */
 
-import { useRoute, useToast } from '#imports';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import { useRoute } from '#imports';
 
 export type LinkState = 'valid' | 'expired' | 'processing' | 'error' | 'unknown';
 

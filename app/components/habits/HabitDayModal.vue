@@ -1,5 +1,5 @@
 <script setup lang="ts">
-			import { useToast } from '#imports';
+			import { useToast } from '@nuxt/ui/composables/useToast';
 			import { useTodayKeyState } from '~/composables/useTodayState';
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
