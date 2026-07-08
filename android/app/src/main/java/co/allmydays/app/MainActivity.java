@@ -1,5 +1,7 @@
 package co.allmydays.app;
 
+import android.graphics.drawable.ColorDrawable;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -10,14 +12,22 @@ public class MainActivity extends BridgeActivity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        applySurfaceFallbacks();
+    }
+
+    @Override
     public void onStart() {
         super.onStart();
+        applySurfaceFallbacks();
         refreshWebViewSurface();
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        applySurfaceFallbacks();
         refreshWebViewSurface();
     }
 
@@ -49,11 +59,28 @@ public class MainActivity extends BridgeActivity {
             View decorView = getWindow().getDecorView();
             decorView.requestApplyInsets();
             decorView.invalidate();
+            applySurfaceFallbacks(webView);
             webView.onResume();
             webView.resumeTimers();
             webView.requestFocus();
             webView.requestLayout();
             webView.invalidate();
         }, delayMs);
+    }
+
+    private void applySurfaceFallbacks() {
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        applySurfaceFallbacks(webView);
+    }
+
+    private void applySurfaceFallbacks(WebView webView) {
+        int backgroundColor = getColor(R.color.app_window_background);
+        getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
+        getWindow().setStatusBarColor(backgroundColor);
+        getWindow().setNavigationBarColor(backgroundColor);
+        getWindow().getDecorView().setBackgroundColor(backgroundColor);
+        if (webView != null) {
+            webView.setBackgroundColor(backgroundColor);
+        }
     }
 }
