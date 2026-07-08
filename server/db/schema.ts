@@ -389,3 +389,21 @@ export const userPreferences = sqliteTable('user_preferences', {
   prefs: text('prefs').notNull(),
   updatedAt: text('updated_at').notNull()
 });
+
+export const pushDeviceTokens = sqliteTable('push_device_tokens', {
+  userId: text('user_id').notNull(),
+  deviceId: text('device_id').notNull(),
+  fcmToken: text('fcm_token').notNull(),
+  platform: text('platform').notNull().default('unknown'),
+  provider: text('provider').notNull().default('fcm'),
+  appVersion: text('app_version'),
+  enabled: integer('enabled').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  lastSeenAt: text('last_seen_at').notNull(),
+  revokedAt: text('revoked_at')
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.deviceId] }),
+  userEnabledIdx: index('idx_push_device_tokens_user_enabled').on(table.userId, table.enabled),
+  tokenIdx: index('idx_push_device_tokens_token').on(table.fcmToken)
+}));

@@ -1,5 +1,194 @@
 package co.allmydays.app;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import com.getcapacitor.BridgeActivity;
 
-public class MainActivity extends BridgeActivity {}
+public class MainActivity extends BridgeActivity {
+    private static final long SNAPSHOT_HIDE_AFTER_VISUAL_STATE_MS = 450L;
+    private static final long SNAPSHOT_HIDE_FALLBACK_MS = 1_200L;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private ImageView resumeSnapshotOverlay;
+    private Bitmap resumeSnapshotBitmap;
+
+    private final Runnable hideResumeSnapshotRunnable = () -> {
+        if (resumeSnapshotOverlay == null || resumeSnapshotOverlay.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        resumeSnapshotOverlay.setVisibility(View.GONE);
+        resumeSnapshotOverlay.setImageDrawable(null);
+        recycleResumeSnapshot();
+    };
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        applySurfaceFallbacks();
+        configureWebViewHardening();
+        ensureResumeSnapshotOverlay();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        applySurfaceFallbacks();
+        configureWebViewHardening();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applySurfaceFallbacks();
+        hideResumeSnapshotWhenWebViewIsReady();
+    }
+
+    @Override
+    public void onPause() {
+        showResumeSnapshotOverlay();
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applySurfaceFallbacks();
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        mainHandler.removeCallbacks(hideResumeSnapshotRunnable);
+        recycleResumeSnapshot();
+        super.onDestroy();
+    }
+
+    private void applySurfaceFallbacks() {
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        applySurfaceFallbacks(webView);
+    }
+
+    private void applySurfaceFallbacks(WebView webView) {
+        int backgroundColor = getColor(R.color.app_window_background);
+        getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
+        getWindow().setStatusBarColor(backgroundColor);
+        getWindow().setNavigationBarColor(backgroundColor);
+        getWindow().getDecorView().setBackgroundColor(backgroundColor);
+        if (webView != null) {
+            webView.setBackgroundColor(backgroundColor);
+        }
+    }
+
+    private void configureWebViewHardening() {
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView == null) {
+            return;
+        }
+
+        applySurfaceFallbacks(webView);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            webView.getSettings().setOffscreenPreRaster(true);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
+    }
+
+    private void ensureResumeSnapshotOverlay() {
+        if (resumeSnapshotOverlay != null) {
+            return;
+        }
+
+        FrameLayout content = findViewById(android.R.id.content);
+        if (content == null) {
+            return;
+        }
+
+        ImageView overlay = new ImageView(this);
+        overlay.setVisibility(View.GONE);
+        overlay.setClickable(false);
+        overlay.setFocusable(false);
+        overlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        overlay.setScaleType(ImageView.ScaleType.FIT_XY);
+        overlay.setBackgroundColor(getColor(R.color.app_window_background));
+        content.addView(overlay, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        resumeSnapshotOverlay = overlay;
+    }
+
+    private void showResumeSnapshotOverlay() {
+        ensureResumeSnapshotOverlay();
+        mainHandler.removeCallbacks(hideResumeSnapshotRunnable);
+        if (resumeSnapshotOverlay == null) {
+            return;
+        }
+
+        FrameLayout content = findViewById(android.R.id.content);
+        if (content == null || content.getWidth() <= 0 || content.getHeight() <= 0) {
+            resumeSnapshotOverlay.setVisibility(View.GONE);
+            recycleResumeSnapshot();
+            return;
+        }
+
+        resumeSnapshotOverlay.setVisibility(View.GONE);
+        recycleResumeSnapshot();
+
+        try {
+            Bitmap snapshot = Bitmap.createBitmap(content.getWidth(), content.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(snapshot);
+            content.draw(canvas);
+
+            resumeSnapshotBitmap = snapshot;
+            resumeSnapshotOverlay.setImageBitmap(snapshot);
+            resumeSnapshotOverlay.setVisibility(View.VISIBLE);
+            resumeSnapshotOverlay.bringToFront();
+        } catch (OutOfMemoryError | RuntimeException error) {
+            resumeSnapshotOverlay.setImageDrawable(null);
+            resumeSnapshotOverlay.setVisibility(View.GONE);
+            recycleResumeSnapshot();
+        }
+    }
+
+    private void hideResumeSnapshotWhenWebViewIsReady() {
+        if (resumeSnapshotOverlay == null || resumeSnapshotOverlay.getVisibility() != View.VISIBLE) {
+            return;
+        }
+
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            webView.postVisualStateCallback(System.nanoTime(), new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long requestId) {
+                    hideResumeSnapshotAfter(SNAPSHOT_HIDE_AFTER_VISUAL_STATE_MS);
+                }
+            });
+        }
+        hideResumeSnapshotAfter(SNAPSHOT_HIDE_FALLBACK_MS);
+    }
+
+    private void hideResumeSnapshotAfter(long delayMs) {
+        mainHandler.removeCallbacks(hideResumeSnapshotRunnable);
+        mainHandler.postDelayed(hideResumeSnapshotRunnable, delayMs);
+    }
+
+    private void recycleResumeSnapshot() {
+        if (resumeSnapshotBitmap == null) {
+            return;
+        }
+        resumeSnapshotBitmap.recycle();
+        resumeSnapshotBitmap = null;
+    }
+}

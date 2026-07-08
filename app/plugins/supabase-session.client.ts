@@ -1,12 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 
 const CLAIMS_REFRESH_TIMEOUT_MS = 1500;
-const NATIVE_SESSION_STORAGE_KEY = 'tracker.auth.native.session.v1';
-
-type NativeStoredSession = {
-  access_token: string;
-  refresh_token: string;
-};
 
 export default defineNuxtPlugin(async () => {
   await callOnce('supabase-session-bootstrap', async () => {
@@ -27,78 +21,6 @@ export default defineNuxtPlugin(async () => {
       return /fetch failed|network|timed out|etimedout|econn|failed to fetch/i.test(msg);
     };
 
-    const readNativeStoredSession = (): NativeStoredSession | null => {
-      if (!isCapacitorNativeRuntime()) {
-        return null;
-      }
-
-      try {
-        const raw = localStorage.getItem(NATIVE_SESSION_STORAGE_KEY);
-        if (!raw) {
-          return null;
-        }
-
-        const parsed = JSON.parse(raw) as Partial<NativeStoredSession>;
-        if (typeof parsed.access_token !== 'string' || typeof parsed.refresh_token !== 'string') {
-          localStorage.removeItem(NATIVE_SESSION_STORAGE_KEY);
-          return null;
-        }
-
-        return {
-          access_token: parsed.access_token,
-          refresh_token: parsed.refresh_token
-        };
-      } catch {
-        try {
-          localStorage.removeItem(NATIVE_SESSION_STORAGE_KEY);
-        } catch {
-          // ignore unavailable storage
-        }
-        return null;
-      }
-    };
-
-    const persistNativeSession = (session: Session | null) => {
-      if (!isCapacitorNativeRuntime()) {
-        return;
-      }
-
-      try {
-        if (!session?.access_token || !session.refresh_token) {
-          localStorage.removeItem(NATIVE_SESSION_STORAGE_KEY);
-          return;
-        }
-
-        localStorage.setItem(NATIVE_SESSION_STORAGE_KEY, JSON.stringify({
-          access_token: session.access_token,
-          refresh_token: session.refresh_token
-        } satisfies NativeStoredSession));
-      } catch {
-        // ignore unavailable storage
-      }
-    };
-
-    const restoreNativeSession = async (): Promise<Session | null> => {
-      const stored = readNativeStoredSession();
-      if (!stored) {
-        return null;
-      }
-
-      try {
-        const { data, error } = await supabase.auth.setSession(stored);
-        if (error || !data.session) {
-          persistNativeSession(null);
-          return null;
-        }
-
-        persistNativeSession(data.session);
-        return data.session as Session;
-      } catch {
-        persistNativeSession(null);
-        return null;
-      }
-    };
-
     const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -117,7 +39,6 @@ export default defineNuxtPlugin(async () => {
 
     const applySessionState = (session: Session | null) => {
       currentSession.value = session as any;
-      persistNativeSession(session);
 
       if (!session?.user) {
         currentUser.value = null;
@@ -142,7 +63,7 @@ export default defineNuxtPlugin(async () => {
     };
 
     const syncAuthState = async (sessionOverride?: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']) => {
-      const session = sessionOverride ?? (await supabase.auth.getSession()).data.session ?? await restoreNativeSession();
+      const session = sessionOverride ?? (await supabase.auth.getSession()).data.session ?? null;
       applySessionState(session);
       if (session?.user) {
         void refreshClaims(session);
@@ -184,7 +105,6 @@ export default defineNuxtPlugin(async () => {
           void refreshClaims(session);
         }
       } else if (event === 'SIGNED_OUT') {
-        persistNativeSession(null);
         currentSession.value = null;
         currentUser.value = null;
         authBootstrapReady.value = true;

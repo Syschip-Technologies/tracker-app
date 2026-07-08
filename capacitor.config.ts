@@ -8,6 +8,33 @@ const config: CapacitorConfig = {
   server: {
     appStartPath: '/native-launch'
   },
+  plugins: {
+    StatusBar: {
+      overlaysWebView: true,
+      style: 'DEFAULT'
+    },
+    SystemBars: {
+      insetsHandling: 'disable'
+    },
+    SplashScreen: {
+      launchAutoHide: false,
+      launchFadeOutDuration: 220,
+      backgroundColor: '#F8FAFC'
+    },
+    Keyboard: {
+      resize: 'body',
+      resizeOnFullScreen: true,
+      autoBackdropColor: 'dom'
+    },
+    LocalNotifications: {
+      smallIcon: 'ic_stat_notify',
+      iconColor: '#5B5BD6',
+      presentationOptions: ['banner', 'list']
+    },
+    PushNotifications: {
+      presentationOptions: ['banner', 'list']
+    }
+  },
   ...(process.env.CAPACITOR_DEV_SERVER_URL
     ? {
         server: {

@@ -1,4 +1,4 @@
-import type { AuthError} from '@supabase/supabase-js';
+import type { AuthError } from '@supabase/supabase-js';
 import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { useSupabaseClient } from '#imports'
@@ -6,6 +6,7 @@ import { useSupabaseClient } from '#imports'
 type SignOutOutcome = 'success' | 'noop' | 'error'
 
 const SAFE_API_ERROR_CODES = new Set([401, 403, 404])
+const NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS = 1200
 
 const isInvalidSessionError = (value: unknown) => {
   const message = String((value as any)?.message ?? value ?? '')
@@ -42,6 +43,34 @@ const clearClientAuthState = () => {
     }
   } catch (error) {
     console.warn('Failed to clear local auth cache', error)
+  }
+}
+
+const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), timeoutMs)
+      })
+    ])
+  } finally {
+    if (timer) {
+      clearTimeout(timer)
+    }
+  }
+}
+
+const cleanupNativeSignOutState = async (authorizationToken?: string | null) => {
+  if (!isCapacitorNativeRuntime()) {
+    return
+  }
+
+  try {
+    await withTimeout(useNativeCapabilities().revokeDeviceToken(authorizationToken), NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS)
+  } catch (error) {
+    console.warn('[native] sign-out cleanup did not finish before redirect', error)
   }
 }
 
@@ -100,9 +129,12 @@ export const useSignOut = () => {
       }
       if (!sessionResult.data.session) {
         clearClientAuthState()
+        void cleanupNativeSignOutState()
         await redirectToLogin()
         return 'success'
       }
+
+      const nativeCleanup = cleanupNativeSignOutState(sessionResult.data.session.access_token)
 
       // Fast local sign-out to avoid network hangs
       try {
@@ -121,6 +153,7 @@ export const useSignOut = () => {
       }
 
       clearClientAuthState()
+      void nativeCleanup
 
       toast.add({
         title: 'Signed out successfully',
