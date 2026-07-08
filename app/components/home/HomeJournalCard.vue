@@ -61,8 +61,10 @@ const detailsButtonLabel = computed(() => 'Add Details');
 
 const journalOptionStyle = (swatch: JournalSwatch) => ({
   '--home-journal-status-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 8%, transparent)`,
+  '--home-journal-status-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 40%, transparent)`,
   '--home-journal-status-text': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 78%, var(--ui-text))`,
   '--home-journal-status-hover-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 24%, var(--home-panel-input-bg))`,
+  '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 56%, var(--ui-border))`,
   '--home-journal-status-hover-text': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 90%, var(--ui-text))`
 });
 </script>
@@ -117,7 +119,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
               v-for="option in series.options"
               :key="option.id"
               type="button"
-              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-journal-status-bg)] px-2.5 text-[12px] font-semibold leading-none text-[color:var(--home-journal-status-text)] outline-none ring-0 shadow-none transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-0"
+              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-md border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[12px] font-semibold leading-none text-[color:var(--home-journal-status-text)] outline-none ring-0 shadow-none transition-colors hover:border-[color:var(--home-journal-status-hover-border)] hover:bg-[color:var(--home-journal-status-hover-bg)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-0"
               :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOptionStyle(option.swatch)"
               @click="handleStatusClick(series.id, option.id)"
             >
