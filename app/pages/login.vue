@@ -24,16 +24,17 @@ const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 
 const nativeOAuthCompleting = ref(false);
+const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
 const shouldHoldLoginScreen = computed(() => {
   if (nativeOAuthCompleting.value) {
     return true;
   }
 
-  if (!authBootstrapReady.value) {
+  if (isNativeRuntime.value && !authBootstrapReady.value) {
     return true;
   }
 
-  return !!user.value || !!session.value;
+  return isNativeRuntime.value && (!!user.value || !!session.value);
 });
 
 watch([user, session], () => {
@@ -65,6 +66,21 @@ const tabButtonClass = (index: number) => [
   'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
   activeTab.value === index ? 'login-auth-tab-selected' : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
 ];
+const loginRootClass = computed(() => [
+  'min-h-screen bg-default text-default',
+  isNativeRuntime.value
+    ? 'flex items-center justify-center p-4'
+    : 'flex items-center justify-center px-6 py-12 sm:px-8 lg:px-10'
+]);
+const loginShellClass = computed(() => [
+  'w-full',
+  isNativeRuntime.value
+    ? 'max-w-sm'
+    : 'grid max-w-5xl items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]'
+]);
+const loginIntroClass = computed(() => [
+  isNativeRuntime.value ? 'mb-8 text-center' : 'text-left'
+]);
 
 watchEffect(() => {
   if (route.query.tab === 'signup') {
@@ -719,125 +735,133 @@ async function tryDemo() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
+  <div :class="loginRootClass">
     <div v-if="shouldHoldLoginScreen" class="flex flex-col items-center gap-3 text-center">
       <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-primary" />
       <div class="text-sm font-medium text-default">Checking your session</div>
     </div>
 
-    <div v-else class="w-full max-w-sm">
-      <div class="text-center mb-8">
-        <h1 class="text-3xl font-bold text-default mb-2">Welcome</h1>
-        <p class="text-sm text-muted">Sign in to your account or create a new one</p>
+    <div v-else :class="loginShellClass">
+      <div :class="loginIntroClass">
+        <div v-if="!isNativeRuntime" class="mb-7 flex items-center gap-3">
+          <Logo class="h-9 w-9" />
+          <span class="font-display text-2xl font-semibold tracking-tight text-highlighted">All My Days</span>
+        </div>
+        <h1 class="font-display text-3xl font-bold tracking-tight text-default lg:text-5xl">Welcome</h1>
+        <p class="mt-3 max-w-xl text-sm leading-relaxed text-muted lg:text-base">
+          Sign in to keep tracking your days, habits, memories, and story in one place.
+        </p>
       </div>
 
-      <UCard class="w-full">
-        <template #header>
-          <div class="flex gap-1 p-1 rounded-lg bg-muted/30">
-            <button
-              v-for="(tab, index) in tabs"
-              :key="index"
-              :class="tabButtonClass(index)"
-              @click="activeTab = index"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
-        </template>
-
-        <UAlert
-          v-if="serviceUnavailable"
-          color="warning"
-          variant="subtle"
-          title="Auth service unreachable"
-          :description="authServiceUnavailableMessage"
-          class="mb-4"
-        />
-
-        <UAlert
-          v-if="error"
-          color="error"
-          variant="subtle"
-          :title="error"
-          class="mb-4"
-        />
-
-        <UAlert
-          v-if="success"
-          color="success"
-          variant="subtle"
-          :title="success"
-          class="mb-4"
-        />
-
-        <Transition
-          mode="out-in"
-          enter-active-class="transition-all duration-200 ease-out"
-          enter-from-class="opacity-0 translate-y-1"
-          enter-to-class="opacity-100 translate-y-0"
-          leave-active-class="transition-all duration-150 ease-in"
-          leave-from-class="opacity-100 translate-y-0"
-          leave-to-class="opacity-0 -translate-y-1"
-        >
-          <div v-if="activeTab === 0" key="signin" class="space-y-4">
-            <UAuthForm
-              ref="signInForm"
-              :fields="signInFields"
-              :providers="providers"
-              :schema="signInSchema"
-              :submit="{ label: 'Sign in', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
-              @submit="handleSignIn"
-              @update:model-value="handleEmailUpdate"
-            />
-
-            <div class="flex justify-end -mt-2">
-              <UButton
-                variant="link"
-                color="primary"
-                size="sm"
-                :disabled="loading"
-                @click="handleForgotPassword"
+      <div class="w-full max-w-sm justify-self-center lg:justify-self-end">
+        <UCard class="w-full">
+          <template #header>
+            <div class="flex gap-1 p-1 rounded-lg bg-muted/30">
+              <button
+                v-for="(tab, index) in tabs"
+                :key="index"
+                :class="tabButtonClass(index)"
+                @click="activeTab = index"
               >
-                Forgot password?
+                {{ tab.label }}
+              </button>
+            </div>
+          </template>
+
+          <UAlert
+            v-if="serviceUnavailable"
+            color="warning"
+            variant="subtle"
+            title="Auth service unreachable"
+            :description="authServiceUnavailableMessage"
+            class="mb-4"
+          />
+
+          <UAlert
+            v-if="error"
+            color="error"
+            variant="subtle"
+            :title="error"
+            class="mb-4"
+          />
+
+          <UAlert
+            v-if="success"
+            color="success"
+            variant="subtle"
+            :title="success"
+            class="mb-4"
+          />
+
+          <Transition
+            mode="out-in"
+            enter-active-class="transition-all duration-200 ease-out"
+            enter-from-class="opacity-0 translate-y-1"
+            enter-to-class="opacity-100 translate-y-0"
+            leave-active-class="transition-all duration-150 ease-in"
+            leave-from-class="opacity-100 translate-y-0"
+            leave-to-class="opacity-0 -translate-y-1"
+          >
+            <div v-if="activeTab === 0" key="signin" class="space-y-4">
+              <UAuthForm
+                ref="signInForm"
+                :fields="signInFields"
+                :providers="providers"
+                :schema="signInSchema"
+                :submit="{ label: 'Sign in', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
+                @submit="handleSignIn"
+                @update:model-value="handleEmailUpdate"
+              />
+
+              <div class="flex justify-end -mt-2">
+                <UButton
+                  variant="link"
+                  color="primary"
+                  size="sm"
+                  :disabled="loading"
+                  @click="handleForgotPassword"
+                >
+                  Forgot password?
+                </UButton>
+              </div>
+            </div>
+
+            <div v-else key="signup">
+              <UAuthForm
+                :fields="signUpFields"
+                :providers="providers"
+                :schema="signUpSchema"
+                :submit="{ label: 'Create account', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
+                @submit="handleSignUp"
+              />
+            </div>
+          </Transition>
+
+        </UCard>
+
+        <!-- Independent Demo Card (simple, no slot dividers) -->
+        <UCard class="w-full mt-4">
+          <div class="flex items-start gap-3">
+            <UIcon name="i-lucide-flask-conical" class="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+            <div class="flex-1">
+              <h3 class="font-semibold mb-1">Try Demo</h3>
+              <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
+              <UButton
+                color="neutral"
+                variant="outline"
+                class="app-soft-primary-action"
+                trailing-icon="i-lucide-arrow-right"
+                size="sm"
+                :loading="demoLoading"
+                :disabled="loading || demoLoading"
+                @click="tryDemo"
+              >
+                Load Demo
               </UButton>
             </div>
           </div>
-
-          <div v-else key="signup">
-            <UAuthForm
-              :fields="signUpFields"
-              :providers="providers"
-              :schema="signUpSchema"
-              :submit="{ label: 'Create account', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
-              @submit="handleSignUp"
-            />
-          </div>
-        </Transition>
-
-      </UCard>
-
-      <!-- Independent Demo Card (simple, no slot dividers) -->
-      <UCard class="w-full mt-4">
-        <div class="flex items-start gap-3">
-          <UIcon name="i-lucide-flask-conical" class="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-          <div class="flex-1">
-            <h3 class="font-semibold mb-1">Try Demo</h3>
-            <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
-            <UButton
-              color="neutral"
-              variant="outline"
-              class="app-soft-primary-action"
-              trailing-icon="i-lucide-arrow-right"
-              size="sm"
-              :loading="demoLoading"
-              :disabled="loading || demoLoading"
-              @click="tryDemo"
-            >
-              Load Demo
-            </UButton>
-          </div>
-        </div>
-      </UCard>
+        </UCard>
+      </div>
     </div>
 
     <Transition
