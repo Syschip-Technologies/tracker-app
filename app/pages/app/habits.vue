@@ -173,29 +173,56 @@ const exampleHabit = computed<Habit>(() => {
 });
 
 const exampleHabitEntries = computed<HabitEntry[]>(() => (
-  [
-    { offset: -43, valueNumber: 135 },
-    { offset: -36, valueNumber: 150 },
-    { offset: -29, valueNumber: 95 },
-    { offset: -22, valueNumber: 125 },
-    { offset: -15, valueNumber: 140 },
-    { offset: -8, valueNumber: 110 },
-    { offset: -2, valueNumber: 55 },
-    { offset: 0, valueNumber: 35 }
-  ].map(({ offset, valueNumber }) => {
+  (() => {
     const now = '2024-01-01T00:00:00.000Z';
-    return {
-      id: `example-habit-entry-${offset}`,
-      habitId: 'example-habit',
-      entryDate: addDaysKey(todayKey.value, offset),
-      valueNumber,
-      valueCount: null,
-      valueParts: null,
-      note: null,
-      createdAt: now,
-      updatedAt: now
+    const habit = exampleHabit.value;
+    const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
+    const completedTotals = [135, 150, 95, 125, 140, 110];
+    const completedPeriods: Array<{ start: string; end: string }> = [];
+    let cursor = addDaysKey(currentBounds.start, -1);
+
+    while (completedPeriods.length < completedTotals.length) {
+      const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
+      completedPeriods.unshift(bounds);
+      cursor = addDaysKey(bounds.start, -1);
+    }
+
+    const clampToPeriod = (dateKey: string, start: string, end: string) => {
+      if (dateKey < start) return start;
+      if (dateKey > end) return end;
+      return dateKey;
     };
-  })
+
+    const entries: HabitEntry[] = [];
+    const pushEntry = (id: string, entryDate: string, valueNumber: number) => {
+      entries.push({
+        id,
+        habitId: 'example-habit',
+        entryDate,
+        valueNumber,
+        valueCount: null,
+        valueParts: null,
+        note: null,
+        createdAt: now,
+        updatedAt: now
+      });
+    };
+
+    completedPeriods.forEach((period, index) => {
+      const total = completedTotals[index] ?? 120;
+      const firstValue = Math.round(total * 0.58);
+      const secondValue = total - firstValue;
+      const firstDate = clampToPeriod(addDaysKey(period.start, 1), period.start, period.end);
+      const secondDate = clampToPeriod(addDaysKey(period.end, -1), period.start, period.end);
+      pushEntry(`example-habit-entry-${index}-a`, firstDate, firstValue);
+      pushEntry(`example-habit-entry-${index}-b`, secondDate === firstDate ? period.end : secondDate, secondValue);
+    });
+
+    pushEntry('example-habit-entry-current-a', clampToPeriod(addDaysKey(todayKey.value, -2), currentBounds.start, todayKey.value), 55);
+    pushEntry('example-habit-entry-current-b', todayKey.value, 35);
+
+    return entries;
+  })()
 ));
 
 const exampleHabitVisible = computed(() => activeHabits.value.length === 0 && !!habitsExample.value);
@@ -1390,26 +1417,32 @@ function handleSaved() {
             </UCard>
           </div>
 
-          <div class="mx-auto flex w-full max-w-[20rem] flex-col">
-            <HabitSummaryCard
-              :summary="exampleHabitCard"
-              :show-history-footer="habitsShowHistoryFooter"
-              :show-streak-pill="habitsShowStreakPill"
-              :use-partial-fill="habitsUsePartialFill"
-              example
-              @clear-example="dismissExample('habits')"
-            />
+          <div class="mx-auto flex w-full max-w-[42rem] flex-col items-center justify-center gap-3 lg:flex-row lg:gap-1">
+            <div class="flex w-full max-w-[20rem] flex-col">
+              <HabitSummaryCard
+                :summary="exampleHabitCard"
+                :show-history-footer="habitsShowHistoryFooter"
+                :show-streak-pill="habitsShowStreakPill"
+                :use-partial-fill="habitsUsePartialFill"
+                example
+                @clear-example="dismissExample('habits')"
+              />
+            </div>
 
-            <div class="habit-example-helper-panel relative z-20 rounded-b-md border border-default/70 px-5 py-4 shadow-sm">
+            <div class="hidden w-3 shrink-0 items-center justify-center text-muted lg:flex">
+              <UIcon name="i-lucide-chevron-left" class="size-4" />
+            </div>
+
+            <div class="habit-example-helper-panel relative z-20 w-full max-w-[20rem] rounded-md border border-default/70 px-5 py-4 shadow-sm">
               <p class="text-left text-sm leading-relaxed text-toned">
                 This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
               </p>
-              <div class="my-3 h-px bg-[color:var(--ui-border)]" />
+              <div class="my-3 h-px bg-[color:var(--habit-example-divider)]" />
               <div class="flex flex-wrap justify-center gap-3">
                 <UButton
                   label="Add New Habit"
                   color="neutral"
-                  variant="outline"
+                  variant="ghost"
                   size="md"
                   class="app-soft-primary-action w-fit shrink-0 px-5"
                   @click="openCreate()"
@@ -1646,10 +1679,12 @@ function handleSaved() {
 
 <style scoped>
 .habit-example-helper-panel {
+  --habit-example-divider: color-mix(in srgb, var(--ui-text-muted) 38%, var(--home-panel-bg));
   background: color-mix(in srgb, var(--home-panel-bg) 72%, var(--ui-text-muted) 28%);
 }
 
 :global(.dark) .habit-example-helper-panel {
+  --habit-example-divider: color-mix(in srgb, white 24%, var(--home-panel-bg));
   background: color-mix(in srgb, var(--home-panel-bg) 84%, white 10%);
 }
 </style>
