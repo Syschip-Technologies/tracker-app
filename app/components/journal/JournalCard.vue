@@ -320,7 +320,7 @@ const handleClick = () => {
             color="neutral"
             variant="ghost"
             size="xs"
-            class="bg-[color:var(--example-helper-button-bg)] text-default hover:bg-[color:var(--example-helper-button-hover-bg)]"
+            class="app-soft-neutral-action"
             @click.stop="emit('clearExample')"
           />
         </div>
