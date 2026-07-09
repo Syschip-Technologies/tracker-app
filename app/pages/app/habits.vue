@@ -114,7 +114,14 @@ const confirmDeleting = computed(() => {
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
-const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),20rem))] justify-center gap-8';
+const habitCardGridBaseClass = 'mx-auto grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
+
+function habitCardGridClassFor(count: number): string {
+  if (count <= 1) return `${habitCardGridBaseClass} max-w-[20rem]`;
+  if (count === 2) return `${habitCardGridBaseClass} max-w-[42rem]`;
+  if (count === 3) return `${habitCardGridBaseClass} max-w-[64rem]`;
+  return `${habitCardGridBaseClass} max-w-none`;
+}
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -1351,7 +1358,7 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" :class="habitCardGridClass">
+      <div v-if="loading" :class="habitCardGridClassFor(skeletonCards.length)">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
@@ -1430,8 +1437,8 @@ function handleSaved() {
             </div>
 
             <div
-              class="hidden shrink-0 items-center justify-center text-muted lg:absolute lg:top-1/2 lg:flex lg:-translate-y-1/2"
-              style="left: calc(50% + 10rem + 0.8125rem);"
+              class="hidden w-4 shrink-0 -translate-x-1/2 items-center justify-center text-muted lg:absolute lg:top-1/2 lg:flex lg:-translate-y-1/2"
+              style="left: calc(50% + 10rem + 1.125rem);"
             >
               <UIcon name="i-lucide-chevron-left" class="size-4" />
             </div>
@@ -1586,7 +1593,7 @@ function handleSaved() {
         </div>
 
         <template v-if="!sectionEnabled">
-          <div :class="habitCardGridClass">
+          <div :class="habitCardGridClassFor(flatCards.length)">
             <HabitSummaryCard
               v-for="card in flatCards"
               :key="card.habit.id"
@@ -1636,7 +1643,7 @@ function handleSaved() {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" :class="habitCardGridClass">
+            <div v-if="isSectionExpanded(section.key)" :class="habitCardGridClassFor(section.cards?.length || 0)">
               <HabitSummaryCard
                 v-for="card in section.cards || []"
                 :key="card.habit.id"
@@ -1685,7 +1692,7 @@ function handleSaved() {
 <style scoped>
 @media (min-width: 64rem) {
   .habit-example-helper-card {
-    left: calc(50% + 10rem + 1.625rem);
+    left: calc(50% + 10rem + 2.25rem);
   }
 }
 </style>
