@@ -10,6 +10,7 @@ const props = defineProps<{
   showStreakPill?: boolean;
   usePartialFill?: boolean;
   deleting?: boolean;
+  example?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   chart: [habitId: string];
   edit: [habitId: string];
   delete: [habitId: string];
+  clearExample: [];
 }>();
 
 const cardClass = computed(() => {
@@ -29,17 +31,24 @@ const cardStyle = computed<Record<string, string>>(() => ({
   '--home-card-accent-bottom-strength': '0%'
 }));
 
-const menuItems = computed<DropdownMenuItem[][]>(() => [[
-  { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) },
-  {
-    label: 'Delete',
-    icon: 'i-lucide-trash-2',
-    color: 'error',
-    disabled: !!props.deleting,
-    onSelect: () => emit('delete', props.summary.habit.id)
+const menuItems = computed<DropdownMenuItem[][]>(() => {
+  if (props.example) {
+    return [[
+      { label: 'Clear Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
+    ]];
   }
-]]);
+  return [[
+    { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
+    { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) },
+    {
+      label: 'Delete',
+      icon: 'i-lucide-trash-2',
+      color: 'error',
+      disabled: !!props.deleting,
+      onSelect: () => emit('delete', props.summary.habit.id)
+    }
+  ]];
+});
 
 const menuContent = {
   side: 'bottom',
@@ -475,6 +484,7 @@ function selectHistory(key: string) {
 }
 
 function openActiveDate() {
+  if (props.example) return;
   emit('open', props.summary.habit.id, activeReferenceDateKey.value);
 }
 
@@ -560,6 +570,12 @@ const activeSingleDayChipClass = computed(() => {
 
 	    <article class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col">
 		      <header ref="headerEl" :class="headerClass">
+            <div
+              v-if="example"
+              class="absolute left-3 top-3 z-20 rounded-full bg-muted/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+            >
+              Example
+            </div>
 		        <div class="habit-card-header__icon flex size-8 shrink-0 items-center justify-center">
 		            <UTooltip
                   v-if="showDueTodayIconSignal"
@@ -830,7 +846,7 @@ const activeSingleDayChipClass = computed(() => {
 	                    type="button"
 	                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
 	                    :class="cycleTileClass(marker)"
-	                    @click="emit('open', summary.habit.id, marker.key)"
+		                    @click="!example && emit('open', summary.habit.id, marker.key)"
 	                  >
                     <div
                       aria-hidden="true"

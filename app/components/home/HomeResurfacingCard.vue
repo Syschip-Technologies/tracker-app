@@ -481,7 +481,7 @@ watch(
                 variant="ghost"
                 size="xs"
                 class="rounded-full text-muted"
-                label="Hide Example"
+                label="Clear Example"
                 data-export-ignore="true"
                 @click="emit('hideExample')"
               />

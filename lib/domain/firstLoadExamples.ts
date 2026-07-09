@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { dateKeySchema } from './appData';
+import { dateKeySchema, type DayEntry } from './appData';
 import { MEDIA_KIND_VALUES } from './media';
+import type { StoryEvent, StoryEventMediaItem, StoryPhase } from './story';
 
 export const exampleVisibilityKeySchema = z.enum(['journal', 'story', 'habits', 'resurfacing']);
 
@@ -174,6 +175,48 @@ export function buildJournalExample(firstLoadedDate: string) {
   });
 }
 
+const EXAMPLE_CREATED_AT = '2024-01-01T00:00:00.000Z';
+
+export function toExampleStoryMediaItem(item: ExampleMedia): StoryEventMediaItem {
+  return {
+    id: item.id,
+    mediaKind: item.mediaKind,
+    source: 'desktop',
+    createdAt: EXAMPLE_CREATED_AT,
+    updatedAt: EXAMPLE_CREATED_AT,
+    originalContentType: item.contentType ?? 'image/jpeg',
+    thumbContentType: item.contentType ?? 'image/jpeg',
+    originalFilename: null,
+    originalUrl: item.originalUrl,
+    thumbUrl: item.thumbUrl,
+    width: item.width,
+    height: item.height,
+    aspectRatio: item.aspectRatio,
+    durationMs: item.durationMs,
+    posterTimeMs: null
+  };
+}
+
+export function buildJournalExampleDayEntry(firstLoadedDate: string): DayEntry {
+  const example = buildJournalExample(firstLoadedDate);
+  return {
+    date: example.date,
+    text: example.summary,
+    journalEntry: example.journalEntry,
+    color: 'green',
+    statusSelections: {},
+    tagIds: [],
+    completedHabits: [],
+    mediaCount: example.media.length,
+    mediaThumbUrl: example.media[0]?.thumbUrl ?? null,
+    mediaThumbPreviewUrl: example.media[0]?.thumbUrl ?? null,
+    mediaThumbKind: example.media[0]?.mediaKind ?? null,
+    mediaThumbDurationMs: example.media[0]?.durationMs ?? null,
+    createdAt: EXAMPLE_CREATED_AT,
+    updatedAt: EXAMPLE_CREATED_AT
+  };
+}
+
 export const FIRST_LOAD_EXAMPLES = {
   story: storyExampleSchema.parse({
     phase: {
@@ -201,6 +244,38 @@ export const FIRST_LOAD_EXAMPLES = {
     streak: 4
   })
 };
+
+export function buildStoryExamplePhase(): StoryPhase {
+  const phase = FIRST_LOAD_EXAMPLES.story.phase;
+  return {
+    id: 'example-phase',
+    title: phase.title,
+    startDate: phase.startDate,
+    endDate: phase.endDate,
+    categoryId: null,
+    colorKey: phase.colorKey,
+    description: phase.description,
+    media: phase.media.map(toExampleStoryMediaItem),
+    sortOrder: 0,
+    createdAt: EXAMPLE_CREATED_AT,
+    updatedAt: EXAMPLE_CREATED_AT
+  };
+}
+
+export function buildStoryExampleEvent(): StoryEvent {
+  const event = FIRST_LOAD_EXAMPLES.story.event;
+  return {
+    id: 'example-event',
+    title: event.title,
+    eventDate: event.eventDate,
+    categoryId: null,
+    colorKey: event.colorKey,
+    description: event.description,
+    media: event.media.map(toExampleStoryMediaItem),
+    createdAt: EXAMPLE_CREATED_AT,
+    updatedAt: EXAMPLE_CREATED_AT
+  };
+}
 
 export type ExampleVisibilityKey = z.infer<typeof exampleVisibilityKeySchema>;
 export type ExampleDismissals = z.infer<typeof exampleDismissalsSchema>;

@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import type { StoryExample } from '~~/lib/domain/firstLoadExamples';
-
 defineProps<{
   pageTo: string;
-  example?: StoryExample | null;
 }>();
 
 const emit = defineEmits<{
   createPhase: [];
   createEvent: [];
-  hideExample: [];
 }>();
 </script>
 
@@ -31,37 +27,6 @@ const emit = defineEmits<{
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">My Story</h2>
       </NuxtLink>
     </template>
-
-    <div v-if="example" class="mb-3 rounded-sm bg-[var(--home-story-tile-bg)] p-3">
-      <div class="mb-3 flex items-center justify-between gap-3">
-        <span class="rounded-full bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-          Example
-        </span>
-        <button
-          type="button"
-          class="text-xs font-semibold text-muted transition-colors hover:text-default"
-          @click="emit('hideExample')"
-        >
-          Hide Example
-        </button>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div class="overflow-hidden rounded-sm bg-muted/30">
-          <img :src="example.phase.media[0]?.thumbUrl" alt="" class="aspect-[4/3] w-full object-cover">
-          <div class="flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-default">
-            <span>{{ example.phase.title }}</span>
-            <UIcon name="i-lucide-heart" class="size-3.5 text-muted" />
-          </div>
-        </div>
-        <div class="overflow-hidden rounded-sm bg-muted/30">
-          <img :src="example.event.media[0]?.thumbUrl" alt="" class="aspect-[4/3] w-full object-cover">
-          <div class="flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-default">
-            <span>{{ example.event.title }}</span>
-            <UIcon name="i-lucide-plane" class="size-3.5 text-muted" />
-          </div>
-        </div>
-      </div>
-    </div>
 
     <div class="grid grid-cols-2 gap-2">
       <button

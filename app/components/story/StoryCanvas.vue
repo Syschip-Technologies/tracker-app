@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
-import type { StoryExample } from '~~/lib/domain/firstLoadExamples';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import type { StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
@@ -223,7 +222,7 @@ const props = defineProps<{
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
-  example?: StoryExample | null;
+  exampleMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -1068,8 +1067,7 @@ const emptyStoryBlurStyle = computed(() => {
   };
 });
 const emptyStoryPanelStyle = computed(() => {
-  const targetWidth = props.example ? 520 : EMPTY_STORY_PANEL_WIDTH_PX;
-  const panelWidth = Math.min(targetWidth, Math.max(240, storyFieldWidthPx.value - 32));
+  const panelWidth = Math.min(EMPTY_STORY_PANEL_WIDTH_PX, Math.max(240, storyFieldWidthPx.value - 32));
   const top = Math.max(40, Math.min(Math.round(viewportHeightPx.value * 0.18), Math.round(canvasHeight.value * 0.22)));
   return {
     left: `${Math.round(centerlineX.value - (panelWidth / 2))}px`,
@@ -2254,33 +2252,11 @@ watch(viewportDateKey, (dateKey) => {
         :style="emptyStoryPanelStyle"
       >
         <div class="font-display text-lg font-semibold tracking-tight text-default">
-          {{ example ? 'See how your story can look' : 'Start building your story' }}
+          Start building your story
         </div>
         <p class="mt-2 text-sm leading-relaxed text-muted">
-          {{ example ? 'Examples are read-only. Add your first phase or memory to replace them.' : 'Add a phase or memory to begin shaping your timeline.' }}
+          Add a phase or memory to begin shaping your timeline.
         </p>
-        <div v-if="example" class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <div class="overflow-hidden rounded-md bg-muted/30 text-left">
-            <img :src="example.phase.media[0]?.thumbUrl" alt="" class="aspect-[4/3] w-full object-cover">
-            <div class="px-3 py-2">
-              <div class="flex items-center gap-1.5 text-sm font-semibold text-default">
-                <span>{{ example.phase.title }}</span>
-                <UIcon name="i-lucide-heart" class="size-3.5 text-muted" />
-              </div>
-              <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{{ example.phase.description }}</p>
-            </div>
-          </div>
-          <div class="overflow-hidden rounded-md bg-muted/30 text-left">
-            <img :src="example.event.media[0]?.thumbUrl" alt="" class="aspect-[4/3] w-full object-cover">
-            <div class="px-3 py-2">
-              <div class="flex items-center gap-1.5 text-sm font-semibold text-default">
-                <span>{{ example.event.title }}</span>
-                <UIcon name="i-lucide-plane" class="size-3.5 text-muted" />
-              </div>
-              <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{{ example.event.description }}</p>
-            </div>
-          </div>
-        </div>
         <div class="mt-5 grid grid-cols-2 gap-2.5">
           <UButton
             block
@@ -2301,14 +2277,6 @@ watch(viewportDateKey, (dateKey) => {
             @click="emit('create-event', nowKey)"
           />
         </div>
-        <button
-          v-if="example"
-          type="button"
-          class="mt-3 w-full text-center text-xs font-semibold text-muted transition-colors hover:text-default"
-          @click="emit('hide-example')"
-        >
-          Hide Example
-        </button>
       </div>
     </div>
 
@@ -2360,11 +2328,11 @@ watch(viewportDateKey, (dateKey) => {
             maxHeight: eventDescriptionExpanded(layout.entry.event.id) ? undefined : `${layout.previewPlan.maxCardHeight}px`,
             ...eventCardShellStyle(layout.entry.event.id),
             transition: 'box-shadow 180ms ease',
-            cursor: 'pointer'
+            cursor: props.exampleMode ? 'default' : 'pointer'
           }"
           @mouseenter="eventHoverEnter(layout.entry.event)"
           @mouseleave="eventHoverLeave"
-          @click="emit('edit-event', layout.entry.event.id)"
+          @click="!props.exampleMode && emit('edit-event', layout.entry.event.id)"
         >
           <!-- Photos: horizontal filmstrip with a single active-image wash behind it. -->
           <div
@@ -2458,6 +2426,18 @@ watch(viewportDateKey, (dateKey) => {
               class="-mx-4 mb-3 -mt-3 h-px"
               :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
+            <div v-if="props.exampleMode" class="mb-2 flex items-center justify-between gap-3">
+              <span class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-80">
+                Example
+              </span>
+              <button
+                type="button"
+                class="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-70 transition-opacity hover:opacity-100"
+                @click.stop="emit('hide-example')"
+              >
+                Clear Example
+              </button>
+            </div>
             <div class="flex items-center justify-between gap-3">
               <h3 class="min-w-0 flex-1 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
                 {{ layout.entry.event.title }}
@@ -2535,9 +2515,9 @@ watch(viewportDateKey, (dateKey) => {
           @mouseleave="setMarkerHover(null)"
           @focus="setMarkerHover(marker.phase.id)"
           @blur="setMarkerHover(null)"
-          @click="emit('edit-phase', marker.phase.id)"
-          @keydown.enter.prevent="emit('edit-phase', marker.phase.id)"
-          @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
+          @click="!props.exampleMode && emit('edit-phase', marker.phase.id)"
+          @keydown.enter.prevent="!props.exampleMode && emit('edit-phase', marker.phase.id)"
+          @keydown.space.prevent="!props.exampleMode && emit('edit-phase', marker.phase.id)"
         >
           <div
             class="relative flex min-w-0 flex-col gap-2.5 overflow-hidden px-4 py-4.5 text-center"
@@ -2553,6 +2533,18 @@ watch(viewportDateKey, (dateKey) => {
               :style="phaseMarkerColorOverlayStyle(marker, { hoverReactive: true })"
               aria-hidden="true"
             />
+            <div v-if="props.exampleMode" class="relative -mb-0.5 flex items-center justify-between gap-3">
+              <span class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-phase-marker-text)] opacity-80">
+                Example
+              </span>
+              <button
+                type="button"
+                class="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-phase-marker-text)] opacity-70 transition-opacity hover:opacity-100"
+                @click.stop="emit('hide-example')"
+              >
+                Clear
+              </button>
+            </div>
             <div class="relative flex min-w-0 items-center justify-center">
               <span class="break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
                 {{ marker.phase.title }}

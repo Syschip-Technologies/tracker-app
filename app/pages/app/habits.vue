@@ -129,6 +129,62 @@ function formatDateKey(date: Date): string {
   ].join('-');
 }
 
+function addDaysKey(dateKey: string, days: number): string {
+  const date = parseDateKey(dateKey);
+  date.setDate(date.getDate() + days);
+  return formatDateKey(date);
+}
+
+const exampleHabit = computed<Habit>(() => {
+  const now = '2024-01-01T00:00:00.000Z';
+  return {
+    id: 'example-habit',
+    title: FIRST_LOAD_EXAMPLES.habits.title,
+    description: 'A simple daily habit with a few recent check-ins.',
+    startDate: addDaysKey(todayKey.value, -6),
+    endDate: null,
+    missedEntryMode: 'neutral',
+    sortOrder: 0,
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null,
+    hasEntries: true,
+    currentConfig: {
+      id: 'example-habit-config',
+      habitId: 'example-habit',
+      effectiveFrom: addDaysKey(todayKey.value, -6),
+      trackingMode: 'boolean',
+      direction: 'at-least',
+      boolean: {
+        count: 1,
+        interval: 1,
+        unit: 'day',
+        oncePerDay: true
+      },
+      measured: null,
+      createdAt: now,
+      updatedAt: now
+    }
+  };
+});
+
+const exampleHabitEntries = computed<HabitEntry[]>(() => (
+  [-3, -2, -1, 0].map((offset) => {
+    const now = '2024-01-01T00:00:00.000Z';
+    return {
+      id: `example-habit-entry-${offset}`,
+      habitId: 'example-habit',
+      entryDate: addDaysKey(todayKey.value, offset),
+      valueNumber: null,
+      valueCount: 1,
+      valueParts: null,
+      note: null,
+      createdAt: now,
+      updatedAt: now
+    };
+  })
+));
+
 function addDays(dateKey: string, days: number): string {
   const date = parseDateKey(dateKey);
   date.setDate(date.getDate() + days);
@@ -985,8 +1041,8 @@ function progressDisplayForPeriod(
   };
 }
 
-function buildHabitCard(habit: Habit): HabitCardSummary {
-  const entries = entriesByHabit.value[habit.id] || [];
+function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSummary {
+  const entries = sourceEntries ?? entriesByHabit.value[habit.id] ?? [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
   const currentVisualTone = getHabitPeriodVisualState(habit, entries, todayKey.value, todayKey.value, periodOptions.value).color;
@@ -1040,6 +1096,9 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
 const cards = computed(() => {
   return activeHabits.value.map((habit) => buildHabitCard(habit));
 });
+const exampleHabitCard = computed(() => (
+  habitsExample.value ? buildHabitCard(exampleHabit.value, exampleHabitEntries.value) : null
+));
 
 const dueTodayCards = computed(() => cards.value.filter((card) => card.sectionKey === 'due-today'));
 const inProgressCards = computed(() => cards.value.filter((card) => card.sectionKey === 'in-progress'));
@@ -1227,64 +1286,43 @@ function handleSaved() {
         />
       </div>
 
-      <div v-else-if="!activeHabits.length" class="flex min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)] items-center justify-center">
-        <UCard
-          :ui="{ root: 'home-dashboard-card w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
-        >
-          <div v-if="habitsExample" class="space-y-5">
-            <div class="space-y-2 text-center">
-              <div class="mx-auto w-fit rounded-full bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-                Example
-              </div>
-              <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
-                See how a habit starts.
-              </h2>
-              <p class="mx-auto max-w-md text-sm leading-relaxed text-toned">
-                Examples are read-only. Add your first habit to replace this preview.
-              </p>
-            </div>
-
-            <div class="rounded-md bg-[var(--home-story-tile-bg)] p-4">
-              <div class="flex min-w-0 items-start gap-3">
-                <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[color:var(--home-habit-dot-attention)]" aria-hidden="true" />
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="text-base font-semibold leading-snug text-default">{{ habitsExample.title }}</div>
-                    <div class="shrink-0 text-xs font-semibold text-muted">{{ habitsExample.cadenceLabel }}</div>
-                  </div>
-                  <div class="mt-1 text-sm text-muted">{{ habitsExample.statusLabel }} · {{ habitsExample.progressLabel }}</div>
-                </div>
-              </div>
-              <div class="mt-4 h-2.5 overflow-hidden rounded-full bg-muted/45">
-                <div
-                  class="h-full rounded-l-full bg-[color:var(--home-habit-dot-attention)]"
-                  :style="{ width: `${Math.round(habitsExample.progressFill * 100)}%` }"
-                />
-              </div>
-            </div>
-
-            <div class="flex flex-wrap justify-center gap-3">
-              <UButton
-                label="Add Habit"
-                icon="i-lucide-plus"
-                color="neutral"
-                variant="outline"
-                size="lg"
-                class="app-soft-primary-action w-fit shrink-0 px-5"
-                @click="openCreate()"
-              />
-              <UButton
-                label="Hide Example"
-                color="neutral"
-                variant="ghost"
-                size="lg"
-                class="w-fit shrink-0 px-5 text-muted"
-                @click="dismissExample('habits')"
-              />
-            </div>
+      <div v-else-if="!activeHabits.length" class="min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)]">
+        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[34rem] flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-end gap-3">
+            <UButton
+              label="Add Habit"
+              icon="i-lucide-plus"
+              color="neutral"
+              variant="outline"
+              size="lg"
+              class="app-soft-primary-action w-fit shrink-0 px-5"
+              @click="openCreate()"
+            />
+            <UButton
+              label="Clear Example"
+              color="neutral"
+              variant="ghost"
+              size="lg"
+              class="w-fit shrink-0 px-5 text-muted"
+              @click="dismissExample('habits')"
+            />
           </div>
 
-          <div v-else class="flex flex-col items-center space-y-5 text-center">
+          <HabitSummaryCard
+            :summary="exampleHabitCard"
+            :show-history-footer="habitsShowHistoryFooter"
+            :show-streak-pill="habitsShowStreakPill"
+            :use-partial-fill="habitsUsePartialFill"
+            example
+            @clear-example="dismissExample('habits')"
+          />
+        </div>
+
+        <UCard
+          v-else
+          :ui="{ root: 'home-dashboard-card mx-auto w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
+        >
+          <div class="flex flex-col items-center space-y-5 text-center">
             <div class="space-y-2">
               <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
                 Create your first habit.
