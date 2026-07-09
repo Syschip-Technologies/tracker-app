@@ -1450,23 +1450,25 @@ function handleSaved() {
                 This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
               </p>
               <div class="my-3 h-px bg-[color:var(--home-panel-divider)]" />
-              <div class="flex flex-wrap justify-center gap-3">
+              <div class="flex flex-nowrap items-stretch justify-center gap-3">
                 <UButton
-                  label="Add New Habit"
                   color="neutral"
                   variant="ghost"
                   size="md"
-                  class="app-soft-primary-action w-fit shrink-0 px-5"
+                  class="app-soft-primary-action min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
                   @click="openCreate()"
-                />
+                >
+                  <span class="whitespace-normal text-center leading-tight">Add New Habit</span>
+                </UButton>
                 <UButton
-                  label="Clear Example"
                   color="neutral"
                   variant="ghost"
                   size="md"
-                  class="w-fit shrink-0 bg-[color:var(--example-helper-button-bg)] px-5 text-default hover:bg-[color:var(--example-helper-button-hover-bg)]"
+                  class="app-soft-neutral-action min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
                   @click="dismissExample('habits')"
-                />
+                >
+                  <span class="whitespace-normal text-center leading-tight">Clear Example</span>
+                </UButton>
               </div>
             </div>
           </div>

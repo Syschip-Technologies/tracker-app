@@ -432,7 +432,7 @@ watch(
       <div class="ml-3 flex items-stretch border-l border-default/70 pl-3">
         <button
           type="button"
-          class="mx-auto inline-flex h-fit self-center rounded-md bg-[color:var(--example-helper-button-bg)] px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight text-default transition-colors hover:bg-[color:var(--example-helper-button-hover-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          class="app-soft-neutral-action mx-auto inline-flex h-fit self-center rounded-md px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           @click="emit('hideExample')"
         >
           <span>Clear<br>Example</span>
