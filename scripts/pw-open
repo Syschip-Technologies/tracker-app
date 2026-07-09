@@ -46,15 +46,26 @@ This is a WSLg/Windows RemoteApp transport failure, not a Playwright or app issu
 Headed browser windows may exist but appear blank or non-interactive in Windows.
 
 Recovery:
-  1. From Windows PowerShell or Windows Terminal, run:
+  1. Check the shared-memory mount:
+       findmnt /mnt/shared_memory
+
+  2. If it is not mounted, add the WSLg workaround once inside WSL:
+       sudo mkdir -p /mnt/shared_memory
+       echo 'tmpfs /mnt/shared_memory tmpfs defaults 0 0' | sudo tee -a /etc/fstab
+
+  3. From Windows PowerShell or Windows Terminal, restart WSL:
        wsl --shutdown
-  2. Reopen Ubuntu/WSL.
-  3. Restart the dev server if needed:
+
+  4. Reopen Ubuntu/WSL and confirm:
+       findmnt /mnt/shared_memory
+
+  5. Restart the dev server if needed:
        ./scripts/agent dev w4
-  4. Reopen Playwright:
+
+  6. Reopen Playwright:
        ./scripts/agent pw-open w4
 
-If this keeps returning after shutdown, run:
+If this keeps returning after the mount is present, run:
   wsl --update
 then reboot Windows.
 EOF
