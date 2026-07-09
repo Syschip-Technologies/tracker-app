@@ -1415,6 +1415,12 @@ body.app-fullscreen-viewport-lock {
     inset 0 -20px 32px -30px color-mix(in srgb, var(--home-panel-glass-bottom) 80%, transparent);
 }
 
+.login-flow-card {
+  --home-card-accent: transparent;
+  --home-card-accent-top-strength: 0%;
+  --home-card-accent-bottom-strength: 0%;
+}
+
 .home-dashboard-tile {
   border-color: transparent;
   background: var(--home-panel-elevated-bg);

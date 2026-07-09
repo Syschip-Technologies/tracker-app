@@ -721,7 +721,7 @@ async function tryDemo() {
 
 <template>
   <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
-    <div v-if="shouldHoldLoginScreen" class="flex flex-col items-center gap-3 text-center">
+    <div v-if="shouldHoldLoginScreen" class="login-flow-card home-dashboard-card flex flex-col items-center gap-3 rounded-md px-6 py-5 text-center">
       <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-primary" />
       <div class="text-sm font-medium text-default">Checking your session</div>
     </div>
@@ -732,7 +732,13 @@ async function tryDemo() {
         <p class="text-sm text-muted">Sign in to your account or create a new one</p>
       </div>
 
-      <UCard class="w-full">
+      <UCard
+        :ui="{
+          root: 'login-flow-card home-dashboard-card w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+          header: 'relative',
+          body: 'relative'
+        }"
+      >
         <template #header>
           <div class="flex gap-1 p-1 rounded-lg bg-muted/30">
             <button
@@ -818,7 +824,12 @@ async function tryDemo() {
       </UCard>
 
       <!-- Independent Demo Card (simple, no slot dividers) -->
-      <UCard class="w-full mt-4">
+      <UCard
+        :ui="{
+          root: 'login-flow-card home-dashboard-card mt-4 w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+          body: 'relative'
+        }"
+      >
         <div class="flex items-start gap-3">
           <UIcon name="i-lucide-flask-conical" class="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
           <div class="flex-1">
