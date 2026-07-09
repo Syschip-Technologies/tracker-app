@@ -198,6 +198,24 @@ const exampleHabitEntries = computed<HabitEntry[]>(() => (
   })
 ));
 
+const exampleHabitVisible = computed(() => activeHabits.value.length === 0 && !!habitsExample.value);
+
+function isExampleHabit(habit: Pick<Habit, 'id'>): boolean {
+  return exampleHabitVisible.value && habit.id === exampleHabit.value.id;
+}
+
+function entriesForHabit(habit: Habit): HabitEntry[] {
+  if (isExampleHabit(habit)) return exampleHabitEntries.value;
+  return entriesByHabit.value[habit.id] || [];
+}
+
+function entryForHabitDate(habit: Habit, dateKey: string): HabitEntry | undefined {
+  if (isExampleHabit(habit)) {
+    return exampleHabitEntries.value.find((entry) => entry.entryDate === dateKey);
+  }
+  return byDate.value[dateKey]?.[habit.id];
+}
+
 function addDays(dateKey: string, days: number): string {
   const date = parseDateKey(dateKey);
   date.setDate(date.getDate() + days);
@@ -658,7 +676,7 @@ function markerVisualForDay(
   dateKey: string,
   periodStatus: ReturnType<typeof getHabitPeriodStatus>
 ): HabitPeriodMarker {
-  const entry = byDate.value[dateKey]?.[habit.id];
+  const entry = entryForHabitDate(habit, dateKey);
   const hasReport = hasEntryReport(entry);
   const direction = normalizeDirection(habit.currentConfig?.direction);
   const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
@@ -674,7 +692,7 @@ function markerVisualForDay(
   const decision = getPeriodDecisionState(habit, periodStatus);
   const periodVisualTone = getHabitPeriodVisualState(
     habit,
-    entriesByHabit.value[habit.id] || [],
+    entriesForHabit(habit),
     periodStatus.end,
     todayKey.value,
     periodOptions.value
@@ -817,7 +835,7 @@ function historyPeriodLabelForCount(habit: Habit, count: number): string {
 
 function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const items: HabitHistoryItem[] = [];
-  const entries = entriesByHabit.value[habit.id] || [];
+  const entries = entriesForHabit(habit);
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
   // Always render a 10-day pulse, padding with inactive slots before the habit start date.
@@ -845,7 +863,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     const tone = marker.tone;
     const tooltip = marker.isInactive
       ? { title: dayFormatter.format(parseDateKey(dateKey)), detail: 'Outside schedule' }
-      : historySummaryForDay(habit, dateKey, byDate.value[dateKey]?.[habit.id]);
+      : historySummaryForDay(habit, dateKey, entryForHabitDate(habit, dateKey));
 
     items.push({
       key: dateKey,
@@ -1143,7 +1161,7 @@ const snapshotHabits = computed(() => (
 const habitsScheduledToday = computed(() => snapshotHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
 
 function snapshotEntryForHabit(habitId: string) {
-  if (habitId === exampleHabit.value.id && activeHabits.value.length === 0) {
+  if (habitId === exampleHabit.value.id && exampleHabitVisible.value) {
     return exampleHabitEntries.value.find((entry) => entry.entryDate === todayKey.value) ?? null;
   }
   return byDate.value[todayKey.value]?.[habitId] ?? null;
@@ -1382,7 +1400,7 @@ function handleSaved() {
               @clear-example="dismissExample('habits')"
             />
 
-            <div class="relative z-20 rounded-b-md border border-default/70 bg-[color:var(--example-helper-bg)] px-5 py-4 shadow-sm">
+            <div class="habit-example-helper-panel relative z-20 rounded-b-md border border-default/70 px-5 py-4 shadow-sm">
               <p class="text-left text-sm leading-relaxed text-toned">
                 This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
               </p>
@@ -1390,7 +1408,6 @@ function handleSaved() {
               <div class="flex flex-wrap justify-center gap-3">
                 <UButton
                   label="Add New Habit"
-                  icon="i-lucide-plus"
                   color="neutral"
                   variant="outline"
                   size="md"
@@ -1626,3 +1643,13 @@ function handleSaved() {
     </ClientOnly>
   </section>
 </template>
+
+<style scoped>
+.habit-example-helper-panel {
+  background: color-mix(in srgb, var(--home-panel-bg) 72%, var(--ui-text-muted) 28%);
+}
+
+:global(.dark) .habit-example-helper-panel {
+  background: color-mix(in srgb, var(--home-panel-bg) 84%, white 10%);
+}
+</style>
