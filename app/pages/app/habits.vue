@@ -1315,7 +1315,7 @@ function handleSaved() {
       </div>
 
       <div v-else-if="!activeHabits.length" class="min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)]">
-        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[34rem] flex-col gap-5">
+        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[44rem] flex-col gap-5">
           <div class="flex justify-center">
             <UCard
               :ui="{
@@ -1372,7 +1372,7 @@ function handleSaved() {
             </UCard>
           </div>
 
-          <div class="flex flex-col">
+          <div class="mx-auto flex w-full max-w-[34rem] flex-col">
             <HabitSummaryCard
               :summary="exampleHabitCard"
               :show-history-footer="habitsShowHistoryFooter"
@@ -1382,7 +1382,7 @@ function handleSaved() {
               @clear-example="dismissExample('habits')"
             />
 
-            <div class="relative z-20 rounded-b-md border border-default/70 bg-[color:var(--habit-example-helper-bg)] px-5 py-4 shadow-sm">
+            <div class="relative z-20 rounded-b-md border border-default/70 bg-[color:var(--example-helper-bg)] px-5 py-4 shadow-sm">
               <p class="text-left text-sm leading-relaxed text-toned">
                 This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
               </p>
@@ -1392,17 +1392,17 @@ function handleSaved() {
                   label="Add New Habit"
                   icon="i-lucide-plus"
                   color="neutral"
-                  variant="outline"
+                  variant="ghost"
                   size="md"
-                  class="app-soft-primary-action w-fit shrink-0 px-5"
+                  class="w-fit shrink-0 bg-[color:var(--example-helper-button-bg)] px-5 text-default hover:bg-[color:var(--example-helper-button-hover-bg)]"
                   @click="openCreate()"
                 />
                 <UButton
                   label="Clear Example"
                   color="neutral"
-                  variant="solid"
+                  variant="ghost"
                   size="md"
-                  class="w-fit shrink-0 px-5"
+                  class="w-fit shrink-0 bg-[color:var(--example-helper-button-bg)] px-5 text-default hover:bg-[color:var(--example-helper-button-hover-bg)]"
                   @click="dismissExample('habits')"
                 />
               </div>
@@ -1626,13 +1626,3 @@ function handleSaved() {
     </ClientOnly>
   </section>
 </template>
-
-<style scoped>
-section {
-  --habit-example-helper-bg: color-mix(in srgb, var(--ui-bg-elevated) 68%, var(--ui-text-muted) 32%);
-}
-
-:global(.dark) section {
-  --habit-example-helper-bg: color-mix(in srgb, var(--ui-bg) 70%, black 30%);
-}
-</style>

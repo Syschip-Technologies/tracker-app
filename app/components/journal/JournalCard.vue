@@ -296,7 +296,7 @@ const handleClick = () => {
       class="pointer-events-none absolute left-0 top-full z-40 w-full translate-y-1 opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100"
       @click.stop
     >
-      <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--ui-bg-elevated)] px-3 py-3 shadow-lg">
+      <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-3 shadow-lg">
         <p class="text-left text-sm leading-relaxed text-toned">
           Example journal entry. Click to explore the media and full journal.
         </p>
@@ -305,16 +305,17 @@ const handleClick = () => {
           <UButton
             label="Add Today's Entry"
             color="neutral"
-            variant="outline"
+            variant="ghost"
             size="xs"
-            class="app-soft-primary-action"
+            class="bg-[color:var(--example-helper-button-bg)] text-default hover:bg-[color:var(--example-helper-button-hover-bg)]"
             @click.stop="emit('addTodayEntry')"
           />
           <UButton
             label="Clear Example"
             color="neutral"
-            variant="solid"
+            variant="ghost"
             size="xs"
+            class="bg-[color:var(--example-helper-button-bg)] text-default hover:bg-[color:var(--example-helper-button-hover-bg)]"
             @click.stop="emit('clearExample')"
           />
         </div>

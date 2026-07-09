@@ -423,16 +423,16 @@ watch(
   >
     <div
       v-if="example"
-      class="home-resurfacing-example-panel grid grid-cols-[minmax(0,1fr)_5.75rem] items-stretch overflow-hidden rounded-t-md border border-b-0 px-4 py-3 sm:px-5"
+      class="grid grid-cols-[minmax(0,1fr)_5.75rem] items-stretch overflow-hidden rounded-t-md border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 sm:px-5"
       data-export-ignore="true"
     >
       <p class="self-center text-sm leading-relaxed text-toned sm:text-[0.95rem]">
         This is an example "From Your Journey" card. <br> As you add journal, my story and habit entries, this space reminds you of your memories and achievements.
       </p>
-      <div class="ml-3 flex items-stretch border-l border-[color:var(--example-panel-divider)] pl-3">
+      <div class="ml-3 flex items-stretch border-l border-default/70 pl-3">
         <button
           type="button"
-          class="inline-flex w-full items-center justify-center rounded-md bg-[color:var(--example-panel-button-bg)] px-2 py-1.5 text-center text-[11px] font-semibold leading-tight text-default transition-colors hover:bg-[color:var(--example-panel-button-hover-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          class="mx-auto inline-flex h-fit self-center rounded-md bg-[color:var(--example-helper-button-bg)] px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight text-default transition-colors hover:bg-[color:var(--example-helper-button-hover-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           @click="emit('hideExample')"
         >
           <span>Clear<br>Example</span>
@@ -735,19 +735,6 @@ watch(
   max-width: var(--resurface-card-max-width, 100%);
   min-width: var(--resurface-card-min-width, 0);
   margin-inline: auto;
-}
-
-.home-resurfacing-example-panel {
-  --example-panel-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
-  --example-panel-button-bg: color-mix(in srgb, var(--ui-text-muted) 24%, var(--ui-bg-elevated));
-  --example-panel-button-hover-bg: color-mix(in srgb, var(--ui-text-muted) 32%, var(--ui-bg-elevated));
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--ui-bg-elevated) 90%, var(--ui-text-muted) 10%),
-      color-mix(in srgb, var(--ui-bg) 88%, var(--ui-text-muted) 12%)
-    );
-  border-color: color-mix(in srgb, var(--ui-border) 72%, transparent);
 }
 
 .home-resurfacing-media-frame {
