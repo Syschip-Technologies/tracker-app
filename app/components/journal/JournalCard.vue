@@ -305,9 +305,9 @@ const handleClick = () => {
           <UButton
             label="Add Today's Entry"
             color="neutral"
-            variant="ghost"
+            variant="outline"
             size="xs"
-            class="bg-[color:var(--example-helper-button-bg)] text-default hover:bg-[color:var(--example-helper-button-hover-bg)]"
+            class="app-soft-primary-action"
             @click.stop="emit('addTodayEntry')"
           />
           <UButton

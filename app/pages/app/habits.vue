@@ -1372,7 +1372,7 @@ function handleSaved() {
             </UCard>
           </div>
 
-          <div class="mx-auto flex w-full max-w-[34rem] flex-col">
+          <div class="mx-auto flex w-full max-w-[20rem] flex-col">
             <HabitSummaryCard
               :summary="exampleHabitCard"
               :show-history-footer="habitsShowHistoryFooter"
@@ -1392,9 +1392,9 @@ function handleSaved() {
                   label="Add New Habit"
                   icon="i-lucide-plus"
                   color="neutral"
-                  variant="ghost"
+                  variant="outline"
                   size="md"
-                  class="w-fit shrink-0 bg-[color:var(--example-helper-button-bg)] px-5 text-default hover:bg-[color:var(--example-helper-button-hover-bg)]"
+                  class="app-soft-primary-action w-fit shrink-0 px-5"
                   @click="openCreate()"
                 />
                 <UButton
