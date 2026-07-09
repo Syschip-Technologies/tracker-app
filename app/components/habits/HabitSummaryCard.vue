@@ -557,7 +557,7 @@ const activeSingleDayChipClass = computed(() => {
   <UCard
     :style="cardStyle"
     :ui="{
-      root: `relative overflow-hidden ${example ? 'rounded-t-md rounded-b-none' : 'rounded-md'} border border-transparent ${cardClass} ring-0 shadow-none`,
+      root: `relative overflow-hidden rounded-md border border-transparent ${cardClass} ring-0 shadow-none`,
       body: 'p-0 -m-1',
     }"
   >

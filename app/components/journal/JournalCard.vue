@@ -298,7 +298,7 @@ const handleClick = () => {
 
     <div
       v-if="props.example"
-      class="pointer-events-none absolute left-0 top-[calc(100%-1px)] z-40 box-border w-full opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      class="pointer-events-none absolute -left-px -right-px top-full z-40 box-border opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
       @click.stop
     >
       <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-3 shadow-lg">
