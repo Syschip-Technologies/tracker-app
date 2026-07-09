@@ -64,7 +64,7 @@ watch(authBootstrapReady, (ready) => {
 const activeTab = ref(0);
 const tabButtonClass = (index: number) => [
   'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
-  activeTab.value === index ? 'login-auth-tab-selected' : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
+  activeTab.value === index ? 'login-auth-tab-selected' : 'login-auth-tab-idle'
 ];
 
 watchEffect(() => {
@@ -682,9 +682,9 @@ const providers = [
     label: 'Google',
     icon: 'i-simple-icons-google',
     color: 'neutral' as const,
-    variant: 'subtle' as const,
+    variant: 'outline' as const,
     size: 'lg' as const,
-    class: 'py-3',
+    class: 'app-soft-secondary-action py-3',
     onClick: handleGoogleSignIn,
   },
 ];
@@ -728,7 +728,8 @@ async function tryDemo() {
 
     <div v-else class="w-full max-w-sm">
       <div class="text-center mb-8">
-        <h1 class="text-3xl font-bold text-default mb-2">Welcome</h1>
+        <Logo class="mx-auto mb-4 h-12 w-12" />
+        <h1 class="text-3xl font-bold text-default mb-2">Welcome to All My Days</h1>
         <p class="text-sm text-muted">Sign in to your account or create a new one</p>
       </div>
 
