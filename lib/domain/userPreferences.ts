@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
+import { exampleDismissalsSchema } from './firstLoadExamples';
 import {
   coerceJournalSwatch,
   createDefaultJournalStatusSeries,
@@ -177,6 +178,8 @@ const userPreferencesShape = z.object({
   notificationsEnabled: z.boolean().default(false),
   dailyReminderEnabled: z.boolean().default(false),
   dailyReminderTime: dailyReminderTimeSchema,
+  examplesDismissed: exampleDismissalsSchema,
+  examplesFirstLoadedDate: dateKeySchema.nullable().default(null),
   // Internal: used for demo base dataset freshness/versioning; harmless for real users
   demoInternalVersion: z.number().int().default(0)
 });

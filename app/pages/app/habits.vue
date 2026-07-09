@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { defineAsyncComponent } from 'vue';
+import { FIRST_LOAD_EXAMPLES } from '~~/lib/domain/firstLoadExamples';
 import type {
   HabitCardSummary,
   HabitProgressLayout,
@@ -34,7 +35,15 @@ const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
 const { isDemoMode } = useDemoMode();
 
-const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill, weekStartsOn } = useUserPreferences();
+const {
+  habitsShowHistoryFooter,
+  habitsSectionCollapse,
+  habitsShowStreakPill,
+  habitsUsePartialFill,
+  weekStartsOn,
+  examplesDismissed,
+  dismissExample
+} = useUserPreferences();
 
 const todayKey = useTodayKeyState();
 const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
@@ -62,6 +71,11 @@ const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractio
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
+const habitsExample = computed(() => (
+  activeHabits.value.length === 0 && !examplesDismissed.value.habits
+    ? FIRST_LOAD_EXAMPLES.habits
+    : null
+));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
   Object.fromEntries(activeHabits.value.map((habit) => [habit.id, habit])) as Record<string, Habit>
 );
@@ -1217,7 +1231,60 @@ function handleSaved() {
         <UCard
           :ui="{ root: 'home-dashboard-card w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
         >
-          <div class="flex flex-col items-center space-y-5 text-center">
+          <div v-if="habitsExample" class="space-y-5">
+            <div class="space-y-2 text-center">
+              <div class="mx-auto w-fit rounded-full bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                Example
+              </div>
+              <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
+                See how a habit starts.
+              </h2>
+              <p class="mx-auto max-w-md text-sm leading-relaxed text-toned">
+                Examples are read-only. Add your first habit to replace this preview.
+              </p>
+            </div>
+
+            <div class="rounded-md bg-[var(--home-story-tile-bg)] p-4">
+              <div class="flex min-w-0 items-start gap-3">
+                <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[color:var(--home-habit-dot-attention)]" aria-hidden="true" />
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="text-base font-semibold leading-snug text-default">{{ habitsExample.title }}</div>
+                    <div class="shrink-0 text-xs font-semibold text-muted">{{ habitsExample.cadenceLabel }}</div>
+                  </div>
+                  <div class="mt-1 text-sm text-muted">{{ habitsExample.statusLabel }} · {{ habitsExample.progressLabel }}</div>
+                </div>
+              </div>
+              <div class="mt-4 h-2.5 overflow-hidden rounded-full bg-muted/45">
+                <div
+                  class="h-full rounded-l-full bg-[color:var(--home-habit-dot-attention)]"
+                  :style="{ width: `${Math.round(habitsExample.progressFill * 100)}%` }"
+                />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3">
+              <UButton
+                label="Add Habit"
+                icon="i-lucide-plus"
+                color="neutral"
+                variant="outline"
+                size="lg"
+                class="app-soft-primary-action w-fit shrink-0 px-5"
+                @click="openCreate()"
+              />
+              <UButton
+                label="Hide Example"
+                color="neutral"
+                variant="ghost"
+                size="lg"
+                class="w-fit shrink-0 px-5 text-muted"
+                @click="dismissExample('habits')"
+              />
+            </div>
+          </div>
+
+          <div v-else class="flex flex-col items-center space-y-5 text-center">
             <div class="space-y-2">
               <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
                 Create your first habit.

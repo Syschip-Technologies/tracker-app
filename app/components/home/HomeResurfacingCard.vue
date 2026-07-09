@@ -5,11 +5,13 @@ import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle }
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
+  example?: boolean;
 }>();
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload];
   seen: [card: ResurfacingCardPayload];
+  hideExample: [];
 }>();
 
 const cardShell = ref<HTMLElement | null>(null);
@@ -281,6 +283,7 @@ const openSlideshow = (index: number) => {
   const maxIndex = renderedMediaItems.value.length - 1;
   slideshowIndex.value = Math.min(maxIndex, Math.max(0, index));
   slideshowOpen.value = true;
+  if (props.example) return;
   emit('seen', props.card);
 };
 
@@ -345,12 +348,15 @@ function syncResurfacingVisibilityPreference() {
 function toggleResurfacingContentVisibility() {
   resurfacingContentHidden.value = !resurfacingContentHidden.value;
   writeResurfacingVisibilityPreference(resurfacingContentHidden.value);
+  if (props.example) return;
   emit('seen', props.card);
 }
 
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
-  emit('seen', props.card);
+  if (!props.example) {
+    emit('seen', props.card);
+  }
 
   const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null;
   if (!exportRoot) return;
@@ -429,7 +435,8 @@ watch(
             type="button"
             class="relative z-0 col-start-1 row-start-1 -m-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             aria-label="Open resurfacing source"
-            @click="emit('openSource', card)"
+            :disabled="example"
+            @click="!example && emit('openSource', card)"
           >
             <span class="sr-only">Open resurfacing source</span>
           </button>
@@ -439,7 +446,14 @@ watch(
               From Your Journey
             </h2>
             <div class="flex shrink-0 items-center gap-0.5">
+              <span
+                v-if="example"
+                class="rounded-full bg-muted/40 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+              >
+                Example
+              </span>
               <UButton
+                v-if="!example"
                 :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
                 color="neutral"
                 variant="ghost"
@@ -449,6 +463,7 @@ watch(
                 @click="toggleResurfacingContentVisibility"
               />
               <UButton
+                v-if="!example"
                 :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
                 color="neutral"
                 variant="ghost"
@@ -459,6 +474,16 @@ watch(
                 aria-label="Download From Your Journey card"
                 data-export-ignore="true"
                 @click="downloadCardImage"
+              />
+              <UButton
+                v-if="example"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="rounded-full text-muted"
+                label="Hide Example"
+                data-export-ignore="true"
+                @click="emit('hideExample')"
               />
             </div>
           </div>

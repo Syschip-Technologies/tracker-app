@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
+import { FIRST_LOAD_EXAMPLES, FIRST_LOAD_EXAMPLE_MEDIA, buildJournalExample } from '~~/lib/domain/firstLoadExamples';
 import { normalizeJournalDayMetadata } from '~~/lib/domain/journal';
 import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
@@ -18,12 +19,13 @@ import {
   type HomePayload,
   type ResurfacingCardPayload,
   type ResurfacingCandidate,
+  type ResurfacingMedia,
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
-import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
+import { fetchUserPreferences, upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { parseImageDimensions } from '~~/server/utils/imageDimensions';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getDb } from '../client';
@@ -1216,6 +1218,74 @@ function buildHomeHabitsSummary(habits: Habit[], entriesByHabitId: Record<string
   });
 }
 
+function hasJournalCardContent(journal: HomeJournalCard): boolean {
+  return (
+    trimText(journal.summary).length > 0
+    || trimText(journal.journalEntry).length > 0
+    || Object.keys(journal.statusSelections ?? {}).length > 0
+    || (journal.tagIds?.length ?? 0) > 0
+    || journal.mediaCount > 0
+  );
+}
+
+async function hasAnyJournalContent(userId: string): Promise<boolean> {
+  const db = getDb();
+  const row = await db
+    .select({
+      value: sql<number>`1`
+    })
+    .from(days)
+    .leftJoin(dayMedia, and(eq(dayMedia.userId, days.userId), eq(dayMedia.dayDate, days.date)))
+    .where(and(
+      eq(days.userId, userId),
+      sql`(
+        length(trim(coalesce(${days.text}, ''))) > 0
+        OR length(trim(coalesce(${days.journalEntry}, ''))) > 0
+        OR coalesce(${days.statusSelectionsJson}, '{}') <> '{}'
+        OR coalesce(${days.tagIdsJson}, '[]') <> '[]'
+        OR ${dayMedia.mediaId} IS NOT NULL
+      )`
+    ))
+    .limit(1)
+    .get() as { value: number } | undefined;
+
+  return !!row;
+}
+
+function toExampleResurfacingMedia(item: typeof FIRST_LOAD_EXAMPLE_MEDIA.resurfacing1): ResurfacingMedia {
+  return {
+    mediaId: item.id,
+    mediaKind: item.mediaKind,
+    contentType: item.contentType,
+    originalUrl: item.originalUrl,
+    thumbUrl: item.thumbUrl,
+    aspect: item.aspect,
+    width: null,
+    height: null,
+    aspectRatio: null,
+    durationMs: null
+  };
+}
+
+function buildExampleResurfacingCard(forDate: string): ResurfacingCardPayload {
+  return resurfacingCardPayloadSchema.parse({
+    candidateKey: `example-resurfacing:${forDate}`,
+    resurfacingKey: `example-resurfacing:${forDate}`,
+    sourceKind: 'media-day',
+    sourceId: 'example-resurfacing',
+    sourceDate: forDate,
+    lookbackKind: 'recent-day',
+    dateLabel: 'Example',
+    badge: 'Example',
+    headline: 'From Your Journey',
+    snippet: "First date with Tyler. It was really warm and comfortable. Before I knew it, 3 hours had passed and I still didn't want to leave.",
+    longText: null,
+    supportingText: null,
+    layout: 'photo-full-caption',
+    media: [toExampleResurfacingMedia(FIRST_LOAD_EXAMPLE_MEDIA.resurfacing1)]
+  });
+}
+
 function exactLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
   const result: ResurfacingLookbackKind[] = [];
   const currentYear = parseDateKey(forDate).getFullYear();
@@ -1769,9 +1839,10 @@ async function selectResurfacingCard(
 }
 
 export async function fetchHomePayload(userId: string, requestedDate?: string | null): Promise<HomePayload> {
+  const loadDate = todayKey();
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
-    : todayKey();
+    : loadDate;
   const [journal, phases, events, habits, daySources, preferences] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
@@ -1794,13 +1865,29 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     Promise.resolve(buildHomeHabitsSummary(habits, entriesByHabitId, forDate)),
     selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId)
   ]);
+  const resolvedPreferences = preferences.prefs.examplesFirstLoadedDate
+    ? preferences
+    : await upsertUserPreferences(userId, { examplesFirstLoadedDate: loadDate });
+  const firstLoadedDate = resolvedPreferences.prefs.examplesFirstLoadedDate ?? loadDate;
+  const dismissed = resolvedPreferences.prefs.examplesDismissed;
+  const hasJournalContent = hasJournalCardContent(journal) || await hasAnyJournalContent(userId);
+  const hasStoryContent = phases.length > 0 || events.length > 0;
+  const hasHabitContent = habits.length > 0;
 
   return homePayloadSchema.parse({
     forDate,
-    greetingName: preferences.prefs.displayName,
+    greetingName: resolvedPreferences.prefs.displayName,
     journal,
     activePhases,
     habits: habitsSummary,
-    resurfacing
+    resurfacing,
+    examples: {
+      journal: !hasJournalContent && !dismissed.journal ? buildJournalExample(firstLoadedDate) : null,
+      story: !hasStoryContent && !dismissed.story ? FIRST_LOAD_EXAMPLES.story : null,
+      habits: !hasHabitContent && !dismissed.habits ? FIRST_LOAD_EXAMPLES.habits : null,
+      resurfacing: !resurfacing && !hasJournalContent && !dismissed.resurfacing
+        ? buildExampleResurfacingCard(forDate)
+        : null
+    }
   });
 }
