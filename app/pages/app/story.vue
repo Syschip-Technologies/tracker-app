@@ -3,6 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { FIRST_LOAD_EXAMPLES } from '~~/lib/domain/firstLoadExamples';
 import type { StoryEventMediaItem } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
@@ -69,6 +70,8 @@ const {
   storyTimeZone,
   storyDescriptionDisplayMode,
   weekStartsOn,
+  examplesDismissed,
+  dismissExample,
   setStoryBirthDate,
   persistNow,
   loading: prefsLoading
@@ -115,6 +118,14 @@ const storyLoadError = computed(() => {
 });
 const storyCanvasReady = computed(() => birthDateReady.value && dataReady.value && !storyLoading.value);
 const storyWaitingForData = computed(() => birthDateReady.value && !dataReady.value && !storyLoadError.value);
+const storyExample = computed(() => (
+  dataReady.value
+  && phases.value.length === 0
+  && events.value.length === 0
+  && !examplesDismissed.value.story
+    ? FIRST_LOAD_EXAMPLES.story
+    : null
+));
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -753,6 +764,7 @@ const handleConfirm = () => {
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
             :section-mode="sectionMode"
+            :example="storyExample"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"
@@ -760,6 +772,7 @@ const handleConfirm = () => {
             @viewport-date-change="storyViewportDateKey = $event"
             @create-phase="openCreatePhase($event)"
             @create-event="openCreateEvent($event)"
+            @hide-example="dismissExample('story')"
             @edit-phase="openEditPhase"
             @edit-event="openEditEvent"
           />

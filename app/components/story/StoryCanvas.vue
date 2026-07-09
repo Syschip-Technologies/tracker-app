@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
+import type { StoryExample } from '~~/lib/domain/firstLoadExamples';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import type { StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
@@ -222,6 +223,7 @@ const props = defineProps<{
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
+  example?: StoryExample | null;
 }>();
 
 const emit = defineEmits<{
@@ -229,6 +231,7 @@ const emit = defineEmits<{
   'hover-month': [key: string | null];
   'create-phase': [defaultStartDate: string];
   'create-event': [defaultDate: string];
+  'hide-example': [];
   'edit-phase': [id: string];
   'edit-event': [id: string];
   'viewport-year-change': [year: number];
@@ -1065,7 +1068,8 @@ const emptyStoryBlurStyle = computed(() => {
   };
 });
 const emptyStoryPanelStyle = computed(() => {
-  const panelWidth = Math.min(EMPTY_STORY_PANEL_WIDTH_PX, Math.max(240, storyFieldWidthPx.value - 32));
+  const targetWidth = props.example ? 520 : EMPTY_STORY_PANEL_WIDTH_PX;
+  const panelWidth = Math.min(targetWidth, Math.max(240, storyFieldWidthPx.value - 32));
   const top = Math.max(40, Math.min(Math.round(viewportHeightPx.value * 0.18), Math.round(canvasHeight.value * 0.22)));
   return {
     left: `${Math.round(centerlineX.value - (panelWidth / 2))}px`,
@@ -2250,11 +2254,33 @@ watch(viewportDateKey, (dateKey) => {
         :style="emptyStoryPanelStyle"
       >
         <div class="font-display text-lg font-semibold tracking-tight text-default">
-          Start building your story
+          {{ example ? 'See how your story can look' : 'Start building your story' }}
         </div>
         <p class="mt-2 text-sm leading-relaxed text-muted">
-          Add a phase or memory to begin shaping your timeline.
+          {{ example ? 'Examples are read-only. Add your first phase or memory to replace them.' : 'Add a phase or memory to begin shaping your timeline.' }}
         </p>
+        <div v-if="example" class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div class="overflow-hidden rounded-md bg-muted/30 text-left">
+            <img :src="example.phase.media[0]?.thumbUrl" alt="" class="aspect-[4/3] w-full object-cover">
+            <div class="px-3 py-2">
+              <div class="flex items-center gap-1.5 text-sm font-semibold text-default">
+                <span>{{ example.phase.title }}</span>
+                <UIcon name="i-lucide-heart" class="size-3.5 text-muted" />
+              </div>
+              <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{{ example.phase.description }}</p>
+            </div>
+          </div>
+          <div class="overflow-hidden rounded-md bg-muted/30 text-left">
+            <img :src="example.event.media[0]?.thumbUrl" alt="" class="aspect-[4/3] w-full object-cover">
+            <div class="px-3 py-2">
+              <div class="flex items-center gap-1.5 text-sm font-semibold text-default">
+                <span>{{ example.event.title }}</span>
+                <UIcon name="i-lucide-plane" class="size-3.5 text-muted" />
+              </div>
+              <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{{ example.event.description }}</p>
+            </div>
+          </div>
+        </div>
         <div class="mt-5 grid grid-cols-2 gap-2.5">
           <UButton
             block
@@ -2275,6 +2301,14 @@ watch(viewportDateKey, (dateKey) => {
             @click="emit('create-event', nowKey)"
           />
         </div>
+        <button
+          v-if="example"
+          type="button"
+          class="mt-3 w-full text-center text-xs font-semibold text-muted transition-colors hover:text-default"
+          @click="emit('hide-example')"
+        >
+          Hide Example
+        </button>
       </div>
     </div>
 

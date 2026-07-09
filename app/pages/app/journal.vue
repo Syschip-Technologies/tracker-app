@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { appDataSchema, type DayEntry } from '~~/lib/domain/appData';
+import { buildJournalExample } from '~~/lib/domain/firstLoadExamples';
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
 import { getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
@@ -20,7 +21,10 @@ const {
   expandMonthsWithData,
   weekStartsOn,
   journalStatusSeries,
-  journalTags
+  journalTags,
+  examplesDismissed,
+  examplesFirstLoadedDate,
+  dismissExample
 } = useUserPreferences();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
@@ -198,6 +202,26 @@ const submitEditDay = () => {
 const [todayYearStr = '0', todayMonthStr = '0'] = today.split('-');
 const todayYear = Number.parseInt(todayYearStr, 10);
 const todayMonth = Number.parseInt(todayMonthStr, 10);
+const hasAnyJournalContent = computed(() => (
+  (meta.value?.yearsWithEntries?.length ?? 0) > 0
+  || data.value.days.some((day) => (
+    (day.text ?? '').trim().length > 0
+    || (day.journalEntry ?? '').trim().length > 0
+    || Object.keys(day.statusSelections ?? {}).length > 0
+    || (day.tagIds?.length ?? 0) > 0
+    || (day.mediaCount ?? 0) > 0
+  ))
+));
+const journalExample = computed(() => (
+  dataReady.value && !hasAnyJournalContent.value && !examplesDismissed.value.journal
+    ? buildJournalExample(examplesFirstLoadedDate.value)
+    : null
+));
+
+const startTodayEntryFromExample = () => {
+  selectedEntry.value = today;
+  modalOpen.value = true;
+};
 
 type MonthSummary = {
   month: number;
@@ -758,7 +782,67 @@ const handleModalMediaCountChange = (payload: {
         </div>
       </div>
       <div v-else>
-        
+        <div v-if="journalExample" class="px-4 pb-6 pt-2 sm:px-6 lg:px-8">
+          <UCard
+            :ui="{ root: 'home-dashboard-card mx-auto max-w-3xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-5 sm:p-6' }"
+          >
+            <div class="space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="mb-2 w-fit rounded-full bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    Example
+                  </div>
+                  <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
+                    A saved day can hold the full story.
+                  </h2>
+                  <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+                    <span class="font-semibold text-toned">{{ journalExample.weekdayLabel }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ journalExample.dateLabel }}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="text-sm font-semibold text-muted transition-colors hover:text-default"
+                  @click="dismissExample('journal')"
+                >
+                  Hide Example
+                </button>
+              </div>
+
+              <div class="rounded-sm bg-[var(--home-panel-input-bg)] px-4 py-3">
+                <p class="text-base leading-relaxed text-default">{{ journalExample.summary }}</p>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <img
+                  v-for="item in journalExample.media"
+                  :key="item.id"
+                  :src="item.thumbUrl"
+                  alt=""
+                  class="aspect-[4/3] w-full rounded-sm object-cover"
+                  loading="lazy"
+                >
+              </div>
+
+              <p class="line-clamp-6 text-sm leading-relaxed text-toned">{{ journalExample.journalEntry }}</p>
+
+              <div class="flex justify-end">
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  size="lg"
+                  class="app-soft-primary-action"
+                  icon="i-lucide-plus"
+                  @click="startTodayEntryFromExample"
+                >
+                  Start Today's Entry
+                </UButton>
+              </div>
+            </div>
+          </UCard>
+        </div>
+
         <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center" style="min-height: calc(100vh - var(--app-header-h, 48px));">
           <UCard class="w-full max-w-md text-center">
             <template #header>
