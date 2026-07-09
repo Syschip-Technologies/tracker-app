@@ -682,9 +682,9 @@ const providers = [
     label: 'Google',
     icon: 'i-simple-icons-google',
     color: 'neutral' as const,
-    variant: 'outline' as const,
+    variant: 'soft' as const,
     size: 'lg' as const,
-    class: 'app-soft-secondary-action py-3',
+    class: 'app-soft-primary-action py-3',
     onClick: handleGoogleSignIn,
   },
 ];
@@ -741,7 +741,7 @@ async function tryDemo() {
         }"
       >
         <template #header>
-          <div class="flex gap-1 p-1 rounded-lg bg-muted/30">
+          <div class="flex gap-1 p-1 rounded-lg">
             <button
               v-for="(tab, index) in tabs"
               :key="index"
