@@ -426,13 +426,13 @@ watch(
       class="home-resurfacing-example-panel grid grid-cols-[minmax(0,1fr)_5.75rem] items-stretch overflow-hidden rounded-t-md border border-b-0 px-4 py-3 sm:px-5"
       data-export-ignore="true"
     >
-      <p class="self-center text-xs leading-relaxed text-toned sm:text-[0.82rem]">
-        Example cards resurface journal memories, story moments, and habit achievements as you build your history.
+      <p class="self-center text-sm leading-relaxed text-toned sm:text-[0.95rem]">
+        Example of a resurfacing card. As you add journals, story moments, and habits, this space brings meaningful memories and achievements back into view.
       </p>
       <div class="ml-3 flex items-stretch border-l border-[color:var(--example-panel-divider)] pl-3">
         <button
           type="button"
-          class="inline-flex w-full items-center justify-center rounded-md px-2 py-1.5 text-center text-[11px] font-semibold leading-tight text-muted transition-colors hover:bg-muted/35 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          class="inline-flex w-full items-center justify-center rounded-md bg-[color:var(--example-panel-button-bg)] px-2 py-1.5 text-center text-[11px] font-semibold leading-tight text-default transition-colors hover:bg-[color:var(--example-panel-button-hover-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           @click="emit('hideExample')"
         >
           <span>Clear<br>Example</span>
@@ -459,8 +459,11 @@ watch(
           >
             <span class="sr-only">Open resurfacing source</span>
           </button>
-          <div class="relative z-10 col-start-1 row-start-1 flex min-w-0 w-fit max-w-full items-center gap-x-2">
+          <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
             <UIcon name="game-icons:journey" class="pointer-events-none size-5 shrink-0 text-default" />
+            <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
+              From Your Journey
+            </h2>
             <div class="flex shrink-0 items-center gap-0.5">
               <UButton
                 v-if="!example"
@@ -487,9 +490,9 @@ watch(
               />
             </div>
           </div>
-          <div class="col-start-2 row-start-1 grid grid-rows-2 items-center justify-items-end gap-0 text-right">
-            <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
-            <span class="self-center text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
+          <div class="col-start-2 row-start-1 grid grid-rows-2 items-center justify-items-end gap-1 text-right">
+            <span class="self-center text-sm italic leading-none tracking-[0.03em] text-toned">{{ card.badge }}</span>
+            <span class="self-center text-base font-semibold leading-none text-highlighted text-md">{{ shortDateLabel }}</span>
           </div>
         </div>
       </template>
@@ -736,6 +739,8 @@ watch(
 
 .home-resurfacing-example-panel {
   --example-panel-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
+  --example-panel-button-bg: color-mix(in srgb, var(--ui-text-muted) 11%, var(--ui-bg-elevated));
+  --example-panel-button-hover-bg: color-mix(in srgb, var(--ui-text-muted) 17%, var(--ui-bg-elevated));
   background:
     linear-gradient(
       180deg,

@@ -729,7 +729,7 @@ const handleConfirm = () => {
             </div>
 
             <template #footer>
-              <div class="flex justify-center">
+              <div class="flex min-h-10 items-center justify-center">
                 <UButton color="neutral" variant="outline" class="app-soft-primary-action px-6" @click="handleConfirm">
                   Confirm
                 </UButton>
