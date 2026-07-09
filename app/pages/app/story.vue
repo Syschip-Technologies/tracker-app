@@ -3,7 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';
-import { FIRST_LOAD_EXAMPLES } from '~~/lib/domain/firstLoadExamples';
+import { buildStoryExampleEvent, buildStoryExamplePhase } from '~~/lib/domain/firstLoadExamples';
 import type { StoryEventMediaItem } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
@@ -123,9 +123,14 @@ const storyExample = computed(() => (
   && phases.value.length === 0
   && events.value.length === 0
   && !examplesDismissed.value.story
-    ? FIRST_LOAD_EXAMPLES.story
+    ? {
+        phase: buildStoryExamplePhase(),
+        event: buildStoryExampleEvent()
+      }
     : null
 ));
+const storyCanvasPhases = computed(() => storyExample.value ? [storyExample.value.phase] : phases.value);
+const storyCanvasEvents = computed(() => storyExample.value ? [storyExample.value.event] : events.value);
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -198,6 +203,7 @@ const openCreatePhase = (startDate?: string | null) => {
   phaseModalOpen.value = true;
 };
 const openEditPhase = (id: string) => {
+  if (id.startsWith('example-')) return;
   editingPhaseId.value = id;
   phaseModalMode.value = 'edit';
   phaseModalDefaultStartDate.value = null;
@@ -371,6 +377,7 @@ const openCreateEvent = (dateKey?: string) => {
   eventModalOpen.value = true;
 };
 const openEditEvent = (id: string) => {
+  if (id.startsWith('example-')) return;
   editingEventId.value = id;
   eventModalMode.value = 'edit';
   eventModalDefaultDate.value = null;
@@ -758,13 +765,13 @@ const handleConfirm = () => {
             ref="storyCanvasRef"
             :birth-date="birthDateForCanvas"
             :time-zone="storyTimeZone"
-            :phases="phases"
-            :events="events"
+            :phases="storyCanvasPhases"
+            :events="storyCanvasEvents"
             :description-display-mode="storyDescriptionDisplayMode"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
             :section-mode="sectionMode"
-            :example="storyExample"
+            :example-mode="!!storyExample"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"

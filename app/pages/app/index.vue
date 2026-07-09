@@ -224,20 +224,15 @@ watch(
   }
 );
 
-const visibleExamples = computed(() => {
+const visibleResurfacingExample = computed(() => {
   const examples = homePayload.value?.examples;
-  return {
-    journal: examples?.journal && !examplesDismissed.value.journal ? examples.journal : null,
-    story: examples?.story && !examplesDismissed.value.story ? examples.story : null,
-    habits: examples?.habits && !examplesDismissed.value.habits ? examples.habits : null,
-    resurfacing: examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null
-  };
+  return examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
 });
-const visibleResurfacingCard = computed(() => homePayload.value?.resurfacing ?? visibleExamples.value.resurfacing ?? null);
+const visibleResurfacingCard = computed(() => homePayload.value?.resurfacing ?? visibleResurfacingExample.value ?? null);
 const hasResurfacing = computed(() => Boolean(visibleResurfacingCard.value));
 const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
 const zeroHabitsPromptDismissed = computed(() => !hasHabits.value && homeZeroHabitsDismissedCookie.value === '1');
-const showHomeHabitsCard = computed(() => hasHabits.value || Boolean(visibleExamples.value.habits) || !zeroHabitsPromptDismissed.value);
+const showHomeHabitsCard = computed(() => hasHabits.value || !zeroHabitsPromptDismissed.value);
 const desktopHomeGridClass = computed(() => (
   hasResurfacing.value ? 'home-dashboard-grid--resurfacing' : 'lg:grid-cols-2'
 ));
@@ -725,18 +720,9 @@ const handleHabitDayOptimistic = () => {
           @open-details="openJournalDetails"
         />
 
-        <HomeJournalExampleCard
-          v-if="visibleExamples.journal"
-          :example="visibleExamples.journal"
-          page-to="/app/journal"
-          @start="openJournalDetails"
-          @hide="hideExample('journal')"
-        />
-
         <HomeHabitsCard
           v-if="hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
-          :example="visibleExamples.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           :empty-dismissed="zeroHabitsPromptDismissed"
           page-to="/app/habits"
@@ -744,7 +730,6 @@ const handleHabitDayOptimistic = () => {
           @open-habit-day="openHabitDayForToday"
           @add-habit="openHabitComposer"
           @dismiss-empty="dismissZeroHabitsPrompt"
-          @hide-example="hideExample('habits')"
         />
 
         <HomeResurfacingCard
@@ -759,22 +744,18 @@ const handleHabitDayOptimistic = () => {
         <HomeHabitsCard
           v-if="!hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
-          :example="visibleExamples.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           :empty-dismissed="zeroHabitsPromptDismissed"
           page-to="/app/habits"
           @open-habit-day="openHabitDayForToday"
           @add-habit="openHabitComposer"
           @dismiss-empty="dismissZeroHabitsPrompt"
-          @hide-example="hideExample('habits')"
         />
 
         <HomeAddMemoryCard
           page-to="/app/story"
-          :example="visibleExamples.story"
           @create-phase="openStoryPhaseComposer"
           @create-event="openStoryEventComposer"
-          @hide-example="hideExample('story')"
         />
       </div>
 
@@ -802,18 +783,9 @@ const handleHabitDayOptimistic = () => {
               @open-details="openJournalDetails"
             />
 
-            <HomeJournalExampleCard
-              v-if="visibleExamples.journal"
-              :example="visibleExamples.journal"
-              page-to="/app/journal"
-              @start="openJournalDetails"
-              @hide="hideExample('journal')"
-            />
-
             <HomeHabitsCard
               v-if="hasResurfacing && showHomeHabitsCard"
               :summary="homePayload.habits"
-              :example="visibleExamples.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
               page-to="/app/habits"
@@ -821,17 +793,14 @@ const handleHabitDayOptimistic = () => {
               @open-habit-day="openHabitDayForToday"
               @add-habit="openHabitComposer"
               @dismiss-empty="dismissZeroHabitsPrompt"
-              @hide-example="hideExample('habits')"
             />
           </div>
 
           <HomeAddMemoryCard
             v-if="myStoryDesktopColumn === 'left'"
             page-to="/app/story"
-            :example="visibleExamples.story"
             @create-phase="openStoryPhaseComposer"
             @create-event="openStoryEventComposer"
-            @hide-example="hideExample('story')"
           />
         </div>
 
@@ -857,24 +826,20 @@ const handleHabitDayOptimistic = () => {
             <HomeHabitsCard
               v-else-if="showHomeHabitsCard"
               :summary="homePayload.habits"
-              :example="visibleExamples.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
               page-to="/app/habits"
               @open-habit-day="openHabitDayForToday"
               @add-habit="openHabitComposer"
               @dismiss-empty="dismissZeroHabitsPrompt"
-              @hide-example="hideExample('habits')"
             />
           </div>
 
           <HomeAddMemoryCard
             v-if="myStoryDesktopColumn === 'right'"
             page-to="/app/story"
-            :example="visibleExamples.story"
             @create-phase="openStoryPhaseComposer"
             @create-event="openStoryEventComposer"
-            @hide-example="hideExample('story')"
           />
         </div>
       </div>

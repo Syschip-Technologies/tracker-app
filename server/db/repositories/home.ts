@@ -1885,7 +1885,7 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
       journal: !hasJournalContent && !dismissed.journal ? buildJournalExample(firstLoadedDate) : null,
       story: !hasStoryContent && !dismissed.story ? FIRST_LOAD_EXAMPLES.story : null,
       habits: !hasHabitContent && !dismissed.habits ? FIRST_LOAD_EXAMPLES.habits : null,
-      resurfacing: !resurfacing && !hasJournalContent && !dismissed.resurfacing
+      resurfacing: !resurfacing && !dismissed.resurfacing
         ? buildExampleResurfacingCard(forDate)
         : null
     }

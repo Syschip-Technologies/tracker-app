@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
-import type { HabitExample } from '~~/lib/domain/firstLoadExamples';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
@@ -24,14 +23,12 @@ const props = defineProps<{
   wide?: boolean;
   completionAnimationTokens?: Record<string, number>;
   emptyDismissed?: boolean;
-  example?: HabitExample | null;
 }>();
 
 const emit = defineEmits<{
   openHabitDay: [habitId: string];
   addHabit: [];
   dismissEmpty: [];
-  hideExample: [];
 }>();
 
 const previousItemsById = ref<Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }>>({});
@@ -324,53 +321,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
       </NuxtLink>
     </template>
 
-    <div v-if="summary.totalCount === 0 && example" class="px-1 pb-2 pt-1">
-      <div class="rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4">
-        <div class="mb-3 flex items-center justify-between gap-3">
-          <span class="rounded-full bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-            Example
-          </span>
-          <span class="text-xs font-semibold text-muted">{{ example.cadenceLabel }}</span>
-        </div>
-        <div class="space-y-3">
-          <div class="flex min-w-0 items-start gap-2">
-            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[color:var(--home-habit-dot-attention)]" aria-hidden="true" />
-            <div class="min-w-0 flex-1">
-              <div class="text-sm font-semibold leading-snug text-default">{{ example.title }}</div>
-              <div class="mt-0.5 text-xs text-muted">{{ example.statusLabel }} · {{ example.progressLabel }}</div>
-            </div>
-          </div>
-          <div class="relative h-2.5 overflow-hidden rounded-full bg-muted/45">
-            <div
-              class="absolute inset-y-0 left-0 rounded-l-full bg-[color:var(--home-habit-dot-attention)]"
-              :style="{ width: `${Math.round(example.progressFill * 100)}%` }"
-            />
-          </div>
-        </div>
-        <div class="mt-4 flex flex-wrap justify-end gap-2">
-          <UButton
-            color="neutral"
-            variant="outline"
-            size="md"
-            class="app-soft-primary-action h-10 px-4"
-            @click="emit('addHabit')"
-          >
-            Add Habit
-          </UButton>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            size="md"
-            class="h-10 px-4 text-muted"
-            @click="emit('hideExample')"
-          >
-            Hide Example
-          </UButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="summary.totalCount === 0 && !emptyDismissed" class="px-1 pb-2 pt-1">
+    <div v-if="summary.totalCount === 0 && !emptyDismissed" class="px-1 pb-2 pt-1">
       <div class="rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4">
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0 flex-1 space-y-1">

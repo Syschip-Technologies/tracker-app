@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { appDataSchema, type DayEntry } from '~~/lib/domain/appData';
-import { buildJournalExample } from '~~/lib/domain/firstLoadExamples';
+import { buildJournalExample, buildJournalExampleDayEntry } from '~~/lib/domain/firstLoadExamples';
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
 import { getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
@@ -117,6 +117,10 @@ const handleCardClick = (dateKey: string) => {
 const modalEntry = computed<DayEntry | undefined>(() => {
   if (!selectedEntry.value) return undefined;
 
+  if (selectedEntry.value === journalExampleDayEntry.value?.date) {
+    return journalExampleDayEntry.value;
+  }
+
   const existing = getDay(selectedEntry.value);
   const draft = journalDetailsDraft.value;
   if (!draft || draft.dateKey !== selectedEntry.value) {
@@ -217,11 +221,35 @@ const journalExample = computed(() => (
     ? buildJournalExample(examplesFirstLoadedDate.value)
     : null
 ));
-
-const startTodayEntryFromExample = () => {
-  selectedEntry.value = today;
-  modalOpen.value = true;
+const journalExampleDayEntry = computed(() => (
+  journalExample.value ? buildJournalExampleDayEntry(examplesFirstLoadedDate.value) : null
+));
+const isSelectedEntryExample = computed(() => selectedEntry.value === journalExampleDayEntry.value?.date);
+const getDisplayDay = (dateKey: string) => (
+  dateKey === journalExampleDayEntry.value?.date ? journalExampleDayEntry.value : getDay(dateKey)
+);
+const clearJournalExample = () => {
+  dismissExample('journal');
+  if (isSelectedEntryExample.value) {
+    modalOpen.value = false;
+    selectedEntry.value = null;
+  }
 };
+
+watch(
+  journalExampleDayEntry,
+  (entry) => {
+    if (!entry) return;
+    const [exampleYear = 0, exampleMonth = 1] = entry.date.split('-').map((value) => Number.parseInt(value, 10));
+    if (Number.isFinite(exampleYear) && exampleYear > 0) {
+      year.value = exampleYear;
+    }
+    if (showMonths.value && Number.isFinite(exampleMonth) && exampleMonth > 0) {
+      month.value = exampleMonth;
+    }
+  },
+  { immediate: true }
+);
 
 type MonthSummary = {
   month: number;
@@ -271,7 +299,7 @@ const months = computed<MonthSummary[]>(() => {
     const days = getMonthDays(ymYear, ymMonth);
 
     const filteredDays = days.filter((dateKey) => {
-      const entry = getDay(dateKey);
+      const entry = getDisplayDay(dateKey);
       const hasText = (entry?.text ?? '').trim().length > 0;
       const isToday = dateKey === today;
       const isPast = dateKey < today;
@@ -283,7 +311,7 @@ const months = computed<MonthSummary[]>(() => {
       : days.filter((dateKey) => dateKey <= today);
 
     const entriesThisMonth = days
-      .map((dk) => getDay(dk))
+      .map((dk) => getDisplayDay(dk))
       .filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
     const capturedEntries = entriesThisMonth.filter((entry) => hasMeaningfulMonthEntry(entry));
@@ -659,7 +687,7 @@ const handleModalClose = () => {
 };
 
 const handleModalSave = async (patch: Partial<DayEntry>) => {
-  if (!selectedEntry.value) {
+  if (!selectedEntry.value || isSelectedEntryExample.value) {
     return;
   }
 
@@ -679,7 +707,7 @@ const handleModalMediaCountChange = (payload: {
   firstThumbKind: 'image' | 'video' | null;
   firstThumbDurationMs: number | null;
 }) => {
-  if (!selectedEntry.value) {
+  if (!selectedEntry.value || isSelectedEntryExample.value) {
     return;
   }
 
@@ -782,67 +810,6 @@ const handleModalMediaCountChange = (payload: {
         </div>
       </div>
       <div v-else>
-        <div v-if="journalExample" class="px-4 pb-6 pt-2 sm:px-6 lg:px-8">
-          <UCard
-            :ui="{ root: 'home-dashboard-card mx-auto max-w-3xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-5 sm:p-6' }"
-          >
-            <div class="space-y-5">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div class="mb-2 w-fit rounded-full bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-                    Example
-                  </div>
-                  <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
-                    A saved day can hold the full story.
-                  </h2>
-                  <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-                    <span class="font-semibold text-toned">{{ journalExample.weekdayLabel }}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{{ journalExample.dateLabel }}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  class="text-sm font-semibold text-muted transition-colors hover:text-default"
-                  @click="dismissExample('journal')"
-                >
-                  Hide Example
-                </button>
-              </div>
-
-              <div class="rounded-sm bg-[var(--home-panel-input-bg)] px-4 py-3">
-                <p class="text-base leading-relaxed text-default">{{ journalExample.summary }}</p>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2">
-                <img
-                  v-for="item in journalExample.media"
-                  :key="item.id"
-                  :src="item.thumbUrl"
-                  alt=""
-                  class="aspect-[4/3] w-full rounded-sm object-cover"
-                  loading="lazy"
-                >
-              </div>
-
-              <p class="line-clamp-6 text-sm leading-relaxed text-toned">{{ journalExample.journalEntry }}</p>
-
-              <div class="flex justify-end">
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  size="lg"
-                  class="app-soft-primary-action"
-                  icon="i-lucide-plus"
-                  @click="startTodayEntryFromExample"
-                >
-                  Start Today's Entry
-                </UButton>
-              </div>
-            </div>
-          </UCard>
-        </div>
-
         <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center" style="min-height: calc(100vh - var(--app-header-h, 48px));">
           <UCard class="w-full max-w-md text-center">
             <template #header>
@@ -891,7 +858,7 @@ const handleModalMediaCountChange = (payload: {
             <div v-if="isMonthExpanded(monthSummary.year, monthSummary.month)" class="space-y-2">
               <MonthFlowRows
                 :days="monthSummary.visibleDays"
-                :get-day="getDay"
+                :get-day="getDisplayDay"
                 :today="today"
                 @open-day="handleCardClick"
               />
@@ -944,7 +911,7 @@ const handleModalMediaCountChange = (payload: {
                         layout="fill"
                         :show-weekday="false"
                         :date-key="slot"
-                        :entry="getDay(slot)"
+                        :entry="getDisplayDay(slot)"
                         :is-today="slot === today"
                         @click="handleCardClick(slot)"
                       />
@@ -980,7 +947,7 @@ const handleModalMediaCountChange = (payload: {
                 v-for="week in monthSummary.weeks"
                 :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
                 :week="week"
-                :get-day="getDay"
+                :get-day="getDisplayDay"
                 :today="today"
                 @open-day="handleCardClick"
               />
@@ -994,7 +961,10 @@ const handleModalMediaCountChange = (payload: {
         v-model:is-open="modalOpen"
         :date-key="selectedEntry || today"
         :entry="modalEntry"
+        :example="isSelectedEntryExample"
+        :example-media="journalExample?.media ?? []"
         @close="handleModalClose"
+        @clear-example="clearJournalExample"
         @media-count-change="handleModalMediaCountChange"
         @save="handleModalSave"
       />
