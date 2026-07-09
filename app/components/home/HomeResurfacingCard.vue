@@ -427,7 +427,7 @@ watch(
       data-export-ignore="true"
     >
       <p class="self-center text-sm leading-relaxed text-toned sm:text-[0.95rem]">
-        Example of a resurfacing card. As you add journals, story moments, and habits, this space brings meaningful memories and achievements back into view.
+        This is an example "From Your Journey" card. <br> As you add journal, my story and habit entries, this space reminds you of your memories and achievements.
       </p>
       <div class="ml-3 flex items-stretch border-l border-[color:var(--example-panel-divider)] pl-3">
         <button
@@ -739,8 +739,8 @@ watch(
 
 .home-resurfacing-example-panel {
   --example-panel-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
-  --example-panel-button-bg: color-mix(in srgb, var(--ui-text-muted) 11%, var(--ui-bg-elevated));
-  --example-panel-button-hover-bg: color-mix(in srgb, var(--ui-text-muted) 17%, var(--ui-bg-elevated));
+  --example-panel-button-bg: color-mix(in srgb, var(--ui-text-muted) 24%, var(--ui-bg-elevated));
+  --example-panel-button-hover-bg: color-mix(in srgb, var(--ui-text-muted) 32%, var(--ui-bg-elevated));
   background:
     linear-gradient(
       180deg,

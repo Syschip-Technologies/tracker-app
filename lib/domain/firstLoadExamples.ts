@@ -236,12 +236,12 @@ export const FIRST_LOAD_EXAMPLES = {
     }
   }),
   habits: habitExampleSchema.parse({
-    title: 'Morning walk',
-    cadenceLabel: 'Daily',
+    title: 'Reading time',
+    cadenceLabel: 'Weekly',
     statusLabel: 'Due today',
-    progressLabel: '4 day streak',
-    progressFill: 0.72,
-    streak: 4
+    progressLabel: 'Weekly goal',
+    progressFill: 0.75,
+    streak: 6
   })
 };
 

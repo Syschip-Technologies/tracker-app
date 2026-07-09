@@ -2432,7 +2432,7 @@ watch(viewportDateKey, (dateKey) => {
               </span>
               <button
                 type="button"
-                class="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-70 transition-opacity hover:opacity-100"
+                class="rounded-md bg-white/24 px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] transition-colors hover:bg-white/34 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
                 @click.stop="emit('hide-example')"
               >
                 Clear Example
