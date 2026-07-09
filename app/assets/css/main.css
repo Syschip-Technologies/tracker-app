@@ -243,17 +243,17 @@
   --tracker-card-accent-bottom-strength: 7%;
   --tracker-card-accent-top-target: rgb(255 255 255 / 0.44);
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.18);
-  --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 60%, var(--light-palette-200) 40%);
-  --home-panel-elevated-bg: color-mix(in srgb, white 34%, var(--light-palette-100) 66%);
-  --home-panel-divider: color-mix(in srgb, var(--light-palette-300) 46%, white 54%);
+  --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 52%, var(--light-palette-200) 48%);
+  --home-panel-elevated-bg: color-mix(in srgb, white 26%, var(--light-palette-100) 74%);
+  --home-panel-divider: color-mix(in srgb, var(--light-palette-400) 34%, var(--light-palette-300) 66%);
   --home-panel-shadow: 0 20px 34px -26px rgb(15 23 42 / 0.14), 0 8px 16px -18px rgb(15 23 42 / 0.06);
   --home-panel-highlight: rgb(255 255 255 / 0.16);
   --home-panel-muted: color-mix(in srgb, white 38%, var(--light-palette-100) 62%);
   --home-panel-input-bg: color-mix(in srgb, white 34%, var(--light-palette-50) 66%);
   --home-panel-tile-shadow: 0 10px 18px -18px rgb(15 23 42 / 0.06);
-  --home-panel-glass-top: rgb(255 255 255 / 0.1);
-  --home-panel-glass-mid: rgb(255 255 255 / 0.04);
-  --home-panel-glass-bottom: color-mix(in srgb, var(--light-palette-200) 16%, transparent);
+  --home-panel-glass-top: color-mix(in srgb, var(--light-palette-300) 13%, transparent);
+  --home-panel-glass-mid: color-mix(in srgb, var(--light-palette-300) 6%, transparent);
+  --home-panel-glass-bottom: color-mix(in srgb, var(--light-palette-300) 18%, transparent);
   --home-panel-secondary-action-bg: var(--home-panel-elevated-bg);
   --home-panel-secondary-action-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
   --home-panel-secondary-action-hover: color-mix(in srgb, white 28%, var(--light-palette-200) 72%);
@@ -715,7 +715,7 @@ html.is-capacitor-native .native-safe-area-root {
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.01);
   --home-panel-bg: color-mix(in srgb, var(--ui-color-neutral-800) 92%, black 8%);
   --home-panel-elevated-bg: color-mix(in srgb, var(--ui-bg) 94%, var(--ui-color-neutral-700) 6%);
-  --home-panel-divider: rgb(255 255 255 / 0.08);
+  --home-panel-divider: rgb(255 255 255 / 0.13);
   --home-panel-shadow: 0 26px 36px -24px rgb(0 0 0 / 0.58), 0 12px 18px -14px rgb(0 0 0 / 0.34);
   --home-panel-highlight: rgb(255 255 255 / 0.035);
   --home-panel-muted: color-mix(in srgb, var(--ui-bg-muted) 72%, black 28%);
@@ -1619,6 +1619,21 @@ body.app-fullscreen-viewport-lock {
   background: var(--app-soft-primary-bg);
   color: var(--app-soft-primary-text);
   box-shadow: none;
+}
+
+.login-auth-tab-idle {
+  border-color: color-mix(in srgb, var(--home-panel-divider) 70%, transparent) !important;
+  background: color-mix(in srgb, var(--home-panel-input-bg) 82%, var(--home-panel-bg) 18%) !important;
+  color: var(--ui-text-muted) !important;
+  box-shadow: none !important;
+}
+
+.login-auth-tab-idle:hover,
+.login-auth-tab-idle:focus-visible {
+  border-color: color-mix(in srgb, var(--home-panel-divider) 92%, transparent) !important;
+  background: var(--home-panel-elevated-bg) !important;
+  color: var(--ui-text) !important;
+  box-shadow: none !important;
 }
 
 .login-auth-tab-selected {
