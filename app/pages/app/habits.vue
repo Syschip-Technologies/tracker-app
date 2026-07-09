@@ -1417,8 +1417,8 @@ function handleSaved() {
             </UCard>
           </div>
 
-          <div class="mx-auto flex w-full max-w-[42rem] flex-col items-center justify-center gap-3 lg:flex-row lg:gap-1">
-            <div class="flex w-full max-w-[20rem] flex-col">
+          <div class="relative mx-auto flex w-full max-w-[64rem] flex-col items-center gap-4 lg:block">
+            <div class="mx-auto flex w-full max-w-[20rem] flex-col">
               <HabitSummaryCard
                 :summary="exampleHabitCard"
                 :show-history-footer="habitsShowHistoryFooter"
@@ -1429,15 +1429,20 @@ function handleSaved() {
               />
             </div>
 
-            <div class="hidden w-3 shrink-0 items-center justify-center text-muted lg:flex">
+            <div
+              class="hidden shrink-0 items-center justify-center text-muted lg:absolute lg:top-1/2 lg:flex lg:-translate-y-1/2"
+              style="left: calc(50% + 10rem + 0.8125rem);"
+            >
               <UIcon name="i-lucide-chevron-left" class="size-4" />
             </div>
 
-            <div class="habit-example-helper-panel relative z-20 w-full max-w-[20rem] rounded-md border border-default/70 px-5 py-4 shadow-sm">
+            <div
+              class="habit-example-helper-card relative z-20 w-full max-w-[20rem] rounded-md border border-default/70 bg-[color:var(--example-helper-bg)] px-5 py-4 shadow-sm lg:absolute lg:top-1/2 lg:-translate-y-1/2"
+            >
               <p class="text-left text-sm leading-relaxed text-toned">
                 This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
               </p>
-              <div class="my-3 h-px bg-[color:var(--habit-example-divider)]" />
+              <div class="my-3 h-px bg-[color:var(--home-panel-divider)]" />
               <div class="flex flex-wrap justify-center gap-3">
                 <UButton
                   label="Add New Habit"
@@ -1678,13 +1683,9 @@ function handleSaved() {
 </template>
 
 <style scoped>
-.habit-example-helper-panel {
-  --habit-example-divider: color-mix(in srgb, var(--ui-text-muted) 38%, var(--home-panel-bg));
-  background: color-mix(in srgb, var(--home-panel-bg) 72%, var(--ui-text-muted) 28%);
-}
-
-:global(.dark) .habit-example-helper-panel {
-  --habit-example-divider: color-mix(in srgb, white 24%, var(--home-panel-bg));
-  background: color-mix(in srgb, var(--home-panel-bg) 84%, white 10%);
+@media (min-width: 64rem) {
+  .habit-example-helper-card {
+    left: calc(50% + 10rem + 1.625rem);
+  }
 }
 </style>
