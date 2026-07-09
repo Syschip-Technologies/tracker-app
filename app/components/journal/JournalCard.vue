@@ -242,7 +242,8 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card group relative rounded-md p-3 box-border shadow-none',
+      'journal-card group relative p-3 box-border shadow-none',
+      props.example ? 'rounded-t-md rounded-b-none' : 'rounded-md',
       props.example ? 'overflow-visible' : 'overflow-hidden',
       cardSurfaceClass,
       cardInteractionClass,
@@ -252,7 +253,11 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
-    <div v-if="hasMediaPreview" class="pointer-events-none absolute -inset-px overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900">
+    <div
+      v-if="hasMediaPreview"
+      class="pointer-events-none absolute -inset-px overflow-hidden bg-neutral-100 dark:bg-neutral-900"
+      :class="props.example ? 'rounded-t-md rounded-b-none' : 'rounded-md'"
+    >
       <img
         :src="cardMediaSrc!"
         alt=""
@@ -298,7 +303,7 @@ const handleClick = () => {
     >
       <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-3 shadow-lg">
         <p class="text-left text-sm leading-relaxed text-toned">
-          Example journal entry. Click to explore the media and full journal.
+          Example journal entry. Click to explore media and long-form writing.
         </p>
         <div class="my-2.5 h-px bg-[color:var(--ui-border)]" />
         <div class="flex flex-wrap justify-center gap-2">

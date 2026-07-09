@@ -82,8 +82,8 @@
   --app-soft-secondary-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
   --app-soft-secondary-text: var(--ui-text);
   --example-helper-bg: var(--home-panel-bg);
-  --example-helper-button-bg: color-mix(in srgb, var(--home-panel-bg) 68%, var(--ui-text-muted) 32%);
-  --example-helper-button-hover-bg: color-mix(in srgb, var(--home-panel-bg) 58%, var(--ui-text-muted) 42%);
+  --example-helper-button-bg: color-mix(in srgb, var(--home-panel-bg) 78%, var(--ui-text-muted) 22%);
+  --example-helper-button-hover-bg: color-mix(in srgb, var(--home-panel-bg) 70%, var(--ui-text-muted) 30%);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 58%, var(--light-palette-100) 42%);
   --habit-modal-flat-bg: color-mix(in srgb, white 14%, var(--light-palette-200) 86%);
   --habit-modal-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
