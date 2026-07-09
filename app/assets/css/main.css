@@ -81,6 +81,9 @@
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 62%, var(--ui-border) 38%);
   --app-soft-secondary-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
   --app-soft-secondary-text: var(--ui-text);
+  --example-helper-bg: color-mix(in srgb, var(--ui-bg-elevated) 68%, var(--ui-text-muted) 32%);
+  --example-helper-button-bg: color-mix(in srgb, var(--ui-bg-elevated) 58%, var(--ui-text-muted) 42%);
+  --example-helper-button-hover-bg: color-mix(in srgb, var(--ui-bg-elevated) 46%, var(--ui-text-muted) 54%);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 58%, var(--light-palette-100) 42%);
   --habit-modal-flat-bg: color-mix(in srgb, white 14%, var(--light-palette-200) 86%);
   --habit-modal-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
@@ -546,6 +549,9 @@ html.is-capacitor-native .native-safe-area-root {
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 66%, var(--ui-color-neutral-700) 34%);
   --app-soft-secondary-border: color-mix(in srgb, var(--ui-color-neutral-600) 34%, var(--ui-border));
   --app-soft-secondary-text: var(--ui-text);
+  --example-helper-bg: color-mix(in srgb, var(--ui-bg) 70%, black 30%);
+  --example-helper-button-bg: color-mix(in srgb, var(--ui-bg-elevated) 70%, white 16%);
+  --example-helper-button-hover-bg: color-mix(in srgb, var(--ui-bg-elevated) 62%, white 24%);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 72%, var(--ui-color-neutral-700) 28%);
   --habit-modal-flat-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --habit-modal-divider: color-mix(in srgb, white 12%, var(--ui-border) 88%);
