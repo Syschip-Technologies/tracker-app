@@ -82,7 +82,7 @@
   --app-soft-secondary-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
   --app-soft-secondary-text: var(--ui-text);
   --example-helper-bg: var(--home-panel-bg);
-  --example-helper-button-bg: color-mix(in srgb, var(--home-panel-bg) 84%, var(--ui-text-muted) 16%);
+  --example-helper-button-bg: color-mix(in srgb, var(--home-panel-bg) 88%, var(--ui-text-muted) 12%);
   --example-helper-button-hover-bg: color-mix(in srgb, var(--home-panel-bg) 76%, var(--ui-text-muted) 24%);
   --example-helper-button-border: color-mix(in srgb, var(--home-panel-bg) 62%, var(--ui-text-muted) 38%);
   --example-helper-button-hover-border: color-mix(in srgb, var(--home-panel-bg) 54%, var(--ui-text-muted) 46%);
