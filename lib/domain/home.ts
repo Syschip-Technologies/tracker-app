@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
-import { firstLoadExamplesSchema } from './firstLoadExamples';
+import { firstLoadExamplesObjectSchema } from './firstLoadExamples';
 import { journalStatusSelectionsSchema, journalTagIdsSchema } from './journal';
 import { MEDIA_KIND_VALUES } from './media';
 
@@ -159,9 +159,14 @@ export const homePayloadSchema = z.object({
   activePhases: z.array(homeActivePhaseSchema).default([]),
   habits: homeHabitsSummarySchema,
   resurfacing: resurfacingCardPayloadSchema.nullable(),
-  examples: firstLoadExamplesSchema.extend({
+  examples: firstLoadExamplesObjectSchema.extend({
     resurfacing: resurfacingCardPayloadSchema.nullable().default(null)
-  }).default({})
+  }).default({
+    journal: null,
+    story: null,
+    habits: null,
+    resurfacing: null
+  })
 });
 
 export const markResurfacingSeenSchema = z.object({

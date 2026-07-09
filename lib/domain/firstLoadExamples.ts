@@ -10,7 +10,12 @@ export const exampleDismissalsSchema = z.object({
   story: z.boolean().default(false),
   habits: z.boolean().default(false),
   resurfacing: z.boolean().default(false)
-}).default({});
+}).default({
+  journal: false,
+  story: false,
+  habits: false,
+  resurfacing: false
+});
 
 export const exampleMediaSchema = z.object({
   id: z.string().min(1),
@@ -61,11 +66,18 @@ export const habitExampleSchema = z.object({
   streak: z.number().int().nonnegative()
 });
 
-export const firstLoadExamplesSchema = z.object({
+export const firstLoadExamplesObjectSchema = z.object({
   journal: journalExampleSchema.nullable().default(null),
   story: storyExampleSchema.nullable().default(null),
   habits: habitExampleSchema.nullable().default(null),
   resurfacing: z.unknown().nullable().default(null)
+});
+
+export const firstLoadExamplesSchema = firstLoadExamplesObjectSchema.default({
+  journal: null,
+  story: null,
+  habits: null,
+  resurfacing: null
 });
 
 export const FIRST_LOAD_EXAMPLE_MEDIA = {

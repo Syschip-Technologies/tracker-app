@@ -1367,8 +1367,8 @@ function handleSaved() {
       </div>
 
       <div v-else-if="!activeHabits.length" class="min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)]">
-        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[44rem] flex-col gap-5">
-          <div class="flex justify-center">
+        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[44rem] flex-col gap-6">
+          <div class="flex justify-center pb-5">
             <UCard
               :ui="{
                 root: 'home-dashboard-card w-fit max-w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
