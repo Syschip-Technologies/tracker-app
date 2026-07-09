@@ -695,7 +695,7 @@ const handleConfirm = () => {
               root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
               header: 'px-6 pt-6 pb-3 sm:px-7 sm:pt-7',
               body: 'px-6 py-4 sm:px-7',
-              footer: 'px-6 pb-6 pt-2 sm:px-7 sm:pb-7'
+              footer: 'px-6 py-4 sm:px-7 sm:py-5'
             }"
           >
             <template #header>

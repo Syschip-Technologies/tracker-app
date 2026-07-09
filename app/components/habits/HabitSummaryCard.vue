@@ -490,6 +490,14 @@ function openActiveDate() {
   emit('open', props.summary.habit.id, activeReferenceDateKey.value);
 }
 
+function handleHistoryMarkerClick(key: string) {
+  if (props.example) {
+    selectHistory(key);
+    return;
+  }
+  emit('open', props.summary.habit.id, key);
+}
+
 function clamp01(value: number) {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(value, 1));
@@ -755,7 +763,7 @@ const activeSingleDayChipClass = computed(() => {
                     type="button"
                     class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="cycleTileClass(marker)"
-                    @click="!example && emit('open', summary.habit.id, marker.key)"
+                    @click="handleHistoryMarkerClick(marker.key)"
                   >
                     <div
                       aria-hidden="true"
@@ -842,7 +850,7 @@ const activeSingleDayChipClass = computed(() => {
 	                    type="button"
 	                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
 	                    :class="cycleTileClass(marker)"
-		                    @click="!example && emit('open', summary.habit.id, marker.key)"
+		                    @click="handleHistoryMarkerClick(marker.key)"
 	                  >
                     <div
                       aria-hidden="true"

@@ -137,11 +137,12 @@ function addDaysKey(dateKey: string, days: number): string {
 
 const exampleHabit = computed<Habit>(() => {
   const now = '2024-01-01T00:00:00.000Z';
+  const startDate = addDaysKey(todayKey.value, -48);
   return {
     id: 'example-habit',
     title: FIRST_LOAD_EXAMPLES.habits.title,
-    description: 'A simple daily habit with a few recent check-ins.',
-    startDate: addDaysKey(todayKey.value, -6),
+    description: 'Read for 120 minutes each week.',
+    startDate,
     endDate: null,
     missedEntryMode: 'neutral',
     sortOrder: 0,
@@ -152,16 +153,19 @@ const exampleHabit = computed<Habit>(() => {
     currentConfig: {
       id: 'example-habit-config',
       habitId: 'example-habit',
-      effectiveFrom: addDaysKey(todayKey.value, -6),
-      trackingMode: 'boolean',
+      effectiveFrom: startDate,
+      trackingMode: 'measured',
       direction: 'at-least',
-      boolean: {
-        count: 1,
-        interval: 1,
-        unit: 'day',
-        oncePerDay: true
+      boolean: null,
+      measured: {
+        category: 'time',
+        unit: 'min',
+        timeFormat: 'minutes',
+        goalValue: 120,
+        goalUnit: 'min',
+        cadenceInterval: 1,
+        cadenceUnit: 'week'
       },
-      measured: null,
       createdAt: now,
       updatedAt: now
     }
@@ -169,14 +173,23 @@ const exampleHabit = computed<Habit>(() => {
 });
 
 const exampleHabitEntries = computed<HabitEntry[]>(() => (
-  [-6, -5, -4, -3, -2, -1, 0].map((offset) => {
+  [
+    { offset: -43, valueNumber: 135 },
+    { offset: -36, valueNumber: 150 },
+    { offset: -29, valueNumber: 95 },
+    { offset: -22, valueNumber: 125 },
+    { offset: -15, valueNumber: 140 },
+    { offset: -8, valueNumber: 110 },
+    { offset: -2, valueNumber: 55 },
+    { offset: 0, valueNumber: 35 }
+  ].map(({ offset, valueNumber }) => {
     const now = '2024-01-01T00:00:00.000Z';
     return {
       id: `example-habit-entry-${offset}`,
       habitId: 'example-habit',
       entryDate: addDaysKey(todayKey.value, offset),
-      valueNumber: null,
-      valueCount: 1,
+      valueNumber,
+      valueCount: null,
       valueParts: null,
       note: null,
       createdAt: now,
@@ -1099,11 +1112,15 @@ const cards = computed(() => {
 const exampleHabitCard = computed(() => (
   habitsExample.value ? buildHabitCard(exampleHabit.value, exampleHabitEntries.value) : null
 ));
+const snapshotCards = computed(() => {
+  const example = exampleHabitCard.value;
+  return example && activeHabits.value.length === 0 ? [example] : cards.value;
+});
 
-const dueTodayCards = computed(() => cards.value.filter((card) => card.sectionKey === 'due-today'));
-const inProgressCards = computed(() => cards.value.filter((card) => card.sectionKey === 'in-progress'));
-const completedCards = computed(() => cards.value.filter((card) => card.sectionKey === 'completed'));
-const behindCards = computed(() => cards.value.filter((card) => card.sectionKey === 'behind'));
+const dueTodayCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'due-today'));
+const inProgressCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'in-progress'));
+const completedCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'completed'));
+const behindCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'behind'));
 const flatCards = computed(() => cards.value);
 
 const sectionCards = computed(() => ([
@@ -1119,11 +1136,22 @@ const bannerPills = computed(() => ([
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
 ]));
 
-const habitsScheduledToday = computed(() => activeHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
+const snapshotHabits = computed(() => (
+  exampleHabitCard.value && activeHabits.value.length === 0 ? [exampleHabit.value] : activeHabits.value
+));
+
+const habitsScheduledToday = computed(() => snapshotHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
+
+function snapshotEntryForHabit(habitId: string) {
+  if (habitId === exampleHabit.value.id && activeHabits.value.length === 0) {
+    return exampleHabitEntries.value.find((entry) => entry.entryDate === todayKey.value) ?? null;
+  }
+  return byDate.value[todayKey.value]?.[habitId] ?? null;
+}
 
 const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit) => ({
   habitId: habit.id,
-  logged: countsAsLoggedToday(habit, byDate.value[todayKey.value]?.[habit.id])
+  logged: countsAsLoggedToday(habit, snapshotEntryForHabit(habit.id))
 })));
 const loggedTodayCount = computed(() => loggedTodayStatuses.value.filter((item) => item.logged).length);
 const loggedTodayTotal = computed(() => loggedTodayStatuses.value.length);
@@ -1287,39 +1315,97 @@ function handleSaved() {
       </div>
 
       <div v-else-if="!activeHabits.length" class="min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)]">
-        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[34rem] flex-col">
-          <HabitSummaryCard
-            :summary="exampleHabitCard"
-            :show-history-footer="habitsShowHistoryFooter"
-            :show-streak-pill="habitsShowStreakPill"
-            :use-partial-fill="habitsUsePartialFill"
-            example
-            @clear-example="dismissExample('habits')"
-          />
+        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[34rem] flex-col gap-5">
+          <div class="flex justify-center">
+            <UCard
+              :ui="{
+                root: 'home-dashboard-card w-fit max-w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+                body: 'px-3.5 py-3 sm:px-3 sm:py-3.5'
+              }"
+            >
+              <div class="grid gap-x-1.5 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:grid-rows-[auto_auto]">
+                <div class="flex min-h-[4.85rem] items-center justify-center border-b border-[color:var(--habit-banner-divider)] px-1.5 text-center sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0">
+                  <div class="mx-auto flex w-[4.7rem] flex-col items-center justify-center leading-4">
+                    <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Today's</span>
+                    <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Snapshot</span>
+                  </div>
+                </div>
 
-          <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--habit-example-helper-bg)] px-5 py-4 shadow-sm">
-            <p class="text-left text-sm leading-relaxed text-toned">
-              This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
-            </p>
-            <div class="my-3 h-px bg-[color:var(--ui-border)]" />
-            <div class="flex flex-wrap justify-center gap-3">
-              <UButton
-                label="Add New Habit"
-                icon="i-lucide-plus"
-                color="neutral"
-                variant="outline"
-                size="md"
-                class="app-soft-primary-action w-fit shrink-0 px-5"
-                @click="openCreate()"
-              />
-              <UButton
-                label="Clear Example"
-                color="neutral"
-                variant="soft"
-                size="md"
-                class="w-fit shrink-0 px-5"
-                @click="dismissExample('habits')"
-              />
+                <div class="grid w-full px-1 gap-3 pb-3 sm:w-auto sm:grid-cols-4 sm:content-start">
+                  <button
+                    v-for="section in bannerPills"
+                    :key="`example-${section.key}`"
+                    type="button"
+                    class="flex w-full cursor-default items-center rounded-md border px-2.5 py-0.5 text-left opacity-85 sm:w-[7.55rem]"
+                    :class="bannerCardToneClass(section.tone)"
+                    disabled
+                  >
+                    <div class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.25 py-1.5 px-1">
+                      <span class="flex whitespace-normal text-[10px] font-semibold uppercase leading-[1.28] tracking-[0.14em] text-muted">
+                        {{ section.title }}
+                      </span>
+                      <span class="text-[1.05rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                    </div>
+                  </button>
+                </div>
+
+                <div class="h-full pt-3 border-t border-[color:var(--habit-banner-divider)]">
+                  <div class="flex h-full items-center justify-center gap-3">
+                    <div
+                      class="grid items-center"
+                      :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots?.length || 0, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                    >
+                      <div
+                        v-for="(filled, idx) in loggedTodayDots"
+                        :key="`example-logged-dot-${idx}`"
+                        class="flex items-center justify-center"
+                      >
+                        <div
+                          class="size-2 rounded-full"
+                          :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </UCard>
+          </div>
+
+          <div class="flex flex-col">
+            <HabitSummaryCard
+              :summary="exampleHabitCard"
+              :show-history-footer="habitsShowHistoryFooter"
+              :show-streak-pill="habitsShowStreakPill"
+              :use-partial-fill="habitsUsePartialFill"
+              example
+              @clear-example="dismissExample('habits')"
+            />
+
+            <div class="relative z-20 rounded-b-md border border-default/70 bg-[color:var(--habit-example-helper-bg)] px-5 py-4 shadow-sm">
+              <p class="text-left text-sm leading-relaxed text-toned">
+                This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
+              </p>
+              <div class="my-3 h-px bg-[color:var(--ui-border)]" />
+              <div class="flex flex-wrap justify-center gap-3">
+                <UButton
+                  label="Add New Habit"
+                  icon="i-lucide-plus"
+                  color="neutral"
+                  variant="outline"
+                  size="md"
+                  class="app-soft-primary-action w-fit shrink-0 px-5"
+                  @click="openCreate()"
+                />
+                <UButton
+                  label="Clear Example"
+                  color="neutral"
+                  variant="solid"
+                  size="md"
+                  class="w-fit shrink-0 px-5"
+                  @click="dismissExample('habits')"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -1543,10 +1629,10 @@ function handleSaved() {
 
 <style scoped>
 section {
-  --habit-example-helper-bg: color-mix(in srgb, var(--ui-bg-elevated) 80%, var(--ui-text-muted) 20%);
+  --habit-example-helper-bg: color-mix(in srgb, var(--ui-bg-elevated) 68%, var(--ui-text-muted) 32%);
 }
 
 :global(.dark) section {
-  --habit-example-helper-bg: color-mix(in srgb, var(--ui-bg-elevated) 92%, var(--ui-text-muted) 8%);
+  --habit-example-helper-bg: color-mix(in srgb, var(--ui-bg) 70%, black 30%);
 }
 </style>
