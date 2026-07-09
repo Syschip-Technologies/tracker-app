@@ -297,10 +297,11 @@ const handleClick = () => {
       @click.stop
     >
       <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--ui-bg-elevated)] px-3 py-3 shadow-lg">
-        <p class="text-center text-xs leading-relaxed text-toned">
+        <p class="text-left text-sm leading-relaxed text-toned sm:text-[0.95rem]">
           Example journal entry. Click to explore the media and full journal.
         </p>
-        <div class="mt-2.5 flex flex-wrap justify-center gap-2">
+        <div class="my-2.5 h-px bg-[color:var(--ui-border)]" />
+        <div class="flex flex-wrap justify-center gap-2">
           <UButton
             label="Add Today's Entry"
             color="neutral"
@@ -312,9 +313,8 @@ const handleClick = () => {
           <UButton
             label="Clear Example"
             color="neutral"
-            variant="ghost"
+            variant="soft"
             size="xs"
-            class="text-muted"
             @click.stop="emit('clearExample')"
           />
         </div>

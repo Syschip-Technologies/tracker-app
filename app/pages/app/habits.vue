@@ -1297,11 +1297,12 @@ function handleSaved() {
             @clear-example="dismissExample('habits')"
           />
 
-          <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--ui-bg-elevated)] px-5 py-4 shadow-sm">
-            <p class="text-center text-sm leading-relaxed text-toned">
+          <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--habit-example-helper-bg)] px-5 py-4 shadow-sm">
+            <p class="text-left text-sm leading-relaxed text-toned">
               This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
             </p>
-            <div class="mt-3 flex flex-wrap justify-center gap-3">
+            <div class="my-3 h-px bg-[color:var(--ui-border)]" />
+            <div class="flex flex-wrap justify-center gap-3">
               <UButton
                 label="Add New Habit"
                 icon="i-lucide-plus"
@@ -1314,9 +1315,9 @@ function handleSaved() {
               <UButton
                 label="Clear Example"
                 color="neutral"
-                variant="ghost"
+                variant="soft"
                 size="md"
-                class="w-fit shrink-0 px-5 text-muted"
+                class="w-fit shrink-0 px-5"
                 @click="dismissExample('habits')"
               />
             </div>
@@ -1539,3 +1540,13 @@ function handleSaved() {
     </ClientOnly>
   </section>
 </template>
+
+<style scoped>
+section {
+  --habit-example-helper-bg: color-mix(in srgb, var(--ui-bg-elevated) 80%, var(--ui-text-muted) 20%);
+}
+
+:global(.dark) section {
+  --habit-example-helper-bg: color-mix(in srgb, var(--ui-bg-elevated) 92%, var(--ui-text-muted) 8%);
+}
+</style>
