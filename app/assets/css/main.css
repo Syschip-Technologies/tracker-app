@@ -185,8 +185,8 @@
   --habit-state-error-surface: color-mix(in srgb, var(--journal-red-bg) 99%, var(--ui-bg));
   --habit-state-error-border: color-mix(in srgb, var(--journal-red-bg) 32%, var(--ui-border));
   --habit-state-error-fill: color-mix(in srgb, var(--habit-tile-error-bg) 52%, var(--ui-bg));
-  --habit-history-fill-success: color-mix(in srgb, var(--habit-tile-success-bg) 72%, var(--ui-bg));
-  --habit-history-fill-warning: color-mix(in srgb, var(--habit-state-warning-fill) 84%, var(--ui-bg));
+  --habit-history-fill-success: color-mix(in srgb, var(--habit-tile-success-bg) 92%, var(--ui-bg));
+  --habit-history-fill-warning: color-mix(in srgb, var(--habit-state-warning-fill) 92%, var(--ui-bg));
   --habit-history-fill-error: color-mix(in srgb, var(--habit-state-error-fill) 15%, var(--journal-red-badge));
 
   /* Habits tile fills (keep opaque so band progress doesn't bleed through). */
