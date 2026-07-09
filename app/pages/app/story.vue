@@ -689,25 +689,34 @@ const handleConfirm = () => {
           class="flex items-center justify-center"
           style="min-height: calc(100dvh - var(--app-header-h, 56px) - 1.5rem);"
         >
-          <UCard class="w-full max-w-xl">
+          <UCard
+            class="w-full max-w-xl text-center"
+            :ui="{
+              root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+              header: 'px-6 pt-6 pb-3 sm:px-7 sm:pt-7',
+              body: 'px-6 py-4 sm:px-7',
+              footer: 'px-6 pb-6 pt-2 sm:px-7 sm:pb-7'
+            }"
+          >
             <template #header>
               <div class="space-y-2">
-                <h1 class="font-display text-lg font-semibold tracking-tight">Set up My Story</h1>
-                <p class="text-sm text-muted leading-relaxed">
-                  Add your date of birth to start visualizing your story timeline.
+                <h1 class="font-display text-2xl font-semibold tracking-tight text-highlighted">Set up My Story</h1>
+                <p class="mx-auto max-w-md text-sm text-muted leading-relaxed">
+                  Add your birth date to anchor your timeline.
                 </p>
               </div>
             </template>
 
             <div class="space-y-4">
-              <div class="space-y-2">
-                <div class="space-y-2">
+              <div class="flex justify-center">
+                <div class="flex flex-col items-center space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
                   <DatePopoverPicker
                     v-model="formBirthDate"
                     :week-starts-on="weekStartsOn"
                     size="md"
-                    trigger-class="w-40"
+                    trigger-class="!w-36"
+                    overlay-gap-class="gap-1.5 -translate-x-1"
                     :min="minBirthDateIso"
                     :max="maxBirthDateIso"
                     :invalid="birthDateInvalid"
@@ -720,8 +729,8 @@ const handleConfirm = () => {
             </div>
 
             <template #footer>
-              <div class="flex justify-end">
-                <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleConfirm">
+              <div class="flex justify-center">
+                <UButton color="neutral" variant="outline" class="app-soft-primary-action px-6" @click="handleConfirm">
                   Confirm
                 </UButton>
               </div>

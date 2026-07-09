@@ -18,10 +18,13 @@ const props = defineProps<{
   maxWidth?: number;
   maxLines?: number;
   calculatedWidth?: number;
+  example?: boolean;
 }>();
 
 const emit = defineEmits<{
   click: [];
+  addTodayEntry: [];
+  clearExample: [];
 }>();
 
 // Parse date components
@@ -239,7 +242,8 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card group relative overflow-hidden rounded-md p-3 box-border shadow-none',
+      'journal-card group relative rounded-md p-3 box-border shadow-none',
+      props.example ? 'overflow-visible' : 'overflow-hidden',
       cardSurfaceClass,
       cardInteractionClass,
       cardMotionClass,
@@ -248,7 +252,7 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
-    <div v-if="hasMediaPreview" class="pointer-events-none absolute -inset-px overflow-hidden bg-neutral-100 dark:bg-neutral-900">
+    <div v-if="hasMediaPreview" class="pointer-events-none absolute -inset-px overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900">
       <img
         :src="cardMediaSrc!"
         alt=""
@@ -284,6 +288,36 @@ const handleClick = () => {
       <!-- Today prompt -->
       <div v-if="isToday && !text" class="text-sm text-muted italic">
         Today's entry
+      </div>
+    </div>
+
+    <div
+      v-if="props.example"
+      class="pointer-events-none absolute left-0 top-full z-40 w-full translate-y-1 opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100"
+      @click.stop
+    >
+      <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--ui-bg-elevated)] px-3 py-3 shadow-lg">
+        <p class="text-center text-xs leading-relaxed text-toned">
+          Example journal entry. Click to explore the media and full journal.
+        </p>
+        <div class="mt-2.5 flex flex-wrap justify-center gap-2">
+          <UButton
+            label="Add Today's Entry"
+            color="neutral"
+            variant="outline"
+            size="xs"
+            class="app-soft-primary-action"
+            @click.stop="emit('addTodayEntry')"
+          />
+          <UButton
+            label="Clear Example"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="text-muted"
+            @click.stop="emit('clearExample')"
+          />
+        </div>
       </div>
     </div>
   </div>

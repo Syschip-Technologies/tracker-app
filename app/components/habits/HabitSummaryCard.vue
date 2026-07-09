@@ -34,6 +34,8 @@ const cardStyle = computed<Record<string, string>>(() => ({
 const menuItems = computed<DropdownMenuItem[][]>(() => {
   if (props.example) {
     return [[
+      { label: 'Chart', icon: 'i-lucide-bar-chart-3', disabled: true },
+      { label: 'Edit', icon: 'i-lucide-pencil', disabled: true },
       { label: 'Clear Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
     ]];
   }
@@ -547,7 +549,7 @@ const activeSingleDayChipClass = computed(() => {
   <UCard
     :style="cardStyle"
     :ui="{
-      root: `relative overflow-hidden rounded-md border border-transparent ${cardClass} ring-0 shadow-none`,
+      root: `relative overflow-hidden ${example ? 'rounded-t-md rounded-b-none' : 'rounded-md'} border border-transparent ${cardClass} ring-0 shadow-none`,
       body: 'p-0 -m-1',
     }"
   >
@@ -570,12 +572,6 @@ const activeSingleDayChipClass = computed(() => {
 
 	    <article class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col">
 		      <header ref="headerEl" :class="headerClass">
-            <div
-              v-if="example"
-              class="absolute left-3 top-3 z-20 rounded-full bg-muted/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
-            >
-              Example
-            </div>
 		        <div class="habit-card-header__icon flex size-8 shrink-0 items-center justify-center">
 		            <UTooltip
                   v-if="showDueTodayIconSignal"
@@ -759,7 +755,7 @@ const activeSingleDayChipClass = computed(() => {
                     type="button"
                     class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="cycleTileClass(marker)"
-                    @click="emit('open', summary.habit.id, marker.key)"
+                    @click="!example && emit('open', summary.habit.id, marker.key)"
                   >
                     <div
                       aria-hidden="true"
