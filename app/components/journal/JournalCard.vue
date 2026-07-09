@@ -243,7 +243,7 @@ const handleClick = () => {
     :style="cardStyle"
     :class="[
       'journal-card group relative p-3 box-border shadow-none',
-      props.example ? 'rounded-t-md rounded-b-none' : 'rounded-md',
+      props.example ? 'journal-card--example rounded-md' : 'rounded-md',
       props.example ? 'overflow-visible' : 'overflow-hidden',
       cardSurfaceClass,
       cardInteractionClass,
@@ -256,7 +256,7 @@ const handleClick = () => {
     <div
       v-if="hasMediaPreview"
       class="pointer-events-none absolute -inset-px overflow-hidden bg-neutral-100 dark:bg-neutral-900"
-      :class="props.example ? 'rounded-t-md rounded-b-none' : 'rounded-md'"
+      :class="props.example ? 'rounded-md group-hover:rounded-b-none group-focus-within:rounded-b-none' : 'rounded-md'"
     >
       <img
         :src="cardMediaSrc!"
@@ -298,7 +298,7 @@ const handleClick = () => {
 
     <div
       v-if="props.example"
-      class="pointer-events-none absolute left-0 top-full z-40 w-full translate-y-1 opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100"
+      class="pointer-events-none absolute left-0 top-[calc(100%-1px)] z-40 box-border w-full opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
       @click.stop
     >
       <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-3 shadow-lg">
@@ -310,7 +310,7 @@ const handleClick = () => {
           <UButton
             label="Add Today's Entry"
             color="neutral"
-            variant="outline"
+            variant="ghost"
             size="xs"
             class="app-soft-primary-action"
             @click.stop="emit('addTodayEntry')"
@@ -328,3 +328,11 @@ const handleClick = () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.journal-card--example:hover,
+.journal-card--example:focus-within {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+</style>
