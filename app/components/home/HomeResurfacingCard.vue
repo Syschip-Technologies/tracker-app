@@ -87,7 +87,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
       };
     case 'media-day':
       return {
-        label: 'Journal Media',
+        label: 'Journal Memory',
         detailLabel: 'Captured that day',
         icon: 'i-lucide-image',
         supportingLabel: 'Saved memory'
@@ -421,9 +421,28 @@ watch(
     :class="['home-resurfacing-card-shell w-full', resurfacingToneClass]"
     :style="photoLayoutStyle"
   >
+    <div
+      v-if="example"
+      class="home-resurfacing-example-panel grid grid-cols-[minmax(0,1fr)_5.75rem] items-stretch overflow-hidden rounded-t-md border border-b-0 px-4 py-3 sm:px-5"
+      data-export-ignore="true"
+    >
+      <p class="self-center text-xs leading-relaxed text-toned sm:text-[0.82rem]">
+        Example cards resurface journal memories, story moments, and habit achievements as you build your history.
+      </p>
+      <div class="ml-3 flex items-stretch border-l border-[color:var(--example-panel-divider)] pl-3">
+        <button
+          type="button"
+          class="inline-flex w-full items-center justify-center rounded-md px-2 py-1.5 text-center text-[11px] font-semibold leading-tight text-muted transition-colors hover:bg-muted/35 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          @click="emit('hideExample')"
+        >
+          <span>Clear<br>Example</span>
+        </button>
+      </div>
+    </div>
+
     <UCard
       :ui="{
-        root: 'home-dashboard-card group overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+        root: `home-dashboard-card group overflow-hidden ${example ? 'rounded-t-none rounded-b-md' : 'rounded-md'} border border-transparent ring-0 shadow-none`,
         header: 'relative px-5 py-4 sm:px-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
@@ -440,18 +459,9 @@ watch(
           >
             <span class="sr-only">Open resurfacing source</span>
           </button>
-          <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
+          <div class="relative z-10 col-start-1 row-start-1 flex min-w-0 w-fit max-w-full items-center gap-x-2">
             <UIcon name="game-icons:journey" class="pointer-events-none size-5 shrink-0 text-default" />
-            <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
-              From Your Journey
-            </h2>
             <div class="flex shrink-0 items-center gap-0.5">
-              <span
-                v-if="example"
-                class="rounded-full bg-muted/40 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
-              >
-                Example
-              </span>
               <UButton
                 v-if="!example"
                 :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
@@ -459,7 +469,7 @@ watch(
                 variant="ghost"
                 size="xs"
                 class="rounded-full"
-                :aria-label="resurfacingContentHidden ? 'Show From Your Journey content' : 'Hide From Your Journey content'"
+                :aria-label="resurfacingContentHidden ? 'Show resurfacing content' : 'Hide resurfacing content'"
                 @click="toggleResurfacingContentVisibility"
               />
               <UButton
@@ -471,19 +481,9 @@ watch(
                 class="rounded-full"
                 :class="exportingCard ? 'animate-spin' : ''"
                 :disabled="exportingCard"
-                aria-label="Download From Your Journey card"
+                aria-label="Download resurfacing card"
                 data-export-ignore="true"
                 @click="downloadCardImage"
-              />
-              <UButton
-                v-if="example"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full text-muted"
-                label="Clear Example"
-                data-export-ignore="true"
-                @click="emit('hideExample')"
               />
             </div>
           </div>
@@ -721,7 +721,7 @@ watch(
       v-model:index="slideshowIndex"
       :items="slideshowItems"
       title="Resurfacing media"
-      description="Browse the media shown on this From Your Journey card."
+      description="Browse the media shown on this resurfacing card."
     />
   </div>
 </template>
@@ -732,6 +732,17 @@ watch(
   max-width: var(--resurface-card-max-width, 100%);
   min-width: var(--resurface-card-min-width, 0);
   margin-inline: auto;
+}
+
+.home-resurfacing-example-panel {
+  --example-panel-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ui-bg-elevated) 90%, var(--ui-text-muted) 10%),
+      color-mix(in srgb, var(--ui-bg) 88%, var(--ui-text-muted) 12%)
+    );
+  border-color: color-mix(in srgb, var(--ui-border) 72%, transparent);
 }
 
 .home-resurfacing-media-frame {

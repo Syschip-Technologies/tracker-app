@@ -1267,17 +1267,20 @@ function toExampleResurfacingMedia(item: typeof FIRST_LOAD_EXAMPLE_MEDIA.resurfa
   };
 }
 
-function buildExampleResurfacingCard(forDate: string): ResurfacingCardPayload {
+function buildExampleResurfacingCard(firstLoadedDate: string): ResurfacingCardPayload {
+  const sourceDate = addMonths(firstLoadedDate, -12);
+  const sourceDateLabel = formatFullDate(sourceDate);
+
   return resurfacingCardPayloadSchema.parse({
-    candidateKey: `example-resurfacing:${forDate}`,
-    resurfacingKey: `example-resurfacing:${forDate}`,
+    candidateKey: `example-resurfacing:${firstLoadedDate}`,
+    resurfacingKey: `example-resurfacing:${firstLoadedDate}`,
     sourceKind: 'media-day',
     sourceId: 'example-resurfacing',
-    sourceDate: forDate,
-    lookbackKind: 'recent-day',
-    dateLabel: 'Example',
-    badge: 'Example',
-    headline: 'From Your Journey',
+    sourceDate,
+    lookbackKind: 'exact-year',
+    dateLabel: sourceDateLabel,
+    badge: '1 year ago',
+    headline: sourceDateLabel,
     snippet: "First date with Tyler. It was really warm and comfortable. Before I knew it, 3 hours had passed and I still didn't want to leave.",
     longText: null,
     supportingText: null,
@@ -1886,7 +1889,7 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
       story: !hasStoryContent && !dismissed.story ? FIRST_LOAD_EXAMPLES.story : null,
       habits: !hasHabitContent && !dismissed.habits ? FIRST_LOAD_EXAMPLES.habits : null,
       resurfacing: !resurfacing && !dismissed.resurfacing
-        ? buildExampleResurfacingCard(forDate)
+        ? buildExampleResurfacingCard(firstLoadedDate)
         : null
     }
   });

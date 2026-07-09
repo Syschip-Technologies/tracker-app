@@ -114,7 +114,7 @@ const confirmDeleting = computed(() => {
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
-const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
+const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),20rem))] justify-center gap-8';
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -169,7 +169,7 @@ const exampleHabit = computed<Habit>(() => {
 });
 
 const exampleHabitEntries = computed<HabitEntry[]>(() => (
-  [-3, -2, -1, 0].map((offset) => {
+  [-6, -5, -4, -3, -2, -1, 0].map((offset) => {
     const now = '2024-01-01T00:00:00.000Z';
     return {
       id: `example-habit-entry-${offset}`,
@@ -1287,27 +1287,7 @@ function handleSaved() {
       </div>
 
       <div v-else-if="!activeHabits.length" class="min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)]">
-        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[34rem] flex-col gap-5">
-          <div class="flex flex-wrap items-center justify-end gap-3">
-            <UButton
-              label="Add Habit"
-              icon="i-lucide-plus"
-              color="neutral"
-              variant="outline"
-              size="lg"
-              class="app-soft-primary-action w-fit shrink-0 px-5"
-              @click="openCreate()"
-            />
-            <UButton
-              label="Clear Example"
-              color="neutral"
-              variant="ghost"
-              size="lg"
-              class="w-fit shrink-0 px-5 text-muted"
-              @click="dismissExample('habits')"
-            />
-          </div>
-
+        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[34rem] flex-col">
           <HabitSummaryCard
             :summary="exampleHabitCard"
             :show-history-footer="habitsShowHistoryFooter"
@@ -1316,6 +1296,31 @@ function handleSaved() {
             example
             @clear-example="dismissExample('habits')"
           />
+
+          <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--ui-bg-elevated)] px-5 py-4 shadow-sm">
+            <p class="text-center text-sm leading-relaxed text-toned">
+              This example habit shows progress history, the central log action, and the options menu you will use for charts and edits.
+            </p>
+            <div class="mt-3 flex flex-wrap justify-center gap-3">
+              <UButton
+                label="Add New Habit"
+                icon="i-lucide-plus"
+                color="neutral"
+                variant="outline"
+                size="md"
+                class="app-soft-primary-action w-fit shrink-0 px-5"
+                @click="openCreate()"
+              />
+              <UButton
+                label="Clear Example"
+                color="neutral"
+                variant="ghost"
+                size="md"
+                class="w-fit shrink-0 px-5 text-muted"
+                @click="dismissExample('habits')"
+              />
+            </div>
+          </div>
         </div>
 
         <UCard

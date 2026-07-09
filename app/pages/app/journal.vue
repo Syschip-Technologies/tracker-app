@@ -225,9 +225,13 @@ const journalExampleDayEntry = computed(() => (
   journalExample.value ? buildJournalExampleDayEntry(examplesFirstLoadedDate.value) : null
 ));
 const isSelectedEntryExample = computed(() => selectedEntry.value === journalExampleDayEntry.value?.date);
+const isJournalExampleDay = (dateKey: string) => dateKey === journalExampleDayEntry.value?.date;
 const getDisplayDay = (dateKey: string) => (
   dateKey === journalExampleDayEntry.value?.date ? journalExampleDayEntry.value : getDay(dateKey)
 );
+const openTodayEntry = () => {
+  handleCardClick(today);
+};
 const clearJournalExample = () => {
   dismissExample('journal');
   if (isSelectedEntryExample.value) {
@@ -860,7 +864,10 @@ const handleModalMediaCountChange = (payload: {
                 :days="monthSummary.visibleDays"
                 :get-day="getDisplayDay"
                 :today="today"
+                :is-example-day="isJournalExampleDay"
                 @open-day="handleCardClick"
+                @add-today-entry="openTodayEntry"
+                @clear-example="clearJournalExample"
               />
             </div>
           </div>
@@ -913,7 +920,10 @@ const handleModalMediaCountChange = (payload: {
                         :date-key="slot"
                         :entry="getDisplayDay(slot)"
                         :is-today="slot === today"
+                        :example="isJournalExampleDay(slot)"
                         @click="handleCardClick(slot)"
+                        @add-today-entry="openTodayEntry"
+                        @clear-example="clearJournalExample"
                       />
                       <div v-else class="h-full" aria-hidden="true" />
                     </template>
@@ -949,7 +959,10 @@ const handleModalMediaCountChange = (payload: {
                 :week="week"
                 :get-day="getDisplayDay"
                 :today="today"
+                :is-example-day="isJournalExampleDay"
                 @open-day="handleCardClick"
+                @add-today-entry="openTodayEntry"
+                @clear-example="clearJournalExample"
               />
             </div>
           </div>

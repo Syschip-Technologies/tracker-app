@@ -54,7 +54,7 @@ const summary = ref('');
 const journalEntry = ref('');
 const statusSelections = ref<JournalStatusSelections>({});
 const tagIds = ref<string[]>([]);
-const DEFAULT_WORKSPACE_PANEL = 'journal' as const;
+const DEFAULT_WORKSPACE_PANEL = 'memories' as const;
 const activePanel = ref<'journal' | 'memories' | null>(null);
 const lastPanel = ref<'journal' | 'memories'>(DEFAULT_WORKSPACE_PANEL);
 const tagPickerOpen = ref(false);
@@ -708,7 +708,7 @@ const selectInitialPanel = () => {
 
   if (!hasExtendedJournal && !hasExtendedMemories) return;
 
-  const targetPanel = hasExtendedJournal ? 'journal' : 'memories';
+  const targetPanel = hasExtendedMemories ? 'memories' : 'journal';
   if (
     initialPanelSelectionDateKey.value === props.dateKey
     && panelShellOpen.value
@@ -2283,22 +2283,6 @@ onBeforeUnmount(() => {
                   </div>
 
                   <div class="flex items-center gap-1.5">
-                    <span
-                      v-if="isReadonlyExample"
-                      class="rounded-full bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
-                    >
-                      Example
-                    </span>
-                    <UButton
-                      v-if="isReadonlyExample"
-                      color="neutral"
-                      variant="ghost"
-                      size="sm"
-                      class="text-muted"
-                      @click="emit('clearExample')"
-                    >
-                      Clear Example
-                    </UButton>
                     <UButton
                       color="neutral"
                       variant="ghost"
@@ -2627,31 +2611,31 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('journal')"
+                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    @click="togglePanel('memories')"
                   >
-                    <span>Journal</span>
+                    <span>Media</span>
 	                    <span
-	                      v-if="hasJournalContent"
-	                      class="inline-flex items-center justify-center"
+	                      v-if="expectedMediaCount > 0"
+	                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
+                        :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
 	                    >
-	                      <UIcon name="hugeicons:content-writing"/>
+	                      {{ expectedMediaCount }}
 	                    </span>
                   </button>
 
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('memories')"
+                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    @click="togglePanel('journal')"
                   >
-                    <span>Media</span>
+                    <span>Journal</span>
                     <span
-                      v-if="expectedMediaCount > 0"
-                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
-                      :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                      v-if="hasJournalContent"
+                      class="inline-flex items-center justify-center"
                     >
-                      {{ expectedMediaCount }}
+                      <UIcon name="hugeicons:content-writing"/>
                     </span>
                   </button>
                     </div>
