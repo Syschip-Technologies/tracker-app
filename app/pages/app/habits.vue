@@ -1468,7 +1468,7 @@ function handleSaved() {
                   class="app-soft-neutral-action min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
                   @click="dismissExample('habits')"
                 >
-                  <span class="whitespace-normal text-center leading-tight">Clear Example</span>
+                  <span class="whitespace-normal text-center leading-tight">Hide Example</span>
                 </UButton>
               </div>
             </div>

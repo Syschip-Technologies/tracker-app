@@ -2435,7 +2435,7 @@ watch(viewportDateKey, (dateKey) => {
                 class="app-soft-neutral-action rounded-md px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.12em] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
                 @click.stop="emit('hide-example')"
               >
-                Clear Example
+                Hide Example
               </button>
             </div>
             <div class="flex items-center justify-between gap-3">

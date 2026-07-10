@@ -316,7 +316,7 @@ const handleClick = () => {
             @click.stop="emit('addTodayEntry')"
           />
           <UButton
-            label="Clear Example"
+            label="Hide Example"
             color="neutral"
             variant="ghost"
             size="xs"
