@@ -77,6 +77,8 @@
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 17%, white 83%);
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
   --app-soft-primary-text: color-mix(in srgb, var(--ui-primary) 98%, white);
+  --login-auth-tab-selected-bg: var(--app-soft-primary-bg);
+  --login-auth-tab-selected-text: var(--app-soft-primary-text);
   --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 72%, var(--ui-border) 28%);
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 62%, var(--ui-border) 38%);
   --app-soft-secondary-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
@@ -245,7 +247,7 @@
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.18);
   --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 52%, var(--light-palette-200) 48%);
   --home-panel-elevated-bg: color-mix(in srgb, white 26%, var(--light-palette-100) 74%);
-  --home-panel-divider: color-mix(in srgb, var(--ui-color-neutral-600) 46%, var(--light-palette-400) 54%);
+  --home-panel-divider: color-mix(in srgb, var(--ui-color-neutral-700) 56%, var(--light-palette-400) 44%);
   --home-panel-shadow: 0 20px 34px -26px rgb(15 23 42 / 0.14), 0 8px 16px -18px rgb(15 23 42 / 0.06);
   --home-panel-highlight: rgb(255 255 255 / 0.16);
   --home-panel-muted: color-mix(in srgb, white 38%, var(--light-palette-100) 62%);
@@ -547,6 +549,8 @@ html.is-capacitor-native .native-safe-area-root {
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 50%, var(--ui-bg));
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
   --app-soft-primary-text: var(--color-white);
+  --login-auth-tab-selected-bg: color-mix(in srgb, var(--ui-primary) 40%, var(--ui-bg) 60%);
+  --login-auth-tab-selected-text: var(--color-white);
   --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 76%, var(--ui-color-neutral-700) 24%);
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 66%, var(--ui-color-neutral-700) 34%);
   --app-soft-secondary-border: color-mix(in srgb, var(--ui-color-neutral-600) 34%, var(--ui-border));
@@ -1626,6 +1630,14 @@ body.app-fullscreen-viewport-lock {
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--home-panel-divider) 36%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--home-panel-highlight) 80%, transparent);
+}
+
+.login-auth-tabs-list [data-slot="indicator"] {
+  background: var(--login-auth-tab-selected-bg) !important;
+}
+
+.login-auth-tabs-list [data-slot="trigger"][data-state="active"] {
+  color: var(--login-auth-tab-selected-text) !important;
 }
 
 .login-auth-action {
