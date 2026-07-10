@@ -34,8 +34,8 @@
   --mobile-press-bg: color-mix(in srgb, var(--ui-text-muted) 8%, transparent);
   --mobile-tab-inactive: var(--color-slate-400);
   --mobile-dim-overlay: rgb(15 23 42 / 0.44);
-  --app-skeleton-base: color-mix(in srgb, var(--ui-border) 42%, var(--ui-bg-muted));
-  --app-skeleton-highlight: color-mix(in srgb, white 72%, var(--ui-bg-muted));
+  --mobile-skeleton-base: rgb(226 232 240);
+  --mobile-skeleton-highlight: rgb(203 213 225);
 
   /* Color scheme */
   color-scheme: light;
@@ -675,8 +675,8 @@ html.is-capacitor-native .native-safe-area-root {
 }
 
 .mobile-section-label {
-  margin: 0 0 5px;
-  font-size: 10.5px;
+  margin: 0 0 7px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -691,12 +691,12 @@ html.is-capacitor-native .native-safe-area-root {
 }
 
 .mobile-row {
-  min-height: 52px;
+  min-height: 62px;
   width: 100%;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 9px 14px;
+  padding: 11px 14px;
   color: var(--ui-text);
   background: transparent;
   border-bottom: 1px solid var(--ui-border);
@@ -737,8 +737,9 @@ html.is-capacitor-native .native-safe-area-root {
 .mobile-row-title {
   display: block;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--ui-text-highlighted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -746,9 +747,10 @@ html.is-capacitor-native .native-safe-area-root {
 
 .mobile-row-description {
   display: block;
-  margin-top: 1px;
+  margin-top: 2px;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12.5px;
+  line-height: 1.35;
   color: var(--ui-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -756,7 +758,7 @@ html.is-capacitor-native .native-safe-area-root {
 
 .mobile-form-row {
   display: block;
-  padding: 10px 14px;
+  padding: 13px 14px;
   border-bottom: 1px solid var(--ui-border);
 }
 
@@ -766,8 +768,8 @@ html.is-capacitor-native .native-safe-area-root {
 
 .mobile-form-label {
   display: block;
-  margin-bottom: 5px;
-  font-size: 11px;
+  margin-bottom: 7px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ui-text-muted);
 }
@@ -781,10 +783,10 @@ html.is-capacitor-native .native-safe-area-root {
 
 .mobile-media-strip {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
   border-top: 1px solid var(--ui-border);
-  padding: 8px 14px;
+  padding: 10px 14px;
   scrollbar-width: none;
 }
 
@@ -793,8 +795,8 @@ html.is-capacitor-native .native-safe-area-root {
 }
 
 .mobile-media-card {
-  width: 58px;
-  height: 58px;
+  width: 72px;
+  height: 72px;
   flex: 0 0 auto;
   overflow: hidden;
   border: 1px solid var(--ui-border);
@@ -804,18 +806,19 @@ html.is-capacitor-native .native-safe-area-root {
 
 .mobile-state {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   border-radius: var(--mobile-surface-radius);
-  padding: 14px 18px;
+  padding: 17px 18px;
   background: var(--ui-bg-elevated);
   border: 1px solid var(--ui-border);
 }
 
 .mobile-skeleton {
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--app-skeleton-base) 25%, var(--app-skeleton-highlight) 50%, var(--app-skeleton-base) 75%);
+  background: linear-gradient(90deg, var(--mobile-skeleton-base) 25%, var(--mobile-skeleton-highlight) 50%, var(--mobile-skeleton-base) 75%);
   background-size: 200% 100%;
   animation: mobile-shimmer 1.4s ease infinite;
+  opacity: 0.98;
 }
 
 @keyframes mobile-shimmer {
@@ -828,8 +831,8 @@ html.is-capacitor-native .native-safe-area-root {
   color-scheme: dark;
   --mobile-tab-inactive: rgb(255 255 255 / 0.32);
   --mobile-press-bg: rgb(255 255 255 / 0.06);
-  --app-skeleton-base: color-mix(in srgb, white 8%, var(--ui-bg-muted));
-  --app-skeleton-highlight: color-mix(in srgb, white 16%, var(--ui-bg-muted));
+  --mobile-skeleton-base: color-mix(in srgb, white 11%, var(--ui-bg-muted));
+  --mobile-skeleton-highlight: color-mix(in srgb, white 20%, var(--ui-bg-muted));
 
   /* background and surface tokens (dark) */
   --ui-bg: var(--ui-color-neutral-900);

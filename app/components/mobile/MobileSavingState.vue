@@ -12,7 +12,7 @@ withDefaults(defineProps<{
 
 <template>
   <div
-    class="inline-flex min-h-5 items-center gap-1.5 rounded-full border px-2 text-[10.5px] font-semibold"
+    class="inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold"
     :class="{
       'border-primary/25 bg-primary/10 text-primary': state === 'saving',
       'border-success/30 bg-success/10 text-success': state === 'saved',
@@ -23,7 +23,7 @@ withDefaults(defineProps<{
   >
     <UIcon
       :name="state === 'failed' ? 'i-lucide-circle-alert' : state === 'saved' ? 'i-lucide-check' : 'i-lucide-loader-circle'"
-      class="size-3"
+      class="size-3.5"
       :class="{ 'animate-spin': state === 'saving' || busy && state === 'saving' }"
       aria-hidden="true"
     />
