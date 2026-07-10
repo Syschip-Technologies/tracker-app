@@ -245,7 +245,7 @@
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.18);
   --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 52%, var(--light-palette-200) 48%);
   --home-panel-elevated-bg: color-mix(in srgb, white 26%, var(--light-palette-100) 74%);
-  --home-panel-divider: color-mix(in srgb, var(--ui-color-neutral-500) 42%, var(--light-palette-400) 58%);
+  --home-panel-divider: color-mix(in srgb, var(--ui-color-neutral-600) 46%, var(--light-palette-400) 54%);
   --home-panel-shadow: 0 20px 34px -26px rgb(15 23 42 / 0.14), 0 8px 16px -18px rgb(15 23 42 / 0.06);
   --home-panel-highlight: rgb(255 255 255 / 0.16);
   --home-panel-muted: color-mix(in srgb, white 38%, var(--light-palette-100) 62%);

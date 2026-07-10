@@ -679,7 +679,7 @@ const providers = [
     label: 'Google',
     icon: 'i-simple-icons-google',
     color: 'primary' as const,
-    variant: 'outline' as const,
+    variant: 'solid' as const,
     size: 'lg' as const,
     class: 'login-auth-action py-3',
     onClick: handleGoogleSignIn,
@@ -790,7 +790,7 @@ async function tryDemo() {
               :providers="providers"
               :schema="signInSchema"
               :validate-on="authFormValidateOn"
-              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'outline', size: 'lg', class: 'login-auth-action py-3' }"
+              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'lg', class: 'login-auth-action py-3' }"
               @submit="handleSignIn"
               @update:model-value="handleEmailUpdate"
             />
@@ -814,7 +814,7 @@ async function tryDemo() {
               :providers="providers"
               :schema="signUpSchema"
               :validate-on="authFormValidateOn"
-              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'outline', size: 'lg', class: 'login-auth-action py-3' }"
+              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'solid', size: 'lg', class: 'login-auth-action py-3' }"
               @submit="handleSignUp"
             />
           </div>
@@ -829,17 +829,20 @@ async function tryDemo() {
           body: 'relative'
         }"
       >
-        <div class="flex items-start gap-3">
+        <div class="flex items-stretch gap-3">
           <UIcon name="i-lucide-flask-conical" class="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-          <div class="flex-1">
+          <div class="min-w-0 flex-1">
             <h3 class="font-semibold mb-1">Try Demo</h3>
-            <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
+            <p class="text-sm text-muted">Explore the app with sample data.</p>
+          </div>
+          <div class="w-px shrink-0 bg-[color:var(--home-panel-divider)]" />
+          <div class="flex shrink-0 items-center">
             <UButton
               color="primary"
-              variant="outline"
-              class="login-auth-action py-3"
+              variant="solid"
+              class="login-auth-action max-w-[7.5rem] justify-center whitespace-normal py-2 text-center leading-tight"
               trailing-icon="i-lucide-arrow-right"
-              size="lg"
+              size="sm"
               :loading="demoLoading"
               :disabled="loading || demoLoading"
               @click="tryDemo"
