@@ -636,6 +636,12 @@ const tabs = [
   { label: 'Sign up', value: 1 }
 ];
 const authFormValidateOn: Array<'input' | 'blur' | 'change' | 'focus'> = [];
+const authFormSeparator = {
+  label: 'or',
+  ui: {
+    border: 'border-[color:var(--login-auth-divider)]'
+  }
+};
 
 const signInFields = computed(() => [
   {
@@ -732,7 +738,7 @@ async function tryDemo() {
 
       <UCard
         :ui="{
-          root: 'login-flow-card home-dashboard-card w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+          root: 'login-auth-card login-flow-card home-dashboard-card w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
           header: 'relative',
           body: 'relative'
         }"
@@ -788,6 +794,7 @@ async function tryDemo() {
               ref="signInForm"
               :fields="signInFields"
               :providers="providers"
+              :separator="authFormSeparator"
               :schema="signInSchema"
               :validate-on="authFormValidateOn"
               :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'subtle', size: 'lg', class: 'login-auth-action py-3' }"
@@ -812,6 +819,7 @@ async function tryDemo() {
             <UAuthForm
               :fields="signUpFields"
               :providers="providers"
+              :separator="authFormSeparator"
               :schema="signUpSchema"
               :validate-on="authFormValidateOn"
               :submit="{ label: 'Create account', loading, color: 'primary', variant: 'subtle', size: 'lg', class: 'login-auth-action py-3' }"
