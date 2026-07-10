@@ -2,6 +2,7 @@ import { isJournalPresetSwatch, type JournalPresetSwatch, type JournalSwatch } f
 
 const JOURNAL_SWATCH_VARS: Record<JournalPresetSwatch, string> = {
   emerald: '--color-emerald-500',
+  green: '--color-green-500',
   amber: '--color-amber-500',
   yellow: '--color-yellow-500',
   rose: '--color-rose-500',

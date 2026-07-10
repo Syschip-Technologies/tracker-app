@@ -91,6 +91,9 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
           const option = { ...(optionLike as Record<string, unknown>) };
           const defaultOption = defaultSeriesMatch?.options[index];
           option.swatch = coerceJournalSwatch(option.swatch, defaultOption?.swatch ?? 'blue');
+          if (series.id === JOURNAL_MOOD_SERIES_ID && option.id === 'great' && option.swatch === 'emerald') {
+            option.swatch = 'green';
+          }
           return option;
         });
       }

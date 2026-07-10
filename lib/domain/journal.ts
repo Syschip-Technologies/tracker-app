@@ -4,6 +4,7 @@ export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
 
 export const JOURNAL_PRESET_SWATCH_VALUES = [
   'emerald',
+  'green',
   'amber',
   'yellow',
   'rose',
@@ -28,6 +29,7 @@ export const journalSwatchSchema = z.union([journalPresetSwatchSchema, journalCu
 const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const PRESET_HEX_SWATCH_ALIASES: Record<string, JournalPresetSwatch> = {
   '#10b981': 'emerald',
+  '#22c55e': 'green',
   '#f59e0b': 'amber',
   '#eab308': 'yellow',
   '#f43f5e': 'rose',
@@ -46,7 +48,7 @@ const LEGACY_SWATCH_ALIASES: Record<string, JournalPresetSwatch> = {
   aqua: 'cyan',
   cobalt: 'blue',
   fuchsia: 'pink',
-  green: 'emerald',
+  green: 'green',
   indigo: 'violet',
   lavender: 'violet',
   leaf: 'lime',
@@ -110,6 +112,7 @@ export const JOURNAL_MOOD_SERIES_ID = 'mood';
 
 export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: string }> = [
   { value: 'emerald', label: 'Emerald' },
+  { value: 'green', label: 'Green' },
   { value: 'amber', label: 'Amber' },
   { value: 'yellow', label: 'Yellow' },
   { value: 'rose', label: 'Rose' },
@@ -152,7 +155,7 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
     source: 'preset',
     enabled: true,
     options: [
-      { id: 'great', label: 'Great', swatch: 'emerald', sortOrder: 0 },
+      { id: 'great', label: 'Great', swatch: 'green', sortOrder: 0 },
       { id: 'okay', label: 'Okay', swatch: 'yellow', sortOrder: 1 },
       { id: 'challenging', label: 'Challenging', swatch: 'rose', sortOrder: 2 }
     ]
@@ -210,6 +213,7 @@ export const isJournalPresetSwatch = (swatch: JournalSwatch): swatch is JournalP
 export const AUTO_TAG_SWATCH_ORDER = [
   'blue',
   'emerald',
+  'green',
   'rose',
   'violet',
   'cyan',
