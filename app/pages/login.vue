@@ -62,10 +62,6 @@ watch(authBootstrapReady, (ready) => {
 }, { immediate: true });
 
 const activeTab = ref(0);
-const tabButtonClass = (index: number) => [
-  'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
-  activeTab.value === index ? 'login-auth-tab-selected' : 'login-auth-tab-idle'
-];
 
 watchEffect(() => {
   if (route.query.tab === 'signup') {
@@ -636,9 +632,10 @@ const handleGoogleSignIn = async () => {
 };
 
 const tabs = [
-  { label: 'Log in' },
-  { label: 'Sign up' }
+  { label: 'Log in', value: 0 },
+  { label: 'Sign up', value: 1 }
 ];
+const authFormValidateOn: Array<'input' | 'blur' | 'change' | 'focus'> = [];
 
 const signInFields = computed(() => [
   {
@@ -681,10 +678,10 @@ const providers = [
   {
     label: 'Google',
     icon: 'i-simple-icons-google',
-    color: 'neutral' as const,
+    color: 'primary' as const,
     variant: 'soft' as const,
     size: 'lg' as const,
-    class: 'app-soft-primary-action py-3',
+    class: 'login-auth-action py-3',
     onClick: handleGoogleSignIn,
   },
 ];
@@ -741,16 +738,15 @@ async function tryDemo() {
         }"
       >
         <template #header>
-          <div class="flex gap-1 p-1 rounded-lg">
-            <button
-              v-for="(tab, index) in tabs"
-              :key="index"
-              :class="tabButtonClass(index)"
-              @click="activeTab = index"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
+          <UTabs
+            v-model="activeTab"
+            :items="tabs"
+            :content="false"
+            color="primary"
+            variant="pill"
+            class="w-full"
+            :ui="{ list: 'login-auth-tabs-list', trigger: 'flex-1' }"
+          />
         </template>
 
         <UAlert
@@ -793,7 +789,8 @@ async function tryDemo() {
               :fields="signInFields"
               :providers="providers"
               :schema="signInSchema"
-              :submit="{ label: 'Sign in', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
+              :validate-on="authFormValidateOn"
+              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'outline', size: 'lg', class: 'login-auth-action py-3' }"
               @submit="handleSignIn"
               @update:model-value="handleEmailUpdate"
             />
@@ -816,7 +813,8 @@ async function tryDemo() {
               :fields="signUpFields"
               :providers="providers"
               :schema="signUpSchema"
-              :submit="{ label: 'Create account', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
+              :validate-on="authFormValidateOn"
+              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'outline', size: 'lg', class: 'login-auth-action py-3' }"
               @submit="handleSignUp"
             />
           </div>
