@@ -1,4 +1,5 @@
-const MOBILE_SHELL_PREVIEW_KEY = 'tracker.mobile.shell.preview.v1'
+const MOBILE_SHELL_PREVIEW_ROUTE = '/app/mobile-shell-preview'
+const LEGACY_MOBILE_SHELL_PREVIEW_KEY = 'tracker.mobile.shell.preview.v1'
 
 function queryToPreview(value: unknown): boolean | null {
   const raw = Array.isArray(value) ? value[0] : value
@@ -12,37 +13,25 @@ function queryToPreview(value: unknown): boolean | null {
 
 export function useMobileShellRuntime() {
   const route = useRoute()
-  const preview = useState('mobile.shell.preview', () => queryToPreview(route.query.mobileShell) === true)
-  const initialized = useState('mobile.shell.preview.initialized', () => false)
 
-  const applyPreviewPreference = () => {
-    if (!import.meta.client) return
-
+  const routePreview = computed(() => {
     const queryPreference = queryToPreview(route.query.mobileShell)
-    if (queryPreference !== null) {
-      preview.value = queryPreference
-      localStorage.setItem(MOBILE_SHELL_PREVIEW_KEY, queryPreference ? '1' : '0')
-    } else if (!initialized.value) {
-      preview.value = localStorage.getItem(MOBILE_SHELL_PREVIEW_KEY) === '1'
-    }
+    if (queryPreference !== null) return queryPreference
+    return route.path === MOBILE_SHELL_PREVIEW_ROUTE
+  })
 
-    initialized.value = true
-    document.documentElement.classList.toggle('is-mobile-shell-preview', preview.value)
-  }
+  const isNative = computed(() => import.meta.client && isCapacitorNativeRuntime())
+  const isPreview = computed(() => routePreview.value)
+  const useMobileShell = computed(() => isNative.value || isPreview.value)
 
   if (import.meta.client) {
-    applyPreviewPreference()
-    onMounted(applyPreviewPreference)
-    watch(() => route.query.mobileShell, applyPreviewPreference)
-    watch(preview, (enabled) => {
-      document.documentElement.classList.toggle('is-mobile-shell-preview', enabled)
+    localStorage.removeItem(LEGACY_MOBILE_SHELL_PREVIEW_KEY)
+
+    watchEffect(() => {
+      localStorage.removeItem(LEGACY_MOBILE_SHELL_PREVIEW_KEY)
+      document.documentElement.classList.toggle('is-mobile-shell-preview', isPreview.value)
     })
   }
-
-  const queryPreference = computed(() => queryToPreview(route.query.mobileShell))
-  const isNative = computed(() => import.meta.client && isCapacitorNativeRuntime())
-  const isPreview = computed(() => queryPreference.value ?? (import.meta.client && preview.value))
-  const useMobileShell = computed(() => isNative.value || isPreview.value)
 
   return {
     isNative,
