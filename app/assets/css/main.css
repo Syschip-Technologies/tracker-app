@@ -245,7 +245,7 @@
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.18);
   --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 52%, var(--light-palette-200) 48%);
   --home-panel-elevated-bg: color-mix(in srgb, white 26%, var(--light-palette-100) 74%);
-  --home-panel-divider: color-mix(in srgb, var(--light-palette-400) 62%, var(--light-palette-300) 38%);
+  --home-panel-divider: color-mix(in srgb, var(--light-palette-400) 82%, var(--light-palette-300) 18%);
   --home-panel-shadow: 0 20px 34px -26px rgb(15 23 42 / 0.14), 0 8px 16px -18px rgb(15 23 42 / 0.06);
   --home-panel-highlight: rgb(255 255 255 / 0.16);
   --home-panel-muted: color-mix(in srgb, white 38%, var(--light-palette-100) 62%);
@@ -1621,32 +1621,15 @@ body.app-fullscreen-viewport-lock {
   box-shadow: none;
 }
 
-.login-auth-tab-idle {
-  background: color-mix(in srgb, var(--home-panel-input-bg) 68%, var(--home-panel-bg) 32%) !important;
-  color: var(--ui-text-muted) !important;
-  box-shadow: none !important;
+.login-auth-tabs-list {
+  background: color-mix(in srgb, var(--home-panel-input-bg) 84%, var(--home-panel-bg) 16%) !important;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--home-panel-divider) 36%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--home-panel-highlight) 80%, transparent);
 }
 
-.login-auth-tab-idle:hover,
-.login-auth-tab-idle:focus-visible {
-  background: var(--home-panel-elevated-bg) !important;
-  color: var(--ui-text) !important;
-  box-shadow: none !important;
-}
-
-.login-auth-tab-selected {
-  border-color: var(--app-soft-primary-border) !important;
-  background: var(--app-soft-primary-bg) !important;
-  color: var(--app-soft-primary-text) !important;
-  box-shadow: none !important;
-}
-
-.login-auth-tab-selected:hover,
-.login-auth-tab-selected:focus-visible {
-  border-color: var(--app-soft-primary-border) !important;
-  background: var(--app-soft-primary-hover-bg) !important;
-  color: var(--app-soft-primary-text) !important;
-  box-shadow: none !important;
+.login-auth-action {
+  font-weight: 600;
 }
 
 .app-soft-secondary-action {
