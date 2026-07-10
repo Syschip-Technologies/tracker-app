@@ -97,7 +97,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
         :rows="2"
         autoresize
         placeholder="What's on your mind..."
-        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-sm px-4 py-3 text-base leading-relaxed shadow-none focus:ring-1 focus:ring-default/15' }"
+        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-sm px-4 py-3 text-base leading-relaxed !border-transparent !ring-0 shadow-none focus:!ring-0 focus-visible:!ring-0' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
@@ -188,7 +188,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
           variant="ghost"
           size="sm"
           class="home-journal-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-          :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none' }"
+          :ui="{ base: '!ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none' }"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >
