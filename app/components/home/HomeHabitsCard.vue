@@ -281,6 +281,10 @@ const completionStatusDotClass = (item: HomeHabitSummaryItem | DisplayHabitItem)
       : ''
 );
 
+const isCompletedHabit = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
+  transitionTargetBucket(item) === 'completed' || item.bucket === 'completed'
+);
+
 const sectionCountClass = (section: { key: SectionKey; count: number }) => {
   const toneClass = section.count === 0
     ? 'bg-muted/55 text-muted opacity-80'
@@ -412,7 +416,15 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                           :class="[statusDotClass(item), completionStatusDotClass(item)]"
                           aria-hidden="true"
                         />
-		                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+		                    <div class="flex min-w-0 flex-1 items-start gap-1.5">
+                          <div class="line-clamp-2 min-w-0 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+                          <UIcon
+                            v-if="isCompletedHabit(item)"
+                            name="i-bi-patch-check-fill"
+                            class="mt-[0.08rem] size-4 shrink-0 text-[var(--journal-green-text)]"
+                            aria-label="Completed"
+                          />
+                        </div>
 	                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
 	                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
 	                      <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
