@@ -2361,30 +2361,15 @@ watch(viewportDateKey, (dateKey) => {
                 :class="mediaStripTransitionClass(`event:${layout.entry.event.id}`)"
                 :style="[layout.previewPlan.stripStyle, eventMediaStripView(layout).contentStyle]"
               >
-                <button
+                <StoryMediaStripTile
                   v-for="tile in eventMediaStripView(layout).tiles"
                   :key="tile.media.id"
-                  type="button"
-                  class="relative flex h-full shrink-0 snap-center items-center justify-center overflow-visible bg-transparent"
-                  :style="tile.itemStyle"
-                  @click.stop="openLightbox(layout.entry.event.title, layout.previewPlan.mediaItems, tile.originalIndex)"
-                >
-                  <img
-                    :src="eventMediaUrl(tile.media)!"
-                    alt=""
-                    class="block h-full w-auto max-w-none rounded-[10px]"
-                    loading="lazy"
-                    decoding="async"
-                  >
-                  <span
-                    v-if="tile.media.mediaKind === 'video'"
-                    class="pointer-events-none absolute inset-0 flex items-center justify-center"
-                  >
-                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md">
-                      <UIcon name="i-lucide-play" class="ml-0.5 h-3.5 w-3.5 fill-current" />
-                    </span>
-                  </span>
-                </button>
+                  :media="tile.media"
+                  :src="eventMediaUrl(tile.media)!"
+                  :item-style="tile.itemStyle"
+                  :aria-label="tile.media.mediaKind === 'video' ? 'Open video' : 'Open photo'"
+                  @open="openLightbox(layout.entry.event.title, layout.previewPlan.mediaItems, tile.originalIndex)"
+                />
               </div>
             </div>
             <button
@@ -2574,30 +2559,15 @@ watch(viewportDateKey, (dateKey) => {
                 :class="mediaStripTransitionClass(`phase:${marker.phase.id}`)"
                 :style="[marker.previewPlan.stripStyle, phaseMediaStripView(marker).contentStyle]"
               >
-                <button
+                <StoryMediaStripTile
                   v-for="tile in phaseMediaStripView(marker).tiles"
                   :key="tile.media.id"
-                  type="button"
-                  class="relative flex h-full shrink-0 snap-center items-center justify-center overflow-visible bg-transparent"
-                  :style="tile.itemStyle"
-                  @click.stop="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
-                >
-                  <img
-                    :src="eventMediaUrl(tile.media)!"
-                    alt=""
-                    class="block h-full w-auto max-w-none rounded-[10px]"
-                    loading="lazy"
-                    decoding="async"
-                  >
-                  <span
-                    v-if="tile.media.mediaKind === 'video'"
-                    class="pointer-events-none absolute inset-0 flex items-center justify-center"
-                  >
-                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md">
-                      <UIcon name="i-lucide-play" class="ml-0.5 h-3.5 w-3.5 fill-current" />
-                    </span>
-                  </span>
-                </button>
+                  :media="tile.media"
+                  :src="eventMediaUrl(tile.media)!"
+                  :item-style="tile.itemStyle"
+                  :aria-label="tile.media.mediaKind === 'video' ? 'Open video' : 'Open photo'"
+                  @open="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
+                />
               </div>
             </div>
             <button
