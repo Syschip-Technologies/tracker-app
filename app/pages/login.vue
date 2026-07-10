@@ -740,7 +740,7 @@ async function tryDemo() {
         :ui="{
           root: 'login-auth-card login-flow-card home-dashboard-card w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
           header: 'relative',
-          body: 'relative'
+          body: 'relative border-t border-[color:var(--login-auth-divider)]'
         }"
       >
         <template #header>
