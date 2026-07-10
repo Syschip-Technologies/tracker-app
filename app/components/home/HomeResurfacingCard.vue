@@ -435,7 +435,7 @@ watch(
           class="app-soft-neutral-action mx-auto inline-flex h-fit self-center rounded-md px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           @click="emit('hideExample')"
         >
-          <span>Clear<br>Example</span>
+          <span>Hide<br>Example</span>
         </button>
       </div>
     </div>

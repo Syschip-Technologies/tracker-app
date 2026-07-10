@@ -36,7 +36,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
     return [[
       { label: 'Chart', icon: 'i-lucide-bar-chart-3', disabled: true },
       { label: 'Edit', icon: 'i-lucide-pencil', disabled: true },
-      { label: 'Clear Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
+      { label: 'Hide Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
     ]];
   }
   return [[
