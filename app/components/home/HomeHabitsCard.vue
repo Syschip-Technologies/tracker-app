@@ -316,7 +316,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Habits"
       >
-        <UIcon name="i-lucide-check-circle-2" class="size-4 mr-1" />
+        <UIcon name="i-lucide-circle-check-big" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Habits</h2>
       </NuxtLink>
     </template>
