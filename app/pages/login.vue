@@ -739,7 +739,7 @@ async function tryDemo() {
       <UCard
         :ui="{
           root: 'login-auth-card login-flow-card home-dashboard-card w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
-          header: 'relative',
+          header: 'relative p-0 sm:p-0',
           body: 'relative border-t border-[color:var(--login-auth-divider)]'
         }"
       >
@@ -751,7 +751,11 @@ async function tryDemo() {
             color="primary"
             variant="pill"
             class="w-full"
-            :ui="{ list: 'login-auth-tabs-list', trigger: 'flex-1' }"
+            :ui="{
+              list: 'login-auth-tabs-list w-full gap-0 rounded-none p-0',
+              indicator: 'login-auth-tabs-indicator rounded-none',
+              trigger: 'flex-1 rounded-none'
+            }"
           />
         </template>
 
