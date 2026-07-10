@@ -305,7 +305,7 @@
   --story-active-chip-border-strength: 35%;
   --story-active-chip-text-strength: 72%;
   --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 72%, var(--ui-text-highlighted));
-  --resurface-journal-accent: var(--color-green-500);
+  --resurface-journal-accent: var(--color-blue-500);
   --resurface-story-accent: var(--color-amber-500);
   --resurface-habit-accent: var(--color-green-500);
   --resurface-habit-surface: color-mix(in srgb, var(--resurface-habit-accent) 7%, var(--ui-bg));
@@ -782,7 +782,7 @@ html.is-capacitor-native .native-safe-area-root {
   --story-active-chip-border-strength: 35%;
   --story-active-chip-text-strength: 72%;
   --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 70%, var(--ui-text-muted));
-  --resurface-journal-accent: var(--color-green-500);
+  --resurface-journal-accent: var(--color-blue-500);
   --resurface-story-accent: var(--color-amber-500);
   --resurface-habit-accent: var(--color-green-500);
   --resurface-habit-surface: color-mix(in srgb, var(--resurface-habit-accent) 14%, var(--ui-bg));
