@@ -2701,7 +2701,7 @@ watch(viewportDateKey, (dateKey) => {
           >
             <p class="text-left text-sm leading-relaxed text-toned">
               This is an example Phase. <br />
-              Phases are chapters of periods of your life that you'd like to remember.
+              Phases are chapters or periods of your life that you'd like to remember.
             </p>
             <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
             <div class="flex flex-wrap justify-center gap-2">
