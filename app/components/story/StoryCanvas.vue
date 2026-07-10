@@ -2482,7 +2482,7 @@ watch(viewportDateKey, (dateKey) => {
               {{ layout.entry.event.description }}
             </p>
             <button
-              v-if="eventDescriptionCanExpand(layout)"
+              v-if="!props.exampleMode && eventDescriptionCanExpand(layout)"
               type="button"
               class="ml-auto mt-2 block text-right text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-75 transition-opacity hover:opacity-100"
               @click.stop="setEventDescriptionExpanded(layout.entry.event.id, !eventDescriptionExpanded(layout.entry.event.id))"
@@ -2664,7 +2664,7 @@ watch(viewportDateKey, (dateKey) => {
             </div>
           </div>
           <div
-            v-if="marker.previewPlan.descriptionLines > 0"
+            v-if="!props.exampleMode && marker.previewPlan.descriptionLines > 0"
             class="relative overflow-hidden px-4 pb-4"
             :class="marker.previewPlan.mediaItems.length ? 'pt-3' : 'pt-0'"
             :style="phaseMarkerColorSurfaceStyle(marker)"
