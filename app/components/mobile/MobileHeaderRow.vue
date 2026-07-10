@@ -6,13 +6,13 @@ defineProps<{
 </script>
 
 <template>
-  <header class="mb-4 flex min-h-11 items-center gap-3">
+  <header class="mobile-page-header">
     <slot name="before" />
     <div class="min-w-0 flex-1">
-      <h1 v-if="title" class="truncate text-lg font-semibold text-highlighted">
+      <h1 v-if="title" class="mobile-page-title truncate">
         {{ title }}
       </h1>
-      <p v-if="description" class="mt-0.5 line-clamp-2 text-sm text-muted">
+      <p v-if="description" class="mobile-page-description line-clamp-2">
         {{ description }}
       </p>
     </div>

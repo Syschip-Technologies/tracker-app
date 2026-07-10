@@ -9,7 +9,7 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <section class="min-h-full" :class="padded ? 'px-4 py-4' : ''">
+  <section class="min-h-full" :class="padded ? 'mobile-page' : ''">
     <MobileHeaderRow
       v-if="title || description || $slots.actions || $slots.before"
       :title="title"

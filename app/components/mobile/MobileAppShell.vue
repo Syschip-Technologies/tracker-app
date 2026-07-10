@@ -1,6 +1,10 @@
 <script setup lang="ts">
 const route = useRoute()
 
+defineProps<{
+  settingsActive?: boolean
+}>()
+
 const emit = defineEmits<{
   settings: []
 }>()
@@ -21,6 +25,7 @@ const activeTab = computed(() => {
     </main>
     <MobileBottomTabs
       :active-key="activeTab"
+      :settings-active="settingsActive"
       @settings="emit('settings')"
     />
   </div>

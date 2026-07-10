@@ -7,9 +7,9 @@ defineProps<{
 </script>
 
 <template>
-  <label class="block py-3">
-    <span class="block text-sm font-medium text-highlighted">{{ label }}</span>
-    <span v-if="description" class="mt-0.5 block text-xs text-muted">{{ description }}</span>
+  <label class="mobile-form-row">
+    <span class="mobile-form-label">{{ label }}</span>
+    <span v-if="description" class="mb-2 block text-xs text-muted">{{ description }}</span>
     <span class="mt-2 block">
       <slot />
     </span>
