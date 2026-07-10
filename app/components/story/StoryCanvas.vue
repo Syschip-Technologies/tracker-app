@@ -2496,14 +2496,14 @@ watch(viewportDateKey, (dateKey) => {
             @click.stop
           >
             <p class="text-left text-sm leading-relaxed text-toned">
-              This is an example memory in My Story. Memories are dated moments that give shape to your timeline.
+              This is an example Memory. <br />Memories are dated events, with optional photos, videos, and descriptions.
             </p>
             <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
             <div class="flex flex-wrap justify-center gap-2">
               <UButton
                 color="neutral"
                 variant="ghost"
-                size="xs"
+                size="sm"
                 class="app-soft-primary-action"
                 @click.stop="emit('create-event', nowKey)"
               >
@@ -2512,7 +2512,7 @@ watch(viewportDateKey, (dateKey) => {
               <UButton
                 color="neutral"
                 variant="ghost"
-                size="xs"
+                size="sm"
                 class="app-soft-neutral-action"
                 @click.stop="emit('hide-example')"
               >
@@ -2700,14 +2700,15 @@ watch(viewportDateKey, (dateKey) => {
             @click.stop
           >
             <p class="text-left text-sm leading-relaxed text-toned">
-              This is an example phase. Phases are longer chapters that collect related memories across a season of life.
+              This is an example Phase. <br />
+              Phases are chapters of periods of your life that you'd like to remember.
             </p>
             <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
             <div class="flex flex-wrap justify-center gap-2">
               <UButton
                 color="neutral"
                 variant="ghost"
-                size="xs"
+                size="sm"
                 class="app-soft-primary-action"
                 @click.stop="emit('create-phase', nowKey)"
               >
@@ -2716,7 +2717,7 @@ watch(viewportDateKey, (dateKey) => {
               <UButton
                 color="neutral"
                 variant="ghost"
-                size="xs"
+                size="sm"
                 class="app-soft-neutral-action"
                 @click.stop="emit('hide-example')"
               >

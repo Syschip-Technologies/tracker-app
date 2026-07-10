@@ -232,7 +232,7 @@ export function buildJournalExampleDayEntry(firstLoadedDate: string): DayEntry {
 export const FIRST_LOAD_EXAMPLES = {
   story: storyExampleSchema.parse({
     phase: {
-      title: 'Joseph {heart} Clara',
+      title: 'Joseph ❤️ Clara',
       startDate: '2022-02-14',
       endDate: null,
       colorKey: 'rose',
@@ -240,10 +240,10 @@ export const FIRST_LOAD_EXAMPLES = {
       media: [FIRST_LOAD_EXAMPLE_MEDIA.phase1, FIRST_LOAD_EXAMPLE_MEDIA.phase2, FIRST_LOAD_EXAMPLE_MEDIA.phase3]
     },
     event: {
-      title: 'Bali trip to remember {plane}',
+      title: 'Bali trip to remember!',
       eventDate: '2023-08-18',
       colorKey: 'cyan',
-      description: 'A trip that still feels warm in memory: airport coffee, long beach walks, and the kind of laughter that makes a week feel larger than it was.',
+      description: 'The girl\'s trip finally left the chat! We had a blast - the nightlife was crazy, the beaches were beautiful and we all drank a little too much. Can\'t wait for the next one!',
       media: [FIRST_LOAD_EXAMPLE_MEDIA.event1, FIRST_LOAD_EXAMPLE_MEDIA.event2]
     }
   }),
