@@ -108,6 +108,10 @@ type EventMediaPreviewTile = {
   itemStyle: Record<string, string>;
 };
 
+type StoryTitleSegment =
+  | { kind: 'text'; value: string }
+  | { kind: 'icon'; token: 'heart' | 'plane'; icon: string; label: string };
+
 type EventMediaStripView = {
   tiles: EventMediaPreviewTile[];
   contentStyle: Record<string, string>;
@@ -458,6 +462,34 @@ const lightboxOpen = ref(false);
 const lightboxItems = ref<StoryEventMediaItem[]>([]);
 const lightboxIndex = ref(0);
 const lightboxEventTitle = ref('');
+
+const storyTitleIconByToken = {
+  heart: { icon: 'i-lucide-heart', label: 'Heart' },
+  plane: { icon: 'i-lucide-plane', label: 'Travel' }
+} as const;
+
+const storyTitleSegments = (title: string): StoryTitleSegment[] => {
+  const segments: StoryTitleSegment[] = [];
+  const tokenPattern = /\{(heart|plane|aeroplane)\}/gi;
+  let cursor = 0;
+  const pushText = (value: string) => {
+    const normalised = value.replace(/\s+/g, ' ').trim();
+    if (normalised) segments.push({ kind: 'text', value: normalised });
+  };
+  for (const match of title.matchAll(tokenPattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) {
+      pushText(title.slice(cursor, index));
+    }
+    const token = match[1]?.toLowerCase() === 'heart' ? 'heart' : 'plane';
+    segments.push({ kind: 'icon', token, ...storyTitleIconByToken[token] });
+    cursor = index + match[0].length;
+  }
+  if (cursor < title.length) {
+    pushText(title.slice(cursor));
+  }
+  return segments.length ? segments : [{ kind: 'text', value: title.trim() }];
+};
 
 const nowKey = computed(() => todayKey());
 const safeEvents = computed<StoryEvent[]>(() => (
@@ -2320,7 +2352,8 @@ watch(viewportDateKey, (dateKey) => {
       <template v-for="layout in eventCardLayouts" :key="`event-card-${layout.entry.event.id}`">
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el as Element | null)"
-          class="group/card pointer-events-auto absolute overflow-hidden rounded-[14px]"
+          class="group/card pointer-events-auto absolute rounded-[14px]"
+          :class="props.exampleMode ? 'overflow-visible' : 'overflow-hidden'"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
@@ -2338,6 +2371,7 @@ watch(viewportDateKey, (dateKey) => {
           <div
             v-if="layout.previewPlan.mediaItems.length"
             class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
+            :class="props.exampleMode ? 'rounded-t-[14px]' : ''"
             :style="{ height: `${layout.previewPlan.mediaHeight}px` }"
           >
             <img
@@ -2404,6 +2438,7 @@ watch(viewportDateKey, (dateKey) => {
           <!-- Text body: distinct surface bg -->
           <div
             class="px-4 pb-4 pt-3"
+            :class="props.exampleMode ? 'rounded-b-none' : ''"
             :style="eventCardTextSurfaceStyle(layout.entry.event)"
           >
             <div
@@ -2411,21 +2446,20 @@ watch(viewportDateKey, (dateKey) => {
               class="-mx-4 mb-3 -mt-3 h-px"
               :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
-            <div v-if="props.exampleMode" class="mb-2 flex items-center justify-between gap-3">
-              <span class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-80">
-                Example
-              </span>
-              <button
-                type="button"
-                class="app-soft-neutral-action rounded-md px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.12em] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
-                @click.stop="emit('hide-example')"
-              >
-                Hide Example
-              </button>
-            </div>
             <div class="flex items-center justify-between gap-3">
-              <h3 class="min-w-0 flex-1 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
-                {{ layout.entry.event.title }}
+              <h3 class="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
+                <template
+                  v-for="(segment, segmentIndex) in storyTitleSegments(layout.entry.event.title)"
+                  :key="`event-title-${layout.entry.event.id}-${segmentIndex}`"
+                >
+                  <span v-if="segment.kind === 'text'">{{ segment.value }}</span>
+                  <UIcon
+                    v-else
+                    :name="segment.icon"
+                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0"
+                    :aria-label="segment.label"
+                  />
+                </template>
               </h3>
               <span class="shrink-0 text-[12px] font-semibold uppercase tracking-widest tabular-nums text-[color:var(--story-event-card-local-title)]">
                 {{ eventDateLabel(layout.entry.event.eventDate) }}
@@ -2455,6 +2489,36 @@ watch(viewportDateKey, (dateKey) => {
             >
               {{ eventDescriptionExpanded(layout.entry.event.id) ? 'See less' : 'See more' }}
             </button>
+          </div>
+          <div
+            v-if="props.exampleMode"
+            class="absolute left-0 right-0 top-full z-40 rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 shadow-lg"
+            @click.stop
+          >
+            <p class="text-left text-sm leading-relaxed text-toned">
+              This is an example memory in My Story. Memories are dated moments that give shape to your timeline.
+            </p>
+            <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
+            <div class="flex flex-wrap justify-center gap-2">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="app-soft-primary-action"
+                @click.stop="emit('create-event', nowKey)"
+              >
+                Add Memory
+              </UButton>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="app-soft-neutral-action"
+                @click.stop="emit('hide-example')"
+              >
+                Hide Example
+              </UButton>
+            </div>
           </div>
         </div>
       </template>
@@ -2494,7 +2558,8 @@ watch(viewportDateKey, (dateKey) => {
           :ref="(el) => setPhaseMarkerRef(marker.phase.id, el as Element | null)"
           role="button"
           tabindex="0"
-          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+          class="group/phase-card pointer-events-auto absolute rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+          :class="props.exampleMode ? 'overflow-visible' : 'overflow-hidden'"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
@@ -2506,6 +2571,7 @@ watch(viewportDateKey, (dateKey) => {
         >
           <div
             class="relative flex min-w-0 flex-col gap-2.5 overflow-hidden px-4 py-4.5 text-center"
+            :class="props.exampleMode ? 'rounded-t-md' : ''"
             :style="{
               ...phaseMarkerColorSurfaceStyle(marker),
               color: 'var(--story-phase-marker-text)',
@@ -2518,21 +2584,20 @@ watch(viewportDateKey, (dateKey) => {
               :style="phaseMarkerColorOverlayStyle(marker, { hoverReactive: true })"
               aria-hidden="true"
             />
-            <div v-if="props.exampleMode" class="relative -mb-0.5 flex items-center justify-between gap-3">
-              <span class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-phase-marker-text)] opacity-80">
-                Example
-              </span>
-              <button
-                type="button"
-                class="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-phase-marker-text)] opacity-70 transition-opacity hover:opacity-100"
-                @click.stop="emit('hide-example')"
-              >
-                Clear
-              </button>
-            </div>
             <div class="relative flex min-w-0 items-center justify-center">
-              <span class="break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
-                {{ marker.phase.title }}
+              <span class="inline-flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
+                <template
+                  v-for="(segment, segmentIndex) in storyTitleSegments(marker.phase.title)"
+                  :key="`phase-title-${marker.phase.id}-${segmentIndex}`"
+                >
+                  <span v-if="segment.kind === 'text'">{{ segment.value }}</span>
+                  <UIcon
+                    v-else
+                    :name="segment.icon"
+                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0"
+                    :aria-label="segment.label"
+                  />
+                </template>
               </span>
             </div>
             <div class="relative self-center whitespace-nowrap text-[12px] font-semibold uppercase leading-none tracking-widest tabular-nums text-[color:var(--story-category-card-title)]">
@@ -2628,6 +2693,36 @@ watch(viewportDateKey, (dateKey) => {
             >
               {{ phaseDescriptionExpanded(marker.phase.id) ? 'See less' : 'See more' }}
             </button>
+          </div>
+          <div
+            v-if="props.exampleMode"
+            class="absolute left-0 right-0 top-full z-40 rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 shadow-lg"
+            @click.stop
+          >
+            <p class="text-left text-sm leading-relaxed text-toned">
+              This is an example phase. Phases are longer chapters that collect related memories across a season of life.
+            </p>
+            <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
+            <div class="flex flex-wrap justify-center gap-2">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="app-soft-primary-action"
+                @click.stop="emit('create-phase', nowKey)"
+              >
+                Add Phase
+              </UButton>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="app-soft-neutral-action"
+                @click.stop="emit('hide-example')"
+              >
+                Hide Example
+              </UButton>
+            </div>
           </div>
         </div>
       </template>
