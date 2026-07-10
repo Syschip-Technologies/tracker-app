@@ -679,7 +679,7 @@ const providers = [
     label: 'Google',
     icon: 'i-simple-icons-google',
     color: 'primary' as const,
-    variant: 'soft' as const,
+    variant: 'outline' as const,
     size: 'lg' as const,
     class: 'login-auth-action py-3',
     onClick: handleGoogleSignIn,
@@ -835,11 +835,11 @@ async function tryDemo() {
             <h3 class="font-semibold mb-1">Try Demo</h3>
             <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
             <UButton
-              color="neutral"
+              color="primary"
               variant="outline"
-              class="app-soft-primary-action"
+              class="login-auth-action py-3"
               trailing-icon="i-lucide-arrow-right"
-              size="sm"
+              size="lg"
               :loading="demoLoading"
               :disabled="loading || demoLoading"
               @click="tryDemo"
