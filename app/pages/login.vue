@@ -752,8 +752,8 @@ async function tryDemo() {
             variant="pill"
             class="w-full"
             :ui="{
-              list: 'login-auth-tabs-list w-full p-0',
-              trigger: 'flex-1'
+              list: 'login-auth-tabs-list w-full',
+              trigger: 'flex-1 p-3'
             }"
           />
         </template>

@@ -921,7 +921,7 @@ html.is-capacitor-native .native-safe-area-root {
   --journal-green-badge: var(--color-green-700);
 
   /* Brand mapping: lighter shade on dark */
-  --ui-primary: var(--color-blue-500);
+  --ui-primary: var(--color-blue-400);
   --ui-primary-foreground: var(--ui-color-neutral-950);
   --ui-secondary: var(--ui-color-secondary-400);
 
