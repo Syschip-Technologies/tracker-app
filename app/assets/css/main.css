@@ -79,7 +79,6 @@
   --app-soft-primary-text: color-mix(in srgb, var(--ui-primary) 98%, white);
   --login-auth-action-bg: color-mix(in srgb, var(--ui-primary) 12%, var(--home-panel-bg) 88%);
   --login-auth-action-hover-bg: color-mix(in srgb, var(--ui-primary) 16%, var(--home-panel-bg) 84%);
-  --login-auth-action-border: color-mix(in srgb, var(--ui-primary) 24%, var(--home-panel-divider) 76%);
   --login-auth-action-text: var(--app-soft-primary-text);
   --login-auth-tab-selected-bg: var(--login-auth-action-bg);
   --login-auth-tab-selected-text: var(--login-auth-action-text);
@@ -555,9 +554,8 @@ html.is-capacitor-native .native-safe-area-root {
   --app-soft-primary-text: var(--color-white);
   --login-auth-action-bg: color-mix(in srgb, var(--ui-primary) 34%, var(--home-panel-bg) 66%);
   --login-auth-action-hover-bg: color-mix(in srgb, var(--ui-primary) 42%, var(--home-panel-bg) 58%);
-  --login-auth-action-border: color-mix(in srgb, var(--ui-primary) 40%, var(--ui-border) 60%);
   --login-auth-action-text: color-mix(in srgb, white 94%, var(--ui-primary) 6%);
-  --login-auth-tab-selected-bg: var(--login-auth-action-bg);
+  --login-auth-tab-selected-bg: color-mix(in srgb, var(--ui-primary) 42%, var(--home-panel-bg) 58%);
   --login-auth-tab-selected-text: var(--login-auth-action-text);
   --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 76%, var(--ui-color-neutral-700) 24%);
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 66%, var(--ui-color-neutral-700) 34%);
@@ -1652,21 +1650,18 @@ body.app-fullscreen-viewport-lock {
   --login-auth-divider: var(--home-panel-divider);
 }
 
-.login-auth-card > :not([hidden]) ~ :not([hidden]) {
-  border-top-color: var(--login-auth-divider) !important;
+.login-auth-card > [data-slot="body"] {
+  border-top: 1px solid var(--login-auth-divider) !important;
 }
 
 .login-auth-action {
-  border-color: var(--login-auth-action-border) !important;
   background: var(--login-auth-action-bg) !important;
   color: var(--login-auth-action-text) !important;
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--login-auth-action-border) !important;
 }
 
 .login-auth-action:hover,
 .login-auth-action:focus-visible {
-  border-color: var(--login-auth-action-border) !important;
   background: var(--login-auth-action-hover-bg) !important;
   color: var(--login-auth-action-text) !important;
 }
