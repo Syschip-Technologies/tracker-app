@@ -679,7 +679,7 @@ const providers = [
     label: 'Google',
     icon: 'i-simple-icons-google',
     color: 'primary' as const,
-    variant: 'solid' as const,
+    variant: 'subtle' as const,
     size: 'lg' as const,
     class: 'login-auth-action py-3',
     onClick: handleGoogleSignIn,
@@ -790,7 +790,7 @@ async function tryDemo() {
               :providers="providers"
               :schema="signInSchema"
               :validate-on="authFormValidateOn"
-              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'lg', class: 'login-auth-action py-3' }"
+              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'subtle', size: 'lg', class: 'login-auth-action py-3' }"
               @submit="handleSignIn"
               @update:model-value="handleEmailUpdate"
             />
@@ -814,7 +814,7 @@ async function tryDemo() {
               :providers="providers"
               :schema="signUpSchema"
               :validate-on="authFormValidateOn"
-              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'solid', size: 'lg', class: 'login-auth-action py-3' }"
+              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'subtle', size: 'lg', class: 'login-auth-action py-3' }"
               @submit="handleSignUp"
             />
           </div>
@@ -839,15 +839,18 @@ async function tryDemo() {
           <div class="flex shrink-0 items-center">
             <UButton
               color="primary"
-              variant="solid"
-              class="login-auth-action max-w-[7.5rem] justify-center whitespace-normal py-2 text-center leading-tight"
+              variant="subtle"
+              class="login-auth-action justify-center px-3 py-2 text-center leading-tight"
               trailing-icon="i-lucide-arrow-right"
               size="sm"
               :loading="demoLoading"
               :disabled="loading || demoLoading"
               @click="tryDemo"
             >
-              Load Demo
+              <span class="leading-tight">
+                <span class="block">Load</span>
+                <span class="block">Demo</span>
+              </span>
             </UButton>
           </div>
         </div>
