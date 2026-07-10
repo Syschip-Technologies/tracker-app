@@ -4,7 +4,7 @@ import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 const isOptionsModalOpen = ref(false);
 
 const { pinned, width } = useSidebarState();
-const useMobileShell = computed(() => import.meta.client && isCapacitorNativeRuntime());
+const { useMobileShell } = useMobileShellRuntime();
 
 // Habits modals: centralize sequencing
 useHabitsManager();
@@ -49,6 +49,7 @@ onBeforeUnmount(() => {
 <template>
   <MobileAppShell
     v-if="useMobileShell"
+    :settings-active="isOptionsModalOpen"
     @settings="openOptionsModal"
   >
     <slot />

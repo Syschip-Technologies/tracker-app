@@ -4,9 +4,12 @@ withDefaults(defineProps<{
   description?: string
   icon?: string
   trailingIcon?: string
+  meta?: string
+  destructive?: boolean
   disabled?: boolean
 }>(), {
   trailingIcon: 'i-lucide-chevron-right',
+  destructive: false,
   disabled: false
 })
 </script>
@@ -15,6 +18,7 @@ withDefaults(defineProps<{
   <button
     type="button"
     class="mobile-row w-full text-left"
+    :class="{ 'text-error': destructive }"
     :disabled="disabled"
   >
     <slot name="leading">
@@ -23,11 +27,12 @@ withDefaults(defineProps<{
       </span>
     </slot>
     <span class="min-w-0 flex-1">
-      <span class="block truncate text-sm font-medium text-highlighted">{{ title }}</span>
-      <span v-if="description" class="mt-0.5 block line-clamp-2 text-xs text-muted">{{ description }}</span>
+      <span class="mobile-row-title" :class="{ 'text-error': destructive }">{{ title }}</span>
+      <span v-if="description" class="mobile-row-description">{{ description }}</span>
     </span>
     <slot name="trailing">
-      <UIcon v-if="trailingIcon" :name="trailingIcon" class="size-4 text-muted" aria-hidden="true" />
+      <span v-if="meta" class="shrink-0 text-[11px] text-muted">{{ meta }}</span>
+      <UIcon v-if="trailingIcon" :name="trailingIcon" class="size-4 shrink-0 text-muted" aria-hidden="true" />
     </slot>
   </button>
 </template>

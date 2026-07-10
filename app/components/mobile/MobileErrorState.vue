@@ -11,11 +11,19 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="mobile-state border border-error/30 bg-error/5">
-    <UIcon :name="offline ? 'i-lucide-wifi-off' : 'i-lucide-triangle-alert'" class="size-7 text-error" aria-hidden="true" />
+  <div
+    class="mobile-state grid-cols-[auto_1fr] items-start"
+    :class="offline ? 'border-error/25 bg-error/10' : 'border-warning/25 bg-warning/10'"
+  >
+    <span
+      class="flex size-6 items-center justify-center rounded-lg"
+      :class="offline ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'"
+    >
+      <UIcon :name="offline ? 'i-lucide-wifi-off' : 'i-lucide-triangle-alert'" class="size-4" aria-hidden="true" />
+    </span>
     <div>
-      <p class="text-sm font-medium text-highlighted">{{ title }}</p>
-      <p class="mt-1 text-sm text-muted">{{ message }}</p>
+      <p class="text-xs font-bold" :class="offline ? 'text-error' : 'text-highlighted'">{{ title }}</p>
+      <p class="mt-1 text-[11px] leading-4 text-muted">{{ message }}</p>
     </div>
     <slot />
   </div>

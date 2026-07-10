@@ -7,8 +7,13 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="mobile-state" role="status" aria-live="polite">
-    <UIcon name="i-lucide-circle-dashed" class="size-6 animate-spin text-muted" aria-hidden="true" />
-    <p class="text-sm text-muted">{{ label }}</p>
+  <div class="space-y-3" role="status" aria-live="polite" :aria-label="label">
+    <div v-for="item in 2" :key="item" class="flex items-center gap-2.5">
+      <div class="mobile-skeleton size-[34px] rounded-[10px]" />
+      <div class="min-w-0 flex-1 space-y-1.5">
+        <div class="mobile-skeleton h-3 w-3/4" />
+        <div class="mobile-skeleton h-2.5 w-1/2" />
+      </div>
+    </div>
   </div>
 </template>

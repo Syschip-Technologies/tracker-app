@@ -9,7 +9,7 @@ withDefaults(defineProps<{
 <template>
   <div
     class="mobile-scroll-surface h-full overflow-y-auto overscroll-contain"
-    :class="padded ? 'px-4 py-4' : ''"
+    :class="padded ? 'mobile-page' : ''"
   >
     <slot />
   </div>

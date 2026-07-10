@@ -1,50 +1,53 @@
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   title?: string
   description?: string
   dismissible?: boolean
 }>(), {
   dismissible: true
 })
+
+const accessibleTitle = computed(() => props.title || 'Mobile sheet')
+const accessibleDescription = computed(() => props.description || 'Bottom sheet dialog')
 </script>
 
 <template>
-  <UDrawer
+  <UModal
     v-model:open="open"
-    direction="bottom"
-    :dismissible="dismissible"
-    :handle="true"
+    :title="accessibleTitle"
+    :description="accessibleDescription"
+    :dismissible="props.dismissible"
+    :close="false"
     :ui="{
-      content: 'max-h-[88dvh] rounded-t-lg bg-[color:var(--ui-bg)]',
-      body: 'overflow-y-auto px-4 pb-[max(1rem,var(--native-safe-area-bottom))]',
-      header: 'px-4 pt-3',
-      footer: 'px-4 pb-[max(1rem,var(--native-safe-area-bottom))]'
+      overlay: 'bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
+      content: '!fixed !bottom-0 !left-0 !right-0 !top-auto max-h-[88dvh] w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-b-none rounded-t-[var(--mobile-sheet-radius)] border-t border-[color:var(--ui-border)] bg-[color:var(--ui-bg)] p-0 sm:max-w-none'
     }"
   >
-    <slot name="trigger" />
-
-    <template v-if="title || description || $slots.actions" #header>
-      <div class="flex min-h-11 items-start gap-3">
-        <div class="min-w-0 flex-1">
-          <h2 v-if="title" class="text-base font-semibold text-highlighted">
-            {{ title }}
-          </h2>
-          <p v-if="description" class="mt-1 text-sm text-muted">
-            {{ description }}
-          </p>
+    <template #content>
+      <div class="flex max-h-[88dvh] flex-col">
+        <div class="mx-auto mt-2 h-1 w-10 rounded-full bg-[color:var(--ui-border-accented)]" aria-hidden="true" />
+        <div v-if="props.title || props.description || $slots.actions" class="px-[var(--mobile-page-x)] pt-3">
+          <div class="flex min-h-11 items-start gap-3">
+            <div class="min-w-0 flex-1">
+              <h2 v-if="props.title" class="font-display text-base font-extrabold text-highlighted">
+                {{ props.title }}
+              </h2>
+              <p v-if="props.description" class="mt-1 text-sm text-muted">
+                {{ props.description }}
+              </p>
+            </div>
+            <slot name="actions" />
+          </div>
         </div>
-        <slot name="actions" />
+        <div class="min-h-0 flex-1 overflow-y-auto px-[var(--mobile-page-x)] pb-4">
+          <slot />
+        </div>
+        <div v-if="$slots.footer" class="shrink-0 px-[var(--mobile-page-x)] pb-[max(1rem,var(--native-safe-area-bottom))]">
+          <slot name="footer" />
+        </div>
       </div>
     </template>
-
-    <template #body>
-      <slot />
-    </template>
-
-    <template v-if="$slots.footer" #footer>
-      <slot name="footer" />
-    </template>
-  </UDrawer>
+  </UModal>
 </template>
