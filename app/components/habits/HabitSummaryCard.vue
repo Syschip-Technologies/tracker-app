@@ -116,6 +116,8 @@ const headerActionsClass = computed(() => (
   showStreak.value ? 'habit-card-header__actions--with-streak' : 'habit-card-header__actions--menu-only'
 ));
 
+const isCompletedHabit = computed(() => props.summary.sectionKey === 'completed');
+
 const centerWellClass = computed(() => (
   headerTwoRows.value
     ? 'py-1.5 translate-y-0'
@@ -134,7 +136,7 @@ function updateHeaderLayout() {
   const titleMeasure = headerTitleMeasureEl.value;
   if (!headerEl.value || !titleSlot || !titleMeasure) return;
 
-  const titleSafetyBuffer = 2;
+  const titleSafetyBuffer = isCompletedHabit.value ? 22 : 2;
   const oneLineTitleFits = titleMeasure.scrollWidth <= titleSlot.clientWidth - titleSafetyBuffer;
   const shouldUseTwoRows = !oneLineTitleFits;
 
@@ -151,7 +153,7 @@ watch(
 );
 
 watch(
-  [() => props.summary.title, showStreak, titleTextClass],
+  [() => props.summary.title, () => props.summary.sectionKey, showStreak, titleTextClass],
   () => queueHeaderLayoutMeasure(),
   { flush: 'post' }
 );
@@ -615,18 +617,36 @@ const activeSingleDayChipClass = computed(() => {
                 </div>
               </template>
 
-              <h2 class="habit-title block max-w-full truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
-                {{ summary.title }}
-              </h2>
+              <div class="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                <h2 class="habit-title min-w-0 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
+                  {{ summary.title }}
+                </h2>
+                <UIcon
+                  v-if="isCompletedHabit"
+                  name="i-bi-patch-check-fill"
+                  class="size-[1.05rem] shrink-0 text-[var(--journal-green-text)]"
+                  aria-label="Completed"
+                />
+              </div>
             </UTooltip>
 
-            <h2
+            <div
               v-else
-              class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
-              :class="titleTextClass"
+              class="inline-flex min-w-0 max-w-full flex-1 items-center gap-1.5"
             >
-              {{ summary.title }}
-            </h2>
+              <h2
+                class="habit-title min-w-0 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
+                :class="titleTextClass"
+              >
+                {{ summary.title }}
+              </h2>
+              <UIcon
+                v-if="isCompletedHabit"
+                name="i-bi-patch-check-fill"
+                class="size-[1.05rem] shrink-0 text-[var(--journal-green-text)]"
+                aria-label="Completed"
+              />
+            </div>
 	          </div>
 	
 		        <div class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" :class="headerActionsClass" @click.stop>
