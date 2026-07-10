@@ -127,7 +127,10 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
     contentType: 'image/jpeg',
     originalUrl: '/examples/event-1.jpg',
     thumbUrl: '/examples/event-1.jpg',
-    aspect: 'landscape'
+    aspect: 'portrait',
+    width: 800,
+    height: 1200,
+    aspectRatio: 800 / 1200
   },
   event2: {
     id: 'example-event-2',
@@ -135,7 +138,10 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
     contentType: 'image/jpeg',
     originalUrl: '/examples/event-2.jpg',
     thumbUrl: '/examples/event-2.jpg',
-    aspect: 'landscape'
+    aspect: 'portrait',
+    width: 594,
+    height: 792,
+    aspectRatio: 594 / 792
   },
   resurfacing1: {
     id: 'example-resurfacing-1',
@@ -236,7 +242,7 @@ export const FIRST_LOAD_EXAMPLES = {
       startDate: '2022-02-14',
       endDate: null,
       colorKey: 'rose',
-      description: 'A relationship chapter that became one of the defining threads in this season of life.',
+      description: null,
       media: [FIRST_LOAD_EXAMPLE_MEDIA.phase1, FIRST_LOAD_EXAMPLE_MEDIA.phase2, FIRST_LOAD_EXAMPLE_MEDIA.phase3]
     },
     event: {
