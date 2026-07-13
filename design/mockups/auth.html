@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auth – All My Days Mockups</title>
+  <link rel="stylesheet" href="shared.css" />
+  <script src="init.js"></script>
+  <script src="controls.js"></script>
+  <!-- Auth screens are always light — no theme.js -->
+  <style>
+    body { background: var(--home-panel-bg); }
+  </style>
+</head>
+<body>
+
+  <!-- ── Page Header ── -->
+  <div class="page-header">
+    <a href="index.html" class="back-link">← All Mockups</a>
+    <span class="divider">/</span>
+    <h1>Auth</h1>
+    <span class="subtitle">7 screens · Splash, Splash Loading, Login, Sign Up, Verify, Forgot Password, Error State</span>
+    <div id="phone-size-controls"></div>
+  </div>
+
+  <!-- ── Mockup Grid ── -->
+  <div class="mockup-grid">
+
+    <!-- ══════════════════════════════════════════════
+         1. SPLASH SCREEN
+    ══════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Splash Screen</div>
+      <div class="phone" style="border-color:#1a2a4a;">
+        <div class="status-bar" style="background:transparent;color:rgba(255,255,255,0.9);">
+          <span class="time">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11" fill="white"><rect x="0" y="2" width="2.5" height="9" rx="0.5"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5"/><rect x="11.2" y="0" width="2.5" height="11" rx="0.5" opacity=".3"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="rgba(255,255,255,0.5)"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="white"/><path d="M20 3.5v4a2 2 0 000-4z" fill="rgba(255,255,255,0.4)"/></svg>
+          </div>
+        </div>
+        <div class="screen" style="background:transparent;top:0;">
+          <div class="splash-bg">
+            <div class="splash-orb1"></div>
+            <div class="splash-orb2"></div>
+            <div class="splash-logo-wrap">
+              <img src="logo.png" alt="All My Days logo" />
+            </div>
+            <div class="splash-title">All My Days</div>
+            <div class="splash-sub">Build a joyful daily record<br/>in under 20 seconds</div>
+            <div style="position:absolute;bottom:48px;left:20px;right:20px;">
+              <div style="height:46px;border-radius:13px;background:white;color:#1d4ed8;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(0,0,0,0.2);">Get Started</div>
+              <div style="text-align:center;margin-top:12px;font-size:12px;color:rgba(255,255,255,0.7);">
+                Already have an account? <span style="color:white;font-weight:700;">Sign in</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <details class="design-note">
+        <summary>Design Notes</summary>
+        <div class="design-note-body">
+          <div class="dn-section">
+            <span class="dn-section-label anim">▶ Animation</span>
+            <p class="dn-text">Logo scales in with spring, title fades up, CTA slides up from below (staggered, ~400ms total). Orbs pulse slowly in a looping radial scale.</p>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         2. SPLASH LOADING (returning user)
+    ══════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Splash – Loading</div>
+      <div class="phone" style="border-color:#1a2a4a;">
+        <div class="status-bar" style="background:transparent;color:rgba(255,255,255,0.9);">
+          <span class="time">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11" fill="white"><rect x="0" y="2" width="2.5" height="9" rx="0.5"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="rgba(255,255,255,0.5)"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="white"/><path d="M20 3.5v4a2 2 0 000-4z" fill="rgba(255,255,255,0.4)"/></svg>
+          </div>
+        </div>
+        <div class="screen" style="background:transparent;top:0;">
+          <div class="splash-bg">
+            <div class="splash-orb1"></div>
+            <div class="splash-orb2"></div>
+            <!-- Logo centred, no CTA (already authed) -->
+            <div class="splash-logo-wrap">
+              <img src="logo.png" alt="All My Days logo" />
+            </div>
+            <div class="splash-title">All My Days</div>
+            <!-- Loading indicator: 3 dots -->
+            <div style="display:flex;gap:7px;margin-top:28px;">
+              <div style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.9);"></div>
+              <div style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.55);"></div>
+              <div style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.3);"></div>
+            </div>
+            <!-- Subtle status text -->
+            <div style="position:absolute;bottom:44px;font-family:var(--ff-body);font-size:11px;color:rgba(255,255,255,0.5);letter-spacing:0.03em;">Loading your day…</div>
+          </div>
+        </div>
+      </div>
+      <details class="design-note">
+        <summary>Design Notes</summary>
+        <div class="design-note-body">
+          <div class="dn-section">
+            <span class="dn-section-label anim">▶ Animation</span>
+            <p class="dn-text">Three dots wave-pulse (opacity 0.9→0.3, staggered 200ms each). Whole screen fades out when session is ready.</p>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         3. LOG IN
+    ══════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Log In</div>
+      <div class="phone">
+        <div class="status-bar">
+          <span class="time">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11" fill="#0f172a"><rect x="0" y="2" width="2.5" height="9" rx="0.5"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="rgba(15,23,42,0.3)"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/><path d="M20 3.5v4a2 2 0 000-4z" fill="rgba(15,23,42,0.4)"/></svg>
+          </div>
+        </div>
+        <div class="screen" style="padding:16px 16px 14px;gap:12px;overflow-y:auto;background:var(--ui-bg);">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px 0 4px;">
+            <div class="app-logo-img"><img src="logo.png" alt="All My Days" /></div>
+            <div style="font-family:var(--ff-display);font-size:16px;font-weight:800;color:var(--ui-text);margin-top:4px;">All My Days</div>
+            <div style="font-family:var(--ff-body);font-size:11px;color:var(--muted);">Welcome back</div>
+          </div>
+          <div class="auth-card">
+            <div class="tab-switcher" style="margin-bottom:14px;">
+              <div class="t-opt active">Log in</div>
+              <div class="t-opt">Sign up</div>
+            </div>
+            <div class="form-stack">
+              <div class="google-btn">
+                <svg width="16" height="16" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/></svg>
+                Continue with Google
+              </div>
+              <div class="divider-or">or</div>
+              <div class="input-wrap">
+                <div class="input-label">Email</div>
+                <div class="input-row focused"><span class="ph filled">rohit@example.com</span></div>
+              </div>
+              <div class="input-wrap">
+                <div class="input-label">Password</div>
+                <div class="input-row">
+                  <span class="ph">••••••••</span>
+                  <span class="eye"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                </div>
+                <div class="link-text">Forgot password?</div>
+              </div>
+              <div class="primary-btn">Sign in</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <details class="design-note">
+        <summary>Design Notes</summary>
+        <div class="design-note-body">
+          <div class="dn-section">
+            <span class="dn-section-label ios"> iOS</span>
+            <p class="dn-text">Add Sign in with Apple button above Google (App Store requirement). Black pill, white Apple logo, system font.</p>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         4. SIGN UP
+    ══════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Sign Up</div>
+      <div class="phone">
+        <div class="status-bar">
+          <span class="time">9:41</span>
+          <div class="icons"><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="rgba(15,23,42,0.3)"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/></svg></div>
+        </div>
+        <div class="screen" style="padding:16px 16px 14px;gap:12px;overflow-y:auto;background:var(--ui-bg);">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px 0 4px;">
+            <div class="app-logo-img"><img src="logo.png" alt="All My Days" /></div>
+            <div style="font-family:var(--ff-display);font-size:16px;font-weight:800;color:var(--ui-text);margin-top:4px;">All My Days</div>
+            <div style="font-family:var(--ff-body);font-size:11px;color:var(--muted);">Create your account</div>
+          </div>
+          <div class="auth-card">
+            <div class="tab-switcher" style="margin-bottom:14px;">
+              <div class="t-opt">Log in</div>
+              <div class="t-opt active">Sign up</div>
+            </div>
+            <div class="form-stack">
+              <div class="google-btn">
+                <svg width="16" height="16" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/></svg>
+                Sign up with Google
+              </div>
+              <div class="divider-or">or</div>
+              <div class="input-wrap">
+                <div class="input-label">Email</div>
+                <div class="input-row focused"><span class="ph">your@email.com</span></div>
+              </div>
+              <div class="input-wrap">
+                <div class="input-label">Password</div>
+                <div class="input-row">
+                  <span class="ph">Create a password</span>
+                  <span class="eye"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                </div>
+                <div class="strength-bar"><div class="fill" style="width:65%;background:#d97706;"></div></div>
+                <div class="strength-label">Strength: Good</div>
+              </div>
+              <div class="primary-btn">Create Account</div>
+              <div class="center-text" style="font-size:10px;color:#94a3b8;">
+                By signing up you agree to our<br/>
+                <span style="color:var(--ui-primary);">Terms of Service</span> and <span style="color:var(--ui-primary);">Privacy Policy</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <details class="design-note">
+        <summary>Design Notes</summary>
+        <div class="design-note-body">
+          <div class="dn-section">
+            <span class="dn-section-label ios"> iOS</span>
+            <p class="dn-text">Add Sign in with Apple above Google. No back button — this is a tab switch on the same screen, not a pushed route.</p>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         5. VERIFY EMAIL / OTP
+    ══════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Verify Email</div>
+      <div class="phone">
+        <div class="status-bar">
+          <span class="time">9:41</span>
+          <div class="icons"><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="rgba(15,23,42,0.3)"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/></svg></div>
+        </div>
+        <div class="screen" style="padding:20px 18px;gap:0;justify-content:center;align-items:center;background:var(--ui-bg);">
+          <div style="display:flex;flex-direction:column;align-items:center;text-align:center;width:100%;gap:10px;">
+            <div style="width:60px;height:60px;background:#eff6ff;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:4px;">
+              <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#2563eb" stroke-width="1.8"><rect x="2" y="6" width="24" height="18" rx="3"/><path d="M2 10l12 8 12-8"/></svg>
+            </div>
+            <div>
+              <div style="font-family:var(--ff-display);font-size:18px;font-weight:800;color:var(--ui-text);margin-bottom:4px;">Check your email</div>
+              <div style="font-size:12px;font-family:var(--ff-body);color:var(--muted);line-height:1.5;">
+                We sent a 6-digit code to<br/><strong style="color:var(--ui-text);">rohit@example.com</strong>
+              </div>
+            </div>
+            <div style="background:var(--ui-card-bg);border:1px solid var(--ui-card-border);border-radius:14px;padding:16px;width:100%;margin-top:4px;">
+              <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:10px;">Enter code</div>
+              <div class="otp-row">
+                <div class="otp-box filled">3</div>
+                <div class="otp-box filled">7</div>
+                <div class="otp-box active"></div>
+                <div class="otp-box"></div>
+                <div class="otp-box"></div>
+                <div class="otp-box"></div>
+              </div>
+              <div style="margin-top:10px;font-family:var(--ff-body);font-size:11px;color:var(--muted);">
+                Didn't get it? <span style="color:var(--ui-primary);font-weight:700;">Resend in 45s</span>
+              </div>
+            </div>
+            <div class="primary-btn dim" style="width:100%;margin-top:4px;">Verify</div>
+            <div style="font-family:var(--ff-body);font-size:11px;color:var(--muted);">Wrong email? <span style="color:var(--ui-primary);">Go back</span></div>
+          </div>
+        </div>
+      </div>
+      <details class="design-note">
+        <summary>Design Notes</summary>
+        <div class="design-note-body">
+          <div class="dn-section">
+            <span class="dn-section-label anim">▶ Interaction</span>
+            <p class="dn-text">Boxes auto-advance on digit entry; paste fills all at once. 6th digit auto-submits. Success shows a checkmark then screen slides out.</p>
+          </div>
+          <div class="dn-section">
+            <span class="dn-section-label ios"> iOS</span>
+            <p class="dn-text">Pushed screen — show system nav back chevron. Remove the inline "Go back" link (redundant).</p>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         6. FORGOT PASSWORD
+    ══════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Forgot Password</div>
+      <div class="phone">
+        <div class="status-bar">
+          <span class="time">9:41</span>
+          <div class="icons"><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="rgba(15,23,42,0.3)"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/></svg></div>
+        </div>
+        <div class="screen" style="padding:16px 18px;gap:0;background:var(--ui-bg);">
+
+          <!-- Android back button (circle icon) — replaced on iOS by nav bar -->
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:24px;margin-top:4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--ui-card-bg);border:1px solid var(--ui-card-border);display:flex;align-items:center;justify-content:center;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            </div>
+          </div>
+
+          <div style="margin-bottom:22px;">
+            <div style="font-family:var(--ff-display);font-size:20px;font-weight:800;color:var(--ui-text);margin-bottom:6px;">Reset password</div>
+            <div style="font-size:12px;font-family:var(--ff-body);color:var(--muted);line-height:1.5;">Enter your email and we'll send you a reset link.</div>
+          </div>
+
+          <div class="form-stack">
+            <div class="input-wrap">
+              <div class="input-label">Email address</div>
+              <div class="input-row focused"><span class="ph filled">rohit@example.com</span></div>
+            </div>
+            <div class="primary-btn" style="margin-top:4px;">Send Reset Link</div>
+            <div class="success-msg">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5" style="flex-shrink:0;margin-top:1px;"><polyline points="20 6 9 17 4 12"/></svg>
+              Reset link sent! Check your inbox and spam folder.
+            </div>
+          </div>
+
+          <div style="position:absolute;bottom:32px;left:18px;right:18px;text-align:center;font-size:12px;color:#64748b;">
+            Remembered it? <span style="color:var(--ui-primary);font-weight:700;">Sign in</span>
+          </div>
+        </div>
+      </div>
+      <details class="design-note">
+        <summary>Design Notes</summary>
+        <div class="design-note-body">
+          <div class="dn-section">
+            <span class="dn-section-label ios"> iOS</span>
+            <p class="dn-text">Pushed screen — replace circular back button with system nav back chevron + "Log In" title.</p>
+          </div>
+          <div class="dn-section">
+            <span class="dn-section-label anim">▶ Success</span>
+            <p class="dn-text">Button shows spinner briefly, then success message fades+slides up. Button becomes "Resend" in secondary style.</p>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         7. LOGIN — ERROR STATE
+    ══════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Login – Error State</div>
+      <div class="phone">
+        <div class="status-bar">
+          <span class="time">9:41</span>
+          <div class="icons"><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="rgba(15,23,42,0.3)"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/></svg></div>
+        </div>
+        <div class="screen" style="padding:16px 16px 14px;gap:12px;overflow-y:auto;background:var(--ui-bg);">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px 0 4px;">
+            <div class="app-logo-img"><img src="logo.png" alt="All My Days" /></div>
+            <div style="font-family:var(--ff-display);font-size:16px;font-weight:800;color:var(--ui-text);margin-top:4px;">All My Days</div>
+            <div style="font-family:var(--ff-body);font-size:11px;color:var(--muted);">Welcome back</div>
+          </div>
+          <div class="auth-card">
+            <div class="tab-switcher" style="margin-bottom:14px;">
+              <div class="t-opt active">Log in</div>
+              <div class="t-opt">Sign up</div>
+            </div>
+            <div class="form-stack">
+              <div class="google-btn">
+                <svg width="16" height="16" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/></svg>
+                Continue with Google
+              </div>
+              <div class="divider-or">or</div>
+              <div class="error-msg">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                Invalid email or password. Please try again.
+              </div>
+              <div class="input-wrap">
+                <div class="input-label">Email</div>
+                <div class="input-row error"><span class="ph filled">rohit@example.com</span></div>
+              </div>
+              <div class="input-wrap">
+                <div class="input-label">Password</div>
+                <div class="input-row error">
+                  <span class="ph filled">••••••••</span>
+                  <span class="eye"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                </div>
+                <div class="link-text">Forgot password?</div>
+              </div>
+              <div class="primary-btn">Sign in</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- No design notes needed: error state is identical on both platforms -->
+    </div>
+
+  </div><!-- /mockup-grid -->
+
+</body>
+</html>

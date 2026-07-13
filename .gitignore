@@ -36,6 +36,9 @@ playwright-report
 test-results
 .playwright-cli/
 
+# Generated design captures
+/design/screenshots/
+
 # Misc
 .DS_Store
 .fleet

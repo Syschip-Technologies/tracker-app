@@ -1,0 +1,1087 @@
+/* =============================================================================
+   All My Days – Design Mockup Shared Styles
+   Isolated in design/mockups – NOT part of the Nuxt app.
+   Color tokens borrowed from app/assets/css/main.css (see comments).
+   controls.js drives --phone-w / --phone-h in real time via the ctrl panel.
+
+   Color tokens are borrowed from app/assets/css/main.css.
+   Tailwind color variables are resolved to their actual hex values so
+   color-mix() expressions from the app work without a build step.
+   ============================================================================= */
+
+/* ── Google Fonts ── */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Source+Sans+3:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap');
+
+/* ── Resolved Tailwind color primitives (from app/main.css dependencies) ──────
+   These are the concrete hex values that --color-* vars resolve to in Tailwind.
+   Defined here so color-mix() expressions from the app work standalone.
+   --------------------------------------------------------------------------- */
+:root {
+  /* slate */
+  --color-slate-50:  #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+  /* stone */
+  --color-stone-50:  #fafaf9;
+  /* blue */
+  --color-blue-50:   #eff6ff;
+  --color-blue-100:  #dbeafe;
+  --color-blue-200:  #bfdbfe;
+  --color-blue-300:  #93c5fd;
+  --color-blue-400:  #60a5fa;
+  --color-blue-500:  #3b82f6;
+  --color-blue-600:  #2563eb;
+  --color-blue-700:  #1d4ed8;
+  --color-blue-800:  #1e40af;
+  --color-blue-900:  #1e3a8a;
+  /* green */
+  --color-green-100: #dcfce7;
+  --color-green-200: #bbf7d0;
+  --color-green-300: #86efac;
+  --color-green-400: #4ade80;
+  --color-green-500: #22c55e;
+  --color-green-600: #16a34a;
+  --color-green-700: #15803d;
+  --color-green-800: #166534;
+  --color-green-900: #14532d;
+  /* orange */
+  --color-orange-100: #ffedd5;
+  --color-orange-200: #fed7aa;
+  --color-orange-300: #fdba74;
+  --color-orange-400: #fb923c;
+  --color-orange-500: #f97316;
+  --color-orange-700: #c2410c;
+  --color-orange-900: #7c2d12;
+  /* red */
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-red-700: #b91c1c;
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
+  /* amber */
+  --color-amber-300: #fcd34d;
+  /* neutral */
+  --color-neutral-50:  #fafafa;
+  --color-neutral-800: #262626;
+  --color-neutral-900: #171717;
+  --color-neutral-950: #0a0a0a;
+  /* white */
+  --color-white: #ffffff;
+
+  /* ── Nuxt UI color aliases used by the app ── */
+  --ui-color-neutral-200: #e5e5e5;
+  --ui-color-neutral-300: #d4d4d4;
+  --ui-color-neutral-400: #a3a3a3;
+  --ui-color-neutral-500: #737373;
+  --ui-color-neutral-600: #525252;
+  --ui-color-neutral-700: #404040;
+  --ui-color-neutral-800: #262626;
+  --ui-color-neutral-900: #171717;
+  --ui-color-neutral-950: #0a0a0a;
+  --ui-color-secondary-600: #475569;
+}
+
+/* ── Fonts (mirrors app/main.css font token names) ── */
+:root {
+  --font-sans-default:    'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-display-default: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans:    var(--font-sans-default);
+  --font-display: var(--font-display-default);
+
+  --ff-body:    var(--font-sans);
+  --ff-display: var(--font-display);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   LIGHT THEME — tokens lifted directly from app/main.css :root block
+   Tailwind --color-* vars are defined above so color-mix() resolves correctly.
+══════════════════════════════════════════════════════════════════════════════ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* App palette aliases */
+  --light-palette-50:  var(--color-slate-50);
+  --light-palette-100: var(--color-slate-100);
+  --light-palette-200: var(--color-slate-200);
+  --light-palette-300: var(--color-slate-300);
+  --light-palette-400: var(--color-slate-400);
+
+  /* Primary */
+  --ui-primary: var(--color-blue-600);
+
+  /* Background & surface — from app/main.css */
+  --ui-bg:          color-mix(in srgb, white 94%, var(--color-stone-50) 6%);
+  --ui-bg-muted:    color-mix(in srgb, white 58%, var(--light-palette-100) 42%);
+  --ui-bg-elevated: color-mix(in srgb, white 36%, var(--light-palette-100) 64%);
+  --ui-border:      color-mix(in srgb, var(--light-palette-300) 72%, white 28%);
+
+  /* Text */
+  --ui-text:            var(--ui-color-neutral-900);
+  --ui-text-muted:      var(--ui-color-neutral-600);
+  --ui-text-toned:      var(--ui-color-neutral-700);
+  --ui-text-highlighted:var(--ui-color-neutral-950);
+
+  /* Card / modal */
+  --ui-card-bg:     color-mix(in srgb, white 16%, var(--light-palette-100) 84%);
+  --ui-card-border: color-mix(in srgb, var(--light-palette-300) 52%, white 48%);
+  --app-modal-bg:   color-mix(in srgb, white 52%, var(--light-palette-100) 48%);
+
+  /* Soft primary */
+  --app-soft-primary-bg:     color-mix(in srgb, var(--ui-primary) 12%, white 88%);
+  --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
+  --app-soft-primary-text:   color-mix(in srgb, var(--ui-primary) 98%, white);
+
+  /* Home panel */
+  --home-panel-bg:          color-mix(in srgb, var(--light-palette-100) 60%, var(--light-palette-200) 40%);
+  --home-panel-elevated-bg: color-mix(in srgb, white 34%, var(--light-palette-100) 66%);
+  --home-panel-input-bg:    color-mix(in srgb, white 34%, var(--light-palette-50) 66%);
+
+  /* Journal moods */
+  --journal-amber-bg: var(--color-orange-200);
+  --journal-amber-fg: var(--color-orange-900);
+  --journal-red-bg:   var(--color-red-200);
+  --journal-red-fg:   var(--color-orange-900);
+  --journal-green-bg: var(--color-green-200);
+  --journal-green-fg: var(--color-green-900);
+
+  /* ── Mockup-layer semantic aliases (used in HTML) ── */
+  --page-bg:         var(--ui-bg-muted);
+  --surface:         var(--ui-bg);
+  --surface2:        var(--ui-bg-muted);
+  --border:          var(--ui-border);
+  --border2:         var(--light-palette-300);
+  --text:            var(--ui-text);
+  --text2:           var(--ui-text-toned);
+  --muted:           var(--ui-text-muted);
+  --faint:           var(--light-palette-400);
+
+  --card-bg:         var(--ui-card-bg);
+  --card-border:     var(--ui-card-border);
+  --input-bg:        var(--ui-bg);
+  --input-border:    var(--ui-border);
+  --tab-bar-bg:      var(--ui-bg);
+  --tab-bar-border:  var(--ui-border);
+
+  --status-bar-bg:   var(--ui-bg);
+  --status-bar-txt:  var(--ui-text);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   DARK THEME — tokens lifted from app/main.css .dark block
+══════════════════════════════════════════════════════════════════════════════ */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ui-primary: var(--color-blue-600);
+
+  --ui-bg:          var(--ui-color-neutral-900);
+  --ui-bg-muted:    var(--ui-color-neutral-800);
+  --ui-bg-elevated: var(--ui-color-neutral-800);
+  --ui-border:      var(--ui-color-neutral-800);
+
+  --ui-text:            var(--color-white);
+  --ui-text-muted:      var(--ui-color-neutral-200);
+  --ui-text-toned:      var(--ui-color-neutral-300);
+  --ui-text-highlighted:var(--color-neutral-50);
+
+  --ui-card-bg:     color-mix(in srgb, var(--ui-bg-muted) 88%, black 12%);
+  --ui-card-border: color-mix(in srgb, var(--ui-color-neutral-600) 44%, var(--ui-border));
+  --app-modal-bg:   color-mix(in srgb, var(--ui-bg) 82%, var(--ui-bg-elevated) 18%);
+
+  --app-soft-primary-bg:     color-mix(in srgb, var(--ui-primary) 62%, var(--ui-bg));
+  --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
+  --app-soft-primary-text:   var(--color-white);
+
+  --home-panel-bg:          color-mix(in srgb, var(--ui-bg-muted) 80%, black 20%);
+  --home-panel-elevated-bg: color-mix(in srgb, var(--ui-bg) 72%, black 28%);
+  --home-panel-input-bg:    color-mix(in srgb, var(--ui-bg) 80%, black 20%);
+
+  --journal-amber-bg: rgb(255 137 4 / 0.6);
+  --journal-amber-fg: var(--color-orange-100);
+  --journal-red-bg:   var(--color-red-900);
+  --journal-red-fg:   var(--color-red-100);
+  --journal-green-bg: var(--color-green-800);
+  --journal-green-fg: var(--color-green-100);
+
+  /* Mockup aliases */
+  --page-bg:         color-mix(in srgb, var(--ui-bg) 80%, black 20%);
+  --surface:         var(--ui-bg);
+  --surface2:        var(--ui-bg-muted);
+  --border:          var(--ui-border);
+  --border2:         var(--ui-color-neutral-600);
+  --text:            var(--ui-text);
+  --text2:           var(--ui-text-toned);
+  --muted:           var(--ui-text-muted);
+  --faint:           var(--ui-color-neutral-600);
+
+  --card-bg:         var(--ui-card-bg);
+  --card-border:     var(--ui-card-border);
+  --input-bg:        color-mix(in srgb, var(--ui-bg) 70%, black 30%);
+  --input-border:    var(--ui-color-neutral-700);
+  --tab-bar-bg:      var(--ui-card-bg);
+  --tab-bar-border:  var(--ui-card-border);
+
+  --status-bar-bg:   var(--ui-card-bg);
+  --status-bar-txt:  var(--ui-text);
+}
+
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Body ── */
+body {
+  font-family: var(--ff-body);
+  background: var(--page-bg);
+  min-height: 100vh;
+  color: var(--text);
+  transition: background 0.25s, color 0.25s;
+}
+
+/* ── Page Header ── */
+.page-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px 10px;
+  padding: 24px 48px 20px;
+  /* Collapse animation */
+  max-height: 120px;
+  overflow: hidden;
+  opacity: 1;
+  transition: max-height 0.32s ease, opacity 0.24s ease, padding 0.32s ease;
+}
+html.header-hidden .page-header {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.page-header .back-link {
+  text-decoration: none;
+  color: var(--ui-primary);
+  font-family: var(--ff-body);
+  font-size: 13px;
+  opacity: 0.85;
+  display: flex; align-items: center; gap: 4px;
+  white-space: nowrap;
+}
+.page-header .back-link:hover { opacity: 1; }
+.page-header .divider  { color: var(--faint); font-size: 13px; flex-shrink: 0; }
+.page-header h1        { font-family: var(--ff-display); font-size: 19px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.page-header .subtitle { font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* #phone-size-controls and .theme-toggle-btn both use margin-left:auto on their containers */
+
+
+.theme-toggle-btn {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 5px 14px 5px 10px;
+  cursor: pointer;
+  font-family: var(--ff-display);
+  font-size: 12px; font-weight: 700;
+  color: var(--muted);
+  margin-left: 14px;
+  transition: background 0.2s, border-color 0.2s;
+}
+.theme-toggle-btn:hover { border-color: var(--border2); }
+.toggle-track {
+  width: 30px; height: 17px;
+  border-radius: 999px;
+  background: var(--border2);
+  position: relative;
+  transition: background 0.25s;
+}
+.toggle-thumb {
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  background: white;
+  position: absolute;
+  top: 2px; left: 2px;
+  transition: transform 0.25s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+}
+[data-theme="dark"] .toggle-track { background: var(--ui-primary); }
+[data-theme="dark"] .toggle-thumb { transform: translateX(13px); }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   MOCKUP GRID — always 3 columns, space-evenly between them.
+   Uses CSS Grid so column count is locked regardless of viewport width.
+   Each column is exactly --phone-w wide; spacing is distributed evenly.
+══════════════════════════════════════════════════════════════════════════════ */
+.mockup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, var(--phone-w));
+  justify-content: space-evenly;
+  row-gap: 56px;
+  padding: 48px 24px 64px;
+  align-items: start;
+}
+
+.mockup-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.mockup-label {
+  font-family: var(--ff-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   PHONE SIZE CONTROLS
+   Injected via #phone-size-controls in the page header.
+   JS (controls.js) builds the inner HTML and wires events.
+══════════════════════════════════════════════════════════════════════════════ */
+#phone-size-controls {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.ctrl-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 7px 14px;
+  box-shadow: 0 2px 8px rgba(15,23,42,0.06);
+  transition: background 0.25s, border-color 0.25s;
+}
+
+.ctrl-label {
+  font-size: 14px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.ctrl-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ctrl-field-label {
+  font-family: var(--ff-display);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  min-width: 14px;
+}
+.ctrl-num {
+  width: 52px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: var(--ff-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  padding: 0 4px;
+  transition: background 0.25s, border-color 0.25s;
+}
+.ctrl-num:focus {
+  outline: none;
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-primary) 14%, transparent);
+}
+.ctrl-range {
+  width: 80px;
+  height: 3px;
+  accent-color: var(--ui-primary);
+  cursor: pointer;
+}
+
+.ctrl-lock {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+}
+.ctrl-lock.locked {
+  background: var(--app-soft-primary-bg);
+  border-color: var(--app-soft-primary-border);
+}
+.ctrl-lock:hover { border-color: var(--border2); }
+
+.ctrl-sep {
+  width: 1px; height: 20px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.ctrl-presets {
+  display: flex;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+.preset-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  font-family: var(--ff-display);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.preset-chip:hover {
+  border-color: var(--border2);
+  color: var(--text);
+}
+.preset-chip.active {
+  background: var(--app-soft-primary-bg);
+  border-color: var(--app-soft-primary-border);
+  color: var(--app-soft-primary-text);
+}
+
+.ctrl-reset {
+  width: 26px; height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+.ctrl-reset:hover { background: var(--ui-bg-elevated); color: var(--text); }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   FLOATING HEADER TOGGLE BUTTON
+   Always visible, fixed top-right. Glassmorphic pill that collapses/
+   expands the page header. State persisted in localStorage via controls.js.
+══════════════════════════════════════════════════════════════════════════════ */
+#header-toggle {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 10px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(14px) saturate(1.6);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 2px 12px rgba(15, 23, 42, 0.10),
+    0 1px 3px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255,255,255,0.7);
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s, opacity 0.2s;
+  user-select: none;
+}
+#header-toggle:hover {
+  background: rgba(255, 255, 255, 0.80);
+  box-shadow:
+    0 4px 18px rgba(15, 23, 42, 0.13),
+    0 1px 4px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255,255,255,0.8);
+}
+[data-theme="dark"] #header-toggle {
+  background: rgba(22, 28, 40, 0.70);
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.28),
+    0 1px 3px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255,255,255,0.06);
+}
+[data-theme="dark"] #header-toggle:hover {
+  background: rgba(30, 40, 56, 0.85);
+}
+
+/* The chevron icon inside the button */
+#header-toggle .htoggle-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.28s ease;
+}
+#header-toggle .htoggle-icon svg {
+  stroke: var(--ui-text-muted);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html.header-hidden #header-toggle .htoggle-icon {
+  transform: rotate(180deg);
+}
+#header-toggle .htoggle-label {
+  font-family: var(--ff-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ui-text-muted);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* ── Phone Frame ── */
+:root {
+  --phone-w: 390px;
+  --phone-h: 845px;
+  --phone-r: 46px;
+  --frame-border: #1a2535;
+  --frame-shadow:
+    0 32px 80px -16px rgba(10,15,30,0.36),
+    0 10px 28px -10px rgba(10,15,30,0.18);
+}
+
+.phone {
+  width: var(--phone-w);
+  height: var(--phone-h);
+  background: var(--surface);
+  border-radius: var(--phone-r);
+  box-shadow: var(--frame-shadow);
+  overflow: hidden;
+  position: relative;
+  border: 2.5px solid var(--frame-border);
+  flex-shrink: 0;
+  transition: background 0.25s;
+}
+
+/* Punch-hole camera — 14px circle centred in the status bar.
+   Represents the majority of modern phones (Android punch-hole +
+   non-Pro iPhones). More universal than a Dynamic Island pill.
+   Vertically centred in the 44px bar: top = (44 - 14) / 2 = 15px. */
+.phone::after {
+  content: '';
+  position: absolute;
+  top: 15px; left: 50%;
+  transform: translateX(-50%);
+  width: 14px; height: 14px;
+  background: var(--frame-border);
+  border-radius: 50%;
+  z-index: 20;
+}
+
+/* Status bar — 44px is the canonical height for iPhone X/11/12/13/14/15
+   (44pt at 1:1 CSS-pt ratio) and a reasonable compromise for Android.
+   Content aligns to flex-end so it sits just above the bottom edge,
+   flanking the centred punch-hole without overlapping it. */
+.status-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 44px;
+  background: var(--status-bar-bg);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px;
+  padding-top: 4px;
+  z-index: 15;
+  font-family: var(--ff-display);
+  font-size: 12px; font-weight: 700;
+  color: var(--status-bar-txt);
+  pointer-events: none;
+  transition: background 0.25s, color 0.25s;
+}
+.status-bar .time { font-size: 13px; font-weight: 800; }
+.status-bar .icons { display: flex; gap: 4px; align-items: center; }
+
+/* Screen content — offset matches status bar height */
+.screen {
+  position: absolute;
+  top: 44px; left: 0; right: 0; bottom: 0;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--surface);
+  transition: background 0.25s;
+}
+
+/* ── Bottom Tab Bar ── */
+.tab-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 80px;
+  background: var(--tab-bar-bg);
+  border-top: 1px solid var(--tab-bar-border);
+  display: flex; align-items: flex-start;
+  padding: 10px 0 0;
+  z-index: 100;
+  transition: background 0.25s, border-color 0.25s;
+}
+.tab-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 0 3px;
+}
+.tab-icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+.tab-icon svg { stroke: var(--faint); fill: none; stroke-width: 1.8; transition: stroke 0.2s; }
+.tab-label { font-family: var(--ff-display); font-size: 10px; font-weight: 600; color: var(--faint); letter-spacing: 0.01em; }
+.tab-item.active .tab-label  { color: var(--ui-primary); }
+.tab-item.active .tab-icon svg { stroke: var(--ui-primary); }
+
+/* Raised Today tab */
+.tab-item.today-tab { margin-top: -18px; }
+.tab-item.today-tab .tab-icon {
+  width: 52px; height: 52px;
+  background: var(--ui-primary);
+  border-radius: 50%;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-primary) 40%, transparent);
+}
+.tab-item.today-tab .tab-icon svg { stroke: white; }
+.tab-item.today-tab .tab-label { color: var(--ui-primary); font-weight: 700; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   COMMON UI ATOMS
+══════════════════════════════════════════════════════════════════════════════ */
+
+/* Logo */
+.app-logo-img {
+  width: 54px; height: 54px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-primary) 20%, transparent);
+  display: flex; align-items: center; justify-content: center;
+}
+.app-logo-img img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Splash logo */
+.splash-logo-wrap {
+  width: 80px; height: 80px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 10px 32px rgba(0,0,0,0.25);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 20px;
+}
+.splash-logo-wrap img { width: 82%; height: 82%; object-fit: contain; }
+
+/* Primary button */
+.primary-btn {
+  width: 100%; height: 50px;
+  border-radius: 14px;
+  background: var(--ui-primary);
+  color: white;
+  font-family: var(--ff-display);
+  font-size: 15px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ui-primary) 32%, transparent);
+}
+.primary-btn.dim { opacity: 0.38; box-shadow: none; }
+
+/* Google button */
+.google-btn {
+  width: 100%; height: 50px;
+  border-radius: 14px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-family: var(--ff-display);
+  font-size: 14px; font-weight: 600;
+  color: var(--text);
+  transition: background 0.2s;
+}
+
+/* Inputs */
+.input-wrap  { display: flex; flex-direction: column; gap: 5px; }
+.input-label {
+  font-family: var(--ff-display);
+  font-size: 11px; font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.input-row {
+  display: flex; align-items: center;
+  height: 48px;
+  border: 1.5px solid var(--input-border);
+  border-radius: 12px;
+  background: var(--input-bg);
+  padding: 0 14px; gap: 8px;
+  transition: background 0.25s, border-color 0.25s;
+}
+.input-row.focused { border-color: var(--ui-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 12%, transparent); }
+.input-row.error   { border-color: #dc2626; }
+.input-row .ph     { flex: 1; font-family: var(--ff-body); font-size: 14px; color: var(--faint); }
+.input-row .ph.filled { color: var(--text); }
+.input-row .eye    { color: var(--faint); }
+
+/* Tab switcher */
+.tab-switcher {
+  display: flex;
+  background: var(--ui-bg-muted);
+  border-radius: 10px; padding: 3px;
+}
+.tab-switcher .t-opt {
+  flex: 1; text-align: center;
+  height: 32px; line-height: 32px;
+  border-radius: 8px;
+  font-family: var(--ff-display); font-size: 13px; font-weight: 700;
+  color: var(--muted);
+}
+.tab-switcher .t-opt.active {
+  background: var(--ui-bg);
+  color: var(--ui-primary);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+}
+
+/* Divider */
+.divider-or {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--ff-body); font-size: 11px; color: var(--faint);
+}
+.divider-or::before, .divider-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* Form stack */
+.form-stack { display: flex; flex-direction: column; gap: 12px; }
+
+.link-text    { font-family: var(--ff-body); font-size: 12px; color: var(--ui-primary); text-align: right; margin-top: -4px; }
+.center-text  { font-family: var(--ff-body); font-size: 11px; color: var(--muted); text-align: center; line-height: 1.5; }
+
+/* Messages */
+.error-msg {
+  background: color-mix(in srgb, var(--color-red-100) 80%, white 20%);
+  border: 1px solid var(--color-red-300);
+  border-radius: 10px; padding: 10px 12px;
+  font-family: var(--ff-body); font-size: 12px; color: var(--color-red-700);
+  display: flex; align-items: flex-start; gap: 7px;
+}
+.success-msg {
+  background: color-mix(in srgb, var(--journal-green-bg) 30%, white 70%);
+  border: 1px solid var(--color-green-300);
+  border-radius: 10px; padding: 10px 12px;
+  font-family: var(--ff-body); font-size: 12px; color: var(--color-green-700);
+  display: flex; align-items: flex-start; gap: 7px;
+}
+
+/* Auth card */
+.auth-card {
+  background: var(--ui-card-bg);
+  border-radius: 20px;
+  border: 1px solid var(--ui-card-border);
+  padding: 18px;
+  box-shadow: 0 2px 14px rgba(15,23,42,0.06);
+  transition: background 0.25s, border-color 0.25s;
+}
+
+/* Demo card */
+.demo-card {
+  background: var(--app-soft-primary-bg);
+  border: 1px solid var(--app-soft-primary-border);
+  border-radius: 14px; padding: 13px 14px;
+  display: flex; align-items: center; gap: 11px;
+  transition: background 0.25s;
+}
+.demo-card .demo-icon {
+  width: 34px; height: 34px;
+  background: color-mix(in srgb, var(--ui-primary) 12%, white 88%);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+.demo-card .dt { font-family: var(--ff-display); font-size: 13px; font-weight: 700; color: var(--text); }
+.demo-card .ds { font-family: var(--ff-body); font-size: 11px; color: var(--muted); margin-top: 1px; }
+.demo-btn {
+  background: var(--ui-primary); color: white;
+  border-radius: 8px; padding: 6px 12px;
+  font-family: var(--ff-display); font-size: 12px; font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* Splash */
+.splash-bg {
+  width: 100%; height: 100%;
+  background: linear-gradient(155deg, var(--color-blue-900) 0%, var(--color-blue-600) 46%, #0d9488 100%);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.splash-orb1 {
+  position: absolute; width: 280px; height: 280px; border-radius: 50%;
+  background: rgba(255,255,255,0.06); top: -70px; right: -60px;
+}
+.splash-orb2 {
+  position: absolute; width: 200px; height: 200px; border-radius: 50%;
+  background: rgba(255,255,255,0.04); bottom: 50px; left: -50px;
+}
+.splash-title { font-family: var(--ff-display); font-size: 28px; font-weight: 800; color: white; margin-bottom: 8px; }
+.splash-sub   { font-family: var(--ff-body); font-size: 13px; color: rgba(255,255,255,0.72); text-align: center; line-height: 1.6; padding: 0 36px; }
+
+/* OTP */
+.otp-row { display: flex; gap: 8px; justify-content: center; }
+.otp-box {
+  width: 42px; height: 50px;
+  border: 1.5px solid var(--border); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--ff-display); font-size: 22px; font-weight: 800; color: var(--text);
+  background: var(--input-bg); transition: background 0.25s, border-color 0.25s;
+}
+.otp-box.filled { border-color: var(--ui-primary); }
+.otp-box.active { border-color: var(--ui-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 14%, transparent); }
+
+/* Password strength */
+.strength-bar { height: 3px; border-radius: 99px; background: var(--border); margin-top: 5px; overflow: hidden; }
+.strength-bar .fill { height: 100%; border-radius: 99px; }
+.strength-label { font-family: var(--ff-body); font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+/* Card */
+.card {
+  background: var(--ui-card-bg);
+  border: 1px solid var(--ui-card-border);
+  border-radius: 16px; padding: 14px;
+  transition: background 0.25s, border-color 0.25s;
+}
+.card-title-label {
+  font-family: var(--ff-display); font-size: 11px; font-weight: 800;
+  color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;
+}
+
+/* Habit row */
+.habit-row {
+  display: flex; align-items: center;
+  padding: 12px 16px; border-bottom: 1px solid var(--border); gap: 10px;
+  background: var(--card-bg); transition: background 0.25s;
+}
+.habit-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ui-primary); flex-shrink: 0; }
+.habit-dot.done { background: var(--color-green-500); }
+.habit-name { flex: 1; font-family: var(--ff-display); font-size: 14px; font-weight: 600; color: var(--text); }
+.habit-freq { font-family: var(--ff-display); font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.habit-prog { font-family: var(--ff-body); font-size: 12px; color: var(--muted); }
+
+/* Mood buttons — maps to journal mood tokens from app */
+.mood-row { display: flex; gap: 7px; }
+.mood-btn {
+  flex: 1; height: 34px; border-radius: 10px;
+  font-family: var(--ff-display); font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  border: 1.5px solid var(--border); background: var(--surface2); color: var(--muted);
+  transition: background 0.2s;
+}
+.mood-btn.sel-great     { background: var(--journal-green-bg); color: var(--journal-green-fg); border-color: transparent; }
+.mood-btn.sel-okay      { background: var(--journal-amber-bg); color: var(--journal-amber-fg); border-color: transparent; }
+.mood-btn.sel-challenge { background: var(--journal-red-bg);   color: var(--journal-red-fg);   border-color: transparent; }
+
+/* Section row (settings) */
+.section-row {
+  display: flex; align-items: center;
+  height: 48px; padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--ff-body); font-size: 14px; color: var(--text);
+  background: var(--card-bg); transition: background 0.25s;
+}
+.section-row .row-icon { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 12px; font-size: 15px; }
+.section-row .row-label { flex: 1; font-size: 14px; color: var(--text); }
+.section-row .row-value { font-size: 12px; color: var(--muted); }
+.section-row .row-chev  { color: var(--faint); margin-left: 6px; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   INDEX PAGE
+══════════════════════════════════════════════════════════════════════════════ */
+.index-hero { padding: 48px 48px 28px; }
+.index-hero h1 { font-family: var(--ff-display); font-size: 30px; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+.index-hero p  { font-family: var(--ff-body); font-size: 15px; color: var(--muted); line-height: 1.65; max-width: 640px; }
+
+.section-grid { display: flex; flex-wrap: wrap; gap: 16px; padding: 0 48px 56px; }
+
+.section-card {
+  text-decoration: none;
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 22px;
+  background: var(--card-bg);
+  border-radius: 16px;
+  border: 1px solid var(--card-border);
+  width: 230px;
+  box-shadow: 0 2px 8px rgba(15,23,42,0.05);
+  transition: box-shadow 0.2s, transform 0.2s, background 0.25s;
+}
+.section-card:hover { box-shadow: 0 8px 24px rgba(15,23,42,0.1); transform: translateY(-3px); }
+.section-card .card-icon { font-size: 26px; margin-bottom: 3px; }
+.section-card .card-title-txt { font-family: var(--ff-display); font-size: 16px; font-weight: 800; color: var(--text); }
+.section-card .card-desc { font-family: var(--ff-body); font-size: 12px; color: var(--muted); line-height: 1.55; }
+.section-card .card-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; }
+
+.badge-done { font-size: 9px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--journal-green-bg); color: var(--journal-green-fg); text-transform: uppercase; letter-spacing: 0.05em; }
+.badge-wip  { font-size: 9px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--journal-amber-bg); color: var(--journal-amber-fg); text-transform: uppercase; letter-spacing: 0.05em; }
+.card-count { font-family: var(--ff-display); font-size: 10px; font-weight: 700; color: var(--ui-primary); background: var(--app-soft-primary-bg); padding: 2px 9px; border-radius: 999px; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   DESIGN NOTES — expandable/collapsible annotation panel below mockups.
+   Used for: animation specs, iOS-specific differences, implementation hints.
+   Base mockup = Android. iOS differences described inside these panels.
+══════════════════════════════════════════════════════════════════════════════ */
+.design-note {
+  width: var(--phone-w);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: background 0.25s, border-color 0.25s, width 0s;
+  margin-top: -4px; /* tighten gap between phone and note */
+}
+
+.design-note summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  font-family: var(--ff-display);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.design-note summary::-webkit-details-marker { display: none; }
+.design-note summary::before {
+  content: '';
+  display: inline-block;
+  width: 14px; height: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 18 15 12 9 6'/%3E%3C/svg%3E");
+  background-size: contain;
+  background-repeat: no-repeat;
+  transition: transform 0.22s ease;
+  flex-shrink: 0;
+}
+.design-note[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.design-note-body {
+  padding: 0 13px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dn-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dn-section-label {
+  font-family: var(--ff-display);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+  width: fit-content;
+}
+.dn-section-label.anim {
+  background: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+  color: var(--ui-primary);
+}
+.dn-section-label.ios {
+  background: color-mix(in srgb, var(--journal-green-bg) 40%, transparent);
+  color: var(--journal-green-fg);
+}
+.dn-section-label.note {
+  background: color-mix(in srgb, var(--journal-amber-bg) 40%, transparent);
+  color: var(--journal-amber-fg);
+}
+.dn-text {
+  font-family: var(--ff-body);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text2);
+}
+.dn-text code {
+  font-family: monospace;
+  font-size: 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 4px;
+  color: var(--text);
+}
+
+/* ── Page-level design notes block ───────────────────────────────────────────
+   Appears at the bottom of a mockup page for general notes that apply to the
+   whole surface rather than a single screen. Governed by AGENTS.md §Design Notes.
+   --------------------------------------------------------------------------- */
+.page-design-notes {
+  max-width: 860px;
+  margin: 40px auto 60px;
+  padding: 0 24px;
+  font-family: var(--ff-body);
+}
+.page-design-notes h2 {
+  font-family: var(--ff-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0 0 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: -0.01em;
+}
+.pdn-section {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.pdn-label {
+  font-family: var(--ff-display);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ui-primary);
+  margin-bottom: 6px;
+}
+.pdn-section p {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text2);
+  margin: 0;
+}
+.pdn-section p code {
+  font-family: monospace;
+  font-size: 11px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--text);
+}

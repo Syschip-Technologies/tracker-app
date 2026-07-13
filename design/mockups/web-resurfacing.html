@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resurfacing Card Redesign – All My Days</title>
+  <link rel="stylesheet" href="shared.css" />
+  <script src="init.js"></script>
+  <script src="theme.js"></script>
+  <style>
+    /* ── Page shell ───────────────────────────────────────── */
+    body { background: var(--home-panel-bg); }
+
+    /* ── Web card grid (not phone frames) ─────────────────── */
+    .web-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+      gap: 40px 32px;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 28px 60px;
+    }
+    .web-section-title {
+      max-width: 1120px; margin: 0 auto 8px;
+      padding: 0 28px;
+      font-family: var(--ff-display); font-size: 13px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--ui-text-muted);
+    }
+    .web-section-divider {
+      max-width: 1120px; margin: 48px auto 28px;
+      padding: 0 28px;
+      border: none; border-top: 1px solid var(--ui-border);
+    }
+    .variant-block {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .variant-label {
+      font-family: var(--ff-body); font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.1em; color: var(--ui-text-muted);
+    }
+    .variant-sublabel {
+      font-family: var(--ff-body); font-size: 11px; color: var(--ui-text-muted);
+      margin-top: 4px; line-height: 1.5;
+    }
+
+    /* ═══════════════════════════════════════════════════════
+       SHARED CARD SHELL — reproduces web app's home-dashboard-card
+    ═══════════════════════════════════════════════════════ */
+    :root {
+      /* Habit (green) card tokens */
+      --hg-accent: #bbf7d0;       /* green-200 (light) */
+      --hg-surface: #1a2e1a;      /* deep forest green card bg */
+      --hg-surface-dark: #0f1e10; /* even darker for inset */
+      --hg-text: rgba(255,255,255,0.92);
+      --hg-text-muted: rgba(255,255,255,0.52);
+      --hg-text-dim: rgba(255,255,255,0.36);
+      --hg-border: rgba(255,255,255,0.09);
+      --hg-rule: rgba(255,255,255,0.14);
+      --hg-label: rgba(187,247,208,0.62);  /* accent muted */
+      --hg-label-strong: rgba(187,247,208,0.84);
+      --hg-habit-surface: rgba(187,247,208,0.12);
+      --hg-habit-surface-soft: rgba(187,247,208,0.07);
+      --hg-star: #fbbf24;         /* yellow-400 */
+      /* Phase (amber) card tokens */
+      --ha-accent: #fed7aa;       /* orange-200 (light) */
+      --ha-surface: #2a1e0e;      /* deep amber-brown card bg */
+      --ha-surface-dark: #1a1206; /* dark inset */
+      --ha-text: rgba(255,255,255,0.92);
+      --ha-text-muted: rgba(255,255,255,0.52);
+      --ha-text-dim: rgba(255,255,255,0.36);
+      --ha-border: rgba(255,255,255,0.09);
+      --ha-rule: rgba(255,255,255,0.14);
+      --ha-label: rgba(254,215,170,0.62);
+      --ha-label-strong: rgba(254,215,170,0.84);
+      --ha-signpost: #fbbf24;
+    }
+
+    /* ── Base card shell ──────────────────────────────────── */
+    .rs-card {
+      border-radius: 12px; overflow: hidden;
+      position: relative; user-select: none;
+    }
+
+    /* HABIT CARD COLOR SCHEME */
+    .rs-habit {
+      background:
+        radial-gradient(120% 110% at 50% 0%, rgba(187,247,208,0.30) 0%, rgba(187,247,208,0.08) 44%, transparent 76%),
+        radial-gradient(130% 120% at 50% 40%, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.03) 42%, transparent 80%),
+        linear-gradient(180deg, #1e3520 0%, #162a16 60%, #132312 100%);
+      border: 1px solid rgba(187,247,208,0.14);
+      box-shadow: 0 2px 24px rgba(0,0,0,0.44), 0 0 0 0.5px rgba(255,255,255,0.04);
+    }
+    /* PHASE CARD COLOR SCHEME */
+    .rs-phase {
+      background:
+        radial-gradient(120% 110% at 50% 0%, rgba(254,215,170,0.28) 0%, rgba(254,215,170,0.07) 44%, transparent 76%),
+        radial-gradient(130% 120% at 50% 40%, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.03) 42%, transparent 80%),
+        linear-gradient(180deg, #2e2010 0%, #231808 60%, #1a1206 100%);
+      border: 1px solid rgba(254,215,170,0.14);
+      box-shadow: 0 2px 24px rgba(0,0,0,0.44), 0 0 0 0.5px rgba(255,255,255,0.04);
+    }
+
+    /* ── Card header (shared) ─────────────────────────────── */
+    .rs-header {
+      padding: 14px 20px 12px;
+      display: grid; grid-template-columns: 1fr auto;
+      align-items: center; gap: 16px;
+    }
+    .rs-header-left { display: flex; align-items: center; gap: 7px; }
+    .rs-header-icon { width: 18px; height: 18px; flex-shrink: 0; }
+    .rs-header-title {
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.13em;
+      text-transform: uppercase; font-family: var(--ff-body);
+      color: var(--hg-text);
+    }
+    .rs-phase .rs-header-title { color: var(--ha-text); }
+    .rs-header-actions { display: flex; align-items: center; gap: 4px; }
+    .rs-icon-btn {
+      width: 26px; height: 26px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; opacity: 0.5;
+      color: var(--hg-text);
+    }
+    .rs-phase .rs-icon-btn { color: var(--ha-text); }
+    .rs-date-block { text-align: right; }
+    .rs-date-badge {
+      font-size: 11.5px; font-style: italic;
+      color: var(--hg-text-muted); line-height: 1.2;
+      font-family: var(--ff-body);
+    }
+    .rs-phase .rs-date-badge { color: var(--ha-text-muted); }
+    .rs-date-main {
+      font-size: 14px; font-weight: 600;
+      color: var(--hg-text); line-height: 1.2;
+      font-family: var(--ff-display);
+    }
+    .rs-phase .rs-date-main { color: var(--ha-text); }
+
+    /* ── Section ornament label ───────────────────────────── */
+    .rs-ornament-row {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 4px 0;
+    }
+    .rs-ornament-line { height: 1px; width: 16px; background: var(--hg-label); }
+    .rs-phase .rs-ornament-line { background: var(--ha-label); }
+    .rs-ornament-label {
+      font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.13em; font-family: var(--ff-body);
+      color: var(--hg-label-strong);
+    }
+    .rs-phase .rs-ornament-label { color: var(--ha-label-strong); }
+
+    /* ── Habit message footer strip ───────────────────────── */
+    .rs-footer-strip {
+      margin: 12px -1px -1px;
+      padding: 12px 20px;
+      background: radial-gradient(136% 124% at 50% 14%, rgba(187,247,208,0.12) 0%, rgba(187,247,208,0.12) 44%, rgba(187,247,208,0.07) 100%);
+      border-top: 1px solid rgba(187,247,208,0.10);
+    }
+    .rs-phase .rs-footer-strip {
+      background: radial-gradient(136% 124% at 50% 14%, rgba(254,215,170,0.12) 0%, rgba(254,215,170,0.12) 44%, rgba(254,215,170,0.07) 100%);
+      border-top-color: rgba(254,215,170,0.10);
+    }
+    .rs-footer-message {
+      font-size: 13px; line-height: 1.55; font-style: italic;
+      color: var(--hg-text-muted); font-family: var(--ff-body);
+      text-align: center;
+    }
+    .rs-phase .rs-footer-message { color: var(--ha-text-muted); }
+
+    /* ── Card body padding ────────────────────────────────── */
+    .rs-body { padding: 4px 20px 16px; }
+
+    /* ── Divider line ─────────────────────────────────────── */
+    .rs-divider { height: 1px; background: var(--hg-border); margin: 0 0 12px; }
+    .rs-phase .rs-divider { background: var(--ha-border); }
+
+    /* ─────────────────────────────────────────────────────────
+       HABIT VARIANT A — "Divided Metric"
+       Left: achievement type context; Right: big number + unit + habit pill
+    ───────────────────────────────────────────────────────── */
+    .ha-body-split {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 0; min-height: 100px; align-items: center;
+      padding: 8px 0 4px;
+    }
+    .ha-split-left {
+      display: flex; flex-direction: column; gap: 8px;
+      padding-right: 18px;
+      border-right: 1px solid var(--hg-rule);
+    }
+    .ha-split-right {
+      display: flex; flex-direction: column; gap: 0;
+      padding-left: 18px; align-items: flex-start;
+    }
+    .ha-kind-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 24px; padding: 0 9px; border-radius: 6px;
+      background: rgba(187,247,208,0.14);
+      border: 1px solid rgba(187,247,208,0.22);
+      width: fit-content;
+    }
+    .ha-kind-chip-text {
+      font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.09em; font-family: var(--ff-body);
+      color: rgba(187,247,208,0.82);
+    }
+    .ha-context-title {
+      font-size: 18px; font-weight: 700; font-family: var(--ff-display);
+      color: var(--hg-text); letter-spacing: -0.3px; line-height: 1.2;
+    }
+    .ha-context-since {
+      font-size: 11px; color: var(--hg-text-dim); font-family: var(--ff-body);
+      margin-top: 1px;
+    }
+    .ha-number {
+      font-family: var(--ff-display); font-size: 44px; font-weight: 800;
+      color: var(--hg-text); letter-spacing: -1.5px; line-height: 1;
+      margin-bottom: 3px;
+    }
+    .ha-unit {
+      font-size: 13px; font-weight: 500; color: var(--hg-text-muted);
+      font-family: var(--ff-body); margin-bottom: 10px;
+    }
+    .ha-habit-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 26px; padding: 0 10px; border-radius: 8px;
+      background: rgba(187,247,208,0.14); border: 1px solid rgba(187,247,208,0.24);
+    }
+    .ha-habit-pill-text {
+      font-size: 11.5px; font-weight: 600; font-family: var(--ff-body);
+      color: rgba(187,247,208,0.88); text-decoration: underline;
+      text-decoration-color: rgba(187,247,208,0.32); text-underline-offset: 3px;
+      text-decoration-style: dotted;
+    }
+
+    /* ─────────────────────────────────────────────────────────
+       HABIT VARIANT B — "Horizon Bar"
+       Clean number on surface, no circle, with colored progress
+       bar showing milestone position in the series
+    ───────────────────────────────────────────────────────── */
+    .hb-body { padding: 8px 0 4px; text-align: center; }
+    .hb-star { font-size: 20px; line-height: 1; margin-bottom: 10px; }
+    .hb-number {
+      font-family: var(--ff-display); font-size: 56px; font-weight: 800;
+      color: var(--hg-text); letter-spacing: -2px; line-height: 1;
+      margin-bottom: 4px;
+    }
+    .hb-unit {
+      font-size: 14px; font-weight: 500; color: var(--hg-text-muted);
+      font-family: var(--ff-body); margin-bottom: 14px; letter-spacing: 0.02em;
+    }
+    /* Milestone progress rail */
+    .hb-rail-wrap { padding: 0 8px; margin-bottom: 14px; }
+    .hb-rail-track {
+      height: 3px; background: rgba(255,255,255,0.10);
+      border-radius: 2px; overflow: hidden; position: relative;
+    }
+    .hb-rail-fill {
+      height: 100%; border-radius: 2px;
+      background: linear-gradient(90deg, rgba(187,247,208,0.28), rgba(187,247,208,0.78));
+    }
+    .hb-rail-labels {
+      display: flex; justify-content: space-between; margin-top: 5px;
+    }
+    .hb-rail-label {
+      font-size: 9px; color: var(--hg-text-dim); font-family: var(--ff-body);
+    }
+    .hb-rail-label.active { color: var(--hg-label-strong); font-weight: 600; }
+    .hb-bottom-row {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .hb-in-text {
+      font-size: 13px; color: var(--hg-text-muted); font-family: var(--ff-body);
+    }
+    .hb-habit-link {
+      font-size: 13px; font-weight: 600; font-family: var(--ff-body);
+      color: rgba(187,247,208,0.88);
+      text-decoration: underline; text-underline-offset: 3px;
+      text-decoration-style: dotted; text-decoration-color: rgba(187,247,208,0.36);
+    }
+    .hb-habit-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: rgba(187,247,208,0.44); flex-shrink: 0;
+    }
+
+    /* ─────────────────────────────────────────────────────────
+       HABIT VARIANT C — "Habit Story" (narrative-led)
+       Habit name leads; number is the accent not the anchor
+    ───────────────────────────────────────────────────────── */
+    .hc-body { padding: 12px 0 4px; }
+    .hc-habit-name-row {
+      display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px;
+    }
+    .hc-habit-name {
+      font-family: var(--ff-display); font-size: 22px; font-weight: 800;
+      color: rgba(187,247,208,0.96); letter-spacing: -0.3px; line-height: 1.15;
+    }
+    .hc-habit-type {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.09em; font-family: var(--ff-body);
+      color: var(--hg-text-dim); padding-top: 2px; flex-shrink: 0;
+    }
+    .hc-metric-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; margin: 0 0 10px;
+      background: rgba(187,247,208,0.08);
+      border: 1px solid rgba(187,247,208,0.14);
+      border-radius: 10px;
+    }
+    .hc-metric-icon { font-size: 16px; flex-shrink: 0; }
+    .hc-metric-text { flex: 1; }
+    .hc-metric-reached {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+      font-weight: 700; color: var(--hg-text-dim); font-family: var(--ff-body);
+      margin-bottom: 2px;
+    }
+    .hc-metric-main {
+      font-size: 18px; font-family: var(--ff-display); font-weight: 800;
+      color: var(--hg-text); letter-spacing: -0.4px; line-height: 1;
+    }
+    .hc-metric-unit {
+      font-size: 11.5px; color: var(--hg-text-muted); font-family: var(--ff-body);
+      display: inline; margin-left: 4px; font-weight: 400;
+    }
+    .hc-sub-row { display: flex; align-items: center; gap: 6px; }
+    .hc-milestone-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(187,247,208,0.5); flex-shrink: 0; }
+    .hc-sub-text {
+      font-size: 11.5px; color: var(--hg-text-muted); font-family: var(--ff-body);
+    }
+    .hc-sub-text em { font-style: normal; color: rgba(187,247,208,0.72); font-weight: 600; }
+
+    /* ─────────────────────────────────────────────────────────
+       PHASE VARIANT A — "Chapter Card"
+       Strong typographic hierarchy: phase event type leads
+    ───────────────────────────────────────────────────────── */
+    .pa-body { padding: 6px 0 4px; }
+    .pa-event-type {
+      font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.16em; font-family: var(--ff-body);
+      color: var(--ha-label-strong); margin-bottom: 5px;
+    }
+    .pa-left-bar {
+      display: flex; gap: 14px;
+    }
+    .pa-accent-rule {
+      width: 3px; border-radius: 2px; flex-shrink: 0;
+      background: linear-gradient(180deg, rgba(254,215,170,0.7) 0%, rgba(254,215,170,0.15) 100%);
+      margin-top: 2px;
+    }
+    .pa-content { flex: 1; }
+    .pa-phase-title {
+      font-family: var(--ff-display); font-size: 22px; font-weight: 800;
+      color: var(--ha-text); letter-spacing: -0.3px; line-height: 1.2;
+      margin-bottom: 6px;
+    }
+    .pa-description {
+      font-size: 13px; line-height: 1.55; color: var(--ha-text-muted);
+      font-family: var(--ff-body);
+    }
+    .pa-meta-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+    .pa-meta-dot { width: 5px; height: 5px; border-radius: 50%; background: rgba(254,215,170,0.4); flex-shrink: 0; }
+    .pa-meta-text { font-size: 11px; color: var(--ha-text-dim); font-family: var(--ff-body); }
+    .pa-cta {
+      font-size: 11.5px; font-weight: 600; color: rgba(254,215,170,0.78);
+      font-family: var(--ff-body); text-decoration: underline;
+      text-underline-offset: 3px; text-decoration-color: rgba(254,215,170,0.28);
+      text-decoration-style: dotted; margin-top: 14px; display: block;
+    }
+
+    /* ─────────────────────────────────────────────────────────
+       PHASE VARIANT B — "Time Capsule"
+       Emphasizes the elapsed time; phase title is the anchor
+       with a "this is how far you've come" framing
+    ───────────────────────────────────────────────────────── */
+    .pb-body { padding: 8px 0 4px; }
+    .pb-time-banner {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px; border-radius: 8px;
+      background: rgba(254,215,170,0.09); border: 1px solid rgba(254,215,170,0.14);
+      margin-bottom: 14px;
+    }
+    .pb-time-icon { font-size: 18px; flex-shrink: 0; }
+    .pb-time-text { flex: 1; }
+    .pb-time-label {
+      font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.09em; color: var(--ha-label); font-family: var(--ff-body);
+    }
+    .pb-time-value {
+      font-size: 14px; font-weight: 700; font-family: var(--ff-display);
+      color: var(--ha-text); letter-spacing: -0.2px;
+    }
+    .pb-phase-title {
+      font-family: var(--ff-display); font-size: 24px; font-weight: 800;
+      color: var(--ha-text); letter-spacing: -0.4px; line-height: 1.15;
+      margin-bottom: 8px;
+    }
+    .pb-description {
+      font-size: 13px; line-height: 1.55; color: var(--ha-text-muted);
+      font-family: var(--ff-body); margin-bottom: 12px;
+    }
+    .pb-kind-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      height: 22px; padding: 0 8px; border-radius: 6px;
+      background: rgba(254,215,170,0.12); border: 1px solid rgba(254,215,170,0.20);
+    }
+    .pb-kind-chip-text {
+      font-size: 9px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: rgba(254,215,170,0.72); font-family: var(--ff-body);
+    }
+
+    /* ─────────────────────────────────────────────────────────
+       PHASE VARIANT C — "Milestone Plate"
+       Centred, celebratory — signpost icon prominent,
+       phase name as a statement, with duration context
+    ───────────────────────────────────────────────────────── */
+    .pc-body { padding: 14px 0 4px; text-align: center; }
+    .pc-icon-wrap {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: rgba(254,215,170,0.12); border: 1px solid rgba(254,215,170,0.20);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 12px;
+    }
+    .pc-kicker {
+      font-size: 9px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.14em; color: var(--ha-label-strong);
+      font-family: var(--ff-body); margin-bottom: 6px;
+    }
+    .pc-phase-title {
+      font-family: var(--ff-display); font-size: 22px; font-weight: 800;
+      color: var(--ha-text); letter-spacing: -0.3px; line-height: 1.2;
+      margin-bottom: 10px;
+    }
+    .pc-divider {
+      height: 1px; background: rgba(254,215,170,0.14);
+      margin: 12px auto; width: 40px;
+    }
+    .pc-description {
+      font-size: 13px; line-height: 1.55; color: var(--ha-text-muted);
+      font-family: var(--ff-body); margin-bottom: 10px;
+    }
+    .pc-chips { display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .pc-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      height: 24px; padding: 0 9px; border-radius: 7px;
+      background: rgba(254,215,170,0.10); border: 1px solid rgba(254,215,170,0.18);
+      font-size: 10px; font-weight: 600; color: rgba(254,215,170,0.72);
+      font-family: var(--ff-body); letter-spacing: 0.02em;
+    }
+    .pc-see-story {
+      display: block; margin-top: 14px;
+      font-size: 12px; font-weight: 600; color: rgba(254,215,170,0.64);
+      font-family: var(--ff-body); text-decoration: underline;
+      text-underline-offset: 3px; text-decoration-color: rgba(254,215,170,0.24);
+      text-decoration-style: dotted;
+    }
+
+    /* ── SVG icon defs for inline use ─────────────────────── */
+  </style>
+</head>
+<body>
+
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="ic-journey" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+      <path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>
+    </symbol>
+    <symbol id="ic-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+    </symbol>
+    <symbol id="ic-signpost" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v18"/>
+      <path d="M12 7h6l2 3-2 3h-6V7z"/>
+      <path d="M12 13H6l-2 3 2 3h6v-6z"/>
+    </symbol>
+    <symbol id="ic-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+    </symbol>
+    <symbol id="ic-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="12 6 12 12 16 14"/>
+    </symbol>
+    <symbol id="ic-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
+    </symbol>
+    <symbol id="ic-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+      <path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/>
+    </symbol>
+    <symbol id="ic-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+    </symbol>
+    <symbol id="ic-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 2v4"/><path d="M16 2v4"/>
+      <rect width="18" height="18" x="3" y="4" rx="2"/>
+      <path d="M3 10h18"/>
+    </symbol>
+  </svg>
+
+  <div class="page-header">
+    <a href="index.html" class="back-link">← All Mockups</a>
+    <span class="divider">/</span>
+    <h1>Web Resurfacing</h1>
+    <span class="subtitle">Redesign variants for habit achievement + phase event cards</span>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       HABIT ACHIEVEMENT VARIANTS
+  ══════════════════════════════════════════════════════════ -->
+
+  <div class="web-section-title">Habit Achievement — 3 Variants</div>
+  <div class="web-grid">
+
+    <!-- ───────────────────────────────────────────────────────
+         HABIT A — "Divided Metric"
+         Two-column split: left = type context, right = metric
+    ─────────────────────────────────────────────────────────── -->
+    <div class="variant-block">
+      <div class="variant-label">Variant A — Divided Metric</div>
+      <div class="variant-sublabel">Left column frames the achievement type; right column leads with the bare number. Works equally well for streak ("100 / Completed days in a row") vs cumulative ("2,000 / Min logged") because the type label is prominent.</div>
+
+      <div class="rs-card rs-habit">
+        <!-- Header -->
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title">From Your Journey</span>
+            <div class="rs-header-actions">
+              <div class="rs-icon-btn"><svg width="14" height="14" style="color:inherit;"><use href="#ic-eye"/></svg></div>
+              <div class="rs-icon-btn"><svg width="14" height="14" style="color:inherit;"><use href="#ic-download"/></svg></div>
+            </div>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge">Yesterday</div>
+            <div class="rs-date-main">9 Jul 2026</div>
+          </div>
+        </div>
+        <div class="rs-divider"></div>
+
+        <!-- Body: two-column split -->
+        <div class="rs-body">
+          <div class="ha-body-split">
+            <!-- Left: type context -->
+            <div class="ha-split-left">
+              <div class="ha-kind-chip">
+                <svg width="10" height="10" style="color:rgba(187,247,208,0.7);flex-shrink:0;"><use href="#ic-sparkles"/></svg>
+                <span class="ha-kind-chip-text">Cumulative Total</span>
+              </div>
+              <div class="ha-context-title">Jogging</div>
+              <div class="ha-context-since">Since 14 Mar 2025 · 1,840 days active</div>
+            </div>
+            <!-- Right: number + unit + habit pill -->
+            <div class="ha-split-right">
+              <div class="ha-number">2,000</div>
+              <div class="ha-unit">min logged in total</div>
+              <div class="ha-habit-pill">
+                <svg width="11" height="11" style="color:rgba(187,247,208,0.6);"><use href="#ic-sparkles"/></svg>
+                <span class="ha-habit-pill-text">Habit Achievement</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Motivational message footer -->
+          <div class="rs-footer-strip">
+            <div class="rs-footer-message">Peak output. You set a formidable standard here!</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Same variant, streak example -->
+      <div class="variant-sublabel" style="margin-top:6px;">Same layout — boolean habit streak:</div>
+      <div class="rs-card rs-habit">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title">From Your Journey</span>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge">2 days ago</div>
+            <div class="rs-date-main">8 Jul 2026</div>
+          </div>
+        </div>
+        <div class="rs-divider"></div>
+        <div class="rs-body">
+          <div class="ha-body-split">
+            <div class="ha-split-left">
+              <div class="ha-kind-chip">
+                <svg width="10" height="10" style="color:rgba(187,247,208,0.7);flex-shrink:0;"><use href="#ic-flame"/></svg>
+                <span class="ha-kind-chip-text">Day Streak</span>
+              </div>
+              <div class="ha-context-title">Exercise</div>
+              <div class="ha-context-since">Daily habit · 184 days running</div>
+            </div>
+            <div class="ha-split-right">
+              <div class="ha-number">100</div>
+              <div class="ha-unit">completed days in a row</div>
+              <div class="ha-habit-pill">
+                <svg width="11" height="11" style="color:rgba(187,247,208,0.6);"><use href="#ic-sparkles"/></svg>
+                <span class="ha-habit-pill-text">Habit Achievement</span>
+              </div>
+            </div>
+          </div>
+          <div class="rs-footer-strip">
+            <div class="rs-footer-message">Consistency compounds, and you're scaling it!</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- At-most example -->
+      <div class="variant-sublabel" style="margin-top:6px;">At-most / restraint habit:</div>
+      <div class="rs-card rs-habit">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title">From Your Journey</span>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge">Yesterday</div>
+            <div class="rs-date-main">9 Jul 2026</div>
+          </div>
+        </div>
+        <div class="rs-divider"></div>
+        <div class="rs-body">
+          <div class="ha-body-split">
+            <div class="ha-split-left">
+              <div class="ha-kind-chip">
+                <svg width="10" height="10" style="color:rgba(187,247,208,0.7);flex-shrink:0;"><use href="#ic-shield"/></svg>
+                <span class="ha-kind-chip-text">Restraint Streak</span>
+              </div>
+              <div class="ha-context-title">No Junk Food</div>
+              <div class="ha-context-since">Daily avoidance · ≤ 0 per day</div>
+            </div>
+            <div class="ha-split-right">
+              <div class="ha-number">20</div>
+              <div class="ha-unit">clear days in a row</div>
+              <div class="ha-habit-pill">
+                <svg width="11" height="11" style="color:rgba(187,247,208,0.6);"><use href="#ic-sparkles"/></svg>
+                <span class="ha-habit-pill-text">Habit Achievement</span>
+              </div>
+            </div>
+          </div>
+          <div class="rs-footer-strip">
+            <div class="rs-footer-message">You held the line here. That counts!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───────────────────────────────────────────────────────
+         HABIT B — "Horizon Bar"
+         Number is the visual hero on the surface itself (no dark circle).
+         A milestone progress rail shows where you are in the series.
+    ─────────────────────────────────────────────────────────── -->
+    <div class="variant-block">
+      <div class="variant-label">Variant B — Horizon Bar</div>
+      <div class="variant-sublabel">Removes the dark circle — lets the number breathe directly on the card's gradient surface. A subtle progress rail below the number contextualises the milestone position in the series (10 → 20 → 50 → 100 → 200 → 500 → 1K → 2K → 5K → 10K).</div>
+
+      <div class="rs-card rs-habit">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title">From Your Journey</span>
+            <div class="rs-header-actions">
+              <div class="rs-icon-btn"><svg width="14" height="14" style="color:inherit;"><use href="#ic-eye"/></svg></div>
+              <div class="rs-icon-btn"><svg width="14" height="14" style="color:inherit;"><use href="#ic-download"/></svg></div>
+            </div>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge">Yesterday</div>
+            <div class="rs-date-main">9 Jul 2026</div>
+          </div>
+        </div>
+        <div class="rs-divider"></div>
+
+        <div class="rs-body">
+          <div class="hb-body">
+            <div class="hb-star">⭐</div>
+            <div class="rs-ornament-row">
+              <div class="rs-ornament-line"></div>
+              <div class="rs-ornament-label">Habit Achievement</div>
+              <div class="rs-ornament-line"></div>
+            </div>
+            <div style="margin-top:12px;">
+              <div class="hb-number">2,000</div>
+              <div class="hb-unit">Min logged</div>
+            </div>
+            <!-- Milestone progress rail: 2,000 is milestone #8 of 10 -->
+            <div class="hb-rail-wrap">
+              <div class="hb-rail-track">
+                <div class="hb-rail-fill" style="width:80%;"></div>
+              </div>
+              <div class="hb-rail-labels">
+                <span class="hb-rail-label">10</span>
+                <span class="hb-rail-label">50</span>
+                <span class="hb-rail-label">200</span>
+                <span class="hb-rail-label">1K</span>
+                <span class="hb-rail-label active">2K ✦</span>
+                <span class="hb-rail-label">10K</span>
+              </div>
+            </div>
+            <div class="hb-bottom-row">
+              <span class="hb-in-text">in your</span>
+              <span class="hb-habit-link">Jogging</span>
+              <div class="hb-habit-dot"></div>
+              <span class="hb-in-text">habit</span>
+            </div>
+          </div>
+
+          <div class="rs-footer-strip">
+            <div class="rs-footer-message">Peak output. You set a formidable standard here!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="variant-sublabel" style="margin-top:6px;">Streak variant (milestone #5 of 10):</div>
+      <div class="rs-card rs-habit">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title">From Your Journey</span>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge">2 days ago</div>
+            <div class="rs-date-main">8 Jul 2026</div>
+          </div>
+        </div>
+        <div class="rs-divider"></div>
+        <div class="rs-body">
+          <div class="hb-body">
+            <div class="hb-star">⭐</div>
+            <div class="rs-ornament-row">
+              <div class="rs-ornament-line"></div>
+              <div class="rs-ornament-label">Habit Achievement</div>
+              <div class="rs-ornament-line"></div>
+            </div>
+            <div style="margin-top:12px;">
+              <div class="hb-number">100</div>
+              <div class="hb-unit">Completed days in a row</div>
+            </div>
+            <div class="hb-rail-wrap">
+              <div class="hb-rail-track">
+                <div class="hb-rail-fill" style="width:50%;"></div>
+              </div>
+              <div class="hb-rail-labels">
+                <span class="hb-rail-label">10</span>
+                <span class="hb-rail-label">20</span>
+                <span class="hb-rail-label">50</span>
+                <span class="hb-rail-label active">100 ✦</span>
+                <span class="hb-rail-label">200</span>
+                <span class="hb-rail-label">500+</span>
+              </div>
+            </div>
+            <div class="hb-bottom-row">
+              <span class="hb-in-text">in your</span>
+              <span class="hb-habit-link">Exercise</span>
+              <div class="hb-habit-dot"></div>
+              <span class="hb-in-text">habit</span>
+            </div>
+          </div>
+          <div class="rs-footer-strip">
+            <div class="rs-footer-message">Consistency compounds, and you're scaling it!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───────────────────────────────────────────────────────
+         HABIT C — "Habit Story"
+         Habit name leads first; number is the accent,
+         not the primary anchor
+    ─────────────────────────────────────────────────────────── -->
+    <div class="variant-block">
+      <div class="variant-label">Variant C — Habit Story</div>
+      <div class="variant-sublabel">The habit name is the headline — the user immediately knows which habit. The achievement number lives inside a tinted metric row rather than dominating the layout. Communicates "your Jogging habit did X" rather than "X happened".</div>
+
+      <div class="rs-card rs-habit">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title">From Your Journey</span>
+            <div class="rs-header-actions">
+              <div class="rs-icon-btn"><svg width="14" height="14" style="color:inherit;"><use href="#ic-eye"/></svg></div>
+              <div class="rs-icon-btn"><svg width="14" height="14" style="color:inherit;"><use href="#ic-download"/></svg></div>
+            </div>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge">Yesterday</div>
+            <div class="rs-date-main">9 Jul 2026</div>
+          </div>
+        </div>
+        <div class="rs-divider"></div>
+
+        <div class="rs-body">
+          <div class="rs-ornament-row" style="margin-bottom:2px;">
+            <div class="rs-ornament-line"></div>
+            <div class="rs-ornament-label">Habit Achievement</div>
+            <div class="rs-ornament-line"></div>
+          </div>
+          <div class="hc-body">
+            <div class="hc-habit-name-row">
+              <div class="hc-habit-name">Jogging</div>
+              <div class="hc-habit-type">Measured · Daily</div>
+            </div>
+            <div class="hc-metric-row">
+              <div class="hc-metric-icon">⭐</div>
+              <div class="hc-metric-text">
+                <div class="hc-metric-reached">Milestone reached</div>
+                <div class="hc-metric-main">2,000<span class="hc-metric-unit">min logged</span></div>
+              </div>
+            </div>
+            <div class="hc-sub-row">
+              <div class="hc-milestone-dot"></div>
+              <div class="hc-sub-text">Cumulative total since <em>14 Mar 2025</em></div>
+            </div>
+          </div>
+
+          <div class="rs-footer-strip" style="margin-top:14px;">
+            <div class="rs-footer-message">Peak output. You set a formidable standard here!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="variant-sublabel" style="margin-top:6px;">Streak variant:</div>
+      <div class="rs-card rs-habit">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title">From Your Journey</span>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge">2 days ago</div>
+            <div class="rs-date-main">8 Jul 2026</div>
+          </div>
+        </div>
+        <div class="rs-divider"></div>
+        <div class="rs-body">
+          <div class="rs-ornament-row" style="margin-bottom:2px;">
+            <div class="rs-ornament-line"></div>
+            <div class="rs-ornament-label">Habit Achievement</div>
+            <div class="rs-ornament-line"></div>
+          </div>
+          <div class="hc-body">
+            <div class="hc-habit-name-row">
+              <div class="hc-habit-name">Exercise</div>
+              <div class="hc-habit-type">Boolean · Daily</div>
+            </div>
+            <div class="hc-metric-row">
+              <div class="hc-metric-icon">🔥</div>
+              <div class="hc-metric-text">
+                <div class="hc-metric-reached">Streak milestone</div>
+                <div class="hc-metric-main">100<span class="hc-metric-unit">completed days in a row</span></div>
+              </div>
+            </div>
+            <div class="hc-sub-row">
+              <div class="hc-milestone-dot"></div>
+              <div class="hc-sub-text">Unbroken since <em>29 Mar 2026</em></div>
+            </div>
+          </div>
+          <div class="rs-footer-strip" style="margin-top:14px;">
+            <div class="rs-footer-message">An unbroken chain of progress. You're doing great!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="variant-sublabel" style="margin-top:6px;">At-most / restraint variant:</div>
+      <div class="rs-card rs-habit">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title">From Your Journey</span>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge">Yesterday</div>
+            <div class="rs-date-main">9 Jul 2026</div>
+          </div>
+        </div>
+        <div class="rs-divider"></div>
+        <div class="rs-body">
+          <div class="rs-ornament-row" style="margin-bottom:2px;">
+            <div class="rs-ornament-line"></div>
+            <div class="rs-ornament-label">Habit Achievement</div>
+            <div class="rs-ornament-line"></div>
+          </div>
+          <div class="hc-body">
+            <div class="hc-habit-name-row">
+              <div class="hc-habit-name">No Junk Food</div>
+              <div class="hc-habit-type">Avoidance · Daily</div>
+            </div>
+            <div class="hc-metric-row">
+              <div class="hc-metric-icon">🛡️</div>
+              <div class="hc-metric-text">
+                <div class="hc-metric-reached">Restraint milestone</div>
+                <div class="hc-metric-main">20<span class="hc-metric-unit">clear days in a row</span></div>
+              </div>
+            </div>
+            <div class="hc-sub-row">
+              <div class="hc-milestone-dot"></div>
+              <div class="hc-sub-text">Stayed within limit every day since <em>20 Jun 2026</em></div>
+            </div>
+          </div>
+          <div class="rs-footer-strip" style="margin-top:14px;">
+            <div class="rs-footer-message">Steady and in range. Well done!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.web-grid (habits) -->
+
+  <hr class="web-section-divider" />
+
+  <!-- ══════════════════════════════════════════════════════════
+       PHASE / EVENT VARIANTS
+  ══════════════════════════════════════════════════════════ -->
+
+  <div class="web-section-title">Phase / Event Resurfacing — 3 Variants</div>
+  <div class="web-grid">
+
+    <!-- ───────────────────────────────────────────────────────
+         PHASE A — "Chapter Card"
+         Amber left-accent rule. Phase event type as kicker.
+         Phase title is the statement.
+    ─────────────────────────────────────────────────────────── -->
+    <div class="variant-block">
+      <div class="variant-label">Variant A — Chapter Card</div>
+      <div class="variant-sublabel">The phase is read like an editorial aside: a vertical amber rule anchors it to the left, making it visually distinct from habit cards. The event type (Phase Started / Phase Ended) appears as a discrete kicker above the title. Works equally for both phase-start and phase-end cards.</div>
+
+      <div class="rs-card rs-phase">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title" style="color:var(--ha-text);">From Your Journey</span>
+            <div class="rs-header-actions">
+              <div class="rs-icon-btn" style="color:var(--ha-text);"><svg width="14" height="14" style="color:inherit;"><use href="#ic-eye"/></svg></div>
+              <div class="rs-icon-btn" style="color:var(--ha-text);"><svg width="14" height="14" style="color:inherit;"><use href="#ic-download"/></svg></div>
+            </div>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge" style="color:var(--ha-text-muted);">1 year ago</div>
+            <div class="rs-date-main" style="color:var(--ha-text);">10 Jul 2025</div>
+          </div>
+        </div>
+        <div class="rs-divider" style="background:var(--ha-border);"></div>
+
+        <div class="rs-body">
+          <div class="pa-body">
+            <div class="pa-event-type">Phase Started</div>
+            <div class="pa-left-bar">
+              <div class="pa-accent-rule"></div>
+              <div class="pa-content">
+                <div class="pa-phase-title">Building All My Days</div>
+                <div class="pa-description">Started building my next great creative project from scratch — a daily tracker app with real depth and attention to craft.</div>
+                <div class="pa-meta-row">
+                  <div class="pa-meta-dot"></div>
+                  <div class="pa-meta-text">Started 10 Jul 2025 · Still active · 366 days and counting</div>
+                </div>
+                <a class="pa-cta">See this chapter in My Story →</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="variant-sublabel" style="margin-top:6px;">Phase-end variant:</div>
+      <div class="rs-card rs-phase">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title" style="color:var(--ha-text);">From Your Journey</span>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge" style="color:var(--ha-text-muted);">2 years ago</div>
+            <div class="rs-date-main" style="color:var(--ha-text);">10 Jul 2024</div>
+          </div>
+        </div>
+        <div class="rs-divider" style="background:var(--ha-border);"></div>
+        <div class="rs-body">
+          <div class="pa-body">
+            <div class="pa-event-type">Phase Ended</div>
+            <div class="pa-left-bar">
+              <div class="pa-accent-rule" style="background:linear-gradient(180deg,rgba(254,215,170,0.4) 0%,rgba(254,215,170,0.08) 100%);"></div>
+              <div class="pa-content">
+                <div class="pa-phase-title">Year of Health &amp; Fitness</div>
+                <div class="pa-description">Wrapped up a focused 14-month sprint on physical health — built a consistent workout practice and lost 12kg.</div>
+                <div class="pa-meta-row">
+                  <div class="pa-meta-dot"></div>
+                  <div class="pa-meta-text">Ran 14 months · 12 Apr 2023 → 10 Jul 2024</div>
+                </div>
+                <a class="pa-cta">See this chapter in My Story →</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───────────────────────────────────────────────────────
+         PHASE B — "Time Capsule"
+         A "time ago" banner leads. The elapsed time distance is
+         the emotional hook — then the phase title answers "what was it?"
+    ─────────────────────────────────────────────────────────── -->
+    <div class="variant-block">
+      <div class="variant-label">Variant B — Time Capsule</div>
+      <div class="variant-sublabel">The elapsed-time reading (e.g. "1 year ago") is surfaced first as the emotional anchor. This maps to the "lookbackKind" data already present: exact-year, half-year, elapsed-anniversary, etc. The phase name then answers "what was happening back then?"</div>
+
+      <div class="rs-card rs-phase">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title" style="color:var(--ha-text);">From Your Journey</span>
+            <div class="rs-header-actions">
+              <div class="rs-icon-btn" style="color:var(--ha-text);"><svg width="14" height="14" style="color:inherit;"><use href="#ic-eye"/></svg></div>
+              <div class="rs-icon-btn" style="color:var(--ha-text);"><svg width="14" height="14" style="color:inherit;"><use href="#ic-download"/></svg></div>
+            </div>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge" style="color:var(--ha-text-muted);">1 year ago</div>
+            <div class="rs-date-main" style="color:var(--ha-text);">10 Jul 2025</div>
+          </div>
+        </div>
+        <div class="rs-divider" style="background:var(--ha-border);"></div>
+
+        <div class="rs-body">
+          <div class="pb-body">
+            <!-- Time banner -->
+            <div class="pb-time-banner">
+              <div class="pb-time-icon">📅</div>
+              <div class="pb-time-text">
+                <div class="pb-time-label">One year ago today</div>
+                <div class="pb-time-value">You started a new chapter</div>
+              </div>
+            </div>
+            <div class="rs-ornament-row">
+              <div class="rs-ornament-line" style="background:var(--ha-label);"></div>
+              <div class="rs-ornament-label" style="color:var(--ha-label-strong);">Phase Start</div>
+              <div class="rs-ornament-line" style="background:var(--ha-label);"></div>
+            </div>
+            <div class="pb-phase-title" style="margin-top:8px;">Building All My Days</div>
+            <div class="pb-description">Started building my next great creative project from scratch.</div>
+            <div class="pb-kind-chip">
+              <svg width="10" height="10" style="color:rgba(254,215,170,0.7);flex-shrink:0;"><use href="#ic-signpost"/></svg>
+              <span class="pb-kind-chip-text">Active · 366 days in</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="variant-sublabel" style="margin-top:6px;">Phase-end / anniversary variant:</div>
+      <div class="rs-card rs-phase">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title" style="color:var(--ha-text);">From Your Journey</span>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge" style="color:var(--ha-text-muted);">2 years ago</div>
+            <div class="rs-date-main" style="color:var(--ha-text);">10 Jul 2024</div>
+          </div>
+        </div>
+        <div class="rs-divider" style="background:var(--ha-border);"></div>
+        <div class="rs-body">
+          <div class="pb-body">
+            <div class="pb-time-banner">
+              <div class="pb-time-icon">📅</div>
+              <div class="pb-time-text">
+                <div class="pb-time-label">Two years ago today</div>
+                <div class="pb-time-value">A chapter came to a close</div>
+              </div>
+            </div>
+            <div class="rs-ornament-row">
+              <div class="rs-ornament-line" style="background:var(--ha-label);"></div>
+              <div class="rs-ornament-label" style="color:var(--ha-label-strong);">Phase End</div>
+              <div class="rs-ornament-line" style="background:var(--ha-label);"></div>
+            </div>
+            <div class="pb-phase-title" style="margin-top:8px;">Year of Health &amp; Fitness</div>
+            <div class="pb-description">Wrapped up 14 months of focused health work — gym, nutrition, sleep.</div>
+            <div class="pb-kind-chip">
+              <svg width="10" height="10" style="color:rgba(254,215,170,0.7);flex-shrink:0;"><use href="#ic-calendar"/></svg>
+              <span class="pb-kind-chip-text">Lasted 14 months</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───────────────────────────────────────────────────────
+         PHASE C — "Milestone Plate"
+         Centred, celebratory. Signpost icon. Phase name as a
+         centred statement. Duration chips below.
+    ─────────────────────────────────────────────────────────── -->
+    <div class="variant-block">
+      <div class="variant-label">Variant C — Milestone Plate</div>
+      <div class="variant-sublabel">More ceremonial — mirrors the weight of the habit-metric card. The signpost icon and centred phase name treat the phase as a first-class achievement, not just a label. Duration/status chips provide the grounding context. Works especially well for anniversary resurfacing.</div>
+
+      <div class="rs-card rs-phase">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title" style="color:var(--ha-text);">From Your Journey</span>
+            <div class="rs-header-actions">
+              <div class="rs-icon-btn" style="color:var(--ha-text);"><svg width="14" height="14" style="color:inherit;"><use href="#ic-eye"/></svg></div>
+              <div class="rs-icon-btn" style="color:var(--ha-text);"><svg width="14" height="14" style="color:inherit;"><use href="#ic-download"/></svg></div>
+            </div>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge" style="color:var(--ha-text-muted);">1 year ago</div>
+            <div class="rs-date-main" style="color:var(--ha-text);">10 Jul 2025</div>
+          </div>
+        </div>
+        <div class="rs-divider" style="background:var(--ha-border);"></div>
+
+        <div class="rs-body">
+          <div class="pc-body">
+            <div class="pc-icon-wrap">
+              <svg width="22" height="22" style="color:rgba(254,215,170,0.78);"><use href="#ic-signpost"/></svg>
+            </div>
+            <div class="pc-kicker">Phase Started · 1 Year Ago</div>
+            <div class="pc-phase-title">Building All My Days</div>
+            <div class="pc-divider"></div>
+            <div class="pc-description">Started building my next great creative project from scratch — a daily tracker app with real depth and attention to craft.</div>
+            <div class="pc-chips">
+              <div class="pc-chip">
+                <svg width="10" height="10" style="color:inherit;flex-shrink:0;"><use href="#ic-calendar"/></svg>
+                10 Jul 2025
+              </div>
+              <div class="pc-chip">
+                <svg width="10" height="10" style="color:inherit;flex-shrink:0;"><use href="#ic-clock"/></svg>
+                366 days in · active
+              </div>
+            </div>
+            <a class="pc-see-story">See this chapter in My Story →</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="variant-sublabel" style="margin-top:6px;">Phase-end variant:</div>
+      <div class="rs-card rs-phase">
+        <div class="rs-header">
+          <div class="rs-header-left">
+            <svg class="rs-header-icon" style="color:rgba(255,255,255,0.6);"><use href="#ic-journey"/></svg>
+            <span class="rs-header-title" style="color:var(--ha-text);">From Your Journey</span>
+          </div>
+          <div class="rs-date-block">
+            <div class="rs-date-badge" style="color:var(--ha-text-muted);">2 years ago</div>
+            <div class="rs-date-main" style="color:var(--ha-text);">10 Jul 2024</div>
+          </div>
+        </div>
+        <div class="rs-divider" style="background:var(--ha-border);"></div>
+        <div class="rs-body">
+          <div class="pc-body">
+            <div class="pc-icon-wrap" style="background:rgba(254,215,170,0.08);border-color:rgba(254,215,170,0.14);">
+              <svg width="22" height="22" style="color:rgba(254,215,170,0.56);"><use href="#ic-signpost"/></svg>
+            </div>
+            <div class="pc-kicker">Phase Ended · 2 Years Ago</div>
+            <div class="pc-phase-title">Year of Health &amp; Fitness</div>
+            <div class="pc-divider"></div>
+            <div class="pc-description">Wrapped up 14 months of focused work — consistent gym sessions, improved nutrition, and genuine lifestyle change.</div>
+            <div class="pc-chips">
+              <div class="pc-chip">
+                <svg width="10" height="10" style="color:inherit;flex-shrink:0;"><use href="#ic-calendar"/></svg>
+                Ended 10 Jul 2024
+              </div>
+              <div class="pc-chip">
+                <svg width="10" height="10" style="color:inherit;flex-shrink:0;"><use href="#ic-clock"/></svg>
+                Lasted 14 months
+              </div>
+            </div>
+            <a class="pc-see-story">See this chapter in My Story →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.web-grid (phases) -->
+
+  <div class="page-design-notes" style="max-width:1120px;margin:0 auto;">
+    <h2>Redesign Notes — Key Decisions</h2>
+
+    <div class="pdn-section">
+      <div class="pdn-label">Why the dark circle needs changing</div>
+      <p>The current dark circle (black-on-dark-green) works for a large number like "2,000" but fails for smaller thresholds (e.g. "10" or "20") where the circle looks over-scaled relative to the digit. It also provides no context for <em>what kind</em> of achievement it is — a streak "100" looks identical to a cumulative total "100".</p>
+    </div>
+
+    <div class="pdn-section">
+      <div class="pdn-label">Variant A — Divided Metric recommendation</div>
+      <p>Best balance. Left column names the habit and achievement type explicitly; right column delivers the metric cleanly. The kind-chip (Cumulative Total / Day Streak / Restraint Streak) removes all ambiguity across milestone types. The habit pill replaces the underlined context link with a more touchable affordance. Smallest change to implement.</p>
+    </div>
+
+    <div class="pdn-section">
+      <div class="pdn-label">Variant B — Horizon Bar</div>
+      <p>The milestone progress rail (<code>10 → 50 → 200 → 1K → 2K ✦ → 10K</code>) is the distinctive element. It answers "how far in the journey is this?" — a 2,000-minute milestone reads differently if you can see there's a 5,000 and 10,000 still ahead. Requires computing milestone position from the thresholds array; straightforward given the existing <code>milestoneThresholds()</code> function.</p>
+    </div>
+
+    <div class="pdn-section">
+      <div class="pdn-label">Variant C — Habit Story</div>
+      <p>Most suitable for emotionally resonant moments because it names the habit first. The metric row inside a tinted container reads like a fact card rather than a trophy, which is more appropriate for initiation-category milestones (small first achievements) and restraint-category (avoidance habits). The icon changes by milestone kind: ⭐ = total/magnitude, 🔥 = streak, 🛡️ = restraint/avoidance.</p>
+    </div>
+
+    <div class="pdn-section">
+      <div class="pdn-label">Phase cards — amber accent is correct</div>
+      <p>The amber tone (<code>--journal-amber-bg</code>) for phases maps well to the amber used by "Okay" mood — a warm, reflective register rather than achievement green. All three variants keep this. The key difference is how they frame the <em>temporal</em> aspect: A uses the phase boundary itself as the anchor; B makes "1 year ago" the emotional hook; C uses ceremony and duration chips.</p>
+    </div>
+
+    <div class="pdn-section">
+      <div class="pdn-label">Data fields used by each variant</div>
+      <p><strong>Habit cards:</strong> <code>headline</code> = threshold number · <code>snippet → habitAchievementDisplayLabel</code> = unit/type label · <code>supportingText</code> = habit name · <code>longText</code> = motivational message · <em>new in B:</em> milestone position computed from milestoneThresholds() + threshold value.</p>
+      <p style="margin-top:6px;"><strong>Phase cards:</strong> <code>headline</code> = phase title · <code>supportingText</code> = description · <code>badge</code> = time-ago label · <code>sourceKind</code> = 'phase-start' | 'phase-end' · <em>new in B/C:</em> computed duration from sourceDate to today (for active) or phase end date.</p>
+    </div>
+  </div>
+
+</body>
+</html>

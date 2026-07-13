@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All My Days – Design Mockups</title>
+  <link rel="stylesheet" href="shared.css" />
+  <script src="init.js"></script>
+  <script src="theme.js"></script>
+  <script src="controls.js"></script>
+  <style>
+    body { background: var(--home-panel-bg); }
+  </style>
+</head>
+<body>
+
+  <div class="page-header">
+    <img src="logo.png" style="width:30px;height:30px;border-radius:9px;object-fit:contain;background:white;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,0.12);flex-shrink:0;" alt="logo" />
+    <span style="font-family:var(--ff-display);font-size:15px;font-weight:800;color:var(--text);white-space:nowrap;">All My Days</span>
+    <span class="divider">/</span>
+    <span style="font-family:var(--ff-display);font-size:15px;font-weight:600;color:var(--text2);white-space:nowrap;">Design Mockups</span>
+    <span class="subtitle">Phase 5 – UI handoff reference</span>
+    <!-- Phone size control (persisted via localStorage, affects all pages) -->
+    <div id="phone-size-controls"></div>
+    <button class="theme-toggle-btn">
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+      <span class="toggle-icon">🌙</span>
+      <span class="toggle-label">Dark</span>
+    </button>
+  </div>
+
+
+  <div class="index-hero">
+    <h1>Design Mockups</h1>
+    <p>Static HTML mockups covering both web and mobile UI. Mobile pages show iPhone-sized screen grids; web pages show full-width component designs. All files are design references for implementation agents.</p>
+  </div>
+
+  <div style="padding: 0 28px 8px; max-width: 860px; margin: 0 auto;">
+    <div style="font-family:var(--ff-body);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--ui-text-muted);margin-bottom:10px;">Web / General</div>
+  </div>
+  <div class="section-grid" style="margin-bottom: 32px;">
+
+    <a href="web-resurfacing.html" class="section-card">
+      <div class="card-icon">🌿</div>
+      <div class="card-title-txt">Resurfacing Card Redesign</div>
+      <div class="card-desc">3 habit achievement variants (Divided Metric, Horizon Bar, Habit Story) + 3 phase/event variants (Chapter Card, Time Capsule, Milestone Plate). Covers boolean streaks, measured totals, and at-most restraint habits.</div>
+      <div class="card-meta">
+        <span class="card-count">6 variants</span>
+        <span class="badge-done">Done</span>
+      </div>
+    </a>
+
+  </div>
+
+  <div style="padding: 0 28px 8px; max-width: 860px; margin: 0 auto;">
+    <div style="font-family:var(--ff-body);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--ui-text-muted);margin-bottom:10px;">Mobile</div>
+  </div>
+  <div class="section-grid">
+
+    <a href="shell.html" class="section-card">
+      <div class="card-icon">🏗️</div>
+      <div class="card-title-txt">Shell (Phase 4)</div>
+      <div class="card-desc">Glyph Rail tab bar (light + dark), anatomy, page containers, row primitives, cards & media, overlays, autosave modal, state patterns.</div>
+      <div class="card-meta">
+        <span class="card-count">9 screens</span>
+        <span class="badge-done">Done</span>
+      </div>
+    </a>
+
+    <a href="auth.html" class="section-card">
+      <div class="card-icon">🔐</div>
+      <div class="card-title-txt">Auth</div>
+      <div class="card-desc">Splash, Splash Loading, Login, Sign Up, Email verification, Forgot Password, and error states.</div>
+      <div class="card-meta">
+        <span class="card-count">7 screens</span>
+        <span class="badge-done">Done</span>
+      </div>
+    </a>
+
+    <a href="today.html" class="section-card">
+      <div class="card-icon">☀️</div>
+      <div class="card-title-txt">Today</div>
+      <div class="card-desc">Ledger default — theme-aware daily hub (date-led header, resurfacing card, status tabs, progress-fill habit filter) + day captured state, habit modals (boolean + measured), resurfacing full-screen.</div>
+      <div class="card-meta">
+        <span class="card-count">5 screens</span>
+        <span class="badge-done">Done</span>
+      </div>
+    </a>
+
+    <a href="journal.html" class="section-card">
+      <div class="card-icon">📓</div>
+      <div class="card-title-txt">Journal</div>
+      <div class="card-desc">Calendar browsing, day detail, full compose view, search, and tag filters.</div>
+      <div class="card-meta">
+        <span class="card-count">Coming soon</span>
+        <span class="badge-wip">Planned</span>
+      </div>
+    </a>
+
+    <a href="habits.html" class="section-card">
+      <div class="card-icon">✅</div>
+      <div class="card-title-txt">Habits</div>
+      <div class="card-desc">Habit list, quick-tick, detail modal, add/edit sheet, history view.</div>
+      <div class="card-meta">
+        <span class="card-count">Coming soon</span>
+        <span class="badge-wip">Planned</span>
+      </div>
+    </a>
+
+    <a href="story.html" class="section-card">
+      <div class="card-icon">📖</div>
+      <div class="card-title-txt">My Story</div>
+      <div class="card-desc">Timeline, phase cards, memory detail, milestone ribbon, media grid.</div>
+      <div class="card-meta">
+        <span class="card-count">Coming soon</span>
+        <span class="badge-wip">Planned</span>
+      </div>
+    </a>
+
+    <a href="settings.html" class="section-card">
+      <div class="card-icon">⚙️</div>
+      <div class="card-title-txt">Settings</div>
+      <div class="card-desc">Account, theme, notifications, privacy, export, sign out.</div>
+      <div class="card-meta">
+        <span class="card-count">Coming soon</span>
+        <span class="badge-wip">Planned</span>
+      </div>
+    </a>
+
+  </div><!-- /.section-grid mobile -->
+</body>
+</html>

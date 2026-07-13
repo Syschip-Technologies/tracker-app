@@ -601,7 +601,7 @@ const activeSingleDayChipClass = computed(() => {
           <div ref="headerTitleSlotEl" class="habit-card-header__title min-w-0">
             <UTooltip
               v-if="titleTooltip"
-              class="inline-flex min-w-0 max-w-full"
+              class="inline-flex min-w-0 max-w-full py-1"
               :delay-duration="0"
               :content="titleTooltipContent"
               :ui="titleTooltipUi"
@@ -623,8 +623,8 @@ const activeSingleDayChipClass = computed(() => {
                 </h2>
                 <UIcon
                   v-if="isCompletedHabit"
-                  name="i-bi-patch-check-fill"
-                  class="size-[1.05rem] shrink-0 text-[var(--journal-green-text)]"
+                  name="i-solar-check-circle-bold"
+                  class="size-5 ml-1.5 shrink-0 text-green-500 dark:text-green-200"
                   aria-label="Completed"
                 />
               </div>
@@ -642,8 +642,8 @@ const activeSingleDayChipClass = computed(() => {
               </h2>
               <UIcon
                 v-if="isCompletedHabit"
-                name="i-bi-patch-check-fill"
-                class="size-[1.05rem] shrink-0 text-[var(--journal-green-text)]"
+                name="i-solar-check-circle-bold"
+                class="size-5 shrink-0 text-green-500 dark:text-green-200"
                 aria-label="Completed"
               />
             </div>
