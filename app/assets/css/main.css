@@ -50,23 +50,27 @@
   --mobile-ledger-header: linear-gradient(157deg, #1a2942 0%, #0f1b30 100%);
   --mobile-ledger-header-text: #f4f7fb;
   --mobile-ledger-header-muted: rgb(226 232 240 / 0.62);
-  --mobile-ledger-due-bg: color-mix(in srgb, var(--color-blue-500) 9%, var(--mobile-ledger-card));
-  --mobile-ledger-due-border: color-mix(in srgb, var(--color-blue-500) 26%, transparent);
+  --home-habit-accent-due: var(--home-habit-dot-attention);
+  --home-habit-accent-progress: var(--home-habit-dot-warning);
+  --home-habit-accent-done: var(--home-habit-dot-success);
+  --home-habit-accent-behind: var(--home-habit-dot-error);
+  --mobile-ledger-due-bg: color-mix(in srgb, var(--home-habit-accent-due) 9%, var(--mobile-ledger-card));
+  --mobile-ledger-due-border: color-mix(in srgb, var(--home-habit-accent-due) 26%, transparent);
   --mobile-ledger-due-text: var(--color-blue-700);
-  --mobile-ledger-progress-bg: color-mix(in srgb, var(--color-orange-400) 13%, var(--mobile-ledger-card));
-  --mobile-ledger-progress-border: color-mix(in srgb, var(--color-orange-400) 34%, transparent);
+  --mobile-ledger-progress-bg: color-mix(in srgb, var(--home-habit-accent-progress) 13%, var(--mobile-ledger-card));
+  --mobile-ledger-progress-border: color-mix(in srgb, var(--home-habit-accent-progress) 34%, transparent);
   --mobile-ledger-progress-text: var(--color-orange-700);
-  --mobile-ledger-done-bg: color-mix(in srgb, var(--color-green-500) 13%, var(--mobile-ledger-card));
-  --mobile-ledger-done-border: color-mix(in srgb, var(--color-green-500) 30%, transparent);
+  --mobile-ledger-done-bg: color-mix(in srgb, var(--home-habit-accent-done) 13%, var(--mobile-ledger-card));
+  --mobile-ledger-done-border: color-mix(in srgb, var(--home-habit-accent-done) 30%, transparent);
   --mobile-ledger-done-text: var(--color-green-700);
-  --mobile-ledger-behind-bg: color-mix(in srgb, var(--color-red-500) 11%, var(--mobile-ledger-card));
-  --mobile-ledger-behind-border: color-mix(in srgb, var(--color-red-500) 30%, transparent);
+  --mobile-ledger-behind-bg: color-mix(in srgb, var(--home-habit-accent-behind) 11%, var(--mobile-ledger-card));
+  --mobile-ledger-behind-border: color-mix(in srgb, var(--home-habit-accent-behind) 30%, transparent);
   --mobile-ledger-behind-text: var(--color-red-700);
   --mobile-ledger-habit-track: color-mix(in srgb, var(--color-slate-200) 60%, var(--mobile-ledger-card));
-  --mobile-today-journal-accent: var(--color-slate-400);
-  --mobile-today-resurface-blue: var(--color-blue-500);
-  --mobile-today-resurface-amber: var(--color-amber-500);
-  --mobile-today-resurface-green: var(--color-emerald-500);
+  --mobile-today-journal-accent: transparent;
+  --home-resurfacing-accent-journal: var(--ui-primary);
+  --home-resurfacing-accent-story: var(--journal-amber-bg);
+  --home-resurfacing-accent-habit: var(--resurface-habit-accent);
   --mobile-today-sheet-bg: white;
   --mobile-today-sheet-text: var(--color-slate-900);
   --mobile-today-sheet-muted: var(--color-slate-500);
@@ -754,40 +758,6 @@ html.is-capacitor-native .native-safe-area-root {
     color-mix(in srgb, var(--mobile-card-accent) 5%, var(--mobile-ledger-card));
 }
 
-.mobile-today-journal[data-swatch="emerald"],
-.mobile-today-journal[data-swatch="green"],
-[data-swatch="emerald"] { --mobile-option-accent: var(--color-emerald-500); }
-.mobile-today-journal[data-swatch="amber"],
-[data-swatch="amber"] { --mobile-option-accent: var(--color-amber-500); }
-.mobile-today-journal[data-swatch="yellow"],
-[data-swatch="yellow"] { --mobile-option-accent: var(--color-yellow-500); }
-.mobile-today-journal[data-swatch="rose"],
-[data-swatch="rose"] { --mobile-option-accent: var(--color-rose-500); }
-.mobile-today-journal[data-swatch="red"],
-[data-swatch="red"] { --mobile-option-accent: var(--color-red-500); }
-.mobile-today-journal[data-swatch="orange"],
-[data-swatch="orange"] { --mobile-option-accent: var(--color-orange-500); }
-.mobile-today-journal[data-swatch="lime"],
-[data-swatch="lime"] { --mobile-option-accent: var(--color-lime-500); }
-.mobile-today-journal[data-swatch="teal"],
-[data-swatch="teal"] { --mobile-option-accent: var(--color-teal-500); }
-.mobile-today-journal[data-swatch="cyan"],
-[data-swatch="cyan"] { --mobile-option-accent: var(--color-cyan-500); }
-.mobile-today-journal[data-swatch="blue"],
-[data-swatch="blue"] { --mobile-option-accent: var(--color-blue-500); }
-.mobile-today-journal[data-swatch="indigo"],
-[data-swatch="indigo"] { --mobile-option-accent: var(--color-indigo-500); }
-.mobile-today-journal[data-swatch="violet"],
-[data-swatch="violet"] { --mobile-option-accent: var(--color-violet-500); }
-.mobile-today-journal[data-swatch="purple"],
-[data-swatch="purple"] { --mobile-option-accent: var(--color-purple-500); }
-.mobile-today-journal[data-swatch="pink"],
-[data-swatch="pink"] { --mobile-option-accent: var(--color-pink-500); }
-
-.mobile-today-journal[data-swatch]:not([data-swatch="neutral"]) {
-  --mobile-today-journal-accent: var(--mobile-option-accent);
-}
-
 .mobile-today-journal .mobile-ledger-card-header { padding-bottom: 9px; }
 .mobile-today-journal .mobile-ledger-card-action { align-self: stretch; margin: -10px -12px -8px 0; }
 
@@ -931,10 +901,10 @@ html.is-capacitor-native .native-safe-area-root {
 .mobile-today-story-actions small { display: block; margin-top: 3px; font-size: 10.5px; line-height: 1.25; }
 .mobile-today-story-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; background: color-mix(in srgb, var(--ui-primary) 12%, transparent); color: var(--ui-primary); }
 
-.mobile-today-resurfacing[data-source-tone="story"], .mobile-today-resurfacing-viewer[data-source-tone="story"] { --mobile-resurface-accent: var(--mobile-today-resurface-amber); }
-.mobile-today-resurfacing[data-source-tone="habit"], .mobile-today-resurfacing-viewer[data-source-tone="habit"] { --mobile-resurface-accent: var(--mobile-today-resurface-green); }
-.mobile-today-resurfacing[data-source-tone="journal"], .mobile-today-resurfacing-viewer[data-source-tone="journal"] { --mobile-resurface-accent: var(--mobile-today-resurface-blue); }
-.mobile-today-resurfacing { --mobile-resurface-accent: var(--mobile-today-resurface-blue); border-color: color-mix(in srgb, var(--mobile-resurface-accent) 42%, var(--mobile-ledger-border)); background: radial-gradient(145% 130% at 50% 45%, color-mix(in srgb, var(--mobile-resurface-accent) 18%, transparent), transparent 68%), color-mix(in srgb, var(--mobile-resurface-accent) 7%, var(--mobile-ledger-card)); }
+.mobile-today-resurfacing[data-source-tone="story"], .mobile-today-resurfacing-viewer[data-source-tone="story"] { --mobile-resurface-accent: var(--home-resurfacing-accent-story); }
+.mobile-today-resurfacing[data-source-tone="habit"], .mobile-today-resurfacing-viewer[data-source-tone="habit"] { --mobile-resurface-accent: var(--home-resurfacing-accent-habit); }
+.mobile-today-resurfacing[data-source-tone="journal"], .mobile-today-resurfacing-viewer[data-source-tone="journal"] { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); }
+.mobile-today-resurfacing { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); border-color: color-mix(in srgb, var(--mobile-resurface-accent) 42%, var(--mobile-ledger-border)); background: radial-gradient(145% 130% at 50% 45%, color-mix(in srgb, var(--mobile-resurface-accent) 18%, transparent), transparent 68%), color-mix(in srgb, var(--mobile-resurface-accent) 7%, var(--mobile-ledger-card)); }
 .mobile-today-resurfacing .mobile-ledger-card-label svg, .mobile-today-resurfacing .mobile-ledger-card-label { color: color-mix(in srgb, var(--mobile-resurface-accent) 78%, var(--mobile-ledger-heading)); }
 .mobile-today-resurfacing-content { width: 100%; display: block; text-align: left; }
 .mobile-today-resurfacing-kicker { font-size: 12.5px; font-weight: 700; color: color-mix(in srgb, var(--mobile-resurface-accent) 80%, var(--mobile-ledger-text)); }
@@ -948,7 +918,7 @@ html.is-capacitor-native .native-safe-area-root {
 .mobile-resurfacing-card-enter-from, .mobile-resurfacing-card-leave-to { opacity: 0; transform: scale(0.985); }
 
 .mobile-today-resurfacing-viewer {
-  --mobile-resurface-accent: var(--mobile-today-resurface-blue);
+  --mobile-resurface-accent: var(--home-resurfacing-accent-journal);
   position: fixed;
   inset: 0 0 calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   z-index: 35;
@@ -1326,12 +1296,12 @@ button.mobile-ledger-card:active,
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 0;
-  background: color-mix(in srgb, var(--color-amber-300) 68%, transparent);
+  background: color-mix(in srgb, var(--home-habit-accent-progress) 68%, transparent);
   transition: width 300ms ease-out;
 }
 
-.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill { background: color-mix(in srgb, var(--color-green-400) 52%, transparent); }
-.mobile-habit-progress[data-state="behind"] .mobile-habit-progress-fill { background: color-mix(in srgb, var(--color-red-400) 44%, transparent); }
+.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill { background: color-mix(in srgb, var(--home-habit-accent-done) 52%, transparent); }
+.mobile-habit-progress[data-state="behind"] .mobile-habit-progress-fill { background: color-mix(in srgb, var(--home-habit-accent-behind) 44%, transparent); }
 
 .mobile-habit-check {
   position: relative;
@@ -1348,8 +1318,8 @@ button.mobile-ledger-card:active,
 }
 
 .mobile-habit-progress[data-state="done"] .mobile-habit-check {
-  border-color: var(--color-green-500);
-  background: var(--color-green-500);
+  border-color: var(--home-habit-accent-done);
+  background: var(--home-habit-accent-done);
   color: white;
 }
 
@@ -2467,7 +2437,7 @@ body.app-fullscreen-viewport-lock {
 }
 
 .home-resurfacing-card-shell {
-  --resurface-accent: var(--ui-primary);
+  --resurface-accent: var(--home-resurfacing-accent-journal);
   --home-card-accent: var(--resurface-accent);
   --resurface-photo-surface: color-mix(in srgb, var(--home-card-accent) 12%, var(--home-panel-elevated-bg));
   --home-card-accent-top-strength: 40%;
@@ -2477,18 +2447,18 @@ body.app-fullscreen-viewport-lock {
 .home-resurfacing-card--journal,
 .home-resurfacing-card--media,
 .home-resurfacing-card--default {
-  --resurface-accent: var(--ui-primary);
+  --resurface-accent: var(--home-resurfacing-accent-journal);
   --home-card-accent: var(--resurface-accent);
 }
 
 .home-resurfacing-card--story,
 .home-resurfacing-card--phase {
-  --resurface-accent: var(--journal-amber-bg);
+  --resurface-accent: var(--home-resurfacing-accent-story);
   --home-card-accent: var(--resurface-accent);
 }
 
 .home-resurfacing-card--habit {
-  --resurface-accent: var(--journal-green-bg);
+  --resurface-accent: var(--home-resurfacing-accent-habit);
   --home-card-accent: var(--resurface-habit-accent);
 }
 

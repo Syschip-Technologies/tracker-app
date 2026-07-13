@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
+import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -15,11 +16,7 @@ const viewerOpen = ref(false)
 const dismissed = ref(false)
 const viewerElement = ref<HTMLElement | null>(null)
 
-const tone = computed(() => {
-  if (props.card.sourceKind === 'habit-milestone') return 'habit'
-  if (['story-event', 'phase-start', 'phase-end'].includes(props.card.sourceKind)) return 'story'
-  return 'journal'
-})
+const tone = computed(() => resolveHomeResurfacingAccent(props.card.sourceKind))
 
 const sourceIcon = computed(() => {
   if (props.card.sourceKind === 'habit-milestone') return 'i-lucide-trophy'
