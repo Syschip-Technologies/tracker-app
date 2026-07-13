@@ -575,8 +575,14 @@
     <a href="index.html" class="back-link">← All Mockups</a>
     <span class="divider">/</span>
     <h1>Shell</h1>
-    <span class="subtitle">9 screens · Glyph Rail tab bar, primitives, overlays, states</span>
-    <div id="phone-size-controls"></div>
+    <div class="header-tools">
+      <div id="phone-size-controls"></div>
+      <button class="theme-toggle-btn">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <span class="toggle-icon">🌙</span>
+        <span class="toggle-label">Dark</span>
+      </button>
+    </div>
   </div>
 
   <!-- Macro for status bar icons (reused across screens) -->
@@ -665,19 +671,7 @@
           <div class="home-ind"><div class="home-ind-bar"></div></div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Note</span>
-            <p class="dn-text">No persistent top app header. Page title and search live inside each screen's scroll content. The shell only owns the status-bar inset and the tab bar + home indicator at the bottom.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label ios"> iOS</span>
-            <p class="dn-text">Tab bar sits above the home indicator; env(safe-area-inset-bottom) pads below the bar. On Dynamic Island devices status bar height increases — always use env(safe-area-inset-top), never hardcode 44px.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -763,15 +757,7 @@
           <div class="home-ind dk"><div class="home-ind-bar"></div></div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Note</span>
-            <p class="dn-text">Dark mode: surfaces use neutral-900 (#111113) and neutral-800 (#1c1c1e), borders use rgba(white, 0.08–0.1). Inactive icons: rgba(white, 0.32). Active + Today: blue-400 (#60a5fa / #3b82f6) — brighter than light-mode blue-600 so it reads on dark glass.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -844,19 +830,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Note</span>
-            <p class="dn-text">Active tab: icon + label shift to --ui-primary; 2.5px indicator line appears at the top edge of the tab slot. No background tint — the icon color change is sufficient at this density.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label anim">▶ Animation</span>
-            <p class="dn-text">Tab switch: icon + label cross-fade to primary tint (120ms ease-out), active indicator line slides horizontally (200ms ease-out). Today sqircle: scale 0.92→1 on press, spring release. Content cross-fades in place — no page slide.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -918,19 +892,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Dark app header</span>
-            <p class="dn-text">Every page opens with the dark brand header (theme-aware via <code>--lg-*</code>). Today shows day↔date; list pages swap the date row for a page title + inline actions. Filter context lives as accent pills below (each carries its own colour, or none). The header stays dark in both themes so it reads as one unit with the status bar.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Cards, not full-bleed lists</span>
-            <p class="dn-text">Content sits in rounded cards on the muted page surface with symmetric 9px gutters. Rows divide with inset 1px lines (<code>--lg-divider</code>) — never full-bleed dividers. Mood/status is a coloured dot using the shared status palette.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -987,19 +949,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Progress-fill row</span>
-            <p class="dn-text">The core habit primitive: a neutral track whose fill grows left→right by completion, coloured by state (amber in-progress · green done + tick · red behind · plain when unlogged). ≤4 items single-column; &gt;4 a 2-column grid.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Status &amp; filter chips</span>
-            <p class="dn-text">Statuses are single-select segmented tabs, each exposing 5 options. Bucket filters are colour-coded chips with live counts. All from the shared status palette (<code>--lg-due/prog/done/behind-*</code>).</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -1044,19 +994,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Card family</span>
-            <p class="dn-text">One card shell (14px radius, subtle shadow, 9px gutters) with header label + optional action. Variants: plain, <b>status-accent</b> (mood-washed) and <b>resurfacing</b> (accent tint spread across the whole card + scrollable media carousel with 1/N counter, flat ✕).</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label anim">▶ Animation</span>
-            <p class="dn-text">Media strip is a horizontal snap-carousel; counter + dots update on scroll. Card shadow lifts on press (translateY 1px).</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -1098,19 +1036,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Note</span>
-            <p class="dn-text">Dim: rgba(15,23,42,0.44) + 2px backdrop-blur. Sheet corner radius: 22px top only. Sheet must clear the home indicator — add env(safe-area-inset-bottom) padding below the last action.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label ios"> iOS</span>
-            <p class="dn-text">Use Capacitor's native modal presenter for full-screen sheets (system rubber-band effect). This HTML sheet is for contextual quick-action sheets only.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -1163,19 +1089,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ No Save button</span>
-            <p class="dn-text">Autosave on 800ms debounce; the strip shows Saving… → Saved → Failed (tap to retry). Flat <b>×</b> left, Done right. Date is integrated into the toolbar title (not a floating pill). Statuses use the same segmented tabs + 5-option chips as Today.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label anim">▶ Animation</span>
-            <p class="dn-text">Slides up from bottom (300ms spring). Dismiss via × or swipe-down ≥30%. Keyboard safe area driven by <code>useNativeKeyboardState</code>.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -1223,19 +1137,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ States in the card system</span>
-            <p class="dn-text">Loading, feedback, empty and offline all live inside the shared card shell on the muted page. Skeletons match real content height (<code>--app-skeleton-*</code> shimmer). Feedback pills reuse the status palette (amber saving · green saved · red failed).</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Offline is safe, not error</span>
-            <p class="dn-text">The offline banner uses the red status tint but reads "saved locally, will sync" — informative, not alarming. Permission prompts appear inline where the feature lives, never as modal interruptions.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
   </div><!-- /.mockup-grid -->
@@ -1243,39 +1145,7 @@
   <!-- ════════════════════════════════════════════════════════
        PAGE-LEVEL DESIGN NOTES — Phase 4 shell contract
   ════════════════════════════════════════════════════════ -->
-  <div class="page-design-notes">
-    <h2>Phase 4 Shell Contract — General Notes</h2>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Tap Targets</div>
-      <p>All tappable elements: minimum 44×44px. Primary CTAs (Done, Log, Apply): 44px tall, full-width or ≥120px wide. Today sqircle tap zone: full bar height (62px) × 1/5 bar width. Destructive actions always last in group; separated from adjacent actions by ≥8px margin and never below 44px tall.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Autosave Contract</div>
-      <p>Journal text, mood, and habit ticks autosave on 800ms debounce. No Save buttons on any autosave surface. Show the <code>save-pill</code> strip (Saving… → Saved → Failed) below the modal toolbar or anchored in the page header. "Done" / "×" close without prompting unless the state is Failed. Use <code>useOfflineCaptureQueue</code> for these three data types offline only.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Safe-Area & Keyboard Layout</div>
-      <p>The app root carries <code>native-safe-area-root</code> applying env() insets. Content must never extend under the status bar or home indicator. When the software keyboard is visible, <code>--native-keyboard-height</code> drives bottom padding — use this token, never hardcoded px. Scroll content above a focused input must remain scrollable.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Haptic Feedback (via useNativeHaptics)</div>
-      <p>Habit tick: <code>impact.medium</code>. Successful autosave: <code>notification.success</code>. Save failed: <code>notification.warning</code>. Destructive confirm: <code>notification.warning</code>. Mood / filter selection: <code>selection</code>. Today tab press: <code>impact.light</code>. Never fire haptics on passive events.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Android Base / iOS Differences</div>
-      <p>Base mockup targets Android. iOS differences: (1) iOS nav bar back replaces in-screen back links on pushed routes. (2) Sign in with Apple above Google on auth screens (App Store rule). (3) Destructive sheet actions at the bottom of action list on iOS, not top. (4) Dynamic Island: env(safe-area-inset-top) always — never hardcode 44px. (5) Tab bar: env(safe-area-inset-bottom) pads below home indicator.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Shared Composable Contracts</div>
-      <p>Surface workers import from the shared layer only: <code>useNativeHaptics</code>, <code>useNativeKeyboardState</code>, <code>useNativeNetworkState</code>, <code>useOfflineCaptureQueue</code>, <code>useNotificationPreferences</code>, <code>usePushRegistration</code>. Direct Capacitor plugin imports are reserved for the composable layer. Offline capture: journal text, mood, habit ticks only. History, Story, Settings require connectivity.</p>
-    </div>
-  </div>
+  >
 
 </body>
 </html>

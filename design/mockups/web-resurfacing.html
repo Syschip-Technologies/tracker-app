@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="shared.css" />
   <script src="init.js"></script>
   <script src="theme.js"></script>
+  <script src="controls.js"></script>
   <style>
     /* ── Page shell ───────────────────────────────────────── */
     body { background: var(--home-panel-bg); }
@@ -510,7 +511,13 @@
     <a href="index.html" class="back-link">← All Mockups</a>
     <span class="divider">/</span>
     <h1>Web Resurfacing</h1>
-    <span class="subtitle">Redesign variants for habit achievement + phase event cards</span>
+    <div class="header-tools">
+      <button class="theme-toggle-btn">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <span class="toggle-icon">🌙</span>
+        <span class="toggle-label">Dark</span>
+      </button>
+    </div>
   </div>
 
   <!-- ══════════════════════════════════════════════════════════
@@ -1182,40 +1189,7 @@
 
   </div><!-- /.web-grid (phases) -->
 
-  <div class="page-design-notes" style="max-width:1120px;margin:0 auto;">
-    <h2>Redesign Notes — Key Decisions</h2>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Why the dark circle needs changing</div>
-      <p>The current dark circle (black-on-dark-green) works for a large number like "2,000" but fails for smaller thresholds (e.g. "10" or "20") where the circle looks over-scaled relative to the digit. It also provides no context for <em>what kind</em> of achievement it is — a streak "100" looks identical to a cumulative total "100".</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Variant A — Divided Metric recommendation</div>
-      <p>Best balance. Left column names the habit and achievement type explicitly; right column delivers the metric cleanly. The kind-chip (Cumulative Total / Day Streak / Restraint Streak) removes all ambiguity across milestone types. The habit pill replaces the underlined context link with a more touchable affordance. Smallest change to implement.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Variant B — Horizon Bar</div>
-      <p>The milestone progress rail (<code>10 → 50 → 200 → 1K → 2K ✦ → 10K</code>) is the distinctive element. It answers "how far in the journey is this?" — a 2,000-minute milestone reads differently if you can see there's a 5,000 and 10,000 still ahead. Requires computing milestone position from the thresholds array; straightforward given the existing <code>milestoneThresholds()</code> function.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Variant C — Habit Story</div>
-      <p>Most suitable for emotionally resonant moments because it names the habit first. The metric row inside a tinted container reads like a fact card rather than a trophy, which is more appropriate for initiation-category milestones (small first achievements) and restraint-category (avoidance habits). The icon changes by milestone kind: ⭐ = total/magnitude, 🔥 = streak, 🛡️ = restraint/avoidance.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Phase cards — amber accent is correct</div>
-      <p>The amber tone (<code>--journal-amber-bg</code>) for phases maps well to the amber used by "Okay" mood — a warm, reflective register rather than achievement green. All three variants keep this. The key difference is how they frame the <em>temporal</em> aspect: A uses the phase boundary itself as the anchor; B makes "1 year ago" the emotional hook; C uses ceremony and duration chips.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Data fields used by each variant</div>
-      <p><strong>Habit cards:</strong> <code>headline</code> = threshold number · <code>snippet → habitAchievementDisplayLabel</code> = unit/type label · <code>supportingText</code> = habit name · <code>longText</code> = motivational message · <em>new in B:</em> milestone position computed from milestoneThresholds() + threshold value.</p>
-      <p style="margin-top:6px;"><strong>Phase cards:</strong> <code>headline</code> = phase title · <code>supportingText</code> = description · <code>badge</code> = time-ago label · <code>sourceKind</code> = 'phase-start' | 'phase-end' · <em>new in B/C:</em> computed duration from sourceDate to today (for active) or phase end date.</p>
-    </div>
-  </div>
+  >
 
 </body>
 </html>

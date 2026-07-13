@@ -183,22 +183,41 @@
     if (lbl) lbl.textContent = show ? 'Header' : 'Header';
   }
 
+  /* ── Page nav order (prev / next chevrons embedded in the header pill) ──── */
+  const PAGES = ['index.html', 'today.html', 'shell.html', 'auth.html', 'web-resurfacing.html'];
+  function currentPage() {
+    return (location.pathname.split('/').pop() || 'index.html') || 'index.html';
+  }
+
   function buildHeaderToggle() {
-    // Inject button if not already present
+    // Inject the merged pill if not already present: ‹ prev | toggle | next ›
     if (document.getElementById('header-toggle')) return;
-    const btn = document.createElement('button');
-    btn.id = 'header-toggle';
-    btn.title = 'Toggle header';
-    btn.innerHTML = `
-      <span class="htoggle-icon">
-        <svg width="14" height="14" viewBox="0 0 24 24">
-          <polyline points="18 15 12 9 6 15"/>
-        </svg>
-      </span>
-      <span class="htoggle-label">Header</span>
-    `;
-    document.body.appendChild(btn);
-    btn.addEventListener('click', () => setHeaderVisible(ROOT.classList.contains('header-hidden')));
+
+    const idx = PAGES.indexOf(currentPage());
+    const prev = idx > 0 ? PAGES[idx - 1] : null;
+    const next = idx !== -1 && idx < PAGES.length - 1 ? PAGES[idx + 1] : null;
+    const L = '<svg width="13" height="13" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>';
+    const R = '<svg width="13" height="13" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>';
+
+    const wrap = document.createElement('div');
+    wrap.id = 'header-toggle';
+    wrap.innerHTML =
+      (prev ? `<a class="htoggle-nav" href="${prev}" title="Previous page: ${prev}">${L}</a>`
+            : `<span class="htoggle-nav disabled">${L}</span>`) +
+      `<button type="button" class="htoggle-toggle" title="Toggle header">
+        <span class="htoggle-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24">
+            <polyline points="18 15 12 9 6 15"/>
+          </svg>
+        </span>
+        <span class="htoggle-label">Header</span>
+      </button>` +
+      (next ? `<a class="htoggle-nav" href="${next}" title="Next page: ${next}">${R}</a>`
+            : `<span class="htoggle-nav disabled">${R}</span>`);
+    document.body.appendChild(wrap);
+
+    wrap.querySelector('.htoggle-toggle')
+      .addEventListener('click', () => setHeaderVisible(ROOT.classList.contains('header-hidden')));
   }
 
   /* ── Init ─────────────────────────────────────────────────────────────── */
