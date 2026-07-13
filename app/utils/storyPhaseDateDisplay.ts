@@ -3,6 +3,12 @@ const monthFormatter = new Intl.DateTimeFormat('en', {
   timeZone: 'UTC'
 });
 
+const dayMonthFormatter = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC'
+});
+
 type DateParts = {
   year: number;
   monthIndex: number;
@@ -24,6 +30,18 @@ const parseDateKey = (dateKey: string): DateParts => {
 const monthYearLabel = (dateKey: string) => {
   const parts = parseDateKey(dateKey);
   return `${parts.monthLabel} ${parts.year}`;
+};
+
+const dayMonthLabel = (dateKey: string) => dayMonthFormatter.format(new Date(`${dateKey}T00:00:00.000Z`));
+
+export const formatStoryResurfacingRangeLabel = (startDate: string, endDate: string | null) => {
+  const start = parseDateKey(startDate);
+  if (!endDate) return `${dayMonthLabel(startDate)} ${start.year} - Present`;
+
+  const end = parseDateKey(endDate);
+  return start.year === end.year
+    ? `${dayMonthLabel(startDate)} - ${dayMonthLabel(endDate)} ${end.year}`
+    : `${dayMonthLabel(startDate)} ${start.year} - ${dayMonthLabel(endDate)} ${end.year}`;
 };
 
 export const formatStoryPhaseRangeLabel = (startDate: string, endDate: string | null) => {

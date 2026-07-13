@@ -123,6 +123,19 @@ const resurfacingMediaListSchema = z.union([
   return Array.isArray(value) ? value : [value];
 });
 
+export const resurfacingStoryDetailsSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('event'),
+    eventDate: dateKeySchema
+  }),
+  z.object({
+    kind: z.literal('phase'),
+    startDate: dateKeySchema,
+    endDate: dateKeySchema.nullable(),
+    boundary: z.enum(['start', 'end'])
+  })
+]);
+
 export const resurfacingCardPayloadSchema = z.object({
   candidateKey: z.string().min(1),
   resurfacingKey: z.string().min(1),
@@ -137,7 +150,9 @@ export const resurfacingCardPayloadSchema = z.object({
   longText: z.string().nullable(),
   supportingText: z.string().nullable(),
   layout: resurfacingLayoutKindSchema,
-  media: resurfacingMediaListSchema.default([])
+  media: resurfacingMediaListSchema.default([]),
+  storyDetails: resurfacingStoryDetailsSchema.nullable().default(null),
+  presentationVersion: z.number().int().positive().default(1)
 });
 
 export const resurfacingCandidateSchema = z.object({
@@ -186,6 +201,7 @@ export type ResurfacingSourceKind = z.infer<typeof resurfacingSourceKindSchema>;
 export type ResurfacingLookbackKind = z.infer<typeof resurfacingLookbackKindSchema>;
 export type ResurfacingLayoutKind = z.infer<typeof resurfacingLayoutKindSchema>;
 export type ResurfacingMedia = z.infer<typeof resurfacingMediaSchema>;
+export type ResurfacingStoryDetails = z.infer<typeof resurfacingStoryDetailsSchema>;
 export type ResurfacingCardPayload = z.infer<typeof resurfacingCardPayloadSchema>;
 export type ResurfacingCandidate = z.infer<typeof resurfacingCandidateSchema>;
 export type HomePayload = z.infer<typeof homePayloadSchema>;
