@@ -9,13 +9,13 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="mobile-state place-items-center text-center">
-    <span class="mobile-row-icon size-12 rounded-[14px]">
+  <div class="mobile-state place-items-center py-6 text-center">
+    <span class="mobile-row-icon size-12 rounded-[14px] border-0 bg-[color:var(--mobile-ledger-habit-track)]">
       <UIcon :name="icon" class="size-6 text-muted" aria-hidden="true" />
     </span>
     <div>
-      <p class="font-display text-base font-extrabold text-highlighted">{{ title }}</p>
-      <p v-if="description" class="mt-1 text-sm leading-5 text-muted">{{ description }}</p>
+      <p class="font-display text-base font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ title }}</p>
+      <p v-if="description" class="mt-1 text-sm leading-5 text-[color:var(--mobile-ledger-muted)]">{{ description }}</p>
     </div>
     <slot />
   </div>

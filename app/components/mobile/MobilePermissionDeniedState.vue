@@ -14,9 +14,9 @@ withDefaults(defineProps<{
       <span class="flex size-8 items-center justify-center rounded-lg bg-warning/10 text-warning">
         <UIcon name="i-lucide-lock-keyhole" class="size-[18px]" aria-hidden="true" />
       </span>
-      <p class="text-sm font-bold text-highlighted">{{ title }}</p>
+      <p class="text-sm font-bold text-[color:var(--mobile-ledger-heading)]">{{ title }}</p>
     </div>
-    <p class="text-xs leading-5 text-muted">{{ description }}</p>
+    <p class="text-xs leading-5 text-[color:var(--mobile-ledger-muted)]">{{ description }}</p>
     <slot />
   </div>
 </template>

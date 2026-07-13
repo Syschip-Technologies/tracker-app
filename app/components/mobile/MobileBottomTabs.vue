@@ -17,6 +17,7 @@ const emit = defineEmits<{
 }>()
 
 const haptics = useNativeHaptics()
+const route = useRoute()
 
 const tabs: MobileTabItem[] = [
   { key: 'journal', label: 'Journal', icon: 'i-lucide-notebook-pen', to: '/app/journal' },
@@ -31,6 +32,14 @@ const isActive = (tab: MobileTabItem) => {
   return props.activeKey === tab.key
 }
 
+const activeIndex = computed(() => tabs.findIndex(isActive))
+
+const tabDestination = (tab: MobileTabItem) => {
+  if (!tab.to) return undefined
+  const isRouteScopedPreview = route.path === '/app/mobile-shell-preview' || route.query.mobileShell === '1'
+  return isRouteScopedPreview ? { path: tab.to, query: { mobileShell: '1' } } : tab.to
+}
+
 const handleTabPress = (tab: MobileTabItem) => {
   if (tab.primary) void haptics.impact('light')
   if (tab.key === 'settings') emit('settings')
@@ -39,14 +48,20 @@ const handleTabPress = (tab: MobileTabItem) => {
 
 <template>
   <nav
-    class="mobile-bottom-tabs fixed inset-x-0 bottom-0 z-40 border-t border-[color:var(--ui-border)] bg-[color:var(--ui-bg)]"
+    class="mobile-bottom-tabs fixed inset-x-0 bottom-0 z-40 border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)]"
     aria-label="Primary mobile navigation"
   >
     <div class="mobile-bottom-tabs-inner">
+      <span
+        v-if="activeIndex >= 0"
+        class="mobile-tab-active-indicator"
+        :style="{ '--mobile-active-tab': activeIndex }"
+        aria-hidden="true"
+      />
       <template v-for="tab in tabs" :key="tab.key">
         <NuxtLink
           v-if="tab.to"
-          :to="tab.to"
+          :to="tabDestination(tab)"
           class="mobile-tab-button"
           :class="{ 'mobile-tab-button-active': isActive(tab), 'mobile-tab-button-primary': tab.primary }"
           :aria-current="isActive(tab) ? 'page' : undefined"
