@@ -754,8 +754,14 @@
     <a href="index.html" class="back-link">← All Mockups</a>
     <span class="divider">/</span>
     <h1>Today</h1>
-    <span class="subtitle">5 screens · Ledger default (theme-aware) + day captured, habit modals (boolean + measured), resurfacing full-screen</span>
-    <div id="phone-size-controls"></div>
+    <div class="header-tools">
+      <div id="phone-size-controls"></div>
+      <button class="theme-toggle-btn">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <span class="toggle-icon">🌙</span>
+        <span class="toggle-label">Dark</span>
+      </button>
+    </div>
   </div>
 
   <div class="mockup-grid">
@@ -938,35 +944,7 @@
           <div class="home-ind"><div class="home-ind-bar"></div></div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Theme-aware</span>
-            <p class="dn-text">Every surface, text, border and status colour resolves from <code>--lg-*</code> tokens that flip on <code>[data-theme]</code> — toggle the header theme switch to see light↔dark. The brand header stays intentionally dark in both themes (deepening in dark) so the status bar and header read as one unit; cards, page, chips and habit tints all invert.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Header (redesigned)</span>
-            <p class="dn-text">Greeting removed. <b>Weekday sits left, full date right</b> on a shared baseline (day larger, date smaller — both display face). Up to 3 active phase pills wrap below; each pill carries <b>its own phase accent</b> (<code>colorKey</code>) as a coloured dot + subtle tinted chip. Phases with no accent render neutral (see "Reading 2026"). Icons dropped — the accent dot is the identifier.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Resurfacing card (always top)</span>
-            <p class="dn-text">Pinned as the <b>first card whenever a candidate exists</b>. Titled <b>From Your Journey</b> (constant). Its accent tint is now <b>spread across the whole card</b> — a broad soft radial centred mid-card plus a gentle full-card wash (layered like the app's <code>home-dashboard-card</code>), rather than a hot band at the top. Accent per <code>sourceKind</code>: blue journal/media, amber story/phase, green habit-milestone. Dismiss is a <b>flat ✕</b> (no squircle). Media strip = horizontal snap-carousel with a <b>1 / 3</b> counter + dots; caption clamps to 2 lines with Show more / Hide.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Symmetric spacing</span>
-            <p class="dn-text">Inter-card gap equals card-to-edge gap (9px all round) for a balanced, symmetric grid.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Journal status accent</span>
-            <p class="dn-text">Statuses are colour-oriented in the domain (mood: great=emerald, okay=yellow, challenging=rose). The selected <b>mood tints the whole Journal card</b> with a spread wash echoing the day's colour (green here = Great). The compose field is ~2× taller by default; up to 4 status groups (Mood + 3) are single-select segmented tabs, each with its 5 options, a dot marking set tabs.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Habits — filter + progress fill</span>
-            <p class="dn-text">An always-visible filter switches buckets — Due today / In progress / Completed / Behind — each colour-coded with a live count. Each cell is a <b>neutral track that fills proportionally to progress</b>: an at-least habit at 2/4 is half-filled amber, a measured 15/30 min is 50%, a completed habit is full green and ticked, an at-most habit fills toward its cap. Colour = state (amber in-progress · green done · red behind), width = completion. ≤4 habits render as single-column rows; >4 (5 due here) switch to a 2-column grid.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -1075,19 +1053,7 @@
           <div class="home-ind"><div class="home-ind-bar"></div></div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Captured</span>
-            <p class="dn-text">Journal saved (green ✓ in header) with a <b>green status wash</b> (mood = Great); Mood + Energy set (dots on both tabs). Habits filter shows "Completed (5)" active; cells are fully-filled green with ticked checkboxes.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Resurfacing always on top</span>
-            <p class="dn-text">"From Your Journey" is pinned as the first card whenever a candidate exists — here a habit-milestone (green accent). The accent tint is spread across the whole card, not just the top. Dismiss is a flat ✕.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -1137,19 +1103,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Mobile-first, one gesture</span>
-            <p class="dn-text">Rebuilt for touch, not ported from desktop. The <b>whole tile is the target</b> — one tap marks today done (tile fills green, check animates, sheet auto-dismisses; haptic <code>impact.medium</code>). No Reset/Confirm footer: swipe down to cancel. "Skip today / Log a miss" cover the explicit non-completion cases.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Date, integrated</span>
-            <p class="dn-text">The off-pattern date pill is gone. A <b>date stepper</b> (‹ Today · Fri, 10 Jul ›) sits at the top of the sheet in the drawer's own type scale, letting you back-log earlier days; the forward chevron is disabled on today. Weekly cadence shows as pips (1 of 4) so the tap has visible context.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -1201,19 +1155,7 @@
           </div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Mobile-first numeric entry</span>
-            <p class="dn-text">No desktop text field. A <b>large value</b> flanked by 54px round − / + steppers (long-press to accelerate), plus <b>quick-add chips</b> (+15m / +30m / +1h) for the common increments. The tile also opens a native time/number picker on tap. A single <b>Save</b> confirms (measured values need an explicit commit, unlike the boolean one-tap).</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Goal feedback &amp; date</span>
-            <p class="dn-text">A progress bar shows the value against the daily goal (83% of 3h, amber → turns green on reaching it), so the number has meaning. Multiple sessions log via "Add another session". Same integrated <b>date stepper</b> as the boolean sheet keeps the pattern consistent.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
     <!-- ═══════════════════════════════════════════════════
@@ -1285,70 +1227,12 @@
           <div class="home-ind"><div class="home-ind-bar"></div></div>
         </div>
       </div>
-      <details class="design-note">
-        <summary>Design Notes</summary>
-        <div class="design-note-body">
-          <div class="dn-section">
-            <span class="dn-section-label note">◆ Full-screen resurfacing</span>
-            <p class="dn-text">Opened from the Today "From Your Journey" card. Fully theme-aware (same <code>--lg-*</code> tokens): dark header with the constant "From Your Journey" title + share/close, kicker date, a large scrollable media carousel with a 1/3 counter, the full (un-clamped) caption, and a source CTA (<b>"Go to this Day →"</b>). An <b>accent wash spreads through the entire screen</b> (not just the top), tinted per <code>sourceKind</code>: blue journal/media, amber story/phase, green habit-milestone.</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label warn">⚠ Per-variant custom design</span>
-            <p class="dn-text">This mockup shows the <b>journal/media</b> variant only. Each resurfacing <code>sourceKind</code> (journal-day, media-day, story-event, phase-start/end, habit-milestone) needs its <b>own bespoke full-screen layout</b> — a habit milestone leads with the metric, a phase with a chapter header, a photo memory with the gallery, etc. Treat this as the shared shell; design each variant's body properly at build time (no mockups required here).</p>
-          </div>
-          <div class="dn-section">
-            <span class="dn-section-label anim">▶ Animation</span>
-            <p class="dn-text">Media carousel: horizontal snap-scroll; the counter and dots update on scroll. Mark-seen fires after 1800ms visible via <code>useHomeResurfacingSeen</code>. "Hide this memory" fades out and advances to the next candidate.</p>
-          </div>
-        </div>
-      </details>
+      
     </div>
 
   </div><!-- /.mockup-grid -->
 
-  <div class="page-design-notes">
-    <h2>Today Page — General Notes</h2>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Theming &amp; Tokens</div>
-      <p>The Today screen is fully theme-aware. Every colour resolves from <code>--lg-*</code> custom properties defined once on <code>:root</code> and overridden under <code>[data-theme="dark"]</code> — never hardcode hex in components. The brand header stays intentionally dark in both themes (deepening in dark) so status bar + header read as one unit; page, cards, chips, and all habit status colours invert. Habit status colours map to buckets: <code>--lg-due-*</code> (blue), <code>--lg-prog-*</code> (amber), <code>--lg-done-*</code> (green), <code>--lg-behind-*</code> (red).</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Header &amp; Phases</div>
-      <p>Date-led dark header (no greeting): <b>weekday sits left, full date right</b> on a shared baseline (day larger, date smaller, both display face). Render up to 3 active phase pills (<code>homePayload.activePhases</code>) in a wrapping row below; <b>each pill carries its own phase accent</b> (<code>colorKey</code>) as a coloured dot + subtly tinted chip, and phases with no accent render neutral. No icons — the accent dot is the identifier. Hide the row when there are none.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Capture Speed Contract</div>
-      <p>The Today tab must let a user log a status + one habit tick + a summary sentence in under 20 seconds. Section order is resurfacing (if present, dismissable — <b>always the first card</b>) → journal → habits → My Story. Status options require a single tap — no modal. Habit ticks open a bottom sheet (not a full-screen page) and Confirm closes immediately on success.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Statuses</div>
-      <p>Up to 4 status groups per day (Mood is always one), each with up to 5 options. On Today they live as single-select segmented tabs inside the Journal card — one group's options visible at a time, keeping vertical space fixed. A dot marks tabs already set. Statuses are <b>colour-oriented</b> (domain swatches: mood great=emerald, okay=yellow, challenging=rose): the selected <b>mood tints the whole Journal card</b> with a spread wash echoing the day's colour. Autosave: journal summary + statuses fire on 700ms debounce via <code>useTodayComposerAutosave</code>; the <code>save-pill</code> goes idle → Saving… → Saved (fades after 3s). No Save button anywhere.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Habit Filter &amp; Progress Fill</div>
-      <p>An always-visible, single-select filter switches the four server buckets — Due today / In progress / Completed / Behind — each colour-coded with a live count (<code>useHomeHabitsSummary</code>). Each habit cell is a neutral track that <b>fills proportionally to progress</b>: colour encodes state (amber in-progress · green complete+ticked · red behind), width encodes completion (an at-least habit at 2/4 = 50%, a measured 15/30 min = 50%, an at-most habit fills toward its cap). Layout: ≤4 habits → single-column full-width rows; &gt;4 → 2-column grid. Completion animates the fill to 100% and ticks the box.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Resurfacing Card</div>
-      <p>Appears when <code>homePayload.resurfacing</code> is non-null, <b>always as the first card</b>. Carries its <b>characteristic accent surface — a tint spread across the whole card</b> (broad radial centred mid-card + a gentle full-card wash, layered like <code>home-dashboard-card</code>, not a hot top band), accent per <code>sourceKind</code>: blue journal/media, amber story/phase, green habit-milestone. Constant title <b>"From Your Journey"</b>; kicker shows the lookback ("1 year ago today"); dismiss is a <b>flat ✕</b>. The media strip is a horizontal snap-carousel with a position counter (1 / N) and dots; caption clamps to 2 lines with Show more / Hide. Tapping opens the full-screen experience (which needs a bespoke body per <code>sourceKind</code>); mark-seen fires after 1800ms visible via <code>useHomeResurfacingSeen</code>.</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Tap Targets</div>
-      <p>All tappable habit rows: min 44px tall. Mood chips: min 26×44px touch zone. Boolean habit "Mark as Done" CTA: 46px tall full-width. Measured habit steppers (± buttons): 44×44px minimum. "Add Details →" extends to the full right half of the card header (not just the text label).</p>
-    </div>
-
-    <div class="pdn-section">
-      <div class="pdn-label">Haptic Feedback</div>
-      <p>Mood chip selection: <code>selection</code>. Habit tick (boolean done): <code>impact.medium</code>. Habit tick (measured confirm): <code>impact.light</code>. Autosave success: <code>notification.success</code> (once per session, not every debounce). Resurfacing card load: none (passive, ambient).</p>
-    </div>
-  </div>
+  >
 
 </body>
 </html>

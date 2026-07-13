@@ -17,14 +17,17 @@ Static HTML mockup workspace for web and mobile designs. Use one HTML file per p
 
 ```
 [output-dir]/
-  shared.css      ← design tokens, phone frame, grid, controls, design-note styles
+  shared.css      ← design tokens, phone frame, grid, header tools, floating header pill
   init.js         ← synchronous <head> script: applies stored theme + phone size + header state before paint
   theme.js        ← dark/light toggle + localStorage persistence
-  controls.js     ← phone size control panel + floating header toggle button
+  controls.js     ← phone-size panel + floating header pill (collapse toggle + prev/next page nav)
   index.html      ← navigation hub (links to all product area pages only)
   [area].html     ← one file per product area or flow
+  [area].md       ← design notes for [area].html (general notes + one section per mockup)
   logo.png        ← app logo asset (if available)
 ```
+
+**Design notes live in Markdown, not in the HTML.** Each `[area].html` has a sibling `[area].md`. Do not embed `<details class="design-note">` or `<div class="page-design-notes">` blocks in the HTML — keep the mockup files pure markup and put all guidance in the `.md`.
 
 ---
 
@@ -46,8 +49,14 @@ Standard body structure:
   <a href="index.html" class="back-link">← All Mockups</a>
   <span class="divider">/</span>
   <h1>[Area Name]</h1>
-  <span class="subtitle">[N screens · comma list of screen names]</span>
-  <div id="phone-size-controls"></div>  <!-- injected by controls.js -->
+  <div class="header-tools">
+    <div id="phone-size-controls"></div> <!-- built by controls.js (omit on non-phone pages) -->
+    <button class="theme-toggle-btn">    <!-- omit entirely on always-light pages (e.g. auth) -->
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+      <span class="toggle-icon">🌙</span>
+      <span class="toggle-label">Dark</span>
+    </button>
+  </div>
 </div>
 
 <div class="mockup-grid">
@@ -55,7 +64,10 @@ Standard body structure:
 </div>
 ```
 
-`controls.js` automatically injects the floating glass header-toggle button into `document.body`.
+- **No `subtitle`.** The old "N screens · …" description is gone — that content belongs in the page's `.md` notes.
+- **`.header-tools`** is a right-aligned cluster (`margin-left:auto`). Order: phone-size → theme toggle.
+- **Theme toggle** is plain markup wired by `theme.js`. Include it on every themed page; omit it on always-light pages that don't load `theme.js` (auth/onboarding).
+- `controls.js` automatically injects one element into `document.body`: the **floating glass header pill**, fixed top-right — `‹ prev-page | collapse/expand header | next-page ›` in a single pill (not three separate buttons). Keep the page's basename in the `PAGES` array in `controls.js` so prev/next resolves; a missing edge renders a disabled chevron. `.page-header` reserves `padding-right: 200px` so its own content (title, header-tools) never sits behind this pill's footprint while the header is visible.
 
 ---
 
@@ -73,9 +85,10 @@ Standard body structure:
       <!-- screen content -->
     </div>
   </div>
-  <!-- optional: design-note -->
 </div>
 ```
+
+Notes for this screen go in `[area].md` under a `### ` heading matching the `.mockup-label` — never inline in the HTML.
 
 ---
 
@@ -119,61 +132,37 @@ Default phone size (390×845px) approximates a modern flagship phone as it appea
 
 ---
 
-## Design Notes
+## Design Notes  (in `[area].md`, not the HTML)
 
-There are two scopes of design notes:
+Every mockup page has a sibling Markdown file — `today.html` → `today.md`. It holds **all** design guidance so the HTML stays pure markup. Structure:
 
-### Per-screen notes
+```markdown
+# [Area] — Design Notes
 
-Add a `<details class="design-note">` **below the `.phone`** (inside `.mockup-cell`) only when there is something a coding agent genuinely needs to know about that specific screen. **Skip entirely if nothing important to say.**
+> Extracted from `[area].html`. General notes first, then one section per mockup screen.
 
-```html
-<details class="design-note">
-  <summary>Design Notes</summary>
-  <div class="design-note-body">
-    <div class="dn-section">
-      <span class="dn-section-label anim">▶ Animation</span>
-      <p class="dn-text">One or two sentences max.</p>
-    </div>
-    <div class="dn-section">
-      <span class="dn-section-label ios"> iOS</span>
-      <p class="dn-text">One or two sentences max.</p>
-    </div>
-  </div>
-</details>
+## General notes — [Page-level heading]
+
+### [Section title]
+Cross-screen rules: tap-target sizes, safe-area contract, haptic table, autosave
+contract, shared composable names, platform base/iOS deltas. One short paragraph each.
+
+## Screens
+
+### [Mockup label — matches the .mockup-label text exactly]
+- **▶ Animation** — entry/transition/interaction behaviour. 1–2 sentences.
+- **iOS** — only what is visually different from the Android base.
+- **◆ Note** — a critical UI constraint or edge case.
 ```
 
-**Label types**:
-- `anim` — entry/transition animations and interaction behaviours
-- `ios` — iOS-specific visual differences from the Android base
-- `note` — critical UI constraints or edge cases
+**Rules**
+- **General notes at the top**, then a `### ` section per mockup, in the same order the screens appear on the page. Use the exact `.mockup-label` string as the heading so a reader can map note → screen.
+- **Skip a screen** entirely if it has nothing worth saying. **Skip the General section** if there are no cross-screen rules (e.g. `auth.md` has none).
+- **Content = UI and visual decisions only.** No backend logic, data fetching, storage, or platform-API detail beyond composable names.
+- **Base mockup = Android.** Only note what differs on iOS. Omit the iOS bullet when the screen is identical on both.
+- **Keep each bullet to 1–2 sentences.** If it needs more, it belongs in a dedicated spec doc, not here.
+- Common iOS deltas worth noting: system nav back button replaces custom in-screen back UI on pushed routes; platform-required auth buttons (e.g. Sign in with Apple) sit above third-party alternatives; inline back links become redundant when a nav bar provides navigation.
 
-**Content rules**:
-- **Max 1–2 sentences per section.** If it needs more, it belongs in a separate spec doc.
-- **UI and visual decisions only.** No backend logic, data fetching, storage, or platform API details.
-- **Base mockup = Android.** Only note what is visually different on iOS.
-- **Common iOS differences worth noting**: system nav bar back button replaces custom in-screen back UI on pushed routes; platform-required auth buttons (e.g. Sign in with Apple) must appear above third-party alternatives; inline back links become redundant when a nav bar provides navigation.
-- If a screen is visually identical on both platforms, omit the iOS section.
-
-### Page-level design notes
-
-Add a `<div class="page-design-notes">` block **after the `.mockup-grid`** (outside it, at the bottom of `<body>`) when there are general notes that apply to the whole page rather than a single screen. Use this for: tap target rules, safe-area contract, haptic feedback table, platform base/iOS delta summary, shared composable contracts, and any cross-screen constraint that would otherwise repeat across every per-screen note.
-
-```html
-<div class="page-design-notes">
-  <h2>[Page Name] — General Notes</h2>
-
-  <div class="pdn-section">
-    <div class="pdn-label">Section Title</div>
-    <p>Notes here. Use <code>code</code> for composable names and token names.</p>
-  </div>
-</div>
-```
-
-**When to use**: surface pages that will be handed to worker agents building real screens — where cross-screen rules need to be stated once rather than repeated.
-**When to skip**: pages that are design explorations or concept comparisons rather than implementation-ready specs.
-
----
 
 ## index.html (Navigation Hub)
 
@@ -191,8 +180,7 @@ After completing a page, update its card:
 1. Read the app's existing design system / CSS tokens before starting.
 2. Copy tokens into `shared.css` as CSS custom properties.
 3. Build `index.html` first with all planned areas as cards (marked Planned).
-4. For each product area, create `[area].html` using the standard template.
+4. For each product area, create `[area].html` using the standard template (with `.header-tools`, no subtitle), and add its basename to the `PAGES` array in `controls.js`.
 5. Inside each page, add one `.mockup-cell` per key screen, state, or flow step.
-6. Add a `<details class="design-note">` only where an agent building the real screen would genuinely need guidance.
-7. Add a `<div class="page-design-notes">` block after the grid for cross-screen rules when the page is implementation-ready.
-8. Update the area's card in `index.html` to Done when the page is complete.
+6. Create the sibling `[area].md` — general notes first, then a `### ` section per mockup (matching each `.mockup-label`). Only note what a coding agent genuinely needs.
+7. Update the area's card in `index.html` to Done when the page is complete.
