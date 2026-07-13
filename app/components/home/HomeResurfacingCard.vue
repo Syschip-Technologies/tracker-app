@@ -2,6 +2,7 @@
 import { useToast } from '@nuxt/ui/composables/useToast';
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
+import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
@@ -30,6 +31,16 @@ const hasMedia = computed(() => mediaItems.value.length > 0);
 const isTextFeature = computed(() => props.card.layout === 'text-feature');
 const isStoryFeature = computed(() => props.card.layout === 'story-feature');
 const isHabitMetric = computed(() => props.card.layout === 'habit-metric');
+const isStorySource = computed(() => (
+  props.card.sourceKind === 'story-event'
+  || props.card.sourceKind === 'phase-start'
+  || props.card.sourceKind === 'phase-end'
+));
+const storyDateRangeLabel = computed(() => {
+  const details = props.card.storyDetails;
+  if (details?.kind !== 'phase') return '';
+  return formatStoryResurfacingRangeLabel(details.startDate, details.endDate);
+});
 
 const resurfacingVisibilityStorageKey = computed(() => {
   const user = supabaseUser.value as { id?: string | null; sub?: string | null } | null;
@@ -101,14 +112,14 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
       };
     case 'phase-start':
       return {
-        label: 'Phase Start',
+        label: 'Phase Began',
         detailLabel: 'A new phase began',
         icon: 'i-lucide-signpost',
         supportingLabel: 'Story marker'
       };
     case 'phase-end':
       return {
-        label: 'Phase End',
+        label: 'Phase Ended',
         detailLabel: 'A phase came to a close',
         icon: 'i-lucide-signpost',
         supportingLabel: 'Story marker'
@@ -162,6 +173,7 @@ const captionHeadline = computed(() => {
 });
 
 const photoCaptionKicker = computed(() => {
+  if (isStorySource.value) return '';
   if (!hasMedia.value || !captionHeadline.value || captionHeadline.value === bodyText.value) return '';
   return captionHeadline.value;
 });
@@ -180,6 +192,7 @@ const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
 const photoResurfacingTextSectionClass = 'space-y-2.5 text-center';
 const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed text-toned';
 const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
+const storyDescriptionClass = 'line-clamp-3 text-sm leading-relaxed text-toned';
 const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 const photoFrameClass = computed(() => [
   'home-resurfacing-media-frame relative overflow-hidden rounded-t-sm border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
@@ -603,10 +616,17 @@ watch(
             v-if="hasPhotoText"
             class="home-resurfacing-photo-caption mx-auto w-full rounded-b-sm rounded-t-none px-5 py-4"
           >
-            <div :class="photoResurfacingTextSectionClass">
-              <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">
-                {{ photoCaptionText }}
+            <div v-if="isStorySource" class="space-y-2 text-center">
+              <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">
+                {{ captionHeadline }}
+              </h3>
+              <p v-if="storyDateRangeLabel" class="text-sm italic leading-snug text-muted">
+                {{ storyDateRangeLabel }}
               </p>
+              <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
+            </div>
+            <div v-else :class="photoResurfacingTextSectionClass">
+              <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">{{ photoCaptionText }}</p>
               <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
             </div>
           </div>
@@ -623,8 +643,11 @@ watch(
           </div>
           <div :class="resurfacingTextSectionClass">
             <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
+            <p v-if="storyDateRangeLabel" class="text-sm italic leading-snug text-muted">
+              {{ storyDateRangeLabel }}
+            </p>
             <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
-            <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
+            <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
           </div>
         </div>
 
