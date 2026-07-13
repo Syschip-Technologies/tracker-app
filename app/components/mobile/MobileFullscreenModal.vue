@@ -30,24 +30,25 @@ const accessibleDescription = computed(() => props.description || 'Full screen m
     <slot name="trigger" />
 
     <template #content>
-      <div class="flex min-h-dvh flex-col bg-[color:var(--ui-bg)] text-default">
-        <div class="flex min-h-[52px] shrink-0 items-center gap-2 border-b border-[color:var(--ui-border)] px-3.5 pt-[var(--native-safe-area-top)]">
+      <div class="flex min-h-dvh flex-col bg-[color:var(--mobile-ledger-page)] text-default">
+        <div class="flex min-h-[58px] shrink-0 items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-3.5 pt-[var(--native-safe-area-top)]">
           <slot name="close">
-            <button type="button" class="mobile-icon-button size-8" aria-label="Close" @click="open = false">
+            <button type="button" class="mobile-flat-icon-button" aria-label="Close" @click="open = false">
               <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
             </button>
           </slot>
-          <h2 class="min-w-0 flex-1 truncate text-center font-display text-[15px] font-bold text-highlighted">
-            {{ accessibleTitle }}
-          </h2>
+          <div class="min-w-0 flex-1 text-center">
+            <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ accessibleTitle }}</h2>
+            <p v-if="props.description" class="truncate text-[11px] text-[color:var(--mobile-ledger-muted)]">{{ props.description }}</p>
+          </div>
           <slot name="done">
             <button type="button" class="min-h-11 min-w-11 text-sm font-bold text-primary" @click="open = false">
               Done
             </button>
           </slot>
         </div>
-        <div v-if="props.saveState" class="flex h-7 shrink-0 items-center border-b border-[color:var(--ui-border)] px-3.5">
-          <MobileSavingState :state="props.saveState" />
+        <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-3.5">
+          <MobileSavingState :state="props.saveState" inline />
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
           <slot />

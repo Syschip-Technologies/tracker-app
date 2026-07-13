@@ -11,6 +11,7 @@ const emit = defineEmits<{
 
 const activeTab = computed(() => {
   if (route.path === '/app') return 'today'
+  if (route.path === '/app/mobile-shell-preview') return 'journal'
   if (route.path.startsWith('/app/journal')) return 'journal'
   if (route.path.startsWith('/app/habits')) return 'habits'
   if (route.path.startsWith('/app/story')) return 'story'

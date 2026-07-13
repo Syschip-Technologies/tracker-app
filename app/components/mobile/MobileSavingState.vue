@@ -3,20 +3,25 @@ withDefaults(defineProps<{
   label?: string
   busy?: boolean
   state?: 'saving' | 'saved' | 'failed'
+  inline?: boolean
 }>(), {
   label: 'Saving...',
   busy: true,
-  state: 'saving'
+  state: 'saving',
+  inline: false
 })
 </script>
 
 <template>
   <div
-    class="inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold"
+    class="inline-flex items-center gap-1.5 border-0 text-xs font-bold"
     :class="{
-      'border-primary/25 bg-primary/10 text-primary': state === 'saving',
-      'border-success/30 bg-success/10 text-success': state === 'saved',
-      'border-error/30 bg-error/10 text-error': state === 'failed'
+      'min-h-[28px] rounded-lg px-3': !inline,
+      'min-h-6 px-0': inline,
+      'bg-[color:var(--mobile-ledger-progress-bg)] text-[color:var(--mobile-ledger-progress-text)]': state === 'saving',
+      'bg-[color:var(--mobile-ledger-done-bg)] text-[color:var(--mobile-ledger-done-text)]': state === 'saved',
+      'bg-[color:var(--mobile-ledger-behind-bg)] text-[color:var(--mobile-ledger-behind-text)]': state === 'failed',
+      '!bg-transparent': inline
     }"
     role="status"
     aria-live="polite"

@@ -13,17 +13,17 @@ withDefaults(defineProps<{
 <template>
   <div
     class="mobile-state grid-cols-[auto_1fr] items-start"
-    :class="offline ? 'border-error/25 bg-error/10' : 'border-warning/25 bg-warning/10'"
+    :class="offline ? 'border-[color:var(--mobile-ledger-behind-border)] bg-[color:var(--mobile-ledger-behind-bg)]' : 'border-[color:var(--mobile-ledger-progress-border)] bg-[color:var(--mobile-ledger-progress-bg)]'"
   >
     <span
       class="flex size-8 items-center justify-center rounded-lg"
-      :class="offline ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'"
+      :class="offline ? 'text-[color:var(--mobile-ledger-behind-text)]' : 'text-[color:var(--mobile-ledger-progress-text)]'"
     >
       <UIcon :name="offline ? 'i-lucide-wifi-off' : 'i-lucide-triangle-alert'" class="size-[18px]" aria-hidden="true" />
     </span>
     <div>
-      <p class="text-sm font-bold" :class="offline ? 'text-error' : 'text-highlighted'">{{ title }}</p>
-      <p class="mt-1 text-xs leading-5 text-muted">{{ message }}</p>
+      <p class="text-sm font-bold" :class="offline ? 'text-[color:var(--mobile-ledger-behind-text)]' : 'text-[color:var(--mobile-ledger-progress-text)]'">{{ title }}</p>
+      <p class="mt-1 text-xs leading-5 opacity-80" :class="offline ? 'text-[color:var(--mobile-ledger-behind-text)]' : 'text-[color:var(--mobile-ledger-progress-text)]'">{{ message }}</p>
     </div>
     <slot />
   </div>
