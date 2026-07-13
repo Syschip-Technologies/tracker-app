@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal'
+import type { HomeJournalCard } from '~~/lib/domain/home'
+import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal'
+import { resolveHomeJournalAccent } from '~/utils/homeAccent'
+import { journalSwatchColorValue } from '~/utils/journalUi'
 
 const props = defineProps<{
+  journalColor: HomeJournalCard['color']
   summary: string
   selections: JournalStatusSelections
   series: JournalStatusSeries[]
+  tintSeries: JournalStatusSeries[]
+  preferredTintSeriesId: string | null
   saving: boolean
 }>()
 
@@ -22,10 +28,19 @@ const activeSeries = computed(() => (
   props.series.find((item) => item.id === activeSeriesId.value) ?? props.series[0] ?? null
 ))
 
-const moodSwatch = computed(() => {
-  const mood = props.series.find((item) => item.id === 'mood')
-  const optionId = props.selections.mood
-  return mood?.options.find((option) => option.id === optionId)?.swatch ?? 'neutral'
+const journalAccent = computed(() => resolveHomeJournalAccent({
+  color: props.journalColor,
+  statusSeries: props.tintSeries,
+  statusSelections: props.selections,
+  preferredSeriesId: props.preferredTintSeriesId
+}))
+
+const journalCardStyle = computed(() => ({
+  '--mobile-today-journal-accent': journalAccent.value?.colorValue ?? 'transparent'
+}))
+
+const statusOptionStyle = (swatch: JournalSwatch) => ({
+  '--mobile-option-accent': journalSwatchColorValue(swatch)
 })
 
 watch(
@@ -74,7 +89,8 @@ const chooseOption = (optionId: string) => {
     label="Journal"
     icon="i-lucide-notebook-pen"
     class="mobile-today-journal"
-    :data-swatch="moodSwatch"
+    :data-swatch="journalAccent?.swatch ?? 'neutral'"
+    :style="journalCardStyle"
   >
     <template #action>
       <div class="mobile-today-journal-actions">
@@ -129,6 +145,7 @@ const chooseOption = (optionId: string) => {
           :data-swatch="option.swatch"
           :data-selected="props.selections[activeSeries.id] === option.id"
           :aria-checked="props.selections[activeSeries.id] === option.id"
+          :style="statusOptionStyle(option.swatch)"
           @click="chooseOption(option.id)"
         >
           {{ option.label }}

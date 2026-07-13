@@ -29,7 +29,7 @@ const { map: habitEntriesMap } = useHabitEntries();
 const { upsertDay, getDay } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
-const { displayName, journalStatusSeries } = useUserPreferences();
+const { displayName, journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
@@ -732,9 +732,12 @@ const handleHabitDayOptimistic = () => {
         />
 
         <MobileTodayJournal
+          :journal-color="homePayload.journal.color"
           :summary="summaryDraft"
           :selections="statusSelectionsDraft"
           :series="mobileHomeStatusSeries"
+          :tint-series="enabledHomeStatusSeries"
+          :preferred-tint-series-id="journalCardTintStatusSeriesId"
           :saving="quickJournalPending"
           @update:summary="handleSummaryDraftUpdate"
           @select-status="handleStatusSelect"
