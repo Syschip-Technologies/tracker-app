@@ -420,8 +420,8 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                           <div class="line-clamp-2 min-w-0 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
                           <UIcon
                             v-if="isCompletedHabit(item)"
-                            name="i-bi-patch-check-fill"
-                            class="mt-[0.08rem] size-4 shrink-0 text-[var(--journal-green-text)]"
+                            name="i-solar-check-circle-bold"
+                            class="mt-[0.08rem] size-4 shrink-0 text-green-500 dark:text-green-200"
                             aria-label="Completed"
                           />
                         </div>
