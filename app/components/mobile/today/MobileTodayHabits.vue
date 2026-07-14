@@ -115,6 +115,7 @@ onBeforeUnmount(() => {
           :meta="item.progressLabel"
           :progress="item.progressFill * 100"
           :state="stateFor(item)"
+          :tone="item.progressTone"
           @click="emit('openHabit', item.habitId)"
         />
       </TransitionGroup>

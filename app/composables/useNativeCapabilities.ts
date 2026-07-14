@@ -96,7 +96,11 @@ export function useNativeCapabilities() {
 
   const attachSafeAreaClass = () => {
     if (!isNative()) return
+    const platform = getCapacitorNativePlatform()
     document.documentElement.classList.add('is-capacitor-native')
+    if (platform !== 'unknown') {
+      document.documentElement.classList.add(`is-capacitor-${platform}`)
+    }
   }
 
   const setupKeyboard = async () => {
