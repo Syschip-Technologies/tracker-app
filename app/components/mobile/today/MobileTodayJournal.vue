@@ -100,8 +100,14 @@ const chooseOption = (optionId: string) => {
             {{ saveState === 'saving' ? 'Saving...' : 'Saved' }}
           </span>
         </Transition>
-        <button type="button" class="mobile-today-details" @click="emit('openDetails')">
-          Add details <UIcon name="i-lucide-arrow-right" class="size-3.5" />
+        <button
+          type="button"
+          class="mobile-today-card-action"
+          aria-label="Add journal details"
+          title="Add journal details"
+          @click="emit('openDetails')"
+        >
+          <UIcon name="i-lucide-arrow-up-right" class="size-5" aria-hidden="true" />
         </button>
       </div>
     </template>

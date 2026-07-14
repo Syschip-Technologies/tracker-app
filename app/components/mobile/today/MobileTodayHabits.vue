@@ -86,7 +86,14 @@ onBeforeUnmount(() => {
 <template>
   <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" class="mobile-today-habits">
     <template #action>
-      <NuxtLink :to="habitsDestination" class="mobile-today-view-all">View all <UIcon name="i-lucide-arrow-right" class="size-3.5" /></NuxtLink>
+      <NuxtLink
+        :to="habitsDestination"
+        class="mobile-today-card-action"
+        aria-label="View all habits"
+        title="View all habits"
+      >
+        <UIcon name="i-lucide-arrow-up-right" class="size-5" aria-hidden="true" />
+      </NuxtLink>
     </template>
 
     <template v-if="props.summary.totalCount > 0">
