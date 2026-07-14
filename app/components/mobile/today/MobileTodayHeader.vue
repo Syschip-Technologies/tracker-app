@@ -11,6 +11,14 @@ const storyDestination = computed(() => route.query.mobileShell === '1'
   ? { path: '/app/story', query: { mobileShell: '1' } }
   : '/app/story')
 const compactDate = computed(() => props.date.replace(/\s+\d{4}$/, ''))
+const isLongPhase = (title: string) => title.trim().length > 15
+const phaseGridMode = computed(() => {
+  const longPhaseCount = props.phases.filter((phase) => isLongPhase(phase.title)).length
+  if (props.phases.length <= 1) return 'single'
+  if (props.phases.length === 2) return longPhaseCount === 0 ? 'paired' : 'stacked'
+  if (props.phases.length === 3) return longPhaseCount <= 1 ? 'balanced' : 'stacked'
+  return 'stacked'
+})
 
 const PHASE_COLOR_FAMILIES = new Set([
   'red', 'rose', 'orange', 'amber', 'yellow', 'lime', 'emerald',
@@ -28,16 +36,23 @@ const phaseColor = (colorKey: string) => {
 </script>
 
 <template>
-  <header class="mobile-today-header">
-    <h1 class="mobile-today-date-row">
-      <time :aria-label="`${props.weekday}, ${props.date}`">{{ props.weekday }}, {{ compactDate }}</time>
+  <header class="mobile-today-header" :data-has-phases="props.phases.length > 0">
+    <h1 class="mobile-today-date-block" :aria-label="`${props.weekday}, ${props.date}`">
+      <span>{{ props.weekday }}</span>
+      <time>{{ compactDate }}</time>
     </h1>
-    <nav v-if="props.phases.length" class="mobile-today-phases" aria-label="Active phases">
+    <nav
+      v-if="props.phases.length"
+      class="mobile-today-phases"
+      :data-layout="phaseGridMode"
+      aria-label="Active phases"
+    >
       <NuxtLink
         v-for="phase in props.phases"
         :key="phase.id"
         :to="storyDestination"
         class="mobile-today-phase"
+        :data-long="isLongPhase(phase.title)"
         :style="{ '--mobile-phase-color': phaseColor(phase.colorKey) }"
       >
         <span class="mobile-today-phase-marker" aria-hidden="true" />
