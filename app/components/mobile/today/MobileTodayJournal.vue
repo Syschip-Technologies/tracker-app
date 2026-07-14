@@ -2,7 +2,7 @@
 import type { HomeJournalCard } from '~~/lib/domain/home'
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal'
 import { resolveHomeJournalAccent } from '~/utils/homeAccent'
-import { journalSwatchColorValue } from '~/utils/journalUi'
+import { journalOutlineStyle, journalSelectedStyle } from '~/utils/journalUi'
 
 const props = defineProps<{
   journalColor: HomeJournalCard['color']
@@ -39,9 +39,9 @@ const journalCardStyle = computed(() => ({
   '--mobile-today-journal-accent': journalAccent.value?.colorValue ?? 'transparent'
 }))
 
-const statusOptionStyle = (swatch: JournalSwatch) => ({
-  '--mobile-option-accent': journalSwatchColorValue(swatch)
-})
+const statusOptionStyle = (swatch: JournalSwatch, selected: boolean) => (
+  selected ? journalSelectedStyle(swatch) : journalOutlineStyle(swatch)
+)
 
 watch(
   () => props.series.map((item) => item.id).join(':'),
@@ -88,7 +88,7 @@ const chooseOption = (optionId: string) => {
   <MobileLedgerCard
     label="Journal"
     icon="i-lucide-notebook-pen"
-    class="mobile-today-journal"
+    class="mobile-today-journal home-dashboard-card"
     :data-swatch="journalAccent?.swatch ?? 'neutral'"
     :style="journalCardStyle"
   >
@@ -152,17 +152,17 @@ const chooseOption = (optionId: string) => {
         class="mobile-today-status-options"
         role="radiogroup"
         :aria-label="`${activeSeries.label} value`"
-        :style="{ '--mobile-today-option-count': Math.min(5, activeSeries.options.length) }"
       >
         <button
           v-for="option in activeSeries.options.slice(0, 5)"
           :key="option.id"
           type="button"
+          class="rounded-sm"
           role="radio"
           :data-swatch="option.swatch"
           :data-selected="props.selections[activeSeries.id] === option.id"
           :aria-checked="props.selections[activeSeries.id] === option.id"
-          :style="statusOptionStyle(option.swatch)"
+          :style="statusOptionStyle(option.swatch, props.selections[activeSeries.id] === option.id)"
           @click="chooseOption(option.id)"
         >
           {{ option.label }}
