@@ -10,6 +10,8 @@ const route = useRoute()
 const storyDestination = computed(() => route.query.mobileShell === '1'
   ? { path: '/app/story', query: { mobileShell: '1' } }
   : '/app/story')
+const primaryPhase = computed(() => props.phases[0] ?? null)
+const additionalPhaseCount = computed(() => Math.max(0, props.phases.length - 1))
 
 const PHASE_COLOR_FAMILIES = new Set([
   'red', 'rose', 'orange', 'amber', 'yellow', 'lime', 'emerald',
@@ -29,19 +31,26 @@ const phaseColor = (colorKey: string) => {
 <template>
   <header class="mobile-today-header">
     <div class="mobile-today-date-row">
-      <h1>{{ props.weekday }}</h1>
-      <p>{{ props.date }}</p>
+      <div class="mobile-today-day">
+        <span>Today</span>
+        <h1>{{ props.weekday }}</h1>
+      </div>
+      <time>{{ props.date }}</time>
     </div>
-    <div v-if="props.phases.length" class="mobile-today-phases" aria-label="Active phases">
+    <div v-if="primaryPhase" class="mobile-today-phases" aria-label="Active phases">
       <NuxtLink
-        v-for="phase in props.phases.slice(0, 3)"
-        :key="phase.id"
+        :key="primaryPhase.id"
         :to="storyDestination"
         class="mobile-today-phase"
-        :style="{ '--mobile-phase-color': phaseColor(phase.colorKey) }"
+        :style="{ '--mobile-phase-color': phaseColor(primaryPhase.colorKey) }"
       >
-        <span class="mobile-today-phase-dot" aria-hidden="true" />
-        <span class="truncate">{{ phase.title }}</span>
+        <span class="mobile-today-phase-marker" aria-hidden="true" />
+        <span class="mobile-today-phase-copy">
+          <span>Current phase</span>
+          <strong>{{ primaryPhase.title }}</strong>
+        </span>
+        <span v-if="additionalPhaseCount" class="mobile-today-phase-count">+{{ additionalPhaseCount }}</span>
+        <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0" aria-hidden="true" />
       </NuxtLink>
     </div>
   </header>

@@ -116,8 +116,9 @@ const chooseOption = (optionId: string) => {
       @input="emit('update:summary', ($event.target as HTMLTextAreaElement).value)"
     />
 
-    <div v-if="props.series.length" class="mobile-today-statuses">
+    <div v-if="props.series.length" class="mobile-today-statuses" :data-single="props.series.length === 1">
       <div
+        v-if="props.series.length > 1"
         class="mobile-today-status-tabs"
         role="tablist"
         aria-label="Daily status category"
@@ -136,7 +137,17 @@ const chooseOption = (optionId: string) => {
           {{ item.label }}
         </button>
       </div>
-      <div v-if="activeSeries" class="mobile-today-status-options" role="radiogroup" :aria-label="`${activeSeries.label} value`">
+      <div v-else-if="activeSeries" class="mobile-today-status-single-label">
+        <span v-if="props.selections[activeSeries.id]" class="mobile-today-set-dot" aria-hidden="true" />
+        {{ activeSeries.label }}
+      </div>
+      <div
+        v-if="activeSeries"
+        class="mobile-today-status-options"
+        role="radiogroup"
+        :aria-label="`${activeSeries.label} value`"
+        :style="{ '--mobile-today-option-count': Math.min(5, activeSeries.options.length) }"
+      >
         <button
           v-for="option in activeSeries.options.slice(0, 5)"
           :key="option.id"
