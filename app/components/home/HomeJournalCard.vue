@@ -28,8 +28,8 @@ const { journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreference
 
 const savedButtonClass = computed(() => {
   return props.isSaving
-    ? 'border-default/65 bg-default/55 text-muted'
-    : 'border-[color:var(--home-journal-saved-border)] bg-[color:var(--home-journal-saved-bg)] text-[var(--home-journal-saved-text)]';
+    ? 'bg-[color:var(--home-journal-saving-bg)] text-[var(--home-journal-saving-text)]'
+    : 'bg-[color:var(--home-journal-saved-bg)] text-[var(--home-journal-saved-text)]';
 });
 
 const canSaveQuickEntry = computed(() => {
@@ -119,7 +119,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
               v-for="option in series.options"
               :key="option.id"
               type="button"
-              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-sm border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[12px] font-semibold leading-none text-[color:var(--home-journal-status-text)] transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:border-[color:var(--home-journal-status-hover-border)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-md border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[12px] font-semibold leading-none text-[color:var(--home-journal-status-text)] outline-none ring-0 shadow-none transition-colors hover:border-[color:var(--home-journal-status-hover-border)] hover:bg-[color:var(--home-journal-status-hover-bg)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-0"
               :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOptionStyle(option.swatch)"
               @click="handleStatusClick(series.id, option.id)"
             >
@@ -154,13 +154,13 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
           <button
             type="button"
             disabled
-            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-lg border px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md border-0 px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 outline-none ring-0 shadow-none sm:min-w-[6.9rem]"
             :class="savedButtonClass"
           >
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
             <span
               class="inline-flex size-4 items-center justify-center rounded-full"
-              :class="isSaving ? 'bg-default/70 text-default' : 'bg-[color:var(--home-journal-saved-icon-bg)] text-[var(--home-journal-saved-text)]'"
+              :class="isSaving ? 'bg-[color:var(--home-journal-saving-icon-bg)] text-[var(--home-journal-saving-text)]' : 'bg-[color:var(--home-journal-saved-icon-bg)] text-[var(--home-journal-saved-text)]'"
               aria-hidden="true"
             >
               <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
@@ -172,7 +172,8 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
             color="neutral"
             variant="ghost"
             size="sm"
-            class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+            class="home-journal-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+            :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
             trailing-icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
             @click="emit('reset')"
@@ -184,9 +185,10 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
         <UButton
           v-else
           color="neutral"
-          variant="outline"
+          variant="ghost"
           size="sm"
-          class="app-soft-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="home-journal-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none' }"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >
@@ -198,7 +200,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="home-journal-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"

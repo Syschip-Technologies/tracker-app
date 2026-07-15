@@ -251,7 +251,7 @@ async function seekVideo(video: HTMLVideoElement, targetSeconds: number) {
 async function blobFromCanvas(canvas: HTMLCanvasElement, quality: number) {
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('Poster encode failed'))),
+      (blob) => (blob ? resolve(blob) : reject(new Error('Video preview encode failed'))),
       'image/jpeg',
       quality
     );
@@ -300,7 +300,7 @@ export async function makeVideoPoster(
       posterTimeSeconds = 0;
       const fallbackReady = await seekVideo(video, 0);
       if (!fallbackReady) {
-        throw new Error('Could not generate video poster');
+        throw new Error('Could not generate video preview');
       }
     }
 
@@ -322,7 +322,7 @@ export async function makeVideoPoster(
     });
 
     if (posterFile.size <= 0) {
-      throw new Error('Poster generation failed');
+      throw new Error('Video preview generation failed');
     }
 
     return {
@@ -465,7 +465,7 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
 
   const poster = await makeVideoPoster(normalizedVideo);
   if (poster.file.size > MEDIA_PREVIEW_MAX_BYTES) {
-    throw new Error('Video poster is larger than 2MB');
+    throw new Error('Video preview is larger than 2MB');
   }
 
   return {
