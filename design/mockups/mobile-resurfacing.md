@@ -1,6 +1,6 @@
 # Mobile Resurfacing - Design Notes
 
-> Companion notes for `mobile-resurfacing.html`. Each source uses its selected treatment; phase memory is shown with and without media, and habit achievement compares three subtle metric effects.
+> Companion notes for `mobile-resurfacing.html`. Each source uses its selected treatment, with phase memory shown both with and without media.
 
 ## General notes - Shared mobile shell
 
@@ -23,7 +23,7 @@ The remembered object leads: journal words, media, event title, phase title or h
 Eye/unblur, download and share remain 36px icon targets in a fixed utility row. Media opens only from the media region; the rest of the card can open its source item without a labelled footer.
 
 ### Recommendation
-Use **Quote Ledger**, **Gallery First**, **Timeline Moment**, and **Chapter Opening** as the canonical family. The three Milestone Ledger effects remain under comparison; all eight screens share the same tag-free, footer-free shell, and phase endings remain excluded until they can carry meaningful boundary-specific content.
+Use **Quote Ledger**, **Gallery First**, **Timeline Moment**, **Chapter Opening**, and **Numeral Echo** as the canonical family. All six screens share the same tag-free, footer-free shell, and phase endings remain excluded until they can carry meaningful boundary-specific content.
 
 ## Screens
 
@@ -47,12 +47,6 @@ Use **Quote Ledger**, **Gallery First**, **Timeline Moment**, and **Chapter Open
 - **Media** - Uses the same hierarchy and period rail as the text state, adding a stable 16:9 center-cropped media region below the description. Omit this region without media; open the slideshow only from the media area.
 - **Constraint** - Keep the card range independent of the media dates: the range describes the phase, while the media represents moments within it.
 
-### Habit Achievement A - Soft Glow
-- **Treatment** - Centres the glowing-star cue, habit title, metric number, and metric label in a clear vertical hierarchy. A soft radial accent wash emphasizes the number without a disc, divider, or competing container.
+### Habit Achievement - Numeral Echo
+- **Treatment** - Centres the glowing-star cue, habit title, metric number, and metric label in a clear vertical hierarchy. A close, solid accent-colour echo adds depth to the milestone numeral without a frame, filled surface, or divider.
 - **Data** - The metric and unit come from the achievement payload, with the unit label on its own line. The lower strip renders deterministic curated `longText`; do not add cadence, measurement mode, or generic explanatory copy.
-
-### Habit Achievement B - Open Brackets
-- **Treatment** - Uses two low-contrast corner brackets to frame the metric without enclosing it in another surface. The open centre keeps the number dominant and the composition airy.
-
-### Habit Achievement C - Framed Echo
-- **Treatment** - Combines B's open corner brackets with the close, solid accent-colour numeral echo. The brackets provide structure while the small diagonal echo adds depth without introducing another filled surface.
