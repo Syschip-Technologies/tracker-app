@@ -123,52 +123,54 @@ const chooseOption = (optionId: string) => {
       @input="emit('update:summary', ($event.target as HTMLTextAreaElement).value)"
     />
 
-    <div v-if="props.series.length" class="mobile-today-statuses" :data-single="props.series.length === 1">
-      <div
-        v-if="props.series.length > 1"
-        class="mobile-today-status-tabs"
-        role="tablist"
-        aria-label="Daily status category"
-        :style="{ '--mobile-today-status-count': Math.max(1, props.series.length) }"
-      >
-        <button
-          v-for="item in props.series"
-          :key="item.id"
-          type="button"
-          role="tab"
-          :aria-selected="activeSeries?.id === item.id"
-          :data-active="activeSeries?.id === item.id"
-          @click="chooseSeries(item.id)"
+    <ClientOnly>
+      <div v-if="props.series.length" class="mobile-today-statuses" :data-single="props.series.length === 1">
+        <div
+          v-if="props.series.length > 1"
+          class="mobile-today-status-tabs"
+          role="tablist"
+          aria-label="Daily status category"
         >
-          <span v-if="props.selections[item.id]" class="mobile-today-set-dot" aria-hidden="true" />
-          {{ item.label }}
-        </button>
-      </div>
-      <div v-else-if="activeSeries" class="mobile-today-status-single-label">
-        <span v-if="props.selections[activeSeries.id]" class="mobile-today-set-dot" aria-hidden="true" />
-        {{ activeSeries.label }}
-      </div>
-      <div
-        v-if="activeSeries"
-        class="mobile-today-status-options"
-        role="radiogroup"
-        :aria-label="`${activeSeries.label} value`"
-      >
-        <button
-          v-for="option in activeSeries.options.slice(0, 5)"
-          :key="option.id"
-          type="button"
-          class="rounded-sm"
-          role="radio"
-          :data-swatch="option.swatch"
-          :data-selected="props.selections[activeSeries.id] === option.id"
-          :aria-checked="props.selections[activeSeries.id] === option.id"
-          :style="statusOptionStyle(option.swatch, props.selections[activeSeries.id] === option.id)"
-          @click="chooseOption(option.id)"
+          <button
+            v-for="item in props.series"
+            :key="item.id"
+            type="button"
+            class="rounded-sm"
+            role="tab"
+            :aria-selected="activeSeries?.id === item.id"
+            :data-active="activeSeries?.id === item.id"
+            @click="chooseSeries(item.id)"
+          >
+            <span v-if="props.selections[item.id]" class="mobile-today-set-dot" aria-hidden="true" />
+            {{ item.label }}
+          </button>
+        </div>
+        <div v-else-if="activeSeries" class="mobile-today-status-single-label">
+          <span v-if="props.selections[activeSeries.id]" class="mobile-today-set-dot" aria-hidden="true" />
+          {{ activeSeries.label }}
+        </div>
+        <div
+          v-if="activeSeries"
+          class="mobile-today-status-options"
+          role="radiogroup"
+          :aria-label="`${activeSeries.label} value`"
         >
-          {{ option.label }}
-        </button>
+          <button
+            v-for="option in activeSeries.options.slice(0, 5)"
+            :key="option.id"
+            type="button"
+            class="rounded-sm"
+            role="radio"
+            :data-swatch="option.swatch"
+            :data-selected="props.selections[activeSeries.id] === option.id"
+            :aria-checked="props.selections[activeSeries.id] === option.id"
+            :style="statusOptionStyle(option.swatch, props.selections[activeSeries.id] === option.id)"
+            @click="chooseOption(option.id)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
       </div>
-    </div>
+    </ClientOnly>
   </MobileLedgerCard>
 </template>

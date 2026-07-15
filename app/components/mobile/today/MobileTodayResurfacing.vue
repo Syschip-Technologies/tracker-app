@@ -60,26 +60,6 @@ const visibilityStorageKey = computed(() => {
   return `tracker.home.resurfacing.visibility.${userId}`
 })
 
-const activeCardMedia = computed(() => mediaItems.value[cardMediaIndex.value] ?? mediaItems.value[0] ?? null)
-
-const mediaRatio = (item: ResurfacingMedia | null | undefined) => {
-  if (!item) return 16 / 10
-  if (item.aspectRatio && Number.isFinite(item.aspectRatio)) return item.aspectRatio
-  if (item.width && item.height) return item.width / item.height
-  if (item.aspect === 'portrait') return 3 / 4
-  if (item.aspect === 'square') return 1
-  return 4 / 3
-}
-
-const mediaFrameStyle = computed(() => ({
-  '--mobile-resurfacing-ratio': String(Math.max(0.72, Math.min(2.1, mediaRatio(activeCardMedia.value))))
-}))
-
-const mediaFit = (item: ResurfacingMedia) => {
-  const ratio = mediaRatio(item)
-  return ratio < 0.72 || ratio > 2.1 ? 'contain' : 'cover'
-}
-
 const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   id: item.mediaId,
   url: item.originalUrl,
@@ -290,7 +270,6 @@ watch(
           v-model:index="cardMediaIndex"
           :count="mediaItems.length"
           class="mt-3"
-          :style="mediaFrameStyle"
         >
           <button
             v-for="(item, index) in mediaItems"
@@ -305,7 +284,6 @@ watch(
               alt=""
               loading="eager"
               decoding="async"
-              :data-fit="mediaFit(item)"
             >
             <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
           </button>
@@ -334,6 +312,7 @@ watch(
     v-model:open="slideshowOpen"
     v-model:index="slideshowIndex"
     :items="slideshowItems"
+    mobile
     title="From Your Journey"
     description="Browse media from this memory."
   />

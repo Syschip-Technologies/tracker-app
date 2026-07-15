@@ -898,33 +898,34 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-today-statuses { margin-top: 8px; }
 .mobile-today-status-tabs {
-  display: grid;
-  grid-template-columns: repeat(var(--mobile-today-status-count, 4), minmax(0, 1fr));
-  gap: 3px;
-  padding: 3px;
-  border: 1px solid var(--mobile-ledger-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--mobile-ledger-field) 76%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 2px;
 }
 
 .mobile-today-status-tabs button {
   position: relative;
-  min-height: 44px;
+  min-height: 26px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 0 6px;
-  border-radius: 7px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--mobile-ledger-field) 42%, transparent);
   font-size: 11.5px;
   font-weight: 650;
+  line-height: 1;
   color: var(--mobile-ledger-muted);
+  white-space: nowrap;
 }
 
 .mobile-today-status-tabs button[data-active="true"] {
-  background: var(--mobile-ledger-card);
-  color: var(--ui-primary);
-  box-shadow: 0 1px 3px rgb(15 23 42 / 0.09), inset 0 0 0 1px color-mix(in srgb, var(--ui-primary) 18%, transparent);
+  border-color: color-mix(in srgb, var(--ui-primary) 24%, var(--mobile-ledger-border));
+  background: color-mix(in srgb, var(--ui-primary) 9%, var(--mobile-ledger-field));
+  color: color-mix(in srgb, var(--ui-primary) 74%, var(--mobile-ledger-heading));
 }
 .mobile-today-set-dot { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 999px; background: currentColor; }
 
@@ -1010,11 +1011,14 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-resurfacing[data-source-tone="journal"] { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); }
 .mobile-today-resurfacing { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); border-color: color-mix(in srgb, var(--mobile-resurface-accent) 42%, var(--mobile-ledger-border)); background: radial-gradient(145% 130% at 50% 45%, color-mix(in srgb, var(--mobile-resurface-accent) 18%, transparent), transparent 68%), color-mix(in srgb, var(--mobile-resurface-accent) 7%, var(--mobile-ledger-card)); }
 .mobile-today-resurfacing .mobile-ledger-card-label svg, .mobile-today-resurfacing .mobile-ledger-card-label { color: color-mix(in srgb, var(--mobile-resurface-accent) 78%, var(--mobile-ledger-heading)); }
+.mobile-today-resurfacing .mobile-ledger-card-label { font-size: 12px; }
+.mobile-today-resurfacing .mobile-ledger-card-label > :first-child,
+.mobile-today-resurfacing-actions .iconify { width: 18px; height: 18px; }
 .mobile-today-resurfacing-actions { display: flex; align-items: center; gap: 1px; }
 .mobile-today-resurfacing-actions .mobile-flat-icon-button { width: 40px; height: 40px; border-radius: 8px; color: color-mix(in srgb, var(--mobile-resurface-accent) 62%, var(--mobile-ledger-heading)); }
 .mobile-today-resurfacing-actions .mobile-flat-icon-button:disabled { opacity: 0.52; }
 .mobile-today-resurfacing-content { width: 100%; display: block; text-align: left; }
-.mobile-today-resurfacing-type { display: grid; grid-template-columns: minmax(12px, 1fr) auto minmax(12px, 1fr); align-items: center; gap: 8px; color: color-mix(in srgb, var(--mobile-resurface-accent) 74%, var(--mobile-ledger-heading)); }
+.mobile-today-resurfacing-type { display: grid; grid-template-columns: 28px auto 28px; align-items: center; justify-content: center; gap: 9px; color: color-mix(in srgb, var(--mobile-resurface-accent) 74%, var(--mobile-ledger-heading)); }
 .mobile-today-resurfacing-type > span { height: 1px; background: currentColor; opacity: 0.46; }
 .mobile-today-resurfacing-type strong { font-size: 12px; font-weight: 750; letter-spacing: 0.08em; line-height: 1.2; text-align: center; text-transform: uppercase; }
 .mobile-today-resurfacing-meta { min-height: 24px; display: flex; align-items: baseline; justify-content: center; gap: 7px; margin-top: 7px; text-align: center; }
@@ -1025,7 +1029,6 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-show-more { min-height: 36px; margin-top: 1px; font-size: 12.5px; font-weight: 700; color: var(--ui-primary); }
 .mobile-today-resurfacing-photo { position: relative; overflow: hidden; border: 0; padding: 0; }
 .mobile-today-resurfacing-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
-.mobile-today-resurfacing-photo img[data-fit="contain"] { object-fit: contain; }
 .mobile-today-resurfacing-fallback { min-height: 180px; display: flex; flex-direction: column; gap: 8px; color: color-mix(in srgb, var(--mobile-resurface-accent) 62%, transparent); }
 .mobile-today-resurfacing-fallback strong { max-width: 80%; font-size: 22px; color: color-mix(in srgb, var(--mobile-resurface-accent) 70%, var(--mobile-ledger-heading)); }
 .mobile-today-media-play { position: absolute; width: 42px; height: 42px; padding: 10px; border-radius: 999px; background: rgb(15 23 42 / 0.66); color: white; }
@@ -1463,9 +1466,8 @@ button.mobile-ledger-card:active,
   position: relative;
   overflow: hidden;
   border-radius: 11px;
-  aspect-ratio: var(--mobile-resurfacing-ratio, 16 / 10);
+  aspect-ratio: 4 / 3;
   background: var(--home-panel-elevated-bg);
-  transition: aspect-ratio 180ms ease-out;
 }
 
 .mobile-resurfacing-strip {
