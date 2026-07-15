@@ -24,6 +24,10 @@ const emit = defineEmits<{
   openDetails: [];
 }>();
 
+const statusGrid = ref<HTMLElement | null>(null);
+const statusGridHasPairedColumns = ref(false);
+let statusGridResizeObserver: ResizeObserver | null = null;
+
 const { journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
 
 const savedButtonClass = computed(() => {
@@ -67,6 +71,33 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
   '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 56%, var(--ui-border))`,
   '--home-journal-status-hover-text': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 90%, var(--ui-text))`
 });
+
+const updateStatusGridColumns = () => {
+  const groups = statusGrid.value?.querySelectorAll<HTMLElement>('.home-journal-status-group');
+  statusGridHasPairedColumns.value = Boolean(
+    groups
+    && groups.length > 1
+    && groups[0]?.offsetTop === groups[1]?.offsetTop
+  );
+};
+
+onMounted(() => {
+  if (!statusGrid.value) return;
+  statusGridResizeObserver = new ResizeObserver(updateStatusGridColumns);
+  statusGridResizeObserver.observe(statusGrid.value);
+  nextTick(updateStatusGridColumns);
+});
+
+watch(
+  () => props.visibleStatusSeries.map((series) => `${series.id}:${series.options.length}`).join('|'),
+  () => nextTick(updateStatusGridColumns),
+  { flush: 'post' }
+);
+
+onBeforeUnmount(() => {
+  statusGridResizeObserver?.disconnect();
+  statusGridResizeObserver = null;
+});
 </script>
 
 <template>
@@ -102,29 +133,34 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
 
-      <div
-        v-if="visibleStatusSeries.length > 0"
-        class="grid gap-y-4 px-1 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l-2 sm:[&>*:nth-child(2n)]:border-[color:var(--home-panel-input-bg)] sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0"
-      >
+      <div v-if="visibleStatusSeries.length > 0" class="home-journal-status-container">
         <div
-          v-for="series in visibleStatusSeries"
-          :key="series.id"
-          class="grid grid-cols-[auto_minmax(0,1fr)] justify-center gap-x-2 gap-y-1.5"
-          :class="visibleStatusSeries.length === 1 ? 'sm:col-span-2 sm:justify-self-center sm:w-fit sm:max-w-full' : ''"
+          ref="statusGrid"
+          class="home-journal-status-grid"
+          :class="[
+            visibleStatusSeries.length === 1 ? 'home-journal-status-grid--single' : 'home-journal-status-grid--multiple',
+            statusGridHasPairedColumns ? 'home-journal-status-grid--paired' : ''
+          ]"
         >
-          <div class="flex h-full items-center shrink-0 text-[12px] justify-center font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
+          <div
+            v-for="series in visibleStatusSeries"
+            :key="series.id"
+            class="home-journal-status-group grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1.5"
+          >
+            <div class="flex h-full shrink-0 items-center justify-start text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
 
-          <div class="flex min-w-0 flex-wrap gap-1.5">
-            <button
-              v-for="option in series.options"
-              :key="option.id"
-              type="button"
-              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-md border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[12px] font-semibold leading-none text-[color:var(--home-journal-status-text)] outline-none ring-0 shadow-none transition-colors hover:border-[color:var(--home-journal-status-hover-border)] hover:bg-[color:var(--home-journal-status-hover-bg)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-0"
-              :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOptionStyle(option.swatch)"
-              @click="handleStatusClick(series.id, option.id)"
-            >
-              {{ option.label }}
-            </button>
+            <div class="flex min-w-0 flex-wrap gap-1.5">
+              <button
+                v-for="option in series.options"
+                :key="option.id"
+                type="button"
+                class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-md border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[12px] font-semibold leading-none text-[color:var(--home-journal-status-text)] outline-none ring-0 shadow-none transition-colors hover:border-[color:var(--home-journal-status-hover-border)] hover:bg-[color:var(--home-journal-status-hover-bg)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-0"
+                :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOptionStyle(option.swatch)"
+                @click="handleStatusClick(series.id, option.id)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -212,3 +248,31 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
     </div>
   </UCard>
 </template>
+
+<style scoped>
+.home-journal-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(16rem, 50%)), 1fr));
+  gap: 1rem 0;
+  padding-inline: 0.25rem;
+}
+
+.home-journal-status-grid--single .home-journal-status-group {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: center;
+}
+
+.home-journal-status-grid--multiple .home-journal-status-group {
+  justify-self: stretch;
+}
+
+.home-journal-status-grid--multiple.home-journal-status-grid--paired .home-journal-status-group:nth-child(odd) {
+  padding-right: 0.75rem;
+}
+
+.home-journal-status-grid--multiple.home-journal-status-grid--paired .home-journal-status-group:nth-child(even) {
+  border-left: 2px solid var(--home-panel-input-bg);
+  padding-left: 0.75rem;
+}
+</style>
