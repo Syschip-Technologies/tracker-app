@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { HomeJournalCard as HomeJournalCardModel } from '~~/lib/domain/home';
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal';
-import { resolveJournalStatusTint } from '~~/lib/domain/journal';
 import { journalSelectedStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
+import { resolveHomeJournalAccent } from '~/utils/homeAccent';
 
 const props = defineProps<{
   journal: HomeJournalCardModel;
@@ -36,14 +36,14 @@ const canSaveQuickEntry = computed(() => {
   return props.summaryDraft.trim().length > 0 || Object.keys(props.draftStatusSelections).length > 0;
 });
 
-const activeStatusTint = computed(() => resolveJournalStatusTint({
+const activeStatusTint = computed(() => resolveHomeJournalAccent({
   color: props.journal.color,
   statusSeries: journalStatusSeries.value,
   statusSelections: props.draftStatusSelections,
   preferredSeriesId: journalCardTintStatusSeriesId.value
 }));
 const journalAccent = computed(() => {
-  return activeStatusTint.value ? journalSwatchColorValue(activeStatusTint.value.swatch) : 'transparent';
+  return activeStatusTint.value?.colorValue ?? 'transparent';
 });
 
 const journalCardStyle = computed<Record<string, string>>(() => {

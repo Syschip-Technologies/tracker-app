@@ -2401,7 +2401,7 @@ watch(viewportDateKey, (dateKey) => {
                   :media="tile.media"
                   :src="eventMediaUrl(tile.media)!"
                   :item-style="tile.itemStyle"
-                  :aria-label="tile.media.mediaKind === 'video' ? 'Open video' : 'Open photo'"
+                  :ariaLabel="tile.media.mediaKind === 'video' ? 'Open video' : 'Open photo'"
                   @open="openLightbox(layout.entry.event.title, layout.previewPlan.mediaItems, tile.originalIndex)"
                 />
               </div>
@@ -2630,7 +2630,7 @@ watch(viewportDateKey, (dateKey) => {
                   :media="tile.media"
                   :src="eventMediaUrl(tile.media)!"
                   :item-style="tile.itemStyle"
-                  :aria-label="tile.media.mediaKind === 'video' ? 'Open video' : 'Open photo'"
+                  :ariaLabel="tile.media.mediaKind === 'video' ? 'Open video' : 'Open photo'"
                   @open="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
                 />
               </div>
