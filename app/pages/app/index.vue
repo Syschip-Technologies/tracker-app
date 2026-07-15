@@ -153,7 +153,7 @@ const mobileHeaderDateLabel = computed(() => {
 const journalDayEntry = computed(() => getDay(todayKey));
 const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
-const mobileHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 4));
+const mobileHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 5));
 const hiddenHomeStatusSeriesCount = computed(() => Math.max(0, enabledHomeStatusSeries.value.length - visibleHomeStatusSeries.value.length));
 const activePhases = computed(() => homePayload.value?.activePhases ?? []);
 const persistedJournalSummary = computed(() => {
