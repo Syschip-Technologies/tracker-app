@@ -142,6 +142,7 @@ apply_browser_view() {
 
   playwright-cli -s="$target" run-code "async page => {
     await page.waitForLoadState('domcontentloaded').catch(() => {});
+    await page.bringToFront().catch(() => {});
     const session = await page.context().newCDPSession(page);
     try {
       const { windowId } = await session.send('Browser.getWindowForTarget');
@@ -149,6 +150,8 @@ apply_browser_view() {
         windowId,
         bounds: {
           windowState: 'normal',
+          left: 80,
+          top: 60,
           width: $PW_CLI_WINDOW_WIDTH,
           height: $PW_CLI_WINDOW_HEIGHT
         }
@@ -161,6 +164,7 @@ apply_browser_view() {
 reset_browser_view() {
   local target="$1"
   playwright-cli -s="$target" run-code "async page => {
+    await page.bringToFront().catch(() => {});
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
     try {
@@ -169,6 +173,8 @@ reset_browser_view() {
         windowId,
         bounds: {
           windowState: 'normal',
+          left: 80,
+          top: 60,
           width: $PW_CLI_WINDOW_WIDTH,
           height: $PW_CLI_WINDOW_HEIGHT
         }

@@ -38,6 +38,7 @@ export default createConfigForNuxt(
       '.wrangler/**',
       'node_modules/**',
       'LLM/**',
+      'design/mockups/**',
     ],
   },
   {
