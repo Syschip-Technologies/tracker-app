@@ -153,7 +153,7 @@ watch(
   >
     <template #content>
       <div
-        class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]"
+        class="app-photo-slideshow-shell relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] sm:[--slideshow-safe-x:18px]"
         tabindex="-1"
         @keydown.capture="handleViewerKeydown"
       >
@@ -219,7 +219,7 @@ watch(
             :title="activeItem.alt || 'Video'"
             preload="auto"
             autoplay
-            class="h-full w-full object-contain"
+            class="h-full w-full object-contain object-center"
             @controls-change="handleVideoControlsChange"
           />
           <img
@@ -227,7 +227,7 @@ watch(
             :key="activeViewerKey"
             :src="activeItem.url"
             :alt="activeItem.alt ?? ''"
-            class="h-full w-full object-contain"
+            class="h-full w-full object-contain object-center"
             loading="eager"
             decoding="async"
           >
@@ -236,3 +236,15 @@ watch(
     </template>
   </UModal>
 </template>
+
+<style scoped>
+.app-photo-slideshow-shell {
+  --slideshow-safe-y: max(12px, calc(var(--native-safe-area-top) + 8px));
+}
+
+@media (min-width: 40rem) {
+  .app-photo-slideshow-shell {
+    --slideshow-safe-y: max(18px, calc(var(--native-safe-area-top) + 8px));
+  }
+}
+</style>

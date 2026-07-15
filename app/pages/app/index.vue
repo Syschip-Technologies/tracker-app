@@ -727,7 +727,6 @@ const handleHabitDayOptimistic = () => {
         <MobileTodayResurfacing
           v-if="homePayload.resurfacing"
           :card="homePayload.resurfacing"
-          @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
         />
 
