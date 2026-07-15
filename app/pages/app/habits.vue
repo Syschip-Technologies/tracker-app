@@ -1414,7 +1414,7 @@ function handleSaved() {
                       >
                         <div
                           class="size-2 rounded-full"
-                          :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                          :class="filled ? 'bg-[var(--journal-green-badge)]' : 'bg-[var(--ui-bg)]'"
                         />
                       </div>
                     </div>
@@ -1567,7 +1567,7 @@ function handleSaved() {
                         />
                         <div
                           class="relative size-2.5 rounded-full"
-                          :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                          :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-badge)]' : 'bg-[var(--ui-bg)]'"
                         />
                       </div>
                     </div>
@@ -1585,7 +1585,7 @@ function handleSaved() {
                     >
                       <div
                         class="size-2 rounded-full"
-                        :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                        :class="filled ? 'bg-[var(--journal-green-badge)]' : 'bg-[var(--ui-bg)]'"
                       />
                     </div>
                   </div>
