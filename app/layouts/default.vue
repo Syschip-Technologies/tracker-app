@@ -47,29 +47,31 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MobileAppShell
-    v-if="useMobileShell"
-    :settings-active="isOptionsModalOpen"
-    @settings="openOptionsModal"
-  >
-    <slot />
-  </MobileAppShell>
-  <div v-else class="min-h-screen bg-default text-default flex flex-col">
-    <!-- Thin sticky app header -->
-    <AppHeader/>
-    <!-- Sidebar shell overlays/pushes content -->
-    <SidebarShell />
-    <main
-      :class="'flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
-      :style="Object.assign(pinned ? { marginLeft: width + 'px' } : {})"
+  <div class="contents">
+    <MobileAppShell
+      v-if="useMobileShell"
+      :settings-active="isOptionsModalOpen"
+      @settings="openOptionsModal"
     >
       <slot />
-    </main>
+    </MobileAppShell>
+    <div v-else class="min-h-screen bg-default text-default flex flex-col">
+      <!-- Thin sticky app header -->
+      <AppHeader/>
+      <!-- Sidebar shell overlays/pushes content -->
+      <SidebarShell />
+      <main
+        :class="'flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
+        :style="Object.assign(pinned ? { marginLeft: width + 'px' } : {})"
+      >
+        <slot />
+      </main>
+    </div>
+    <OptionsModal
+      v-model:open="isOptionsModalOpen"
+    />
+    <HabitsManagerModal @add-habit="() => launchAddHabitModal(true)" />
+    <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
+    <AddHabitModal />
   </div>
-  <OptionsModal
-    v-model:open="isOptionsModalOpen"
-  />
-  <HabitsManagerModal @add-habit="() => launchAddHabitModal(true)" />
-  <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
-  <AddHabitModal />
 </template>
