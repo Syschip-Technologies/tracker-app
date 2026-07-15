@@ -17,12 +17,14 @@ const props = withDefaults(defineProps<{
   items?: AppPhotoSlideshowItem[];
   title?: string;
   description?: string;
+  mobile?: boolean;
 }>(), {
   open: false,
   index: 0,
   items: () => [],
   title: 'Media viewer',
-  description: 'Review attached media.'
+  description: 'Review attached media.',
+  mobile: false
 });
 
 const emit = defineEmits<{
@@ -43,6 +45,9 @@ const activeItem = computed(() => props.items[activeIndex.value] ?? null);
 const activeItemKind = computed<MediaKind>(() => activeItem.value?.kind ?? 'image');
 const activeViewerKey = computed(() => `${activeItem.value?.id ?? 'none'}:${activeIndex.value}`);
 const activeVideoControlsVisible = ref(true);
+const swipeOrigin = ref<{ x: number; y: number } | null>(null);
+let statusBarRequest = 0;
+let nativeStatusBarHidden = false;
 
 const viewerChromeVisibilityClass = computed(() => (
   activeItemKind.value !== 'video' || activeVideoControlsVisible.value
@@ -78,6 +83,55 @@ function showPrevious() {
 
 function showNext() {
   showIndex(activeIndex.value + 1);
+}
+
+function showSwipeIndex(index: number) {
+  if (itemCount.value <= 0) return;
+  emit('update:index', Math.min(Math.max(index, 0), itemCount.value - 1));
+}
+
+function handleTouchStart(event: TouchEvent) {
+  if (!props.mobile || itemCount.value <= 1 || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  if (!touch) return;
+  swipeOrigin.value = { x: touch.clientX, y: touch.clientY };
+}
+
+function handleTouchEnd(event: TouchEvent) {
+  const origin = swipeOrigin.value;
+  swipeOrigin.value = null;
+  if (!props.mobile || !origin) return;
+
+  const touch = event.changedTouches[0];
+  if (!touch) return;
+  const deltaX = touch.clientX - origin.x;
+  const deltaY = touch.clientY - origin.y;
+  const threshold = Math.max(44, window.innerWidth * 0.12);
+  if (Math.abs(deltaX) < threshold || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) return;
+
+  showSwipeIndex(activeIndex.value + (deltaX < 0 ? 1 : -1));
+}
+
+async function syncNativeStatusBar(hidden: boolean) {
+  const request = ++statusBarRequest;
+  if (!isCapacitorNativeRuntime()) return;
+
+  const { StatusBar } = await import('@capacitor/status-bar');
+  if (request !== statusBarRequest) return;
+
+  if (hidden) {
+    await StatusBar.hide().catch(() => undefined);
+    nativeStatusBarHidden = true;
+    if (request !== statusBarRequest || !modalOpen.value || !props.mobile) {
+      await StatusBar.show().catch(() => undefined);
+      nativeStatusBarHidden = false;
+    }
+    return;
+  }
+
+  if (!nativeStatusBarHidden) return;
+  await StatusBar.show().catch(() => undefined);
+  nativeStatusBarHidden = false;
 }
 
 function toggleActiveVideoPlayback() {
@@ -139,6 +193,21 @@ watch(
   },
   { flush: 'post' }
 );
+
+watch(
+  [modalOpen, () => props.mobile],
+  ([open, mobile]) => {
+    void syncNativeStatusBar(Boolean(open && mobile));
+  },
+  { immediate: true, flush: 'post' }
+);
+
+onBeforeUnmount(() => {
+  statusBarRequest += 1;
+  if (!nativeStatusBarHidden || !isCapacitorNativeRuntime()) return;
+  void import('@capacitor/status-bar').then(({ StatusBar }) => StatusBar.show()).catch(() => undefined);
+  nativeStatusBarHidden = false;
+});
 </script>
 
 <template>
@@ -153,9 +222,13 @@ watch(
   >
     <template #content>
       <div
-        class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]"
+        class="app-photo-slideshow-shell relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [touch-action:pan-y] sm:[--slideshow-safe-x:18px]"
+        :data-mobile="props.mobile"
         tabindex="-1"
         @keydown.capture="handleViewerKeydown"
+        @touchstart.passive="handleTouchStart"
+        @touchend.passive="handleTouchEnd"
+        @touchcancel="swipeOrigin = null"
       >
         <div class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
@@ -184,7 +257,7 @@ watch(
         </div>
 
         <div
-          v-if="itemCount > 1"
+          v-if="itemCount > 1 && !props.mobile"
           class="pointer-events-none absolute inset-y-0 left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] z-20 flex items-center justify-between transition-[opacity,transform] duration-200 ease-out"
           :class="viewerChromeVisibilityClass"
         >
@@ -219,7 +292,7 @@ watch(
             :title="activeItem.alt || 'Video'"
             preload="auto"
             autoplay
-            class="h-full w-full object-contain"
+            class="h-full w-full object-contain object-center"
             @controls-change="handleVideoControlsChange"
           />
           <img
@@ -227,7 +300,7 @@ watch(
             :key="activeViewerKey"
             :src="activeItem.url"
             :alt="activeItem.alt ?? ''"
-            class="h-full w-full object-contain"
+            class="h-full w-full object-contain object-center"
             loading="eager"
             decoding="async"
           >
@@ -236,3 +309,15 @@ watch(
     </template>
   </UModal>
 </template>
+
+<style scoped>
+.app-photo-slideshow-shell {
+  --slideshow-safe-y: max(12px, calc(var(--native-safe-area-top) + 8px));
+}
+
+@media (min-width: 40rem) {
+  .app-photo-slideshow-shell {
+    --slideshow-safe-y: max(18px, calc(var(--native-safe-area-top) + 8px));
+  }
+}
+</style>

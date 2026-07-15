@@ -98,7 +98,7 @@ public class MainActivity extends BridgeActivity {
 
         applySurfaceFallbacks(webView);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            webView.getSettings().setOffscreenPreRaster(true);
+            webView.getSettings().setOffscreenPreRaster(false);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
