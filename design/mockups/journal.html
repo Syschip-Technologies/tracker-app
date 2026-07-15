@@ -218,82 +218,59 @@
     .jl-cal-cell.empty-day .num { color: var(--lg-faint); }
     .jl-cal-media-dot { position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.7; }
 
-    /* Month Summary Card — mobile take on the web's month-hover accordion card
-       (JournalMonthAccordionHeader): entry/journal/media metric tiles, then a
-       status-series breakdown and a tags breakdown, each chip carrying its own
-       colour + count. Touch has no hover, so unlike the web version this is
-       simply always visible at the top of both List and Calendar — and since
-       every status chip already shows its colour, label and count together, it
-       doubles as the colour legend, replacing the earlier tap-to-reveal popover
-       entirely (nothing left for that popover to do that this card doesn't).*/
-    /* ─── Month Summary Card ─── */
-    /* Three-tile metric strip + segmented mood bar + tag strip.
-       Compact, scannable, no centred-chip clutter. */
+    /* ─── Month Summary: progressive index ───────────────────────────────
+       Preserve the established metric tiles. The compact card names how
+       much status/tag data exists and previews only the most useful values.
+       Expanded state inspects one status group at a time. */
     .jl-mo-card,
     .lg-card > .lg-card-body.jl-month-body { padding: 10px 11px 11px; }
-
-    /* Metric tiles */
+    .jl-month-card { overflow: hidden; }
+    .jl-month-card.expanded { border-color: color-mix(in srgb, var(--lg-accent) 24%, var(--lg-card-border)); }
     .jl-msc-tiles { display: flex; gap: 6px; }
     .jl-msc-tile {
-      flex: 1;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 1px;
-      padding: 7px 4px 6px;
-      border-radius: 10px;
-      background: var(--lg-h-base);
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 1px; padding: 7px 4px 6px; border-radius: 10px; background: var(--lg-h-base);
     }
-    .jl-msc-tile .val {
-      font-family: var(--ff-display); font-size: 17px; font-weight: 800;
-      color: var(--lg-heading); line-height: 1;
-    }
-    .jl-msc-tile .lbl {
-      font-family: var(--ff-body); font-size: 9px; font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--lg-muted); margin-top: 1px;
-    }
+    .jl-msc-tile .val { font-family: var(--ff-display); font-size: 17px; font-weight: 800; color: var(--lg-heading); line-height: 1; }
+    .jl-msc-tile .lbl { font-family: var(--ff-body); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lg-muted); margin-top: 1px; }
     .jl-msc-tile.hi .val { color: var(--lg-accent); }
-
-    /* Mood bar */
-    .jl-msc-bar-wrap { margin-top: 9px; }
-    .jl-msc-bar-lbl {
-      font-family: var(--ff-body); font-size: 9px; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.07em;
-      color: var(--lg-faint); margin-bottom: 5px;
+    .jl-ms-index { margin-top: 8px; border-top: 1px solid var(--lg-divider); }
+    .jl-ms-index-row {
+      display: grid; grid-template-columns: 78px 1fr 14px; align-items: center; gap: 6px;
+      min-height: 31px; border-bottom: 1px solid var(--lg-divider);
+      font-family: var(--ff-body);
     }
-    .jl-msc-bar {
-      display: flex; height: 6px; border-radius: 4px; overflow: hidden; gap: 2px;
+    .jl-ms-index-row:last-child { border-bottom: 0; }
+    .jl-ms-index-name { font-size: 9.5px; font-weight: 800; color: var(--lg-heading); white-space: nowrap; }
+    .jl-ms-index-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; color: var(--lg-muted); }
+    .jl-ms-index-preview b { color: var(--lg-text); font-weight: 700; }
+    .jl-ms-index-arrow { color: var(--lg-faint); display: flex; align-items: center; justify-content: flex-end; }
+    .jl-ms-expanded { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--lg-divider); }
+    .jl-ms-section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
+    .jl-ms-section-head .name { font-family: var(--ff-body); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.11em; color: var(--lg-faint); }
+    .jl-ms-section-head .hint { font-family: var(--ff-body); font-size: 9px; color: var(--lg-faint); }
+    .jl-ms-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--lg-h-base); overflow: hidden; }
+    .jl-ms-tab { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 7px; font-family: var(--ff-body); font-size: 9px; font-weight: 700; color: var(--lg-muted); white-space: nowrap; }
+    .jl-ms-tab.act { background: var(--lg-card-bg); color: var(--lg-heading); box-shadow: 0 1px 3px rgba(15,23,42,0.12); }
+    .jl-ms-breakdown { padding: 10px 1px 2px; }
+    .jl-ms-bar { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--lg-h-base); }
+    .jl-ms-bar span { height: 100%; border-radius: 999px; }
+    .jl-ms-legend { display: flex; gap: 12px; margin-top: 7px; }
+    .jl-ms-legend-item { display: flex; align-items: center; gap: 4px; font-family: var(--ff-body); font-size: 9.5px; color: var(--lg-muted); white-space: nowrap; }
+    .jl-ms-legend-item i { width: 6px; height: 6px; border-radius: 2px; background: var(--lc); }
+    .jl-ms-legend-item b { color: var(--lg-heading); font-weight: 800; }
+    .jl-ms-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .jl-ms-tag {
+      --pc: var(--lg-accent); display: inline-flex; align-items: center; gap: 4px;
+      height: 22px; padding: 0 7px; border-radius: 7px;
+      background: color-mix(in srgb, var(--pc) 9%, var(--lg-card-bg));
+      border: 1px solid color-mix(in srgb, var(--pc) 24%, var(--lg-card-border));
+      font-family: var(--ff-body); font-size: 9.5px; font-weight: 650;
+      color: var(--lg-text);
     }
-    .jl-msc-bar-seg { height: 100%; border-radius: 4px; flex-shrink: 0; }
-    .jl-msc-legend {
-      display: flex; gap: 8px; margin-top: 5px; flex-wrap: nowrap;
-    }
-    .jl-msc-leg-item {
-      display: flex; align-items: center; gap: 4px;
-      font-family: var(--ff-body); font-size: 9.5px; font-weight: 600;
-      color: var(--lg-muted); white-space: nowrap;
-    }
-    .jl-msc-leg-dot {
-      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-    }
-    .jl-msc-leg-item .cnt { color: var(--lg-heading); font-weight: 800; }
-
-    /* Tag strip */
-    .jl-msc-tags { display: flex; gap: 5px; margin-top: 9px; overflow-x: auto; scrollbar-width: none; }
-    .jl-msc-tags::-webkit-scrollbar { display: none; }
-    .jl-msc-tag {
-      flex-shrink: 0;
-      display: inline-flex; align-items: center; gap: 4px;
-      height: 21px; padding: 0 8px 0 6px;
-      border-radius: 999px;
-      border: 1px solid var(--lg-chip-border);
-      font-family: var(--ff-body); font-size: 10px; font-weight: 700;
-      color: var(--lg-chip-fg);
-    }
-    .jl-msc-tag .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-    .jl-msc-tag .cnt {
-      font-size: 9px; font-weight: 800;
-      color: var(--lg-faint);
-    }
+    .jl-ms-tag .count { color: var(--pc); font-weight: 800; }
+    .jl-ms-tag.more { --pc: var(--lg-muted); color: var(--lg-muted); background: transparent; border-style: dashed; }
+    .jl-ms-close { display: flex; align-items: center; justify-content: center; gap: 4px; height: 29px; margin: 9px -11px -11px; border-top: 1px solid var(--lg-divider); font-family: var(--ff-body); font-size: 10px; font-weight: 700; color: var(--lg-accent); }
 
     /* Year grid (Calendar) — a scrollable stack of month blocks (most recent
        first) instead of one month per screen. Each block is a centred month
@@ -548,42 +525,24 @@
           </div>
 
           <div class="lg-scroll">
-            <div class="lg-card">
+            <div class="lg-card jl-month-card">
               <div class="lg-card-body jl-month-body">
-                <!-- Metric tiles -->
                 <div class="jl-msc-tiles">
-                  <div class="jl-msc-tile hi">
-                    <span class="val">12</span>
-                    <span class="lbl">Entries</span>
-                  </div>
-                  <div class="jl-msc-tile">
-                    <span class="val">9</span>
-                    <span class="lbl">Journaled</span>
-                  </div>
-                  <div class="jl-msc-tile">
-                    <span class="val">4</span>
-                    <span class="lbl">Captures</span>
-                  </div>
+                  <div class="jl-msc-tile hi"><span class="val">12</span><span class="lbl">Entries</span></div>
+                  <div class="jl-msc-tile"><span class="val">9</span><span class="lbl">Journaled</span></div>
+                  <div class="jl-msc-tile"><span class="val">4</span><span class="lbl">Captures</span></div>
                 </div>
-                <!-- Mood bar -->
-                <div class="jl-msc-bar-wrap">
-                  <div class="jl-msc-bar-lbl">Mood</div>
-                  <div class="jl-msc-bar">
-                    <div class="jl-msc-bar-seg" style="width:83%;background:var(--lg-done-ac);"></div>
-                    <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
-                    <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
+                <div class="jl-ms-index">
+                  <div class="jl-ms-index-row">
+                    <span class="jl-ms-index-name">5 status groups</span>
+                    <span class="jl-ms-index-preview">Mood <b>Great</b> · Energy <b>High</b> · +3</span>
+                    <span class="jl-ms-index-arrow"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
                   </div>
-                  <div class="jl-msc-legend">
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">1</span></div>
+                  <div class="jl-ms-index-row">
+                    <span class="jl-ms-index-name">11 tags</span>
+                    <span class="jl-ms-index-preview">Work <b>6</b> · Friends <b>3</b> · +9</span>
+                    <span class="jl-ms-index-arrow"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
                   </div>
-                </div>
-                <!-- Tag strip -->
-                <div class="jl-msc-tags">
-                  <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">6</span></div>
-                  <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">2</span></div>
-                  <div class="jl-msc-tag"><span class="dot" style="background:#8b5cf6;"></span>Friends <span class="cnt">3</span></div>
                 </div>
               </div>
             </div>
@@ -720,41 +679,23 @@
           <div class="lg-scroll" style="padding-top:11px;">
             <div class="jl-mo-block">
               <div class="jl-mo-hd"><span class="name">July</span></div>
-              <div class="jl-mo-card">
-                <!-- Metric tiles -->
+              <div class="jl-mo-card jl-month-card">
                 <div class="jl-msc-tiles">
-                  <div class="jl-msc-tile hi">
-                    <span class="val">12</span>
-                    <span class="lbl">Entries</span>
-                  </div>
-                  <div class="jl-msc-tile">
-                    <span class="val">9</span>
-                    <span class="lbl">Journaled</span>
-                  </div>
-                  <div class="jl-msc-tile">
-                    <span class="val">4</span>
-                    <span class="lbl">Captures</span>
-                  </div>
+                  <div class="jl-msc-tile hi"><span class="val">12</span><span class="lbl">Entries</span></div>
+                  <div class="jl-msc-tile"><span class="val">9</span><span class="lbl">Journaled</span></div>
+                  <div class="jl-msc-tile"><span class="val">4</span><span class="lbl">Captures</span></div>
                 </div>
-                <!-- Mood bar -->
-                <div class="jl-msc-bar-wrap">
-                  <div class="jl-msc-bar-lbl">Mood</div>
-                  <div class="jl-msc-bar">
-                    <div class="jl-msc-bar-seg" style="width:83%;background:var(--lg-done-ac);"></div>
-                    <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
-                    <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
+                <div class="jl-ms-index">
+                  <div class="jl-ms-index-row">
+                    <span class="jl-ms-index-name">5 status groups</span>
+                    <span class="jl-ms-index-preview">Mood <b>Great</b> · Energy <b>High</b> · +3</span>
+                    <span class="jl-ms-index-arrow"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
                   </div>
-                  <div class="jl-msc-legend">
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">1</span></div>
+                  <div class="jl-ms-index-row">
+                    <span class="jl-ms-index-name">11 tags</span>
+                    <span class="jl-ms-index-preview">Work <b>6</b> · Friends <b>3</b> · +9</span>
+                    <span class="jl-ms-index-arrow"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
                   </div>
-                </div>
-                <!-- Tag strip -->
-                <div class="jl-msc-tags">
-                  <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">6</span></div>
-                  <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">2</span></div>
-                  <div class="jl-msc-tag"><span class="dot" style="background:#8b5cf6;"></span>Friends <span class="cnt">3</span></div>
                 </div>
               </div>
               <div class="jl-mo-grid-card">
@@ -828,41 +769,23 @@
                 <span class="name">May</span>
                 <div class="jl-mo-toggle" style="transform:rotate(180deg);"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
               </div>
-              <div class="jl-mo-card">
-                <!-- Metric tiles -->
+              <div class="jl-mo-card jl-month-card">
                 <div class="jl-msc-tiles">
-                  <div class="jl-msc-tile hi">
-                    <span class="val">28</span>
-                    <span class="lbl">Entries</span>
-                  </div>
-                  <div class="jl-msc-tile">
-                    <span class="val">23</span>
-                    <span class="lbl">Journaled</span>
-                  </div>
-                  <div class="jl-msc-tile">
-                    <span class="val">2</span>
-                    <span class="lbl">Captures</span>
-                  </div>
+                  <div class="jl-msc-tile hi"><span class="val">28</span><span class="lbl">Entries</span></div>
+                  <div class="jl-msc-tile"><span class="val">23</span><span class="lbl">Journaled</span></div>
+                  <div class="jl-msc-tile"><span class="val">2</span><span class="lbl">Captures</span></div>
                 </div>
-                <!-- Mood bar -->
-                <div class="jl-msc-bar-wrap">
-                  <div class="jl-msc-bar-lbl">Mood</div>
-                  <div class="jl-msc-bar">
-                    <div class="jl-msc-bar-seg" style="width:79%;background:var(--lg-done-ac);"></div>
-                    <div class="jl-msc-bar-seg" style="width:7%;background:var(--lg-prog-ac);"></div>
-                    <div class="jl-msc-bar-seg" style="width:14%;background:var(--lg-behind-ac);"></div>
+                <div class="jl-ms-index">
+                  <div class="jl-ms-index-row">
+                    <span class="jl-ms-index-name">3 status groups</span>
+                    <span class="jl-ms-index-preview">Mood <b>Great</b> · Energy <b>High</b> · +1</span>
+                    <span class="jl-ms-index-arrow"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
                   </div>
-                  <div class="jl-msc-legend">
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">22</span></div>
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
-                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">5</span></div>
+                  <div class="jl-ms-index-row">
+                    <span class="jl-ms-index-name">6 tags</span>
+                    <span class="jl-ms-index-preview">Work <b>10</b> · Health <b>9</b> · +4</span>
+                    <span class="jl-ms-index-arrow"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
                   </div>
-                </div>
-                <!-- Tag strip -->
-                <div class="jl-msc-tags">
-                  <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">10</span></div>
-                  <div class="jl-msc-tag"><span class="dot" style="background:#10b981;"></span>Health <span class="cnt">9</span></div>
-                  <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">6</span></div>
                 </div>
               </div>
               <div class="jl-mo-grid-card">
@@ -917,7 +840,97 @@
     </div>
 
     <!-- ═══════════════════════════════════════════════════
-         3. JOURNAL — DAY ENTRY (JOURNAL TAB)
+         3. JOURNAL — MONTH SUMMARY (EXPANDED)
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — Month Summary (Expanded)</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--lg-hdr-solid);">
+          <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" fill="white" fill-opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" fill="white" fill-opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".28"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="white" stroke-opacity=".45"/><rect x="2" y="2" width="9" height="7" rx="1.5" fill="white" fill-opacity=".8"/><path d="M20 3.5v4a2 2 0 000-4z" fill="white" fill-opacity=".4"/></svg>
+          </div>
+        </div>
+        <div class="screen lg-screen" style="padding:0;">
+          <div class="jl-hdr">
+            <div class="jl-hdr-top">
+              <div class="jl-monthstep">
+                <div class="jl-monthstep-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+                <div class="jl-monthstep-lbl">July 2026</div>
+                <div class="jl-monthstep-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>
+              </div>
+              <div class="jl-hdr-actions">
+                <div class="jl-hdr-icon"><svg width="15" height="15"><use href="#ic-search"/></svg></div>
+                <div class="jl-hdr-icon"><svg width="15" height="15"><use href="#ic-grid"/></svg></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg-scroll">
+            <div class="lg-card jl-month-card expanded">
+              <div class="lg-card-body jl-month-body">
+                <div class="jl-msc-tiles">
+                  <div class="jl-msc-tile hi"><span class="val">12</span><span class="lbl">Entries</span></div>
+                  <div class="jl-msc-tile"><span class="val">9</span><span class="lbl">Journaled</span></div>
+                  <div class="jl-msc-tile"><span class="val">4</span><span class="lbl">Captures</span></div>
+                </div>
+                <div class="jl-ms-expanded">
+                  <div class="jl-ms-section-head"><span class="name">Status groups</span><span class="hint">5 tracked</span></div>
+                  <div class="jl-ms-tabs">
+                    <span class="jl-ms-tab act">Mood</span>
+                    <span class="jl-ms-tab">Energy</span>
+                    <span class="jl-ms-tab">Sleep</span>
+                    <span class="jl-ms-tab">Focus</span>
+                    <span class="jl-ms-tab">Day</span>
+                  </div>
+                  <div class="jl-ms-breakdown">
+                    <div class="jl-ms-bar">
+                      <span style="width:83%;background:var(--lg-done-ac);"></span>
+                      <span style="width:9%;background:var(--lg-prog-ac);"></span>
+                      <span style="width:8%;background:var(--lg-behind-ac);"></span>
+                    </div>
+                    <div class="jl-ms-legend">
+                      <span class="jl-ms-legend-item" style="--lc:var(--lg-done-ac);"><i></i>Great <b>10</b></span>
+                      <span class="jl-ms-legend-item" style="--lc:var(--lg-prog-ac);"><i></i>Okay <b>1</b></span>
+                      <span class="jl-ms-legend-item" style="--lc:var(--lg-behind-ac);"><i></i>Hard <b>1</b></span>
+                    </div>
+                  </div>
+                  <div class="jl-ms-section-head" style="margin-top:10px;"><span class="name">Most used tags</span><span class="hint">11 total</span></div>
+                  <div class="jl-ms-tags">
+                    <span class="jl-ms-tag" style="--pc:#2563eb;">Work <span class="count">6</span></span>
+                    <span class="jl-ms-tag" style="--pc:#8b5cf6;">Friends <span class="count">3</span></span>
+                    <span class="jl-ms-tag" style="--pc:#f59e0b;">Personal <span class="count">2</span></span>
+                    <span class="jl-ms-tag" style="--pc:#10b981;">Health <span class="count">2</span></span>
+                    <span class="jl-ms-tag more">+7 more</span>
+                  </div>
+                </div>
+                <div class="jl-ms-close">
+                  Close summary <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="lg-card" style="box-shadow:none;">
+              <div class="lg-card-body" style="padding-top:2px;">
+                <div class="jl-day-row mood-great"><div class="jl-day-badge"><div class="num">12</div><div class="dow">SUN</div></div><div class="jl-day-body"><div class="jl-day-summary">Gully Games, good conversations, poker late into the night.</div></div></div>
+                <div class="jl-day-row" style="border-bottom:0;"><div class="jl-day-badge" style="box-shadow:0 0 0 2px var(--lg-accent) inset;"><div class="num">13</div><div class="dow">MON</div></div><div class="jl-day-body"><div class="jl-day-summary" style="color:var(--lg-accent);font-weight:600;">Today — add your entry</div></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="tba">
+            <div class="tba-item act"><svg width="20" height="20" style="color:var(--ui-primary);"><use href="#ic-journal"/></svg><span class="tba-lbl">Journal</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-habits"/></svg><span class="tba-lbl">Habits</span></div>
+            <div class="tba-today"><div class="tba-sq"><svg width="19" height="19" style="color:white;"><use href="#ic-sun"/></svg></div><span class="tba-today-lbl">Today</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-story"/></svg><span class="tba-lbl">Story</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-settings"/></svg><span class="tba-lbl">Settings</span></div>
+          </div>
+          <div class="home-ind"><div class="home-ind-bar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         4. JOURNAL — DAY ENTRY (JOURNAL TAB)
     ═══════════════════════════════════════════════════ -->
     <div class="mockup-cell">
       <div class="mockup-label">Journal — Day Entry (Journal tab)</div>
