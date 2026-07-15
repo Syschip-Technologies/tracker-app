@@ -262,9 +262,9 @@ type MonthSummary = {
   days: string[];
   visibleDays: string[];
   overview: {
-    capturedDays: number;
-    journalDays: number;
-    memoryDays: number;
+    entries: number;
+    journaled: number;
+    captures: number;
     topTags: Array<{ id: string; label: string; swatch: JournalSwatch; count: number }>;
     statusSeries: Array<{
       id: string;
@@ -289,8 +289,14 @@ const hasMeaningfulMonthEntry = (entry: DayEntry | null | undefined) => {
     || journal.length > 0
     || entry.completedHabits.length > 0
     || Object.keys(entry.statusSelections ?? {}).length > 0
-    || (entry.tagIds?.length ?? 0) > 0;
+    || (entry.tagIds?.length ?? 0) > 0
+    || (entry.mediaCount ?? 0) > 0;
 };
+
+const hasWrittenMonthEntry = (entry: DayEntry) => (
+  (entry.text ?? '').trim().length > 0
+  || (entry.journalEntry ?? '').trim().length > 0
+);
 
 const months = computed<MonthSummary[]>(() => {
   const targetYear = year.value;
@@ -318,8 +324,8 @@ const months = computed<MonthSummary[]>(() => {
       .map((dk) => getDisplayDay(dk))
       .filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
-    const capturedEntries = entriesThisMonth.filter((entry) => hasMeaningfulMonthEntry(entry));
-    const hasEntries = capturedEntries.length > 0;
+    const writtenEntries = entriesThisMonth.filter(hasWrittenMonthEntry);
+    const hasEntries = entriesThisMonth.some((entry) => hasMeaningfulMonthEntry(entry));
 
     const tagCounts = new Map<string, number>();
     for (const entry of entriesThisMonth) {
@@ -370,9 +376,9 @@ const months = computed<MonthSummary[]>(() => {
       days,
       visibleDays,
       overview: {
-        capturedDays: capturedEntries.length,
-        journalDays: entriesThisMonth.filter((entry) => (entry.journalEntry ?? '').trim().length > 0).length,
-        memoryDays: entriesThisMonth.filter((entry) => (entry.mediaCount ?? 0) > 0).length,
+        entries: writtenEntries.length,
+        journaled: entriesThisMonth.filter((entry) => (entry.journalEntry ?? '').trim().length > 0).length,
+        captures: entriesThisMonth.reduce((total, entry) => total + (entry.mediaCount ?? 0), 0),
         topTags,
         statusSeries
       },
@@ -473,9 +479,9 @@ function ensureMonthSummary(targetYear: number, targetMonth: number): MonthSumma
     days,
     visibleDays: days,
     overview: {
-      capturedDays: 0,
-      journalDays: 0,
-      memoryDays: 0,
+      entries: 0,
+      journaled: 0,
+      captures: 0,
       topTags: [],
       statusSeries: []
     },
