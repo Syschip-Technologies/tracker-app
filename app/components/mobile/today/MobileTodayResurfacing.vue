@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 
@@ -7,118 +9,316 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  openSource: [card: ResurfacingCardPayload]
   seen: [card: ResurfacingCardPayload]
 }>()
 
+const cardShell = ref<HTMLElement | null>(null)
+const cardMediaIndex = ref(0)
 const expanded = ref(false)
-const viewerOpen = ref(false)
-const dismissed = ref(false)
-const viewerElement = ref<HTMLElement | null>(null)
+const slideshowOpen = ref(false)
+const slideshowIndex = ref(0)
+const contentHidden = ref(false)
+const exportingCard = ref(false)
+const sharing = ref(false)
+const supabaseUser = useSupabaseUser()
+const toast = useToast()
+let exportFontEmbedCss: string | null = null
 
 const tone = computed(() => resolveHomeResurfacingAccent(props.card.sourceKind))
+const mediaItems = computed(() => props.card.media ?? [])
 
-const sourceIcon = computed(() => {
-  if (props.card.sourceKind === 'habit-milestone') return 'i-lucide-trophy'
-  if (props.card.sourceKind === 'phase-start' || props.card.sourceKind === 'phase-end') return 'ri:signpost-line'
-  if (props.card.sourceKind === 'story-event') return 'i-lucide-bookmark'
-  if (props.card.sourceKind === 'media-day') return 'i-lucide-images'
-  return 'i-lucide-history'
+const sourceTheme = computed(() => {
+  switch (props.card.sourceKind) {
+    case 'journal-day':
+      return { label: 'Journal Entry' }
+    case 'media-day':
+      return { label: 'Journal Memory' }
+    case 'story-event':
+      return { label: 'Story Event' }
+    case 'phase-start':
+      return { label: 'Phase Began' }
+    case 'phase-end':
+      return { label: 'Phase Ended' }
+    case 'habit-milestone':
+      return { label: 'Habit Achievement' }
+    default:
+      return { label: 'Saved Memory' }
+  }
 })
 
 const caption = computed(() => (
   props.card.longText?.trim() || props.card.snippet?.trim() || props.card.headline.trim()
 ))
-
-const supportingText = computed(() => props.card.supportingText?.trim() || '')
-const kicker = computed(() => [props.card.badge, props.card.dateLabel].filter(Boolean).join(' · '))
 const hasLongCaption = computed(() => caption.value.length > 110)
-const sourceCta = computed(() => {
-  if (props.card.sourceKind === 'habit-milestone') return { label: 'View this Habit', icon: 'i-lucide-check-circle-2' }
-  if (['story-event', 'phase-start', 'phase-end'].includes(props.card.sourceKind)) return { label: 'View in My Story', icon: 'ri:signpost-line' }
-  return { label: 'Go to this Day', icon: 'i-lucide-calendar-days' }
+const contentBlurClass = computed(() => (
+  contentHidden.value ? 'pointer-events-none select-none blur-md' : 'blur-0'
+))
+
+const visibilityStorageKey = computed(() => {
+  const user = supabaseUser.value as { id?: string | null, sub?: string | null } | null
+  const userId = String(user?.id || user?.sub || '').trim() || 'anon'
+  return `tracker.home.resurfacing.visibility.${userId}`
 })
 
-watch(() => props.card.candidateKey, () => {
-  dismissed.value = false
-  viewerOpen.value = false
-  expanded.value = false
+const activeCardMedia = computed(() => mediaItems.value[cardMediaIndex.value] ?? mediaItems.value[0] ?? null)
+
+const mediaRatio = (item: ResurfacingMedia | null | undefined) => {
+  if (!item) return 16 / 10
+  if (item.aspectRatio && Number.isFinite(item.aspectRatio)) return item.aspectRatio
+  if (item.width && item.height) return item.width / item.height
+  if (item.aspect === 'portrait') return 3 / 4
+  if (item.aspect === 'square') return 1
+  return 4 / 3
+}
+
+const mediaFrameStyle = computed(() => ({
+  '--mobile-resurfacing-ratio': String(Math.max(0.72, Math.min(2.1, mediaRatio(activeCardMedia.value))))
+}))
+
+const mediaFit = (item: ResurfacingMedia) => {
+  const ratio = mediaRatio(item)
+  return ratio < 0.72 || ratio > 2.1 ? 'contain' : 'cover'
+}
+
+const slideshowItems = computed(() => mediaItems.value.map((item) => ({
+  id: item.mediaId,
+  url: item.originalUrl,
+  posterUrl: item.thumbUrl,
+  kind: item.mediaKind,
+  contentType: item.contentType,
+  durationMs: item.durationMs,
+  alt: ''
+})))
+
+const exportFileName = computed(() => {
+  const source = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
+  return `from-your-journey-${source}-${props.card.sourceDate}.png`
 })
 
 const mediaSource = (item: ResurfacingMedia) => item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl
 
-const openViewer = () => {
-  viewerOpen.value = true
-  emit('seen', props.card)
-}
-
-const hideMemory = () => {
-  viewerOpen.value = false
-  dismissed.value = true
-}
-
-const shareMemory = async () => {
-  if (!import.meta.client || !navigator.share) return
+const readVisibilityPreference = () => {
+  if (!import.meta.client) return false
   try {
-    await navigator.share({ title: 'From Your Journey', text: caption.value })
+    const raw = localStorage.getItem(visibilityStorageKey.value)
+    if (!raw) return false
+    const value = JSON.parse(raw) as { candidateKey?: string, hidden?: boolean }
+    return value.candidateKey === props.card.candidateKey && value.hidden === true
   } catch {
-    // Closing the native share sheet is not an error state.
+    return false
   }
 }
 
-const handleViewerEscape = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && viewerOpen.value) viewerOpen.value = false
+const writeVisibilityPreference = () => {
+  if (!import.meta.client) return
+  try {
+    localStorage.setItem(visibilityStorageKey.value, JSON.stringify({
+      candidateKey: props.card.candidateKey,
+      hidden: contentHidden.value
+    }))
+  } catch {
+    // Visibility remains available for this session if storage is unavailable.
+  }
 }
 
-watch(viewerOpen, (open) => {
-  if (!import.meta.client) return
-  document.body.style.overflow = open ? 'hidden' : ''
-  if (open) void nextTick(() => viewerElement.value?.focus({ preventScroll: true }))
-})
+const toggleContentVisibility = () => {
+  contentHidden.value = !contentHidden.value
+  writeVisibilityPreference()
+  emit('seen', props.card)
+}
 
-onMounted(() => {
-  window.addEventListener('keydown', handleViewerEscape)
-})
+const openSlideshow = (index: number) => {
+  if (!slideshowItems.value.length) return
+  slideshowIndex.value = Math.min(Math.max(index, 0), slideshowItems.value.length - 1)
+  slideshowOpen.value = true
+  emit('seen', props.card)
+}
 
-onBeforeUnmount(() => {
-  if (!import.meta.client) return
-  document.body.style.overflow = ''
-  window.removeEventListener('keydown', handleViewerEscape)
-})
+const shareMemory = async () => {
+  if (!import.meta.client || sharing.value) return
+  sharing.value = true
+  emit('seen', props.card)
+
+  try {
+    const shareText = [sourceTheme.value.label, props.card.badge, props.card.dateLabel, caption.value]
+      .filter(Boolean)
+      .join('\n')
+
+    const shareSupport = await Share.canShare()
+    if (shareSupport.value) {
+      await Share.share({
+        title: 'From Your Journey',
+        text: shareText,
+        dialogTitle: 'Share this memory'
+      })
+      return
+    }
+
+    await navigator.clipboard.writeText(shareText)
+    toast.add({ title: 'Memory copied', description: 'Share it from any app.' })
+  } catch (error) {
+    const canceled = (error instanceof DOMException && error.name === 'AbortError')
+      || (error instanceof Error && /share canceled/i.test(error.message))
+    if (canceled) return
+    toast.add({ title: 'Share failed', description: 'This memory could not be shared.', color: 'error' })
+  } finally {
+    sharing.value = false
+  }
+}
+
+const downloadCardImage = async () => {
+  if (!import.meta.client || exportingCard.value) return
+  const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null
+  if (!exportRoot) return
+
+  exportingCard.value = true
+  emit('seen', props.card)
+
+  try {
+    await document.fonts?.ready
+    const { getFontEmbedCSS, toBlob } = await import('html-to-image')
+    const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
+    const rect = exportRoot.getBoundingClientRect()
+    if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportRoot)
+
+    const blob = await toBlob(exportRoot, {
+      cacheBust: true,
+      pixelRatio,
+      width: Math.ceil(rect.width),
+      height: Math.ceil(rect.height),
+      canvasWidth: Math.ceil(rect.width * pixelRatio),
+      canvasHeight: Math.ceil(rect.height * pixelRatio),
+      preferredFontFormat: 'woff2',
+      fontEmbedCSS: exportFontEmbedCss,
+      fetchRequestInit: { credentials: 'include' },
+      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
+    })
+    if (!blob) throw new Error('Failed to render card image')
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = exportFileName.value
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch (error) {
+    toast.add({
+      title: 'Download failed',
+      description: error instanceof Error ? error.message : 'This card could not be downloaded.',
+      color: 'error'
+    })
+  } finally {
+    exportingCard.value = false
+  }
+}
+
+watch(
+  [() => props.card.candidateKey, visibilityStorageKey],
+  () => {
+    contentHidden.value = readVisibilityPreference()
+    expanded.value = false
+    slideshowOpen.value = false
+    slideshowIndex.value = 0
+    cardMediaIndex.value = 0
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
-  <Transition name="mobile-resurfacing-card">
+  <div ref="cardShell" class="mobile-today-resurfacing-shell">
     <MobileLedgerCard
-      v-if="!dismissed"
       label="From Your Journey"
-      :icon="sourceIcon"
+      icon="game-icons:journey"
       tone="resurfacing"
       class="mobile-today-resurfacing"
       :data-source-tone="tone"
+      data-resurface-export-root="true"
     >
       <template #action>
-        <button type="button" class="mobile-flat-icon-button -my-2 -mr-2" aria-label="Hide this memory" @click="dismissed = true">
-          <UIcon name="i-lucide-x" class="size-4.5" />
-        </button>
+        <div class="mobile-today-resurfacing-actions" data-export-ignore="true">
+          <button
+            type="button"
+            class="mobile-flat-icon-button"
+            :aria-label="contentHidden ? 'Show resurfacing content' : 'Hide resurfacing content'"
+            :title="contentHidden ? 'Show content' : 'Blur content'"
+            @click="toggleContentVisibility"
+          >
+            <UIcon :name="contentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4.5" />
+          </button>
+          <button
+            type="button"
+            class="mobile-flat-icon-button"
+            :class="{ 'animate-spin': exportingCard }"
+            :disabled="exportingCard"
+            aria-label="Download resurfacing card"
+            title="Download card"
+            @click="downloadCardImage"
+          >
+            <UIcon :name="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4.5" />
+          </button>
+          <button
+            type="button"
+            class="mobile-flat-icon-button"
+            :disabled="sharing"
+            aria-label="Share resurfacing memory"
+            title="Share memory"
+            @click="shareMemory"
+          >
+            <UIcon name="i-lucide-share-2" class="size-4.5" />
+          </button>
+        </div>
       </template>
 
-      <button type="button" class="mobile-today-resurfacing-content" @click="openViewer">
-        <p class="mobile-today-resurfacing-kicker">{{ kicker }}</p>
-        <MobileResurfacingMedia :count="Math.max(1, props.card.media.length)" class="mt-2.5">
-          <template v-if="props.card.media.length">
-            <div v-for="item in props.card.media" :key="item.mediaId" class="mobile-resurfacing-slide">
-              <img :src="mediaSource(item)" alt="" loading="eager">
-              <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
-            </div>
-          </template>
-          <div v-else class="mobile-resurfacing-slide mobile-today-resurfacing-fallback">
-            <UIcon :name="sourceIcon" class="size-10" />
-            <strong v-if="props.card.sourceKind === 'habit-milestone'">{{ props.card.headline }}</strong>
-          </div>
+      <article class="mobile-today-resurfacing-content transition-[filter] duration-200 ease-out" :class="contentBlurClass">
+        <div class="mobile-today-resurfacing-type">
+          <span aria-hidden="true" />
+          <strong>{{ sourceTheme.label }}</strong>
+          <span aria-hidden="true" />
+        </div>
+
+        <div class="mobile-today-resurfacing-meta">
+          <span>{{ props.card.badge }}</span>
+          <span aria-hidden="true">·</span>
+          <time :datetime="props.card.sourceDate">{{ props.card.dateLabel }}</time>
+        </div>
+
+        <MobileResurfacingMedia
+          v-if="mediaItems.length"
+          v-model:index="cardMediaIndex"
+          :count="mediaItems.length"
+          class="mt-3"
+          :style="mediaFrameStyle"
+        >
+          <button
+            v-for="(item, index) in mediaItems"
+            :key="item.mediaId"
+            type="button"
+            class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
+            :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
+            @click="openSlideshow(index)"
+          >
+            <img
+              :src="mediaSource(item)"
+              alt=""
+              loading="eager"
+              decoding="async"
+              :data-fit="mediaFit(item)"
+            >
+            <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
+          </button>
         </MobileResurfacingMedia>
+
+        <div v-else class="mobile-resurfacing-slide mobile-today-resurfacing-fallback mt-3">
+          <UIcon name="game-icons:journey" class="size-10" />
+          <strong>{{ props.card.headline }}</strong>
+        </div>
+
         <p v-if="caption" class="mobile-today-resurfacing-caption" :class="{ 'line-clamp-2': !expanded }">{{ caption }}</p>
-      </button>
+      </article>
+
       <button
         v-if="hasLongCaption"
         type="button"
@@ -128,47 +328,13 @@ onBeforeUnmount(() => {
         {{ expanded ? 'Hide' : 'Show more' }}
       </button>
     </MobileLedgerCard>
-  </Transition>
+  </div>
 
-  <Teleport to="body">
-    <Transition name="mobile-resurfacing-viewer">
-      <section
-        v-if="viewerOpen"
-        ref="viewerElement"
-        class="mobile-today-resurfacing-viewer"
-        :data-source-tone="tone"
-        aria-label="From Your Journey"
-        tabindex="-1"
-      >
-        <header>
-          <div class="mobile-today-viewer-title"><UIcon :name="sourceIcon" class="size-4.5" /> From Your Journey</div>
-          <div class="flex items-center">
-            <button type="button" class="mobile-today-viewer-icon" aria-label="Share memory" @click="shareMemory"><UIcon name="i-lucide-share-2" class="size-5" /></button>
-            <button type="button" class="mobile-today-viewer-icon" aria-label="Close" @click="viewerOpen = false"><UIcon name="i-lucide-x" class="size-5" /></button>
-          </div>
-        </header>
-        <div class="mobile-today-viewer-body">
-          <p class="mobile-today-viewer-kicker">{{ kicker }}</p>
-          <MobileResurfacingMedia v-if="props.card.media.length" :count="props.card.media.length" class="mobile-today-viewer-media">
-            <div v-for="item in props.card.media" :key="item.mediaId" class="mobile-resurfacing-slide">
-              <img :src="mediaSource(item)" alt="">
-            </div>
-          </MobileResurfacingMedia>
-          <div v-else class="mobile-today-viewer-feature">
-            <UIcon :name="sourceIcon" class="size-10" />
-            <strong>{{ props.card.headline }}</strong>
-            <span v-if="supportingText">{{ supportingText }}</span>
-          </div>
-          <h2 v-if="props.card.media.length && props.card.headline" class="mobile-today-viewer-headline">{{ props.card.headline }}</h2>
-          <p v-if="caption" class="mobile-today-viewer-caption">{{ caption }}</p>
-          <p v-if="supportingText && props.card.media.length" class="mobile-today-viewer-supporting">{{ supportingText }}</p>
-          <button type="button" class="mobile-today-viewer-cta" @click="emit('openSource', props.card)">
-            <UIcon :name="sourceCta.icon" class="size-4.5" />
-            {{ sourceCta.label }} <UIcon name="i-lucide-arrow-right" class="size-4" />
-          </button>
-          <button type="button" class="mobile-today-viewer-hide" @click="hideMemory">Hide this memory</button>
-        </div>
-      </section>
-    </Transition>
-  </Teleport>
+  <AppPhotoSlideshowModal
+    v-model:open="slideshowOpen"
+    v-model:index="slideshowIndex"
+    :items="slideshowItems"
+    title="From Your Journey"
+    description="Browse media from this memory."
+  />
 </template>

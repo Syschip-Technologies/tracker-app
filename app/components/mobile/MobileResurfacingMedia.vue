@@ -1,16 +1,30 @@
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
   count?: number
+  index?: number
 }>(), {
-  count: 1
+  count: 1,
+  index: 0
 })
 
-const activeIndex = ref(0)
+const emit = defineEmits<{
+  'update:index': [value: number]
+}>()
+
+const activeIndex = computed(() => Math.min(Math.max(props.count - 1, 0), Math.max(0, props.index)))
 
 const handleScroll = (event: Event) => {
   const element = event.currentTarget as HTMLElement
-  if (!element.clientWidth) return
-  activeIndex.value = Math.min(props.count - 1, Math.max(0, Math.round(element.scrollLeft / element.clientWidth)))
+  const slides = Array.from(element.children) as HTMLElement[]
+  if (!slides.length) return
+
+  const nextIndex = slides.reduce((closestIndex, slide, index) => {
+    const currentDistance = Math.abs(slides[closestIndex]!.offsetLeft - element.scrollLeft)
+    const nextDistance = Math.abs(slide.offsetLeft - element.scrollLeft)
+    return nextDistance < currentDistance ? index : closestIndex
+  }, 0)
+
+  if (nextIndex !== activeIndex.value) emit('update:index', nextIndex)
 }
 </script>
 
