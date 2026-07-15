@@ -701,6 +701,33 @@
     .lg-story-btn { flex: 1; height: 36px; border-radius: 10px; border: 1px solid var(--lg-card-border); background: var(--lg-card-bg); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; font-weight: 600; font-family: var(--ff-body); color: var(--lg-text); }
     .lg-story-btn svg { color: var(--lg-muted); }
 
+    /* ─── Header alternatives (exploration — header only, not wired to a screen) ─── */
+    .hdr-alt { padding: 15px 15px 14px; flex-shrink: 0; background: var(--lg-hdr-bg); }
+    .hdr-eyebrow { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--lg-hdr-eyebrow); font-family: var(--ff-body); }
+
+    /* A — Compact line: hero text shrunk to one modest line + streak chip */
+    .hdr-a-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 5px; }
+    .hdr-a-date { font-family: var(--ff-display); font-size: 17px; font-weight: 800; color: var(--lg-hdr-fg); letter-spacing: -0.2px; }
+    .hdr-a-streak { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 999px; background: rgba(251,191,36,0.15); border: 1px solid rgba(251,191,36,0.32); font-size: 11px; font-weight: 700; color: #fcd34d; font-family: var(--ff-body); flex-shrink: 0; }
+    .hdr-a-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+
+    /* B — Stat ring: greeting replaces the giant dow, a progress ring fills the freed space */
+    .hdr-b-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 5px; }
+    .hdr-b-greet { font-family: var(--ff-display); font-size: 16px; font-weight: 800; color: var(--lg-hdr-fg); letter-spacing: -0.2px; }
+    .hdr-b-sub { font-size: 11px; color: var(--lg-hdr-dim); font-family: var(--ff-body); margin-top: 2px; }
+    .hdr-b-ring { position: relative; width: 40px; height: 40px; flex-shrink: 0; }
+    .hdr-b-ring svg { transform: rotate(-90deg); }
+    .hdr-b-ring-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; color: #fff; font-family: var(--ff-body); font-variant-numeric: tabular-nums; }
+    .hdr-b-pills { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-top: 12px; }
+    .hdr-b-pills::-webkit-scrollbar { display: none; }
+
+    /* C — Day stepper: date becomes a functional paging control, not a static heading */
+    .hdr-c-greet { font-size: 11px; color: var(--lg-hdr-dim); font-family: var(--ff-body); text-align: center; margin-bottom: 9px; }
+    .hdr-c-stepper { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .hdr-c-step-btn { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--lg-hdr-dim); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
+    .hdr-c-date { font-family: var(--ff-display); font-size: 14px; font-weight: 700; color: var(--lg-hdr-fg); min-width: 152px; text-align: center; }
+    .hdr-c-pills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 13px; }
+
     /* Warning variant for design-note labels (used for per-variant caveats) */
     .dn-section-label.warn { background: color-mix(in srgb, var(--color-red-500) 16%, transparent); color: var(--color-red-700); }
     [data-theme="dark"] .dn-section-label.warn { color: var(--color-red-300); }
@@ -765,6 +792,96 @@
   </div>
 
   <div class="mockup-grid">
+
+    <!-- ═══════════════════════════════════════════════════
+         HEADER ALTERNATIVES — exploration, header only.
+         Dow(25px)/date(15px) hero felt oversized; each option
+         shrinks that type and repurposes the freed space.
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Today — Header A (Compact Line)</div>
+      <div class="phone" style="height:222px;">
+        <div class="status-bar" style="background:var(--lg-hdr-solid);">
+          <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" fill="white" fill-opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" fill="white" fill-opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".28"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="white" stroke-opacity=".45"/><rect x="2" y="2" width="9" height="7" rx="1.5" fill="white" fill-opacity=".8"/><path d="M20 3.5v4a2 2 0 000-4z" fill="white" fill-opacity=".4"/></svg>
+          </div>
+        </div>
+        <div class="hdr-alt">
+          <div class="hdr-eyebrow">Friday</div>
+          <div class="hdr-a-top">
+            <div class="hdr-a-date">10 July 2026</div>
+            <div class="hdr-a-streak">🔥 12</div>
+          </div>
+          <div class="hdr-a-pills">
+            <div class="lg-hdr-pill" style="--pc:#10b981;"><span class="lg-pc-dot"></span><span>Building All My Days</span></div>
+            <div class="lg-hdr-pill" style="--pc:#f59e0b;"><span class="lg-pc-dot"></span><span>Marathon Prep</span></div>
+            <div class="lg-hdr-pill none"><span class="lg-pc-dot"></span><span>Reading 2026</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockup-cell">
+      <div class="mockup-label">Today — Header B (Stat Ring)</div>
+      <div class="phone" style="height:222px;">
+        <div class="status-bar" style="background:var(--lg-hdr-solid);">
+          <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" fill="white" fill-opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" fill="white" fill-opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".28"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="white" stroke-opacity=".45"/><rect x="2" y="2" width="9" height="7" rx="1.5" fill="white" fill-opacity=".8"/><path d="M20 3.5v4a2 2 0 000-4z" fill="white" fill-opacity=".4"/></svg>
+          </div>
+        </div>
+        <div class="hdr-alt">
+          <div class="hdr-eyebrow">Fri, 10 Jul 2026</div>
+          <div class="hdr-b-top">
+            <div>
+              <div class="hdr-b-greet">Good morning</div>
+              <div class="hdr-b-sub">1 of 13 habits logged</div>
+            </div>
+            <div class="hdr-b-ring">
+              <svg width="40" height="40" viewBox="0 0 40 40">
+                <circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4"/>
+                <circle cx="20" cy="20" r="17" fill="none" stroke="#60a5fa" stroke-width="4" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="82.2"/>
+              </svg>
+              <div class="hdr-b-ring-txt">1/13</div>
+            </div>
+          </div>
+          <div class="hdr-b-pills">
+            <div class="lg-hdr-pill" style="--pc:#10b981;"><span class="lg-pc-dot"></span><span>Building All My Days</span></div>
+            <div class="lg-hdr-pill" style="--pc:#f59e0b;"><span class="lg-pc-dot"></span><span>Marathon Prep</span></div>
+            <div class="lg-hdr-pill none"><span class="lg-pc-dot"></span><span>Reading 2026</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockup-cell">
+      <div class="mockup-label">Today — Header C (Day Stepper)</div>
+      <div class="phone" style="height:222px;">
+        <div class="status-bar" style="background:var(--lg-hdr-solid);">
+          <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" fill="white" fill-opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" fill="white" fill-opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".28"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="white" stroke-opacity=".45"/><rect x="2" y="2" width="9" height="7" rx="1.5" fill="white" fill-opacity=".8"/><path d="M20 3.5v4a2 2 0 000-4z" fill="white" fill-opacity=".4"/></svg>
+          </div>
+        </div>
+        <div class="hdr-alt">
+          <div class="hdr-c-greet">Good morning, Rohit</div>
+          <div class="hdr-c-stepper">
+            <div class="hdr-c-step-btn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+            <div class="hdr-c-date">Friday, 10 July</div>
+            <div class="hdr-c-step-btn" style="opacity:.35;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>
+          </div>
+          <div class="hdr-c-pills">
+            <div class="lg-hdr-pill" style="--pc:#10b981;"><span class="lg-pc-dot"></span><span>Building All My Days</span></div>
+            <div class="lg-hdr-pill" style="--pc:#f59e0b;"><span class="lg-pc-dot"></span><span>Marathon Prep</span></div>
+            <div class="lg-hdr-pill none"><span class="lg-pc-dot"></span><span>Reading 2026</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- ═══════════════════════════════════════════════════
          DEFAULT — "Ledger" (theme-aware daily capture hub)

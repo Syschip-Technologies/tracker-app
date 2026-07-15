@@ -264,8 +264,8 @@
   --home-panel-secondary-action-hover: color-mix(in srgb, white 28%, var(--light-palette-200) 72%);
   --home-panel-secondary-action-hover-border: color-mix(in srgb, var(--light-palette-400) 44%, var(--light-palette-200) 56%);
   --home-panel-tile-hover-bg: color-mix(in srgb, white 32%, var(--light-palette-100) 68%);
-  --home-card-accent-top-strength: 17%;
-  --home-card-accent-bottom-strength: 9%;
+  --home-card-accent-top-strength: 19%;
+  --home-card-accent-bottom-strength: 17%;
   --home-card-accent-radial-x: 158%;
   --home-card-accent-radial-y: 142%;
   --home-card-accent-radial-focus-y: 47%;
