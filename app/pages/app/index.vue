@@ -11,6 +11,8 @@ import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 definePageMeta({ appView: 'home' });
 
 const todayKey = useTodayKeyState().value;
+const { isPreview, useMobileShell } = useMobileShellRuntime();
+const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
 
 const supabaseUser = useSupabaseUser();
 const {
@@ -27,7 +29,7 @@ const { map: habitEntriesMap } = useHabitEntries();
 const { upsertDay, getDay } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
-const { displayName, journalStatusSeries } = useUserPreferences();
+const { displayName, journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
@@ -151,6 +153,7 @@ const mobileHeaderDateLabel = computed(() => {
 const journalDayEntry = computed(() => getDay(todayKey));
 const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
+const mobileHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 5));
 const hiddenHomeStatusSeriesCount = computed(() => Math.max(0, enabledHomeStatusSeries.value.length - visibleHomeStatusSeries.value.length));
 const activePhases = computed(() => homePayload.value?.activePhases ?? []);
 const persistedJournalSummary = computed(() => {
@@ -209,9 +212,9 @@ watch(
 );
 
 watch(
-  () => [summaryDraft.value, draftStatusSignature.value, hasSavedJournalCardState.value, isJournalDirty.value, journalDraftTouched.value] as const,
-  ([, , hasSavedState, dirty, touched]) => {
-    if (!hasSavedState || !dirty || !touched) {
+  () => [summaryDraft.value, draftStatusSignature.value, hasSavedJournalCardState.value, isJournalDirty.value, journalDraftTouched.value, useMobileShell.value] as const,
+  ([, , hasSavedState, dirty, touched, mobileShell]) => {
+    if ((!hasSavedState && !mobileShell) || !dirty || !touched) {
       quickJournalAutosaveQueued.value = false;
       resetQuickJournalAutosave();
       return;
@@ -382,7 +385,7 @@ const resetQuickJournalAutosave = () => {
 
 const scheduleQuickJournalAutosave = () => {
   resetQuickJournalAutosave();
-  if (!hasSavedJournalCardState.value || !isJournalDirty.value || quickJournalPending.value) return;
+  if ((!hasSavedJournalCardState.value && !useMobileShell.value) || !isJournalDirty.value || quickJournalPending.value) return;
   quickJournalAutosaveTimer = setTimeout(() => {
     void persistQuickJournal({
       text: summaryDraft.value,
@@ -482,6 +485,7 @@ const openJournalDetails = async () => {
   await navigateTo({
     path: '/app/journal',
     query: {
+      ...mobilePreviewQuery(),
       compose: 'home',
       modal: 'journal',
       date: todayKey
@@ -548,6 +552,7 @@ const openStoryPhaseComposer = async () => {
   await navigateTo({
     path: '/app/story',
     query: {
+      ...mobilePreviewQuery(),
       compose: 'home',
       modal: 'phase'
     }
@@ -558,6 +563,7 @@ const openStoryEventComposer = async () => {
   await navigateTo({
     path: '/app/story',
     query: {
+      ...mobilePreviewQuery(),
       compose: 'home',
       modal: 'event'
     }
@@ -565,7 +571,7 @@ const openStoryEventComposer = async () => {
 };
 
 const openHabitComposer = async () => {
-  await navigateTo('/app/habits');
+  await navigateTo({ path: '/app/habits', query: mobilePreviewQuery() });
   if (!import.meta.client) return;
   requestAnimationFrame(() => {
     window.dispatchEvent(new CustomEvent('habits:add-habit'));
@@ -582,16 +588,17 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
   captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
 
   if (card.sourceKind === 'habit-milestone') {
-    await navigateTo('/app/habits');
+    await navigateTo({ path: '/app/habits', query: mobilePreviewQuery() });
     return;
   }
   if (card.sourceKind === 'story-event' || card.sourceKind === 'phase-start' || card.sourceKind === 'phase-end') {
-    await navigateTo('/app/story');
+    await navigateTo({ path: '/app/story', query: mobilePreviewQuery() });
     return;
   }
   await navigateTo({
     path: '/app/journal',
     query: {
+      ...mobilePreviewQuery(),
       compose: 'home',
       modal: 'journal',
       date: card.sourceDate
@@ -638,24 +645,47 @@ const handleHabitDayOptimistic = () => {
 </script>
 
 <template>
-  <section class="px-4 py-8 sm:px-6 lg:px-8">
+  <section :class="useMobileShell ? 'mobile-today-page' : 'px-4 py-8 sm:px-6 lg:px-8'">
     <div v-if="homePageError && !homePayload" class="w-full">
-      <UAlert color="error" variant="soft" :title="homePageError" />
-    </div>
-
-    <div v-else-if="!homePayload" class="w-full space-y-4">
-      <USkeleton class="app-skeleton h-12 w-72 rounded-full" />
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
-        <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-[1.25rem]" />
-        <div class="space-y-4">
-          <USkeleton class="app-skeleton app-skeleton-card h-[15rem] rounded-[1.25rem]" />
-          <USkeleton class="app-skeleton app-skeleton-card h-[10rem] rounded-[1.25rem]" />
+      <template v-if="useMobileShell">
+        <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
+        <div class="mobile-today-flow">
+          <MobileErrorState title="Today could not load" :message="homePageError" />
         </div>
-      </div>
+      </template>
+      <UAlert v-else color="error" variant="soft" :title="homePageError" />
     </div>
 
-    <div v-else class="w-full space-y-1.5">
-      <header class="flex-1 space-y-1.5">
+    <div v-else-if="!homePayload" class="w-full">
+      <template v-if="useMobileShell">
+        <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
+        <div class="mobile-today-flow" aria-label="Loading Today">
+          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-36" /><div class="mobile-skeleton mt-3 h-40 w-full" /></div>
+          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-24" /><div class="mobile-skeleton mt-3 h-28 w-full" /></div>
+          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="mobile-skeleton h-14" /><div class="mobile-skeleton h-14" /></div></div>
+        </div>
+      </template>
+      <template v-else>
+        <USkeleton class="app-skeleton h-12 w-72 rounded-full" />
+        <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
+          <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-[1.25rem]" />
+          <div class="space-y-4">
+            <USkeleton class="app-skeleton app-skeleton-card h-[15rem] rounded-[1.25rem]" />
+            <USkeleton class="app-skeleton app-skeleton-card h-[10rem] rounded-[1.25rem]" />
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div v-else :class="useMobileShell ? 'w-full' : 'w-full space-y-1.5'">
+      <MobileTodayHeader
+        v-if="useMobileShell"
+        :weekday="headerWeekdayLabel"
+        :date="mobileHeaderDateLabel"
+        :phases="activePhases"
+      />
+
+      <header v-else class="flex-1 space-y-1.5">
         <div class="flex flex-col gap-2 pr-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-x-6 lg:gap-y-3">
           <div class="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
             <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
@@ -693,7 +723,43 @@ const handleHabitDayOptimistic = () => {
         </div>
       </header>
 
-      <div class="space-y-5 lg:hidden">
+      <div v-if="useMobileShell" class="mobile-today-flow">
+        <MobileTodayResurfacing
+          v-if="homePayload.resurfacing"
+          :card="homePayload.resurfacing"
+          @seen="handleResurfacingSeen"
+        />
+
+        <MobileTodayJournal
+          :journal-color="homePayload.journal.color"
+          :summary="summaryDraft"
+          :selections="statusSelectionsDraft"
+          :series="mobileHomeStatusSeries"
+          :tint-series="enabledHomeStatusSeries"
+          :preferred-tint-series-id="journalCardTintStatusSeriesId"
+          :saving="quickJournalPending"
+          @update:summary="handleSummaryDraftUpdate"
+          @select-status="handleStatusSelect"
+          @open-details="openJournalDetails"
+        />
+
+        <MobileTodayHabits
+          v-if="showHomeHabitsCard"
+          :summary="homePayload.habits"
+          :empty-dismissed="zeroHabitsPromptDismissed"
+          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          @open-habit="openHabitDayForToday"
+          @add-habit="openHabitComposer"
+          @dismiss-empty="dismissZeroHabitsPrompt"
+        />
+
+        <MobileTodayStory
+          @create-phase="openStoryPhaseComposer"
+          @create-event="openStoryEventComposer"
+        />
+      </div>
+
+      <div v-else class="space-y-5 lg:hidden">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
@@ -749,6 +815,7 @@ const handleHabitDayOptimistic = () => {
       </div>
 
       <div
+        v-if="!useMobileShell"
         class="hidden items-start gap-5 lg:grid"
         :class="desktopHomeGridClass"
         :style="resurfacingColumnStyle"
@@ -832,10 +899,11 @@ const handleHabitDayOptimistic = () => {
       </div>
 
       <ClientOnly>
-        <HabitDayModal
-          v-model:open="habitDayModalOpen"
-          :habit="habitDayModalHabit"
-          :date="habitDayModalDate"
+  <HabitDayModal
+    v-model:open="habitDayModalOpen"
+    v-model:date="habitDayModalDate"
+    :habit="habitDayModalHabit"
+    :mobile="useMobileShell"
           @optimistic="handleHabitDayOptimistic"
           @saved="handleHabitDaySaved"
         />

@@ -2,6 +2,7 @@
 import { useToast } from '@nuxt/ui/composables/useToast';
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
+import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
@@ -128,23 +129,9 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
   }
 });
 
-const resurfacingToneClass = computed(() => {
-  switch (props.card.sourceKind) {
-    case 'journal-day':
-      return 'home-resurfacing-card--journal';
-    case 'media-day':
-      return 'home-resurfacing-card--media';
-    case 'story-event':
-      return 'home-resurfacing-card--story';
-    case 'phase-start':
-    case 'phase-end':
-      return 'home-resurfacing-card--phase';
-    case 'habit-milestone':
-      return 'home-resurfacing-card--habit';
-    default:
-      return 'home-resurfacing-card--default';
-  }
-});
+const resurfacingToneClass = computed(() => (
+  `home-resurfacing-card--${resolveHomeResurfacingAccent(props.card.sourceKind)}`
+));
 
 const captionHeadline = computed(() => {
   const headline = props.card.headline.trim();

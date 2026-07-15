@@ -1,18 +1,20 @@
 import type { PluginListenerHandle } from '@capacitor/core'
 
-type NativeNetworkState = {
+export type NativeNetworkState = {
   connected: boolean
   connectionType: 'wifi' | 'cellular' | 'none' | 'unknown'
 }
 
-type NativeKeyboardState = {
+export type NativeKeyboardState = {
   visible: boolean
   height: number
 }
 
-type PushRegistrationResult =
+export type PushRegistrationResult =
   | { ok: true; token: string }
   | { ok: false; reason: 'not-native' | 'permission-denied' | 'registration-failed'; message?: string }
+
+export type NativeHapticImpactStyle = 'light' | 'medium' | 'heavy'
 
 const DEVICE_ID_KEY = 'tracker.native.device.id.v1'
 const PUSH_TOKEN_KEY = 'tracker.native.push.token.v1'
@@ -94,7 +96,11 @@ export function useNativeCapabilities() {
 
   const attachSafeAreaClass = () => {
     if (!isNative()) return
+    const platform = getCapacitorNativePlatform()
     document.documentElement.classList.add('is-capacitor-native')
+    if (platform !== 'unknown') {
+      document.documentElement.classList.add(`is-capacitor-${platform}`)
+    }
   }
 
   const setupKeyboard = async () => {
@@ -130,10 +136,34 @@ export function useNativeCapabilities() {
     })
   }
 
-  const impact = async () => {
+  const selection = async () => {
+    if (!isNative()) return
+    const { Haptics } = await import('@capacitor/haptics')
+    await Haptics.selectionStart().catch(() => undefined)
+    await Haptics.selectionChanged().catch(() => undefined)
+    await Haptics.selectionEnd().catch(() => undefined)
+  }
+
+  const impact = async (style: NativeHapticImpactStyle = 'light') => {
     if (!isNative()) return
     const { Haptics, ImpactStyle } = await import('@capacitor/haptics')
-    await Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined)
+    const resolvedStyle = style === 'heavy'
+      ? ImpactStyle.Heavy
+      : style === 'medium'
+        ? ImpactStyle.Medium
+        : ImpactStyle.Light
+    await Haptics.impact({ style: resolvedStyle }).catch(() => undefined)
+  }
+
+  const notify = async (type: 'success' | 'warning' | 'error') => {
+    if (!isNative()) return
+    const { Haptics, NotificationType } = await import('@capacitor/haptics')
+    const resolvedType = type === 'success'
+      ? NotificationType.Success
+      : type === 'warning'
+        ? NotificationType.Warning
+        : NotificationType.Error
+    await Haptics.notification({ type: resolvedType }).catch(() => undefined)
   }
 
   const checkCameraPermissions = async () => {
@@ -308,7 +338,11 @@ export function useNativeCapabilities() {
     hideSplashWhenReady,
     setupKeyboard,
     setupNetwork,
+    selection,
     impact,
+    success: () => notify('success'),
+    warning: () => notify('warning'),
+    error: () => notify('error'),
     checkCameraPermissions,
     checkLocalNotificationPermissions,
     checkPushPermissions,
