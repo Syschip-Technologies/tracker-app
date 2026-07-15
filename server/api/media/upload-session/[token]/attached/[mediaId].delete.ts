@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
   let deleted: { originalPathname: string; thumbPathname: string } | null = null;
 
   if (session.scope === 'journal') {
-    const body = await readBody<{ dayDate?: string }>(event).catch(() => ({}));
+    const body = await readBody<{ dayDate?: string }>(event).catch((): { dayDate?: string } => ({}));
     const dayDate = String(body?.dayDate || session.dayDate);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dayDate) || dayDate > session.maxDayDate) {
       throw createError({ statusCode: 400, statusMessage: 'Invalid upload date' });

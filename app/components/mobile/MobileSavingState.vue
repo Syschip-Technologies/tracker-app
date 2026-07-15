@@ -29,7 +29,7 @@ withDefaults(defineProps<{
     <UIcon
       :name="state === 'failed' ? 'i-lucide-circle-alert' : state === 'saved' ? 'i-lucide-check' : 'i-lucide-loader-circle'"
       class="size-3.5"
-      :class="{ 'animate-spin': state === 'saving' || busy && state === 'saving' }"
+      :class="{ 'animate-spin': busy && state === 'saving' }"
       aria-hidden="true"
     />
     <span>
