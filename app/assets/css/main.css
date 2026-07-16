@@ -346,9 +346,9 @@
   --home-journal-saving-bg: color-mix(in srgb, var(--color-green-500) 18%, var(--habit-modal-flat-bg));
   --home-journal-saving-text: color-mix(in srgb, var(--color-green-500) 78%, var(--ui-text));
   --home-journal-saving-icon-bg: transparent;
-  --home-journal-saved-bg: color-mix(in srgb, var(--journal-green-bg) 38%, var(--habit-modal-flat-bg));
-  --home-journal-saved-border: var(--habit-state-success-border);
-  --home-journal-saved-text: var(--journal-green-fg);
+  --home-journal-saved-bg: color-mix(in srgb, var(--home-journal-action-accent) 9%, var(--home-panel-elevated-bg));
+  --home-journal-saved-border: color-mix(in srgb, var(--home-journal-action-accent) 46%, var(--ui-border));
+  --home-journal-saved-text: color-mix(in srgb, var(--home-journal-action-accent) 78%, var(--ui-text));
   --home-journal-saved-icon-bg: transparent;
   --journal-card-entry-icon: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-text-muted));
   --story-phase-fill-strength: 34%;
@@ -1997,9 +1997,9 @@ button.mobile-ledger-card:active,
   --home-journal-saving-bg: color-mix(in srgb, var(--color-green-500) 18%, var(--habit-modal-flat-bg));
   --home-journal-saving-text: color-mix(in srgb, var(--color-green-500) 78%, var(--ui-text));
   --home-journal-saving-icon-bg: transparent;
-  --home-journal-saved-bg: color-mix(in srgb, var(--journal-green-bg) 38%, var(--habit-modal-flat-bg));
-  --home-journal-saved-border: var(--habit-state-success-border);
-  --home-journal-saved-text: var(--journal-green-fg);
+  --home-journal-saved-bg: color-mix(in srgb, var(--home-journal-action-accent) 12%, var(--home-panel-elevated-bg));
+  --home-journal-saved-border: color-mix(in srgb, var(--home-journal-action-accent) 56%, var(--ui-border));
+  --home-journal-saved-text: color-mix(in srgb, var(--home-journal-action-accent) 68%, var(--ui-text));
   --home-journal-saved-icon-bg: transparent;
   --journal-card-entry-icon: color-mix(in srgb, white 82%, var(--ui-text-muted) 18%);
   --story-phase-fill-strength: 34%;

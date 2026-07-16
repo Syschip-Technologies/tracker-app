@@ -49,10 +49,14 @@ const activeStatusTint = computed(() => resolveHomeJournalAccent({
 const journalAccent = computed(() => {
   return activeStatusTint.value?.colorValue ?? 'transparent';
 });
+const journalActionAccent = computed(() => {
+  return activeStatusTint.value?.colorValue ?? 'var(--ui-primary)';
+});
 
 const journalCardStyle = computed<Record<string, string>>(() => {
   return {
     '--home-journal-accent': journalAccent.value,
+    '--home-journal-action-accent': journalActionAccent.value,
     '--home-card-accent': journalAccent.value
   };
 });
