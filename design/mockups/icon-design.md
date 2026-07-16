@@ -1,6 +1,6 @@
 # Icon Design - Design Notes
 
-> Companion notes for `icon-design.html`. This first pass compares source artwork only, without surrounding controls or product UI.
+> Companion notes for `icon-design.html`. The sheet compares each icon at its two intended sizes and in a representative product header.
 
 ## General notes - Comparison method
 
@@ -9,13 +9,16 @@ Each candidate occupies one compact row: identity, 18px and 24px source renderin
 
 ## Comparisons
 
-### Journey
-- **Mockup** - Custom 24px rounded-stroke path used by the mobile resurfacing card.
-- **Current app** - Exact `game-icons:journey` filled path used by `HomeResurfacingCard` and `MobileTodayResurfacing`.
-- **Variant A - Forward Trail** - One large origin, a broad winding trail and an integrated forward arrow express movement and direction without relying on multiple small waypoints.
-- **Variant B - Journey Compass** - A large compass ring and simple directional needle use a familiar navigation metaphor with a strong silhouette that remains clear at 18px.
-- **Variant C - Footsteps** - The exact `lucide:footprints` mark shifts from navigation to the path already travelled, making it a semantically relevant library option with strong small-size recognition.
+### My Story
+- **Variant A - Chapter Signpost** - Two broad directional signs turn phases and events into chapters along a life path. The asymmetric silhouette is highly recognizable at 18px and connects to the signpost metaphor already used in the app.
+- **Variant B - Open Chapters** - An open book turns phases and events into the chapters of a life. Its broad mirrored silhouette remains legible at navigation size and contrasts clearly with the asymmetric signpost.
+- **Variant C - Life Timeline** - Three large milestones on a continuous chronological rail provide the most literal representation of a life unfolding over time. Alternating line lengths suggest varied chapters while retaining a simple silhouette.
+- **Variant D - Life Tree** - A broad canopy and branching trunk frame life as accumulated growth. It is emotionally warmer than the structural timeline while staying recognizable at 18px.
+
+### Habits
+- **Variant A - Cycle Check** - A nearly complete return arrow establishes repetition while the large central check communicates a completed daily action. It distinguishes habits from a generic checklist without overloading the small canvas.
+- **Variant B - Cadence Calendar** - A compact calendar and oversized check communicate scheduled, repeated action. This is the more literal option and remains familiar without reading as a task list.
 
 ### Journal
-- **Mockup** - Custom 24px rounded-stroke book path used for the journal source label.
-- **Current app** - Exact `lucide:notebook-pen` path used by the web resurfacing card and mobile shell.
+- **Variant A - Journal Pen** - A simplified bound journal and prominent diagonal pen retain the writing meaning of the current icon with fewer small binding details.
+- **Variant B - Personal Diary** - A closed diary with a strong spine, writing lines and an integrated bookmark feels private and personal. It avoids the generic document silhouette while remaining distinct from the open-book story concept.
