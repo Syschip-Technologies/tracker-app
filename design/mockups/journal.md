@@ -16,12 +16,13 @@ Both List and Calendar render most-recent-first (descending) by default — day 
 ### No future days
 Neither view renders days beyond today — List's day rows and Calendar's grid cells both stop at the current date; there's nothing to log yet, so nothing to show. This replaces the earlier "empty/future" placeholder styling in List and the dashed "empty-day" cells that used to trail off after today in Calendar's month grid.
 
-### Month Summary Card is compact by default
-The three metric tiles remain permanently visible: Entries, Journaled, and Captures. Beneath them, **Status groups** and **Tags** are separate 34px disclosure rows with a total count, a short content preview, and a chevron; this keeps mockups 1 and 2 compact even when the user has five status groups and many tags.
+### Month Summary Card scales with its content
+The three metric tiles remain permanently visible: Entries, Journaled, and Captures. Status distributions and tags stay directly visible while they fit: Card 1 shows one full status and three tags; Card 2 shows two full statuses and four tags. Neither card has a disclosure affordance.
 
-The expanded state is shown in its own mockup. Status groups use an accordion: one group keeps the established label → segmented bar → legend treatment, while the other four rows show only their dominant value and count. Tags receive a section title matching Status groups, wrap only in the expanded state, and end with a bounded `+N more` action instead of an unmarked horizontal overflow.
+Collapse controls appear only beyond that comfortable density (more than two status groups or four tags). Card 3 demonstrates the expanded high-density state with five complete status distributions and six visible tags. Every status uses the same label → segmented colour line → labelled counts structure, so no group loses information when expanded.
 
-This preserves the original card's visual language and makes the information hierarchy explicit: totals first, categories second, detailed distributions only on request.
+Tags always receive their own title in the same typographic style as a status label. This keeps the original card vocabulary while making its scaling rule predictable from the amount of user data.
+
 ### Mood colour is the shared status language
 Journal's legacy `color` (`red`/`yellow`/`green`/`neutral`, derived from the `mood` status series: Great→green, Okay→yellow, Challenging→red) reuses the **exact same bucket tokens** as Today's habit progress fills: `--lg-done-*` (green/Great), `--lg-prog-*` (amber/Okay), `--lg-behind-*` (red/Challenging), `--lg-h-base` (neutral/no entry). This is deliberate — one colour system spans Today and Journal so users learn it once. Tag colours are separate (arbitrary swatch per tag, `--pc` custom property pattern) and never reuse the mood bucket colours.
 
@@ -53,9 +54,9 @@ Desktop edits tags/status options inline inside the popover (drag-reorder, swatc
 - **◆ Tap → opens the day directly** — unlike List (which is itself the entry point), tapping any calendar cell (current month or a past one) opens the Day Entry modal straight away, since the grid has no room to preview summary text.
 
 ### Journal — Month Summary (Expanded)
-- **◆ Status accordion** — Supports all five status groups without stacking five full charts. Mood is open using the established bar and legend; Energy, Sleep, Focus, and Day shape remain one-line summaries until selected.
-- **◆ Tags title and overflow** — Tags now has the same title/count/chevron hierarchy as Status groups. The expanded chip list wraps, shows the five most-used tags, and ends at `+6 more` so arbitrary tag counts cannot dominate the card.
-- **▶ Interaction** — Tapping either collapsed section reveals it in place; opening a status group closes the previously open group. Collapse restores the compact card without changing the surrounding journal scroll position.
+- **◆ Five complete status groups** — Mood, Energy, Sleep, Focus, and Day shape all use the same segmented colour-line treatment with visible option labels and counts. The screen scrolls naturally rather than compressing later groups into summaries.
+- **◆ Six visible tags** — Tags carries the same title/count hierarchy as Status groups and shows all six chips in the expanded state; no `+N more` placeholder is used in this example.
+- **▶ Interaction** — The section chevrons collapse only the high-density status/tag regions. Cards with one or two statuses and up to four tags never show these controls.
 
 ### Journal — Day Entry (Journal tab)
 - **◆ Date stepper in the toolbar, no year** — instead of a floating date pill (the off-pattern element removed from Today's habit modals), the toolbar centre is `‹ Friday, 10 July ›`, letting the user page to adjacent days without leaving the modal. An earlier version stacked the year underneath as a second, smaller line — dropped, since the day being edited is always within a year or two of "now" and the full month-year context is already visible one tap away (the toolbar's own date, plus wherever the user navigated from). Same integrated-stepper convention as Today's habit-logging sheets.
