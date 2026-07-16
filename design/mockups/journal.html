@@ -166,6 +166,7 @@
     /* ─── List view: day rows grouped in one card ─── */
     .jl-day-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--lg-divider); }
     .jl-day-row:last-child { border-bottom: none; }
+    .jl-day-row.week-end { border-bottom: none; }
     .jl-week-divider { height: 1px; margin: 3px -12px; background: color-mix(in srgb, var(--lg-heading) 18%, var(--lg-divider)); }
     .jl-day-badge { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--lg-h-base); }
     .jl-day-badge .num { font-family: var(--ff-display); font-size: 15px; font-weight: 800; line-height: 1; color: var(--lg-heading); }
@@ -646,7 +647,7 @@
                   </div>
                 </div>
 
-                <div class="jl-day-row mood-great">
+                <div class="jl-day-row mood-great week-end">
                   <div class="jl-day-badge"><div class="num">3</div><div class="dow">FRI</div></div>
                   <div class="jl-day-body">
                     <div class="jl-day-summary">Finally finished milestones/my story view! Yay! Web view is now done. Hopefully can move mobile quickly.</div>
@@ -684,7 +685,7 @@
                   </div>
                 </div>
 
-                <div class="jl-day-row mood-great has-media" style="--jl-photo:var(--jl-photo-1);">
+                <div class="jl-day-row mood-great has-media week-end" style="--jl-photo:var(--jl-photo-1);">
                   <div class="jl-day-badge"><div class="num">12</div><div class="dow">SUN</div></div>
                   <div class="jl-day-body">
                     <div class="jl-day-summary">Kaunversations Gully Games - met Mihika, Shruti, Faiz, Swati (the one you forgot), Yashas. Poker night at Simoni's</div>
