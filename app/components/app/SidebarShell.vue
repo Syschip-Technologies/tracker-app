@@ -379,7 +379,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'journal' ? 'true' : 'false'"
             @click="pendingView='journal'"
           >
-            <UIcon name="i-lucide-notebook-pen" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon name="i-lucide-book-marked" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Journal</span>
           </UButton>
           <UButton
@@ -405,7 +405,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'story' ? 'true' : 'false'"
             @click="pendingView='story'"
           >
-            <UIcon name="ri:signpost-line" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon name="i-lucide-milestone" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">My Story</span>
           </UButton>
         </div>

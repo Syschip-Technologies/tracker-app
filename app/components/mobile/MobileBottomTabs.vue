@@ -20,10 +20,10 @@ const haptics = useNativeHaptics()
 const route = useRoute()
 
 const tabs: MobileTabItem[] = [
-  { key: 'journal', label: 'Journal', icon: 'i-lucide-notebook-pen', to: '/app/journal' },
+  { key: 'journal', label: 'Journal', icon: 'i-lucide-book-marked', to: '/app/journal' },
   { key: 'habits', label: 'Habits', icon: 'i-lucide-check-circle-2', to: '/app/habits' },
   { key: 'today', label: 'Today', icon: 'i-lucide-sun', to: '/app', primary: true },
-  { key: 'story', label: 'Story', icon: 'ri:signpost-line', to: '/app/story' },
+  { key: 'story', label: 'Story', icon: 'i-lucide-milestone', to: '/app/story' },
   { key: 'settings', label: 'Settings', icon: 'i-lucide-settings-2' }
 ]
 

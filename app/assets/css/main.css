@@ -249,11 +249,11 @@
   --habit-tile-error-bg: color-mix(in srgb, var(--journal-red-bg) 38%, var(--color-red-400));
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
   --habit-fill-success-bg: color-mix(in srgb, var(--habit-tile-success-bg) 32%, var(--ui-bg));
-  --habit-fill-success-edge: color-mix(in srgb, var(--habit-tile-success-bg) 52%, var(--ui-border));
+  --habit-fill-success-edge: var(--habit-tile-success-bg);
   --habit-fill-warning-bg: color-mix(in srgb, var(--habit-tile-warning-bg) 46%, var(--ui-bg));
-  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 64%, var(--ui-border));
+  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 74%, var(--ui-border));
   --habit-fill-error-bg: color-mix(in srgb, var(--habit-tile-error-bg) 40%, var(--ui-bg));
-  --habit-fill-error-edge: color-mix(in srgb, var(--habit-tile-error-bg) 78%, var(--ui-border));
+  --habit-fill-error-edge: var(--habit-tile-error-bg);
   --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-border) 11%, transparent);
   --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-border) 24%, transparent);
   --habit-center-success: color-mix(in srgb, var(--color-green-800) 84%, var(--ui-text));
@@ -1904,9 +1904,9 @@ button.mobile-ledger-card:active,
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
   --habit-fill-success-bg: color-mix(in srgb, var(--color-green-300) 38%, var(--ui-bg));
-  --habit-fill-success-edge: color-mix(in srgb, var(--color-green-300) 78%, var(--ui-bg));
+  --habit-fill-success-edge: color-mix(in srgb, var(--color-green-300) 98%, var(--ui-bg));
   --habit-fill-warning-bg: color-mix(in srgb, var(--journal-amber-badge) 28%, transparent);
-  --habit-fill-warning-edge: color-mix(in srgb, var(--color-amber-300) 86%, transparent);
+  --habit-fill-warning-edge: color-mix(in srgb, var(--color-amber-300) 98%, transparent);
   --habit-fill-error-bg: color-mix(in srgb, var(--color-red-300) 46%, var(--ui-bg));
   --habit-fill-error-edge: color-mix(in srgb, var(--color-red-200) 88%, var(--ui-bg));
   --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-color-neutral-300) 10%, transparent);
@@ -1968,8 +1968,8 @@ button.mobile-ledger-card:active,
   --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 92%, var(--ui-color-neutral-700) 8%);
   --home-panel-secondary-action-hover-border: color-mix(in srgb, white 18%, var(--ui-border) 82%);
   --home-panel-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
-  --home-card-accent-top-strength: 27%;
-  --home-card-accent-bottom-strength: 15%;
+  --home-card-accent-top-strength: 38%;
+  --home-card-accent-bottom-strength: 22%;
   --home-card-accent-radial-x: 166%;
   --home-card-accent-radial-y: 164%;
   --home-card-accent-radial-focus-y: 54%;

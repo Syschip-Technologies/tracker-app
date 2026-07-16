@@ -94,7 +94,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
       return {
         label: 'Journal Entry',
         detailLabel: 'From your journal',
-        icon: 'i-lucide-notebook-pen',
+        icon: 'i-lucide-book-marked',
         supportingLabel: 'Journal memory'
       };
     case 'media-day':
@@ -456,7 +456,7 @@ watch(
             <span class="sr-only">Open resurfacing source</span>
           </button>
           <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
-            <UIcon name="game-icons:journey" class="pointer-events-none size-5 shrink-0 text-default" />
+            <UIcon name="i-ion-footsteps" class="pointer-events-none size-5 shrink-0 text-default" />
             <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
               From Your Journey
             </h2>

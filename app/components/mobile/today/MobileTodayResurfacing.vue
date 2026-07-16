@@ -211,7 +211,7 @@ watch(
   <div ref="cardShell" class="mobile-today-resurfacing-shell">
     <MobileLedgerCard
       label="From Your Journey"
-      icon="game-icons:journey"
+      icon="i-ion-footsteps"
       tone="resurfacing"
       class="mobile-today-resurfacing"
       :data-source-tone="tone"
@@ -290,7 +290,7 @@ watch(
         </MobileResurfacingMedia>
 
         <div v-else class="mobile-resurfacing-slide mobile-today-resurfacing-fallback mt-3">
-          <UIcon name="game-icons:journey" class="size-10" />
+          <UIcon name="i-ion-footsteps" class="size-10" />
           <strong>{{ props.card.headline }}</strong>
         </div>
 

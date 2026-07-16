@@ -87,7 +87,7 @@ const chooseOption = (optionId: string) => {
 <template>
   <MobileLedgerCard
     label="Journal"
-    icon="i-lucide-notebook-pen"
+    icon="i-lucide-book-marked"
     class="mobile-today-journal"
     :class="{ 'home-dashboard-card': Boolean(journalAccent) }"
     :data-swatch="journalAccent?.swatch ?? 'neutral'"
