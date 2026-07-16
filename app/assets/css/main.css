@@ -1738,6 +1738,7 @@ button.mobile-ledger-card:active,
   --mobile-today-sheet-text: var(--color-neutral-50);
   --mobile-today-sheet-muted: var(--ui-color-neutral-300);
   --mobile-today-sheet-border: color-mix(in srgb, var(--ui-color-neutral-600) 58%, transparent);
+  --home-resurfacing-accent-journal: var(--color-blue-500);
 
   /* background and surface tokens (dark) */
   --ui-bg: var(--ui-color-neutral-900);
