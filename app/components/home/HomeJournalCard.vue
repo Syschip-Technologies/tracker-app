@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
         class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Journal page"
       >
-        <UIcon name="i-lucide-notebook-pen" class="size-4 mr-1" />
+        <UIcon name="i-lucide-book-marked" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
       </NuxtLink>
     </template>
@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
             class="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-default/60 bg-default/45 px-3 text-xs font-semibold leading-none text-muted"
             aria-label="Long journal entry saved"
           >
-            <UIcon name="i-lucide-notebook-pen" class="size-3.5" />
+            <UIcon name="i-lucide-book-marked" class="size-3.5" />
           </span>
         </div>
 
