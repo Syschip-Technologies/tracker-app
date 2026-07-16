@@ -241,7 +241,9 @@
       gap: 1px;
       padding: 7px 4px 6px;
       border-radius: 10px;
-      border: 1px solid transparent;
+      background: color-mix(in srgb, var(--lg-accent) 4%, var(--lg-h-base));
+      border: 1px solid color-mix(in srgb, var(--lg-accent) 9%, var(--lg-card-border));
+      box-shadow: inset 0 1px 0 color-mix(in srgb, white 42%, transparent);
     }
     .jl-msc-tile .val {
       font-family: var(--ff-display); font-size: 17px; font-weight: 800;
@@ -252,13 +254,6 @@
       text-transform: uppercase; letter-spacing: 0.06em;
       color: var(--lg-muted); margin-top: 1px;
     }
-    .jl-msc-tile:nth-child(1) { background: color-mix(in srgb, #3b82f6 10%, var(--lg-h-base)); border-color: color-mix(in srgb, #3b82f6 12%, transparent); }
-    .jl-msc-tile:nth-child(2) { background: color-mix(in srgb, #8b5cf6 9%, var(--lg-h-base)); border-color: color-mix(in srgb, #8b5cf6 11%, transparent); }
-    .jl-msc-tile:nth-child(3) { background: color-mix(in srgb, #0d9488 9%, var(--lg-h-base)); border-color: color-mix(in srgb, #0d9488 11%, transparent); }
-    .jl-msc-tile:nth-child(1) .val { color: #2563eb; }
-    .jl-msc-tile:nth-child(2) .val { color: #7c3aed; }
-    .jl-msc-tile:nth-child(3) .val { color: #0f766e; }
-
     /* Mood bar */
     .jl-msc-bar-wrap { margin-top: 9px; }
     .jl-msc-status-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
@@ -286,19 +281,21 @@
     .jl-msc-bar-line { display: flex; align-items: center; gap: 7px; }
     .jl-msc-bar-line .jl-msc-bar { flex: 1; min-width: 0; }
     .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) {
-      display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+      display: grid; grid-template-columns: auto minmax(0, 1fr);
       align-items: center; column-gap: 7px; row-gap: 5px;
     }
     .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) .jl-msc-bar-lbl { grid-column: 1; grid-row: 1; }
-    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) .jl-msc-legend { grid-column: 2 / -1; grid-row: 1; }
-    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) .jl-msc-bar { grid-column: 1 / 3; grid-row: 2; width: 100%; }
-    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) > .jl-msc-inline-toggle { grid-column: 3; grid-row: 2; }
-    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)):not(:has(> .jl-msc-inline-toggle)) .jl-msc-bar { grid-column: 1 / -1; }
+    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) .jl-msc-legend { grid-column: 2; grid-row: 1; }
+    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) .jl-msc-bar { grid-column: 1 / -1; grid-row: 2; width: 100%; }
     .jl-msc-inline-toggle {
       width: 20px; height: 20px; border-radius: 50%; flex: 0 0 20px;
       display: inline-flex; align-items: center; justify-content: center;
       background: color-mix(in srgb, var(--lg-accent) 10%, var(--lg-h-base));
       color: var(--lg-accent);
+    }
+    .jl-msc-status-toggle-row {
+      height: 16px; margin-top: 4px;
+      display: flex; align-items: center; justify-content: center;
     }
 
     /* Tag strip */
@@ -789,10 +786,12 @@
                           <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
                           <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
                         </div>
-                        <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
                       </div>
                     </div>
                   </div>
+                </div>
+                <div class="jl-msc-status-toggle-row">
+                  <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
                 </div>
                 <div class="jl-msc-tags-block collapsed">
                   <div class="jl-msc-bar-lbl">Tags</div>
@@ -897,9 +896,11 @@
                   <div class="jl-msc-status"><div class="jl-msc-bar-wrap">
                     <div class="jl-msc-bar-lbl">Mood</div>
                     <div class="jl-msc-bar"><div class="jl-msc-bar-seg" style="width:72%;background:var(--lg-done-ac);"></div><div class="jl-msc-bar-seg" style="width:18%;background:var(--lg-prog-ac);"></div><div class="jl-msc-bar-seg" style="width:10%;background:var(--lg-behind-ac);"></div></div>
-                    <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
                     <div class="jl-msc-legend"><div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">20</span></div><div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">5</span></div><div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">3</span></div></div>
                   </div></div>
+                </div>
+                <div class="jl-msc-status-toggle-row">
+                  <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
                 </div>
                 <div class="jl-msc-tags-block collapsed">
                   <div class="jl-msc-bar-lbl">Tags</div>
@@ -1003,7 +1004,6 @@
                         <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
                         <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
                       </div>
-                      <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg></span>
                       <div class="jl-msc-legend">
                         <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
                         <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
@@ -1044,6 +1044,9 @@
                       </div>
                     </div>
                   </div>
+                </div>
+                <div class="jl-msc-status-toggle-row">
+                  <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg></span>
                 </div>
 
                 <div class="jl-msc-tags-block expanded">
