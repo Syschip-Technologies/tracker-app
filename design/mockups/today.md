@@ -6,32 +6,33 @@
 
 Today has one job: capture a mood, a habit, and a sentence quickly. The redesign keeps the established order—resurfacing, Journal, Habits, My Story—but removes the feeling of a dashboard made from equally loud cards.
 
-The visual system is neutral paper, ink, fog, and one functional blue. Green, amber, and red appear only for real state. The date remains typographic and phases become a quiet contextual row rather than a second header. Rounded geometry is retained, but shadows and tinted surfaces are limited to elements that need separation or meaning.
+The visual system is neutral paper, ink, fog, and one functional blue. Green, amber, and red appear only for real state. The full date now carries the header hierarchy while the weekday becomes a compact contextual label. Phases remain a quiet contextual row rather than a second header. Rounded geometry is retained, but shadows and tinted surfaces are limited to elements that need separation or meaning.
 
 ## Interaction model
 
-- Resurfacing remains first whenever present and can be dismissed.
+- Resurfacing remains first whenever present and can be dismissed. Its body follows the content-specific patterns established in `mobile-resurfacing.html`: quote ledger for Journal memories and numeral echo for habit achievements.
 - Journal summary and statuses autosave; Add details opens the full Journal entry.
 - Habits retain four server buckets with live counts.
 - Habit progress uses fill width for quantity and color for state.
 - Boolean habits complete in one tap; measured habits require an explicit Save.
-- My Story exposes New phase and Add event without competing with daily capture.
+- My Story returns to the earlier label-and-equal-actions layout, restyled in the current visual system.
 
 ## Screens
 
 ### Today — Daily Ledger
 
-- **Header:** Weekday and full date share one calm paper header. Active phases stay visible as compact dot labels.
-- **Memory:** From Your Journey becomes a slim editorial strip with thumbnail, lookback, title, position, and dismiss. It stays first without dominating the viewport.
+- **Header:** The full date leads; the weekday is a small uppercase orientation cue. Active phases stay visible as compact dot labels.
+- **Memory:** From Your Journey uses the dedicated Journal quote-ledger design with source, lookback, editorial quote, source link, and dismiss controls.
 - **Journal:** The summary prompt and selected statuses occupy one compact capture surface. Series names remain visible, and secondary details stay behind Add details.
-- **Habits:** Filters are a short single row. Habits render as full-width ledger rows rather than a two-column tile grid, improving names, progress values, and tap targets.
-- **Story:** Two quiet actions close the scroll without becoming another primary card.
+- **Habits:** Filters are a short single row. Habits render as full-width color-bar ledger rows, with the oversized checkbox circles removed. Completion is communicated by fill, value, and a compact check next to Done.
+- **Story:** The earlier stacked label plus two equal actions closes the scroll without becoming another primary card.
 
 ### Today — Day Captured
 
 - A restrained Day captured state replaces celebratory chrome. It confirms completion without changing the page structure.
 - Saved Journal content and selected statuses remain visible.
-- Completed habits use the same rows and progress language as the default state, now filled green and checked.
+- Completed habits use the same rows and progress language as the default state, now filled green with compact checked labels.
+- The resurfaced habit milestone uses the dedicated numeral-echo composition rather than the generic media card.
 
 ### Habit Log — Boolean
 
