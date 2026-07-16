@@ -127,7 +127,7 @@ const statusOptions = [
         </p>
       </MobileLedgerCard>
 
-      <MobileLedgerCard label="From your journey" icon="i-lucide-signpost" tone="resurfacing">
+      <MobileLedgerCard label="From your journey" icon="i-ion-footsteps" tone="resurfacing">
         <template #action>
           <button type="button" class="mobile-flat-icon-button" aria-label="Dismiss resurfaced memory">
             <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
