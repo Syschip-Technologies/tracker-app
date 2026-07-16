@@ -2,7 +2,7 @@ import type { Ref } from 'vue';
 import { storyPayloadSchema } from '~~/lib/domain/story';
 
 export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
-  const requestFetch = useRequestFetch();
+  const appApi = useAppApi();
   const storyData = useStoryData();
 
   const result = useAsyncData(
@@ -12,7 +12,7 @@ export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
         return null;
       }
 
-      const payload = await requestFetch('/api/story', { signal });
+      const payload = await appApi.fetchApi('/api/story', { signal });
       return storyPayloadSchema.parse(payload ?? {});
     },
     {

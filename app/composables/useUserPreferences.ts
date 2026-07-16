@@ -176,6 +176,7 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
 
 export function useUserPreferences() {
   const nuxtApp = useNuxtApp();
+  const appApi = useAppApi();
   const normalizeThemeMode = (value: string | null | undefined): 'light' | 'dark' | null => {
     return value === 'light' || value === 'dark' ? value : null;
   };
@@ -528,7 +529,7 @@ export function useUserPreferences() {
     const seq = ++writeSeq.value;
     isSaving.value = true;
     try {
-      const response = await $fetch<{ prefs: UserPreferences; updatedAt: string }>('/api/preferences', {
+      const response = await appApi.fetchApi<{ prefs: UserPreferences; updatedAt: string }>('/api/preferences', {
         method: 'PUT',
         body: prefs
       });
@@ -570,7 +571,7 @@ export function useUserPreferences() {
 
     fetchPromise = (async () => {
       try {
-        const response = await $fetch<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
+        const response = await appApi.fetchApi<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
 
         // If local state changed while this request was in-flight, never apply the
         // fetched snapshot over the user's latest in-memory preferences.

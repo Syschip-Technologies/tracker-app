@@ -33,6 +33,8 @@ const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntri
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
 const { isDemoMode } = useDemoMode();
+const toast = useToast();
+const modalOpeningId = ref<string | null>(null);
 
 const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill, weekStartsOn } = useUserPreferences();
 
@@ -1105,7 +1107,7 @@ watch(
     if (status === 'pending') return;
     const requests = entryPreloadRequests.value;
     if (!requests.length) return;
-    await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
+    await Promise.allSettled(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
   },
   { immediate: true }
 );
@@ -1155,12 +1157,26 @@ function toggleSectionExpanded(key: HabitSectionKey) {
   expandedBySection[key].value = !expandedBySection[key].value;
 }
 
-function openTodayModal(habitId: string, dateKey = todayKey.value) {
+async function openTodayModal(habitId: string, dateKey = todayKey.value) {
+  if (modalOpeningId.value) return;
   const habit = activeHabitsById.value[habitId];
   if (!habit) return;
-  modalHabit.value = habit;
-  modalDate.value = dateKey;
-  modalOpen.value = true;
+  modalOpeningId.value = habitId;
+  try {
+    await fetchEntries([habitId], { from: dateKey, to: dateKey }, { force: true });
+    modalHabit.value = habit;
+    modalDate.value = dateKey;
+    modalOpen.value = true;
+  } catch (error) {
+    console.error('[Habits] failed to refresh entry before opening', error);
+    toast.add({
+      title: 'Could not load this entry',
+      description: 'Check your connection and try again.',
+      color: 'error'
+    });
+  } finally {
+    if (modalOpeningId.value === habitId) modalOpeningId.value = null;
+  }
 }
 
 function openChart(habitId: string) {

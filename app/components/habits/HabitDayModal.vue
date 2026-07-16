@@ -22,6 +22,7 @@ const emit = defineEmits<{
 
 const saving = ref(false);
 const toast = useToast();
+const appApi = useAppApi();
 const saveTokens = new Map<string, string>();
 const MAX_ENTRIES_PER_DAY = 10;
 const entries = ref<number[]>([0]);
@@ -628,19 +629,18 @@ async function resetDayToDefaults() {
   }
 
   const beforeEntries = (entriesMap.value[habitId] || []).slice();
-  const nextList = beforeEntries.filter((e) => e.entryDate !== dateKey);
 
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}:reset`;
   saveTokens.set(key, token);
 
   // Optimistic remove + reset UI.
-  entriesMap.value = { ...entriesMap.value, [habitId]: nextList };
+  removeLocal(habitId, dateKey);
   initDefaults();
   emit('optimistic');
 
   try {
-    await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
+    await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
     if (saveTokens.get(key) !== token) return;
     emit('saved');
   } catch (err) {
@@ -731,8 +731,6 @@ async function confirm() {
       )
     );
 
-  const optimisticEntryId = `${habitId}:${dateKey}`;
-  const hasPersistedExisting = Boolean(existing?.id && existing.id !== optimisticEntryId);
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}`;
   saveTokens.set(key, token);
@@ -750,9 +748,7 @@ async function confirm() {
 
     void (async () => {
       try {
-        if (hasPersistedExisting && existing) {
-          await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
-        }
+        await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
         if (saveTokens.get(key) !== token) return;
         emit('saved');
       } catch (err) {
@@ -796,18 +792,10 @@ async function confirm() {
 
   void (async () => {
     try {
-      let saved: HabitEntry | null = null;
-      if (hasPersistedExisting && existing) {
-        saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries/${existing.id}`, {
-          method: 'PUT',
-          body: basePayload
-        });
-      } else {
-        saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries`, {
-          method: 'POST',
-          body: basePayload
-        });
-      }
+      const saved = await appApi.fetchApi<HabitEntry>(`/api/habits/${habitId}/entries/by-date/${dateKey}`, {
+        method: 'PUT',
+        body: basePayload
+      });
 
       if (saveTokens.get(key) !== token) return;
 

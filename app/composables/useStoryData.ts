@@ -32,6 +32,7 @@ type StoryEventMediaResponse = { items: StoryEventMediaItem[] };
 
 export function useStoryData() {
   const nuxtApp = useNuxtApp();
+  const appApi = useAppApi();
   const phases = useState<StoryPhase[]>('story.phases', () => []);
   const events = useState<StoryEvent[]>('story.events', () => []);
   const isLoading = useState<boolean>('story.loading', () => false);
@@ -97,7 +98,7 @@ export function useStoryData() {
 
     const request = (async () => {
       try {
-        const payload = await $fetch('/api/story');
+        const payload = await appApi.fetchApi('/api/story');
         const parsed = storyPayloadSchema.parse(payload ?? {});
         setPayload(parsed);
         return parsed;
@@ -143,7 +144,7 @@ export function useStoryData() {
     isReady.value = true;
 
     try {
-      const created = await $fetch<StoryPhase>('/api/story/phases', { method: 'POST', body: payload });
+      const created = await appApi.fetchApi<StoryPhase>('/api/story/phases', { method: 'POST', body: payload });
       phases.value = (phases.value || []).map((p) => (p.id === tempId ? created : p));
       return created;
     } catch (err) {
@@ -172,7 +173,7 @@ export function useStoryData() {
     phases.value = next;
 
     try {
-      const updated = await $fetch<StoryPhase>(`/api/story/phases/${id}`, { method: 'PUT', body: patch });
+      const updated = await appApi.fetchApi<StoryPhase>(`/api/story/phases/${id}`, { method: 'PUT', body: patch });
       const idx2 = phases.value.findIndex((p) => p.id === id);
       if (idx2 !== -1) {
         const next2 = [...phases.value];
@@ -191,7 +192,7 @@ export function useStoryData() {
     phases.value = (phases.value || []).filter((p) => p.id !== id);
 
     try {
-      await $fetch(`/api/story/phases/${id}`, { method: 'DELETE' });
+      await appApi.fetchApi(`/api/story/phases/${id}`, { method: 'DELETE' });
     } catch (err) {
       phases.value = snapshot;
       throw err;
@@ -219,7 +220,7 @@ export function useStoryData() {
     isReady.value = true;
 
     try {
-      const created = await $fetch<StoryEvent>('/api/story/events', { method: 'POST', body: payload });
+      const created = await appApi.fetchApi<StoryEvent>('/api/story/events', { method: 'POST', body: payload });
       events.value = (events.value || []).map((e) => (e.id === tempId ? created : e));
       return created;
     } catch (err) {
@@ -248,7 +249,7 @@ export function useStoryData() {
     events.value = next;
 
     try {
-      const updated = await $fetch<StoryEvent>(`/api/story/events/${id}`, { method: 'PUT', body: patch });
+      const updated = await appApi.fetchApi<StoryEvent>(`/api/story/events/${id}`, { method: 'PUT', body: patch });
       const idx2 = events.value.findIndex((e) => e.id === id);
       if (idx2 !== -1) {
         const next2 = [...events.value];
@@ -267,7 +268,7 @@ export function useStoryData() {
     events.value = (events.value || []).filter((e) => e.id !== id);
 
     try {
-      await $fetch(`/api/story/events/${id}`, { method: 'DELETE' });
+      await appApi.fetchApi(`/api/story/events/${id}`, { method: 'DELETE' });
     } catch (err) {
       events.value = snapshot;
       throw err;
@@ -275,14 +276,14 @@ export function useStoryData() {
   };
 
   const listEventMedia = async (eventId: string) => {
-    const res = await $fetch<StoryEventMediaResponse>(`/api/story/events/${eventId}/media`);
+    const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/events/${eventId}/media`);
     const items = res.items ?? [];
     replaceEventMedia(eventId, items);
     return items;
   };
 
   const attachEventMedia = async (eventId: string, payload: StoryEventMediaAttachInput) => {
-    const res = await $fetch<StoryEventMediaResponse>(`/api/story/events/${eventId}/media`, {
+    const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/events/${eventId}/media`, {
       method: 'POST',
       body: payload
     });
@@ -292,7 +293,7 @@ export function useStoryData() {
   };
 
   const detachEventMedia = async (eventId: string, mediaId: string) => {
-    const res = await $fetch<StoryEventMediaResponse>(`/api/story/events/${eventId}/media/${mediaId}`, {
+    const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/events/${eventId}/media/${mediaId}`, {
       method: 'DELETE'
     });
     const items = res.items ?? [];
@@ -301,14 +302,14 @@ export function useStoryData() {
   };
 
   const listPhaseMedia = async (phaseId: string) => {
-    const res = await $fetch<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media`);
+    const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media`);
     const items = res.items ?? [];
     replacePhaseMedia(phaseId, items);
     return items;
   };
 
   const attachPhaseMedia = async (phaseId: string, payload: StoryEventMediaAttachInput) => {
-    const res = await $fetch<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media`, {
+    const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media`, {
       method: 'POST',
       body: payload
     });
@@ -318,7 +319,7 @@ export function useStoryData() {
   };
 
   const detachPhaseMedia = async (phaseId: string, mediaId: string) => {
-    const res = await $fetch<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media/${mediaId}`, {
+    const res = await appApi.fetchApi<StoryEventMediaResponse>(`/api/story/phases/${phaseId}/media/${mediaId}`, {
       method: 'DELETE'
     });
     const items = res.items ?? [];

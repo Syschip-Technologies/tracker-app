@@ -67,6 +67,7 @@ export type ModalHabit = {
 
 export function useHabitsApi() {
   const nuxtApp = useNuxtApp();
+  const appApi = useAppApi();
   const items = useState<Habit[]>('habits.api.items', () => []);
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
@@ -253,7 +254,7 @@ export function useHabitsApi() {
       const startedAt = Date.now();
       try {
         const res = await retryWithBackoff(
-          () => $fetch<Habit[]>('/api/habits'),
+          () => appApi.fetchApi<Habit[]>('/api/habits'),
           {
             maxRetries: 3,
             initialDelay: 300,
@@ -524,12 +525,12 @@ export function useHabitsApi() {
     try {
       let updatedHabit: Habit | null = null;
       if (Object.keys(patch).length > 0) {
-        updatedHabit = await $fetch<Habit>(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
+        updatedHabit = await appApi.fetchApi<Habit>(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
       }
 
       if (shouldCreateConfig) {
         const chartCache = useHabitChartCache();
-        const createdConfig = await $fetch<Habit['currentConfig']>(`/api/habits/${habitId}/configs`, {
+        const createdConfig = await appApi.fetchApi<Habit['currentConfig']>(`/api/habits/${habitId}/configs`, {
           method: 'POST',
           body: nextConfig
         });
@@ -634,7 +635,7 @@ export function useHabitsApi() {
       persist();
 
       try {
-        const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
+        const created = await appApi.fetchApi<Habit>('/api/habits', { method: 'POST', body: payload });
         items.value = (items.value || []).map((h) => (h.id === habitId ? created : h));
         lastFetchedAt.value = Date.now();
         persist();
@@ -668,7 +669,7 @@ export function useHabitsApi() {
       persist();
 
       try {
-        await $fetch(`/api/habits/${id}`, { method: 'DELETE' });
+        await appApi.fetchApi(`/api/habits/${id}`, { method: 'DELETE' });
       } catch (err) {
         console.error('[useHabitsApi] deleteHabit failed, rolling back', err);
         captureHandledError(err, {
@@ -697,7 +698,7 @@ export function useHabitsApi() {
     persist();
 
     try {
-      await $fetch('/api/habits/order', { method: 'PUT', body: { order: ids } });
+      await appApi.fetchApi('/api/habits/order', { method: 'PUT', body: { order: ids } });
       lastFetchedAt.value = Date.now();
       persist();
     } catch (err) {
