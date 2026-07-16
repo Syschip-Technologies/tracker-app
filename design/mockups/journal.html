@@ -167,8 +167,14 @@
     .jl-day-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--lg-divider); }
     .jl-day-row:last-child { border-bottom: none; }
     .jl-day-row.week-end {
-      margin-bottom: 4px;
-      border-bottom: 3px double var(--lg-divider);
+      position: relative;
+      margin-bottom: 7px;
+      border-bottom: 1px solid var(--lg-divider);
+    }
+    .jl-day-row.week-end::after {
+      content: '';
+      position: absolute; left: 0; right: 0; bottom: -4px;
+      height: 1px; background: var(--lg-divider);
     }
     .jl-day-badge { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--lg-h-base); }
     .jl-day-badge .num { font-family: var(--ff-display); font-size: 15px; font-weight: 800; line-height: 1; color: var(--lg-heading); }
