@@ -32,7 +32,7 @@ const { journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreference
 
 const savedButtonClass = computed(() => {
   return props.isSaving
-    ? 'border-transparent bg-[color:var(--home-journal-saving-bg)] text-[var(--home-journal-saving-text)]'
+    ? 'border-[color:var(--home-journal-saving-border)] bg-[color:var(--home-journal-saving-bg)] text-[var(--home-journal-saving-text)]'
     : 'border-[color:var(--home-journal-saved-border)] bg-[color:var(--home-journal-saved-bg)] text-[var(--home-journal-saved-text)]';
 });
 
