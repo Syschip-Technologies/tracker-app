@@ -10,7 +10,7 @@ The visual system is neutral paper, ink, fog, and one functional blue. Green, am
 
 ## Interaction model
 
-- Resurfacing remains first whenever present and can be dismissed. Its body follows the content-specific patterns established in `mobile-resurfacing.html`: quote ledger for Journal memories and numeral echo for habit achievements.
+- Resurfacing remains first whenever present. The cards directly reuse the structure, dimensions, tone mixing, typography, metadata, quote gutters, numeral echo, celebration block, and SVG utility actions established in `mobile-resurfacing.html`.
 - Journal summary and statuses autosave; Add details opens the full Journal entry.
 - Habits retain four server buckets with live counts.
 - Habit progress uses fill width for quantity and color for state.
@@ -22,10 +22,11 @@ The visual system is neutral paper, ink, fog, and one functional blue. Green, am
 ### Today — Daily Ledger
 
 - **Header:** The full date leads; the weekday is a small uppercase orientation cue. Active phases stay visible as compact dot labels.
-- **Memory:** From Your Journey uses the dedicated Journal quote-ledger design with source, lookback, editorial quote, source link, and dismiss controls.
+- **Memory:** From Your Journey is a direct in-context port of the dedicated Journal quote-ledger design, including the Journey, view, share, and Journal source icons used by the web-rendered icon system.
 - **Journal:** The summary prompt and selected statuses occupy one compact capture surface. Series names remain visible, and secondary details stay behind Add details.
 - **Habits:** Filters are a short single row. Habits render as full-width color-bar ledger rows, with the oversized checkbox circles removed. Completion is communicated by fill, value, and a compact check next to Done.
 - **Story:** The earlier stacked label plus two equal actions closes the scroll without becoming another primary card.
+- **Icons:** Navigation, My Story actions, resurfacing utilities, completion feedback, and full-screen Journey actions use the same Lucide-style SVG symbol language as the web mockups; arbitrary text glyphs are avoided for interface actions.
 
 ### Today — Day Captured
 
