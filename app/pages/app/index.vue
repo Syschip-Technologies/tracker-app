@@ -13,6 +13,9 @@ definePageMeta({ appView: 'home' });
 const todayKey = useTodayKeyState().value;
 const { isPreview, useMobileShell } = useMobileShellRuntime();
 const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
+const nativeLifecycle = useNativeLifecycle();
+const nativeNetwork = useNativeNetworkState();
+const appApi = useAppApi();
 
 const supabaseUser = useSupabaseUser();
 const {
@@ -25,7 +28,8 @@ const {
 } = useHomeData();
 const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
-const { map: habitEntriesMap } = useHabitEntries();
+const { map: habitEntriesMap, fetchEntries: fetchHabitEntries } = useHabitEntries();
+const toast = useToast();
 const { upsertDay, getDay } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
@@ -50,7 +54,10 @@ const statusSelectionsDraft = ref<JournalStatusSelections>(initialHomeJournalDra
 const journalDraftInitialized = ref(initialHomeJournalDraft.initialized);
 const journalDraftTouched = ref(false);
 let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let removeNativeResumeListener: (() => void) | null = null;
+let homePageUnmounted = false;
 const habitDayModalOpen = ref(false);
+const habitDayOpeningId = ref<string | null>(null);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
@@ -508,7 +515,7 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
   }
 
   try {
-    await $fetch('/api/home/resurfacing/seen', {
+    await appApi.fetchApi('/api/home/resurfacing/seen', {
       method: 'POST',
       body: {
         resurfacingKey: card.resurfacingKey,
@@ -543,7 +550,40 @@ watch(
   { immediate: true }
 );
 
+const refreshTodayAcrossDevices = async () => {
+  if (!useMobileShell.value) return;
+  await habitsApi.refresh({ force: true, silent: true });
+  const habitIds = activeHabits.value.map((habit) => habit.id);
+  await Promise.allSettled([
+    refreshHome({ force: true, silent: true, forDate: todayKey }),
+    habitIds.length
+      ? fetchHabitEntries(habitIds, { from: todayKey, to: todayKey }, { force: true })
+      : Promise.resolve()
+  ]);
+};
+
+onMounted(() => {
+  void nativeLifecycle.onResume(refreshTodayAcrossDevices).then((removeListener) => {
+    if (homePageUnmounted) {
+      removeListener();
+      return;
+    }
+    removeNativeResumeListener = removeListener;
+  });
+});
+
+watch(
+  () => nativeNetwork.reconnectTick.value,
+  (tick, previousTick) => {
+    if (!useMobileShell.value || tick <= (previousTick ?? 0)) return;
+    void refreshTodayAcrossDevices();
+  }
+);
+
 onBeforeUnmount(() => {
+  homePageUnmounted = true;
+  removeNativeResumeListener?.();
+  removeNativeResumeListener = null;
   clearResurfacingSeenTimer();
   resetQuickJournalAutosave();
 });
@@ -608,17 +648,31 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
 
 const openHabitDayForToday = async (habitId: string) => {
   if (!habitId) return;
+  if (habitDayOpeningId.value) return;
 
+  habitDayOpeningId.value = habitId;
   let habit = activeHabitsById.value[habitId] ?? null;
-  if (!habit) {
-    await habitsApi.refresh({ force: true, silent: true });
-    habit = activeHabitsById.value[habitId] ?? null;
-  }
-  if (!habit) return;
+  try {
+    if (!habit) {
+      await habitsApi.refresh({ force: true, silent: true });
+      habit = activeHabitsById.value[habitId] ?? null;
+    }
+    if (!habit) return;
 
-  habitDayModalHabit.value = habit;
-  habitDayModalDate.value = todayKey;
-  habitDayModalOpen.value = true;
+    await fetchHabitEntries([habitId], { from: todayKey, to: todayKey }, { force: true });
+    habitDayModalHabit.value = habit;
+    habitDayModalDate.value = todayKey;
+    habitDayModalOpen.value = true;
+  } catch (error) {
+    console.error('[home] failed to refresh habit entry before opening', error);
+    toast.add({
+      title: 'Could not load this entry',
+      description: 'Check your connection and try again.',
+      color: 'error'
+    });
+  } finally {
+    if (habitDayOpeningId.value === habitId) habitDayOpeningId.value = null;
+  }
 };
 
 const handleHabitDaySaved = () => {

@@ -75,6 +75,7 @@ const {
 } = useUserPreferences();
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
+const appApi = useAppApi();
 
 const {
   phases,
@@ -224,7 +225,7 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
     }
 
     if (payload.phoneDraftId) {
-      const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
+      const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
         method: 'POST',
         body: { phaseId: savedPhaseId }
       });
@@ -427,7 +428,7 @@ const cleanupUploadedPaths = async (pathnames: Array<string | null | undefined>)
 
   await Promise.all(unique.map(async (pathname) => {
     try {
-      await $fetch(`/api/media/blob/remove/${encodePathForApi(pathname)}`, { method: 'DELETE' });
+      await appApi.fetchApi(`/api/media/blob/remove/${encodePathForApi(pathname)}`, { method: 'DELETE' });
     } catch {
       // Best-effort blob cleanup.
     }
@@ -526,7 +527,7 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
     }
 
     if (payload.phoneDraftId) {
-      const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
+      const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
         method: 'POST',
         body: { eventId: savedEventId }
       });

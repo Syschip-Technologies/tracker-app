@@ -328,7 +328,7 @@ const commitJournalStatusSeries = (nextSeries: JournalStatusSeries[]) => {
 const cleanupDeletedStatusOptions = async (items: Array<{ seriesId: string; optionId: string }>) => {
   if (items.length === 0) return true;
   try {
-    await $fetch('/api/journal/metadata-cleanup', {
+    await appApi.fetchApi('/api/journal/metadata-cleanup', {
       method: 'POST',
       body: { statusOptions: items, tagIds: [] }
     });
@@ -341,7 +341,7 @@ const cleanupDeletedStatusOptions = async (items: Array<{ seriesId: string; opti
 
 const hasConfirmedStatusUsage = async (seriesId: string, optionId: string) => {
   try {
-    const result = await $fetch<{ usedDays: number }>('/api/journal/metadata-usage', {
+    const result = await appApi.fetchApi<{ usedDays: number }>('/api/journal/metadata-usage', {
       query: { kind: 'status', seriesId, optionId }
     });
     return Number(result.usedDays) > 0;

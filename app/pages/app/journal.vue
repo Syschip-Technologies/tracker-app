@@ -13,6 +13,7 @@ definePageMeta({
   middleware: 'auth',
   appView: 'journal'
 });
+const appApi = useAppApi();
 
 const {
   mode,
@@ -387,7 +388,7 @@ watch(
     prefetchedRanges.value[key] = true;
 
     try {
-      const payload = appDataSchema.parse(await $fetch('/api/app-data', {
+      const payload = appDataSchema.parse(await appApi.fetchApi('/api/app-data', {
         query: { from: prev.from, to: prev.to }
       }));
       applyFetchedData(payload, { range: prev });
