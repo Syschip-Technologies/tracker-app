@@ -343,11 +343,16 @@
   --app-skeleton-highlight: rgb(255 255 255 / 0.28);
   --app-skeleton-shadow: rgb(15 23 42 / 0.05);
   --app-skeleton-wash: rgb(255 255 255 / 0.14);
-  --home-journal-saving-bg: color-mix(in srgb, var(--color-green-500) 18%, var(--habit-modal-flat-bg));
-  --home-journal-saving-text: color-mix(in srgb, var(--color-green-500) 78%, var(--ui-text));
+  --home-journal-action-success-accent: color-mix(in srgb, var(--color-green-500) 84%, var(--home-journal-action-accent) 16%);
+  --home-journal-save-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 18%, var(--home-panel-elevated-bg));
+  --home-journal-save-hover-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 24%, var(--home-panel-elevated-bg));
+  --home-journal-save-border: color-mix(in srgb, var(--color-green-500) 46%, transparent);
+  --home-journal-save-text: var(--color-green-700);
+  --home-journal-saving-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 24%, var(--home-panel-elevated-bg));
+  --home-journal-saving-border: color-mix(in srgb, var(--color-green-500) 56%, transparent);
+  --home-journal-saving-text: var(--color-green-700);
   --home-journal-saving-icon-bg: transparent;
-  --home-journal-saved-accent: color-mix(in srgb, var(--color-green-500) 84%, var(--home-journal-action-accent) 16%);
-  --home-journal-saved-bg: color-mix(in srgb, var(--home-journal-saved-accent) 12%, var(--home-panel-elevated-bg));
+  --home-journal-saved-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 18%, var(--home-panel-elevated-bg));
   --home-journal-saved-border: color-mix(in srgb, var(--color-green-500) 52%, transparent);
   --home-journal-saved-text: var(--color-green-700);
   --home-journal-saved-icon-bg: transparent;
@@ -1995,11 +2000,16 @@ button.mobile-ledger-card:active,
   --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
   --home-active-phase-pill-border: var(--app-soft-primary-border);
   --home-active-phase-pill-text: var(--app-soft-primary-text);
-  --home-journal-saving-bg: color-mix(in srgb, var(--color-green-500) 18%, var(--habit-modal-flat-bg));
-  --home-journal-saving-text: color-mix(in srgb, var(--color-green-500) 78%, var(--ui-text));
+  --home-journal-action-success-accent: color-mix(in srgb, var(--color-green-400) 84%, var(--home-journal-action-accent) 16%);
+  --home-journal-save-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 20%, var(--home-panel-elevated-bg));
+  --home-journal-save-hover-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 26%, var(--home-panel-elevated-bg));
+  --home-journal-save-border: color-mix(in srgb, var(--color-green-400) 50%, transparent);
+  --home-journal-save-text: var(--color-green-300);
+  --home-journal-saving-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 26%, var(--home-panel-elevated-bg));
+  --home-journal-saving-border: color-mix(in srgb, var(--color-green-400) 60%, transparent);
+  --home-journal-saving-text: var(--color-green-300);
   --home-journal-saving-icon-bg: transparent;
-  --home-journal-saved-accent: color-mix(in srgb, var(--color-green-400) 84%, var(--home-journal-action-accent) 16%);
-  --home-journal-saved-bg: color-mix(in srgb, var(--home-journal-saved-accent) 15%, var(--home-panel-elevated-bg));
+  --home-journal-saved-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 20%, var(--home-panel-elevated-bg));
   --home-journal-saved-border: color-mix(in srgb, var(--color-green-400) 56%, transparent);
   --home-journal-saved-text: var(--color-green-300);
   --home-journal-saved-icon-bg: transparent;
@@ -2782,9 +2792,9 @@ body.app-fullscreen-viewport-lock {
 .home-journal-primary-action {
   border-width: 1px !important;
   border-style: solid !important;
-  border-color: var(--app-soft-primary-border) !important;
-  background: var(--app-soft-primary-bg) !important;
-  color: var(--app-soft-primary-text) !important;
+  border-color: var(--home-journal-save-border) !important;
+  background: var(--home-journal-save-bg) !important;
+  color: var(--home-journal-save-text) !important;
   box-shadow: none !important;
   outline: none !important;
   transition:
@@ -2794,9 +2804,9 @@ body.app-fullscreen-viewport-lock {
 
 .home-journal-primary-action:hover,
 .home-journal-primary-action:focus-visible {
-  border-color: var(--app-soft-primary-border) !important;
-  background: var(--app-soft-primary-hover-bg) !important;
-  color: var(--app-soft-primary-text) !important;
+  border-color: var(--home-journal-save-border) !important;
+  background: var(--home-journal-save-hover-bg) !important;
+  color: var(--home-journal-save-text) !important;
   box-shadow: none !important;
   outline: none !important;
 }
