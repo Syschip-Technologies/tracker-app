@@ -1,86 +1,57 @@
 # Journal — Design Notes
 
-> Extracted design rationale for `journal.html`. General notes first, then one section per mockup screen. Mobile translation of the web Journal (`app/pages/app/journal.vue` + `JournalModal.vue`) — researched live via the running app before designing.
+> Mobile Journal interaction mockups. The previous List, Calendar, and Month Summary explorations were removed from this page; this pass focuses only on creating, finding, and managing journal content.
 
-## General notes
+## Direction: Quiet Folio
 
-### Two views replace the web's three
-Desktop offers Calendar / Month Flow / Week Flow (a `useUserPreferences().journalLayout` enum) because a mouse-driven wide viewport can afford a dense grid. On mobile that's collapsed to **List** (default) and **Calendar** (secondary, icon-toggle in the header) — Month Flow and Week Flow both become redundant once List already reads as a continuous, content-first scroll. This mirrors the established simplification pattern from Today (which cut its own redundant exploration variants) and matches how native journaling apps (Day One, Apple Notes) offer exactly List ↔ Calendar.
+The redesign treats a journal entry as a page, not a form. A large date folio anchors the writing screen, the one-line summary reads like a title, and the journal body sits on one open paper surface. Interface chrome is deliberately quiet: one primary action, one compact metadata rail, and one Journal/Media switch.
 
-### List is one month per screen; Calendar is the whole year
-List keeps the header's month-stepper (`‹ July 2026 ›`) scoping the page to one month at a time — every day row on screen belongs to the currently selected month, no sticky section dividers needed. Calendar instead adopts desktop's "Show Entire Year" behaviour directly: it's a single continuous scroll of month blocks (most recent first), stepped a year at a time (`‹ 2026 ›`) rather than a month at a time, since a grid of small cells is naturally suited to scrolling through many months in a way a text-heavy list isn't.
+The palette is almost neutral—ink, paper, fog, and one functional blue. Green, amber, coral, and violet appear only when they carry user-defined status or tag meaning. This avoids the earlier problem where multiple surfaces competed for attention without communicating anything.
 
-### Order is configurable, defaults to most-recent-first
-Both List and Calendar render most-recent-first (descending) by default — day 13 at the top of List, July before June in Calendar's year scroll. A new Settings option lets the user flip this to ascending (oldest first, chronological reading order) for both views; **not yet mocked** as its own screen, just noted here as a requirement for the Settings page design pass.
+## Functional model
 
-### No future days
-Neither view renders days beyond today — List's day rows and Calendar's grid cells both stop at the current date; there's nothing to log yet, so nothing to show. This replaces the earlier "empty/future" placeholder styling in List and the dashed "empty-day" cells that used to trail off after today in Calendar's month grid.
-
-### Month Summary Card has a stable visible core
-The three metric tiles remain permanently visible: Entries, Journaled, and Captures. They share one quiet blue-grey surface, border, and text treatment; their hierarchy comes from the number/label typography rather than unrelated category colours. The first status group (Mood here) is also always visible, giving every card the same useful scan before any interaction.
-
-Each status now occupies exactly two information lines: group name plus option counts, then the segmented progress bar. When more groups exist, a compact circular chevron sits centred beneath the complete status region rather than belonging to Mood; its position stays symmetrical whether one or three groups are visible. Opening inserts the remaining complete two-line groups, while closing returns to Mood alone. There is no separate “More status groups” row.
-
-Tags follow the same spatial rule independently. Real tag chips fill one line; a chevron appears at the line end only when more chips exist. Expansion wraps all tags, and collapse restores the single chip line. Card 1 therefore shows all three tags without a control, Card 2 shows the first line of five tags with both overflow regions collapsed, and Card 3 expands the same three statuses and five tags.
-
-### Mood colour is the shared status language
-Journal's legacy `color` (`red`/`yellow`/`green`/`neutral`, derived from the `mood` status series: Great→green, Okay→yellow, Challenging→red) reuses the **exact same bucket tokens** as Today's habit progress fills: `--lg-done-*` (green/Great), `--lg-prog-*` (amber/Okay), `--lg-behind-*` (red/Challenging), `--lg-h-base` (neutral/no entry). This is deliberate — one colour system spans Today and Journal so users learn it once. Tag colours are separate (arbitrary swatch per tag, `--pc` custom property pattern) and never reuse the mood bucket colours.
-
-### Full-screen compose, not split-pane
-Desktop's `JournalModal` is a wide two-pane layout (core fields left, Media/Journal extension right) — impossible on a phone. Mobile uses the established **full-screen modal** shell primitive (flat ✕ / centered title+date / Done, keyboard-safe footer) from `shell.html`, with the Media/Journal split becoming a **segmented control** that swaps the body content instead of a side panel. Unlike other uses of this shell, Journal's instance drops the visible autosave strip (see Day Entry notes below) — it still autosaves, just without a permanent "Saved" indicator.
-
-### Tags are multi-select, Status is single-select — visually distinct
-Status options (`lg-st-opt`, from Today) are a single-select segmented row — picking one deselects the rest. Tags (`jl-tag-chip`) are a multi-select toggle row — any number can be active at once, each carrying its own tag colour as a left dot + tinted fill when selected. Never merge these two chip styles; the shape difference (tabs+options vs. standalone toggle chips) is what signals single- vs multi-select at a glance.
-
-### Tag/status editing lives in a bottom sheet
-Desktop edits tags/status options inline inside the popover (drag-reorder, swatch picker, rename, delete). Mobile moves this into a dedicated **bottom sheet** (reusing the `hs-sheet` shell from Today's habit-logging sheet) reached via the "+ Edit" chip. Swatch selection expands inline within the row (shown expanded for "Family" in the mockup) rather than opening yet another nested popover — keeps it to one sheet, one interaction depth.
+- **Date navigation:** Close, previous/next date, and Done remain persistent in the entry toolbar.
+- **Day summary:** A short “Day in one line” field is visually distinct from the longer journal body.
+- **Status and tags:** Current selections share one horizontally compact classification rail. Series names remain visible on status chips; the plus action opens management/selection.
+- **Journal and Media:** A single segmented switch changes the working canvas without changing the day summary or metadata.
+- **Autosave:** The UI stays silent during successful autosave. Done exits; errors should interrupt only when saving fails.
 
 ## Screens
 
-### Journal — List (Default)
-- **◆ Month/year label reads as one unit** — an earlier version rendered the month at 19px/800-weight and the year in a smaller, dimmer 15px span next to it (`July `<span>`2026`</span>`), which read as "the year is a footnote." Calendar's year-stepper always rendered its label at a single size, so List's month-stepper now matches: `July 2026` as one plain string, same size and weight throughout — consistent with Calendar and with itself.
-- **◆ Month Summary Card leads the scroll** — see the general note above; a compact `lg-card` sits above the day-row card, giving List the same at-a-glance month overview Calendar gets, and no info icon is needed in the header anymore — search and view-toggle are the only two actions left.
-- **◆ Row anatomy** — Each day is a `jl-day-row`: a colour-coded date badge (mood bucket bg/fg) + 2-line summary clamp + up to 2 tag pills + a compact media badge when `mediaCount` > 0.
-- **◆ Today is highlighted, not just another row** — the current day gets an accent-ring badge and a blue "tap to add your entry" prompt instead of the usual muted placeholder, nudging daily capture without duplicating the Today tab's own quick-capture flow. It's also the last row — see "No future days" above.
-- **◆ Single card, internal dividers** — all day rows for the month live inside one `lg-card` with 1px dividers (not one card per day) to keep the list feeling like a continuous ledger rather than a stack of disconnected tiles.
-- **◆ Weeks begin on Monday** — the month remains one continuous `lg-card`, which is more compact and ledger-like than separate weekly cards. Ordinary days use one subtle inset divider; the final visible row of each Monday-started week uses a double inset rule plus a small gap. This marks the boundary before Monday 13, or before that week’s first visible entry when Monday has no row (Thursday 9 here), without introducing a dark full-width separator.
-- **◆ Photo preview, translated from the web card** — the web `JournalCard` shows a full-bleed, dimmed `<img>` behind the card content (`mediaThumbPreviewUrl`/`mediaThumbUrl`, `opacity:.5` + white/dark scrim, `JournalCard.vue:256-269`) as an ambient preview rather than a literal thumbnail. Rows translate this as a low-opacity photographic tint (`.jl-day-row.has-media::before`, `--jl-photo` gradient masked to fade in from the trailing edge) instead of the previous flat icon-in-a-box — same "ambient preview, not a hero image" idea, adapted to a variable-height horizontal row instead of a fixed card. The old 44×44 icon tile shrinks to a small pill badge (camera glyph + count) since the tint itself now carries the "this day has media" signal, freeing width back to the summary text.
+### Journal — Write
 
-### Journal — Calendar (Year Grid)
-- **◆ Whole year, one continuous scroll** — rather than paging one month at a time, the year-stepper (`‹ 2026 ›`) scopes the page and every month with any activity renders as its own block, most-recent-first, in a single scroll.
-- **◆ Each block is title → Month Summary Card → grid, title centred** — `.jl-mo-hd .name` (e.g. "July") is centred rather than left-aligned, reading as a section title for the block beneath it rather than a label stuck to one side. The Month Summary Card (see general note above) sits directly under that title, above the grid — same full card used at the top of List, not a shortened variant, so a past month gets exactly the same breakdown the current month does, just reached one tap away (see next note).
-- **◆ Past months default collapsed, behind a chevron next to the title** — showing every month's full stat breakdown open at once would be a lot of chip-reading between grids the user is mostly just scanning past. So only the current month's card is always expanded (no toggle at all — it's the one being actively used); every other month gets a `.jl-mo-toggle` chevron that opens the same full card in place. The chevron sits immediately next to the month name as one centred unit (`July`, `June ⌄`) rather than pinned to the row's right edge — it reads as part of the title ("June, expandable") instead of an unrelated action floating off to the side. June here shows the closed state, May the open one (chevron rotated 180°), to demonstrate both.
-- **◆ Full-cell colour wash** — each cell's background is tinted by mood bucket (`mood-great`/`mood-okay`/`mood-hard`), a small corner dot reserved just for "has media." Read better at a glance in review than an earlier dot-only version that mirrored the web app's `dots` coloring mode — more scannable across a whole grid. The current month keeps the full grid (dow-row header, larger cells, today's accent ring); past months collapse to a `.jl-cal-grid.compact` variant (smaller cells, no dow row) since they're for scanning/reference, not daily logging.
-- **◆ Tap → opens the day directly** — unlike List (which is itself the entry point), tapping any calendar cell (current month or a past one) opens the Day Entry modal straight away, since the grid has no room to preview summary text.
+- **Date as identity:** The oversized day number and compact weekday/month treatment make the entry recognizable without a decorative hero.
+- **Writing first:** Formatting tools move to one floating dark toolbar at the bottom. The canvas remains visually uninterrupted while typing.
+- **Low-load metadata:** Mood, Energy, and Work fit into one rail instead of separate Status and Tags sections.
 
-### Journal — Month Summary (Expanded)
-- **◆ Stable first status** — Mood remains in exactly the same position in collapsed and expanded cards; expanding reveals Energy and Focus beneath it rather than moving or restating Mood.
-- **◆ Two independent regions** — the centred chevron beneath the status stack controls only additional status groups; the chevron at the end of the Tags row controls only tag overflow. Neither control uses a text action or affects the other region.
-- **◆ Full detail on expansion** — Energy and Focus use the same complete segmented colour-line treatment as Mood, and all five tags appear as chips. No status is reduced to a one-line dominant-value summary.
+### Journal — Media
 
-### Journal — Day Entry (Journal tab)
-- **◆ Date stepper in the toolbar, no year** — instead of a floating date pill (the off-pattern element removed from Today's habit modals), the toolbar centre is `‹ Friday, 10 July ›`, letting the user page to adjacent days without leaving the modal. An earlier version stacked the year underneath as a second, smaller line — dropped, since the day being edited is always within a year or two of "now" and the full month-year context is already visible one tap away (the toolbar's own date, plus wherever the user navigated from). Same integrated-stepper convention as Today's habit-logging sheets.
-- **◆ No autosave indicator** — the entry autosaves in the background same as before, but the "✓ Saved" pill that sat under the toolbar is gone. It added a permanent line of chrome to confirm something the user should be able to just trust; a save *failure* still deserves a visible state, but the steady-state "yes it saved" doesn't need one on every screen.
-- **◆ Three sections, alternating background, not one fixed top block** — an earlier version used a two-section split (one fixed "top" block holding Day Summary + Status + Tags, one swappable "body"). It's since become three: `.jl2-summary-sec` (Day Summary) and the journal canvas below both sit on the plain page background (`--lg-page-bg`) — because both are "what you wrote" — while `.jl2-meta-sec` in between (Status, Tags, the Journal/Media segmented control, and the rich-text toolbar) is bracketed by thin `--lg-divider` rules on page background too, not a filled card colour (an intermediate version filled the whole meta section solid white — reverted since it broke the screen's light-blue palette and flattened the segmented control's own white active-tab contrast against an equally-white surround). Day Summary keeps its own small uppercase `jl2-summary-lbl` ("Day Summary") above it and flat (no pill/box) text — it's a second line of prose, not a form field.
-- **◆ Mood and Tags share one unified, edge-to-edge white strip** — Status and Tags are the two rows that most need to read as *selectable* (chips you tap to change), so both `.jl2-row`s live inside a single `.jl2-strip` — full-bleed white (`--lg-card-bg`), no side margins or rounded corners, running the full width of the phone — while the segmented control and rich-text toolbar below it sit directly on the meta section's page-bg. An intermediate version gave the two rows separate inset, rounded pills instead; on review that read as two disconnected chip trays rather than one coherent "these are your day's classifications" surface, so they're back to one continuous strip, matching how the rest of this shell (e.g. the toolbar, the header) already treats full-bleed bands as the edge-to-edge norm and insets/rounding as the exception, not the rule.
-- **◆ Status series and tags are visually distinct, and multiple series don't blur together** — each status chip is now prefixed with its series name in a muted weight before the value (`Mood Great`, `Energy High`), so when more than one series is active (mood + energy + focus, etc.) they stay individually legible instead of reading as an ambiguous row of colour chips. Status chips (filled pill, per-bucket colour) sit on their own row above tag chips (outline chip + dot, per `journal.md`'s existing single- vs multi-select shape convention) — two rows, not one mixed scrollable line, so the "what kind of thing is this" question never comes up.
-- **◆ Rich-text toolbar sits right below the Journal tab, not at the keyboard edge** — an earlier pass pinned it to the sticky footer that appears with the keyboard; on reflection that hid the formatting controls until the user had already started typing, and disappeared again the moment the keyboard dismissed. It now lives as a fixed strip directly under the segmented control, only shown when the Journal tab is active — visible the instant the entry opens, not conditional on keyboard state, and clearly scoped to the canvas below it rather than floating detached at the screen edge.
+- **Same entry, different canvas:** Summary and metadata stay intact while only the selected mode and body content change.
+- **Editorial mosaic:** One large item and two secondary items create hierarchy without wasting space. Remove controls remain visible because mobile has no hover state.
+- **Clear primary action:** Add media is the only emphasized button; limits and viewer guidance are secondary text.
 
-### Journal — Day Entry (Media tab)
-- **◆ Shares the same Day Summary + meta sections as Journal** — Day Summary, Status, and Tags don't change when switching to the Media tab, reinforcing that they describe the whole day, not either sub-panel; only the segmented control's body content (grid vs. canvas) swaps. (No rich-text toolbar here, obviously — that's Journal-canvas-only.)
-- **◆ Rebuilt around a native "+ tile" picker** — the previous version led with a full-width dashed banner row ("Add photos or videos", ~46px tall) sitting above a separate grid. That's a web upload-widget pattern. Mobile galleries (Photos, Instagram, WhatsApp attach) put the add affordance *inside* the grid as its first cell instead — so the picker here is now a single `jl2-media-grid`, 3-column, uniform squares, where the first tile is the dashed "+ Add" tile. One visual system, no separate banner, and the extra column (3 vs. the old 2-col masonry) shows more thumbnails per screen, which matters more on a narrow viewport than masonry's natural-aspect-ratio realism did. Cap ("12 max") moves to a small caption below the grid.
-- **◆ Video and remove affordances unchanged** — video tiles keep the centred play glyph + duration badge (bottom-left); every tile keeps a persistent remove (✕) badge (top-right) since mobile has no hover state to reveal it on demand.
+### Journal — Media Viewer
 
-### Journal — Media Viewer (full screen)
-- **◆ Full-bleed with minimal chrome** — black background, a soft top gradient carries the close ✕ and a `2 / 3` position counter; no persistent bottom bar, only a thin dot row. Swipe left/right pages between items (note for implementation: preload the adjacent 1–2 items like desktop's slideshow preloading, just windowed much smaller given mobile memory constraints).
-- **◆ Tap-to-toggle chrome** — tapping the media (not swiping) should hide/show the top overlay and dots for an immersive view, standard native photo-viewer behaviour.
+- **Immersive but oriented:** Minimal glass controls provide close, position, and more actions. The bottom caption preserves date, type, and duration context.
+- **Swipe model:** The compact progress dots communicate horizontal paging; tapping the image should toggle chrome.
 
 ### Journal — Search
-- **◆ Full-screen page, not an overlay modal** — desktop's `JournalSearchModal` is a centred overlay; mobile promotes search to its own full-screen route (back-chevron + input) since a phone keyboard already consumes half the viewport, and a centred modal would feel cramped. Opened from the List/Calendar header's search icon.
-- **◆ Result rows match List's information hierarchy** — date label + snippet with the matched term `<mark>`-highlighted, no other metadata — kept intentionally sparse since this is a fast lookup tool, not a browsing surface.
 
-### Journal — Edit Tags (bottom sheet)
-- **◆ One sheet, one depth** — swatch selection expands inline within its row (no nested picker screen). Drag handle + delete (✕) sit at the row's trailing edge; "Add tag" is a dashed affordance row at the list's end, and a single primary "Done" commits, matching the `hs-primary` button convention from Today's habit sheets.
+- **Search is its own workspace:** A large persistent query field, three plain-language scopes, result count, and sort direction make the state self-evident.
+- **Folio results:** Large day numbers improve scanning, while highlighted matches and restrained metadata explain why each result appeared.
 
-### Journal — Edit Status (bottom sheet)
-- **◆ Same sheet, same full editing affordances as Edit Tags** — reuses the `hs-sheet`/`jl-edit-row`/`jl-swatch-grid` anatomy from Edit Tags verbatim, including the drag handle, delete (✕), and "Add option" row. An earlier version dropped those three specifically for Mood, reasoning that Great/Okay/Challenging were a fixed 3-tier bucket — but a *status series* here is a general, user-defined concept (Mood is just the default one; a user can just as easily have Energy, Focus, or a custom series with its own tiers), so the same reorder/rename/delete/add an option a tag list gets has to be available here too. Title swaps per series being edited ("Edit Mood Options" shown here); swatch grid is the same 15-preset palette as desktop's `JournalSwatchPicker`.
+### Journal — Manage Tags
+
+- **Full-screen management:** Rename, recolor, reorder, delete, and add actions need keyboard and drag space, so management is promoted from a bottom sheet to a focused screen.
+- **Useful deletion context:** Entry counts help users judge whether deleting or renaming a tag is consequential.
+- **Inline palette:** Selecting a color opens the palette directly below that row, preserving context without another modal.
+
+### Journal — Manage Status
+
+- **Series first:** Mood, Energy, and Focus are visible as a compact series switch, with a plus action for another group.
+- **Live preview:** The current option vocabulary appears exactly as it will in Day Entry before the editable rows.
+- **Same management grammar:** Reorder, rename, recolor, delete, and add mirror Tags so users learn the pattern once.
+
+## Heuristic assessment
+
+The previous functional screens scored approximately **6/10**: all actions existed, but repeated surface bands, separate metadata blocks, and nested sheet editing increased visual and cognitive load. This pass targets **9/10** through progressive disclosure, consistent management patterns, recognizable date hierarchy, and one dominant action per screen. The remaining point depends on validating touch behavior, keyboard movement, autosave failure states, and destructive-action recovery in an interactive prototype.
