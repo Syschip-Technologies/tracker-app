@@ -166,7 +166,10 @@
     /* ─── List view: day rows grouped in one card ─── */
     .jl-day-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--lg-divider); }
     .jl-day-row:last-child { border-bottom: none; }
-    .jl-day-row.week-end { margin-bottom: 4px; }
+    .jl-day-row.week-end {
+      margin-bottom: 4px;
+      border-bottom: 3px double color-mix(in srgb, var(--lg-heading) 16%, var(--lg-divider));
+    }
     .jl-day-badge { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--lg-h-base); }
     .jl-day-badge .num { font-family: var(--ff-display); font-size: 15px; font-weight: 800; line-height: 1; color: var(--lg-heading); }
     .jl-day-badge .dow { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lg-muted); margin-top: 2px; }
