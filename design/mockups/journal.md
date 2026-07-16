@@ -17,9 +17,9 @@ Both List and Calendar render most-recent-first (descending) by default — day 
 Neither view renders days beyond today — List's day rows and Calendar's grid cells both stop at the current date; there's nothing to log yet, so nothing to show. This replaces the earlier "empty/future" placeholder styling in List and the dashed "empty-day" cells that used to trail off after today in Calendar's month grid.
 
 ### Month Summary Card has a stable visible core
-The three metric tiles remain permanently visible: Entries, Journaled, and Captures. They now share equal visual weight through three restrained tints (blue, violet, teal), replacing the unexplained blue-only emphasis on Entries. The first status group (Mood here) is also always visible, giving every card the same useful scan before any interaction.
+The three metric tiles remain permanently visible: Entries, Journaled, and Captures. They share one quiet blue-grey surface, border, and text treatment; their hierarchy comes from the number/label typography rather than unrelated category colours. The first status group (Mood here) is also always visible, giving every card the same useful scan before any interaction.
 
-Each status now occupies exactly two information lines: group name plus option counts, then the segmented progress bar. When more groups exist, the first bar ends with a compact chevron; opening it inserts the remaining complete two-line groups underneath, while closing returns to Mood alone. There is no separate “More status groups” row.
+Each status now occupies exactly two information lines: group name plus option counts, then the segmented progress bar. When more groups exist, a compact circular chevron sits centred beneath the complete status region rather than belonging to Mood; its position stays symmetrical whether one or three groups are visible. Opening inserts the remaining complete two-line groups, while closing returns to Mood alone. There is no separate “More status groups” row.
 
 Tags follow the same spatial rule independently. Real tag chips fill one line; a chevron appears at the line end only when more chips exist. Expansion wraps all tags, and collapse restores the single chip line. Card 1 therefore shows all three tags without a control, Card 2 shows the first line of five tags with both overflow regions collapsed, and Card 3 expands the same three statuses and five tags.
 
@@ -55,7 +55,7 @@ Desktop edits tags/status options inline inside the popover (drag-reorder, swatc
 
 ### Journal — Month Summary (Expanded)
 - **◆ Stable first status** — Mood remains in exactly the same position in collapsed and expanded cards; expanding reveals Energy and Focus beneath it rather than moving or restating Mood.
-- **◆ Two independent regions** — the chevron at the end of Mood’s bar controls only additional status groups; the chevron at the end of the Tags row controls only tag overflow. Neither control uses a text action or affects the other region.
+- **◆ Two independent regions** — the centred chevron beneath the status stack controls only additional status groups; the chevron at the end of the Tags row controls only tag overflow. Neither control uses a text action or affects the other region.
 - **◆ Full detail on expansion** — Energy and Focus use the same complete segmented colour-line treatment as Mood, and all five tags appear as chips. No status is reduced to a one-line dominant-value summary.
 
 ### Journal — Day Entry (Journal tab)
