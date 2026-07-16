@@ -166,6 +166,7 @@
     /* ─── List view: day rows grouped in one card ─── */
     .jl-day-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--lg-divider); }
     .jl-day-row:last-child { border-bottom: none; }
+    .jl-week-divider { height: 1px; margin: 3px -12px; background: color-mix(in srgb, var(--lg-heading) 18%, var(--lg-divider)); }
     .jl-day-badge { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--lg-h-base); }
     .jl-day-badge .num { font-family: var(--ff-display); font-size: 15px; font-weight: 800; line-height: 1; color: var(--lg-heading); }
     .jl-day-badge .dow { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lg-muted); margin-top: 2px; }
@@ -240,7 +241,7 @@
       gap: 1px;
       padding: 7px 4px 6px;
       border-radius: 10px;
-      background: var(--lg-h-base);
+      border: 1px solid transparent;
     }
     .jl-msc-tile .val {
       font-family: var(--ff-display); font-size: 17px; font-weight: 800;
@@ -251,21 +252,27 @@
       text-transform: uppercase; letter-spacing: 0.06em;
       color: var(--lg-muted); margin-top: 1px;
     }
-    .jl-msc-tile.hi .val { color: var(--lg-accent); }
+    .jl-msc-tile:nth-child(1) { background: color-mix(in srgb, #3b82f6 10%, var(--lg-h-base)); border-color: color-mix(in srgb, #3b82f6 12%, transparent); }
+    .jl-msc-tile:nth-child(2) { background: color-mix(in srgb, #8b5cf6 9%, var(--lg-h-base)); border-color: color-mix(in srgb, #8b5cf6 11%, transparent); }
+    .jl-msc-tile:nth-child(3) { background: color-mix(in srgb, #0d9488 9%, var(--lg-h-base)); border-color: color-mix(in srgb, #0d9488 11%, transparent); }
+    .jl-msc-tile:nth-child(1) .val { color: #2563eb; }
+    .jl-msc-tile:nth-child(2) .val { color: #7c3aed; }
+    .jl-msc-tile:nth-child(3) .val { color: #0f766e; }
 
     /* Mood bar */
     .jl-msc-bar-wrap { margin-top: 9px; }
+    .jl-msc-status-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
     .jl-msc-bar-lbl {
       font-family: var(--ff-body); font-size: 9px; font-weight: 700;
       text-transform: uppercase; letter-spacing: 0.07em;
-      color: var(--lg-faint); margin-bottom: 5px;
+      color: var(--lg-faint); margin-bottom: 0; flex-shrink: 0;
     }
     .jl-msc-bar {
       display: flex; height: 6px; border-radius: 4px; overflow: hidden; gap: 2px;
     }
     .jl-msc-bar-seg { height: 100%; border-radius: 4px; flex-shrink: 0; }
     .jl-msc-legend {
-      display: flex; gap: 8px; margin-top: 5px; flex-wrap: nowrap;
+      display: flex; gap: 7px; margin: 0 0 0 auto; flex-wrap: nowrap;
     }
     .jl-msc-leg-item {
       display: flex; align-items: center; gap: 4px;
@@ -276,6 +283,23 @@
       width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
     }
     .jl-msc-leg-item .cnt { color: var(--lg-heading); font-weight: 800; }
+    .jl-msc-bar-line { display: flex; align-items: center; gap: 7px; }
+    .jl-msc-bar-line .jl-msc-bar { flex: 1; min-width: 0; }
+    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center; column-gap: 7px; row-gap: 5px;
+    }
+    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) .jl-msc-bar-lbl { grid-column: 1; grid-row: 1; }
+    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) .jl-msc-legend { grid-column: 2 / -1; grid-row: 1; }
+    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) .jl-msc-bar { grid-column: 1 / 3; grid-row: 2; width: 100%; }
+    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)) > .jl-msc-inline-toggle { grid-column: 3; grid-row: 2; }
+    .jl-msc-bar-wrap:not(:has(.jl-msc-status-head)):not(:has(> .jl-msc-inline-toggle)) .jl-msc-bar { grid-column: 1 / -1; }
+    .jl-msc-inline-toggle {
+      width: 20px; height: 20px; border-radius: 50%; flex: 0 0 20px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: color-mix(in srgb, var(--lg-accent) 10%, var(--lg-h-base));
+      color: var(--lg-accent);
+    }
 
     /* Tag strip */
     .jl-msc-tags { display: flex; gap: 5px; margin-top: 9px; overflow-x: auto; scrollbar-width: none; }
@@ -300,30 +324,12 @@
     .jl-msc-status:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
     .jl-msc-status .jl-msc-bar-wrap { margin-top: 0; }
     .jl-msc-status-list.dense .jl-msc-status { margin-top: 7px; padding-top: 7px; }
-    .jl-msc-status-list.dense .jl-msc-legend { margin-top: 4px; }
-    .jl-msc-tags-block { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--lg-divider); }
-    .jl-msc-tags-block .jl-msc-bar-lbl { margin-bottom: 6px; }
-    .jl-msc-tags-block .jl-msc-tags { margin-top: 0; flex-wrap: wrap; overflow: visible; }
-    .jl-msc-disclosure {
-      display: flex; align-items: center; gap: 8px; min-height: 39px;
-      margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--lg-divider);
-    }
-    .jl-msc-disclosure .copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-    .jl-msc-disclosure .name {
-      font-family: var(--ff-body); font-size: 9px; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.07em; color: var(--lg-faint);
-    }
-    .jl-msc-disclosure .summary {
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      font-family: var(--ff-body); font-size: 9.5px; font-weight: 600; color: var(--lg-muted);
-    }
-    .jl-msc-disclosure .action {
-      margin-left: auto; font-family: var(--ff-body); font-size: 9.5px;
-      font-weight: 800; color: var(--lg-accent); white-space: nowrap;
-    }
-    .jl-msc-disclosure .chev { color: var(--lg-accent); display: flex; flex-shrink: 0; }
-    .jl-msc-disclosure + .jl-msc-status-list { margin-top: 5px; }
-    .jl-msc-disclosure + .jl-msc-tags-block { margin-top: 5px; padding-top: 0; border-top: 0; }
+    .jl-msc-tags-block { display: flex; align-items: center; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--lg-divider); }
+    .jl-msc-tags-block .jl-msc-bar-lbl { margin-bottom: 0; }
+    .jl-msc-tags-block .jl-msc-tags { min-width: 0; margin-top: 0; flex: 1; flex-wrap: nowrap; overflow: hidden; }
+    .jl-msc-tags-block.collapsed .overflow-tag { display: none; }
+    .jl-msc-tags-block.expanded { align-items: flex-start; }
+    .jl-msc-tags-block.expanded .jl-msc-tags { flex-wrap: wrap; overflow: visible; }
     /* Year grid (Calendar) — a scrollable stack of month blocks (most recent
        first) instead of one month per screen. Each block is a centred month
        title, then the Month Summary Card (see above), then the grid. The
@@ -551,7 +557,7 @@
          1. JOURNAL — LIST (DEFAULT)
     ═══════════════════════════════════════════════════ -->
     <div class="mockup-cell">
-      <div class="mockup-label">Journal — List (1 status · Tags collapsed)</div>
+      <div class="mockup-label">Journal — List (1 status · 3 tags fit)</div>
       <div class="phone">
         <div class="status-bar" style="background:var(--lg-hdr-solid);">
           <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
@@ -597,24 +603,31 @@
                 <div class="jl-msc-status-list">
                   <div class="jl-msc-status">
                     <div class="jl-msc-bar-wrap">
-                      <div class="jl-msc-bar-lbl">Mood</div>
-                      <div class="jl-msc-bar">
-                        <div class="jl-msc-bar-seg" style="width:83%;background:var(--lg-done-ac);"></div>
-                        <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
-                        <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
+                      <div class="jl-msc-status-head">
+                        <div class="jl-msc-bar-lbl">Mood</div>
+                        <div class="jl-msc-legend">
+                          <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
+                          <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
+                          <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">1</span></div>
+                        </div>
                       </div>
-                      <div class="jl-msc-legend">
-                        <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
-                        <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
-                        <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">1</span></div>
+                      <div class="jl-msc-bar-line">
+                        <div class="jl-msc-bar">
+                          <div class="jl-msc-bar-seg" style="width:83%;background:var(--lg-done-ac);"></div>
+                          <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
+                          <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <div class="jl-msc-disclosure">
-                  <span class="copy"><span class="name">Tags</span><span class="summary">3 tags · Work, Personal, Friends</span></span>
-                  <span class="action">Show</span>
-                  <span class="chev"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                <div class="jl-msc-tags-block">
+                  <div class="jl-msc-bar-lbl">Tags</div>
+                  <div class="jl-msc-tags">
+                    <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">6</span></div>
+                    <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">2</span></div>
+                    <div class="jl-msc-tag"><span class="dot" style="background:#8b5cf6;"></span>Friends <span class="cnt">3</span></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -644,11 +657,7 @@
                   </div>
                 </div>
 
-              </div>
-            </div>
-
-            <div class="lg-card">
-              <div class="lg-card-body" style="padding-top:2px;">
+                <div class="jl-week-divider"></div>
 
                 <div class="jl-day-row mood-great">
                   <div class="jl-day-badge"><div class="num">9</div><div class="dow">THU</div></div>
@@ -690,11 +699,7 @@
                   </div>
                 </div>
 
-              </div>
-            </div>
-
-            <div class="lg-card">
-              <div class="lg-card-body" style="padding-top:2px;">
+                <div class="jl-week-divider"></div>
 
                 <div class="jl-day-row" style="border-color:color-mix(in srgb, var(--lg-accent) 30%, var(--lg-divider));">
                   <div class="jl-day-badge" style="box-shadow:0 0 0 2px var(--lg-accent) inset;"><div class="num">13</div><div class="dow">MON</div></div>
@@ -723,7 +728,7 @@
          2. JOURNAL — CALENDAR (YEAR GRID)
     ═══════════════════════════════════════════════════ -->
     <div class="mockup-cell">
-      <div class="mockup-label">Journal — Calendar (Both sections collapsed)</div>
+      <div class="mockup-label">Journal — Calendar (3 statuses · Collapsed)</div>
       <div class="phone">
         <div class="status-bar" style="background:var(--lg-hdr-solid);">
           <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
@@ -770,29 +775,35 @@
                 <div class="jl-msc-status-list">
                   <div class="jl-msc-status">
                     <div class="jl-msc-bar-wrap">
-                      <div class="jl-msc-bar-lbl">Mood</div>
-                      <div class="jl-msc-bar">
-                        <div class="jl-msc-bar-seg" style="width:83%;background:var(--lg-done-ac);"></div>
-                        <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
-                        <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
+                      <div class="jl-msc-status-head">
+                        <div class="jl-msc-bar-lbl">Mood</div>
+                        <div class="jl-msc-legend">
+                          <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
+                          <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
+                          <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">1</span></div>
+                        </div>
                       </div>
-                      <div class="jl-msc-legend">
-                        <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
-                        <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
-                        <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">1</span></div>
+                      <div class="jl-msc-bar-line">
+                        <div class="jl-msc-bar">
+                          <div class="jl-msc-bar-seg" style="width:83%;background:var(--lg-done-ac);"></div>
+                          <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
+                          <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
+                        </div>
+                        <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
                       </div>
                     </div>
                   </div>
                 </div>
-                <div class="jl-msc-disclosure">
-                  <span class="copy"><span class="name">More status groups</span><span class="summary">2 groups · Energy and Focus</span></span>
-                  <span class="action">Show</span>
-                  <span class="chev"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
-                </div>
-                <div class="jl-msc-disclosure">
-                  <span class="copy"><span class="name">Tags</span><span class="summary">5 tags · Work, Personal, +3</span></span>
-                  <span class="action">Show</span>
-                  <span class="chev"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                <div class="jl-msc-tags-block collapsed">
+                  <div class="jl-msc-bar-lbl">Tags</div>
+                  <div class="jl-msc-tags">
+                    <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">6</span></div>
+                    <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">2</span></div>
+                    <div class="jl-msc-tag"><span class="dot" style="background:#8b5cf6;"></span>Friends <span class="cnt">3</span></div>
+                    <div class="jl-msc-tag"><span class="dot" style="background:#10b981;"></span>Health <span class="cnt">2</span></div>
+                    <div class="jl-msc-tag overflow-tag"><span class="dot" style="background:#ef4444;"></span>Travel <span class="cnt">1</span></div>
+                  </div>
+                  <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
                 </div>
               </div>
               <div class="jl-mo-grid-card">
@@ -882,15 +893,18 @@
                     <span class="lbl">Captures</span>
                   </div>
                 </div>
-                <div class="jl-msc-disclosure">
-                  <span class="copy"><span class="name">More status groups</span><span class="summary">2 groups · Energy and Focus</span></span>
-                  <span class="action">Show</span>
-                  <span class="chev"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                <div class="jl-msc-status-list">
+                  <div class="jl-msc-status"><div class="jl-msc-bar-wrap">
+                    <div class="jl-msc-bar-lbl">Mood</div>
+                    <div class="jl-msc-bar"><div class="jl-msc-bar-seg" style="width:72%;background:var(--lg-done-ac);"></div><div class="jl-msc-bar-seg" style="width:18%;background:var(--lg-prog-ac);"></div><div class="jl-msc-bar-seg" style="width:10%;background:var(--lg-behind-ac);"></div></div>
+                    <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                    <div class="jl-msc-legend"><div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">20</span></div><div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">5</span></div><div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">3</span></div></div>
+                  </div></div>
                 </div>
-                <div class="jl-msc-disclosure">
-                  <span class="copy"><span class="name">Tags</span><span class="summary">5 tags · Work, Personal, +3</span></span>
-                  <span class="action">Show</span>
-                  <span class="chev"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                <div class="jl-msc-tags-block collapsed">
+                  <div class="jl-msc-bar-lbl">Tags</div>
+                  <div class="jl-msc-tags"><div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">14</span></div><div class="jl-msc-tag"><span class="dot" style="background:#10b981;"></span>Health <span class="cnt">6</span></div><div class="jl-msc-tag"><span class="dot" style="background:#8b5cf6;"></span>Friends <span class="cnt">4</span></div><div class="jl-msc-tag overflow-tag"><span class="dot" style="background:#ef4444;"></span>Travel <span class="cnt">2</span></div></div>
+                  <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
                 </div>
               </div>
               <div class="jl-mo-grid-card">
@@ -948,7 +962,7 @@
          3. JOURNAL — MONTH SUMMARY (EXPANDED)
     ═══════════════════════════════════════════════════ -->
     <div class="mockup-cell">
-      <div class="mockup-label">Journal — Month Summary (Both sections expanded)</div>
+      <div class="mockup-label">Journal — Month Summary (3 statuses · Expanded)</div>
       <div class="phone">
         <div class="status-bar" style="background:var(--lg-hdr-solid);">
           <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
@@ -989,6 +1003,7 @@
                         <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
                         <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
                       </div>
+                      <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg></span>
                       <div class="jl-msc-legend">
                         <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
                         <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
@@ -998,11 +1013,6 @@
                   </div>
                 </div>
 
-                <div class="jl-msc-disclosure">
-                  <span class="copy"><span class="name">More status groups</span><span class="summary">2 groups · Energy and Focus shown</span></span>
-                  <span class="action">Hide</span>
-                  <span class="chev"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg></span>
-                </div>
                 <div class="jl-msc-status-list dense">
                   <div class="jl-msc-status">
                     <div class="jl-msc-bar-wrap">
@@ -1036,12 +1046,8 @@
                   </div>
                 </div>
 
-                <div class="jl-msc-disclosure">
-                  <span class="copy"><span class="name">Tags</span><span class="summary">5 tags shown</span></span>
-                  <span class="action">Hide</span>
-                  <span class="chev"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg></span>
-                </div>
-                <div class="jl-msc-tags-block">
+                <div class="jl-msc-tags-block expanded">
+                  <div class="jl-msc-bar-lbl">Tags</div>
                   <div class="jl-msc-tags">
                     <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">6</span></div>
                     <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">2</span></div>
@@ -1049,6 +1055,7 @@
                     <div class="jl-msc-tag"><span class="dot" style="background:#10b981;"></span>Health <span class="cnt">2</span></div>
                     <div class="jl-msc-tag"><span class="dot" style="background:#ef4444;"></span>Travel <span class="cnt">1</span></div>
                   </div>
+                  <span class="jl-msc-inline-toggle"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg></span>
                 </div>
               </div>
             </div>
