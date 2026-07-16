@@ -343,9 +343,9 @@
   --app-skeleton-highlight: rgb(255 255 255 / 0.28);
   --app-skeleton-shadow: rgb(15 23 42 / 0.05);
   --app-skeleton-wash: rgb(255 255 255 / 0.14);
-  --home-journal-save-text: var(--color-green-700);
-  --home-journal-saving-text: var(--color-green-600);
-  --home-journal-saved-text: var(--color-green-700);
+  --home-journal-save-text: var(--color-green-500);
+  --home-journal-saving-text: var(--color-green-400);
+  --home-journal-saved-text: var(--color-green-500);
   --journal-card-entry-icon: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-text-muted));
   --story-phase-fill-strength: 34%;
   --story-phase-stroke-strength: 72%;
@@ -1990,9 +1990,9 @@ button.mobile-ledger-card:active,
   --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
   --home-active-phase-pill-border: var(--app-soft-primary-border);
   --home-active-phase-pill-text: var(--app-soft-primary-text);
-  --home-journal-save-text: var(--color-green-500);
-  --home-journal-saving-text: var(--color-green-400);
-  --home-journal-saved-text: var(--color-green-500);
+  --home-journal-save-text: var(--color-green-700);
+  --home-journal-saving-text: var(--color-green-600);
+  --home-journal-saved-text: var(--color-green-700);
   --journal-card-entry-icon: color-mix(in srgb, white 82%, var(--ui-text-muted) 18%);
   --story-phase-fill-strength: 34%;
   --story-phase-stroke-strength: 72%;
