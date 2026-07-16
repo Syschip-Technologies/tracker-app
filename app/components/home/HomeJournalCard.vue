@@ -32,8 +32,8 @@ const { journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreference
 
 const savedButtonClass = computed(() => {
   return props.isSaving
-    ? 'border-[color:var(--home-journal-saving-border)] bg-[color:var(--home-journal-saving-bg)] text-[var(--home-journal-saving-text)]'
-    : 'border-[color:var(--home-journal-saved-border)] bg-[color:var(--home-journal-saved-bg)] text-[var(--home-journal-saved-text)]';
+    ? 'home-journal-save-state-action--saving'
+    : 'home-journal-save-state-action--saved';
 });
 
 const canSaveQuickEntry = computed(() => {
@@ -49,14 +49,9 @@ const activeStatusTint = computed(() => resolveHomeJournalAccent({
 const journalAccent = computed(() => {
   return activeStatusTint.value?.colorValue ?? 'transparent';
 });
-const journalActionAccent = computed(() => {
-  return activeStatusTint.value?.colorValue ?? 'var(--ui-primary)';
-});
-
 const journalCardStyle = computed<Record<string, string>>(() => {
   return {
     '--home-journal-accent': journalAccent.value,
-    '--home-journal-action-accent': journalActionAccent.value,
     '--home-card-accent': journalAccent.value
   };
 });
@@ -194,13 +189,12 @@ onBeforeUnmount(() => {
           <button
             type="button"
             disabled
-            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md border px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 outline-none ring-0 shadow-none sm:min-w-[6.9rem]"
+            class="home-journal-save-state-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
             :class="savedButtonClass"
           >
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
             <span
               class="inline-flex size-4 items-center justify-center rounded-full"
-              :class="isSaving ? 'bg-[color:var(--home-journal-saving-icon-bg)] text-[var(--home-journal-saving-text)]' : 'bg-[color:var(--home-journal-saved-icon-bg)] text-[var(--home-journal-saved-text)]'"
               aria-hidden="true"
             >
               <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
@@ -228,6 +222,7 @@ onBeforeUnmount(() => {
           variant="ghost"
           size="sm"
           class="home-journal-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          :class="{ 'home-journal-primary-action--saving': isSaving }"
           :ui="{ base: '!ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none' }"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"

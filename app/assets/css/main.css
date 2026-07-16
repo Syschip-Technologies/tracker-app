@@ -343,19 +343,9 @@
   --app-skeleton-highlight: rgb(255 255 255 / 0.28);
   --app-skeleton-shadow: rgb(15 23 42 / 0.05);
   --app-skeleton-wash: rgb(255 255 255 / 0.14);
-  --home-journal-action-success-accent: color-mix(in srgb, var(--color-green-500) 84%, var(--home-journal-action-accent) 16%);
-  --home-journal-save-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 18%, var(--home-panel-elevated-bg));
-  --home-journal-save-hover-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 24%, var(--home-panel-elevated-bg));
-  --home-journal-save-border: color-mix(in srgb, var(--color-green-500) 46%, transparent);
   --home-journal-save-text: var(--color-green-700);
-  --home-journal-saving-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 24%, var(--home-panel-elevated-bg));
-  --home-journal-saving-border: color-mix(in srgb, var(--color-green-500) 56%, transparent);
-  --home-journal-saving-text: var(--color-green-700);
-  --home-journal-saving-icon-bg: transparent;
-  --home-journal-saved-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 18%, var(--home-panel-elevated-bg));
-  --home-journal-saved-border: color-mix(in srgb, var(--color-green-500) 52%, transparent);
+  --home-journal-saving-text: var(--color-green-600);
   --home-journal-saved-text: var(--color-green-700);
-  --home-journal-saved-icon-bg: transparent;
   --journal-card-entry-icon: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-text-muted));
   --story-phase-fill-strength: 34%;
   --story-phase-stroke-strength: 72%;
@@ -2000,19 +1990,9 @@ button.mobile-ledger-card:active,
   --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
   --home-active-phase-pill-border: var(--app-soft-primary-border);
   --home-active-phase-pill-text: var(--app-soft-primary-text);
-  --home-journal-action-success-accent: color-mix(in srgb, var(--color-green-400) 84%, var(--home-journal-action-accent) 16%);
-  --home-journal-save-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 20%, var(--home-panel-elevated-bg));
-  --home-journal-save-hover-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 26%, var(--home-panel-elevated-bg));
-  --home-journal-save-border: color-mix(in srgb, var(--color-green-400) 50%, transparent);
-  --home-journal-save-text: var(--color-green-300);
-  --home-journal-saving-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 26%, var(--home-panel-elevated-bg));
-  --home-journal-saving-border: color-mix(in srgb, var(--color-green-400) 60%, transparent);
-  --home-journal-saving-text: var(--color-green-300);
-  --home-journal-saving-icon-bg: transparent;
-  --home-journal-saved-bg: color-mix(in srgb, var(--home-journal-action-success-accent) 20%, var(--home-panel-elevated-bg));
-  --home-journal-saved-border: color-mix(in srgb, var(--color-green-400) 56%, transparent);
-  --home-journal-saved-text: var(--color-green-300);
-  --home-journal-saved-icon-bg: transparent;
+  --home-journal-save-text: var(--color-green-500);
+  --home-journal-saving-text: var(--color-green-400);
+  --home-journal-saved-text: var(--color-green-500);
   --journal-card-entry-icon: color-mix(in srgb, white 82%, var(--ui-text-muted) 18%);
   --story-phase-fill-strength: 34%;
   --story-phase-stroke-strength: 72%;
@@ -2790,10 +2770,8 @@ body.app-fullscreen-viewport-lock {
 }
 
 .home-journal-primary-action {
-  border-width: 1px !important;
-  border-style: solid !important;
-  border-color: var(--home-journal-save-border) !important;
-  background: var(--home-journal-save-bg) !important;
+  border: 0 !important;
+  background: var(--home-panel-secondary-action-bg) !important;
   color: var(--home-journal-save-text) !important;
   box-shadow: none !important;
   outline: none !important;
@@ -2804,11 +2782,32 @@ body.app-fullscreen-viewport-lock {
 
 .home-journal-primary-action:hover,
 .home-journal-primary-action:focus-visible {
-  border-color: var(--home-journal-save-border) !important;
-  background: var(--home-journal-save-hover-bg) !important;
+  border: 0 !important;
+  background: var(--home-panel-secondary-action-hover) !important;
   color: var(--home-journal-save-text) !important;
   box-shadow: none !important;
   outline: none !important;
+}
+
+.home-journal-primary-action--saving,
+.home-journal-primary-action--saving:hover,
+.home-journal-primary-action--saving:focus-visible {
+  color: var(--home-journal-saving-text) !important;
+}
+
+.home-journal-save-state-action {
+  border: 0 !important;
+  background: var(--home-panel-secondary-action-bg) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.home-journal-save-state-action--saving {
+  color: var(--home-journal-saving-text) !important;
+}
+
+.home-journal-save-state-action--saved {
+  color: var(--home-journal-saved-text) !important;
 }
 
 .home-journal-secondary-action {
