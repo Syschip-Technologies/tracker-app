@@ -166,8 +166,7 @@
     /* ─── List view: day rows grouped in one card ─── */
     .jl-day-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--lg-divider); }
     .jl-day-row:last-child { border-bottom: none; }
-    .jl-day-row.week-end { border-bottom: none; }
-    .jl-week-divider { height: 1px; margin: 3px -12px; background: color-mix(in srgb, var(--lg-heading) 18%, var(--lg-divider)); }
+    .jl-day-row.week-end { margin-bottom: 4px; }
     .jl-day-badge { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--lg-h-base); }
     .jl-day-badge .num { font-family: var(--ff-display); font-size: 15px; font-weight: 800; line-height: 1; color: var(--lg-heading); }
     .jl-day-badge .dow { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lg-muted); margin-top: 2px; }
@@ -655,8 +654,6 @@
                   </div>
                 </div>
 
-                <div class="jl-week-divider"></div>
-
                 <div class="jl-day-row mood-great">
                   <div class="jl-day-badge"><div class="num">9</div><div class="dow">THU</div></div>
                   <div class="jl-day-body">
@@ -696,8 +693,6 @@
                     <span class="cnt">3</span>
                   </div>
                 </div>
-
-                <div class="jl-week-divider"></div>
 
                 <div class="jl-day-row" style="border-color:color-mix(in srgb, var(--lg-accent) 30%, var(--lg-divider));">
                   <div class="jl-day-badge" style="box-shadow:0 0 0 2px var(--lg-accent) inset;"><div class="num">13</div><div class="dow">MON</div></div>
