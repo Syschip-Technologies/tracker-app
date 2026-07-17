@@ -9,6 +9,8 @@ import {
   type UserPreferences,
   type ViewMode,
   type JournalLayout,
+  type JournalMobileView,
+  type JournalSortOrder,
   type ThemePreference,
   type BodyFont,
   type TitleFont,
@@ -853,6 +855,16 @@ export function useUserPreferences() {
     }
   };
 
+  const setJournalMobileView = (value: JournalMobileView) => {
+    if (state.value.journalMobileView === value) return;
+    state.value = { ...state.value, journalMobileView: value };
+  };
+
+  const setJournalSortOrder = (value: JournalSortOrder) => {
+    if (state.value.journalSortOrder === value) return;
+    state.value = { ...state.value, journalSortOrder: value };
+  };
+
   const setSidebarPinned = (value: boolean) => {
     if (state.value.sidebarPinned === value) return;
     state.value = { ...state.value, sidebarPinned: value };
@@ -1177,6 +1189,8 @@ export function useUserPreferences() {
     mode: computed(() => state.value.mode),
     displayName: computed(() => state.value.displayName),
     journalLayout: computed(() => state.value.journalLayout),
+    journalMobileView: computed(() => state.value.journalMobileView),
+    journalSortOrder: computed(() => state.value.journalSortOrder),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     weekStartsOn: computed(() => state.value.weekStartsOn),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
@@ -1220,6 +1234,8 @@ export function useUserPreferences() {
     setDisplayName,
     setMode,
     setJournalLayout,
+    setJournalMobileView,
+    setJournalSortOrder,
     setSidebarPinned,
     setMonthFlowWeekSeparator,
     setWeekStartsOn,

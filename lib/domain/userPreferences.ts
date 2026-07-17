@@ -17,6 +17,8 @@ import {
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
 export const journalLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
+export const journalMobileViewSchema = z.enum(['list', 'calendar']);
+export const journalSortOrderSchema = z.enum(['desc', 'asc']);
 const JOURNAL_CARD_STATUS_COLORING_MODES = ['none', 'dots', 'tint', 'both'] as const;
 const coerceFont = (v: unknown) => (v === 'source-sans-pro' ? 'source-sans-3' : v);
 const CURRENT_YEAR = new Date().getFullYear();
@@ -151,6 +153,8 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
 const userPreferencesShape = z.object({
   displayName: displayNameSchema,
   journalLayout: journalLayoutSchema.default('calendar'),
+  journalMobileView: journalMobileViewSchema.default('list'),
+  journalSortOrder: journalSortOrderSchema.default('desc'),
   mode: viewModeSchema.default('recent'),
   showMonthFlowWeekSeparator: z.boolean().default(false),
   weekStartsOn: weekStartsOnSchema,
@@ -193,6 +197,8 @@ export const userPreferencesPatchSchema = z.preprocess(normalizeLegacyStoryPrefe
 export type ThemePreference = z.infer<typeof themePreferenceSchema>;
 export type ViewMode = z.infer<typeof viewModeSchema>;
 export type JournalLayout = z.infer<typeof journalLayoutSchema>;
+export type JournalMobileView = z.infer<typeof journalMobileViewSchema>;
+export type JournalSortOrder = z.infer<typeof journalSortOrderSchema>;
 export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;

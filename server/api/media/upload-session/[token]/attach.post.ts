@@ -135,19 +135,24 @@ export default defineEventHandler(async (event) => {
     originalFilename: parsed.originalFilename ?? null
   };
 
-  if (session.scope === 'story-event-draft') {
-    if (session.targetId && session.targetKind === 'phase') {
-      await attachMediaToPhase(session.userId, session.targetId, mediaInput);
-    } else if (session.targetId && session.targetKind === 'memory') {
-      await attachMediaToEvent(session.userId, session.targetId, mediaInput);
+  try {
+    if (session.scope === 'story-event-draft') {
+      if (session.targetId && session.targetKind === 'phase') {
+        await attachMediaToPhase(session.userId, session.targetId, mediaInput);
+      } else if (session.targetId && session.targetKind === 'memory') {
+        await attachMediaToEvent(session.userId, session.targetId, mediaInput);
+      } else {
+        await attachMediaToEventDraft(session.userId, session.draftId, mediaInput);
+      }
     } else {
-      await attachMediaToEventDraft(session.userId, session.draftId, mediaInput);
+      await attachMediaToDay(session.userId, requestedDayDate, mediaInput);
+      invalidateAppDataCache(session.userId);
+      invalidateJournalMetaCache(session.userId);
+      invalidateHomeResurfacingCache(session.userId);
     }
-  } else {
-    await attachMediaToDay(session.userId, requestedDayDate, mediaInput);
-    invalidateAppDataCache(session.userId);
-    invalidateJournalMetaCache(session.userId);
-    invalidateHomeResurfacingCache(session.userId);
+  } catch (error) {
+    await cleanupUploads();
+    throw error;
   }
 
   disableCache(event);
