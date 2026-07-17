@@ -15,6 +15,7 @@ import {
 
 const props = defineProps<{
   open: boolean;
+  pageMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -897,14 +898,27 @@ const sendNativePushTest = async () => {
     v-model:open="open"
     title="Settings"
     description="Update your All My Days preferences."
-    :ui="{ header: 'sr-only', content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg border-0 ring-0 shadow-none overflow-hidden' }"
+    :overlay="!props.pageMode"
+    :transition="!props.pageMode"
+    :modal="!props.pageMode"
+    :dismissible="!props.pageMode"
+    :ui="{
+      header: 'sr-only',
+      content: props.pageMode
+        ? 'options-page-modal ring-0 shadow-none'
+        : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg border-0 ring-0 shadow-none overflow-hidden'
+    }"
   >
     <template #content>
-      <UCard :ui="{ root: 'flex flex-col w-full h-full min-h-0 border-0 ring-0 shadow-none', header: 'p-3', body: 'flex-1 min-h-0 p-0' }">
+      <UCard
+        :class="{ 'options-page-panel': props.pageMode }"
+        :ui="{ root: 'flex flex-col w-full h-full min-h-0 border-0 ring-0 shadow-none', header: 'p-3', body: 'flex-1 min-h-0 p-0' }"
+      >
         <template #header>
           <div class="flex items-center justify-between px-2 py-2">
             <h2 class="text-xl font-semibold">Settings</h2>
             <UButton
+              v-if="!props.pageMode"
               color="neutral"
               variant="ghost"
               icon="i-lucide-x"
@@ -914,8 +928,8 @@ const sendNativePushTest = async () => {
           </div>
         </template>
 
-        <div class="flex h-full min-h-0">
-          <nav class="flex pr-8 h-full w-max shrink-0 flex-col overflow-y-auto border-r border-default min-h-0">
+        <div class="flex h-full min-h-0" :class="{ 'options-page-layout': props.pageMode }">
+          <nav class="flex pr-8 h-full w-max shrink-0 flex-col overflow-y-auto border-r border-default min-h-0" :class="{ 'options-page-nav': props.pageMode }">
             <div class="space-y-1">
               <button
                 v-for="section in topSections"
@@ -954,7 +968,7 @@ const sendNativePushTest = async () => {
             </div>
           </nav>
 
-          <div class="flex-1 h-full overflow-y-auto pl-8 pr-2 pt-2 min-h-0">
+          <div class="flex-1 h-full overflow-y-auto pl-8 pr-2 pt-2 min-h-0" :class="{ 'options-page-content': props.pageMode }">
             <div v-if="activeSection === 'appearance'">
               <div class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">

@@ -24,7 +24,7 @@ const tabs: MobileTabItem[] = [
   { key: 'habits', label: 'Habits', icon: 'i-lucide-check-circle-2', to: '/app/habits' },
   { key: 'today', label: 'Today', icon: 'i-lucide-sun', to: '/app', primary: true },
   { key: 'story', label: 'Story', icon: 'ri:signpost-line', to: '/app/story' },
-  { key: 'settings', label: 'Settings', icon: 'i-lucide-settings-2' }
+  { key: 'settings', label: 'Settings', icon: 'i-lucide-settings-2', to: '/app/settings' }
 ]
 
 const isActive = (tab: MobileTabItem) => {
@@ -42,7 +42,7 @@ const tabDestination = (tab: MobileTabItem) => {
 
 const handleTabPress = (tab: MobileTabItem) => {
   if (tab.primary) void haptics.impact('light')
-  if (tab.key === 'settings') emit('settings')
+  if (tab.key === 'settings' && !tab.to) emit('settings')
 }
 </script>
 
