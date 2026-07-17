@@ -21,6 +21,6 @@ export const resolveHomeResurfacingAccent = (
   sourceKind: ResurfacingSourceKind
 ): HomeResurfacingAccent => {
   if (sourceKind === 'habit-milestone') return 'habit'
-  if (sourceKind === 'story-event' || sourceKind === 'phase-start' || sourceKind === 'phase-end') return 'story'
+  if (sourceKind === 'story-event' || sourceKind === 'phase-start') return 'story'
   return 'journal'
 }

@@ -3,6 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
+import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
@@ -68,66 +69,7 @@ const shortDateLabel = computed(() => {
   }).format(date);
 });
 
-type ResurfacingTheme = {
-  label: string;
-  detailLabel: string;
-  icon: string;
-  supportingLabel: string;
-};
-
-const sourceTheme = computed<ResurfacingTheme>(() => {
-  switch (props.card.sourceKind) {
-    case 'journal-day':
-      return {
-        label: 'Journal Entry',
-        detailLabel: 'From your journal',
-        icon: 'i-lucide-notebook-pen',
-        supportingLabel: 'Journal memory'
-      };
-    case 'media-day':
-      return {
-        label: 'Journal Media',
-        detailLabel: 'Captured that day',
-        icon: 'i-lucide-image',
-        supportingLabel: 'Saved memory'
-      };
-    case 'story-event':
-      return {
-        label: 'Story Event',
-        detailLabel: 'Saved in My Story',
-        icon: 'i-lucide-flag',
-        supportingLabel: 'Story event'
-      };
-    case 'phase-start':
-      return {
-        label: 'Phase Start',
-        detailLabel: 'A new phase began',
-        icon: 'i-lucide-signpost',
-        supportingLabel: 'Story marker'
-      };
-    case 'phase-end':
-      return {
-        label: 'Phase End',
-        detailLabel: 'A phase came to a close',
-        icon: 'i-lucide-signpost',
-        supportingLabel: 'Story marker'
-      };
-    case 'habit-milestone':
-      return {
-        label: 'Habit Achievement',
-        detailLabel: 'A consistency achievement',
-        icon: 'i-lucide-sparkles',
-        supportingLabel: 'Achievement'
-      };
-    default:
-      return {
-        label: 'Memory',
-        detailLabel: 'From your history',
-        icon: 'i-lucide-history',
-        supportingLabel: 'Saved memory'
-      };
-  }
-});
+const sourceTheme = computed(() => resolveHomeResurfacingTheme(props.card.sourceKind));
 
 const resurfacingToneClass = computed(() => (
   `home-resurfacing-card--${resolveHomeResurfacingAccent(props.card.sourceKind)}`
@@ -421,7 +363,7 @@ watch(
             <span class="sr-only">Open resurfacing source</span>
           </button>
           <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
-            <UIcon name="game-icons:journey" class="pointer-events-none size-5 shrink-0 text-default" />
+            <UIcon name="i-ion-footsteps" class="pointer-events-none size-5 shrink-0 text-default" />
             <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
               From Your Journey
             </h2>
