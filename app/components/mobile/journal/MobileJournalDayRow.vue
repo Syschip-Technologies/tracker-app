@@ -10,7 +10,6 @@ const props = defineProps<{
   statusSeries: JournalStatusSeries[]
   tags: JournalTag[]
   today: string
-  weekBoundary?: boolean
 }>()
 
 const emit = defineEmits<{ open: [dateKey: string] }>()
@@ -52,17 +51,14 @@ const visibleTags = computed(() => {
 
 <template>
   <div>
-    <div v-if="props.weekBoundary" class="space-y-[5px] py-1" aria-hidden="true">
-      <div class="h-px bg-[color:var(--mobile-ledger-divider)]" />
-      <div class="h-px bg-[color:var(--mobile-ledger-divider)]" />
-    </div>
     <button
       type="button"
       class="relative flex min-h-[78px] w-full items-center gap-3 overflow-hidden px-3.5 py-3 text-left active:bg-[color:var(--mobile-ledger-field)]"
+      :class="isToday ? 'after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[14px] after:border-2 after:border-primary' : ''"
       @click="emit('open', props.dateKey)"
     >
       <div
-        class="relative z-10 flex size-10 shrink-0 flex-col items-center justify-center rounded-xl border text-white shadow-sm"
+        class="relative z-10 flex size-10 shrink-0 flex-col items-center justify-center rounded-[9px] border text-white shadow-sm"
         :style="{
           backgroundColor: `color-mix(in srgb, ${badgeColor} 82%, var(--mobile-ledger-heading))`,
           borderColor: `color-mix(in srgb, ${badgeColor} 70%, transparent)`
@@ -92,9 +88,8 @@ const visibleTags = computed(() => {
         </div>
       </div>
 
-      <div v-if="props.entry?.mediaThumbUrl" class="absolute inset-y-0 right-0 w-[38%] overflow-hidden">
-        <img :src="props.entry.mediaThumbPreviewUrl || props.entry.mediaThumbUrl" alt="" class="h-full w-full object-cover opacity-45" />
-        <div class="absolute inset-0 bg-gradient-to-r from-[color:var(--mobile-ledger-card)] via-[color:var(--mobile-ledger-card)]/70 to-transparent" />
+      <div v-if="props.entry?.mediaThumbUrl" class="absolute -right-px inset-y-0 w-[42%] overflow-hidden">
+        <img :src="props.entry.mediaThumbPreviewUrl || props.entry.mediaThumbUrl" alt="" class="h-full w-full object-cover opacity-50 [mask-image:linear-gradient(to_right,transparent_0%,black_48%,black_100%)]" />
       </div>
       <UIcon name="i-lucide-chevron-right" class="relative z-10 size-4 shrink-0 text-[color:var(--mobile-ledger-faint)]" />
     </button>

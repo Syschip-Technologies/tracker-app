@@ -54,16 +54,17 @@ const cellStyle = (dateKey: string) => {
 
 <template>
   <section class="space-y-2.5">
-    <div class="flex items-center justify-between gap-3 px-0.5">
+    <div class="flex items-center justify-center gap-2 px-0.5">
       <h2 class="font-display text-lg font-black tracking-tight text-[color:var(--mobile-ledger-heading)]">{{ props.month.label }}</h2>
       <button
         v-if="!props.month.isCurrent && !props.month.isEmpty"
         type="button"
-        class="flex min-h-8 items-center gap-1 rounded-full px-2 text-[10px] font-extrabold uppercase tracking-wide text-[color:var(--mobile-ledger-muted)]"
+        class="flex size-7 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary shadow-sm dark:border-primary/30 dark:bg-primary/20"
+        :aria-label="summaryOpen ? `Collapse ${props.month.label} summary` : `Expand ${props.month.label} summary`"
         :aria-expanded="summaryOpen"
         @click="summaryOpen = !summaryOpen"
       >
-        Summary <UIcon :name="summaryOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-3.5" />
+        <UIcon :name="summaryOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-3.5" />
       </button>
     </div>
 
@@ -80,7 +81,7 @@ const cellStyle = (dateKey: string) => {
             v-else
             type="button"
             class="relative flex aspect-square items-center justify-center rounded-[10px] text-xs font-bold text-[color:var(--mobile-ledger-text)] transition-transform active:scale-95 disabled:opacity-35"
-            :class="dateKey === props.today ? 'ring-2 ring-primary ring-offset-1 ring-offset-[color:var(--mobile-ledger-card)]' : ''"
+            :class="dateKey === props.today ? 'border-2 border-primary' : 'border border-transparent'"
             :style="cellStyle(dateKey)"
             :disabled="dateKey > props.today"
             :aria-label="dateKey"

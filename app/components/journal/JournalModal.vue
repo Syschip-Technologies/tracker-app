@@ -1367,9 +1367,6 @@ function openDesktopPicker() {
 function enqueueDesktopFiles(files: File[]) {
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - expectedMediaCount.value - uploadItems.value.filter(item => item.status !== 'failed' && item.status !== 'done').length);
   const picked = files.slice(0, remaining);
-  if (files.length > picked.length) {
-    toast.add({ title: `A day can hold up to ${MAX_DAY_MEDIA_ITEMS} captures` });
-  }
 
   for (const file of picked) {
     uploadItems.value.push({

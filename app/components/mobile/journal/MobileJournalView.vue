@@ -32,13 +32,19 @@ const emit = defineEmits<{
   'update:sortOrder': [value: JournalSortOrder]
 }>()
 
-const isWeekBoundary = (index: number) => {
-  if (index <= 0) return false
-  const previous = props.listDays[index - 1]
-  const current = props.listDays[index]
-  if (!previous || !current) return false
-  return startOfWeekKeyUTC(previous.dateKey, props.weekStartsOn) !== startOfWeekKeyUTC(current.dateKey, props.weekStartsOn)
-}
+const weekGroups = computed(() => {
+  const groups: MobileJournalDay[][] = []
+  let activeWeek = ''
+  for (const day of props.listDays) {
+    const week = startOfWeekKeyUTC(day.dateKey, props.weekStartsOn)
+    if (week !== activeWeek) {
+      activeWeek = week
+      groups.push([])
+    }
+    groups.at(-1)?.push(day)
+  }
+  return groups
+})
 </script>
 
 <template>
@@ -63,19 +69,20 @@ const isWeekBoundary = (index: number) => {
     <main v-else class="px-[var(--mobile-page-x)] py-4">
       <template v-if="props.view === 'list'">
         <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
-        <div v-if="props.listDays.length" class="mt-4 overflow-hidden rounded-[18px] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
-          <MobileJournalDayRow
-            v-for="(day, index) in props.listDays"
-            :key="day.dateKey"
-            :date-key="day.dateKey"
-            :entry="day.entry"
-            :status-series="props.statusSeries"
-            :tags="props.tags"
-            :today="props.today"
-            :week-boundary="isWeekBoundary(index)"
-            :class="index < props.listDays.length - 1 && !isWeekBoundary(index + 1) ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
-            @open="emit('open', $event)"
-          />
+        <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
+          <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-[18px] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+            <MobileJournalDayRow
+              v-for="(day, index) in week"
+              :key="day.dateKey"
+              :date-key="day.dateKey"
+              :entry="day.entry"
+              :status-series="props.statusSeries"
+              :tags="props.tags"
+              :today="props.today"
+              :class="index < week.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
+              @open="emit('open', $event)"
+            />
+          </div>
         </div>
         <MobileEmptyState v-else class="mt-4" icon="i-lucide-book-heart" title="This month is yours" description="Open Today to capture the first moment." />
       </template>

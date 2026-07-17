@@ -51,7 +51,6 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
     </div>
 
     <div v-if="props.overview.statusSeries.length" class="px-3.5 pb-3 pt-3">
-      <p class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[color:var(--mobile-ledger-muted)]">Status groups</p>
       <div class="space-y-3">
         <div v-for="series in visibleStatuses" :key="series.id" class="min-w-0">
           <div class="flex min-w-0 items-baseline gap-2">
@@ -87,7 +86,6 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
     <div v-if="props.overview.topTags.length" class="border-t border-[color:var(--mobile-ledger-divider)] px-3.5 pb-3 pt-3">
       <div class="mb-2 flex items-center justify-between gap-3">
         <p class="text-[10px] font-extrabold uppercase tracking-[0.15em] text-[color:var(--mobile-ledger-muted)]">Tags</p>
-        <span class="text-[10px] text-[color:var(--mobile-ledger-faint)]">{{ props.overview.topTags.length }} used</span>
       </div>
       <div class="relative">
         <div
