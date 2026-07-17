@@ -148,7 +148,7 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
   if (!existingLink && mediaCount >= MAX_DAY_MEDIA_ITEMS) {
     throw createError({
       statusCode: 409,
-      statusMessage: `A day can hold up to ${MAX_DAY_MEDIA_ITEMS} captures.`
+      statusMessage: 'Media limit reached'
     });
   }
 
