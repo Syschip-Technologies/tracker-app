@@ -23,33 +23,33 @@ The visual system now ports the web ledger tokens directly instead of maintainin
 
 - **Header:** The earlier dark ledger header returns. Weekday and compact date are left aligned; active phases use the production layout logic on the right: long titles span the row and shorter titles pair beneath them.
 - **Memory:** From Your Journey is a direct in-context port of the dedicated Journal quote-ledger design, including the Journey, view, share, and Journal source icons used by the web-rendered icon system.
-- **Journal:** The summary prompt and selected statuses occupy one compact capture surface. The header uses the standard primary up-right action instead of explanatory link copy.
+- **Journal:** The summary prompt and selected statuses occupy one compact capture surface. The header uses the standard primary up-right action instead of explanatory link copy. Unset series show their label with a small plus affordance and dashed outline—never the placeholder word “Set.”
 - **Habits:** The header uses the same up-right action. Filters retain all four server buckets, while habits move to a two-column progress-tile layout. Each tile keeps the color-bar fill, title/value line, and metadata line while removing checkbox chrome.
 - **Story:** The earlier stacked label plus two equal actions closes the scroll without becoming another primary card.
 - **Icons:** Navigation, My Story actions, resurfacing utilities, completion feedback, section actions, and sheet navigation use the same Lucide-style SVG symbol language as the web mockups.
 
 ### Today — Day Captured
 
-- A restrained Day captured strip sits below the shared phase-aware header, confirming completion without displacing active context.
+- The Day captured / habits completed summary strip was removed; saved content communicates state directly without another mini-card.
 - Saved Journal content and selected statuses remain visible.
-- Completed habits use the same rows and progress language as the default state, now filled green with compact checked labels.
+- Completed habits use the production 24px rounded-square Lucide check treatment instead of rendering “Done” as text.
 - The resurfaced habit milestone uses the dedicated numeral-echo composition rather than the generic media card.
 
 ### Habit Log — Boolean
 
-- A compact type label, 20px habit title, 11px goal copy, and restrained completion row correct the previous scale imbalance.
+- A 20px habit title, 11px goal copy, and restrained completion row correct the previous scale imbalance without exposing the internal goal type.
 - Integrated date navigation supports back-logging; the forward control is disabled on Today.
-- Weekly cadence bars provide context. Completion is selected in the row and confirmed with the primary Save action; Skip and Miss remain secondary.
+- Weekly cadence bars provide context. Completion is selected in the row and confirmed with the shared primary “Save” action; Skip and Miss remain secondary.
 
 ### Habit Log — Measured
 
-- A 30px readable value, 44px step controls, and equal quick increments support both precise and common inputs without dwarfing the sheet title.
+- A 30px readable value, 44px step controls, and equal quick increments support both precise and common inputs without dwarfing the sheet title. Quick options now use the same neutral outlined button language as the Boolean sheet.
 - Goal progress explains the number before Save commits it.
 - Add another session remains available for habits accumulated across multiple sessions.
 
 ### Habit Log — Count
 
-- Count uses the same sheet anatomy as duration while presenting an integer value, count-specific quick additions, goal copy, progress, and a reset escape action.
+- Count uses the same sheet anatomy as duration while presenting an integer value, count-specific quick additions, goal copy, progress, and a reset escape action. All drawers use the identical check-icon “Save” button.
 - This prevents duration and count habits from drifting into separate visual systems.
 
 The standalone full-screen Journey mockup was removed. This page now focuses only on the Today surface and its habit-log sheets.
