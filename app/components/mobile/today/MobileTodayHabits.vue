@@ -5,6 +5,7 @@ const props = defineProps<{
   summary: HomeHabitsSummary
   emptyDismissed: boolean
   completionAnimationTokens: Record<string, number>
+  showStatusFilters: boolean
 }>()
 const route = useRoute()
 const habitsDestination = computed(() => route.query.mobileShell === '1'
@@ -38,7 +39,14 @@ const activeFilter = ref<HomeHabitBucket>(initialFilter())
 const activeConfig = computed(() => filters.find((filter) => filter.key === activeFilter.value) ?? filters[0]!)
 const completionGhosts = ref<HomeHabitSummaryItem[]>([])
 const completionGhostTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const allItems = computed<HomeHabitSummaryItem[]>(() => [
+  ...props.summary.dueToday,
+  ...props.summary.inProgress,
+  ...props.summary.completed,
+  ...props.summary.behind
+])
 const visibleItems = computed<HomeHabitSummaryItem[]>(() => {
+  if (!props.showStatusFilters) return allItems.value
   const items = props.summary[activeConfig.value.items]
   if (activeFilter.value === 'completed') return items
   return [...items, ...completionGhosts.value.filter((ghost) => !items.some((item) => item.habitId === ghost.habitId))]
@@ -95,7 +103,7 @@ onBeforeUnmount(() => {
     </template>
 
     <template v-if="props.summary.totalCount > 0">
-      <div class="mobile-today-habit-filters" role="tablist" aria-label="Habit status">
+      <div v-if="props.showStatusFilters" class="mobile-today-habit-filters" role="tablist" aria-label="Habit status">
         <button
           v-for="filter in filters"
           :key="filter.key"
@@ -112,7 +120,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <TransitionGroup name="mobile-habit-list" tag="div" class="mobile-today-habit-grid">
+      <TransitionGroup name="mobile-habit-list" tag="div" class="mobile-today-habit-grid" :data-direct="!props.showStatusFilters">
         <MobileHabitProgress
           v-for="item in visibleItems"
           :key="item.habitId"
@@ -125,7 +133,7 @@ onBeforeUnmount(() => {
         />
       </TransitionGroup>
 
-      <div v-if="!visibleItems.length" class="mobile-today-habit-empty">
+      <div v-if="props.showStatusFilters && !visibleItems.length" class="mobile-today-habit-empty">
         <UIcon name="i-lucide-circle-dashed" class="size-5" aria-hidden="true" />
         <span>No habits in {{ activeConfig.label.toLowerCase() }}.</span>
       </div>

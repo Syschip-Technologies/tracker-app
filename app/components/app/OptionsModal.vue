@@ -46,8 +46,42 @@ const viewSections = [
   { value: 'story', label: 'My Story' }
 ] as const;
 
-const activeSection = ref<TopSection>('views');
-const activeViewSection = ref<ViewSection>('journal');
+const settingsSectionCookie = useCookie<string>('tracker-settings-last-section', {
+  default: () => 'views:journal',
+  sameSite: 'lax',
+  maxAge: 60 * 60 * 24 * 365
+});
+const initialSettingsSection = settingsSectionCookie.value;
+const initialTopSection: TopSection = initialSettingsSection.startsWith('views:')
+  ? 'views'
+  : topSections.some((section) => section.value === initialSettingsSection)
+    ? initialSettingsSection as TopSection
+    : 'views';
+const initialViewSection = initialSettingsSection.startsWith('views:')
+  ? initialSettingsSection.slice('views:'.length)
+  : 'journal';
+const activeSection = ref<TopSection>(initialTopSection);
+const activeViewSection = ref<ViewSection>(
+  viewSections.some((section) => section.value === initialViewSection)
+    ? initialViewSection as ViewSection
+    : 'journal'
+);
+const settingsNav = ref<HTMLElement | null>(null);
+
+const revealActiveSettingsSection = async () => {
+  if (!import.meta.client || !props.open || !props.pageMode) return;
+  await nextTick();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  const selected = settingsNav.value?.querySelector<HTMLElement>('[aria-pressed="true"]');
+  selected?.focus({ preventScroll: true });
+  selected?.scrollIntoView({ block: 'nearest', inline: 'center' });
+};
+
+watch(
+  [() => props.open, activeSection, activeViewSection],
+  () => { void revealActiveSettingsSection(); },
+  { immediate: true, flush: 'post' }
+);
 
 const {
   mode,
@@ -62,6 +96,8 @@ const {
   setHabitsShowStreakPill,
   habitsUsePartialFill,
   setHabitsUsePartialFill,
+  homeHabitsShowStatusFilters,
+  setHomeHabitsShowStatusFilters,
   weekStartsOn,
   setWeekStartsOn,
   storyBirthDate,
@@ -611,6 +647,7 @@ const commitHabitsUsePartialFill = (value: boolean) => commitOption(() => setHab
 const commitHabitsShowStreakPill = (value: boolean) => commitOption(() => setHabitsShowStreakPill(value));
 const commitHabitsShowHistoryFooter = (value: boolean) => commitOption(() => setHabitsShowHistoryFooter(value));
 const commitHabitsSectionCollapse = (value: boolean) => commitOption(() => setHabitsSectionCollapse(value));
+const commitHomeHabitsShowStatusFilters = (value: boolean) => commitOption(() => setHomeHabitsShowStatusFilters(value));
 const commitStoryShowStats = (value: boolean | undefined) => commitOption(() => setStoryShowStats(value === true));
 const commitStoryLifeExpectancyYears = (value: number | string) => {
   const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10);
@@ -676,11 +713,13 @@ watch(
 
 const openTopSection = (section: TopSection) => {
   activeSection.value = section;
+  settingsSectionCookie.value = section;
 };
 
 const openViewSection = (section: ViewSection) => {
   activeSection.value = 'views';
   activeViewSection.value = section;
+  settingsSectionCookie.value = `views:${section}`;
 };
 
 const todayDateKey = useTodayKeyState();
@@ -929,13 +968,15 @@ const sendNativePushTest = async () => {
         </template>
 
         <div class="flex h-full min-h-0" :class="{ 'options-page-layout': props.pageMode }">
-          <nav class="flex pr-8 h-full w-max shrink-0 flex-col overflow-y-auto border-r border-default min-h-0" :class="{ 'options-page-nav': props.pageMode }">
+          <nav ref="settingsNav" class="flex pr-8 h-full w-max shrink-0 flex-col overflow-y-auto border-r border-default min-h-0" :class="{ 'options-page-nav': props.pageMode }">
             <div class="space-y-1">
               <button
                 v-for="section in topSections"
                 :key="section.value"
+                type="button"
+                :aria-pressed="activeSection === section.value"
                 :class="[
-                  'block w-fit rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted text-left transition-colors',
+                  'block w-fit rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35',
                   activeSection === section.value
                     ? 'bg-muted text-default'
                     : 'text-muted hover:bg-muted/60'
@@ -954,8 +995,10 @@ const sendNativePushTest = async () => {
                 <button
                   v-for="view in viewSections"
                   :key="view.value"
+                  type="button"
+                  :aria-pressed="activeSection === 'views' && activeViewSection === view.value"
                   :class="[
-                    'block w-fit rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-muted transition-colors',
+                    'block w-fit rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35',
                     activeSection === 'views' && activeViewSection === view.value
                       ? 'bg-muted text-default font-medium'
                       : 'text-muted hover:bg-muted/50 hover:text-default'
@@ -1262,6 +1305,20 @@ const sendNativePushTest = async () => {
               </div>
 
               <div v-else-if="activeViewSection === 'habits'" class="space-y-6">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Home Status Filters</label>
+                    <UTooltip text="Show Due, Active, Done, and Behind filters above habits on Today" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="homeHabitsShowStatusFilters"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="commitHomeHabitsShowStatusFilters"
+                  />
+                </div>
+
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Partial Fill</label>
