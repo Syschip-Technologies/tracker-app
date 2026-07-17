@@ -6,7 +6,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="mobile-today-story" aria-labelledby="mobile-today-story-label">
+  <section class="mobile-today-story home-dashboard-card" aria-labelledby="mobile-today-story-label">
     <h2 id="mobile-today-story-label" class="mobile-today-story-label">My Story</h2>
     <div class="mobile-today-story-actions">
       <button type="button" @click="emit('createPhase')">

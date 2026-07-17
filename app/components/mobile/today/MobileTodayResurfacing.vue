@@ -180,7 +180,7 @@ watch(
     <MobileLedgerCard
       label="From Your Journey"
       tone="resurfacing"
-      class="mobile-today-resurfacing"
+      class="mobile-today-resurfacing home-dashboard-card"
       :data-source-tone="tone"
       :style="cardAccentStyle"
     >

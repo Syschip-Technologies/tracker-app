@@ -82,7 +82,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" class="mobile-today-habits">
+  <MobileLedgerCard label="Habits" class="mobile-today-habits home-dashboard-card">
     <template #action>
       <NuxtLink
         :to="habitsDestination"
@@ -117,7 +117,6 @@ onBeforeUnmount(() => {
           v-for="item in visibleItems"
           :key="item.habitId"
           :title="item.title"
-          :meta="item.cadenceLabel"
           :value="item.progressLabel"
           :progress="item.progressFill * 100"
           :state="stateFor(item)"
