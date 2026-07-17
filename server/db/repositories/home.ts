@@ -20,7 +20,7 @@ import {
   type ResurfacingCandidate,
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
-import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
+import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -101,6 +101,7 @@ type EventSource = {
   date: string;
   title: string;
   description: string | null;
+  colorKey: string;
   media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
@@ -108,9 +109,12 @@ type EventSource = {
 type PhaseBoundarySource = {
   sourceId: string;
   date: string;
+  startDate: string;
+  endDate: string | null;
   title: string;
   description: string | null;
   kind: 'phase-start' | 'phase-end';
+  colorKey: string;
   media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
@@ -468,6 +472,25 @@ function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaIt
     aspectRatio,
     durationMs: typeof row.durationMs === 'number' && Number.isFinite(row.durationMs)
       ? Math.max(0, Math.round(row.durationMs))
+      : null
+  };
+}
+
+function buildResurfacingStoryMediaItem(item: StoryEventMediaItem): ResurfacingMediaItem {
+  const width = normalizeMediaDimension(item.width);
+  const height = normalizeMediaDimension(item.height);
+  return {
+    mediaId: item.id,
+    mediaKind: item.mediaKind,
+    contentType: item.originalContentType,
+    originalUrl: item.originalUrl,
+    thumbUrl: item.thumbUrl,
+    aspect: classifyMediaAspect(width, height),
+    width,
+    height,
+    aspectRatio: width && height ? width / height : item.aspectRatio,
+    durationMs: typeof item.durationMs === 'number' && Number.isFinite(item.durationMs)
+      ? Math.max(0, Math.round(item.durationMs))
       : null
   };
 }
@@ -925,7 +948,12 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     longText: null,
     supportingText: narrative ? cleanSnippet(narrative, 120) : null,
     layout,
-    media: source.media
+    media: source.media,
+    accentColorKey: source.colorKey,
+    storyDetails: {
+      kind: 'event',
+      eventDate: source.date
+    }
   });
 
   return {
@@ -957,8 +985,14 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
     snippet: null,
     longText: null,
     supportingText: narrative ? cleanSnippet(narrative, 120) : null,
-    layout: 'story-feature',
-    media: source.media
+    layout: chooseMilestoneLayout(source.media),
+    media: source.media,
+    accentColorKey: source.colorKey,
+    storyDetails: {
+      kind: 'phase',
+      startDate: source.startDate,
+      endDate: source.endDate
+    }
   });
 
   return {
@@ -1387,6 +1421,14 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
   // instead of reselecting from mutable history for the rest of the day.
   const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
   if (!cachedPayload) return undefined;
+  if (
+    (cachedPayload.sourceKind === 'story-event' || cachedPayload.sourceKind === 'phase-start' || cachedPayload.sourceKind === 'phase-end')
+    && !cachedPayload.accentColorKey
+  ) return undefined;
+  if (
+    (cachedPayload.sourceKind === 'phase-start' || cachedPayload.sourceKind === 'phase-end')
+    && cachedPayload.storyDetails?.kind !== 'phase'
+  ) return undefined;
   // Carry-forward cards are derived from recent daily cache and must remain
   // eligible for re-evaluation so stale carried cards cannot stay frozen.
   if (cachedPayload.candidateKey.includes(':carry:')) return undefined;
@@ -1641,12 +1683,14 @@ async function selectResurfacingCard(
       date: event.eventDate,
       title: event.title,
       description: event.description ?? null,
+      colorKey: event.colorKey,
       media: eventMediaById.get(event.id) ?? [],
       sourceHash: hashValue([
         event.id,
         event.eventDate,
         event.title,
         event.description,
+        event.colorKey,
         event.updatedAt,
         (eventMediaById.get(event.id) ?? []).map((item) => item.mediaId)
       ])
@@ -1658,22 +1702,28 @@ async function selectResurfacingCard(
       items.push({
         sourceId: `phase:${phase.id}:start`,
         date: phase.startDate,
-        title: `Start of ${phase.title}`,
+        startDate: phase.startDate,
+        endDate: phase.endDate,
+        title: phase.title,
         description: phase.description ?? null,
         kind: 'phase-start',
-        media: [],
-        sourceHash: hashValue([phase.id, 'start', phase.startDate, phase.description, phase.updatedAt])
+        colorKey: phase.colorKey,
+        media: phase.media.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem),
+        sourceHash: hashValue([phase.id, 'start', phase.startDate, phase.description, phase.colorKey, phase.updatedAt, phase.media.map((item) => item.id)])
       });
     }
     if (phase.endDate && phase.endDate < forDate) {
       items.push({
         sourceId: `phase:${phase.id}:end`,
         date: phase.endDate,
+        startDate: phase.startDate,
+        endDate: phase.endDate,
         title: `End of ${phase.title}`,
         description: phase.description ?? null,
         kind: 'phase-end',
-        media: [],
-        sourceHash: hashValue([phase.id, 'end', phase.endDate, phase.description, phase.updatedAt])
+        colorKey: phase.colorKey,
+        media: phase.media.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem),
+        sourceHash: hashValue([phase.id, 'end', phase.endDate, phase.description, phase.colorKey, phase.updatedAt, phase.media.map((item) => item.id)])
       });
     }
     return items;
