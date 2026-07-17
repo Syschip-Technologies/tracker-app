@@ -1,7 +1,9 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { createError } from 'h3';
 import { getDb } from '~~/server/db/client';
 import { dayHabits, dayMedia, days, media, storyEventMedia, storyEventMediaDrafts, storyPhaseMedia } from '~~/server/db/schema';
 import type { MediaKind } from '~~/lib/domain/media';
+import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media';
 
 const nowIso = () => new Date().toISOString();
 
@@ -130,6 +132,25 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
   const now = nowIso();
 
   await ensureDayExists(userId, dayDate);
+
+  const [existingLink, countRow] = await Promise.all([
+    db.select({ mediaId: dayMedia.mediaId })
+      .from(dayMedia)
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate), eq(dayMedia.mediaId, input.mediaId)))
+      .limit(1)
+      .get(),
+    db.select({ count: sql<number>`count(*)` })
+      .from(dayMedia)
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate)))
+      .get()
+  ]);
+  const mediaCount = Math.max(0, Number(countRow?.count ?? 0));
+  if (!existingLink && mediaCount >= MAX_DAY_MEDIA_ITEMS) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: `A day can hold up to ${MAX_DAY_MEDIA_ITEMS} captures.`
+    });
+  }
 
   const [maxRow] = await db
     .select({ maxOrder: sql<number | null>`max(${dayMedia.sortOrder})` })

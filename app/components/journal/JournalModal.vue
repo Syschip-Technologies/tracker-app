@@ -4,6 +4,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
 import type { MediaKind } from '~~/lib/domain/media';
+import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
   JOURNAL_STATUS_MAX_OPTIONS,
@@ -21,7 +22,6 @@ import { formatMediaDuration } from '~~/lib/domain/media';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
-const MAX_FILES_PER_BATCH = 12;
 const MAX_UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_BASE_DELAY_MS = 450;
 const UPLOAD_DONE_AUTO_CLEAR_DELAY_MS = 1200;
@@ -127,7 +127,7 @@ const authUserId = computed<string | null>(() => {
 });
 
 const isReadonlyExample = computed(() => props.example === true);
-const canUpload = computed(() => !isReadonlyExample.value && !!authUserId.value);
+const canUpload = computed(() => !isReadonlyExample.value && !!authUserId.value && expectedMediaCount.value < MAX_DAY_MEDIA_ITEMS);
 
 const exampleMediaItems = computed<DayMediaItem[]>(() => (
   (props.exampleMedia ?? []).map((item) => ({
@@ -1365,9 +1365,10 @@ function openDesktopPicker() {
 }
 
 function enqueueDesktopFiles(files: File[]) {
-  const picked = files.slice(0, MAX_FILES_PER_BATCH);
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - expectedMediaCount.value - uploadItems.value.filter(item => item.status !== 'failed' && item.status !== 'done').length);
+  const picked = files.slice(0, remaining);
   if (files.length > picked.length) {
-    toast.add({ title: `Only the first ${MAX_FILES_PER_BATCH} media items were queued` });
+    toast.add({ title: `A day can hold up to ${MAX_DAY_MEDIA_ITEMS} captures` });
   }
 
   for (const file of picked) {
