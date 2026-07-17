@@ -827,6 +827,14 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: 10px;
 }
 
+.mobile-today-flow .home-dashboard-card {
+  border-color: transparent;
+  box-shadow:
+    var(--mobile-ledger-shadow),
+    inset 0 1px 0 var(--home-panel-highlight),
+    inset 0 -18px 28px -28px color-mix(in srgb, var(--home-panel-glass-bottom) 72%, transparent);
+}
+
 .mobile-today-flow .mobile-ledger-card-header {
   min-height: 44px;
   padding: 0 4px 0 12px;
@@ -887,14 +895,18 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-save-pill-enter-from, .mobile-save-pill-leave-to { opacity: 0; transform: translateY(-2px); }
 
 .mobile-today-summary {
-  width: 100%;
+  width: calc(100% - 16px);
   height: 68px;
   min-height: 68px;
   resize: none;
   border: 0;
-  border-radius: 0;
+  border-radius: 6px;
+  margin: 8px 8px 0;
   padding: 12px;
-  background: transparent;
+  background: var(--home-panel-input-bg);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.04),
+    inset 0 0 0 1px color-mix(in srgb, var(--home-panel-divider) 82%, transparent);
   font-size: 13.5px;
   line-height: 1.45;
   color: var(--mobile-ledger-heading);
@@ -993,9 +1005,10 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   justify-content: center;
   gap: 4px;
   padding: 0 4px;
-  border: 1px solid var(--mobile-ledger-border);
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--mobile-ledger-field) 74%, transparent);
+  background: var(--home-panel-input-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--home-panel-divider) 72%, transparent);
   font-size: 11px;
   font-weight: 700;
   color: var(--mobile-ledger-muted);
@@ -1018,14 +1031,14 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-empty-prompt p { margin-top: 2px; font-size: 12px; }
 .mobile-today-empty-action { min-height: 38px; flex: 0 0 auto; padding: 0 10px; border-radius: 8px; background: color-mix(in srgb, var(--ui-primary) 12%, transparent); font-size: 12px; font-weight: 700; color: var(--ui-primary); }
 
-.mobile-today-story { padding: 10px; border: 1px solid var(--mobile-ledger-border); border-radius: 14px; background: var(--mobile-ledger-card); }
+.mobile-today-story { padding: 10px; border: 1px solid transparent; border-radius: 14px; }
 .mobile-today-story-label { margin-bottom: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mobile-ledger-muted); }
 .mobile-today-story-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.mobile-today-story-actions button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 9px; border: 1px solid color-mix(in srgb, var(--ui-primary) 16%, var(--mobile-ledger-border)); border-radius: 9px; background: color-mix(in srgb, var(--ui-primary) 8%, var(--mobile-ledger-card)); color: var(--mobile-ledger-text); }
-.mobile-today-story-actions button > svg { color: var(--ui-primary); }
+.mobile-today-story-actions button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 9px; border: 1px solid transparent; border-radius: 6px; background: var(--home-story-tile-bg); box-shadow: var(--home-panel-tile-shadow), inset 0 1px 0 rgb(255 255 255 / 0.05); color: var(--mobile-ledger-text); }
+.mobile-today-story-actions button > svg { color: var(--mobile-ledger-text); }
 .mobile-today-story-actions strong { font-size: 11px; line-height: 1.2; }
 
-.mobile-ledger-card.mobile-today-resurfacing { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); --mobile-resurface-wash: 9%; border-color: color-mix(in srgb, var(--mobile-resurface-accent) 28%, var(--mobile-ledger-border)); background: color-mix(in srgb, var(--mobile-resurface-accent) var(--mobile-resurface-wash), var(--mobile-ledger-card)); box-shadow: 0 3px 12px rgb(15 23 42 / 0.07); }
+.mobile-ledger-card.mobile-today-resurfacing { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); --mobile-resurface-wash: 9%; --home-card-accent: var(--mobile-resurface-accent); --home-card-accent-top-strength: 40%; --home-card-accent-bottom-strength: 12%; --resurface-photo-surface: color-mix(in srgb, var(--mobile-resurface-accent) 12%, var(--home-panel-elevated-bg)); border-color: transparent; }
 .mobile-ledger-card.mobile-today-resurfacing[data-source-tone="story"] { --mobile-resurface-accent: var(--home-resurfacing-accent-story); --mobile-resurface-wash: 11%; }
 .mobile-ledger-card.mobile-today-resurfacing[data-source-tone="habit"] { --mobile-resurface-accent: var(--home-resurfacing-accent-habit); --mobile-resurface-wash: 11%; }
 .mobile-ledger-card.mobile-today-resurfacing[data-source-tone="journal"] { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); }
@@ -1440,13 +1453,14 @@ button.mobile-ledger-card:active,
   min-height: 52px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
   gap: 5px;
   overflow: hidden;
   padding: 8px;
-  border: 1px solid var(--mobile-ledger-border);
-  border-radius: 10px;
-  background: var(--mobile-ledger-habit-track);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--home-story-tile-bg);
+  box-shadow: var(--home-panel-tile-shadow), inset 0 1px 0 rgb(255 255 255 / 0.05);
   text-align: left;
 }
 
@@ -1483,7 +1497,7 @@ button.mobile-ledger-card:active,
 }
 
 .mobile-habit-copy { position: relative; z-index: 1; min-width: 0; }
-.mobile-habit-title { display: block; overflow: hidden; font-size: 11.5px; font-weight: 700; line-height: 1.15; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; }
+.mobile-habit-title { display: -webkit-box; overflow: hidden; font-size: 11.5px; font-weight: 700; line-height: 1.2; color: var(--mobile-ledger-heading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mobile-habit-meta { display: block; margin-top: 4px; font-size: 9px; line-height: 1.1; color: var(--mobile-ledger-muted); }
 .mobile-habit-value { position: relative; z-index: 1; font-size: 10px; font-weight: 800; line-height: 1.1; color: var(--mobile-ledger-text); white-space: nowrap; }
 .mobile-habit-progress[data-tone="success"] .mobile-habit-meta { color: var(--journal-green-text); font-weight: 600; }

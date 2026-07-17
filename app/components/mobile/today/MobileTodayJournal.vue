@@ -95,8 +95,7 @@ const chooseOption = (optionId: string) => {
 <template>
   <MobileLedgerCard
     label="Journal"
-    class="mobile-today-journal"
-    :class="{ 'home-dashboard-card': Boolean(journalAccent) }"
+    class="mobile-today-journal home-dashboard-card"
     :data-swatch="journalAccent?.swatch ?? 'neutral'"
     :style="journalCardStyle"
   >
@@ -125,7 +124,7 @@ const chooseOption = (optionId: string) => {
       class="mobile-today-summary"
       rows="2"
       maxlength="500"
-      placeholder="What made today worth remembering?"
+      placeholder="What's on your mind..."
       aria-label="Today summary"
       @input="emit('update:summary', ($event.target as HTMLTextAreaElement).value)"
     />
