@@ -3,6 +3,11 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
+import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
+
+type StoryDetails =
+  | { kind: 'event', eventDate: string }
+  | { kind: 'phase', startDate: string, endDate: string | null }
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -12,17 +17,13 @@ const emit = defineEmits<{
   seen: [card: ResurfacingCardPayload]
 }>()
 
-const cardShell = ref<HTMLElement | null>(null)
 const cardMediaIndex = ref(0)
-const expanded = ref(false)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 const contentHidden = ref(false)
-const exportingCard = ref(false)
 const sharing = ref(false)
 const supabaseUser = useSupabaseUser()
 const toast = useToast()
-let exportFontEmbedCss: string | null = null
 
 const tone = computed(() => resolveHomeResurfacingAccent(props.card.sourceKind))
 const mediaItems = computed(() => props.card.media ?? [])
@@ -30,26 +31,42 @@ const mediaItems = computed(() => props.card.media ?? [])
 const sourceTheme = computed(() => {
   switch (props.card.sourceKind) {
     case 'journal-day':
-      return { label: 'Journal Entry' }
+      return { label: 'Journal entry', icon: 'i-lucide-book-open' }
     case 'media-day':
-      return { label: 'Journal Memory' }
+      return { label: 'Journal memory', icon: 'i-lucide-image' }
     case 'story-event':
-      return { label: 'Story Event' }
+      return { label: 'Story event', icon: 'i-lucide-sparkles' }
     case 'phase-start':
-      return { label: 'Phase Began' }
+      return { label: 'Phase memory', icon: 'ri:signpost-line' }
     case 'phase-end':
-      return { label: 'Phase Ended' }
+      return { label: 'Phase memory', icon: 'ri:signpost-line' }
     case 'habit-milestone':
-      return { label: 'Habit Achievement' }
+      return { label: 'Habit achievement', icon: 'i-lucide-trophy' }
     default:
-      return { label: 'Saved Memory' }
+      return { label: 'Saved memory', icon: 'i-lucide-bookmark' }
   }
 })
 
-const caption = computed(() => (
-  props.card.longText?.trim() || props.card.snippet?.trim() || props.card.headline.trim()
+const isJournalQuote = computed(() => props.card.sourceKind === 'journal-day')
+const isMediaDay = computed(() => props.card.sourceKind === 'media-day')
+const isStoryEvent = computed(() => props.card.sourceKind === 'story-event')
+const isPhaseMemory = computed(() => props.card.sourceKind === 'phase-start' || props.card.sourceKind === 'phase-end')
+const isHabitAchievement = computed(() => props.card.sourceKind === 'habit-milestone')
+const storyDetails = computed(() => (
+  (props.card as ResurfacingCardPayload & { storyDetails?: StoryDetails | null }).storyDetails ?? null
 ))
-const hasLongCaption = computed(() => caption.value.length > 110)
+const sourceDateLabel = computed(() => {
+  const details = storyDetails.value
+  return isPhaseMemory.value && details?.kind === 'phase'
+    ? formatStoryResurfacingRangeLabel(details.startDate, details.endDate)
+    : props.card.dateLabel
+})
+const sourceLookbackLabel = computed(() => (
+  isPhaseMemory.value ? props.card.badge.replace(/\s+ago$/i, ' in') : props.card.badge
+))
+const journalQuote = computed(() => props.card.longText?.trim() || props.card.headline.trim())
+const mediaCaption = computed(() => props.card.snippet?.trim() || props.card.longText?.trim() || '')
+const supportingCopy = computed(() => props.card.supportingText?.trim() || '')
 const contentBlurClass = computed(() => (
   contentHidden.value ? 'pointer-events-none select-none blur-md' : 'blur-0'
 ))
@@ -69,11 +86,6 @@ const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   durationMs: item.durationMs,
   alt: ''
 })))
-
-const exportFileName = computed(() => {
-  const source = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
-  return `from-your-journey-${source}-${props.card.sourceDate}.png`
-})
 
 const mediaSource = (item: ResurfacingMedia) => item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl
 
@@ -120,7 +132,7 @@ const shareMemory = async () => {
   emit('seen', props.card)
 
   try {
-    const shareText = [sourceTheme.value.label, props.card.badge, props.card.dateLabel, caption.value]
+    const shareText = [sourceTheme.value.label, sourceLookbackLabel.value, sourceDateLabel.value, props.card.headline, mediaCaption.value, supportingCopy.value]
       .filter(Boolean)
       .join('\n')
 
@@ -146,59 +158,10 @@ const shareMemory = async () => {
   }
 }
 
-const downloadCardImage = async () => {
-  if (!import.meta.client || exportingCard.value) return
-  const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null
-  if (!exportRoot) return
-
-  exportingCard.value = true
-  emit('seen', props.card)
-
-  try {
-    await document.fonts?.ready
-    const { getFontEmbedCSS, toBlob } = await import('html-to-image')
-    const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
-    const rect = exportRoot.getBoundingClientRect()
-    if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportRoot)
-
-    const blob = await toBlob(exportRoot, {
-      cacheBust: true,
-      pixelRatio,
-      width: Math.ceil(rect.width),
-      height: Math.ceil(rect.height),
-      canvasWidth: Math.ceil(rect.width * pixelRatio),
-      canvasHeight: Math.ceil(rect.height * pixelRatio),
-      preferredFontFormat: 'woff2',
-      fontEmbedCSS: exportFontEmbedCss,
-      fetchRequestInit: { credentials: 'include' },
-      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
-    })
-    if (!blob) throw new Error('Failed to render card image')
-
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = exportFileName.value
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch (error) {
-    toast.add({
-      title: 'Download failed',
-      description: error instanceof Error ? error.message : 'This card could not be downloaded.',
-      color: 'error'
-    })
-  } finally {
-    exportingCard.value = false
-  }
-}
-
 watch(
   [() => props.card.candidateKey, visibilityStorageKey],
   () => {
     contentHidden.value = readVisibilityPreference()
-    expanded.value = false
     slideshowOpen.value = false
     slideshowIndex.value = 0
     cardMediaIndex.value = 0
@@ -208,14 +171,13 @@ watch(
 </script>
 
 <template>
-  <div ref="cardShell" class="mobile-today-resurfacing-shell">
+  <div class="mobile-today-resurfacing-shell">
     <MobileLedgerCard
       label="From Your Journey"
       icon="game-icons:journey"
       tone="resurfacing"
       class="mobile-today-resurfacing"
       :data-source-tone="tone"
-      data-resurface-export-root="true"
     >
       <template #action>
         <div class="mobile-today-resurfacing-actions" data-export-ignore="true">
@@ -231,17 +193,6 @@ watch(
           <button
             type="button"
             class="mobile-flat-icon-button"
-            :class="{ 'animate-spin': exportingCard }"
-            :disabled="exportingCard"
-            aria-label="Download resurfacing card"
-            title="Download card"
-            @click="downloadCardImage"
-          >
-            <UIcon :name="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4.5" />
-          </button>
-          <button
-            type="button"
-            class="mobile-flat-icon-button"
             :disabled="sharing"
             aria-label="Share resurfacing memory"
             title="Share memory"
@@ -253,23 +204,58 @@ watch(
       </template>
 
       <article class="mobile-today-resurfacing-content transition-[filter] duration-200 ease-out" :class="contentBlurClass">
-        <div class="mobile-today-resurfacing-type">
-          <span aria-hidden="true" />
-          <strong>{{ sourceTheme.label }}</strong>
-          <span aria-hidden="true" />
+        <div class="mobile-today-resurfacing-context">
+          <div class="mobile-today-resurfacing-source">
+            <UIcon :name="sourceTheme.icon" class="size-3.5" aria-hidden="true" />
+            <strong>{{ sourceTheme.label }}</strong>
+          </div>
+          <div class="mobile-today-resurfacing-date">
+            <time :datetime="props.card.sourceDate">{{ sourceDateLabel }}</time>
+            <span>{{ sourceLookbackLabel }}</span>
+          </div>
         </div>
 
-        <div class="mobile-today-resurfacing-meta">
-          <span>{{ props.card.badge }}</span>
-          <span aria-hidden="true">·</span>
-          <time :datetime="props.card.sourceDate">{{ props.card.dateLabel }}</time>
+        <div v-if="isJournalQuote" class="mobile-today-journal-quote-frame">
+          <span class="mobile-today-quote-mark mobile-today-quote-mark-start" aria-hidden="true">&ldquo;</span>
+          <blockquote>{{ journalQuote }}</blockquote>
+          <span class="mobile-today-quote-mark mobile-today-quote-mark-end" aria-hidden="true">&rdquo;</span>
+        </div>
+
+        <div v-else-if="isHabitAchievement" class="mobile-today-habit-achievement">
+          <div class="mobile-today-habit-achievement-head">
+            <span class="mobile-today-habit-star" role="img" aria-label="Achievement">&#127775;</span>
+            <h3>{{ supportingCopy || 'Habit achievement' }}</h3>
+          </div>
+          <div class="mobile-today-habit-metric">
+            <strong :data-echo="props.card.headline">{{ props.card.headline }}</strong>
+            <span>{{ props.card.snippet }}</span>
+          </div>
+          <p v-if="props.card.longText" class="mobile-today-habit-celebration">{{ props.card.longText }}</p>
+        </div>
+
+        <div v-else-if="isStoryEvent" class="mobile-today-story-memory">
+          <span aria-hidden="true" />
+          <div>
+            <h3>{{ props.card.headline }}</h3>
+            <p v-if="supportingCopy">{{ supportingCopy }}</p>
+          </div>
+        </div>
+
+        <div v-else-if="isPhaseMemory" class="mobile-today-phase-memory">
+          <span class="mobile-today-phase-rail" aria-hidden="true"><i /></span>
+          <div>
+            <small>A new chapter opened</small>
+            <h3>{{ props.card.headline }}</h3>
+            <p v-if="supportingCopy">{{ supportingCopy }}</p>
+          </div>
         </div>
 
         <MobileResurfacingMedia
           v-if="mediaItems.length"
           v-model:index="cardMediaIndex"
           :count="mediaItems.length"
-          class="mt-3"
+          class="mobile-today-resurfacing-media"
+          :class="{ 'mobile-today-resurfacing-media-wide': isStoryEvent || isPhaseMemory }"
         >
           <button
             v-for="(item, index) in mediaItems"
@@ -289,22 +275,13 @@ watch(
           </button>
         </MobileResurfacingMedia>
 
-        <div v-else class="mobile-resurfacing-slide mobile-today-resurfacing-fallback mt-3">
+        <div v-else-if="!isJournalQuote && !isHabitAchievement && !isStoryEvent && !isPhaseMemory" class="mobile-resurfacing-slide mobile-today-resurfacing-fallback">
           <UIcon name="game-icons:journey" class="size-10" />
           <strong>{{ props.card.headline }}</strong>
         </div>
 
-        <p v-if="caption" class="mobile-today-resurfacing-caption" :class="{ 'line-clamp-2': !expanded }">{{ caption }}</p>
+        <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption">{{ mediaCaption }}</p>
       </article>
-
-      <button
-        v-if="hasLongCaption"
-        type="button"
-        class="mobile-today-show-more"
-        @click="expanded = !expanded"
-      >
-        {{ expanded ? 'Hide' : 'Show more' }}
-      </button>
     </MobileLedgerCard>
   </div>
 

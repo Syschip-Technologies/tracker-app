@@ -6,18 +6,17 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <MobileLedgerCard label="My Story" icon="ri:signpost-line" class="mobile-today-story">
+  <section class="mobile-today-story" aria-labelledby="mobile-today-story-label">
+    <h2 id="mobile-today-story-label" class="mobile-today-story-label">My Story</h2>
     <div class="mobile-today-story-actions">
-      <button type="button" @click="emit('createEvent')">
-        <span class="mobile-today-story-icon"><UIcon name="i-lucide-bookmark-plus" class="size-5" /></span>
-        <span><strong>Add a memory</strong><small>Capture a moment from today</small></span>
-        <UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" />
-      </button>
       <button type="button" @click="emit('createPhase')">
-        <span class="mobile-today-story-icon"><UIcon name="ri:signpost-line" class="size-5" /></span>
-        <span><strong>Start a phase</strong><small>Mark a new chapter</small></span>
-        <UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" />
+        <UIcon name="ri:signpost-line" class="size-4" aria-hidden="true" />
+        <strong>New phase</strong>
+      </button>
+      <button type="button" @click="emit('createEvent')">
+        <UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />
+        <strong>Add event</strong>
       </button>
     </div>
-  </MobileLedgerCard>
+  </section>
 </template>
