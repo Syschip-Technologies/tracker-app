@@ -95,7 +95,7 @@ const mobileDateLabel = computed(() => {
   if (!props.date) return '';
   const [year, month, day] = props.date.split('-').map((value) => Number.parseInt(value, 10));
   const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(date);
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
 });
 
 const mobileRelativeDateLabel = computed(() => {
@@ -466,10 +466,52 @@ const mobileGoalLabel = computed(() => {
   if (!mobileMeasuredGoal.value) return goalSummary.value;
   if (trackingMode.value === 'boolean') return `${mobileMeasuredGoal.value} ${mobileMeasuredGoal.value === 1 ? 'time' : 'times'}`;
   const measured = props.habit?.currentConfig?.measured;
+  if (measured?.category === 'count') {
+    return `${formatNumberTrim(mobileMeasuredGoal.value, 0)} ${countLabelFor(mobileMeasuredGoal.value)}`;
+  }
   if (measured?.category === 'time' && isTimePartsFormat.value) {
     return formatTimeSecondsSmart(mobileMeasuredGoal.value, measured.timeFormat);
   }
   return formatTimeValueShort(mobileMeasuredGoal.value, measuredUnit.value);
+});
+
+const mobileGoalSummary = computed(() => {
+  const config = props.habit?.currentConfig;
+  if (!config) return '';
+  const cadenceUnit = config.trackingMode === 'boolean'
+    ? config.boolean?.unit
+    : config.measured?.cadenceUnit;
+  const cadenceInterval = config.trackingMode === 'boolean'
+    ? config.boolean?.interval
+    : config.measured?.cadenceInterval;
+  const cadence = cadenceInterval === 1
+    ? cadenceUnit === 'week' ? 'Weekly' : cadenceUnit === 'month' ? 'Monthly' : 'Daily'
+    : `Every ${cadenceInterval || 1} ${cadenceUnit || 'day'}s`;
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    const count = Number(config.boolean.count ?? 1);
+    return `${cadence} goal · ${count} ${count === 1 ? 'day' : 'days'}`;
+  }
+  return `${cadence} goal · ${mobileGoalLabel.value}`;
+});
+
+const mobileValueContextLabel = computed(() => {
+  const measured = props.habit?.currentConfig?.measured;
+  if (measured?.category === 'count') return `${countLabelFor(total.value)} ${props.date === today.value ? 'today' : 'this day'}`;
+  return props.date === today.value ? 'Logged today' : 'Logged this day';
+});
+
+const mobilePrimaryValueLabel = computed(() => {
+  if (measuredCategory.value === 'count') return formatNumberTrim(total.value, 0);
+  return mobileValueLabel.value;
+});
+
+const mobileCountQuickAdds = computed(() => {
+  const goal = mobileMeasuredGoal.value;
+  if (goal <= 10) return [1, 2, 4];
+  if (goal <= 100) return [5, 10, 25];
+  if (goal <= 1000) return [50, 100, 250];
+  return [250, 500, 1000];
 });
 
 const mobileStepAmount = computed(() => {
@@ -528,6 +570,12 @@ function quickAddMobile(minutes: number) {
   void haptics.selection();
 }
 
+function quickAddMobileCount(amount: number) {
+  if (!isCountCategory.value) return;
+  setMobileTotal(total.value + amount);
+  void haptics.selection();
+}
+
 function addMobileSession() {
   if (entryCount.value >= MAX_ENTRIES_PER_DAY) return;
   if (isTimePartsFormat.value) entriesParts.value = [...entriesParts.value, { hh: 0, mm: 0, ss: 0 }];
@@ -535,12 +583,15 @@ function addMobileSession() {
   void haptics.selection();
 }
 
-async function markMobileBooleanDone() {
-  oncePerDayStatus.value = isAvoidOncePerDay.value ? 'not-done' : 'done';
-  showAnimation.value = true;
+async function selectMobileBooleanState() {
+  if (isAvoidOncePerDay.value) {
+    oncePerDayStatus.value = 'not-done';
+    showAnimation.value = !showAnimation.value;
+  } else {
+    oncePerDayDone.value = !oncePerDayDone.value;
+    showAnimation.value = oncePerDayDone.value;
+  }
   await haptics.impact('medium');
-  await new Promise((resolve) => setTimeout(resolve, 170));
-  await confirm();
 }
 
 async function logMobileMiss() {
@@ -843,13 +894,13 @@ async function confirm() {
           />
           <div class="mobile-habit-date-stepper">
             <button type="button" aria-label="Previous day" @click="moveDate(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button>
-            <div><strong>{{ mobileRelativeDateLabel }}</strong><span v-if="mobileRelativeDateLabel !== mobileDateLabel"> · {{ mobileDateLabel }}</span></div>
+            <div><strong>{{ mobileRelativeDateLabel }}</strong><span v-if="mobileRelativeDateLabel !== mobileDateLabel">{{ mobileDateLabel }}</span></div>
             <button type="button" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)"><UIcon name="i-lucide-chevron-right" class="size-4" /></button>
           </div>
 
           <div class="mobile-habit-sheet-heading">
             <h2>{{ habitTitle }}</h2>
-            <p>{{ goalSummary }}</p>
+            <p>{{ mobileGoalSummary }}</p>
           </div>
 
           <template v-if="trackingMode === 'boolean' && isOncePerDay">
@@ -864,12 +915,19 @@ async function confirm() {
             <button
               type="button"
               class="mobile-habit-boolean-target"
-              :data-complete="showAnimation"
+              :data-complete="isAvoidOncePerDay ? showAnimation : oncePerDayDone"
               :disabled="saving"
-              @click="markMobileBooleanDone"
+              @click="selectMobileBooleanState"
             >
               <span><UIcon name="i-lucide-check" class="size-7" /></span>
-              <strong>{{ showAnimation ? (isAvoidOncePerDay ? 'Avoided' : 'Done') : (isAvoidOncePerDay ? 'Tap to mark avoided' : 'Tap to mark done') }}</strong>
+              <span class="mobile-habit-boolean-copy">
+                <strong>{{ isAvoidOncePerDay ? 'Avoid for today' : 'Complete for today' }}</strong>
+                <small>Select this state, then save</small>
+              </span>
+            </button>
+            <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
+              <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
+              Save
             </button>
             <div class="mobile-habit-exceptions">
               <button type="button" @click="skipMobileDay"><UIcon name="i-lucide-skip-forward" class="size-4" /> Skip today</button>
@@ -887,7 +945,7 @@ async function confirm() {
                 @pointercancel="stopMobileStep"
                 @pointerleave="stopMobileStep"
               ><UIcon name="i-lucide-minus" class="size-5" /></button>
-              <div><strong>{{ mobileValueLabel }}</strong><span>{{ props.date === today ? 'logged today' : 'logged this day' }}</span></div>
+              <div><strong>{{ mobilePrimaryValueLabel }}</strong><span>{{ mobileValueContextLabel }}</span></div>
               <button
                 type="button"
                 aria-label="Increase value"
@@ -898,21 +956,26 @@ async function confirm() {
               ><UIcon name="i-lucide-plus" class="size-5" /></button>
             </div>
 
-            <div class="mobile-habit-goal-progress">
-              <div><span :style="{ width: `${mobileProgress}%` }" :data-complete="mobileProgress >= 100" /></div>
-              <p><span>{{ mobileValueLabel }} of {{ mobileGoalLabel }} goal</span><strong>{{ Math.round(mobileProgress) }}%</strong></p>
+            <div v-if="measuredCategory === 'time'" class="mobile-habit-quick-add">
+              <button type="button" @click="quickAddMobile(15)">+15 min</button>
+              <button type="button" @click="quickAddMobile(30)">+30 min</button>
+              <button type="button" @click="quickAddMobile(60)">+1 hour</button>
+            </div>
+            <div v-else-if="isCountCategory" class="mobile-habit-quick-add">
+              <button v-for="amount in mobileCountQuickAdds" :key="amount" type="button" @click="quickAddMobileCount(amount)">+{{ amount }}</button>
             </div>
 
-            <div v-if="measuredCategory === 'time'" class="mobile-habit-quick-add">
-              <button type="button" @click="quickAddMobile(15)">+15m</button>
-              <button type="button" @click="quickAddMobile(30)">+30m</button>
-              <button type="button" @click="quickAddMobile(60)">+1h</button>
+            <div class="mobile-habit-goal-progress">
+              <p><span>Daily progress</span><strong>{{ mobileValueLabel }} of {{ mobileGoalLabel }}</strong></p>
+              <div><span :style="{ width: `${mobileProgress}%` }" :data-complete="mobileProgress >= 100" /></div>
             </div>
-            <button type="button" class="mobile-habit-add-session" :disabled="entryCount >= MAX_ENTRIES_PER_DAY" @click="addMobileSession">+ Add another session</button>
+
             <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
               <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
               Save
             </button>
+            <button v-if="measuredCategory === 'time'" type="button" class="mobile-habit-add-session" :disabled="entryCount >= MAX_ENTRIES_PER_DAY" @click="addMobileSession">+ Add another session</button>
+            <button v-else-if="isCountCategory" type="button" class="mobile-habit-add-session" @click="setMobileTotal(0)">Reset to zero</button>
           </template>
         </section>
       </div>

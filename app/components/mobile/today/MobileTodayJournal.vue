@@ -25,8 +25,17 @@ const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
 let savedTimer: ReturnType<typeof setTimeout> | null = null
 
 const activeSeries = computed(() => (
-  props.series.find((item) => item.id === activeSeriesId.value) ?? props.series[0] ?? null
+  props.series.find((item) => item.id === activeSeriesId.value) ?? null
 ))
+
+const selectedOption = (series: JournalStatusSeries) => (
+  series.options.find((option) => option.id === props.selections[series.id]) ?? null
+)
+
+const statusSummaryStyle = (series: JournalStatusSeries) => {
+  const option = selectedOption(series)
+  return option ? journalSelectedStyle(option.swatch) : undefined
+}
 
 const journalAccent = computed(() => resolveHomeJournalAccent({
   color: props.journalColor,
@@ -46,9 +55,7 @@ const statusOptionStyle = (swatch: JournalSwatch, selected: boolean) => (
 watch(
   () => props.series.map((item) => item.id).join(':'),
   () => {
-    if (!props.series.some((item) => item.id === activeSeriesId.value)) {
-      activeSeriesId.value = props.series[0]?.id ?? ''
-    }
+    if (!props.series.some((item) => item.id === activeSeriesId.value)) activeSeriesId.value = ''
   },
   { immediate: true }
 )
@@ -73,13 +80,14 @@ onBeforeUnmount(() => {
 })
 
 const chooseSeries = (seriesId: string) => {
-  activeSeriesId.value = seriesId
+  activeSeriesId.value = activeSeriesId.value === seriesId ? '' : seriesId
   void useNativeHaptics().selection()
 }
 
 const chooseOption = (optionId: string) => {
   if (!activeSeries.value) return
   emit('selectStatus', activeSeries.value.id, optionId)
+  activeSeriesId.value = ''
   void useNativeHaptics().selection()
 }
 </script>
@@ -87,7 +95,6 @@ const chooseOption = (optionId: string) => {
 <template>
   <MobileLedgerCard
     label="Journal"
-    icon="i-lucide-notebook-pen"
     class="mobile-today-journal"
     :class="{ 'home-dashboard-card': Boolean(journalAccent) }"
     :data-swatch="journalAccent?.swatch ?? 'neutral'"
@@ -116,60 +123,69 @@ const chooseOption = (optionId: string) => {
     <textarea
       :value="props.summary"
       class="mobile-today-summary"
-      rows="4"
+      rows="2"
       maxlength="500"
-      placeholder="What's on your mind today..."
+      placeholder="What made today worth remembering?"
       aria-label="Today summary"
       @input="emit('update:summary', ($event.target as HTMLTextAreaElement).value)"
     />
 
     <ClientOnly>
-      <div v-if="props.series.length" class="mobile-today-statuses" :data-single="props.series.length === 1">
+      <div v-if="props.series.length" class="mobile-today-statuses">
         <div
-          v-if="props.series.length > 1"
-          class="mobile-today-status-tabs"
-          role="tablist"
-          aria-label="Daily status category"
+          class="mobile-today-status-summaries"
+          aria-label="Daily statuses"
         >
           <button
             v-for="item in props.series"
             :key="item.id"
             type="button"
-            class="rounded-sm"
-            role="tab"
-            :aria-selected="activeSeries?.id === item.id"
+            class="mobile-today-status-summary"
+            :class="{ 'mobile-today-status-summary-unset': !selectedOption(item) }"
+            :aria-expanded="activeSeries?.id === item.id"
             :data-active="activeSeries?.id === item.id"
+            :style="statusSummaryStyle(item)"
             @click="chooseSeries(item.id)"
           >
-            <span v-if="props.selections[item.id]" class="mobile-today-set-dot" aria-hidden="true" />
-            {{ item.label }}
+            <span class="mobile-today-status-kind">{{ item.label }}</span>
+            <template v-if="selectedOption(item)">
+              <span class="mobile-today-set-dot" aria-hidden="true" />
+              <span>{{ selectedOption(item)?.label }}</span>
+            </template>
+            <UIcon v-else name="i-lucide-plus" class="size-3" aria-hidden="true" />
           </button>
-        </div>
-        <div v-else-if="activeSeries" class="mobile-today-status-single-label">
-          <span v-if="props.selections[activeSeries.id]" class="mobile-today-set-dot" aria-hidden="true" />
-          {{ activeSeries.label }}
-        </div>
-        <div
-          v-if="activeSeries"
-          class="mobile-today-status-options"
-          role="radiogroup"
-          :aria-label="`${activeSeries.label} value`"
-        >
           <button
-            v-for="option in activeSeries.options.slice(0, 5)"
-            :key="option.id"
             type="button"
-            class="rounded-sm"
-            role="radio"
-            :data-swatch="option.swatch"
-            :data-selected="props.selections[activeSeries.id] === option.id"
-            :aria-checked="props.selections[activeSeries.id] === option.id"
-            :style="statusOptionStyle(option.swatch, props.selections[activeSeries.id] === option.id)"
-            @click="chooseOption(option.id)"
+            class="mobile-today-status-add"
+            aria-label="Edit journal status series"
+            @click="emit('openDetails')"
           >
-            {{ option.label }}
+            <UIcon name="i-lucide-plus" class="size-3.5" aria-hidden="true" />
           </button>
         </div>
+        <Transition name="mobile-status-options">
+          <div
+            v-if="activeSeries"
+            class="mobile-today-status-options"
+            role="radiogroup"
+            :aria-label="`${activeSeries.label} value`"
+          >
+            <button
+              v-for="option in activeSeries.options.slice(0, 5)"
+              :key="option.id"
+              type="button"
+              class="rounded-sm"
+              role="radio"
+              :data-swatch="option.swatch"
+              :data-selected="props.selections[activeSeries.id] === option.id"
+              :aria-checked="props.selections[activeSeries.id] === option.id"
+              :style="statusOptionStyle(option.swatch, props.selections[activeSeries.id] === option.id)"
+              @click="chooseOption(option.id)"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </Transition>
       </div>
     </ClientOnly>
   </MobileLedgerCard>

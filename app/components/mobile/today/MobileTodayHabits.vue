@@ -43,8 +43,6 @@ const visibleItems = computed<HomeHabitSummaryItem[]>(() => {
   if (activeFilter.value === 'completed') return items
   return [...items, ...completionGhosts.value.filter((ghost) => !items.some((item) => item.habitId === ghost.habitId))]
 })
-const gridClass = computed(() => visibleItems.value.length > 4 ? 'mobile-today-habit-grid--two' : 'mobile-today-habit-grid--one')
-
 const stateFor = (item: HomeHabitSummaryItem) => {
   if (item.bucket === 'completed') return 'done'
   if (item.bucket === 'behind') return 'behind'
@@ -84,7 +82,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" class="mobile-today-habits">
+  <MobileLedgerCard label="Habits" class="mobile-today-habits">
     <template #action>
       <NuxtLink
         :to="habitsDestination"
@@ -114,12 +112,13 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <TransitionGroup name="mobile-habit-list" tag="div" class="mobile-today-habit-grid" :class="gridClass">
+      <TransitionGroup name="mobile-habit-list" tag="div" class="mobile-today-habit-grid">
         <MobileHabitProgress
           v-for="item in visibleItems"
           :key="item.habitId"
           :title="item.title"
-          :meta="item.progressLabel"
+          :meta="item.cadenceLabel"
+          :value="item.progressLabel"
           :progress="item.progressFill * 100"
           :state="stateFor(item)"
           :tone="item.progressTone"
