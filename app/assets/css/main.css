@@ -719,12 +719,12 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-today-header {
-  min-height: calc(88px + var(--native-safe-area-top));
+  min-height: calc(52px + var(--native-safe-area-top));
   display: grid;
   grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: calc(8px + var(--native-safe-area-top)) calc(14px + var(--native-safe-area-right)) 10px calc(14px + var(--native-safe-area-left));
+  padding: calc(3px + var(--native-safe-area-top)) calc(14px + var(--native-safe-area-right)) 3px calc(14px + var(--native-safe-area-left));
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
 }
@@ -828,7 +828,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 :root:not(.dark) .mobile-today-flow {
-  --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 24%, var(--light-palette-200) 76%);
+  --home-panel-bg: color-mix(in srgb, var(--light-palette-200) 72%, var(--light-palette-300) 28%);
 }
 
 .mobile-today-flow .home-dashboard-card {
@@ -1025,7 +1025,6 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-habit-filters button[data-active="true"][data-bucket="behind"] { border-color: var(--mobile-ledger-behind-border); background: var(--mobile-ledger-behind-bg); color: var(--mobile-ledger-behind-text); }
 
 .mobile-today-habit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
-.mobile-today-habit-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .mobile-today-habit-empty { min-height: 70px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--mobile-ledger-muted); font-size: 13px; }
 .mobile-habit-list-enter-active, .mobile-habit-list-leave-active { transition: opacity 150ms ease, transform 150ms ease; }
 .mobile-habit-list-enter-from, .mobile-habit-list-leave-to { opacity: 0; transform: translateY(4px); }
@@ -1603,6 +1602,96 @@ button.mobile-ledger-card:active,
   margin-top: 3px;
   font-size: 12px;
   color: var(--ui-text-muted);
+}
+
+.options-page-modal {
+  position: fixed !important;
+  inset: 0 0 calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom)) !important;
+  z-index: 30 !important;
+  width: 100% !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--mobile-ledger-page) !important;
+  translate: none !important;
+  transform: none !important;
+  overflow: hidden !important;
+}
+
+.options-page-panel {
+  border-radius: 0;
+  background: var(--mobile-ledger-page);
+}
+
+.options-page-panel [data-slot="header"] {
+  padding: calc(6px + var(--native-safe-area-top)) 12px 6px;
+  background: var(--mobile-ledger-card);
+}
+
+.options-page-layout {
+  flex-direction: column;
+  background: var(--mobile-ledger-page);
+}
+
+.options-page-nav {
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-right: 0;
+  border-bottom: 1px solid var(--mobile-ledger-divider);
+  background: var(--mobile-ledger-card);
+  scrollbar-width: none;
+}
+
+.options-page-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.options-page-nav > div,
+.options-page-nav > div > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options-page-nav > div:nth-child(2) > div:first-child {
+  display: none;
+}
+
+.options-page-nav button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  border-radius: 7px;
+  padding: 0 10px;
+  letter-spacing: 0.04em;
+}
+
+.options-page-content {
+  width: 100%;
+  padding: 14px 14px calc(20px + var(--native-safe-area-bottom));
+  overflow-x: hidden;
+  background: var(--mobile-ledger-page);
+}
+
+.options-page-content [class*="grid-cols-[160px_1fr]"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.options-page-content [class*="grid-cols-[160px_1fr]"] > label,
+.options-page-content [class*="grid-cols-[160px_1fr]"] > div:first-child {
+  padding-top: 0;
 }
 
 .mobile-icon-button {
