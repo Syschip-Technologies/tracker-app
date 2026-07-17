@@ -270,6 +270,7 @@ export function useUserPreferences() {
   const yearCookie = getCookie('tracker-journal-year');
   const monthCookie = getCookie('tracker-journal-month');
   const weekStartsOnCookie = getCookie('tracker-week-starts-on');
+  const homeHabitsStatusFiltersCookie = getCookie('tracker-home-habits-status-filters');
 
   if (bodyCookie && fontMap[bodyCookie]) {
     cookieDefaults.bodyFont = bodyCookie as BodyFont;
@@ -301,6 +302,9 @@ export function useUserPreferences() {
     const raw = String(weekStartsOnCookie).trim().toLowerCase();
     if (raw === '0' || raw === 'sun' || raw === 'sunday') cookieDefaults.weekStartsOn = 0;
     if (raw === '1' || raw === 'mon' || raw === 'monday') cookieDefaults.weekStartsOn = 1;
+  }
+  if (homeHabitsStatusFiltersCookie != null) {
+    cookieDefaults.homeHabitsShowStatusFilters = homeHabitsStatusFiltersCookie === '1' || homeHabitsStatusFiltersCookie === 'true';
   }
 
   const state = useState<UserPreferences>('user.preferences.state', () => ({
@@ -882,6 +886,14 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsUsePartialFill: value };
   };
 
+  const setHomeHabitsShowStatusFilters = (value: boolean) => {
+    if (import.meta.client && !isDemoMode.value) {
+      try { document.cookie = `tracker-home-habits-status-filters=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
+    }
+    if (state.value.homeHabitsShowStatusFilters === value) return;
+    state.value = { ...state.value, homeHabitsShowStatusFilters: value };
+  };
+
   const setStoryBirthDate = (value: string | null) => {
     if (state.value.storyBirthDate === value) return;
     state.value = { ...state.value, storyBirthDate: value };
@@ -1152,6 +1164,7 @@ export function useUserPreferences() {
     habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
     habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
+    homeHabitsShowStatusFilters: computed(() => state.value.homeHabitsShowStatusFilters),
     storyBirthDate: computed(() => state.value.storyBirthDate),
     storyTimeZone: computed(() => state.value.storyTimeZone),
     storyShowStats: computed(() => state.value.storyShowStats !== false),
@@ -1194,6 +1207,7 @@ export function useUserPreferences() {
     setHabitsSectionCollapse,
     setHabitsShowStreakPill,
     setHabitsUsePartialFill,
+    setHomeHabitsShowStatusFilters,
     setStoryBirthDate,
     setStoryTimeZone,
     setStoryShowStats,

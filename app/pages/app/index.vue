@@ -33,7 +33,7 @@ const toast = useToast();
 const { upsertDay, getDay } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
-const { displayName, journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
+const { displayName, journalCardTintStatusSeriesId, journalStatusSeries, homeHabitsShowStatusFilters } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
@@ -802,6 +802,7 @@ const handleHabitDayOptimistic = () => {
           :summary="homePayload.habits"
           :empty-dismissed="zeroHabitsPromptDismissed"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :show-status-filters="homeHabitsShowStatusFilters"
           @open-habit="openHabitDayForToday"
           @add-habit="openHabitComposer"
           @dismiss-empty="dismissZeroHabitsPrompt"
@@ -836,6 +837,7 @@ const handleHabitDayOptimistic = () => {
           :summary="homePayload.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           :empty-dismissed="zeroHabitsPromptDismissed"
+          :show-status-filters="homeHabitsShowStatusFilters"
           page-to="/app/habits"
           wide
           @open-habit-day="openHabitDayForToday"
@@ -855,6 +857,7 @@ const handleHabitDayOptimistic = () => {
           :summary="homePayload.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           :empty-dismissed="zeroHabitsPromptDismissed"
+          :show-status-filters="homeHabitsShowStatusFilters"
           page-to="/app/habits"
           @open-habit-day="openHabitDayForToday"
           @add-habit="openHabitComposer"
@@ -898,6 +901,7 @@ const handleHabitDayOptimistic = () => {
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
+              :show-status-filters="homeHabitsShowStatusFilters"
               page-to="/app/habits"
               wide
               @open-habit-day="openHabitDayForToday"
@@ -936,6 +940,7 @@ const handleHabitDayOptimistic = () => {
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
+              :show-status-filters="homeHabitsShowStatusFilters"
               page-to="/app/habits"
               @open-habit-day="openHabitDayForToday"
               @add-habit="openHabitComposer"

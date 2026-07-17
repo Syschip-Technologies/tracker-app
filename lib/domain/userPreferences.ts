@@ -155,6 +155,7 @@ const userPreferencesShape = z.object({
   habitsSectionCollapse: z.boolean().default(false),
   habitsShowStreakPill: z.boolean().default(false),
   habitsUsePartialFill: z.boolean().default(false),
+  homeHabitsShowStatusFilters: z.boolean().default(true),
   storyBirthDate: dateKeySchema.nullable().default(null),
   storyTimeZone: z.string().min(1).max(64).nullable().default(null),
   storyShowStats: z.boolean().default(true),
