@@ -234,7 +234,13 @@ const habitAchievementDisplayLabel = computed(() => {
   return sentenceCaseLabel(label);
 });
 const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
-const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
+const habitName = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
+const habitMetricValueClass = computed(() => {
+  const length = props.card.headline.replace(/\s+/g, '').length;
+  if (length <= 5) return 'text-[3.25rem] sm:text-[3.75rem]';
+  if (length <= 8) return 'text-[2.75rem] sm:text-[3.25rem]';
+  return 'text-[2.25rem] sm:text-[2.75rem]';
+});
 const exportFileName = computed(() => {
   const datePart = props.card.sourceDate || 'on-this-day';
   const sourcePart = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
@@ -545,13 +551,12 @@ watch(
 
         <div
           v-if="isHabitMetric"
-          class="relative pt-1"
+          class="home-resurfacing-habit pt-1"
         >
-          <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:var(--resurface-accent-glow)] blur-3xl" />
-          <div class="relative mx-auto max-w-full space-y-3 text-center">
+          <div class="mx-auto max-w-full space-y-4 text-center">
             <div class="space-y-2 text-center">
               <div class="flex justify-center">
-                <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-yellow-500"/>
+                <UIcon name="i-noto:glowing-star" class="size-6" />
               </div>
               <div :class="bodySectionLabelRowClass">
                 <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
@@ -561,33 +566,33 @@ watch(
             </div>
 
             <div class="space-y-3 pt-1">
-              <div class="flex justify-center">
-                <div class="inline-grid aspect-square max-w-full place-items-center rounded-full bg-[color:var(--resurface-habit-surface)] p-7 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="grid max-w-[10rem] place-items-center overflow-hidden text-center">
-                    <div class="max-w-full break-words font-display text-[clamp(1.65rem,3.3vw,2.25rem)] leading-none tracking-[-0.045em] text-highlighted">
-                      {{ card.headline }}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <h3
+                v-if="habitName"
+                class="mx-auto max-w-[30rem] break-words font-display text-xl font-semibold leading-tight text-highlighted sm:text-2xl"
+              >
+                {{ habitName }}
+              </h3>
 
-              <div class="mx-auto max-w-[24rem] space-y-1 text-center">
-                <p v-if="habitAchievementDisplayLabel" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-highlighted [text-wrap:balance]">
+              <div class="home-resurfacing-habit-metric isolate mx-auto grid max-w-full justify-items-center px-4 py-1">
+                <strong
+                  class="home-resurfacing-habit-metric-value max-w-full whitespace-nowrap font-display font-semibold leading-none text-highlighted"
+                  :class="habitMetricValueClass"
+                  :data-echo="card.headline"
+                >
+                  {{ card.headline }}
+                </strong>
+                <p
+                  v-if="habitAchievementDisplayLabel"
+                  class="mt-2 text-xs font-semibold uppercase leading-snug tracking-[0.08em] text-[color:var(--resurface-habit-metric-label)]"
+                >
                   {{ habitAchievementDisplayLabel }}
-                </p>
-                <p v-if="habitAchievementContext" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-toned [text-wrap:balance]">
-                  in your
-                  <span class="home-resurfacing-habit-context font-semibold text-highlighted underline underline-offset-4 decoration-dotted">
-                    {{ habitAchievementContext }}
-                  </span>
-                  habit!
                 </p>
               </div>
             </div>
 
-            <div v-if="habitAchievementMessage" class="-mx-5 w-auto pb-2 pt-3 sm:-mx-6">
-              <div class="home-resurfacing-habit-message w-full px-5 py-3 sm:px-6">
-                <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
+            <div v-if="habitAchievementMessage" class="-mx-5 w-auto pt-2 sm:-mx-6">
+              <div class="home-resurfacing-habit-message w-full px-5 py-3.5 sm:px-6">
+                <p class="text-center text-base italic leading-relaxed text-toned [text-wrap:pretty]">
                   {{ habitAchievementMessage }}
                 </p>
               </div>
@@ -706,6 +711,27 @@ watch(
   max-width: var(--resurface-card-max-width, 100%);
   min-width: var(--resurface-card-min-width, 0);
   margin-inline: auto;
+}
+
+.home-resurfacing-habit {
+  --resurface-habit-metric-label: color-mix(in srgb, var(--resurface-accent) 72%, var(--ui-text));
+}
+
+.home-resurfacing-habit-metric-value {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+}
+
+.home-resurfacing-habit-metric-value::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  color: color-mix(in srgb, var(--resurface-accent) 54%, transparent);
+  content: attr(data-echo);
+  transform: translate(calc(-50% + 4px), 4px);
+  white-space: nowrap;
 }
 
 .home-resurfacing-media-frame {
