@@ -3,6 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
+import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -26,6 +27,8 @@ let exportFontEmbedCss: string | null = null
 
 const tone = computed(() => resolveHomeResurfacingAccent(props.card.sourceKind))
 const mediaItems = computed(() => props.card.media ?? [])
+const isStorySource = computed(() => props.card.sourceKind === 'story-event' || props.card.sourceKind === 'phase-start')
+const isPhaseSource = computed(() => props.card.sourceKind === 'phase-start')
 
 const sourceTheme = computed(() => {
   switch (props.card.sourceKind) {
@@ -36,9 +39,7 @@ const sourceTheme = computed(() => {
     case 'story-event':
       return { label: 'Story Event' }
     case 'phase-start':
-      return { label: 'Phase Began' }
-    case 'phase-end':
-      return { label: 'Phase Ended' }
+      return { label: 'Story Phase' }
     case 'habit-milestone':
       return { label: 'Habit Achievement' }
     default:
@@ -49,7 +50,15 @@ const sourceTheme = computed(() => {
 const caption = computed(() => (
   props.card.longText?.trim() || props.card.snippet?.trim() || props.card.headline.trim()
 ))
-const hasLongCaption = computed(() => caption.value.length > 110)
+const storyTitle = computed(() => isStorySource.value ? props.card.headline.trim() : '')
+const storyDescription = computed(() => isStorySource.value ? props.card.supportingText?.trim() || '' : '')
+const phasePeriod = computed(() => {
+  const details = props.card.storyDetails
+  if (!isPhaseSource.value || details?.kind !== 'phase') return ''
+  return formatStoryResurfacingRangeLabel(details.startDate, details.endDate)
+})
+const expandableText = computed(() => isStorySource.value ? storyDescription.value : caption.value)
+const hasLongCaption = computed(() => expandableText.value.length > 110)
 const contentBlurClass = computed(() => (
   contentHidden.value ? 'pointer-events-none select-none blur-md' : 'blur-0'
 ))
@@ -120,7 +129,14 @@ const shareMemory = async () => {
   emit('seen', props.card)
 
   try {
-    const shareText = [sourceTheme.value.label, props.card.badge, props.card.dateLabel, caption.value]
+    const shareText = [
+      sourceTheme.value.label,
+      props.card.badge,
+      props.card.dateLabel,
+      storyTitle.value,
+      phasePeriod.value,
+      expandableText.value
+    ]
       .filter(Boolean)
       .join('\n')
 
@@ -291,10 +307,29 @@ watch(
 
         <div v-else class="mobile-resurfacing-slide mobile-today-resurfacing-fallback mt-3">
           <UIcon name="i-ion-footsteps" class="size-10" />
-          <strong>{{ props.card.headline }}</strong>
         </div>
 
-        <p v-if="caption" class="mobile-today-resurfacing-caption" :class="{ 'line-clamp-2': !expanded }">{{ caption }}</p>
+        <div v-if="isStorySource" class="mobile-today-resurfacing-story-copy">
+          <h3>{{ storyTitle }}</h3>
+          <p v-if="phasePeriod" class="mobile-today-resurfacing-phase-period">
+            <UIcon name="i-lucide-calendar-range" class="size-3.5" />
+            <span>{{ phasePeriod }}</span>
+          </p>
+          <p
+            v-if="storyDescription"
+            class="mobile-today-resurfacing-caption"
+            :class="{ 'line-clamp-2': !expanded }"
+          >
+            {{ storyDescription }}
+          </p>
+        </div>
+        <p
+          v-else-if="caption"
+          class="mobile-today-resurfacing-caption"
+          :class="{ 'line-clamp-2': !expanded }"
+        >
+          {{ caption }}
+        </p>
       </article>
 
       <button
