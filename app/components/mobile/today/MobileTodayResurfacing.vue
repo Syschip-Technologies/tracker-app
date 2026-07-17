@@ -2,12 +2,10 @@
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
+import { coerceJournalSwatch } from '~~/lib/domain/journal'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
+import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
-
-type StoryDetails =
-  | { kind: 'event', eventDate: string }
-  | { kind: 'phase', startDate: string, endDate: string | null }
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -33,7 +31,7 @@ const sourceTheme = computed(() => {
     case 'journal-day':
       return { label: 'Journal entry', icon: 'i-lucide-book-open' }
     case 'media-day':
-      return { label: 'Journal memory', icon: 'i-lucide-image' }
+      return { label: 'Photo memory', icon: 'i-lucide-image' }
     case 'story-event':
       return { label: 'Story event', icon: 'i-lucide-sparkles' }
     case 'phase-start':
@@ -52,9 +50,16 @@ const isMediaDay = computed(() => props.card.sourceKind === 'media-day')
 const isStoryEvent = computed(() => props.card.sourceKind === 'story-event')
 const isPhaseMemory = computed(() => props.card.sourceKind === 'phase-start' || props.card.sourceKind === 'phase-end')
 const isHabitAchievement = computed(() => props.card.sourceKind === 'habit-milestone')
-const storyDetails = computed(() => (
-  (props.card as ResurfacingCardPayload & { storyDetails?: StoryDetails | null }).storyDetails ?? null
-))
+const categoryAccent = computed(() => {
+  if (!isStoryEvent.value && !isPhaseMemory.value) return null
+  const colorKey = props.card.accentColorKey?.trim().toLowerCase().replace(/-\d+$/, '')
+  if (!colorKey || colorKey === 'neutral' || colorKey === 'default-time') return null
+  return journalSwatchColorValue(coerceJournalSwatch(colorKey, 'violet'))
+})
+const cardAccentStyle = computed(() => categoryAccent.value
+  ? { '--mobile-resurface-accent': categoryAccent.value }
+  : undefined)
+const storyDetails = computed(() => props.card.storyDetails)
 const sourceDateLabel = computed(() => {
   const details = storyDetails.value
   return isPhaseMemory.value && details?.kind === 'phase'
@@ -174,11 +179,15 @@ watch(
   <div class="mobile-today-resurfacing-shell">
     <MobileLedgerCard
       label="From Your Journey"
-      icon="game-icons:journey"
       tone="resurfacing"
       class="mobile-today-resurfacing"
       :data-source-tone="tone"
+      :style="cardAccentStyle"
     >
+      <template #icon>
+        <AppIconJourney class="mobile-today-journey-icon" />
+      </template>
+
       <template #action>
         <div class="mobile-today-resurfacing-actions" data-export-ignore="true">
           <button
@@ -216,9 +225,9 @@ watch(
         </div>
 
         <div v-if="isJournalQuote" class="mobile-today-journal-quote-frame">
-          <span class="mobile-today-quote-mark mobile-today-quote-mark-start" aria-hidden="true">&ldquo;</span>
+          <span class="mobile-today-quote-mark mobile-today-quote-mark-start" aria-hidden="true"><span>&ldquo;</span></span>
           <blockquote>{{ journalQuote }}</blockquote>
-          <span class="mobile-today-quote-mark mobile-today-quote-mark-end" aria-hidden="true">&rdquo;</span>
+          <span class="mobile-today-quote-mark mobile-today-quote-mark-end" aria-hidden="true"><span>&rdquo;</span></span>
         </div>
 
         <div v-else-if="isHabitAchievement" class="mobile-today-habit-achievement">
@@ -234,28 +243,65 @@ watch(
         </div>
 
         <div v-else-if="isStoryEvent" class="mobile-today-story-memory">
-          <span aria-hidden="true" />
-          <div>
+          <div class="mobile-today-story-memory-content">
             <h3>{{ props.card.headline }}</h3>
             <p v-if="supportingCopy">{{ supportingCopy }}</p>
+            <MobileResurfacingMedia
+              v-if="mediaItems.length"
+              v-model:index="cardMediaIndex"
+              :count="mediaItems.length"
+              dots-below
+              class="mobile-today-resurfacing-media mobile-today-resurfacing-media-wide"
+            >
+              <button
+                v-for="(item, index) in mediaItems"
+                :key="item.mediaId"
+                type="button"
+                class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
+                :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
+                @click="openSlideshow(index)"
+              >
+                <img :src="mediaSource(item)" alt="" loading="eager" decoding="async">
+                <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
+              </button>
+            </MobileResurfacingMedia>
           </div>
         </div>
 
         <div v-else-if="isPhaseMemory" class="mobile-today-phase-memory">
           <span class="mobile-today-phase-rail" aria-hidden="true"><i /></span>
-          <div>
+          <div class="mobile-today-phase-memory-content">
             <small>A new chapter opened</small>
             <h3>{{ props.card.headline }}</h3>
             <p v-if="supportingCopy">{{ supportingCopy }}</p>
+            <MobileResurfacingMedia
+              v-if="mediaItems.length"
+              v-model:index="cardMediaIndex"
+              :count="mediaItems.length"
+              dots-below
+              class="mobile-today-resurfacing-media mobile-today-resurfacing-media-wide"
+            >
+              <button
+                v-for="(item, index) in mediaItems"
+                :key="item.mediaId"
+                type="button"
+                class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
+                :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
+                @click="openSlideshow(index)"
+              >
+                <img :src="mediaSource(item)" alt="" loading="eager" decoding="async">
+                <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
+              </button>
+            </MobileResurfacingMedia>
           </div>
         </div>
 
         <MobileResurfacingMedia
-          v-if="mediaItems.length"
+          v-if="mediaItems.length && !isStoryEvent && !isPhaseMemory"
           v-model:index="cardMediaIndex"
           :count="mediaItems.length"
+          dots-below
           class="mobile-today-resurfacing-media"
-          :class="{ 'mobile-today-resurfacing-media-wide': isStoryEvent || isPhaseMemory }"
         >
           <button
             v-for="(item, index) in mediaItems"
@@ -275,8 +321,8 @@ watch(
           </button>
         </MobileResurfacingMedia>
 
-        <div v-else-if="!isJournalQuote && !isHabitAchievement && !isStoryEvent && !isPhaseMemory" class="mobile-resurfacing-slide mobile-today-resurfacing-fallback">
-          <UIcon name="game-icons:journey" class="size-10" />
+        <div v-else-if="!mediaItems.length && !isJournalQuote && !isHabitAchievement && !isStoryEvent && !isPhaseMemory" class="mobile-resurfacing-slide mobile-today-resurfacing-fallback">
+          <AppIconJourney class="size-10" />
           <strong>{{ props.card.headline }}</strong>
         </div>
 
