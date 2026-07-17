@@ -4,6 +4,7 @@ import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
 import { coerceJournalSwatch } from '~~/lib/domain/journal'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
+import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
 import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 
@@ -26,29 +27,12 @@ const toast = useToast()
 const tone = computed(() => resolveHomeResurfacingAccent(props.card.sourceKind))
 const mediaItems = computed(() => props.card.media ?? [])
 
-const sourceTheme = computed(() => {
-  switch (props.card.sourceKind) {
-    case 'journal-day':
-      return { label: 'Journal entry', icon: 'i-lucide-book-open' }
-    case 'media-day':
-      return { label: 'Photo memory', icon: 'i-lucide-image' }
-    case 'story-event':
-      return { label: 'Story event', icon: 'i-lucide-sparkles' }
-    case 'phase-start':
-      return { label: 'Phase memory', icon: 'ri:signpost-line' }
-    case 'phase-end':
-      return { label: 'Phase memory', icon: 'ri:signpost-line' }
-    case 'habit-milestone':
-      return { label: 'Habit achievement', icon: 'i-lucide-trophy' }
-    default:
-      return { label: 'Saved memory', icon: 'i-lucide-bookmark' }
-  }
-})
+const sourceTheme = computed(() => resolveHomeResurfacingTheme(props.card.sourceKind))
 
 const isJournalQuote = computed(() => props.card.sourceKind === 'journal-day')
 const isMediaDay = computed(() => props.card.sourceKind === 'media-day')
 const isStoryEvent = computed(() => props.card.sourceKind === 'story-event')
-const isPhaseMemory = computed(() => props.card.sourceKind === 'phase-start' || props.card.sourceKind === 'phase-end')
+const isPhaseMemory = computed(() => props.card.sourceKind === 'phase-start')
 const isHabitAchievement = computed(() => props.card.sourceKind === 'habit-milestone')
 const categoryAccent = computed(() => {
   if (!isStoryEvent.value && !isPhaseMemory.value) return null
@@ -185,7 +169,7 @@ watch(
       :style="cardAccentStyle"
     >
       <template #icon>
-        <AppIconJourney class="mobile-today-journey-icon" />
+        <UIcon name="i-ion-footsteps" class="size-4.5" aria-hidden="true" />
       </template>
 
       <template #action>
@@ -322,7 +306,7 @@ watch(
         </MobileResurfacingMedia>
 
         <div v-else-if="!mediaItems.length && !isJournalQuote && !isHabitAchievement && !isStoryEvent && !isPhaseMemory" class="mobile-resurfacing-slide mobile-today-resurfacing-fallback">
-          <AppIconJourney class="size-10" />
+          <UIcon name="i-ion-footsteps" class="size-10" aria-hidden="true" />
           <strong>{{ props.card.headline }}</strong>
         </div>
 

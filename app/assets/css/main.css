@@ -827,6 +827,10 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: 10px;
 }
 
+:root:not(.dark) .mobile-today-flow {
+  --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 24%, var(--light-palette-200) 76%);
+}
+
 .mobile-today-flow .home-dashboard-card {
   border-color: transparent;
   box-shadow:
@@ -1043,22 +1047,21 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-ledger-card.mobile-today-resurfacing[data-source-tone="habit"] { --mobile-resurface-accent: var(--home-resurfacing-accent-habit); --mobile-resurface-wash: 11%; }
 .mobile-ledger-card.mobile-today-resurfacing[data-source-tone="journal"] { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); }
 .mobile-today-resurfacing .mobile-ledger-card-header { min-height: 45px; padding: 7px 10px 7px 12px; border-bottom-color: color-mix(in srgb, var(--mobile-resurface-accent) 16%, var(--mobile-ledger-border)); }
-.mobile-today-resurfacing .mobile-ledger-card-label svg, .mobile-today-resurfacing .mobile-ledger-card-label { color: color-mix(in srgb, var(--mobile-resurface-accent) 78%, var(--mobile-ledger-heading)); }
+.mobile-today-resurfacing .mobile-ledger-card-label svg, .mobile-today-resurfacing .mobile-ledger-card-label { color: var(--mobile-ledger-heading); }
 .mobile-today-resurfacing .mobile-ledger-card-label { gap: 7px; font-family: var(--font-display); font-size: 11.5px; font-weight: 800; letter-spacing: 0; text-transform: none; }
 .mobile-today-resurfacing .mobile-ledger-card-label > :first-child,
 .mobile-today-resurfacing-actions .iconify { width: 18px; height: 18px; }
-.mobile-today-journey-icon { width: 18px; height: 18px; flex: 0 0 auto; }
 .mobile-today-resurfacing-actions { display: flex; align-items: center; gap: 1px; }
-.mobile-today-resurfacing-actions .mobile-flat-icon-button { width: 36px; height: 36px; color: color-mix(in srgb, var(--mobile-resurface-accent) 72%, var(--mobile-ledger-heading)); }
+.mobile-today-resurfacing-actions .mobile-flat-icon-button { width: 36px; height: 36px; color: var(--mobile-ledger-text); }
 .mobile-today-resurfacing-actions .mobile-flat-icon-button:disabled { opacity: 0.52; }
 .mobile-today-resurfacing .mobile-ledger-card-body { padding: 13px; }
 .mobile-today-resurfacing-content { width: 100%; display: block; text-align: left; }
 .mobile-today-resurfacing-context { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-.mobile-today-resurfacing-source { min-width: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; line-height: 1; text-transform: uppercase; color: color-mix(in srgb, var(--mobile-resurface-accent) 78%, var(--mobile-ledger-text)); }
+.mobile-today-resurfacing-source { min-width: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; line-height: 1; text-transform: uppercase; color: var(--mobile-ledger-text); }
 .mobile-today-resurfacing-source svg { width: 14px; height: 14px; flex: 0 0 auto; }
 .mobile-today-resurfacing-date { flex: 0 0 auto; text-align: right; white-space: nowrap; }
-.mobile-today-resurfacing-date time { display: block; font-size: 11px; font-weight: 750; line-height: 1.1; color: color-mix(in srgb, var(--mobile-resurface-accent) 88%, var(--mobile-ledger-heading)); }
-.mobile-today-resurfacing-date span { display: block; margin-top: 3px; font-size: 10px; font-style: italic; color: color-mix(in srgb, var(--mobile-resurface-accent) 62%, var(--mobile-ledger-muted)); }
+.mobile-today-resurfacing-date time { display: block; font-size: 11px; font-weight: 750; line-height: 1.1; color: var(--mobile-ledger-heading); }
+.mobile-today-resurfacing-date span { display: block; margin-top: 3px; font-size: 10px; font-style: italic; color: var(--mobile-ledger-muted); }
 
 .mobile-today-journal-quote-frame { display: grid; grid-template-columns: 25px minmax(0, 1fr) 25px; align-items: stretch; }
 .mobile-today-journal-quote-frame blockquote { margin: 0; padding: 17px 4px 0; font-family: var(--font-display); font-size: 18px; line-height: 1.38; color: var(--mobile-ledger-heading); text-wrap: pretty; }
@@ -1079,7 +1082,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-phase-rail { position: relative; min-height: 100%; }
 .mobile-today-phase-rail::before { content: ""; position: absolute; top: 1px; bottom: 9px; left: 4px; width: 7px; border-radius: 999px 999px 4px 4px; background: linear-gradient(to bottom, var(--mobile-resurface-accent) 0%, color-mix(in srgb, var(--mobile-resurface-accent) 62%, transparent) 72%, color-mix(in srgb, var(--mobile-resurface-accent) 20%, transparent) 100%); }
 .mobile-today-phase-rail i { position: absolute; left: 1px; bottom: 1px; width: 13px; height: 13px; border: 2px solid color-mix(in srgb, var(--mobile-resurface-accent) 74%, var(--mobile-ledger-border)); border-radius: 999px; background: color-mix(in srgb, var(--mobile-resurface-accent) var(--mobile-resurface-wash), var(--mobile-ledger-card)); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--mobile-resurface-accent) 12%, transparent); }
-.mobile-today-phase-memory small { display: block; margin-bottom: 5px; font-size: 9px; font-weight: 850; letter-spacing: 0.09em; text-transform: uppercase; color: color-mix(in srgb, var(--mobile-resurface-accent) 78%, var(--mobile-ledger-text)); }
+.mobile-today-phase-memory small { display: block; margin-bottom: 5px; font-size: 9px; font-weight: 850; letter-spacing: 0.09em; text-transform: uppercase; color: var(--mobile-ledger-text); }
 
 .mobile-today-habit-achievement-head { display: grid; justify-items: center; gap: 6px; text-align: center; }
 .mobile-today-habit-star { font-size: 24px; line-height: 1; filter: drop-shadow(0 2px 5px rgb(234 179 8 / 0.2)); }
@@ -1087,7 +1090,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-habit-metric { display: grid; justify-items: center; margin-top: 8px; padding: 9px 8px 8px; isolation: isolate; }
 .mobile-today-habit-metric strong { position: relative; z-index: 0; font-family: var(--font-display); font-size: 34px; line-height: 0.92; color: var(--mobile-ledger-heading); text-shadow: 0 1px 0 color-mix(in srgb, var(--mobile-resurface-accent) 12%, transparent); }
 .mobile-today-habit-metric strong::before { content: attr(data-echo); position: absolute; z-index: -1; top: 50%; left: 50%; color: color-mix(in srgb, var(--mobile-resurface-accent) 54%, transparent); white-space: nowrap; transform: translate(calc(-50% + 3px), calc(-50% + 3px)); }
-.mobile-today-habit-metric span { margin-top: 6px; font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, var(--mobile-resurface-accent) 68%, var(--mobile-ledger-text)); }
+.mobile-today-habit-metric span { margin-top: 6px; font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mobile-ledger-text); }
 .mobile-today-habit-celebration { margin-top: 12px; padding: 10px 11px; border-radius: 8px; background: color-mix(in srgb, var(--mobile-resurface-accent) 8%, var(--mobile-ledger-card)); font-size: 12px; font-style: italic; line-height: 1.4; color: var(--mobile-ledger-text); }
 
 .mobile-today-resurfacing-media[data-dots-below="true"] { overflow: visible; border-radius: 0; aspect-ratio: auto; background: transparent; }
@@ -1102,8 +1105,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-resurfacing-caption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--mobile-ledger-text); }
 .mobile-today-resurfacing-photo { position: relative; overflow: hidden; border: 0; padding: 0; }
 .mobile-today-resurfacing-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
-.mobile-today-resurfacing-fallback { min-height: 180px; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; color: color-mix(in srgb, var(--mobile-resurface-accent) 62%, transparent); }
-.mobile-today-resurfacing-fallback strong { max-width: 80%; font-size: 22px; color: color-mix(in srgb, var(--mobile-resurface-accent) 70%, var(--mobile-ledger-heading)); }
+.mobile-today-resurfacing-fallback { min-height: 180px; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; color: var(--mobile-ledger-muted); }
+.mobile-today-resurfacing-fallback strong { max-width: 80%; font-size: 22px; color: var(--mobile-ledger-heading); }
 .mobile-today-media-play { position: absolute; width: 42px; height: 42px; padding: 10px; border-radius: 999px; background: rgb(15 23 42 / 0.66); color: white; }
 .mobile-resurfacing-card-enter-active, .mobile-resurfacing-card-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
 .mobile-resurfacing-card-enter-from, .mobile-resurfacing-card-leave-to { opacity: 0; transform: scale(0.985); }

@@ -72,7 +72,7 @@ const HOME_RESURFACING = {
     journalBodyBonus: 8,
     mediaBonus: 18,
     eventDescriptionBonus: 8,
-    phaseBoundaryBonus: 6,
+    phaseStartBonus: 6,
     habitMilestoneBonus: 10,
     habitStreakPreference: 16,
     habitUnitPreference: 12
@@ -106,14 +106,14 @@ type EventSource = {
   sourceHash: string;
 };
 
-type PhaseBoundarySource = {
+type PhaseStartSource = {
   sourceId: string;
   date: string;
   startDate: string;
   endDate: string | null;
   title: string;
   description: string | null;
-  kind: 'phase-start' | 'phase-end';
+  kind: 'phase-start';
   colorKey: string;
   media: ResurfacingCardPayload['media'];
   sourceHash: string;
@@ -970,7 +970,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
   };
 }
 
-function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
+function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
   const narrative = trimText(source.description);
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
@@ -1002,7 +1002,7 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
     sourceDate: source.date,
     exactDate: lookbackKind === 'week-year' ? anniversaryInYear(source.date, parseDateKey(forDate).getFullYear()) : forDate,
     lookbackKind,
-    score: scoreBaseForLookbackKind(lookbackKind) + HOME_RESURFACING.score.phaseBoundaryBonus,
+    score: scoreBaseForLookbackKind(lookbackKind) + HOME_RESURFACING.score.phaseStartBonus,
     sourceHash: source.sourceHash,
     card,
     exactness
@@ -1422,11 +1422,11 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
   const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
   if (!cachedPayload) return undefined;
   if (
-    (cachedPayload.sourceKind === 'story-event' || cachedPayload.sourceKind === 'phase-start' || cachedPayload.sourceKind === 'phase-end')
+    (cachedPayload.sourceKind === 'story-event' || cachedPayload.sourceKind === 'phase-start')
     && !cachedPayload.accentColorKey
   ) return undefined;
   if (
-    (cachedPayload.sourceKind === 'phase-start' || cachedPayload.sourceKind === 'phase-end')
+    cachedPayload.sourceKind === 'phase-start'
     && cachedPayload.storyDetails?.kind !== 'phase'
   ) return undefined;
   // Carry-forward cards are derived from recent daily cache and must remain
@@ -1696,38 +1696,20 @@ async function selectResurfacingCard(
       ])
     }));
 
-  const phaseSources: PhaseBoundarySource[] = phases.flatMap((phase) => {
-    const items: PhaseBoundarySource[] = [];
-    if (phase.startDate < forDate) {
-      items.push({
-        sourceId: `phase:${phase.id}:start`,
-        date: phase.startDate,
-        startDate: phase.startDate,
-        endDate: phase.endDate,
-        title: phase.title,
-        description: phase.description ?? null,
-        kind: 'phase-start',
-        colorKey: phase.colorKey,
-        media: phase.media.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem),
-        sourceHash: hashValue([phase.id, 'start', phase.startDate, phase.description, phase.colorKey, phase.updatedAt, phase.media.map((item) => item.id)])
-      });
-    }
-    if (phase.endDate && phase.endDate < forDate) {
-      items.push({
-        sourceId: `phase:${phase.id}:end`,
-        date: phase.endDate,
-        startDate: phase.startDate,
-        endDate: phase.endDate,
-        title: `End of ${phase.title}`,
-        description: phase.description ?? null,
-        kind: 'phase-end',
-        colorKey: phase.colorKey,
-        media: phase.media.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem),
-        sourceHash: hashValue([phase.id, 'end', phase.endDate, phase.description, phase.colorKey, phase.updatedAt, phase.media.map((item) => item.id)])
-      });
-    }
-    return items;
-  });
+  const phaseStartSources: PhaseStartSource[] = phases
+    .filter((phase) => phase.startDate < forDate)
+    .map((phase) => ({
+      sourceId: `phase:${phase.id}:start`,
+      date: phase.startDate,
+      startDate: phase.startDate,
+      endDate: phase.endDate,
+      title: phase.title,
+      description: phase.description ?? null,
+      kind: 'phase-start',
+      colorKey: phase.colorKey,
+      media: phase.media.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem),
+      sourceHash: hashValue([phase.id, 'start', phase.startDate, phase.description, phase.colorKey, phase.updatedAt, phase.media.map((item) => item.id)])
+    }));
 
   const habitMilestoneSources = buildHabitMilestoneSources(habits, entriesByHabitId, forDate).filter((item) => item.date < forDate);
   const recentHabitSeenKeys = habitMilestoneSources
@@ -1743,7 +1725,7 @@ async function selectResurfacingCard(
   );
 
   const reservationSourceIds = new Set<string>();
-  for (const source of [...daySources, ...eventSources, ...phaseSources, ...habitMilestoneSources]) {
+  for (const source of [...daySources, ...eventSources, ...phaseStartSources, ...habitMilestoneSources]) {
     if (isFutureExactReservation(source.date, forDate)) reservationSourceIds.add(source.sourceId);
   }
 
@@ -1776,15 +1758,15 @@ async function selectResurfacingCard(
     }
   }
 
-  for (const source of phaseSources) {
+  for (const source of phaseStartSources) {
     for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
-      candidates.push(buildPhaseCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
+      candidates.push(buildPhaseStartCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
     }
     for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
-      candidates.push(buildPhaseCandidate(source, forDate, lookbackKind, 'exact'));
+      candidates.push(buildPhaseStartCandidate(source, forDate, lookbackKind, 'exact'));
     }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
-      candidates.push(buildPhaseCandidate(source, forDate, 'week-year', 'non-exact'));
+      candidates.push(buildPhaseStartCandidate(source, forDate, 'week-year', 'non-exact'));
     }
   }
 

@@ -66,7 +66,6 @@ export const resurfacingSourceKindSchema = z.preprocess(
     'media-day',
     'story-event',
     'phase-start',
-    'phase-end',
     'habit-milestone'
   ])
 );
