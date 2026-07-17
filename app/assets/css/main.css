@@ -1990,9 +1990,9 @@ button.mobile-ledger-card:active,
   --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
   --home-active-phase-pill-border: var(--app-soft-primary-border);
   --home-active-phase-pill-text: var(--app-soft-primary-text);
-  --home-journal-save-text: var(--color-green-700);
-  --home-journal-saving-text: var(--color-green-600);
-  --home-journal-saved-text: var(--color-green-700);
+  --home-journal-save-text: var(--color-green-600);
+  --home-journal-saving-text: var(--color-green-500);
+  --home-journal-saved-text: var(--color-green-600);
   --journal-card-entry-icon: color-mix(in srgb, white 82%, var(--ui-text-muted) 18%);
   --story-phase-fill-strength: 34%;
   --story-phase-stroke-strength: 72%;
