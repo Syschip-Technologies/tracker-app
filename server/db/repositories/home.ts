@@ -41,8 +41,8 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-07-15-phase-start-only-v1';
-const HOME_RESURFACING_STORY_PRESENTATION_VERSION = 2;
+const HOME_RESURFACING_CACHE_VERSION = '2026-07-17-story-source-copy-v2';
+const HOME_RESURFACING_STORY_PRESENTATION_VERSION = 3;
 
 const parseJsonColumn = (value: string | null | undefined): unknown => {
   if (!value) return undefined;
@@ -938,7 +938,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     headline: source.title,
     snippet: null,
     longText: null,
-    supportingText: narrative ? cleanSnippet(narrative, 280) : null,
+    supportingText: narrative || null,
     layout,
     media: source.media,
     storyDetails: {
@@ -976,14 +976,13 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
     headline: source.title,
     snippet: null,
     longText: null,
-    supportingText: narrative ? cleanSnippet(narrative, 280) : null,
+    supportingText: narrative || null,
     layout: chooseMilestoneLayout(source.media),
     media: source.media,
     storyDetails: {
       kind: 'phase',
       startDate: source.startDate,
-      endDate: source.endDate,
-      boundary: 'start'
+      endDate: source.endDate
     },
     presentationVersion: HOME_RESURFACING_STORY_PRESENTATION_VERSION
   });
@@ -1336,18 +1335,12 @@ function parseCachedResurfacingPayload(payloadJson: string | null): ResurfacingC
 
 function isStoryResurfacingPayload(payload: ResurfacingCardPayload): boolean {
   return payload.sourceKind === 'story-event'
-    || payload.sourceKind === 'phase-start'
-    || payload.sourceKind === 'phase-end';
+    || payload.sourceKind === 'phase-start';
 }
 
 function isLegacyStoryPresentation(payload: ResurfacingCardPayload): boolean {
   return isStoryResurfacingPayload(payload)
     && payload.presentationVersion < HOME_RESURFACING_STORY_PRESENTATION_VERSION;
-}
-
-function isRetiredResurfacingPayload(payload: ResurfacingCardPayload): boolean {
-  // Keep legacy payloads parseable for history/analytics, but never select them again.
-  return payload.sourceKind === 'phase-end';
 }
 
 function buildCarryForwardCandidate(
@@ -1356,7 +1349,6 @@ function buildCarryForwardCandidate(
   forDate: string
 ): InternalCandidate | null {
   if (payload.sourceKind === 'habit-milestone') return null;
-  if (isRetiredResurfacingPayload(payload)) return null;
   if (isLegacyStoryPresentation(payload)) return null;
 
   const daysSinceShown = dayDistance(shownDate, forDate);

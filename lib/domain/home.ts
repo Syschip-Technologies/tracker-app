@@ -67,7 +67,6 @@ export const resurfacingSourceKindSchema = z.preprocess(
     'media-day',
     'story-event',
     'phase-start',
-    'phase-end',
     'habit-milestone'
   ])
 );
@@ -131,8 +130,7 @@ export const resurfacingStoryDetailsSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('phase'),
     startDate: dateKeySchema,
-    endDate: dateKeySchema.nullable(),
-    boundary: z.enum(['start', 'end'])
+    endDate: dateKeySchema.nullable()
   })
 ]);
 

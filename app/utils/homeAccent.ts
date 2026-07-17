@@ -3,7 +3,7 @@ import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { resolveJournalStatusTint } from '~~/lib/domain/journal'
 import { journalSwatchColorValue } from '~/utils/journalUi'
 
-export type HomeResurfacingAccent = 'journal' | 'story' | 'habit'
+export type HomeResurfacingAccent = 'journal' | 'story' | 'phase' | 'habit'
 
 export const resolveHomeJournalAccent = (value: {
   color?: HomeJournalCard['color'] | null
@@ -21,6 +21,7 @@ export const resolveHomeResurfacingAccent = (
   sourceKind: ResurfacingSourceKind
 ): HomeResurfacingAccent => {
   if (sourceKind === 'habit-milestone') return 'habit'
-  if (sourceKind === 'story-event' || sourceKind === 'phase-start' || sourceKind === 'phase-end') return 'story'
+  if (sourceKind === 'phase-start') return 'phase'
+  if (sourceKind === 'story-event') return 'story'
   return 'journal'
 }

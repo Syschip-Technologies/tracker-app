@@ -90,7 +90,6 @@ const fixtures: GalleryFixture[] = [
     detail: 'Single portrait image with caption',
     card: buildCard('journal-single-media', {
       sourceKind: 'media-day',
-      headline: 'Coffee and nowhere else to be',
       snippet: 'Coffee, a long conversation, and nowhere else we needed to be.',
       layout: 'photo-full-caption',
       media: [journalOne]
@@ -102,7 +101,6 @@ const fixtures: GalleryFixture[] = [
     detail: 'Mixed-aspect media layout',
     card: buildCard('journal-multiple-media', {
       sourceKind: 'media-day',
-      headline: 'A day worth keeping',
       snippet: 'Small moments from a day that became more important with time.',
       layout: 'photo-duo',
       media: [journalTwo, journalOne]
@@ -135,7 +133,7 @@ const fixtures: GalleryFixture[] = [
   },
   {
     id: 'phase-text',
-    label: 'Phase began',
+    label: 'Story phase',
     detail: 'Ongoing phase without media',
     card: buildCard('phase-text', {
       sourceKind: 'phase-start',
@@ -145,14 +143,13 @@ const fixtures: GalleryFixture[] = [
       storyDetails: {
         kind: 'phase',
         startDate: '2025-07-10',
-        endDate: null,
-        boundary: 'start'
+        endDate: null
       }
     })
   },
   {
     id: 'phase-media',
-    label: 'Phase began',
+    label: 'Story phase',
     detail: 'Ongoing phase with mixed media',
     card: buildCard('phase-media', {
       sourceKind: 'phase-start',
@@ -163,28 +160,7 @@ const fixtures: GalleryFixture[] = [
       storyDetails: {
         kind: 'phase',
         startDate: '2025-07-10',
-        endDate: null,
-        boundary: 'start'
-      }
-    })
-  },
-  {
-    id: 'phase-ended',
-    label: 'Phase ended',
-    detail: 'Completed phase without media',
-    card: buildCard('phase-ended', {
-      sourceKind: 'phase-end',
-      sourceDate: '2024-07-10',
-      dateLabel: '10 July 2024',
-      badge: '2 years ago',
-      headline: 'Year of Health & Fitness',
-      supportingText: 'Fourteen months of consistent training, better sleep, and a healthier relationship with food.',
-      layout: 'story-feature',
-      storyDetails: {
-        kind: 'phase',
-        startDate: '2023-04-12',
-        endDate: '2024-07-10',
-        boundary: 'end'
+        endDate: null
       }
     })
   },

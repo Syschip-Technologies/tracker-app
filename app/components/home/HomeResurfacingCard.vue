@@ -35,7 +35,6 @@ const isHabitMetric = computed(() => props.card.layout === 'habit-metric');
 const isStorySource = computed(() => (
   props.card.sourceKind === 'story-event'
   || props.card.sourceKind === 'phase-start'
-  || props.card.sourceKind === 'phase-end'
 ));
 const storyDateRangeLabel = computed(() => {
   const details = props.card.storyDetails;
@@ -109,21 +108,14 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Story Event',
         detailLabel: 'Saved in My Story',
         icon: 'i-lucide-flag',
-        supportingLabel: 'Story event'
+        supportingLabel: 'My Story event'
       };
     case 'phase-start':
       return {
-        label: 'Phase Began',
-        detailLabel: 'A new phase began',
+        label: 'Story Phase',
+        detailLabel: 'Saved in My Story',
         icon: 'i-lucide-signpost',
-        supportingLabel: 'Story marker'
-      };
-    case 'phase-end':
-      return {
-        label: 'Phase Ended',
-        detailLabel: 'A phase came to a close',
-        icon: 'i-lucide-signpost',
-        supportingLabel: 'Story marker'
+        supportingLabel: 'My Story phase'
       };
     case 'habit-milestone':
       return {
@@ -157,12 +149,6 @@ const captionHeadline = computed(() => {
 
   if (sourceDateLabels.includes(normalisedHeadline)) return '';
   return headline;
-});
-
-const photoCaptionKicker = computed(() => {
-  if (isStorySource.value) return '';
-  if (!hasMedia.value || !captionHeadline.value || captionHeadline.value === bodyText.value) return '';
-  return captionHeadline.value;
 });
 
 const photoCaptionText = computed(() => {
@@ -506,9 +492,6 @@ watch(
             <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
           </div>
-          <p v-if="photoCaptionKicker" class="text-[0.74rem] font-semibold uppercase tracking-[0.18em] text-muted">
-            {{ photoCaptionKicker }}
-          </p>
         </div>
 
         <div
@@ -612,8 +595,12 @@ watch(
               <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">
                 {{ captionHeadline }}
               </h3>
-              <p v-if="storyDateRangeLabel" class="text-sm italic leading-snug text-muted">
-                {{ storyDateRangeLabel }}
+              <p
+                v-if="storyDateRangeLabel"
+                class="inline-flex items-center justify-center gap-1.5 text-sm font-medium italic leading-snug text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]"
+              >
+                <UIcon name="i-lucide-calendar-range" class="size-3.5" />
+                <span>{{ storyDateRangeLabel }}</span>
               </p>
               <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
             </div>
@@ -635,8 +622,12 @@ watch(
           </div>
           <div :class="resurfacingTextSectionClass">
             <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
-            <p v-if="storyDateRangeLabel" class="text-sm italic leading-snug text-muted">
-              {{ storyDateRangeLabel }}
+            <p
+              v-if="storyDateRangeLabel"
+              class="inline-flex items-center justify-center gap-1.5 text-sm font-medium italic leading-snug text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]"
+            >
+              <UIcon name="i-lucide-calendar-range" class="size-3.5" />
+              <span>{{ storyDateRangeLabel }}</span>
             </p>
             <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
             <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>

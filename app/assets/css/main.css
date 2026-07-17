@@ -70,6 +70,7 @@
   --mobile-today-journal-accent: transparent;
   --home-resurfacing-accent-journal: var(--ui-primary);
   --home-resurfacing-accent-story: var(--journal-amber-bg);
+  --home-resurfacing-accent-phase: var(--story-phase-violet-500);
   --home-resurfacing-accent-habit: var(--resurface-habit-accent);
   --mobile-today-sheet-bg: white;
   --mobile-today-sheet-text: var(--color-slate-900);
@@ -1025,6 +1026,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-story-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; background: color-mix(in srgb, var(--ui-primary) 12%, transparent); color: var(--ui-primary); }
 
 .mobile-today-resurfacing[data-source-tone="story"] { --mobile-resurface-accent: var(--home-resurfacing-accent-story); }
+.mobile-today-resurfacing[data-source-tone="phase"] { --mobile-resurface-accent: var(--home-resurfacing-accent-phase); }
 .mobile-today-resurfacing[data-source-tone="habit"] { --mobile-resurface-accent: var(--home-resurfacing-accent-habit); }
 .mobile-today-resurfacing[data-source-tone="journal"] { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); }
 .mobile-today-resurfacing { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); border-color: color-mix(in srgb, var(--mobile-resurface-accent) 42%, var(--mobile-ledger-border)); background: radial-gradient(145% 130% at 50% 45%, color-mix(in srgb, var(--mobile-resurface-accent) 18%, transparent), transparent 68%), color-mix(in srgb, var(--mobile-resurface-accent) 7%, var(--mobile-ledger-card)); }
@@ -1043,12 +1045,15 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-resurfacing-meta > span:first-child { font-size: 13px; font-style: italic; font-weight: 550; color: var(--mobile-ledger-muted); }
 .mobile-today-resurfacing-meta > span:nth-child(2) { color: color-mix(in srgb, var(--mobile-ledger-muted) 52%, transparent); }
 .mobile-today-resurfacing-meta time { font-size: 13.5px; font-weight: 700; color: var(--mobile-ledger-heading); }
+.mobile-today-resurfacing-story-copy { margin-top: 11px; text-align: center; }
+.mobile-today-resurfacing-story-copy h3 { font-size: 18px; font-weight: 700; line-height: 1.28; color: var(--mobile-ledger-heading); }
+.mobile-today-resurfacing-phase-period { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; font-size: 13px; font-style: italic; font-weight: 600; line-height: 1.35; color: color-mix(in srgb, var(--mobile-resurface-accent) 72%, var(--mobile-ledger-muted)); }
+.mobile-today-resurfacing-story-copy .mobile-today-resurfacing-caption { margin-top: 9px; text-align: left; }
 .mobile-today-resurfacing-caption { margin-top: 11px; font-size: 14px; line-height: 1.48; color: var(--mobile-ledger-text); }
 .mobile-today-show-more { min-height: 36px; margin-top: 1px; font-size: 12.5px; font-weight: 700; color: var(--ui-primary); }
 .mobile-today-resurfacing-photo { position: relative; overflow: hidden; border: 0; padding: 0; }
 .mobile-today-resurfacing-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
 .mobile-today-resurfacing-fallback { min-height: 180px; display: flex; flex-direction: column; gap: 8px; color: color-mix(in srgb, var(--mobile-resurface-accent) 62%, transparent); }
-.mobile-today-resurfacing-fallback strong { max-width: 80%; font-size: 22px; color: color-mix(in srgb, var(--mobile-resurface-accent) 70%, var(--mobile-ledger-heading)); }
 .mobile-today-media-play { position: absolute; width: 42px; height: 42px; padding: 10px; border-radius: 999px; background: rgb(15 23 42 / 0.66); color: white; }
 .mobile-resurfacing-card-enter-active, .mobile-resurfacing-card-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
 .mobile-resurfacing-card-enter-from, .mobile-resurfacing-card-leave-to { opacity: 0; transform: scale(0.985); }
@@ -1736,6 +1741,7 @@ button.mobile-ledger-card:active,
   --mobile-today-sheet-muted: var(--ui-color-neutral-300);
   --mobile-today-sheet-border: color-mix(in srgb, var(--ui-color-neutral-600) 58%, transparent);
   --home-resurfacing-accent-journal: var(--color-blue-500);
+  --home-resurfacing-accent-phase: var(--story-phase-violet-500);
 
   /* background and surface tokens (dark) */
   --ui-bg: var(--ui-color-neutral-900);
@@ -2581,9 +2587,13 @@ body.app-fullscreen-viewport-lock {
   --home-card-accent: var(--resurface-accent);
 }
 
-.home-resurfacing-card--story,
-.home-resurfacing-card--phase {
+.home-resurfacing-card--story {
   --resurface-accent: var(--home-resurfacing-accent-story);
+  --home-card-accent: var(--resurface-accent);
+}
+
+.home-resurfacing-card--phase {
+  --resurface-accent: var(--home-resurfacing-accent-phase);
   --home-card-accent: var(--resurface-accent);
 }
 

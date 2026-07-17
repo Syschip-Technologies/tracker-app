@@ -606,7 +606,7 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
     await navigateTo({ path: '/app/habits', query: mobilePreviewQuery() });
     return;
   }
-  if (card.sourceKind === 'story-event' || card.sourceKind === 'phase-start' || card.sourceKind === 'phase-end') {
+  if (card.sourceKind === 'story-event' || card.sourceKind === 'phase-start') {
     await navigateTo({ path: '/app/story', query: mobilePreviewQuery() });
     return;
   }
