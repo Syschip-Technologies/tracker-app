@@ -153,14 +153,6 @@ const chooseOption = (optionId: string) => {
             </template>
             <UIcon v-else name="i-lucide-plus" class="size-3" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            class="mobile-today-status-add"
-            aria-label="Edit journal status series"
-            @click="emit('openDetails')"
-          >
-            <UIcon name="i-lucide-plus" class="size-3.5" aria-hidden="true" />
-          </button>
         </div>
         <Transition name="mobile-status-options">
           <div
