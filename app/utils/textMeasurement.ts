@@ -21,40 +21,45 @@ export function fitTextToLineCountAtWordBoundary(
   const source = value.replace(/\s+/g, ' ').trim()
   const words = source.split(' ').filter(Boolean)
   if (!words.length) return ''
-  if (element.clientWidth <= 0) return null
+  const elementRect = element.getBoundingClientRect()
+  if (elementRect.width <= 0) return null
 
   const computedStyle = window.getComputedStyle(element)
   const lineHeight = Number.parseFloat(computedStyle.lineHeight)
   if (!Number.isFinite(lineHeight) || lineHeight <= 0) return null
 
-  const measurement = document.createElement('div')
+  const container = element.parentElement
+  if (!container) return null
+
+  const restoreContainerPosition = container.style.position
+  if (window.getComputedStyle(container).position === 'static') {
+    container.style.position = 'relative'
+  }
+
+  const measurement = element.cloneNode(false) as HTMLElement
+  measurement.removeAttribute('id')
+  measurement.setAttribute('aria-hidden', 'true')
   Object.assign(measurement.style, {
-    position: 'fixed',
-    inset: '0 auto auto -10000px',
+    position: 'absolute',
+    inset: `0 auto auto ${element.offsetLeft}px`,
     visibility: 'hidden',
     pointerEvents: 'none',
-    width: `${element.clientWidth}px`,
+    width: `${elementRect.width}px`,
+    height: 'auto',
+    minHeight: '0',
+    maxHeight: 'none',
     margin: '0',
     padding: '0',
     border: '0',
-    fontFamily: computedStyle.fontFamily,
-    fontSize: computedStyle.fontSize,
-    fontStyle: computedStyle.fontStyle,
-    fontWeight: computedStyle.fontWeight,
-    letterSpacing: computedStyle.letterSpacing,
-    lineHeight: computedStyle.lineHeight,
-    whiteSpace: 'normal',
-    hyphens: 'none',
-    overflowWrap: 'normal',
-    textAlign: computedStyle.textAlign,
-    textAlignLast: computedStyle.textAlignLast,
-    textJustify: computedStyle.textJustify,
-    wordBreak: 'normal'
+    display: 'block',
+    overflow: 'visible',
+    webkitLineClamp: 'unset',
+    webkitBoxOrient: 'initial'
   })
-  document.body.appendChild(measurement)
+  container.appendChild(measurement)
 
   try {
-    const maxHeight = (lineHeight * Math.max(1, Math.floor(lineLimit))) + 0.5
+    const maxHeight = lineHeight * Math.max(1, Math.floor(lineLimit))
     let lowerBound = 0
     let upperBound = words.length
 
@@ -63,8 +68,8 @@ export function fitTextToLineCountAtWordBoundary(
       measurement.textContent = excerptForWordCount(words, candidateCount)
 
       if (
-        measurement.scrollHeight <= maxHeight
-        && measurement.scrollWidth <= element.clientWidth + 0.5
+        measurement.getBoundingClientRect().height <= maxHeight + 0.75
+        && measurement.scrollWidth <= measurement.clientWidth + 1
       ) {
         lowerBound = candidateCount
       } else {
@@ -75,5 +80,6 @@ export function fitTextToLineCountAtWordBoundary(
     return excerptForWordCount(words, lowerBound)
   } finally {
     measurement.remove()
+    container.style.position = restoreContainerPosition
   }
 }
