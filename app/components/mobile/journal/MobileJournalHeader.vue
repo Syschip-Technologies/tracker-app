@@ -34,11 +34,11 @@ const viewMenuItems = computed<DropdownMenuItem[][]>(() => [viewOptions.map(opti
   <header class="-mt-[var(--mobile-shell-content-top-safe,0px)] px-[var(--mobile-page-x)] pb-4 pt-[max(14px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
     <div class="flex items-center gap-2">
       <div class="flex min-w-0 flex-1 items-center gap-1">
-        <button type="button" class="flex size-9 items-center justify-center rounded-xl bg-white/10 text-white active:bg-white/20" aria-label="Previous period" @click="emit('previous')">
+        <button type="button" class="flex size-8 items-center justify-center rounded-lg bg-white/10 text-white active:bg-white/20" aria-label="Previous period" @click="emit('previous')">
           <UIcon name="i-lucide-chevron-left" class="size-4" />
         </button>
         <h1 class="min-w-0 px-1 font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
-        <button type="button" class="flex size-9 items-center justify-center rounded-xl bg-white/10 text-white active:bg-white/20 disabled:opacity-35" aria-label="Next period" :disabled="!props.canMoveForward" @click="emit('next')">
+        <button type="button" class="flex size-8 items-center justify-center rounded-lg bg-white/10 text-white active:bg-white/20 disabled:opacity-35" aria-label="Next period" :disabled="!props.canMoveForward" @click="emit('next')">
           <UIcon name="i-lucide-chevron-right" class="size-4" />
         </button>
       </div>

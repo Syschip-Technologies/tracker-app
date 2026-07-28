@@ -21,8 +21,10 @@ const {
   journalLayout,
   journalMobileView,
   journalSortOrder,
+  journalCurrentMonthSummaryOpen,
   setJournalMobileView,
   setJournalSortOrder,
+  setJournalCurrentMonthSummaryOpen,
   expandMonthsWithData,
   weekStartsOn,
   journalStatusSeries,
@@ -950,6 +952,7 @@ const handleModalMediaCountChange = (payload: {
         :ready="dataReady"
         :view="journalMobileView"
         :sort-order="journalSortOrder"
+        :current-month-summary-open="journalCurrentMonthSummaryOpen"
         :period-label="mobilePeriodLabel"
         :can-move-forward="mobileCanMoveForward"
         :current-month="mobileCurrentMonth"
@@ -968,6 +971,7 @@ const handleModalMediaCountChange = (payload: {
         @close-search="closeMobileSearch"
         @update:view="setJournalMobileView"
         @update:sort-order="setJournalSortOrder"
+        @update:current-month-summary-open="setJournalCurrentMonthSummaryOpen"
       />
 
       <template v-else>

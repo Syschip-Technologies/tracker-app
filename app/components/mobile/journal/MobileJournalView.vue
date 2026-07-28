@@ -9,6 +9,7 @@ const props = defineProps<{
   ready: boolean
   view: JournalMobileView
   sortOrder: JournalSortOrder
+  currentMonthSummaryOpen: boolean
   periodLabel: string
   canMoveForward: boolean
   currentMonth: MobileJournalMonth | null
@@ -30,6 +31,7 @@ const emit = defineEmits<{
   closeSearch: []
   'update:view': [value: JournalMobileView]
   'update:sortOrder': [value: JournalSortOrder]
+  'update:currentMonthSummaryOpen': [value: boolean]
 }>()
 
 const weekGroups = computed(() => {
@@ -62,15 +64,15 @@ const weekGroups = computed(() => {
     />
 
     <div v-if="!props.ready" class="space-y-3 px-[var(--mobile-page-x)] py-4">
-      <USkeleton class="h-44 rounded-[18px]" />
-      <USkeleton v-for="index in 4" :key="index" class="h-20 rounded-2xl" />
+      <USkeleton class="h-44 rounded-md" />
+      <USkeleton v-for="index in 4" :key="index" class="h-20 rounded-md" />
     </div>
 
     <main v-else class="px-[var(--mobile-page-x)] py-4">
       <template v-if="props.view === 'list'">
         <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
         <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
-          <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-[18px] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+          <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
             <MobileJournalDayRow
               v-for="(day, index) in week"
               :key="day.dateKey"
@@ -96,7 +98,9 @@ const weekGroups = computed(() => {
           :status-series="props.statusSeries"
           :today="props.today"
           :week-starts-on="props.weekStartsOn"
+          :current-month-summary-open="props.currentMonthSummaryOpen"
           @open="emit('open', $event)"
+          @update:current-month-summary-open="emit('update:currentMonthSummaryOpen', $event)"
         />
         <MobileEmptyState v-if="!props.calendarMonths.length" icon="i-lucide-calendar-heart" title="A fresh year" description="Your current month will appear here when data finishes loading." />
       </div>

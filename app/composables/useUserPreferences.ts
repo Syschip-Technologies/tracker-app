@@ -865,6 +865,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, journalSortOrder: value };
   };
 
+  const setJournalCurrentMonthSummaryOpen = (value: boolean) => {
+    if (state.value.journalCurrentMonthSummaryOpen === value) return;
+    state.value = { ...state.value, journalCurrentMonthSummaryOpen: value };
+  };
+
   const setSidebarPinned = (value: boolean) => {
     if (state.value.sidebarPinned === value) return;
     state.value = { ...state.value, sidebarPinned: value };
@@ -1191,6 +1196,7 @@ export function useUserPreferences() {
     journalLayout: computed(() => state.value.journalLayout),
     journalMobileView: computed(() => state.value.journalMobileView),
     journalSortOrder: computed(() => state.value.journalSortOrder),
+    journalCurrentMonthSummaryOpen: computed(() => state.value.journalCurrentMonthSummaryOpen),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     weekStartsOn: computed(() => state.value.weekStartsOn),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
@@ -1236,6 +1242,7 @@ export function useUserPreferences() {
     setJournalLayout,
     setJournalMobileView,
     setJournalSortOrder,
+    setJournalCurrentMonthSummaryOpen,
     setSidebarPinned,
     setMonthFlowWeekSeparator,
     setWeekStartsOn,
