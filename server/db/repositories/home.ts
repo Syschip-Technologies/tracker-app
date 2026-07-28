@@ -1458,7 +1458,6 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
   // instead of reselecting from mutable history for the rest of the day.
   const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
   if (!cachedPayload) return undefined;
-  if (isRetiredResurfacingPayload(cachedPayload)) return undefined;
   if (isLegacyStoryPresentation(cachedPayload)) return undefined;
   // Carry-forward cards are derived from recent daily cache and must remain
   // eligible for re-evaluation so stale carried cards cannot stay frozen.
