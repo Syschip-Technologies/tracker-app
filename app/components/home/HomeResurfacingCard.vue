@@ -5,6 +5,7 @@ import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme';
+import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
@@ -22,9 +23,16 @@ const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
+const journalExcerptElement = ref<HTMLElement | null>(null);
+const displayedJournalExcerpt = ref('');
 let exportFontEmbedCss: string | null = null;
+let journalExcerptResizeObserver: ResizeObserver | null = null;
+let journalExcerptMeasureFrame: number | null = null;
+let journalExcerptMeasurementLocked = false;
+let journalExcerptFontsReady = false;
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
+const WEB_JOURNAL_QUOTE_LINE_LIMIT = 6;
 
 const mediaItems = computed(() => props.card.media ?? []);
 const hasMedia = computed(() => mediaItems.value.length > 0);
@@ -51,11 +59,44 @@ const bodyText = computed(() => {
   return text;
 });
 
-const journalExcerpt = computed(() => (
+const journalExcerptSource = computed(() => (
   isTextFeature.value
-    ? truncateTextAtWordBoundary(bodyText.value, 230)
+    ? bodyText.value.replace(/\s+/g, ' ').trim()
     : ''
 ));
+const journalExcerpt = computed(() => (
+  displayedJournalExcerpt.value
+  || truncateTextAtWordBoundary(journalExcerptSource.value, 230)
+));
+
+function measureInitialJournalExcerpt() {
+  if (
+    !import.meta.client
+    || journalExcerptMeasurementLocked
+    || !journalExcerptFontsReady
+    || !journalExcerptElement.value
+  ) return;
+
+  const fitted = fitTextToLineCountAtWordBoundary(
+    journalExcerptElement.value,
+    journalExcerptSource.value,
+    WEB_JOURNAL_QUOTE_LINE_LIMIT
+  );
+  if (fitted === null) return;
+
+  displayedJournalExcerpt.value = fitted;
+  journalExcerptMeasurementLocked = true;
+  journalExcerptResizeObserver?.disconnect();
+}
+
+function scheduleInitialJournalExcerptMeasurement() {
+  if (!import.meta.client || journalExcerptMeasurementLocked) return;
+  if (journalExcerptMeasureFrame !== null) cancelAnimationFrame(journalExcerptMeasureFrame);
+  journalExcerptMeasureFrame = requestAnimationFrame(() => {
+    journalExcerptMeasureFrame = null;
+    measureInitialJournalExcerpt();
+  });
+}
 
 const supportingText = computed(() => {
   const value = props.card.supportingText || '';
@@ -343,6 +384,43 @@ watch(
   },
   { immediate: true }
 );
+
+watch(
+  journalExcerptSource,
+  (source) => {
+    displayedJournalExcerpt.value = truncateTextAtWordBoundary(source, 230);
+    journalExcerptMeasurementLocked = false;
+    if (journalExcerptElement.value) {
+      journalExcerptResizeObserver?.observe(journalExcerptElement.value);
+    }
+    nextTick(scheduleInitialJournalExcerptMeasurement);
+  },
+  { immediate: true }
+);
+
+watch(journalExcerptElement, (element, previousElement) => {
+  if (previousElement) journalExcerptResizeObserver?.unobserve(previousElement);
+  if (element && !journalExcerptMeasurementLocked) journalExcerptResizeObserver?.observe(element);
+  nextTick(scheduleInitialJournalExcerptMeasurement);
+});
+
+onMounted(() => {
+  journalExcerptResizeObserver = new ResizeObserver(scheduleInitialJournalExcerptMeasurement);
+  if (journalExcerptElement.value) journalExcerptResizeObserver.observe(journalExcerptElement.value);
+
+  const fontsReady = document.fonts?.ready ?? Promise.resolve();
+  void fontsReady.then(() => {
+    journalExcerptFontsReady = true;
+    scheduleInitialJournalExcerptMeasurement();
+  });
+});
+
+onBeforeUnmount(() => {
+  journalExcerptResizeObserver?.disconnect();
+  journalExcerptResizeObserver = null;
+  if (journalExcerptMeasureFrame !== null) cancelAnimationFrame(journalExcerptMeasureFrame);
+  journalExcerptMeasureFrame = null;
+});
 </script>
 
 <template>
@@ -592,7 +670,10 @@ watch(
                 v-if="journalExcerpt"
                 class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
               >
-                <p class="line-clamp-6 hyphens-none break-normal text-left [overflow-wrap:normal]">
+                <p
+                  ref="journalExcerptElement"
+                  class="line-clamp-6 hyphens-none break-normal text-left [overflow-wrap:normal] [text-align-last:justify]"
+                >
                   {{ journalExcerpt }}
                 </p>
               </div>

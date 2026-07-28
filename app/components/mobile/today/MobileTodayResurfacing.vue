@@ -8,6 +8,7 @@ import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
 import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
+import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -60,7 +61,7 @@ const sourceLookbackLabel = computed(() => (
   isPhaseMemory.value ? props.card.badge.replace(/\s+ago$/i, ' in') : props.card.badge
 ))
 const journalQuote = computed(() => props.card.longText?.trim() || props.card.headline.trim())
-const journalQuoteSource = computed(() => truncateTextAtWordBoundary(journalQuote.value, 230))
+const journalQuoteSource = computed(() => truncateTextAtWordBoundary(journalQuote.value, 280))
 const mediaCaption = computed(() => props.card.snippet?.trim() || props.card.longText?.trim() || '')
 const supportingCopy = computed(() => props.card.supportingText?.trim() || '')
 const contentBlurClass = computed(() => (
@@ -90,63 +91,12 @@ const measureJournalQuote = () => {
 
   const element = journalQuoteElement.value
   const source = journalQuoteSource.value
-  const words = source.split(/\s+/).filter(Boolean)
-  if (!words.length || element.clientWidth <= 0) {
-    displayedJournalQuote.value = source
-    return
-  }
-
-  const computedStyle = window.getComputedStyle(element)
-  const lineHeight = Number.parseFloat(computedStyle.lineHeight)
-  if (!Number.isFinite(lineHeight) || lineHeight <= 0) {
-    displayedJournalQuote.value = truncateTextAtWordBoundary(source, 150)
-    return
-  }
-
-  const measurement = document.createElement('div')
-  Object.assign(measurement.style, {
-    position: 'fixed',
-    inset: '0 auto auto -10000px',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-    width: `${element.clientWidth}px`,
-    margin: '0',
-    padding: '0',
-    border: '0',
-    fontFamily: computedStyle.fontFamily,
-    fontSize: computedStyle.fontSize,
-    fontStyle: computedStyle.fontStyle,
-    fontWeight: computedStyle.fontWeight,
-    letterSpacing: computedStyle.letterSpacing,
-    lineHeight: computedStyle.lineHeight,
-    whiteSpace: 'normal',
-    hyphens: 'none',
-    overflowWrap: 'normal',
-    wordBreak: 'normal'
-  })
-  document.body.appendChild(measurement)
-
-  const maxHeight = (lineHeight * MOBILE_JOURNAL_QUOTE_LINE_LIMIT) + 0.5
-  let lowerBound = 0
-  let upperBound = words.length
-
-  while (lowerBound < upperBound) {
-    const candidateCount = Math.ceil((lowerBound + upperBound) / 2)
-    measurement.textContent = candidateCount < words.length
-      ? `${words.slice(0, candidateCount).join(' ')}…`
-      : words.join(' ')
-
-    if (measurement.scrollHeight <= maxHeight && measurement.scrollWidth <= element.clientWidth + 0.5) {
-      lowerBound = candidateCount
-    } else {
-      upperBound = candidateCount - 1
-    }
-  }
-
-  displayedJournalQuote.value = lowerBound < words.length
-    ? `${words.slice(0, lowerBound).join(' ')}…`
-    : words.join(' ')
-  measurement.remove()
+  const fitted = fitTextToLineCountAtWordBoundary(
+    element,
+    source,
+    MOBILE_JOURNAL_QUOTE_LINE_LIMIT
+  )
+  if (fitted !== null) displayedJournalQuote.value = fitted
 }
 
 const scheduleJournalQuoteMeasurement = () => {
