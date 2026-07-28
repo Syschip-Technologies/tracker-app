@@ -6,11 +6,10 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="mobile-today-story home-dashboard-card" aria-labelledby="mobile-today-story-label">
-    <h2 id="mobile-today-story-label" class="mobile-today-story-label">My Story</h2>
+  <MobileLedgerCard label="My Story" class="mobile-today-story home-dashboard-card">
     <div class="mobile-today-story-actions">
       <button type="button" @click="emit('createPhase')">
-        <UIcon name="ri:signpost-line" class="size-4" aria-hidden="true" />
+        <UIcon name="i-lucide-signpost" class="size-4" aria-hidden="true" />
         <strong>New phase</strong>
       </button>
       <button type="button" @click="emit('createEvent')">
@@ -18,5 +17,5 @@ const emit = defineEmits<{
         <strong>Add event</strong>
       </button>
     </div>
-  </section>
+  </MobileLedgerCard>
 </template>

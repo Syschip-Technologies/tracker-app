@@ -48,6 +48,8 @@
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
   --mobile-ledger-header-solid: #1a2942;
   --mobile-ledger-header: linear-gradient(157deg, #1a2942 0%, #0f1b30 100%);
+  --mobile-ledger-header-border: rgb(255 255 255 / 0.09);
+  --mobile-ledger-header-shadow: 0 3px 12px -8px rgb(15 23 42 / 0.62);
   --mobile-ledger-header-text: #f4f7fb;
   --mobile-ledger-header-muted: rgb(226 232 240 / 0.62);
   --home-habit-accent-due: var(--home-habit-dot-attention);
@@ -727,6 +729,9 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: calc(3px + var(--native-safe-area-top)) calc(14px + var(--native-safe-area-right)) 3px calc(14px + var(--native-safe-area-left));
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
+  box-shadow:
+    inset 0 -1px 0 var(--mobile-ledger-header-border),
+    var(--mobile-ledger-header-shadow);
 }
 
 .mobile-today-header[data-has-phases="false"] {
@@ -852,7 +857,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-flow .mobile-ledger-card-header {
   min-height: 44px;
   padding: 0 4px 0 12px;
-  border-bottom: 1px solid var(--mobile-ledger-divider);
+  border-bottom: 0;
 }
 
 .mobile-ledger-card.mobile-today-journal.home-dashboard-card {
@@ -862,7 +867,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-today-journal .mobile-ledger-card-label,
-.mobile-today-habits .mobile-ledger-card-label {
+.mobile-today-habits .mobile-ledger-card-label,
+.mobile-today-story .mobile-ledger-card-label {
   font-size: 12px;
   letter-spacing: 0.01em;
   text-transform: none;
@@ -935,7 +941,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-today-statuses {
   padding: 9px 12px 11px;
-  border-top: 1px solid var(--mobile-ledger-divider);
+  border-top: 0;
 }
 .mobile-today-status-summaries {
   display: flex;
@@ -944,8 +950,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   gap: 5px;
 }
 
-.mobile-today-status-summary,
-.mobile-today-status-add {
+.mobile-today-status-summary {
   position: relative;
   min-height: 28px;
   display: inline-flex;
@@ -955,7 +960,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: 0 9px;
   border: 1px solid var(--mobile-ledger-border);
   border-radius: 999px;
-  background: var(--mobile-ledger-field);
+  background: var(--home-panel-input-bg);
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1;
@@ -964,8 +969,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-today-status-summary-unset {
-  border-style: dashed;
-  background: transparent;
+  border-style: solid;
+  background: var(--home-panel-input-bg);
   color: var(--mobile-ledger-muted);
 }
 .mobile-today-status-summary[data-active="true"] {
@@ -974,13 +979,6 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-status-kind {
   font-weight: 600;
   color: color-mix(in srgb, currentColor 72%, var(--mobile-ledger-muted));
-}
-.mobile-today-status-add {
-  width: 28px;
-  padding: 0;
-  border-color: transparent;
-  background: color-mix(in srgb, var(--ui-primary) 11%, transparent);
-  color: var(--ui-primary);
 }
 .mobile-today-set-dot { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 999px; background: currentColor; }
 
@@ -1010,30 +1008,32 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-status-options-enter-from,
 .mobile-status-options-leave-to { opacity: 0; transform: translateY(-3px); }
 
-.mobile-today-habit-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 8px; border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-divider) 72%, var(--mobile-ledger-heading)); background: color-mix(in srgb, var(--home-panel-elevated-bg) 48%, transparent); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--mobile-ledger-heading) 7%, transparent); }
+.mobile-today-habit-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 7px 8px 5px; border: 0; background: transparent; box-shadow: none; }
 .mobile-today-habit-filters button {
   min-width: 0;
-  min-height: 44px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   padding: 0 4px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: var(--home-panel-input-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--home-panel-divider) 72%, transparent);
-  font-size: 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--mobile-ledger-muted);
 }
+.mobile-today-filter-label,
+.mobile-today-filter-count { font-size: inherit; font-weight: inherit; line-height: 1; }
 .mobile-today-filter-label { letter-spacing: 0.045em; text-transform: uppercase; }
 .mobile-today-filter-short { display: none; }
-.mobile-today-filter-count { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 750; }
-.mobile-today-habit-filters button[data-active="true"][data-bucket="due-today"] { border-color: var(--mobile-ledger-due-border); background: var(--mobile-ledger-due-bg); color: var(--mobile-ledger-due-text); }
-.mobile-today-habit-filters button[data-active="true"][data-bucket="in-progress"] { border-color: var(--mobile-ledger-progress-border); background: var(--mobile-ledger-progress-bg); color: var(--mobile-ledger-progress-text); }
-.mobile-today-habit-filters button[data-active="true"][data-bucket="completed"] { border-color: var(--mobile-ledger-done-border); background: var(--mobile-ledger-done-bg); color: var(--mobile-ledger-done-text); }
-.mobile-today-habit-filters button[data-active="true"][data-bucket="behind"] { border-color: var(--mobile-ledger-behind-border); background: var(--mobile-ledger-behind-bg); color: var(--mobile-ledger-behind-text); }
+.mobile-today-filter-count { display: inline-flex; align-items: center; justify-content: center; }
+.mobile-today-habit-filters button[data-active="true"][data-bucket="due-today"] { background: var(--mobile-ledger-due-bg); color: var(--mobile-ledger-due-text); }
+.mobile-today-habit-filters button[data-active="true"][data-bucket="in-progress"] { background: var(--mobile-ledger-progress-bg); color: var(--mobile-ledger-progress-text); }
+.mobile-today-habit-filters button[data-active="true"][data-bucket="completed"] { background: var(--mobile-ledger-done-bg); color: var(--mobile-ledger-done-text); }
+.mobile-today-habit-filters button[data-active="true"][data-bucket="behind"] { background: var(--mobile-ledger-behind-bg); color: var(--mobile-ledger-behind-text); }
 
 .mobile-today-habit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
 .mobile-today-habit-grid[data-direct="true"] { padding-top: 10px; }
@@ -1046,18 +1046,17 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-empty-prompt p { margin-top: 2px; font-size: 12px; }
 .mobile-today-empty-action { min-height: 38px; flex: 0 0 auto; padding: 0 10px; border-radius: 8px; background: color-mix(in srgb, var(--ui-primary) 12%, transparent); font-size: 12px; font-weight: 700; color: var(--ui-primary); }
 
-.mobile-today-story { padding: 10px; border: 1px solid transparent; border-radius: 14px; }
-.mobile-today-story-label { margin-bottom: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mobile-ledger-muted); }
+.mobile-today-story .mobile-ledger-card-body { padding: 7px 8px 8px; }
 .mobile-today-story-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .mobile-today-story-actions button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 9px; border: 1px solid transparent; border-radius: 8px; background: var(--home-story-tile-bg); box-shadow: var(--home-panel-tile-shadow), inset 0 1px 0 rgb(255 255 255 / 0.05); color: var(--mobile-ledger-text); }
 .mobile-today-story-actions button > svg { color: var(--mobile-ledger-text); }
-.mobile-today-story-actions strong { font-size: 11px; line-height: 1.2; }
+.mobile-today-story-actions strong { font-family: var(--font-sans); font-size: 12px; font-weight: 700; line-height: 1.2; }
 
 .mobile-ledger-card.mobile-today-resurfacing { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); --mobile-resurface-wash: 9%; --home-card-accent: var(--mobile-resurface-accent); --home-card-accent-top-strength: 40%; --home-card-accent-bottom-strength: 12%; --resurface-photo-surface: color-mix(in srgb, var(--mobile-resurface-accent) 12%, var(--home-panel-elevated-bg)); border-color: transparent; }
 .mobile-ledger-card.mobile-today-resurfacing[data-source-tone="story"] { --mobile-resurface-accent: var(--home-resurfacing-accent-story); --mobile-resurface-wash: 11%; }
 .mobile-ledger-card.mobile-today-resurfacing[data-source-tone="habit"] { --mobile-resurface-accent: var(--home-resurfacing-accent-habit); --mobile-resurface-wash: 11%; }
 .mobile-ledger-card.mobile-today-resurfacing[data-source-tone="journal"] { --mobile-resurface-accent: var(--home-resurfacing-accent-journal); }
-.mobile-today-resurfacing .mobile-ledger-card-header { min-height: 45px; padding: 7px 10px 7px 12px; border-bottom-color: color-mix(in srgb, var(--mobile-resurface-accent) 16%, var(--mobile-ledger-border)); }
+.mobile-today-resurfacing .mobile-ledger-card-header { min-height: 45px; padding: 7px 10px 7px 12px; }
 .mobile-today-resurfacing .mobile-ledger-card-label svg, .mobile-today-resurfacing .mobile-ledger-card-label { color: var(--mobile-ledger-heading); }
 .mobile-today-resurfacing .mobile-ledger-card-label { gap: 7px; font-family: var(--font-display); font-size: 11.5px; font-weight: 800; letter-spacing: 0; text-transform: none; }
 .mobile-today-resurfacing .mobile-ledger-card-label > :first-child,
@@ -1224,6 +1223,9 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: 18px 18px 17px;
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
+  box-shadow:
+    inset 0 -1px 0 var(--mobile-ledger-header-border),
+    var(--mobile-ledger-header-shadow);
 }
 
 .mobile-brand-header-top {
@@ -1906,8 +1908,10 @@ button.mobile-ledger-card:active,
   --mobile-ledger-muted: var(--ui-color-neutral-400);
   --mobile-ledger-faint: var(--ui-color-neutral-500);
   --mobile-ledger-field: color-mix(in srgb, var(--ui-bg) 70%, black);
-  --mobile-ledger-header-solid: #0e1626;
-  --mobile-ledger-header: linear-gradient(157deg, #0e1626 0%, #060b14 100%);
+  --mobile-ledger-header-solid: color-mix(in srgb, var(--ui-color-neutral-800) 88%, var(--ui-primary) 12%);
+  --mobile-ledger-header: var(--mobile-ledger-header-solid);
+  --mobile-ledger-header-border: color-mix(in srgb, white 10%, transparent);
+  --mobile-ledger-header-shadow: 0 5px 16px -10px rgb(0 0 0 / 0.88);
   --mobile-ledger-habit-track: color-mix(in srgb, var(--ui-color-neutral-700) 58%, var(--mobile-ledger-card));
   --mobile-today-sheet-bg: var(--ui-color-neutral-800);
   --mobile-today-sheet-text: var(--color-neutral-50);
