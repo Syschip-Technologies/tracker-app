@@ -75,16 +75,17 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
           </div>
         </div>
       </div>
-      <button
+      <UButton
         v-if="hasMoreStatuses"
-        type="button"
-        class="mx-auto mt-3 flex size-7 items-center justify-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-muted)] shadow-sm"
+        :icon="statusesExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+        size="xs"
+        color="neutral"
+        variant="outline"
+        class="mx-auto mt-3 size-7 rounded-full text-[color:var(--mobile-ledger-muted)]"
         :aria-label="statusesExpanded ? 'Collapse status groups' : 'Expand status groups'"
         :aria-expanded="statusesExpanded"
         @click="statusesExpanded = !statusesExpanded"
-      >
-        <UIcon :name="statusesExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-3.5" />
-      </button>
+      />
     </div>
 
     <div v-if="props.overview.topTags.length" class="border-t border-[color:var(--mobile-ledger-divider)] px-3.5 pb-3 pt-3">
@@ -107,16 +108,17 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
             <span class="font-medium text-[color:var(--mobile-ledger-muted)]">{{ tag.count }}</span>
           </span>
         </div>
-        <button
+        <UButton
           v-if="tagsOverflow || tagsExpanded"
-          type="button"
-          class="absolute bottom-0 right-0 flex size-7 items-center justify-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-muted)] shadow-sm"
+          :icon="tagsExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+          size="xs"
+          color="neutral"
+          variant="outline"
+          class="absolute bottom-0 right-0 size-7 rounded-full text-[color:var(--mobile-ledger-muted)]"
           :aria-label="tagsExpanded ? 'Collapse tags' : 'Expand tags'"
           :aria-expanded="tagsExpanded"
           @click="tagsExpanded = !tagsExpanded"
-        >
-          <UIcon :name="tagsExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-3.5" />
-        </button>
+        />
       </div>
     </div>
   </section>

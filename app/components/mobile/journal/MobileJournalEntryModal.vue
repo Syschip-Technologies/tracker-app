@@ -168,19 +168,175 @@ const selectedOption = (seriesId: string) => { const series = enabledSeries.valu
 
 <template>
   <MobileFullscreenModal :open="props.open" :title="dateLabel" description="Journal entry" :dismissible="false" @update:open="value => { if (!value) close() }">
-    <template #close><button type="button" class="mobile-flat-icon-button" aria-label="Close" @click="close"><UIcon name="i-lucide-x" class="size-4" /></button></template>
-    <template #done><div class="flex items-center gap-1"><button type="button" class="mobile-flat-icon-button" aria-label="Previous day" @click="navigate(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button><button type="button" class="mobile-flat-icon-button" :disabled="!canMoveNext" aria-label="Next day" @click="navigate(1)"><UIcon name="i-lucide-chevron-right" class="size-4" /></button><UButton size="sm" label="Done" @click="done" /></div></template>
+    <template #close>
+      <UButton
+        icon="i-lucide-x"
+        size="sm"
+        color="neutral"
+        variant="ghost"
+        class="size-11 text-[color:var(--mobile-ledger-faint)]"
+        aria-label="Close"
+        @click="close"
+      />
+    </template>
+    <template #done>
+      <div class="flex items-center gap-1">
+        <UButton
+          icon="i-lucide-chevron-left"
+          size="sm"
+          color="neutral"
+          variant="ghost"
+          class="size-11 text-[color:var(--mobile-ledger-faint)]"
+          aria-label="Previous day"
+          @click="navigate(-1)"
+        />
+        <UButton
+          icon="i-lucide-chevron-right"
+          size="sm"
+          color="neutral"
+          variant="ghost"
+          class="size-11 text-[color:var(--mobile-ledger-faint)]"
+          :disabled="!canMoveNext"
+          aria-label="Next day"
+          @click="navigate(1)"
+        />
+        <UButton size="sm" label="Done" @click="done" />
+      </div>
+    </template>
 
-    <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error"><UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" /><span class="min-w-0 flex-1">{{ saveError }}</span><button type="button" class="font-extrabold" @click="persistDraft().catch(() => undefined)">Retry</button></div>
+    <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
+      <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
+      <span class="min-w-0 flex-1">{{ saveError }}</span>
+      <UButton
+        label="Retry"
+        size="xs"
+        color="error"
+        variant="ghost"
+        class="font-extrabold"
+        @click="persistDraft().catch(() => undefined)"
+      />
+    </div>
     <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4"><label class="text-[10px] font-extrabold uppercase tracking-[0.15em] text-[color:var(--mobile-ledger-muted)]">Day summary</label><textarea v-model="summary" rows="2" maxlength="500" class="mt-1.5 w-full resize-none bg-transparent font-display text-xl font-bold leading-snug text-[color:var(--mobile-ledger-heading)] outline-none placeholder:text-[color:var(--mobile-ledger-faint)]" placeholder="What mattered today?" /></section>
     <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
-      <button type="button" class="flex min-h-[54px] w-full items-center gap-2 px-[var(--mobile-page-x)] text-left" @click="picker = 'status'"><UIcon name="i-lucide-gauge" class="size-4 text-primary" /><span class="w-14 text-[10px] font-extrabold uppercase tracking-wide text-[color:var(--mobile-ledger-muted)]">Status</span><div class="flex min-w-0 flex-1 gap-1.5 overflow-hidden"><span v-for="series in enabledSeries" :key="series.id" class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 py-1 text-[11px] font-bold"><span v-if="selectedOption(series.id)" class="size-1.5 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(selectedOption(series.id)!.swatch) }" />{{ series.label }}<template v-if="selectedOption(series.id)"> · {{ selectedOption(series.id)!.label }}</template><UIcon v-else name="i-lucide-plus" class="size-3 text-primary" /></span></div><UIcon name="i-lucide-chevron-right" class="size-4 text-[color:var(--mobile-ledger-faint)]" /></button>
-      <button type="button" class="flex min-h-[54px] w-full items-center gap-2 border-t border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)] text-left" @click="picker = 'tags'"><UIcon name="i-lucide-tags" class="size-4 text-primary" /><span class="w-14 text-[10px] font-extrabold uppercase tracking-wide text-[color:var(--mobile-ledger-muted)]">Tags</span><div class="flex min-w-0 flex-1 gap-1.5 overflow-hidden"><span v-for="tag in selectedTags" :key="tag.id" class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[color:var(--mobile-ledger-field)] px-2.5 py-1 text-[11px] font-bold"><span class="size-1.5 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />{{ tag.label }}</span><span v-if="!selectedTags.length" class="inline-flex items-center gap-1 text-xs font-bold text-primary"><UIcon name="i-lucide-plus-circle" class="size-4" />Add tags</span></div><UIcon name="i-lucide-chevron-right" class="size-4 text-[color:var(--mobile-ledger-faint)]" /></button>
+      <button
+        type="button"
+        class="flex min-h-[54px] w-full items-center gap-2 px-[var(--mobile-page-x)] text-left"
+        @click="picker = 'status'"
+      >
+        <UIcon name="i-lucide-gauge" class="size-4 text-primary" />
+        <span class="w-14 text-[10px] font-extrabold uppercase tracking-wide text-[color:var(--mobile-ledger-muted)]">Status</span>
+        <div class="flex min-w-0 flex-1 gap-1.5 overflow-hidden">
+          <span
+            v-for="series in enabledSeries"
+            :key="series.id"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 py-1 text-[11px] font-bold"
+          >
+            <span
+              v-if="selectedOption(series.id)"
+              class="size-1.5 rounded-full"
+              :style="{ backgroundColor: journalSwatchColorValue(selectedOption(series.id)!.swatch) }"
+            />
+            {{ series.label }}
+            <template v-if="selectedOption(series.id)"> · {{ selectedOption(series.id)!.label }}</template>
+            <UIcon v-else name="i-lucide-plus" class="size-3 text-primary" />
+          </span>
+        </div>
+        <UIcon name="i-lucide-chevron-right" class="size-4 text-[color:var(--mobile-ledger-faint)]" />
+      </button>
+      <button
+        type="button"
+        class="flex min-h-[54px] w-full items-center gap-2 border-t border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)] text-left"
+        @click="picker = 'tags'"
+      >
+        <UIcon name="i-lucide-tags" class="size-4 text-primary" />
+        <span class="w-14 text-[10px] font-extrabold uppercase tracking-wide text-[color:var(--mobile-ledger-muted)]">Tags</span>
+        <div class="flex min-w-0 flex-1 gap-1.5 overflow-hidden">
+          <span
+            v-for="tag in selectedTags"
+            :key="tag.id"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[color:var(--mobile-ledger-field)] px-2.5 py-1 text-[11px] font-bold"
+          >
+            <span class="size-1.5 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />
+            {{ tag.label }}
+          </span>
+          <span v-if="!selectedTags.length" class="inline-flex items-center gap-1 text-xs font-bold text-primary">
+            <UIcon name="i-lucide-plus-circle" class="size-4" />
+            Add tags
+          </span>
+        </div>
+        <UIcon name="i-lucide-chevron-right" class="size-4 text-[color:var(--mobile-ledger-faint)]" />
+      </button>
     </section>
-    <div class="sticky top-0 z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2"><div class="grid grid-cols-2 rounded-xl bg-[color:var(--mobile-ledger-field)] p-1"><button v-for="tab in ['journal', 'media'] as const" :key="tab" type="button" class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-extrabold capitalize text-[color:var(--mobile-ledger-muted)]" :class="activeTab === tab ? 'bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-heading)] shadow-sm' : ''" @click="activeTab = tab">{{ tab }}<span v-if="tab === 'media' && mediaItems.length" class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary">{{ mediaItems.length }}</span></button></div></div>
+    <div class="sticky top-0 z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2">
+      <div class="grid grid-cols-2 rounded-xl bg-[color:var(--mobile-ledger-field)] p-1">
+        <button
+          v-for="tab in ['journal', 'media'] as const"
+          :key="tab"
+          type="button"
+          class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-extrabold capitalize text-[color:var(--mobile-ledger-muted)]"
+          :class="activeTab === tab ? 'bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-heading)] shadow-sm' : ''"
+          :aria-pressed="activeTab === tab"
+          @click="activeTab = tab"
+        >
+          {{ tab }}
+          <span v-if="tab === 'media' && mediaItems.length" class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary">{{ mediaItems.length }}</span>
+        </button>
+      </div>
+    </div>
 
     <ClientOnly v-if="activeTab === 'journal'"><UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" :editable="!props.example" :placeholder="{ placeholder: 'Write more…', mode: 'firstLine' }" class="min-h-[48dvh] bg-[color:var(--mobile-ledger-card)]" :ui="{ content: 'bg-transparent', base: 'min-h-[42dvh] px-[var(--mobile-page-x)] py-4 text-[15px] leading-7 outline-none' }"><UEditorToolbar :editor="editor" :items="editorToolbarItems" size="sm" variant="ghost" class="sticky top-[57px] z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1" :ui="{ base: 'flex-nowrap overflow-x-auto justify-start gap-1' }" /></UEditor></ClientOnly>
-    <section v-else class="min-h-[48dvh] px-[var(--mobile-page-x)] py-4"><input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles"><div class="mb-3 flex items-center justify-between"><h3 class="text-sm font-extrabold text-[color:var(--mobile-ledger-heading)]">Captures</h3><span v-if="uploading" class="inline-flex items-center gap-1.5 text-xs font-bold text-primary"><UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />Uploading</span></div><div v-if="mediaLoading" class="grid grid-cols-3 gap-2"><USkeleton v-for="index in 6" :key="index" class="aspect-square rounded-xl" /></div><div v-else class="grid grid-cols-3 gap-2"><button type="button" class="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/40 bg-primary/5 text-primary disabled:opacity-40" :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS" @click="fileInput?.click()"><UIcon name="i-lucide-plus" class="size-5" /><span class="text-[10px] font-extrabold">Add</span></button><div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-xl bg-black/5"><button type="button" class="h-full w-full" @click="openViewer(index)"><img :src="item.thumbUrl" alt="" class="h-full w-full object-cover"><span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15"><UIcon name="i-lucide-play" class="size-6 fill-white text-white" /></span><span v-if="item.durationMs" class="absolute bottom-1 left-1 rounded bg-black/65 px-1 py-0.5 text-[8px] font-bold text-white">{{ formatMediaDuration(item.durationMs) }}</span></button><button type="button" class="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/65 text-white" aria-label="Remove capture" @click.stop="removeMedia(item)"><UIcon name="i-lucide-x" class="size-3.5" /></button></div></div><p v-if="mediaError" class="mt-3 text-sm font-semibold text-error">{{ mediaError }}</p></section>
+    <section v-else class="min-h-[48dvh] px-[var(--mobile-page-x)] py-4">
+      <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-[color:var(--mobile-ledger-heading)]">Captures</h3>
+        <span v-if="uploading" class="inline-flex items-center gap-1.5 text-xs font-bold text-primary" aria-live="polite">
+          <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+          Uploading
+        </span>
+      </div>
+      <div v-if="mediaLoading" class="grid grid-cols-3 gap-2">
+        <USkeleton v-for="index in 6" :key="index" class="aspect-square rounded-xl" />
+      </div>
+      <div v-else class="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          class="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/40 bg-primary/5 text-primary disabled:opacity-40"
+          :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
+          aria-label="Add capture"
+          @click="fileInput?.click()"
+        >
+          <UIcon name="i-lucide-plus" class="size-5" />
+          <span class="text-[10px] font-extrabold">Add</span>
+        </button>
+        <div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-xl bg-black/5">
+          <button
+            type="button"
+            class="h-full w-full"
+            :aria-label="`Open capture ${index + 1}`"
+            @click="openViewer(index)"
+          >
+            <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover">
+            <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
+              <UIcon name="i-lucide-play" class="size-6 fill-white text-white" />
+            </span>
+            <span v-if="item.durationMs" class="absolute bottom-1 left-1 rounded bg-black/65 px-1 py-0.5 text-[8px] font-bold text-white">
+              {{ formatMediaDuration(item.durationMs) }}
+            </span>
+          </button>
+          <UButton
+            icon="i-lucide-x"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="absolute right-1 top-1 size-6 rounded-full bg-black/65 p-0 text-white hover:bg-black/75 active:bg-black/80"
+            :ui="{ leadingIcon: 'size-3.5' }"
+            :aria-label="`Remove capture ${index + 1}`"
+            @click.stop="removeMedia(item)"
+          />
+        </div>
+      </div>
+      <p v-if="mediaError" class="mt-3 text-sm font-semibold text-error" role="alert">{{ mediaError }}</p>
+    </section>
   </MobileFullscreenModal>
   <MobileJournalPickerSheets :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Media viewer" description="Review captures for this day." />

@@ -34,30 +34,55 @@ const viewMenuItems = computed<DropdownMenuItem[][]>(() => [viewOptions.map(opti
   <header class="-mt-[var(--mobile-shell-content-top-safe,0px)] px-[var(--mobile-page-x)] pb-4 pt-[max(14px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
     <div class="flex items-center gap-2">
       <div class="flex min-w-0 flex-1 items-center gap-1">
-        <button type="button" class="flex size-7 items-center justify-center rounded-lg bg-white/10 text-white active:bg-white/20" aria-label="Previous period" @click="emit('previous')">
-          <UIcon name="i-lucide-chevron-left" class="size-4" />
-        </button>
+        <UButton
+          icon="i-lucide-chevron-left"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          class="size-7 rounded-lg text-white hover:bg-white/10 active:bg-white/15"
+          aria-label="Previous period"
+          @click="emit('previous')"
+        />
         <h1 class="min-w-0 px-1 font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
-        <button type="button" class="flex size-7 items-center justify-center rounded-lg bg-white/10 text-white active:bg-white/20 disabled:opacity-35" aria-label="Next period" :disabled="!props.canMoveForward" @click="emit('next')">
-          <UIcon name="i-lucide-chevron-right" class="size-4" />
-        </button>
+        <UButton
+          icon="i-lucide-chevron-right"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          class="size-7 rounded-lg text-white hover:bg-white/10 active:bg-white/15 disabled:opacity-35"
+          aria-label="Next period"
+          :disabled="!props.canMoveForward"
+          @click="emit('next')"
+        />
       </div>
 
-      <button type="button" class="flex size-9 items-center justify-center rounded-xl bg-white/10 text-white active:bg-white/20" aria-label="Search journal" @click="emit('search')">
-        <UIcon name="i-lucide-search" class="size-4" />
-      </button>
-      <button
-        type="button"
-        class="flex size-9 items-center justify-center rounded-xl bg-white/10 text-white active:bg-white/20"
+      <UButton
+        icon="i-lucide-search"
+        size="sm"
+        color="neutral"
+        variant="ghost"
+        class="size-9 rounded-xl text-white hover:bg-white/10 active:bg-white/15"
+        aria-label="Search journal"
+        @click="emit('search')"
+      />
+      <UButton
+        :icon="props.sortOrder === 'desc' ? 'i-lucide-arrow-down-wide-narrow' : 'i-lucide-arrow-up-narrow-wide'"
+        size="sm"
+        color="neutral"
+        variant="ghost"
+        class="size-9 rounded-xl text-white hover:bg-white/10 active:bg-white/15"
         :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
         @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
-      >
-        <UIcon :name="props.sortOrder === 'desc' ? 'i-lucide-arrow-down-wide-narrow' : 'i-lucide-arrow-up-narrow-wide'" class="size-4" />
-      </button>
+      />
       <UDropdownMenu :items="viewMenuItems" :content="{ align: 'end', side: 'bottom', sideOffset: 6 }">
-        <button type="button" class="flex size-9 items-center justify-center rounded-xl bg-white/10 text-white active:bg-white/20" :aria-label="`Change view. Current view: ${activeView.label}`">
-          <UIcon :name="activeView.icon" class="size-4" />
-        </button>
+        <UButton
+          :icon="activeView.icon"
+          size="sm"
+          color="neutral"
+          variant="ghost"
+          class="size-9 rounded-xl text-white hover:bg-white/10 active:bg-white/15"
+          :aria-label="`Change view. Current view: ${activeView.label}`"
+        />
       </UDropdownMenu>
     </div>
   </header>
