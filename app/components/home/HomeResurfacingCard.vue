@@ -672,7 +672,7 @@ onBeforeUnmount(() => {
               >
                 <p
                   ref="journalExcerptElement"
-                  class="line-clamp-6 hyphens-none break-normal text-left [overflow-wrap:normal] [text-align-last:justify]"
+                  class="line-clamp-6 hyphens-none break-normal [overflow-wrap:normal] [text-align:justify] [text-align-last:auto]"
                 >
                   {{ journalExcerpt }}
                 </p>
