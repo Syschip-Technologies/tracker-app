@@ -46,6 +46,7 @@ export function fitTextToLineCountAtWordBoundary(
     overflowWrap: 'normal',
     textAlign: computedStyle.textAlign,
     textAlignLast: computedStyle.textAlignLast,
+    textJustify: computedStyle.textJustify,
     wordBreak: 'normal'
   })
   document.body.appendChild(measurement)
