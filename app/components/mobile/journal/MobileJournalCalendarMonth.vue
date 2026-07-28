@@ -68,18 +68,20 @@ const cellStyle = (dateKey: string) => {
 
 <template>
   <section class="space-y-2.5">
-    <div class="flex items-center justify-center gap-1.5 px-0.5">
+    <div class="flex items-center justify-center gap-2 px-0.5">
       <h2 class="font-display text-lg font-black tracking-tight text-[color:var(--mobile-ledger-heading)]">{{ props.month.label }}</h2>
-      <button
+      <UButton
         v-if="props.month.isCurrent || !props.month.isEmpty"
-        type="button"
-        class="flex size-7 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary shadow-sm dark:border-primary/30 dark:bg-primary/20"
+        :icon="summaryOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+        size="xs"
+        color="primary"
+        variant="outline"
+        class="size-5 rounded-full p-0"
+        :ui="{ leadingIcon: 'size-3.5' }"
         :aria-label="summaryOpen ? `Collapse ${props.month.label} summary` : `Expand ${props.month.label} summary`"
         :aria-expanded="summaryOpen"
         @click="summaryOpen = !summaryOpen"
-      >
-        <UIcon :name="summaryOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-3.5" />
-      </button>
+      />
     </div>
 
     <MobileJournalMonthSummary v-if="summaryOpen" :overview="props.month.overview" />

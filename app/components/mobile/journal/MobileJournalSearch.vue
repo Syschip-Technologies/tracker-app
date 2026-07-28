@@ -35,9 +35,16 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
 <template>
   <section class="fixed inset-0 z-[90] flex min-h-dvh flex-col bg-[color:var(--mobile-ledger-page)] pt-[var(--native-safe-area-top)] text-[color:var(--mobile-ledger-text)]">
     <header class="flex min-h-[60px] items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-3.5">
-      <button type="button" class="mobile-flat-icon-button" aria-label="Back to journal" @click="emit('close')">
-        <UIcon name="i-lucide-arrow-left" class="size-[18px]" />
-      </button>
+      <UButton
+        icon="i-lucide-arrow-left"
+        size="sm"
+        color="neutral"
+        variant="ghost"
+        class="size-11 text-[color:var(--mobile-ledger-faint)]"
+        :ui="{ leadingIcon: 'size-[18px]' }"
+        aria-label="Back to journal"
+        @click="emit('close')"
+      />
       <div class="flex min-h-11 flex-1 items-center gap-2 rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
         <UIcon name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
         <input
@@ -47,9 +54,16 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
           class="min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-[color:var(--mobile-ledger-faint)]"
           placeholder="Search your journal"
         />
-        <button v-if="searchField" type="button" class="flex size-7 items-center justify-center rounded-full text-[color:var(--mobile-ledger-muted)]" aria-label="Clear search" @click="searchField = ''">
-          <UIcon name="i-lucide-circle-x" class="size-4" />
-        </button>
+        <UButton
+          v-if="searchField"
+          icon="i-lucide-circle-x"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          class="size-7 rounded-full text-[color:var(--mobile-ledger-muted)]"
+          aria-label="Clear search"
+          @click="searchField = ''"
+        />
       </div>
     </header>
 
@@ -60,13 +74,13 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
         <p class="mt-1 max-w-56 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">Search journal text, daily summaries, or tags.</p>
       </div>
       <div v-else-if="loading" class="space-y-2">
-        <USkeleton v-for="index in 5" :key="index" class="h-20 rounded-2xl" />
+        <USkeleton v-for="index in 5" :key="index" class="h-20 rounded-md" />
       </div>
       <MobileErrorState v-else-if="error" title="Search unavailable" :message="error" />
       <MobileEmptyState v-else-if="!decoratedResults.length" icon="i-lucide-search-x" title="No matches" description="Try another word or a tag name." />
       <div v-else>
         <p class="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-muted)]">{{ decoratedResults.length }} results</p>
-        <div class="overflow-hidden rounded-[18px] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <div class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
           <button
             v-for="result in decoratedResults"
             :key="`${result.date}-${result.snippet}`"

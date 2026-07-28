@@ -163,7 +163,14 @@ const saveTags = async () => {
       <section v-for="series in enabledSeries" :key="series.id">
         <div class="mb-2 flex items-center justify-between gap-3">
           <h3 class="text-sm font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ series.label }}</h3>
-          <button type="button" class="min-h-8 px-2 text-xs font-bold text-primary" @click="openStatusManager(series)">Edit</button>
+          <UButton
+            label="Edit"
+            size="xs"
+            color="primary"
+            variant="ghost"
+            class="min-h-8 px-2 font-bold"
+            @click="openStatusManager(series)"
+          />
         </div>
         <div class="grid grid-cols-2 gap-2">
           <button
@@ -172,6 +179,7 @@ const saveTags = async () => {
             type="button"
             class="flex min-h-11 items-center gap-2 rounded-xl border px-3 text-left text-sm font-bold"
             :class="props.statusSelections[series.id] === option.id ? 'border-primary/40 bg-primary/10 text-[color:var(--mobile-ledger-heading)]' : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'"
+            :aria-pressed="props.statusSelections[series.id] === option.id"
             @click="selectStatus(series.id, option.id)"
           >
             <span class="size-2.5 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }" />
@@ -182,7 +190,16 @@ const saveTags = async () => {
       </section>
     </div>
     <div v-else class="pt-2">
-      <div class="mb-2 flex justify-end"><button type="button" class="min-h-8 px-2 text-xs font-bold text-primary" @click="openTagManager">Edit tags</button></div>
+      <div class="mb-2 flex justify-end">
+        <UButton
+          label="Edit tags"
+          size="xs"
+          color="primary"
+          variant="ghost"
+          class="min-h-8 px-2 font-bold"
+          @click="openTagManager"
+        />
+      </div>
       <div class="flex flex-wrap gap-2">
         <button
           v-for="tag in enabledTags"
@@ -190,6 +207,7 @@ const saveTags = async () => {
           type="button"
           class="inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm font-bold"
           :class="props.tagIds.includes(tag.id) ? 'border-primary/40 bg-primary/10 text-[color:var(--mobile-ledger-heading)]' : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'"
+          :aria-pressed="props.tagIds.includes(tag.id)"
           @click="toggleTag(tag.id)"
         ><span class="size-2 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />{{ tag.label }}<UIcon v-if="props.tagIds.includes(tag.id)" name="i-lucide-check" class="size-3.5 text-primary" /></button>
       </div>
@@ -200,21 +218,121 @@ const saveTags = async () => {
   <MobileBottomSheet :open="manager !== null" :title="manager === 'tags' ? 'Edit Tags' : `Edit ${statusDraft?.label || 'Status'} Options`" :dismissible="!saving" @update:open="value => { if (!value && !saving) manager = null }">
     <div v-if="manager === 'status' && statusDraft" class="space-y-2 pt-2">
       <div v-for="(option, index) in statusDraft.options" :key="option.id" class="flex items-center gap-2 rounded-xl border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2">
-        <button type="button" class="size-9 shrink-0 rounded-lg border border-black/5" :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }" aria-label="Change color" @click="option.swatch = cycleSwatch(option.swatch)" />
-        <input v-model="option.label" maxlength="40" class="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none" />
-        <div class="flex"><button type="button" class="mobile-flat-icon-button !size-8" :disabled="index === 0" aria-label="Move up" @click="statusDraft.options = move(statusDraft.options, index, -1)"><UIcon name="i-lucide-chevron-up" class="size-4" /></button><button type="button" class="mobile-flat-icon-button !size-8" :disabled="index === statusDraft.options.length - 1" aria-label="Move down" @click="statusDraft.options = move(statusDraft.options, index, 1)"><UIcon name="i-lucide-chevron-down" class="size-4" /></button></div>
-        <button type="button" class="mobile-flat-icon-button !size-8 text-error" :disabled="statusDraft.options.length <= 2" aria-label="Delete option" @click="statusDraft.options.splice(index, 1)"><UIcon name="i-lucide-trash-2" class="size-4" /></button>
+        <button
+          type="button"
+          class="size-9 shrink-0 rounded-lg border border-black/5"
+          :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }"
+          :aria-label="`Change ${option.label || 'option'} color`"
+          @click="option.swatch = cycleSwatch(option.swatch)"
+        />
+        <input
+          v-model="option.label"
+          maxlength="40"
+          class="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none"
+          :aria-label="`${statusDraft.label} option ${index + 1}`"
+        />
+        <div class="flex">
+          <UButton
+            icon="i-lucide-chevron-up"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="size-8 text-[color:var(--mobile-ledger-faint)]"
+            :disabled="index === 0"
+            :aria-label="`Move ${option.label || 'option'} up`"
+            @click="statusDraft.options = move(statusDraft.options, index, -1)"
+          />
+          <UButton
+            icon="i-lucide-chevron-down"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="size-8 text-[color:var(--mobile-ledger-faint)]"
+            :disabled="index === statusDraft.options.length - 1"
+            :aria-label="`Move ${option.label || 'option'} down`"
+            @click="statusDraft.options = move(statusDraft.options, index, 1)"
+          />
+        </div>
+        <UButton
+          icon="i-lucide-trash-2"
+          size="xs"
+          color="error"
+          variant="ghost"
+          class="size-8"
+          :disabled="statusDraft.options.length <= 2"
+          :aria-label="`Delete ${option.label || 'option'}`"
+          @click="statusDraft.options.splice(index, 1)"
+        />
       </div>
-      <button v-if="statusDraft.options.length < JOURNAL_STATUS_MAX_OPTIONS" type="button" class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/35 text-sm font-bold text-primary" @click="addStatusOption"><UIcon name="i-lucide-plus" class="size-4" />Add option</button>
+      <UButton
+        v-if="statusDraft.options.length < JOURNAL_STATUS_MAX_OPTIONS"
+        block
+        icon="i-lucide-plus"
+        label="Add option"
+        size="lg"
+        color="primary"
+        variant="outline"
+        class="min-h-11 font-bold"
+        @click="addStatusOption"
+      />
     </div>
     <div v-else-if="manager === 'tags'" class="space-y-2 pt-2">
       <div v-for="(tag, index) in tagDraft" :key="tag.id" class="flex items-center gap-2 rounded-xl border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2">
-        <button type="button" class="size-9 shrink-0 rounded-lg border border-black/5" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" aria-label="Change color" @click="tag.swatch = cycleSwatch(tag.swatch)" />
-        <input v-model="tag.label" maxlength="40" class="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none" />
-        <div class="flex"><button type="button" class="mobile-flat-icon-button !size-8" :disabled="index === 0" aria-label="Move up" @click="tagDraft = move(tagDraft, index, -1)"><UIcon name="i-lucide-chevron-up" class="size-4" /></button><button type="button" class="mobile-flat-icon-button !size-8" :disabled="index === tagDraft.length - 1" aria-label="Move down" @click="tagDraft = move(tagDraft, index, 1)"><UIcon name="i-lucide-chevron-down" class="size-4" /></button></div>
-        <button type="button" class="mobile-flat-icon-button !size-8 text-error" aria-label="Delete tag" @click="tagDraft.splice(index, 1)"><UIcon name="i-lucide-trash-2" class="size-4" /></button>
+        <button
+          type="button"
+          class="size-9 shrink-0 rounded-lg border border-black/5"
+          :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }"
+          :aria-label="`Change ${tag.label || 'tag'} color`"
+          @click="tag.swatch = cycleSwatch(tag.swatch)"
+        />
+        <input
+          v-model="tag.label"
+          maxlength="40"
+          class="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none"
+          :aria-label="`Tag ${index + 1}`"
+        />
+        <div class="flex">
+          <UButton
+            icon="i-lucide-chevron-up"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="size-8 text-[color:var(--mobile-ledger-faint)]"
+            :disabled="index === 0"
+            :aria-label="`Move ${tag.label || 'tag'} up`"
+            @click="tagDraft = move(tagDraft, index, -1)"
+          />
+          <UButton
+            icon="i-lucide-chevron-down"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="size-8 text-[color:var(--mobile-ledger-faint)]"
+            :disabled="index === tagDraft.length - 1"
+            :aria-label="`Move ${tag.label || 'tag'} down`"
+            @click="tagDraft = move(tagDraft, index, 1)"
+          />
+        </div>
+        <UButton
+          icon="i-lucide-trash-2"
+          size="xs"
+          color="error"
+          variant="ghost"
+          class="size-8"
+          :aria-label="`Delete ${tag.label || 'tag'}`"
+          @click="tagDraft.splice(index, 1)"
+        />
       </div>
-      <button type="button" class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/35 text-sm font-bold text-primary" @click="addTag"><UIcon name="i-lucide-plus" class="size-4" />Add tag</button>
+      <UButton
+        block
+        icon="i-lucide-plus"
+        label="Add tag"
+        size="lg"
+        color="primary"
+        variant="outline"
+        class="min-h-11 font-bold"
+        @click="addTag"
+      />
     </div>
     <p v-if="error" class="mt-3 text-sm font-semibold text-error">{{ error }}</p>
     <template #footer><UButton block size="xl" label="Done" :loading="saving" @click="manager === 'tags' ? saveTags() : saveStatus()" /></template>
