@@ -73,7 +73,7 @@ const cellStyle = (dateKey: string) => {
       <button
         v-if="props.month.isCurrent || !props.month.isEmpty"
         type="button"
-        class="flex size-8 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary shadow-sm dark:border-primary/30 dark:bg-primary/20"
+        class="flex size-7 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary shadow-sm dark:border-primary/30 dark:bg-primary/20"
         :aria-label="summaryOpen ? `Collapse ${props.month.label} summary` : `Expand ${props.month.label} summary`"
         :aria-expanded="summaryOpen"
         @click="summaryOpen = !summaryOpen"
