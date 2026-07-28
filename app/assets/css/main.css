@@ -1035,6 +1035,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-habit-filters button[data-active="true"][data-bucket="completed"] { background: var(--mobile-ledger-done-bg); color: var(--mobile-ledger-done-text); }
 .mobile-today-habit-filters button[data-active="true"][data-bucket="behind"] { background: var(--mobile-ledger-behind-bg); color: var(--mobile-ledger-behind-text); }
 
+.mobile-today-habit-panel { overflow-anchor: none; }
 .mobile-today-habit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
 .mobile-today-habit-grid[data-direct="true"] { padding-top: 10px; }
 .mobile-today-habit-empty { min-height: 70px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--mobile-ledger-muted); font-size: 13px; }
