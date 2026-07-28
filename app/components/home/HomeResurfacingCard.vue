@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
+import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme';
@@ -49,6 +50,12 @@ const bodyText = computed(() => {
   if (!normalised || normalised === props.card.headline.trim().toLowerCase()) return '';
   return text;
 });
+
+const journalExcerpt = computed(() => (
+  isTextFeature.value
+    ? truncateTextAtWordBoundary(bodyText.value, 230)
+    : ''
+));
 
 const supportingText = computed(() => {
   const value = props.card.supportingText || '';
@@ -582,11 +589,11 @@ watch(
                 <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">“</span>
               </div>
               <div
-                v-if="bodyText"
+                v-if="journalExcerpt"
                 class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
               >
-                <p class="line-clamp-6 hyphens-auto text-justify  [text-justify:inter-word] [text-wrap:pretty]">
-                  {{ bodyText }}
+                <p class="line-clamp-6 hyphens-none break-normal text-left [overflow-wrap:normal]">
+                  {{ journalExcerpt }}
                 </p>
               </div>
               <h3

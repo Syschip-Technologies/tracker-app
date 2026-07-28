@@ -3,6 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
 import { coerceJournalSwatch } from '~~/lib/domain/journal'
+import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
 import { journalSwatchColorValue } from '~/utils/journalUi'
@@ -21,8 +22,13 @@ const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 const contentHidden = ref(false)
 const sharing = ref(false)
+const journalQuoteElement = ref<HTMLElement | null>(null)
+const displayedJournalQuote = ref('')
 const supabaseUser = useSupabaseUser()
 const toast = useToast()
+let journalQuoteResizeObserver: ResizeObserver | null = null
+let journalQuoteMeasureFrame: number | null = null
+const MOBILE_JOURNAL_QUOTE_LINE_LIMIT = 5
 
 const tone = computed(() => resolveHomeResurfacingAccent(props.card.sourceKind))
 const mediaItems = computed(() => props.card.media ?? [])
@@ -54,6 +60,7 @@ const sourceLookbackLabel = computed(() => (
   isPhaseMemory.value ? props.card.badge.replace(/\s+ago$/i, ' in') : props.card.badge
 ))
 const journalQuote = computed(() => props.card.longText?.trim() || props.card.headline.trim())
+const journalQuoteSource = computed(() => truncateTextAtWordBoundary(journalQuote.value, 230))
 const mediaCaption = computed(() => props.card.snippet?.trim() || props.card.longText?.trim() || '')
 const supportingCopy = computed(() => props.card.supportingText?.trim() || '')
 const contentBlurClass = computed(() => (
@@ -77,6 +84,79 @@ const slideshowItems = computed(() => mediaItems.value.map((item) => ({
 })))
 
 const mediaSource = (item: ResurfacingMedia) => item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl
+
+const measureJournalQuote = () => {
+  if (!import.meta.client || !journalQuoteElement.value) return
+
+  const element = journalQuoteElement.value
+  const source = journalQuoteSource.value
+  const words = source.split(/\s+/).filter(Boolean)
+  if (!words.length || element.clientWidth <= 0) {
+    displayedJournalQuote.value = source
+    return
+  }
+
+  const computedStyle = window.getComputedStyle(element)
+  const lineHeight = Number.parseFloat(computedStyle.lineHeight)
+  if (!Number.isFinite(lineHeight) || lineHeight <= 0) {
+    displayedJournalQuote.value = truncateTextAtWordBoundary(source, 150)
+    return
+  }
+
+  const measurement = document.createElement('div')
+  Object.assign(measurement.style, {
+    position: 'fixed',
+    inset: '0 auto auto -10000px',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    width: `${element.clientWidth}px`,
+    margin: '0',
+    padding: '0',
+    border: '0',
+    fontFamily: computedStyle.fontFamily,
+    fontSize: computedStyle.fontSize,
+    fontStyle: computedStyle.fontStyle,
+    fontWeight: computedStyle.fontWeight,
+    letterSpacing: computedStyle.letterSpacing,
+    lineHeight: computedStyle.lineHeight,
+    whiteSpace: 'normal',
+    hyphens: 'none',
+    overflowWrap: 'normal',
+    wordBreak: 'normal'
+  })
+  document.body.appendChild(measurement)
+
+  const maxHeight = (lineHeight * MOBILE_JOURNAL_QUOTE_LINE_LIMIT) + 0.5
+  let lowerBound = 0
+  let upperBound = words.length
+
+  while (lowerBound < upperBound) {
+    const candidateCount = Math.ceil((lowerBound + upperBound) / 2)
+    measurement.textContent = candidateCount < words.length
+      ? `${words.slice(0, candidateCount).join(' ')}…`
+      : words.join(' ')
+
+    if (measurement.scrollHeight <= maxHeight && measurement.scrollWidth <= element.clientWidth + 0.5) {
+      lowerBound = candidateCount
+    } else {
+      upperBound = candidateCount - 1
+    }
+  }
+
+  displayedJournalQuote.value = lowerBound < words.length
+    ? `${words.slice(0, lowerBound).join(' ')}…`
+    : words.join(' ')
+  measurement.remove()
+}
+
+const scheduleJournalQuoteMeasurement = () => {
+  if (!import.meta.client) return
+  if (journalQuoteMeasureFrame !== null) cancelAnimationFrame(journalQuoteMeasureFrame)
+  journalQuoteMeasureFrame = requestAnimationFrame(() => {
+    journalQuoteMeasureFrame = null
+    measureJournalQuote()
+  })
+}
 
 const readVisibilityPreference = () => {
   if (!import.meta.client) return false
@@ -157,6 +237,35 @@ watch(
   },
   { immediate: true }
 )
+
+watch(
+  journalQuoteSource,
+  (source) => {
+    displayedJournalQuote.value = source
+    nextTick(scheduleJournalQuoteMeasurement)
+  },
+  { immediate: true }
+)
+
+watch(journalQuoteElement, (element, previousElement) => {
+  if (previousElement) journalQuoteResizeObserver?.unobserve(previousElement)
+  if (element) journalQuoteResizeObserver?.observe(element)
+  nextTick(scheduleJournalQuoteMeasurement)
+})
+
+onMounted(() => {
+  journalQuoteResizeObserver = new ResizeObserver(scheduleJournalQuoteMeasurement)
+  if (journalQuoteElement.value) journalQuoteResizeObserver.observe(journalQuoteElement.value)
+  scheduleJournalQuoteMeasurement()
+  void document.fonts?.ready.then(scheduleJournalQuoteMeasurement)
+})
+
+onBeforeUnmount(() => {
+  journalQuoteResizeObserver?.disconnect()
+  journalQuoteResizeObserver = null
+  if (journalQuoteMeasureFrame !== null) cancelAnimationFrame(journalQuoteMeasureFrame)
+  journalQuoteMeasureFrame = null
+})
 </script>
 
 <template>
@@ -210,26 +319,26 @@ watch(
 
         <div v-if="isJournalQuote" class="mobile-today-journal-quote-frame">
           <span class="mobile-today-quote-mark mobile-today-quote-mark-start" aria-hidden="true"><span>&ldquo;</span></span>
-          <blockquote>{{ journalQuote }}</blockquote>
+          <blockquote ref="journalQuoteElement">{{ displayedJournalQuote }}</blockquote>
           <span class="mobile-today-quote-mark mobile-today-quote-mark-end" aria-hidden="true"><span>&rdquo;</span></span>
         </div>
 
         <div v-else-if="isHabitAchievement" class="mobile-today-habit-achievement">
           <div class="mobile-today-habit-achievement-head">
             <span class="mobile-today-habit-star" role="img" aria-label="Achievement">&#127775;</span>
-            <h3>{{ supportingCopy || 'Habit achievement' }}</h3>
+            <h3 class="line-clamp-2">{{ supportingCopy || 'Habit achievement' }}</h3>
           </div>
           <div class="mobile-today-habit-metric">
             <strong :data-echo="props.card.headline">{{ props.card.headline }}</strong>
             <span>{{ props.card.snippet }}</span>
           </div>
-          <p v-if="props.card.longText" class="mobile-today-habit-celebration">{{ props.card.longText }}</p>
+          <p v-if="props.card.longText" class="mobile-today-habit-celebration line-clamp-3">{{ props.card.longText }}</p>
         </div>
 
         <div v-else-if="isStoryEvent" class="mobile-today-story-memory">
           <div class="mobile-today-story-memory-content">
-            <h3>{{ props.card.headline }}</h3>
-            <p v-if="supportingCopy">{{ supportingCopy }}</p>
+            <h3 class="line-clamp-2">{{ props.card.headline }}</h3>
+            <p v-if="supportingCopy" class="line-clamp-3">{{ supportingCopy }}</p>
             <MobileResurfacingMedia
               v-if="mediaItems.length"
               v-model:index="cardMediaIndex"
@@ -256,8 +365,8 @@ watch(
           <span class="mobile-today-phase-rail" aria-hidden="true"><i /></span>
           <div class="mobile-today-phase-memory-content">
             <small>A new chapter opened</small>
-            <h3>{{ props.card.headline }}</h3>
-            <p v-if="supportingCopy">{{ supportingCopy }}</p>
+            <h3 class="line-clamp-2">{{ props.card.headline }}</h3>
+            <p v-if="supportingCopy" class="line-clamp-3">{{ supportingCopy }}</p>
             <MobileResurfacingMedia
               v-if="mediaItems.length"
               v-model:index="cardMediaIndex"
@@ -307,10 +416,10 @@ watch(
 
         <div v-else-if="!mediaItems.length && !isJournalQuote && !isHabitAchievement && !isStoryEvent && !isPhaseMemory" class="mobile-resurfacing-slide mobile-today-resurfacing-fallback">
           <UIcon name="i-ion-footsteps" class="size-10" aria-hidden="true" />
-          <strong>{{ props.card.headline }}</strong>
+          <strong class="line-clamp-3">{{ props.card.headline }}</strong>
         </div>
 
-        <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption">{{ mediaCaption }}</p>
+        <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption line-clamp-3">{{ mediaCaption }}</p>
       </article>
     </MobileLedgerCard>
   </div>

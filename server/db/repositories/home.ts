@@ -21,6 +21,7 @@ import {
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
+import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -333,8 +334,7 @@ function stripMarkdownToText(value: string | null | undefined): string {
 
 function cleanSnippet(value: string, maxLength = 160): string {
   const text = trimText(value).replace(/\s+/g, ' ');
-  if (text.length <= maxLength) return text;
-  return `${text.slice(0, maxLength - 1).trimEnd()}…`;
+  return truncateTextAtWordBoundary(text, maxLength);
 }
 
 function excerptFromJournalEntry(journalEntry: string | null, maxLength = 280): string {
