@@ -1073,9 +1073,9 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-resurfacing-date time { display: block; font-size: 11px; font-weight: 750; line-height: 1.1; color: var(--mobile-ledger-heading); }
 .mobile-today-resurfacing-date span { display: block; margin-top: 3px; font-size: 10px; font-style: italic; color: var(--mobile-ledger-muted); }
 
-.mobile-today-journal-quote-frame { display: grid; grid-template-columns: 22px minmax(0, 1fr) 22px; align-items: stretch; overflow: hidden; }
+.mobile-today-journal-quote-frame { display: grid; grid-template-columns: 22px minmax(0, 1fr) 22px; align-items: stretch; overflow: visible; }
 .mobile-today-journal-quote-frame blockquote { width: 100%; display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; font-family: var(--font-display); font-size: 15.5px; line-height: 1.44; color: var(--mobile-ledger-heading); hyphens: none; overflow-wrap: normal; text-align: justify; text-align-last: auto; text-justify: inter-word; word-break: normal; }
-.mobile-today-quote-mark { position: relative; font-family: Georgia, serif; font-size: 34px; line-height: 0.8; color: var(--mobile-ledger-heading); pointer-events: none; }
+.mobile-today-quote-mark { position: relative; font-family: Georgia, serif; font-size: 23px; line-height: 0.8; color: var(--mobile-ledger-heading); pointer-events: none; }
 .mobile-today-quote-mark > span { position: absolute; display: block; }
 .mobile-today-quote-mark-start > span { top: 0; left: 0; }
 .mobile-today-quote-mark-end > span { right: 0; bottom: 0; transform: translateY(5px); }
