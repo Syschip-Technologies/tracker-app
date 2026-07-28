@@ -1,7 +1,9 @@
-const ELLIPSIS = '…'
+const ELLIPSIS = ' ...'
 
 function excerptForWordCount(words: string[], count: number): string {
-  if (count >= words.length) return words.join(' ')
+  if (count >= words.length) {
+    return words.join(' ').replace(/\s*(?:…|\.{3})$/u, ELLIPSIS)
+  }
 
   const excerpt = words
     .slice(0, count)

@@ -53,7 +53,7 @@ const bodyText = computed(() => {
 
 const journalExcerpt = computed(() => (
   isTextFeature.value
-    ? truncateTextAtWordBoundary(bodyText.value, 230)
+    ? truncateTextAtWordBoundary(bodyText.value, 270, ' ...')
     : ''
 ));
 
