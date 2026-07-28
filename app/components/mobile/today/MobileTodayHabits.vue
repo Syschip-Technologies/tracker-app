@@ -35,8 +35,6 @@ const filters: Filter[] = [
 
 const initialFilter = () => filters.find((filter) => props.summary[filter.count] > 0)?.key ?? 'due-today'
 const activeFilter = ref<HomeHabitBucket>(initialFilter())
-const habitPanel = useTemplateRef<HTMLElement>('habit-panel')
-const reservedPanelHeight = ref(0)
 const isSwitchingFilter = ref(false)
 
 const activeConfig = computed(() => filters.find((filter) => filter.key === activeFilter.value) ?? filters[0]!)
@@ -61,20 +59,12 @@ const stateFor = (item: HomeHabitSummaryItem) => {
   return 'unlogged'
 }
 
-const reserveCurrentPanelHeight = () => {
-  const panel = habitPanel.value
-  if (!panel) return
-  reservedPanelHeight.value = Math.max(reservedPanelHeight.value, Math.ceil(panel.scrollHeight))
-}
-
 const chooseFilter = async (filter: Filter) => {
   if (activeFilter.value === filter.key) return
-  reserveCurrentPanelHeight()
   isSwitchingFilter.value = true
   completionGhosts.value = []
   activeFilter.value = filter.key
   await nextTick()
-  reserveCurrentPanelHeight()
   isSwitchingFilter.value = false
   void useNativeHaptics().selection()
 }
@@ -97,19 +87,6 @@ watch(
   },
   { deep: true }
 )
-
-watch(
-  () => visibleItems.value.length,
-  async () => {
-    await nextTick()
-    reserveCurrentPanelHeight()
-  }
-)
-
-onMounted(async () => {
-  await nextTick()
-  reserveCurrentPanelHeight()
-})
 
 onBeforeUnmount(() => {
   for (const timer of completionGhostTimers.values()) clearTimeout(timer)
@@ -150,12 +127,10 @@ onBeforeUnmount(() => {
       </div>
 
       <div
-        ref="habit-panel"
         class="mobile-today-habit-panel"
         :role="props.showStatusFilters ? 'tabpanel' : undefined"
         :data-filtered="props.showStatusFilters"
         :aria-labelledby="props.showStatusFilters ? `mobile-today-habit-filter-${activeFilter}` : undefined"
-        :style="props.showStatusFilters && reservedPanelHeight > 0 ? { minHeight: `${reservedPanelHeight}px` } : undefined"
       >
         <TransitionGroup
           v-if="visibleItems.length"
