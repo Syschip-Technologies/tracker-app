@@ -29,20 +29,38 @@ const selectedStatus = computed(() => {
   return null
 })
 
-const legacySwatch = computed<JournalSwatch>(() => {
+const legacySwatch = computed<JournalSwatch | null>(() => {
   if (props.entry?.color === 'green') return 'green'
   if (props.entry?.color === 'yellow') return 'amber'
   if (props.entry?.color === 'red') return 'rose'
-  return 'blue'
+  return null
 })
-const badgeColor = computed(() => journalSwatchColorValue(selectedStatus.value?.swatch ?? legacySwatch.value))
+const badgeSwatch = computed(() => selectedStatus.value?.swatch ?? legacySwatch.value)
+const badgeStyle = computed(() => {
+  if (!badgeSwatch.value) {
+    return {
+      backgroundColor: 'transparent',
+      borderColor: 'var(--ui-primary)',
+      color: 'var(--ui-primary)'
+    }
+  }
+
+  const color = journalSwatchColorValue(badgeSwatch.value)
+  return {
+    backgroundColor: `color-mix(in srgb, ${color} 82%, var(--mobile-ledger-heading))`,
+    borderColor: `color-mix(in srgb, ${color} 70%, transparent)`,
+    color: 'var(--color-white)'
+  }
+})
 
 const plainJournal = computed(() => (props.entry?.journalEntry ?? '')
   .replace(/<[^>]*>/g, ' ')
   .replace(/&nbsp;/g, ' ')
   .replace(/\s+/g, ' ')
   .trim())
-const summary = computed(() => (props.entry?.text ?? '').trim() || plainJournal.value || (isToday.value ? 'Capture today in a few words…' : 'Open this day'))
+const summaryText = computed(() => (props.entry?.text ?? '').trim() || plainJournal.value)
+const summary = computed(() => summaryText.value || (isToday.value ? "Today's entry" : 'Open this day'))
+const isPlaceholder = computed(() => !summaryText.value)
 const visibleTags = computed(() => {
   const lookup = new Map(props.tags.map(tag => [tag.id, tag]))
   return (props.entry?.tagIds ?? []).map(id => lookup.get(id)).filter((tag): tag is JournalTag => Boolean(tag)).slice(0, 2)
@@ -54,25 +72,24 @@ const visibleTags = computed(() => {
     <button
       type="button"
       class="relative flex min-h-[78px] w-full items-center gap-3 overflow-hidden px-3.5 py-3 text-left active:bg-[color:var(--mobile-ledger-field)]"
-      :class="isToday ? 'after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[14px] after:border-2 after:border-primary' : ''"
+      :class="isToday ? 'bg-primary/5 before:pointer-events-none before:absolute before:bottom-3 before:left-0 before:top-3 before:w-0.5 before:rounded-r-full before:bg-primary/70 dark:bg-primary/[0.07]' : ''"
+      :aria-current="isToday ? 'date' : undefined"
       @click="emit('open', props.dateKey)"
     >
       <div
-        class="relative z-10 flex size-10 shrink-0 flex-col items-center justify-center rounded-[9px] border text-white shadow-sm"
-        :style="{
-          backgroundColor: `color-mix(in srgb, ${badgeColor} 82%, var(--mobile-ledger-heading))`,
-          borderColor: `color-mix(in srgb, ${badgeColor} 70%, transparent)`
-        }"
+        class="relative z-10 flex size-10 shrink-0 flex-col items-center justify-center rounded-md border"
+        :class="badgeSwatch ? 'shadow-sm' : ''"
+        :style="badgeStyle"
       >
         <span class="text-[9px] font-extrabold uppercase leading-none tracking-wide opacity-85">{{ weekday }}</span>
         <span class="mt-0.5 font-display text-[17px] font-black leading-none">{{ dayNumber }}</span>
       </div>
 
-      <div class="relative z-10 min-w-0 flex-1 pr-8">
-        <div class="flex items-center gap-2">
-          <p class="line-clamp-2 text-[13px] font-semibold leading-[1.35] text-[color:var(--mobile-ledger-heading)]">{{ summary }}</p>
-          <span v-if="isToday" class="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-primary">Today</span>
-        </div>
+      <div class="relative z-10 min-w-0 flex-1 pr-1">
+        <p
+          class="line-clamp-2 text-[13px] leading-[1.35]"
+          :class="isPlaceholder ? 'font-normal italic text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
+        >{{ summary }}</p>
         <div v-if="visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
           <span
             v-for="tag in visibleTags"
@@ -91,7 +108,6 @@ const visibleTags = computed(() => {
       <div v-if="props.entry?.mediaThumbUrl" class="absolute -right-px inset-y-0 w-[42%] overflow-hidden">
         <img :src="props.entry.mediaThumbPreviewUrl || props.entry.mediaThumbUrl" alt="" class="h-full w-full object-cover opacity-50 [mask-image:linear-gradient(to_right,transparent_0%,black_48%,black_100%)]" />
       </div>
-      <UIcon name="i-lucide-chevron-right" class="relative z-10 size-4 shrink-0 text-[color:var(--mobile-ledger-faint)]" />
     </button>
   </div>
 </template>

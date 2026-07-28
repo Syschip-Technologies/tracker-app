@@ -155,6 +155,7 @@ const userPreferencesShape = z.object({
   journalLayout: journalLayoutSchema.default('calendar'),
   journalMobileView: journalMobileViewSchema.default('list'),
   journalSortOrder: journalSortOrderSchema.default('desc'),
+  journalCurrentMonthSummaryOpen: z.boolean().default(true),
   mode: viewModeSchema.default('recent'),
   showMonthFlowWeekSeparator: z.boolean().default(false),
   weekStartsOn: weekStartsOnSchema,
