@@ -21,16 +21,15 @@ const emit = defineEmits<{
 type Filter = {
   key: HomeHabitBucket
   label: string
-  shortLabel: string
   count: keyof Pick<HomeHabitsSummary, 'dueTodayCount' | 'inProgressCount' | 'completedCount' | 'behindCount'>
   items: keyof Pick<HomeHabitsSummary, 'dueToday' | 'inProgress' | 'completed' | 'behind'>
 }
 
 const filters: Filter[] = [
-  { key: 'due-today', label: 'Due today', shortLabel: 'Due', count: 'dueTodayCount', items: 'dueToday' },
-  { key: 'in-progress', label: 'In progress', shortLabel: 'Active', count: 'inProgressCount', items: 'inProgress' },
-  { key: 'completed', label: 'Completed', shortLabel: 'Done', count: 'completedCount', items: 'completed' },
-  { key: 'behind', label: 'Behind', shortLabel: 'Behind', count: 'behindCount', items: 'behind' }
+  { key: 'due-today', label: 'Due', count: 'dueTodayCount', items: 'dueToday' },
+  { key: 'in-progress', label: 'Active', count: 'inProgressCount', items: 'inProgress' },
+  { key: 'completed', label: 'Done', count: 'completedCount', items: 'completed' },
+  { key: 'behind', label: 'Behind', count: 'behindCount', items: 'behind' }
 ]
 
 const initialFilter = () => filters.find((filter) => props.summary[filter.count] > 0)?.key ?? 'due-today'
@@ -121,7 +120,7 @@ onBeforeUnmount(() => {
           :aria-label="`${filter.label}, ${props.summary[filter.count]}`"
           @click="chooseFilter(filter)"
         >
-          <span class="mobile-today-filter-label"><span class="mobile-today-filter-long">{{ filter.label }}</span><span class="mobile-today-filter-short">{{ filter.shortLabel }}</span></span>
+          <span class="mobile-today-filter-label">{{ filter.label }}</span>
           <span class="mobile-today-filter-count">{{ props.summary[filter.count] }}</span>
         </button>
       </div>
