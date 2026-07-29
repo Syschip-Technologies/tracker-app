@@ -36,6 +36,13 @@ const cells = computed(() => [
   ...Array.from({ length: leadingSlots.value }, () => null),
   ...props.month.days
 ])
+const dayLabelFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC'
+})
 
 const statusFor = (entry: DayEntry | undefined) => {
   for (const series of props.statusSeries) {
@@ -63,6 +70,35 @@ const cellStyle = (dateKey: string) => {
     backgroundColor: `color-mix(in srgb, ${color} 16%, var(--mobile-ledger-card))`,
     color: `color-mix(in srgb, ${color} 72%, var(--mobile-ledger-heading))`
   }
+}
+
+const mediaIconFor = (entry: DayEntry | undefined) => {
+  if ((entry?.mediaCount ?? 0) > 1) return 'i-lucide-images'
+  return entry?.mediaThumbKind === 'video' ? 'i-lucide-play' : 'i-lucide-image'
+}
+
+const dayAriaLabel = (dateKey: string) => {
+  const entry = props.entries[dateKey]
+  const status = statusFor(entry)
+  const mediaCount = entry?.mediaCount ?? 0
+  const parts = [
+    dayLabelFormatter.format(new Date(`${dateKey}T12:00:00Z`))
+  ]
+
+  if (status) parts.push(status.label)
+  else if (legacySwatch(entry)) parts.push('Status recorded')
+
+  if (entry?.text.trim() || entry?.journalEntry?.trim()) {
+    parts.push('Journal entry')
+  }
+
+  if (mediaCount === 1) {
+    parts.push(entry?.mediaThumbKind === 'video' ? '1 video' : '1 photo')
+  } else if (mediaCount > 1) {
+    parts.push(`${mediaCount} media items`)
+  }
+
+  return parts.join(', ')
 }
 </script>
 
@@ -96,15 +132,25 @@ const cellStyle = (dateKey: string) => {
           <button
             v-else
             type="button"
-            class="relative flex aspect-square items-center justify-center rounded-[10px] text-xs font-bold text-[color:var(--mobile-ledger-text)] transition-transform active:scale-95 disabled:opacity-35"
+            class="relative flex aspect-square items-center justify-center rounded-[10px] text-xs font-bold text-[color:var(--mobile-ledger-text)] transition-[box-shadow,transform] hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary active:scale-95 disabled:opacity-35"
             :class="dateKey === props.today ? 'border-2 border-primary' : 'border border-transparent'"
             :style="cellStyle(dateKey)"
             :disabled="dateKey > props.today"
-            :aria-label="dateKey"
+            :aria-label="dayAriaLabel(dateKey)"
             @click="emit('open', dateKey)"
           >
             {{ Number(dateKey.slice(-2)) }}
-            <span v-if="(props.entries[dateKey]?.mediaCount ?? 0) > 0" class="absolute right-1 top-1 size-1.5 rounded-full bg-primary ring-1 ring-[color:var(--mobile-ledger-card)]" />
+            <span
+              v-if="(props.entries[dateKey]?.mediaCount ?? 0) > 0"
+              class="pointer-events-none absolute right-0.5 top-0.5 flex size-3.5 items-center justify-center rounded-full bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-heading)] shadow-sm"
+              aria-hidden="true"
+            >
+              <UIcon
+                :name="mediaIconFor(props.entries[dateKey])"
+                class="size-2.5 shrink-0"
+                :class="props.entries[dateKey]?.mediaCount === 1 && props.entries[dateKey]?.mediaThumbKind === 'video' ? 'ml-px fill-current' : ''"
+              />
+            </span>
           </button>
         </template>
       </div>
