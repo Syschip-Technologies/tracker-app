@@ -22,7 +22,12 @@ const emit = defineEmits<{
 
 const activeSeriesId = ref('')
 const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
+const summaryTextarea = useTemplateRef<HTMLTextAreaElement>('summary-textarea')
 let savedTimer: ReturnType<typeof setTimeout> | null = null
+let summaryResizeObserver: ResizeObserver | null = null
+let summaryResizeFrame: number | null = null
+let summaryTextareaWidth = 0
+const SUMMARY_MAX_VISIBLE_LINES = 5
 
 const activeSeries = computed(() => (
   props.series.find((item) => item.id === activeSeriesId.value) ?? null
@@ -52,6 +57,42 @@ const statusOptionStyle = (swatch: JournalSwatch, selected: boolean) => (
   selected ? journalSelectedStyle(swatch) : journalOutlineStyle(swatch)
 )
 
+const resizeSummaryTextarea = () => {
+  if (!import.meta.client || !summaryTextarea.value) return
+
+  const element = summaryTextarea.value
+  const computedStyle = window.getComputedStyle(element)
+  const lineHeight = Number.parseFloat(computedStyle.lineHeight)
+  if (!Number.isFinite(lineHeight) || lineHeight <= 0) return
+
+  const paddingBlock = Number.parseFloat(computedStyle.paddingTop) + Number.parseFloat(computedStyle.paddingBottom)
+  const borderBlock = Number.parseFloat(computedStyle.borderTopWidth) + Number.parseFloat(computedStyle.borderBottomWidth)
+  const minHeight = Number.parseFloat(computedStyle.minHeight) || 0
+  const maxHeight = Math.ceil((lineHeight * SUMMARY_MAX_VISIBLE_LINES) + paddingBlock + borderBlock + 0.5)
+  const previousScrollTop = element.scrollTop
+
+  element.style.height = 'auto'
+  const contentHeight = element.scrollHeight + borderBlock
+  element.style.height = `${Math.ceil(Math.max(minHeight, Math.min(contentHeight, maxHeight)))}px`
+  element.style.overflowY = contentHeight > maxHeight + 0.5 ? 'auto' : 'hidden'
+  element.scrollTop = previousScrollTop
+}
+
+const scheduleSummaryResize = () => {
+  if (!import.meta.client) return
+  if (summaryResizeFrame !== null) cancelAnimationFrame(summaryResizeFrame)
+  summaryResizeFrame = requestAnimationFrame(() => {
+    summaryResizeFrame = null
+    resizeSummaryTextarea()
+  })
+}
+
+const handleSummaryInput = (event: Event) => {
+  const element = event.target as HTMLTextAreaElement
+  resizeSummaryTextarea()
+  emit('update:summary', element.value)
+}
+
 watch(
   () => props.series.map((item) => item.id).join(':'),
   () => {
@@ -75,8 +116,28 @@ watch(() => props.saving, (saving, wasSaving) => {
   }
 })
 
+watch(() => props.summary, () => nextTick(scheduleSummaryResize))
+
+onMounted(() => {
+  scheduleSummaryResize()
+  void document.fonts?.ready.then(scheduleSummaryResize)
+
+  if (typeof ResizeObserver === 'undefined' || !summaryTextarea.value) return
+  summaryTextareaWidth = summaryTextarea.value.getBoundingClientRect().width
+  summaryResizeObserver = new ResizeObserver(([entry]) => {
+    if (!entry || Math.abs(entry.contentRect.width - summaryTextareaWidth) < 0.5) return
+    summaryTextareaWidth = entry.contentRect.width
+    scheduleSummaryResize()
+  })
+  summaryResizeObserver.observe(summaryTextarea.value)
+})
+
 onBeforeUnmount(() => {
   if (savedTimer) clearTimeout(savedTimer)
+  summaryResizeObserver?.disconnect()
+  summaryResizeObserver = null
+  if (summaryResizeFrame !== null) cancelAnimationFrame(summaryResizeFrame)
+  summaryResizeFrame = null
 })
 
 const chooseSeries = (seriesId: string) => {
@@ -120,13 +181,14 @@ const chooseOption = (optionId: string) => {
     </template>
 
     <textarea
+      ref="summary-textarea"
       :value="props.summary"
       class="mobile-today-summary"
       rows="2"
       maxlength="500"
       placeholder="What's on your mind..."
       aria-label="Today summary"
-      @input="emit('update:summary', ($event.target as HTMLTextAreaElement).value)"
+      @input="handleSummaryInput"
     />
 
     <ClientOnly>

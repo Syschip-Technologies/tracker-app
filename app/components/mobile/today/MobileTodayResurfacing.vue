@@ -225,6 +225,7 @@ onBeforeUnmount(() => {
       tone="resurfacing"
       class="mobile-today-resurfacing home-dashboard-card"
       :data-source-tone="tone"
+      :data-source-kind="props.card.sourceKind"
       :style="cardAccentStyle"
     >
       <template #icon>
