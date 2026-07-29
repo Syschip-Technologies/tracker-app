@@ -72,6 +72,12 @@ const cellStyle = (dateKey: string) => {
   }
 }
 
+const hasLongJournal = (entry: DayEntry | undefined) => entry?.journalEntry != null
+
+const hasDayIndicators = (entry: DayEntry | undefined) => (
+  (entry?.mediaCount ?? 0) > 0 || hasLongJournal(entry)
+)
+
 const dayAriaLabel = (dateKey: string) => {
   const entry = props.entries[dateKey]
   const status = statusFor(entry)
@@ -83,9 +89,8 @@ const dayAriaLabel = (dateKey: string) => {
   if (status) parts.push(status.label)
   else if (legacySwatch(entry)) parts.push('Status recorded')
 
-  if (entry?.text.trim() || entry?.journalEntry?.trim()) {
-    parts.push('Journal entry')
-  }
+  if (hasLongJournal(entry)) parts.push('Long-form journal entry')
+  else if (entry?.text.trim()) parts.push('Journal entry')
 
   if (mediaCount === 1) {
     parts.push(entry?.mediaThumbKind === 'video' ? '1 video' : '1 photo')
@@ -134,16 +139,27 @@ const dayAriaLabel = (dateKey: string) => {
             :aria-label="dayAriaLabel(dateKey)"
             @click="emit('open', dateKey)"
           >
-            {{ Number(dateKey.slice(-2)) }}
             <span
-              v-if="(props.entries[dateKey]?.mediaCount ?? 0) > 0"
-              class="pointer-events-none absolute right-1 top-1 flex text-[color:var(--mobile-ledger-muted)]"
-              aria-hidden="true"
+              class="flex flex-col items-center justify-center"
+              :class="hasDayIndicators(props.entries[dateKey]) ? 'gap-0.5' : ''"
             >
-              <UIcon
-                name="i-lucide-camera"
-                class="size-3 shrink-0"
-              />
+              <span class="leading-none">{{ Number(dateKey.slice(-2)) }}</span>
+              <span
+                v-if="hasDayIndicators(props.entries[dateKey])"
+                class="pointer-events-none flex h-2.5 items-center justify-center gap-0.5 text-[color:var(--mobile-ledger-muted)]"
+                aria-hidden="true"
+              >
+                <UIcon
+                  v-if="(props.entries[dateKey]?.mediaCount ?? 0) > 0"
+                  name="i-lucide-camera"
+                  class="size-2.5 shrink-0"
+                />
+                <UIcon
+                  v-if="hasLongJournal(props.entries[dateKey])"
+                  name="i-lucide-notebook-pen"
+                  class="size-2.5 shrink-0"
+                />
+              </span>
             </span>
           </button>
         </template>
