@@ -33,13 +33,13 @@ const viewMenuItems = computed<DropdownMenuItem[][]>(() => [viewOptions.map(opti
 <template>
   <header class="-mt-[var(--mobile-shell-content-top-safe,0px)] px-[var(--mobile-page-x)] pb-4 pt-[max(14px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
     <div class="flex items-center gap-2">
-      <div class="flex min-w-0 flex-1 items-center gap-1">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
         <UButton
           icon="i-lucide-chevron-left"
           size="xs"
           color="neutral"
           variant="soft"
-          class="size-7 justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+          class="justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
           aria-label="Previous period"
           @click="emit('previous')"
         />
@@ -49,7 +49,7 @@ const viewMenuItems = computed<DropdownMenuItem[][]>(() => [viewOptions.map(opti
           size="xs"
           color="neutral"
           variant="soft"
-          class="size-7 justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20 disabled:opacity-35"
+          class="justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20 disabled:opacity-35"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"
