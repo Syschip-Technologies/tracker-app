@@ -72,11 +72,6 @@ const cellStyle = (dateKey: string) => {
   }
 }
 
-const mediaIconFor = (entry: DayEntry | undefined) => {
-  if ((entry?.mediaCount ?? 0) > 1) return 'i-lucide-images'
-  return entry?.mediaThumbKind === 'video' ? 'i-lucide-play' : 'i-lucide-image'
-}
-
 const dayAriaLabel = (dateKey: string) => {
   const entry = props.entries[dateKey]
   const status = statusFor(entry)
@@ -142,13 +137,12 @@ const dayAriaLabel = (dateKey: string) => {
             {{ Number(dateKey.slice(-2)) }}
             <span
               v-if="(props.entries[dateKey]?.mediaCount ?? 0) > 0"
-              class="pointer-events-none absolute right-0.5 top-0.5 flex size-3.5 items-center justify-center rounded-full bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-heading)] shadow-sm"
+              class="pointer-events-none absolute right-1 top-1 flex text-[color:var(--mobile-ledger-muted)]"
               aria-hidden="true"
             >
               <UIcon
-                :name="mediaIconFor(props.entries[dateKey])"
-                class="size-2.5 shrink-0"
-                :class="props.entries[dateKey]?.mediaCount === 1 && props.entries[dateKey]?.mediaThumbKind === 'video' ? 'ml-px fill-current' : ''"
+                name="i-lucide-camera"
+                class="size-3 shrink-0"
               />
             </span>
           </button>
