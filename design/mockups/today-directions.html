@@ -605,6 +605,299 @@
     @media (max-width: 900px) {
       .direction-intro { padding-inline: 18px; }
     }
+
+    /* -----------------------------------------------------------------------
+       Revised directions
+       Rounded elements use fill, spacing and shadow for definition. Outlines
+       are reserved for straight editorial rules and focus/state affordances.
+       ----------------------------------------------------------------------- */
+    .td-phase {
+      border: 0;
+      background: color-mix(in srgb, var(--td-blue) 19%, var(--td-panel));
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--td-blue) 13%, transparent);
+    }
+    .td-field,
+    .td-habit,
+    .td-story-button {
+      border: 0;
+    }
+    .td-status {
+      min-height: 30px;
+      font-size: 11px;
+      line-height: 1;
+      letter-spacing: 0.025em;
+    }
+    .td-status strong {
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* A - Chromatic Chapters: large semantic fields, soft depth, no rails. */
+    .dayline .dayline-header {
+      min-height: 60px;
+      border: 0;
+      box-shadow: inset 0 -1px color-mix(in srgb, var(--td-blue) 18%, transparent);
+    }
+    .dayline .dayline-content {
+      gap: 10px;
+      padding: 10px;
+    }
+    .dayline .dayline-content::before,
+    .dayline-card::before {
+      display: none;
+    }
+    .dayline-card {
+      padding: 11px;
+      border: 0;
+      border-radius: 14px;
+      box-shadow:
+        0 8px 20px rgba(0, 0, 0, 0.11),
+        inset 0 1px color-mix(in srgb, white 7%, transparent);
+    }
+    .dayline-card.journal {
+      background:
+        linear-gradient(color-mix(in srgb, var(--td-cyan) 12%, var(--td-panel)),
+          color-mix(in srgb, var(--td-cyan) 5%, var(--td-panel)));
+    }
+    .dayline-card.habits {
+      background:
+        linear-gradient(color-mix(in srgb, var(--td-amber) 10%, var(--td-panel)),
+          color-mix(in srgb, var(--td-amber) 4%, var(--td-panel)));
+    }
+    .dayline-card.story {
+      background:
+        linear-gradient(100deg,
+          color-mix(in srgb, var(--td-violet) 13%, var(--td-panel)),
+          color-mix(in srgb, var(--td-violet) 5%, var(--td-panel)));
+    }
+    .dayline-head {
+      position: relative;
+      margin-bottom: 7px;
+      padding-left: 10px;
+    }
+    .dayline-head::before {
+      content: "";
+      position: absolute;
+      inset: 6px auto 6px 0;
+      width: 3px;
+      border-radius: 3px;
+      background: var(--section-accent);
+    }
+    .dayline .journal .td-field {
+      min-height: 58px;
+      border: 0;
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--td-cyan) 7%, var(--td-field));
+      box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.08);
+    }
+    .dayline .td-statuses {
+      gap: 1px;
+      padding: 3px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--td-amber) 7%, var(--td-field));
+    }
+    .dayline .td-status.active {
+      background: var(--td-blue);
+      box-shadow: 0 4px 10px color-mix(in srgb, var(--td-blue) 24%, transparent);
+    }
+    .dayline .td-habit {
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--td-amber) 5%, var(--td-field));
+      box-shadow: inset 3px 0 var(--td-amber);
+    }
+    .dayline .td-habit::after { display: none; }
+    .dayline .td-story-button {
+      background: color-mix(in srgb, var(--td-violet) 12%, var(--td-field));
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.07);
+    }
+
+    /* B - Editorial Flow: typography and rules replace almost every card. */
+    .open-canvas .open-header {
+      min-height: 70px;
+      padding: 10px 14px 11px;
+      background: var(--td-header);
+      box-shadow: inset 0 -1px var(--td-border);
+    }
+    .open-canvas .td-date {
+      font-size: 20px;
+      line-height: 1;
+    }
+    .open-canvas .td-date span {
+      display: block;
+      margin-top: 5px;
+      font-size: 11px;
+      font-weight: 750;
+      text-transform: uppercase;
+    }
+    .open-section {
+      padding: 9px 13px;
+      border-bottom: 1px solid var(--td-border);
+      background: transparent;
+    }
+    .open-section-head { margin-bottom: 5px; }
+    .open-canvas .open-title {
+      gap: 7px;
+    }
+    .open-canvas .open-title-icon {
+      width: 19px;
+      height: 24px;
+      justify-content: flex-start;
+      border-radius: 0;
+      background: transparent;
+    }
+    .open-canvas .open-title-icon svg {
+      width: 17px;
+      height: 17px;
+      stroke-width: 2;
+    }
+    .open-canvas .td-section-title {
+      font-size: 14px;
+    }
+    .open-canvas .journal,
+    .open-canvas .story {
+      background: transparent;
+    }
+    .open-canvas .journal-compose {
+      grid-template-columns: 1fr auto;
+    }
+    .open-canvas .td-field {
+      min-height: 55px;
+      border: 0;
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--td-cyan) 7%, var(--td-panel));
+      box-shadow: inset 3px 0 var(--td-cyan);
+    }
+    .open-canvas .journal-side .td-action {
+      border-radius: 5px;
+      box-shadow: 0 4px 10px color-mix(in srgb, var(--td-cyan) 22%, transparent);
+    }
+    .open-canvas .habits {
+      padding-top: 8px;
+      background: transparent;
+    }
+    .open-canvas .td-statuses {
+      margin-bottom: 6px;
+    }
+    .open-canvas .td-status {
+      min-height: 32px;
+      padding-inline: 7px;
+    }
+    .open-canvas .td-habit-grid {
+      column-gap: 14px;
+      row-gap: 0;
+    }
+    .open-canvas .td-habit {
+      min-height: 54px;
+      padding: 8px 3px;
+      border: 0;
+      border-bottom: 1px solid var(--td-border);
+      border-left: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+    .open-canvas .td-habit:nth-last-child(-n + 2) {
+      border-bottom-color: transparent;
+    }
+    .open-canvas .td-habit::before {
+      content: "";
+      width: 4px;
+      height: 4px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--td-amber);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-amber) 10%, transparent);
+    }
+    .open-canvas .td-habit .value { margin-left: auto; }
+    .open-canvas .td-story-button {
+      min-height: 43px;
+      padding: 0 3px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: inset 0 -2px color-mix(in srgb, var(--td-violet) 55%, transparent);
+    }
+
+    /* C - Signal Deck: compact, high-feedback controls and inset work tiles. */
+    .pocket-ledger .ledger-header {
+      min-height: 62px;
+      padding-left: 17px;
+      background: color-mix(in srgb, var(--td-blue) 8%, var(--td-header));
+      box-shadow: inset 0 -1px color-mix(in srgb, var(--td-blue) 18%, transparent);
+    }
+    .pocket-ledger .ledger-header::before {
+      inset: 13px auto 13px 0;
+      width: 5px;
+      background: var(--td-blue);
+    }
+    .pocket-ledger .ledger-content {
+      gap: 10px;
+      padding: 10px;
+    }
+    .ledger-card {
+      border: 0;
+      border-radius: 11px;
+      background: var(--td-panel);
+      box-shadow:
+        0 9px 18px rgba(0, 0, 0, 0.12),
+        inset 0 1px color-mix(in srgb, white 6%, transparent);
+    }
+    .ledger-card-head {
+      min-height: 38px;
+      border: 0;
+      background: color-mix(in srgb, var(--section-accent) 8%, var(--td-panel));
+    }
+    .ledger-accent {
+      width: 5px;
+      height: 20px;
+      border-radius: 3px;
+    }
+    .pocket-ledger .journal-body,
+    .pocket-ledger .habits-body,
+    .pocket-ledger .story-body {
+      background: var(--td-panel);
+    }
+    .pocket-ledger .td-field {
+      min-height: 56px;
+      border-radius: 7px;
+      background: var(--td-field);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.1);
+    }
+    .pocket-ledger .td-statuses {
+      gap: 2px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--td-field);
+    }
+    .pocket-ledger .td-status {
+      flex: 1;
+      min-height: 29px;
+      padding: 0 4px;
+      border: 0;
+      border-radius: 7px;
+    }
+    .pocket-ledger .td-status.active {
+      border: 0;
+      background: var(--td-blue);
+      color: #fff;
+      box-shadow: 0 4px 10px color-mix(in srgb, var(--td-blue) 28%, transparent);
+    }
+    .pocket-ledger .td-habit {
+      min-height: 51px;
+      border-radius: 7px;
+      background: var(--td-field);
+      box-shadow: inset 0 -1px color-mix(in srgb, var(--td-ink) 4%, transparent);
+    }
+    .pocket-ledger .td-habit::before {
+      inset: 8px auto 8px 0;
+      width: 3px;
+    }
+    .pocket-ledger .td-story-button {
+      min-height: 43px;
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--td-violet) 15%, var(--td-field));
+      box-shadow: inset 0 1px color-mix(in srgb, white 5%, transparent);
+    }
   </style>
 </head>
 <body>
@@ -635,14 +928,14 @@
   </div>
 
   <div class="direction-intro">
-    Three realistic treatments for the same resurfacing-free day. <strong>Direction A</strong> adds continuity,
-    <strong>Direction B</strong> opens the canvas, and <strong>Direction C</strong> keeps the current card model
-    while giving each workflow a clearer identity.
+    Three distinct treatments for the same resurfacing-free day. <strong>Chromatic Chapters</strong> uses broad
+    semantic color, <strong>Editorial Flow</strong> replaces containers with type and rhythm, and
+    <strong>Signal Deck</strong> turns the page into a compact, high-feedback control surface.
   </div>
 
   <main class="mockup-grid">
     <section class="mockup-cell">
-      <div class="mockup-label">A · Dayline</div>
+      <div class="mockup-label">A · Chromatic Chapters</div>
       <div class="phone">
         <div class="status-bar"><span class="time">9:41</span><span class="icons">● ◒ ▰</span></div>
         <div class="screen">
@@ -710,11 +1003,11 @@
           </div>
         </div>
       </div>
-      <p class="direction-caption">A fine color rail turns the page into one connected day. It adds rhythm without changing the cards or interactions.</p>
+      <p class="direction-caption">Broad tonal chapters give each workflow an emotional identity. Soft depth replaces visible outlines.</p>
     </section>
 
     <section class="mockup-cell">
-      <div class="mockup-label">B · Open Canvas</div>
+      <div class="mockup-label">B · Editorial Flow</div>
       <div class="phone">
         <div class="status-bar"><span class="time">9:41</span><span class="icons">● ◒ ▰</span></div>
         <div class="screen">
@@ -793,11 +1086,11 @@
           </div>
         </div>
       </div>
-      <p class="direction-caption">Full-width workflow bands remove the stack of nested cards. Color marks purpose while habits remain the dominant work surface.</p>
+      <p class="direction-caption">Type, whitespace, rules and small signals do the organizing. Habit entries read as a daily ledger instead of tiles.</p>
     </section>
 
     <section class="mockup-cell">
-      <div class="mockup-label">C · Pocket Ledger</div>
+      <div class="mockup-label">C · Signal Deck</div>
       <div class="phone">
         <div class="status-bar"><span class="time">9:41</span><span class="icons">● ◒ ▰</span></div>
         <div class="screen">
@@ -873,7 +1166,7 @@
           </div>
         </div>
       </div>
-      <p class="direction-caption">The lowest-risk evolution: familiar cards gain a strict header system, compact accent markers, and quieter nested controls.</p>
+      <p class="direction-caption">A dense, tactile control surface with strong selected states, inset work tiles and compact semantic headers.</p>
     </section>
   </main>
 </body>
