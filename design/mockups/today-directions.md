@@ -16,30 +16,30 @@ The redesign should not add decoration for its own sake. Energy should come from
 - Resurfacing remains an optional inserted card; the page must feel complete without it.
 - Keep section headers and action locations consistent so the page remains predictable.
 
-## Direction A - Dayline
+## Direction A - Chromatic Chapters
 
-A fine vertical rail connects Journal, Habits, and My Story as one day. Small colored nodes identify each workflow while the existing card interactions remain familiar.
+Journal, Habits, and My Story become broad semantic color chapters. Soft tonal fills and depth establish grouping without drawing borders around rounded elements.
 
-**Strengths:** strongest sense of continuity; clear section identities; modest implementation change.
+**Strengths:** most welcoming and expressive; clear workflow identity; still compatible with the existing section components.
 
-**Risk:** the rail needs careful behavior when sections are hidden or reordered.
+**Risk:** tint strength needs careful theme testing so color remains calm rather than decorative.
 
-## Direction B - Open Canvas
+## Direction B - Editorial Flow
 
-Outer cards become full-width workflow bands. Journal receives a calm capture tint, habits use the largest neutral working area, and My Story closes the page with lightly outlined actions.
+Outer cards and habit tiles largely disappear. Typography, whitespace, straight rules, and small semantic markers establish the hierarchy. The habit list reads like a compact daily ledger.
 
-**Strengths:** least visually repetitive; most spacious and contemporary; removes card-inside-card appearance.
+**Strengths:** lowest visual load; strongest content hierarchy; avoids card-inside-card styling almost entirely.
 
-**Risk:** largest departure from the current component boundaries and therefore the highest implementation effort.
+**Risk:** demands precise spacing and typography; likely the largest departure from current component boundaries.
 
-## Direction C - Pocket Ledger
+## Direction C - Signal Deck
 
-The existing card model is retained, but every card uses one consistent header anatomy and a compact semantic accent. Nested controls are quieter and the cards have more deliberate visual rank.
+The page becomes a compact, tactile control surface. Filled segmented status controls, inset habit tiles, semantic headers, and immediate selected-state feedback emphasize repeated daily action.
 
-**Strengths:** lowest implementation risk; easiest to align with the web card system; predictable at all content lengths.
+**Strengths:** strongest interaction feedback; dense without becoming chaotic; lowest implementation risk.
 
-**Risk:** still card-based, so spacing and surface contrast must remain disciplined to avoid returning to the current visual monotony.
+**Risk:** still card-based, so shadows and surface contrast must remain restrained.
 
 ## Recommendation
 
-Start from **Direction A**. It adds a recognizable daily rhythm while preserving the current information architecture and component boundaries. Borrow Direction C's standardized card headers and restrained nested surfaces. Direction B is a useful longer-term option if the product moves toward a more native, section-based mobile composition.
+Start from **Direction A** if the goal is to make Today feel warmer and more distinctive without changing its interaction model. Start from **Direction B** if visual calm and long-term native-mobile character matter more than implementation similarity. Direction C is the pragmatic fallback when minimizing component change is the leading constraint.
