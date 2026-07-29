@@ -1028,7 +1028,6 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-filter-label,
 .mobile-today-filter-count { font-size: inherit; font-weight: inherit; line-height: 1; }
 .mobile-today-filter-label { letter-spacing: 0.045em; text-transform: uppercase; }
-.mobile-today-filter-short { display: none; }
 .mobile-today-filter-count { display: inline-flex; align-items: center; justify-content: center; }
 .mobile-today-habit-filters button[data-active="true"][data-bucket="due-today"] { background: var(--mobile-ledger-due-bg); color: var(--mobile-ledger-due-text); }
 .mobile-today-habit-filters button[data-active="true"][data-bucket="in-progress"] { background: var(--mobile-ledger-progress-bg); color: var(--mobile-ledger-progress-text); }
@@ -1208,8 +1207,6 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 @media (max-width: 370px) {
-  .mobile-today-filter-long { display: none; }
-  .mobile-today-filter-short { display: inline; }
   .mobile-today-status-options button { padding-inline: 11px; }
 }
 
