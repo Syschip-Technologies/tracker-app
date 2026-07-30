@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>Today — Card Design Explorations v2</title>
+<title>Today — Visual Explorations v2</title>
 <link rel="stylesheet" href="shared.css"/>
 <script src="init.js"></script>
 <script src="theme.js"></script>
@@ -11,450 +11,345 @@
 <style>
 body { background: var(--home-panel-bg); }
 
-/* ══════════════════════════════════════════════════════════
-   SHARED: Status-bar dark variant, home bar, tab bar
-══════════════════════════════════════════════════════════ */
-.tba {
+/* ─── Base design tokens (Integrated with dark/light & app theme palette) ─ */
+:root,
+[data-theme="light"] {
+  --d-bg:      color-mix(in srgb,var(--color-slate-100) 78%,white);
+  --d-paper:   white;
+  --d-ink:     var(--color-slate-900);
+  --d-text:    var(--color-slate-700);
+  --d-muted:   var(--color-slate-500);
+  --d-faint:   var(--color-slate-400);
+  --d-line:    color-mix(in srgb,var(--color-slate-300) 44%,transparent);
+  --d-divider: color-mix(in srgb,var(--color-slate-200) 80%,transparent);
+  --d-soft:    color-mix(in srgb,var(--color-slate-100) 60%,white);
+  --d-blue:    var(--ui-primary);
+  --d-blue-soft: var(--app-soft-primary-bg);
+  --d-green:   var(--color-green-600);
+  --d-green-soft: color-mix(in srgb,var(--color-green-500) 13%,var(--d-paper));
+  --d-amber:   var(--color-orange-400);
+  --d-amber-soft: color-mix(in srgb,var(--color-orange-400) 13%,var(--d-paper));
+  --d-red:     var(--color-red-700);
+  --d-red-soft: color-mix(in srgb,var(--color-red-500) 11%,var(--d-paper));
+  --d-shadow:  0 1px 4px rgb(15 23 42/.06),0 6px 16px -12px rgb(15 23 42/.25);
+  --d-header-solid:#1a2942;
+  --d-header:  linear-gradient(157deg,#1a2942 0%,#0f1b30 100%);
+  --d-header-text:#f4f7fb;
+  --d-header-muted:rgb(226 232 240/.62);
+  --v2-due-s:    color-mix(in srgb,var(--ui-primary) 12%,white);
+  --v2-due-br:   color-mix(in srgb,var(--ui-primary) 28%,var(--d-line));
+}
+
+[data-theme="dark"] {
+  --d-bg:      color-mix(in srgb,var(--ui-color-neutral-900) 82%,black);
+  --d-paper:   var(--ui-color-neutral-800);
+  --d-ink:     var(--color-neutral-50);
+  --d-text:    var(--ui-color-neutral-200);
+  --d-muted:   var(--ui-color-neutral-400);
+  --d-faint:   var(--ui-color-neutral-500);
+  --d-line:    color-mix(in srgb,var(--ui-color-neutral-600) 40%,transparent);
+  --d-divider: color-mix(in srgb,var(--ui-color-neutral-600) 34%,transparent);
+  --d-soft:    color-mix(in srgb,var(--ui-bg) 70%,black);
+  --d-blue:    var(--ui-primary);
+  --d-blue-soft: color-mix(in srgb,var(--ui-primary) 18%,var(--ui-bg));
+  --d-green:   var(--color-green-400);
+  --d-green-soft: color-mix(in srgb,var(--color-green-500) 17%,var(--d-paper));
+  --d-amber:   var(--color-orange-400);
+  --d-amber-soft: color-mix(in srgb,var(--color-orange-400) 18%,var(--d-paper));
+  --d-red:     var(--color-red-300);
+  --d-red-soft: color-mix(in srgb,var(--color-red-500) 17%,var(--d-paper));
+  --d-shadow:  0 1px 4px rgb(0 0 0/.4),0 8px 20px -14px rgb(0 0 0/.7);
+  --d-header-solid:#0e1626;
+  --d-header:  linear-gradient(157deg,#0e1626 0%,#060b14 100%);
+  --d-header-text:#f4f7fb;
+  --d-header-muted:rgb(226 232 240/.5);
+  --v2-due-s:    color-mix(in srgb,var(--ui-primary) 18%,var(--d-paper));
+  --v2-due-br:   color-mix(in srgb,var(--ui-primary) 34%,var(--d-line));
+}
+
+/* Base screen container */
+.v2-screen {
+  background: var(--d-bg);
+  color: var(--d-ink);
+  display: flex; flex-direction: column;
+}
+.v2-scroll {
+  flex: 1; min-height: 0;
+  overflow-y: auto; scrollbar-width: none;
+  padding-bottom: 12px;
+}
+.v2-scroll::-webkit-scrollbar { display: none; }
+.status-bar.d-status-dark { background: var(--d-header-solid); color: var(--d-header-text); }
+
+/* Canonical Tab Bar */
+.v2-tba {
   flex-shrink: 0; height: 62px;
   display: flex; align-items: stretch;
+  background: var(--d-paper);
+  border-top: 1px solid var(--d-line);
 }
-.tba-tab {
+.v2-tab {
   flex: 1; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 3.5px;
   position: relative;
 }
-.tba-tab svg {
+.v2-tab svg {
   width: 20px; height: 20px; fill: none;
-  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  stroke: var(--d-faint); stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
 }
-.tba-lbl { font: 600 9px/1 var(--ff-body); }
-.tba-today-sq {
+.v2-tab-lbl { font: 600 9px/1 var(--ff-body); color: var(--d-faint); }
+.v2-tab.act svg  { stroke: var(--d-blue); }
+.v2-tab.act .v2-tab-lbl { color: var(--d-blue); }
+.v2-tab.act::before {
+  content: ''; position: absolute; top: 0; left: 50%;
+  transform: translateX(-50%); width: 18px; height: 2.5px; border-radius: 1.5px;
+  background: var(--d-blue);
+}
+.v2-today-sq {
   width: 42px; height: 30px; border-radius: 10px;
+  background: var(--d-blue);
   display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 3px 12px color-mix(in srgb,var(--d-blue) 38%,transparent);
 }
-.tba-today-sq svg { width: 18px; height: 18px; fill:none; stroke:white; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
-.home-bar {
+.v2-today-sq svg { width: 18px; height: 18px; fill:none; stroke:white; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.v2-today-lbl { font: 600 9px/1 var(--ff-body); color: var(--d-blue); }
+.v2-home {
   flex-shrink: 0; height: 22px;
   display: flex; align-items: center; justify-content: center;
 }
-.home-bar::after {
+.v2-home::after {
   content: ''; width: 128px; height: 4px; border-radius: 2px;
+  background: color-mix(in srgb,var(--d-ink) 18%,transparent);
 }
+
+/* ══════════════════════════════════════════════════════════
+   VARIANT 1 — QUIET SPLIT & GENTLE TINT CARDS
+   Uses Quiet Split header architecture. Cards use soft primary tint
+   washes and gentle left-accent indicators.
+══════════════════════════════════════════════════════════ */
+.v1-split-head {
+  padding: 13px 15px 12px;
+  background: var(--d-paper);
+  border-bottom: 1px solid var(--d-divider);
+}
+.v1-greeting { font: 800 18px/1.1 var(--ff-display); color: var(--d-ink); letter-spacing: -.3px; }
+.v1-date-row { display: flex; align-items: center; justify-content: space-between; margin-top: 3px; }
+.v1-date { font: 600 11px/1 var(--ff-body); color: var(--d-muted); }
+.v1-phases { display: flex; gap: 5px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.v1-phases::-webkit-scrollbar { display: none; }
+.v1-phase-pill {
+  --pc: var(--d-blue);
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
+  height: 23px; padding: 0 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--pc) 12%, var(--d-paper));
+  border: 1px solid color-mix(in srgb, var(--pc) 24%, transparent);
+  font: 700 9.5px/1 var(--ff-body); color: var(--d-text);
+}
+.v1-phase-pill i { width: 5px; height: 5px; border-radius: 50%; background: var(--pc); }
+
+.v1-card {
+  margin: 10px 12px 0; padding: 14px; border-radius: 16px;
+  background: color-mix(in srgb, var(--d-blue) 4%, var(--d-paper));
+  border: 1px solid color-mix(in srgb, var(--d-blue) 18%, var(--d-line));
+  box-shadow: var(--d-shadow);
+}
+.v1-card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.v1-card-title { font: 800 13px/1 var(--ff-display); color: var(--d-ink); display: flex; align-items: center; gap: 6px; }
+.v1-card-title svg { width: 15px; height: 15px; stroke: var(--d-blue); fill: none; stroke-width: 2; }
+.v1-card-action { width: 26px; height: 26px; border-radius: 7px; background: var(--d-soft); color: var(--d-blue); display: flex; align-items: center; justify-content: center; }
+.v1-card-action svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+.v1-jr-prompt {
+  min-height: 52px; padding: 12px 13px; border-radius: 12px;
+  background: var(--d-paper);
+  border-left: 3px solid var(--d-blue);
+  border-top: 1px solid var(--d-line); border-right: 1px solid var(--d-line); border-bottom: 1px solid var(--d-line);
+  font: 500 13px/1.45 var(--ff-body); color: var(--d-muted); font-style: italic;
+}
+.v1-jr-toolbar { display: flex; gap: 6px; margin-top: 10px; }
+.v1-jr-pill {
+  height: 27px; padding: 0 10px; border-radius: 999px;
+  background: var(--d-paper); border: 1px solid var(--d-line);
+  display: inline-flex; align-items: center; gap: 5px;
+  font: 700 9.5px/1 var(--ff-body); color: var(--d-text);
+}
+.v1-jr-pill svg { width: 11px; height: 11px; stroke: var(--d-blue); fill: none; stroke-width: 2.2; }
+
+.v1-hb-badge {
+  height: 22px; padding: 0 9px; border-radius: 999px;
+  background: var(--v2-due-s); border: 1px solid var(--v2-due-br);
+  font: 700 10px/1 var(--ff-body); color: var(--d-blue);
+  display: flex; align-items: center;
+}
+.v1-hb-list { display: flex; flex-direction: column; gap: 6px; }
+.v1-hb-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px; border-radius: 11px;
+  background: var(--d-paper); border: 1px solid var(--d-line);
+  border-left: 3px solid color-mix(in srgb, var(--d-blue) 40%, transparent);
+}
+.v1-hb-info { flex: 1; min-width: 0; }
+.v1-hb-name { font: 700 12px/1.2 var(--ff-body); color: var(--d-ink); }
+.v1-hb-sub  { font: 500 9.5px/1.2 var(--ff-body); color: var(--d-muted); margin-top: 2px; }
+.v1-hb-val  { font: 800 10px/1 var(--ff-body); color: var(--d-muted); }
+
+.v1-st-btns { display: flex; gap: 7px; }
+.v1-st-btn {
+  flex: 1; height: 38px; border-radius: 11px;
+  background: var(--d-paper); border: 1px solid var(--d-line);
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  font: 700 10.5px/1 var(--ff-body); color: var(--d-text);
+}
+.v1-st-btn svg { width: 14px; height: 14px; stroke: var(--d-blue); fill: none; stroke-width: 2; stroke-linecap: round; }
 
 
 /* ══════════════════════════════════════════════════════════
-   VARIANT 1 — WARM AMBER
-   Philosophy: Warm dark cognac surfaces. Every card has its own
-   inner texture. Habits use a confident left-border rhythm.
-   Feels like a well-worn leather notebook.
+   VARIANT 2 — PHASE RIBBON & SOFT GLOW CARDS
+   Uses Dark Phase Ribbon header architecture. Elevated paper surfaces
+   with radial glow washes and one-tap mood swatches.
 ══════════════════════════════════════════════════════════ */
+.v2-ribbon-head {
+  padding: 14px 15px 14px;
+  background: var(--d-header);
+  color: var(--d-header-text);
+  border-bottom: 1px solid color-mix(in srgb, white 12%, transparent);
+}
+.v2-greeting-lg { font: 800 19px/1.1 var(--ff-display); color: #ffffff; letter-spacing: -.3px; }
+.v2-date-sub { font: 600 11px/1 var(--ff-body); color: var(--d-header-muted); margin-top: 3px; }
+.v2-ribbon-phases { display: flex; gap: 6px; margin-top: 11px; overflow-x: auto; scrollbar-width: none; }
+.v2-ribbon-phases::-webkit-scrollbar { display: none; }
+.v2-glass-pill {
+  --pc: var(--color-green-400);
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+  height: 25px; padding: 0 10px; border-radius: 999px;
+  background: rgba(255,255,255,.11); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,.16);
+  font: 650 9.5px/1 var(--ff-body); color: rgba(255,255,255,.92);
+}
+.v2-glass-pill i { width: 5px; height: 5px; border-radius: 50%; background: var(--pc); }
 
-/* Light & dark token sets */
-:root,
-[data-theme="light"] {
-  --wa-bg:      #f8f4ef;
-  --wa-paper:   #ffffff;
-  --wa-card:    #fffcf8;
-  --wa-inner:   #f7f3ee;
-  --wa-border:  rgba(194,130,70,.18);
-  --wa-line:    rgba(194,130,70,.12);
-  --wa-ink:     #1c1410;
-  --wa-text:    #5a4535;
-  --wa-muted:   #9b8070;
-  --wa-accent:  #c2622a;
-  --wa-accent-s: rgba(194,98,42,.1);
-  --wa-shadow:  0 2px 8px rgba(100,50,20,.06), 0 8px 24px -8px rgba(100,50,20,.14);
-  --wa-due-bg:  rgba(194,98,42,.1); --wa-due-br: rgba(194,98,42,.3); --wa-due-fg: #c2622a;
+.v2-card {
+  margin: 10px 12px 0; padding: 14px; border-radius: 16px;
+  background: var(--d-paper); border: 1px solid var(--d-line);
+  box-shadow: var(--d-shadow);
 }
-[data-theme="dark"] {
-  --wa-bg:      #0c0a08;
-  --wa-paper:   #1c1714;
-  --wa-card:    #201b17;
-  --wa-inner:   #171210;
-  --wa-border:  rgba(249,115,22,.1);
-  --wa-line:    rgba(249,115,22,.08);
-  --wa-ink:     #f5ede4;
-  --wa-text:    #c8b09a;
-  --wa-muted:   #7a6658;
-  --wa-accent:  #f97316;
-  --wa-accent-s: rgba(249,115,22,.12);
-  --wa-shadow:  0 4px 16px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.04);
-  --wa-due-bg:  rgba(249,115,22,.12); --wa-due-br: rgba(249,115,22,.24); --wa-due-fg: #fb923c;
-}
+.v2-card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.v2-card-title { font: 800 13px/1 var(--ff-display); color: var(--d-ink); }
 
-.wa-screen { background: var(--wa-bg); display: flex; flex-direction: column; }
-.wa-scroll  { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; padding-bottom:12px; }
-.wa-scroll::-webkit-scrollbar { display:none; }
+.v2-jr-canvas {
+  min-height: 54px; padding: 12px 13px; border-radius: 12px;
+  background: var(--d-soft);
+  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--d-blue) 12%, transparent) 0%, transparent 70%);
+  border: 1px solid var(--d-line);
+  font: 500 13px/1.45 var(--ff-body); color: var(--d-muted); font-style: italic;
+}
+.v2-mood-row { display: flex; gap: 6px; margin-top: 10px; }
+.v2-mood-btn {
+  flex: 1; height: 32px; border-radius: 10px;
+  background: var(--d-soft); border: 1px solid var(--d-line);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 700 10px/1 var(--ff-body); color: var(--d-text);
+}
+.v2-mood-btn .dot { width: 7px; height: 7px; border-radius: 50%; }
 
-/* Header */
-.wa-head {
-  padding: 14px 15px 13px;
-  background: var(--wa-paper);
-  border-bottom: 1px solid var(--wa-line);
+.v2-hb-filter-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.v2-hb-chip {
+  padding: 3px 9px; border-radius: 999px;
+  background: var(--v2-due-s); border: 1px solid var(--v2-due-br);
+  font: 700 9.5px/1 var(--ff-body); color: var(--d-blue);
 }
-.wa-greeting { font: 800 18px/1.1 var(--ff-display); letter-spacing:-.3px; color:var(--wa-ink); }
-.wa-sub-row  { display:flex; align-items:center; justify-content:space-between; margin-top:3px; }
-.wa-date     { font: 600 11px/1 var(--ff-body); color:var(--wa-muted); }
-.wa-phases   { display:flex; gap:5px; margin-top:10px; overflow-x:auto; scrollbar-width:none; }
-.wa-phases::-webkit-scrollbar { display:none; }
-.wa-phase-pill {
-  --pc: var(--wa-accent);
-  flex-shrink:0; display:inline-flex; align-items:center; gap:5px;
-  height:23px; padding:0 9px; border-radius:999px;
-  background:color-mix(in srgb,var(--pc) 12%,var(--wa-paper));
-  border:1px solid color-mix(in srgb,var(--pc) 25%,transparent);
-  font:700 9.5px/1 var(--ff-body); color:var(--wa-text);
+.v2-hb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.v2-hb-tile {
+  padding: 11px; border-radius: 12px;
+  background: var(--d-soft); border: 1px solid var(--d-line);
+  display: flex; flex-direction: column; justify-content: space-between; min-height: 56px;
 }
-.wa-phase-pill i { width:5px; height:5px; border-radius:50%; background:var(--pc); }
+.v2-hb-tile:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+.v2-hb-tile-name { font: 700 11.5px/1.2 var(--ff-body); color: var(--d-ink); }
+.v2-hb-tile-sub  { font: 600 9px/1.2 var(--ff-body); color: var(--d-muted); margin-top: 3px; }
+.v2-hb-dot { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--d-faint); }
 
-/* Journal Card */
-.wa-card {
-  margin: 10px 12px 0; padding:14px; border-radius:16px;
-  background:var(--wa-card); border:1px solid var(--wa-border);
-  box-shadow: var(--wa-shadow);
+.v2-st-grid { display: flex; gap: 7px; }
+.v2-st-tile {
+  flex: 1; height: 38px; border-radius: 11px;
+  background: var(--d-soft); border: 1px solid var(--d-line);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 700 10.5px/1 var(--ff-body); color: var(--d-text);
 }
-.wa-card-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:11px; }
-.wa-card-title {
-  display:flex; align-items:center; gap:7px;
-  font:800 13px/1 var(--ff-display); color:var(--wa-ink);
-}
-.wa-card-title svg { width:14px; height:14px; stroke:var(--wa-accent); stroke-width:2; fill:none; stroke-linecap:round; }
-.wa-expand { color:var(--wa-muted); display:flex; align-items:center; }
-.wa-expand svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:2; }
-
-/* Journal inner surface — warm textured canvas */
-.wa-jr-canvas {
-  min-height: 56px; padding: 12px 13px; border-radius: 11px;
-  background: var(--wa-inner);
-  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb,var(--wa-accent) 8%,transparent) 0%, transparent 65%);
-  border: 1px solid var(--wa-line);
-  box-shadow: inset 0 2px 6px rgba(0,0,0,.06);
-  font: 400 13px/1.5 var(--ff-body); color:var(--wa-muted);
-  font-style: italic;
-}
-/* Mood quick-pick row */
-.wa-mood-row { display:flex; gap:6px; margin-top:10px; }
-.wa-mood-btn {
-  flex:1; height:30px; border-radius:999px;
-  display:flex; align-items:center; justify-content:center; gap:6px;
-  background: color-mix(in srgb,var(--wa-muted) 6%,var(--wa-card));
-  border: 1px solid var(--wa-line);
-  font:700 9.5px/1 var(--ff-body); color:var(--wa-text);
-}
-.wa-mood-btn .dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
-
-/* Habits Card — left-border rhythm */
-.wa-hb-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:11px; }
-.wa-hb-badge {
-  height:22px; padding:0 9px; border-radius:999px;
-  background:var(--wa-due-bg); border:1px solid var(--wa-due-br);
-  font:700 10px/1 var(--ff-body); color:var(--wa-due-fg);
-  display:flex; align-items:center;
-}
-.wa-hb-list { display:flex; flex-direction:column; border-radius:11px; overflow:hidden; background:var(--wa-inner); border:1px solid var(--wa-line); }
-.wa-hb-row {
-  display:flex; align-items:center; justify-content:space-between;
-  padding: 10px 12px 10px 14px;
-  border-left: 3px solid color-mix(in srgb,var(--wa-accent) 45%,transparent);
-  position:relative;
-}
-.wa-hb-row + .wa-hb-row { border-top: 1px solid color-mix(in srgb,var(--wa-line) 60%,transparent); }
-.wa-hb-info { flex:1; min-width:0; }
-.wa-hb-name { font:700 12px/1.2 var(--ff-body); color:var(--wa-ink); }
-.wa-hb-target { font:500 9.5px/1.2 var(--ff-body); color:var(--wa-muted); margin-top:2px; }
-.wa-hb-check {
-  width:22px; height:22px; border-radius:7px; flex-shrink:0;
-  border: 1.5px solid color-mix(in srgb,var(--wa-accent) 35%,var(--wa-line));
-  background: color-mix(in srgb,var(--wa-accent) 6%,var(--wa-inner));
-}
-
-/* Story */
-.wa-story-row { display:flex; gap:7px; }
-.wa-story-btn {
-  flex:1; height:38px; border-radius:11px;
-  background: var(--wa-inner); border:1px solid var(--wa-line);
-  display:flex; align-items:center; justify-content:center; gap:7px;
-  font:700 10.5px/1 var(--ff-body); color:var(--wa-text);
-  box-shadow: 0 1px 2px rgba(0,0,0,.03);
-}
-.wa-story-btn svg { width:14px; height:14px; stroke:var(--wa-accent); fill:none; stroke-width:2; stroke-linecap:round; }
-
-/* Tab bar */
-.wa-tba { background:var(--wa-paper); border-top:1px solid var(--wa-line); }
-.wa-tba .tba-tab svg    { stroke: var(--wa-muted); }
-.wa-tba .tba-lbl        { color: var(--wa-muted); }
-.wa-tba .tba-today-sq   { background: var(--wa-accent); box-shadow: 0 3px 12px color-mix(in srgb,var(--wa-accent) 40%,transparent); }
-.wa-tba .tba-today-lbl  { color: var(--wa-accent); }
-.home-bar.wa-bar::after { background: color-mix(in srgb,var(--wa-ink) 20%,transparent); }
+.v2-st-tile svg { width: 14px; height: 14px; stroke: var(--d-blue); fill: none; stroke-width: 2; }
 
 
 /* ══════════════════════════════════════════════════════════
-   VARIANT 2 — COBALT NIGHT
-   Philosophy: Deep navy surfaces, electric blue ambient. Cards
-   are cool, layered, and feel like looking at a beautiful display.
-   Habits use wide full-row tracks with ambient fill. Journal
-   has an electric blue glow behind the writing canvas.
+   VARIANT 3 — DAILY LEDGER & CATEGORIZED GROUP TILES
+   Uses Daily Ledger header architecture. Categorized habit groups
+   with check target boxes.
 ══════════════════════════════════════════════════════════ */
+.v3-ledger-head {
+  min-height: 84px; display: grid; grid-template-columns: minmax(96px,auto) minmax(0,1fr);
+  align-items: center; gap: 12px; padding: 12px 14px 12px;
+  background: var(--d-header); color: var(--d-header-text);
+}
+.v3-date-stack { display: flex; flex-direction: column; gap: 2px; }
+.v3-date-day { font: 800 17px/1 var(--ff-display); color: #ffffff; }
+.v3-date-full { font: 600 12px/1 var(--ff-body); color: var(--d-header-muted); }
+.v3-phases-col { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.v3-phase-tag {
+  --pc: var(--color-green-400);
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 8px; border-radius: 6px;
+  background: color-mix(in srgb, var(--pc) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pc) 30%, transparent);
+  font: 650 9.5px/1 var(--ff-body); color: #ffffff;
+}
+.v3-phase-tag i { width: 5px; height: 5px; border-radius: 50%; background: var(--pc); }
 
-:root,
-[data-theme="light"] {
-  --cn-bg:      #eef3fb;
-  --cn-paper:   #ffffff;
-  --cn-card:    #f0f6ff;
-  --cn-inner:   #e8f1fc;
-  --cn-border:  rgba(59,130,246,.2);
-  --cn-line:    rgba(59,130,246,.1);
-  --cn-ink:     #0f1d35;
-  --cn-text:    #2d5080;
-  --cn-muted:   #5a7fa8;
-  --cn-accent:  #2563eb;
-  --cn-shadow:  0 2px 8px rgba(37,99,235,.07), 0 8px 24px -8px rgba(37,99,235,.15);
-  --cn-due-bg:  rgba(37,99,235,.1); --cn-due-br: rgba(37,99,235,.28); --cn-due-fg: #1d4ed8;
+.v3-card {
+  margin: 10px 12px 0; padding: 14px; border-radius: 14px;
+  background: var(--d-paper); border: 1px solid var(--d-line);
+  box-shadow: var(--d-shadow);
 }
-[data-theme="dark"] {
-  --cn-bg:      #040d1c;
-  --cn-paper:   #0d1929;
-  --cn-card:    #0f1f38;
-  --cn-inner:   #091220;
-  --cn-border:  rgba(96,165,250,.12);
-  --cn-line:    rgba(96,165,250,.08);
-  --cn-ink:     #e8f4ff;
-  --cn-text:    #8ab4d8;
-  --cn-muted:   #4a6b8a;
-  --cn-accent:  #60a5fa;
-  --cn-shadow:  0 4px 20px rgba(0,0,0,.6), inset 0 1px 0 rgba(96,165,250,.06);
-  --cn-due-bg:  rgba(96,165,250,.12); --cn-due-br: rgba(96,165,250,.25); --cn-due-fg: #93c5fd;
-}
+.v3-card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.v3-card-title { font: 800 12.5px/1 var(--ff-body); letter-spacing: .01em; color: var(--d-ink); }
 
-.cn-screen { background:var(--cn-bg); display:flex; flex-direction:column; }
-.cn-scroll  { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; padding-bottom:12px; }
-.cn-scroll::-webkit-scrollbar { display:none; }
+.v3-jr-box {
+  min-height: 48px; font: 500 13px/1.45 var(--ff-body);
+  color: var(--d-muted); font-style: italic;
+  padding-left: 10px; border-left: 2.5px solid var(--d-blue);
+}
+.v3-jr-tags { display: flex; gap: 6px; margin-top: 10px; }
+.v3-tag-btn {
+  height: 25px; padding: 0 10px; border-radius: 6px;
+  background: var(--d-soft); border: 1px solid var(--d-line);
+  display: inline-flex; align-items: center; gap: 5px;
+  font: 700 9.5px/1 var(--ff-body); color: var(--d-text);
+}
+.v3-tag-btn svg { width: 10px; height: 10px; stroke: var(--d-blue); fill: none; stroke-width: 2.2; }
 
-/* Header */
-.cn-head {
-  padding:15px 15px 13px;
-  background:var(--cn-paper);
-  border-bottom:1px solid var(--cn-line);
+.v3-cat-label {
+  font: 800 8.5px/1 var(--ff-body); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--d-muted); margin: 10px 0 5px;
 }
-.cn-greeting { font:800 18px/1.1 var(--ff-display); letter-spacing:-.3px; color:var(--cn-ink); }
-.cn-date { font:600 11px/1 var(--ff-body); color:var(--cn-muted); margin-top:3px; }
-.cn-phases { display:flex; gap:5px; margin-top:10px; overflow-x:auto; scrollbar-width:none; }
-.cn-phases::-webkit-scrollbar { display:none; }
-.cn-phase-pill {
-  --pc: var(--cn-accent);
-  flex-shrink:0; display:inline-flex; align-items:center; gap:5px;
-  height:23px; padding:0 9px; border-radius:999px;
-  background:color-mix(in srgb,var(--pc) 12%,var(--cn-paper));
-  border:1px solid color-mix(in srgb,var(--pc) 28%,transparent);
-  font:700 9.5px/1 var(--ff-body); color:var(--cn-text);
+.v3-hb-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 0;
 }
-.cn-phase-pill i { width:5px; height:5px; border-radius:50%; background:var(--pc); }
+.v3-hb-row + .v3-hb-row { border-top: 1px solid var(--d-line); }
+.v3-hb-left { display: flex; align-items: center; gap: 9px; }
+.v3-hb-tick { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--d-line); }
+.v3-hb-name { font: 700 11.5px/1.2 var(--ff-body); color: var(--d-ink); }
+.v3-hb-sub  { font: 500 9px/1.2 var(--ff-body); color: var(--d-muted); margin-top: 2px; }
+.v3-hb-val  { font: 600 10px/1 var(--ff-body); color: var(--d-muted); }
 
-/* Card */
-.cn-card {
-  margin:10px 12px 0; padding:14px; border-radius:16px;
-  background:var(--cn-card); border:1px solid var(--cn-border);
-  box-shadow: var(--cn-shadow);
+.v3-st-bar { display: flex; gap: 7px; }
+.v3-st-pill {
+  flex: 1; height: 36px; border-radius: 9px;
+  background: var(--d-soft); border: 1px solid var(--d-line);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 700 10.5px/1 var(--ff-body); color: var(--d-text);
 }
-.cn-card-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:11px; }
-.cn-card-title { font:800 13px/1 var(--ff-display); color:var(--cn-ink); }
-.cn-expand svg { width:15px; height:15px; stroke:var(--cn-muted); fill:none; stroke-width:2; }
+.v3-st-pill svg { width: 14px; height: 14px; stroke: var(--d-blue); fill: none; stroke-width: 2; }
 
-/* Journal inner — cool blue ambient glow */
-.cn-jr-canvas {
-  min-height:56px; padding:12px 13px; border-radius:11px;
-  background:var(--cn-inner);
-  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb,var(--cn-accent) 10%,transparent) 0%, transparent 70%);
-  border:1px solid var(--cn-line);
-  box-shadow: inset 0 2px 6px rgba(0,0,0,.06);
-  font:400 13px/1.5 var(--ff-body); color:var(--cn-muted); font-style:italic;
-}
-.cn-mood-row { display:flex; gap:6px; margin-top:10px; }
-.cn-mood-orb {
-  flex:1; height:36px; border-radius:10px;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-  background:color-mix(in srgb,var(--cn-muted) 6%,var(--cn-card));
-  border:1px solid var(--cn-line);
-}
-.cn-mood-dot { width:10px; height:10px; border-radius:50%; }
-.cn-mood-lbl { font:700 8.5px/1 var(--ff-body); color:var(--cn-muted); }
-
-/* Habits — full-width track rows */
-.cn-hb-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:11px; }
-.cn-hb-badge {
-  height:22px; padding:0 9px; border-radius:6px;
-  background:var(--cn-due-bg); border:1px solid var(--cn-due-br);
-  font:700 10px/1 var(--ff-body); color:var(--cn-due-fg);
-  display:flex; align-items:center;
-}
-.cn-hb-list { display:flex; flex-direction:column; gap:6px; }
-.cn-hb-track {
-  display:flex; align-items:center; justify-content:space-between;
-  padding:10px 12px; border-radius:11px;
-  background:var(--cn-inner); border:1px solid var(--cn-line);
-  position:relative; overflow:hidden;
-}
-/* Ambient left-glow fill showing the "potential" even at 0% */
-.cn-hb-track::before {
-  content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
-  background:linear-gradient(to bottom, var(--cn-accent), color-mix(in srgb,var(--cn-accent) 60%,transparent));
-  border-radius:2px 0 0 2px; opacity:.35;
-}
-.cn-hb-meta { flex:1; min-width:0; padding-left:4px; }
-.cn-hb-name { font:700 12px/1.2 var(--ff-body); color:var(--cn-ink); }
-.cn-hb-target { font:500 9.5px/1 var(--ff-body); color:var(--cn-muted); margin-top:2px; }
-.cn-hb-val { font:800 10px/1 var(--ff-body); color:var(--cn-muted); }
-
-/* Story */
-.cn-story-row { display:flex; gap:7px; }
-.cn-story-btn {
-  flex:1; height:38px; border-radius:11px;
-  background:var(--cn-inner); border:1px solid var(--cn-line);
-  display:flex; align-items:center; justify-content:center; gap:7px;
-  font:700 10.5px/1 var(--ff-body); color:var(--cn-text);
-}
-.cn-story-btn svg { width:14px; height:14px; stroke:var(--cn-accent); fill:none; stroke-width:2; stroke-linecap:round; }
-
-/* Tab bar */
-.cn-tba { background:var(--cn-paper); border-top:1px solid var(--cn-line); }
-.cn-tba .tba-tab svg    { stroke: var(--cn-muted); }
-.cn-tba .tba-lbl        { color: var(--cn-muted); }
-.cn-tba .tba-today-sq   { background: var(--cn-accent); box-shadow: 0 3px 12px color-mix(in srgb,var(--cn-accent) 40%,transparent); }
-.cn-tba .tba-today-lbl  { color: var(--cn-accent); }
-.home-bar.cn-bar::after { background: color-mix(in srgb,var(--cn-ink) 20%,transparent); }
-
-
-/* ══════════════════════════════════════════════════════════
-   VARIANT 3 — ATELIER BLACK
-   Philosophy: Near-black Apple-grade surfaces with surgical
-   typography precision. Journal has a quote-left accent border.
-   Habits use two category groups with clean spaced rows.
-   Colour used surgically — one accent moment per card.
-══════════════════════════════════════════════════════════ */
-
-:root,
-[data-theme="light"] {
-  --ab-bg:      #f5f5f7;
-  --ab-paper:   #ffffff;
-  --ab-card:    #ffffff;
-  --ab-inner:   #f5f5f7;
-  --ab-border:  rgba(0,0,0,.09);
-  --ab-line:    rgba(0,0,0,.06);
-  --ab-ink:     #1d1d1f;
-  --ab-text:    #3d3d3f;
-  --ab-muted:   #86868b;
-  --ab-accent:  #0071e3;
-  --ab-shadow:  0 2px 8px rgba(0,0,0,.06), 0 8px 20px -8px rgba(0,0,0,.1);
-  --ab-due-bg:  rgba(0,113,227,.1); --ab-due-br: rgba(0,113,227,.25); --ab-due-fg: #0071e3;
-}
-[data-theme="dark"] {
-  --ab-bg:      #000000;
-  --ab-paper:   #1c1c1e;
-  --ab-card:    #1c1c1e;
-  --ab-inner:   #2c2c2e;
-  --ab-border:  rgba(255,255,255,.08);
-  --ab-line:    rgba(255,255,255,.06);
-  --ab-ink:     #f5f5f7;
-  --ab-text:    #aeaeb2;
-  --ab-muted:   #636366;
-  --ab-accent:  #0a84ff;
-  --ab-shadow:  0 4px 16px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
-  --ab-due-bg:  rgba(10,132,255,.12); --ab-due-br: rgba(10,132,255,.28); --ab-due-fg: #0a84ff;
-}
-
-.ab-screen { background:var(--ab-bg); display:flex; flex-direction:column; }
-.ab-scroll  { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; padding-bottom:12px; }
-.ab-scroll::-webkit-scrollbar { display:none; }
-
-/* Header — minimal, typography-driven */
-.ab-head {
-  padding:15px 15px 13px;
-  background:var(--ab-paper);
-  border-bottom:1px solid var(--ab-line);
-}
-.ab-greeting { font:800 19px/1.1 var(--ff-display); letter-spacing:-.4px; color:var(--ab-ink); }
-.ab-date { font:600 11px/1 var(--ff-body); color:var(--ab-muted); margin-top:3px; }
-.ab-phases { display:flex; gap:5px; margin-top:10px; overflow-x:auto; scrollbar-width:none; }
-.ab-phases::-webkit-scrollbar { display:none; }
-.ab-phase-pill {
-  --pc: var(--ab-accent);
-  flex-shrink:0; display:inline-flex; align-items:center; gap:5px;
-  height:23px; padding:0 9px; border-radius:6px;
-  background:var(--ab-inner); border:1px solid var(--ab-border);
-  font:700 9.5px/1 var(--ff-body); color:var(--ab-text);
-}
-.ab-phase-pill i { width:5px; height:5px; border-radius:50%; background:var(--pc); }
-
-/* Card */
-.ab-card {
-  margin:10px 12px 0; padding:14px; border-radius:14px;
-  background:var(--ab-card); border:1px solid var(--ab-border);
-  box-shadow:var(--ab-shadow);
-}
-.ab-card-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-.ab-card-title { font:800 12.5px/1 var(--ff-body); letter-spacing:.01em; color:var(--ab-ink); }
-.ab-expand svg { width:15px; height:15px; stroke:var(--ab-muted); fill:none; stroke-width:2; }
-
-/* Journal — accent left-border accent line on the writing area */
-.ab-jr-canvas {
-  min-height:52px; padding:11px 12px;
-  border-left:3px solid var(--ab-accent);
-  padding-left:13px;
-  font:400 13px/1.5 var(--ff-body); color:var(--ab-muted); font-style:italic;
-}
-.ab-jr-tags { display:flex; gap:5px; margin-top:10px; }
-.ab-tag-btn {
-  height:26px; padding:0 10px; border-radius:7px;
-  background:var(--ab-inner); border:1px solid var(--ab-border);
-  display:inline-flex; align-items:center; gap:5px;
-  font:700 9.5px/1 var(--ff-body); color:var(--ab-text);
-}
-.ab-tag-btn svg { width:10px; height:10px; stroke:var(--ab-accent); fill:none; stroke-width:2.2; }
-
-/* Habits — category groups, precise spacing */
-.ab-hb-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-.ab-hb-badge {
-  height:22px; padding:0 9px; border-radius:6px;
-  background:var(--ab-due-bg); border:1px solid var(--ab-due-br);
-  font:700 10px/1 var(--ff-body); color:var(--ab-due-fg);
-  display:flex; align-items:center;
-}
-.ab-cat-label {
-  font:800 9px/1 var(--ff-body); letter-spacing:.1em; text-transform:uppercase;
-  color:var(--ab-muted); margin-bottom:5px;
-}
-.ab-cat-group { margin-bottom:10px; }
-.ab-hb-row {
-  display:flex; align-items:center; justify-content:space-between;
-  padding:9px 0;
-}
-.ab-hb-row + .ab-hb-row { border-top: 1px solid var(--ab-line); }
-.ab-hb-left { display:flex; align-items:center; gap:9px; }
-.ab-hb-tick {
-  width:20px; height:20px; border-radius:6px; flex-shrink:0;
-  border:1.5px solid var(--ab-border); background:transparent;
-}
-.ab-hb-name { font:700 12px/1.2 var(--ff-body); color:var(--ab-ink); }
-.ab-hb-target { font:500 9.5px/1 var(--ff-body); color:var(--ab-muted); margin-top:2px; }
-.ab-hb-val { font:600 10px/1 var(--ff-body); color:var(--ab-muted); }
-
-/* Story */
-.ab-story-row { display:flex; gap:7px; }
-.ab-story-btn {
-  flex:1; height:38px; border-radius:10px;
-  background:var(--ab-inner); border:1px solid var(--ab-border);
-  display:flex; align-items:center; justify-content:center; gap:7px;
-  font:700 10.5px/1 var(--ff-body); color:var(--ab-text);
-}
-.ab-story-btn svg { width:14px; height:14px; stroke:var(--ab-accent); fill:none; stroke-width:2; stroke-linecap:round; }
-
-/* Tab bar */
-.ab-tba { background:var(--ab-paper); border-top:1px solid var(--ab-line); }
-.ab-tba .tba-tab svg    { stroke: var(--ab-muted); }
-.ab-tba .tba-lbl        { color: var(--ab-muted); }
-.ab-tba .tba-today-sq   { background: var(--ab-accent); box-shadow: 0 3px 12px color-mix(in srgb,var(--ab-accent) 40%,transparent); }
-.ab-tba .tba-today-lbl  { color: var(--ab-accent); }
-.home-bar.ab-bar::after { background: color-mix(in srgb,var(--ab-ink) 20%,transparent); }
 </style>
 </head>
 <body>
@@ -474,7 +369,7 @@ body { background: var(--home-panel-bg); }
 <div class="page-header">
   <a href="index.html" class="back-link">← All Mockups</a>
   <span class="divider">/</span>
-  <h1>Today — Card Design Explorations v2</h1>
+  <h1>Today — Visual Explorations v2</h1>
   <div class="header-tools">
     <div id="phone-size-controls"></div>
     <button class="theme-toggle-btn">
@@ -488,323 +383,311 @@ body { background: var(--home-panel-bg); }
 <div class="mockup-grid">
 
 <!-- ═══════════════════════════════════════════════════════════
-     V1 — WARM AMBER
-     Warm cognac-tinted dark surfaces. Every card has its own inner
-     texture. Habits use a bold left-border rhythm. Mood quick-picks
-     are full-row pill buttons at the bottom of the journal card.
-     Feels like a well-worn leather notebook.
+     VARIANT 1 — Quiet Split & Gentle Tint Cards
+     Uses Quiet Split header architecture. Cards use soft primary tint
+     washes and gentle left-accent indicators.
 ═══════════════════════════════════════════════════════════ -->
 <div class="mockup-cell">
-  <div class="mockup-label">V1 · Warm Amber — Empty Day</div>
+  <div class="mockup-label">V1 · Quiet Split & Tint Cards</div>
   <div class="phone">
-    <div class="status-bar" style="background:var(--wa-paper);border-bottom:1px solid var(--wa-line);color:var(--wa-ink);">
+    <div class="status-bar" style="background:var(--d-paper);border-bottom:1px solid color-mix(in srgb,var(--d-line) 40%,transparent);color:var(--d-ink);">
       <span class="time">9:41</span>
       <div class="icons">
         <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx=".5" fill="currentColor" opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx=".5" fill="currentColor" opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".25"/></svg>
         <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="currentColor" stroke-opacity=".4"/><rect x="2" y="2" width="11" height="7" rx="1.5" fill="currentColor"/><path d="M20 3.5v4a2 2 0 000-4z" fill="currentColor" opacity=".35"/></svg>
       </div>
     </div>
-    <div class="screen wa-screen" style="padding:0;">
-      <div class="wa-head">
-        <div class="wa-greeting">Good morning, Rohit 👋</div>
-        <div class="wa-sub-row"><span class="wa-date">Tuesday, 29 July</span></div>
-        <div class="wa-phases">
-          <div class="wa-phase-pill" style="--pc:var(--color-green-500)"><i></i>Building All My Days</div>
-          <div class="wa-phase-pill" style="--pc:var(--color-orange-400)"><i></i>Marathon Prep</div>
+    <div class="screen v2-screen" style="padding:0;">
+      <!-- V1 HEADER -->
+      <div class="v1-split-head">
+        <div class="v1-greeting">Good morning, Rohit 👋</div>
+        <div class="v1-date-row"><span class="v1-date">Tuesday, 29 July</span></div>
+        <div class="v1-phases">
+          <div class="v1-phase-pill" style="--pc:var(--color-green-500)"><i></i>Building All My Days</div>
+          <div class="v1-phase-pill" style="--pc:var(--color-orange-400)"><i></i>Marathon Prep</div>
         </div>
       </div>
 
-      <div class="wa-scroll">
-        <!-- JOURNAL -->
-        <div class="wa-card">
-          <div class="wa-card-hd">
-            <div class="wa-card-title"><svg><use href="#ic-pen"/></svg>Journal</div>
-            <div class="wa-expand"><svg><use href="#ic-up-right"/></svg></div>
+      <div class="v2-scroll">
+        <!-- V1 JOURNAL CARD -->
+        <div class="v1-card">
+          <div class="v1-card-hd">
+            <span class="v1-card-title"><svg><use href="#ic-pen"/></svg>Journal</span>
+            <div class="v1-card-action"><svg><use href="#ic-up-right"/></svg></div>
           </div>
-          <div class="wa-jr-canvas">What made today worth remembering?</div>
-          <div class="wa-mood-row">
-            <div class="wa-mood-btn"><span class="dot" style="background:#22c55e;"></span>Great</div>
-            <div class="wa-mood-btn"><span class="dot" style="background:#f59e0b;"></span>Okay</div>
-            <div class="wa-mood-btn"><span class="dot" style="background:#f87171;"></span>Hard</div>
-          </div>
-        </div>
-
-        <!-- HABITS -->
-        <div class="wa-card">
-          <div class="wa-hb-hd">
-            <div class="wa-card-title">Habits</div>
-            <span class="wa-hb-badge">5 due today</span>
-          </div>
-          <div class="wa-hb-list">
-            <div class="wa-hb-row">
-              <div class="wa-hb-info"><div class="wa-hb-name">Meditation</div><div class="wa-hb-target">20 min target</div></div>
-              <div class="wa-hb-check"></div>
-            </div>
-            <div class="wa-hb-row">
-              <div class="wa-hb-info"><div class="wa-hb-name">Hydration</div><div class="wa-hb-target">8 glasses target</div></div>
-              <div class="wa-hb-check"></div>
-            </div>
-            <div class="wa-hb-row">
-              <div class="wa-hb-info"><div class="wa-hb-name">Exercise</div><div class="wa-hb-target">40 min target</div></div>
-              <div class="wa-hb-check"></div>
-            </div>
-            <div class="wa-hb-row">
-              <div class="wa-hb-info"><div class="wa-hb-name">Jogging</div><div class="wa-hb-target">30 min target</div></div>
-              <div class="wa-hb-check"></div>
-            </div>
-            <div class="wa-hb-row">
-              <div class="wa-hb-info"><div class="wa-hb-name">Reading</div><div class="wa-hb-target">20 pages target</div></div>
-              <div class="wa-hb-check"></div>
-            </div>
+          <div class="v1-jr-prompt">What made today worth remembering?</div>
+          <div class="v1-jr-toolbar">
+            <div class="v1-jr-pill"><svg><use href="#ic-plus"/></svg>Mood</div>
+            <div class="v1-jr-pill"><svg><use href="#ic-plus"/></svg>Energy</div>
+            <div class="v1-jr-pill" style="padding:0 8px;"><svg><use href="#ic-plus"/></svg></div>
           </div>
         </div>
 
-        <!-- STORY -->
-        <div class="wa-card">
-          <div class="wa-card-hd"><div class="wa-card-title">My Story</div></div>
-          <div class="wa-story-row">
-            <div class="wa-story-btn"><svg><use href="#ic-story"/></svg>New phase</div>
-            <div class="wa-story-btn"><svg><use href="#ic-spark"/></svg>Add event</div>
+        <!-- V1 HABITS CARD -->
+        <div class="v1-card">
+          <div class="v1-card-hd">
+            <span class="v1-card-title">Habits</span>
+            <span class="v1-hb-badge">5 due today</span>
+          </div>
+          <div class="v1-hb-list">
+            <div class="v1-hb-row">
+              <div class="v1-hb-info"><div class="v1-hb-name">Meditation</div><div class="v1-hb-sub">20 min target</div></div>
+              <span class="v1-hb-val">—</span>
+            </div>
+            <div class="v1-hb-row">
+              <div class="v1-hb-info"><div class="v1-hb-name">Hydration</div><div class="v1-hb-sub">8 glasses target</div></div>
+              <span class="v1-hb-val">—</span>
+            </div>
+            <div class="v1-hb-row">
+              <div class="v1-hb-info"><div class="v1-hb-name">Exercise</div><div class="v1-hb-sub">40 min target</div></div>
+              <span class="v1-hb-val">—</span>
+            </div>
+            <div class="v1-hb-row">
+              <div class="v1-hb-info"><div class="v1-hb-name">Jogging</div><div class="v1-hb-sub">30 min target</div></div>
+              <span class="v1-hb-val">—</span>
+            </div>
+            <div class="v1-hb-row">
+              <div class="v1-hb-info"><div class="v1-hb-name">Reading</div><div class="v1-hb-sub">20 pages target</div></div>
+              <span class="v1-hb-val">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- V1 STORY CARD -->
+        <div class="v1-card">
+          <div class="v1-card-hd"><span class="v1-card-title">My Story</span></div>
+          <div class="v1-st-btns">
+            <div class="v1-st-btn"><svg><use href="#ic-story"/></svg>New phase</div>
+            <div class="v1-st-btn"><svg><use href="#ic-spark"/></svg>Add event</div>
           </div>
         </div>
       </div>
 
-      <div class="tba wa-tba">
-        <div class="tba-tab"><svg><use href="#ic-journal"/></svg><span class="tba-lbl">Journal</span></div>
-        <div class="tba-tab"><svg><use href="#ic-habits"/></svg><span class="tba-lbl">Habits</span></div>
-        <div class="tba-tab" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.5px;">
-          <div class="tba-today-sq"><svg><use href="#ic-sun"/></svg></div>
-          <span class="tba-lbl tba-today-lbl">Today</span>
+      <!-- TAB BAR -->
+      <div class="v2-tba">
+        <div class="v2-tab"><svg><use href="#ic-journal"/></svg><span class="v2-tab-lbl">Journal</span></div>
+        <div class="v2-tab"><svg><use href="#ic-habits"/></svg><span class="v2-tab-lbl">Habits</span></div>
+        <div class="v2-tab act" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.5px;">
+          <div class="v2-today-sq"><svg><use href="#ic-sun"/></svg></div>
+          <span class="v2-today-lbl">Today</span>
         </div>
-        <div class="tba-tab"><svg><use href="#ic-story"/></svg><span class="tba-lbl">Story</span></div>
-        <div class="tba-tab"><svg><use href="#ic-settings"/></svg><span class="tba-lbl">Settings</span></div>
+        <div class="v2-tab"><svg><use href="#ic-story"/></svg><span class="v2-tab-lbl">Story</span></div>
+        <div class="v2-tab"><svg><use href="#ic-settings"/></svg><span class="v2-tab-lbl">Settings</span></div>
       </div>
-      <div class="home-bar wa-bar"></div>
+      <div class="v2-home"></div>
     </div>
   </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════════
-     V2 — COBALT NIGHT
-     Deep navy blue-tinted surfaces. Journal has a cool electric
-     ambient glow behind the canvas. Habits are wide horizontal
-     tracks with a subtle left-stripe showing each habit's identity.
-     Mood picker is three quiet orbs inside the journal card.
+     VARIANT 2 — PHASE RIBBON & SOFT GLOW CARDS
+     Uses Dark Phase Ribbon header architecture. Elevated paper cards
+     with radial glow washes and one-tap mood swatches.
 ═══════════════════════════════════════════════════════════ -->
 <div class="mockup-cell">
-  <div class="mockup-label">V2 · Cobalt Night — Empty Day</div>
+  <div class="mockup-label">V2 · Phase Ribbon & Mood Glow</div>
   <div class="phone">
-    <div class="status-bar" style="background:var(--cn-paper);border-bottom:1px solid var(--cn-line);color:var(--cn-ink);">
+    <div class="status-bar d-status-dark">
       <span class="time">9:41</span>
       <div class="icons">
-        <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx=".5" fill="currentColor" opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx=".5" fill="currentColor" opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".25"/></svg>
-        <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="currentColor" stroke-opacity=".4"/><rect x="2" y="2" width="11" height="7" rx="1.5" fill="currentColor"/><path d="M20 3.5v4a2 2 0 000-4z" fill="currentColor" opacity=".35"/></svg>
+        <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx=".5" fill="currentColor" opacity=".9"/><rect x="3.8" y="1" width="2.5" height="10" rx=".5" fill="currentColor" opacity=".9"/><rect x="7.5" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".9"/><rect x="11.2" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".3"/></svg>
+        <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="currentColor" stroke-opacity=".45"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="currentColor"/><path d="M20 3.5v4a2 2 0 000-4z" fill="currentColor" opacity=".4"/></svg>
       </div>
     </div>
-    <div class="screen cn-screen" style="padding:0;">
-      <div class="cn-head">
-        <div class="cn-greeting">Hello, Rohit 👋</div>
-        <div class="cn-date">Tuesday, 29 July</div>
-        <div class="cn-phases">
-          <div class="cn-phase-pill" style="--pc:var(--color-green-400)"><i></i>Building All My Days</div>
-          <div class="cn-phase-pill" style="--pc:var(--color-orange-400)"><i></i>Marathon Prep</div>
+    <div class="screen v2-screen" style="padding:0;">
+      <!-- V2 HEADER -->
+      <div class="v2-ribbon-head">
+        <div class="v2-greeting-lg">Hello, Rohit 👋</div>
+        <div class="v2-date-sub">Tuesday, 29 July</div>
+        <div class="v2-ribbon-phases">
+          <div class="v2-glass-pill" style="--pc:var(--color-green-400)"><i></i>Building All My Days</div>
+          <div class="v2-glass-pill" style="--pc:var(--color-orange-400)"><i></i>Marathon Prep</div>
         </div>
       </div>
 
-      <div class="cn-scroll">
-        <!-- JOURNAL -->
-        <div class="cn-card">
-          <div class="cn-card-hd">
-            <span class="cn-card-title">Journal</span>
-            <div class="cn-expand"><svg><use href="#ic-up-right"/></svg></div>
+      <div class="v2-scroll">
+        <!-- V2 JOURNAL CARD -->
+        <div class="v2-card">
+          <div class="v2-card-hd">
+            <span class="v2-card-title">Journal</span>
+            <div class="v1-card-action"><svg><use href="#ic-up-right"/></svg></div>
           </div>
-          <div class="cn-jr-canvas">What made today worth remembering?</div>
-          <div class="cn-mood-row">
-            <div class="cn-mood-orb">
-              <div class="cn-mood-dot" style="background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.5);"></div>
-              <span class="cn-mood-lbl">Great</span>
+          <div class="v2-jr-canvas">What made today worth remembering?</div>
+          <div class="v2-mood-row">
+            <div class="v2-mood-btn"><span class="dot" style="background:var(--d-green);"></span>Great</div>
+            <div class="v2-mood-btn"><span class="dot" style="background:var(--d-amber);"></span>Okay</div>
+            <div class="v2-mood-btn"><span class="dot" style="background:var(--d-red);"></span>Hard</div>
+          </div>
+        </div>
+
+        <!-- V2 HABITS CARD -->
+        <div class="v2-card">
+          <div class="v2-hb-filter-bar">
+            <span class="v2-card-title">Habits</span>
+            <span class="v2-hb-chip">0 of 5 Done</span>
+          </div>
+          <div class="v2-hb-grid">
+            <div class="v2-hb-tile">
+              <div class="v2-hb-tile-name">Meditation</div>
+              <div class="v2-hb-tile-sub">20 min target</div>
             </div>
-            <div class="cn-mood-orb">
-              <div class="cn-mood-dot" style="background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,.5);"></div>
-              <span class="cn-mood-lbl">Okay</span>
+            <div class="v2-hb-tile">
+              <div class="v2-hb-tile-name">Hydration</div>
+              <div class="v2-hb-tile-sub">8 glasses</div>
             </div>
-            <div class="cn-mood-orb">
-              <div class="cn-mood-dot" style="background:#f87171;box-shadow:0 0 8px rgba(248,113,113,.5);"></div>
-              <span class="cn-mood-lbl">Hard</span>
+            <div class="v2-hb-tile">
+              <div class="v2-hb-tile-name">Exercise</div>
+              <div class="v2-hb-tile-sub">40 min target</div>
+            </div>
+            <div class="v2-hb-tile">
+              <div class="v2-hb-tile-name">Jogging</div>
+              <div class="v2-hb-tile-sub">30 min target</div>
+            </div>
+            <div class="v2-hb-tile">
+              <div class="v2-hb-tile-name">Reading</div>
+              <div class="v2-hb-tile-sub">20 pages</div>
             </div>
           </div>
         </div>
 
-        <!-- HABITS -->
-        <div class="cn-card">
-          <div class="cn-hb-hd">
-            <span class="cn-card-title">Habits</span>
-            <span class="cn-hb-badge">5 due today</span>
-          </div>
-          <div class="cn-hb-list">
-            <div class="cn-hb-track">
-              <div class="cn-hb-meta"><div class="cn-hb-name">Meditation</div><div class="cn-hb-target">20 min target</div></div>
-              <span class="cn-hb-val">—</span>
-            </div>
-            <div class="cn-hb-track">
-              <div class="cn-hb-meta"><div class="cn-hb-name">Hydration</div><div class="cn-hb-target">8 glasses target</div></div>
-              <span class="cn-hb-val">—</span>
-            </div>
-            <div class="cn-hb-track">
-              <div class="cn-hb-meta"><div class="cn-hb-name">Exercise</div><div class="cn-hb-target">40 min target</div></div>
-              <span class="cn-hb-val">—</span>
-            </div>
-            <div class="cn-hb-track">
-              <div class="cn-hb-meta"><div class="cn-hb-name">Jogging</div><div class="cn-hb-target">30 min target</div></div>
-              <span class="cn-hb-val">—</span>
-            </div>
-            <div class="cn-hb-track">
-              <div class="cn-hb-meta"><div class="cn-hb-name">Reading</div><div class="cn-hb-target">20 pages target</div></div>
-              <span class="cn-hb-val">—</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- STORY -->
-        <div class="cn-card">
-          <div class="cn-card-hd"><span class="cn-card-title">My Story</span></div>
-          <div class="cn-story-row">
-            <div class="cn-story-btn"><svg><use href="#ic-story"/></svg>New phase</div>
-            <div class="cn-story-btn"><svg><use href="#ic-spark"/></svg>Add event</div>
+        <!-- V2 STORY CARD -->
+        <div class="v2-card">
+          <div class="v2-card-hd"><span class="v2-card-title">My Story</span></div>
+          <div class="v2-st-grid">
+            <div class="v2-st-tile"><svg><use href="#ic-story"/></svg>New phase</div>
+            <div class="v2-st-tile"><svg><use href="#ic-spark"/></svg>Add event</div>
           </div>
         </div>
       </div>
 
-      <div class="tba cn-tba">
-        <div class="tba-tab"><svg><use href="#ic-journal"/></svg><span class="tba-lbl">Journal</span></div>
-        <div class="tba-tab"><svg><use href="#ic-habits"/></svg><span class="tba-lbl">Habits</span></div>
-        <div class="tba-tab" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.5px;">
-          <div class="tba-today-sq"><svg><use href="#ic-sun"/></svg></div>
-          <span class="tba-lbl tba-today-lbl">Today</span>
+      <!-- TAB BAR -->
+      <div class="v2-tba">
+        <div class="v2-tab"><svg><use href="#ic-journal"/></svg><span class="v2-tab-lbl">Journal</span></div>
+        <div class="v2-tab"><svg><use href="#ic-habits"/></svg><span class="v2-tab-lbl">Habits</span></div>
+        <div class="v2-tab act" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.5px;">
+          <div class="v2-today-sq"><svg><use href="#ic-sun"/></svg></div>
+          <span class="v2-today-lbl">Today</span>
         </div>
-        <div class="tba-tab"><svg><use href="#ic-story"/></svg><span class="tba-lbl">Story</span></div>
-        <div class="tba-tab"><svg><use href="#ic-settings"/></svg><span class="tba-lbl">Settings</span></div>
+        <div class="v2-tab"><svg><use href="#ic-story"/></svg><span class="v2-tab-lbl">Story</span></div>
+        <div class="v2-tab"><svg><use href="#ic-settings"/></svg><span class="v2-tab-lbl">Settings</span></div>
       </div>
-      <div class="home-bar cn-bar"></div>
+      <div class="v2-home"></div>
     </div>
   </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════════
-     V3 — ATELIER BLACK
-     Near-black Apple-grade surfaces. Journal has a clean
-     blue accent left-border on the writing area. Habits use
-     two category groups (Mind / Movement) with precise spaced
-     rows. Colour used surgically — one accent per card only.
+     VARIANT 3 — DAILY LEDGER & CATEGORIZED GROUP TILES
+     Uses Daily Ledger header architecture. Categorized habit groups
+     with check target boxes.
 ═══════════════════════════════════════════════════════════ -->
 <div class="mockup-cell">
-  <div class="mockup-label">V3 · Atelier Black — Empty Day</div>
+  <div class="mockup-label">V3 · Daily Ledger & Categorized</div>
   <div class="phone">
-    <div class="status-bar" style="background:var(--ab-paper);border-bottom:1px solid var(--ab-line);color:var(--ab-ink);">
+    <div class="status-bar d-status-dark">
       <span class="time">9:41</span>
       <div class="icons">
-        <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx=".5" fill="currentColor" opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx=".5" fill="currentColor" opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".25"/></svg>
-        <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="currentColor" stroke-opacity=".4"/><rect x="2" y="2" width="11" height="7" rx="1.5" fill="currentColor"/><path d="M20 3.5v4a2 2 0 000-4z" fill="currentColor" opacity=".35"/></svg>
+        <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx=".5" fill="currentColor" opacity=".9"/><rect x="3.8" y="1" width="2.5" height="10" rx=".5" fill="currentColor" opacity=".9"/><rect x="7.5" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".9"/><rect x="11.2" y="0" width="2.5" height="11" rx=".5" fill="currentColor" opacity=".3"/></svg>
+        <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="currentColor" stroke-opacity=".45"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="currentColor"/><path d="M20 3.5v4a2 2 0 000-4z" fill="currentColor" opacity=".4"/></svg>
       </div>
     </div>
-    <div class="screen ab-screen" style="padding:0;">
-      <div class="ab-head">
-        <div class="ab-greeting">Welcome back, Rohit 👋</div>
-        <div class="ab-date">Tuesday, 29 July</div>
-        <div class="ab-phases">
-          <div class="ab-phase-pill" style="--pc:var(--color-green-500)"><i></i>Building All My Days</div>
-          <div class="ab-phase-pill" style="--pc:var(--color-orange-400)"><i></i>Marathon Prep</div>
-          <div class="ab-phase-pill" style="--pc:var(--color-slate-400)"><i></i>Reading 2026</div>
+    <div class="screen v2-screen" style="padding:0;">
+      <!-- V3 HEADER -->
+      <div class="v3-ledger-head">
+        <div class="v3-date-stack">
+          <div class="v3-date-day">Welcome back, Rohit 👋</div>
+          <div class="v3-date-full">Tuesday, 29 July</div>
+        </div>
+        <div class="v3-phases-col">
+          <div class="v3-phase-tag" style="--pc:var(--color-green-400)"><i></i>Building All My Days</div>
+          <div class="v3-phase-tag" style="--pc:var(--color-orange-400)"><i></i>Marathon Prep</div>
         </div>
       </div>
 
-      <div class="ab-scroll">
-        <!-- JOURNAL -->
-        <div class="ab-card">
-          <div class="ab-card-hd">
-            <span class="ab-card-title">Journal</span>
-            <div class="ab-expand"><svg><use href="#ic-up-right"/></svg></div>
+      <div class="v2-scroll">
+        <!-- V3 JOURNAL CARD -->
+        <div class="v3-card">
+          <div class="v3-card-hd">
+            <span class="v3-card-title">Journal</span>
+            <div class="v1-card-action"><svg><use href="#ic-up-right"/></svg></div>
           </div>
-          <div class="ab-jr-canvas">What made today worth remembering?</div>
-          <div class="ab-jr-tags">
-            <div class="ab-tag-btn"><svg><use href="#ic-plus"/></svg>Mood</div>
-            <div class="ab-tag-btn"><svg><use href="#ic-plus"/></svg>Energy</div>
-            <div class="ab-tag-btn" style="padding:0 8px;"><svg><use href="#ic-plus"/></svg></div>
-          </div>
-        </div>
-
-        <!-- HABITS with category groups -->
-        <div class="ab-card">
-          <div class="ab-hb-hd">
-            <span class="ab-card-title">Habits</span>
-            <span class="ab-hb-badge">5 due today</span>
-          </div>
-
-          <div class="ab-cat-group">
-            <div class="ab-cat-label">Mind &amp; Body</div>
-            <div class="ab-hb-row">
-              <div class="ab-hb-left">
-                <div class="ab-hb-tick"></div>
-                <div><div class="ab-hb-name">Meditation</div><div class="ab-hb-target">20 min target</div></div>
-              </div>
-              <span class="ab-hb-val">—</span>
-            </div>
-            <div class="ab-hb-row">
-              <div class="ab-hb-left">
-                <div class="ab-hb-tick"></div>
-                <div><div class="ab-hb-name">Hydration</div><div class="ab-hb-target">8 glasses target</div></div>
-              </div>
-              <span class="ab-hb-val">—</span>
-            </div>
-          </div>
-
-          <div class="ab-cat-group" style="margin-bottom:0;">
-            <div class="ab-cat-label">Movement &amp; Growth</div>
-            <div class="ab-hb-row">
-              <div class="ab-hb-left">
-                <div class="ab-hb-tick"></div>
-                <div><div class="ab-hb-name">Exercise</div><div class="ab-hb-target">40 min target</div></div>
-              </div>
-              <span class="ab-hb-val">—</span>
-            </div>
-            <div class="ab-hb-row">
-              <div class="ab-hb-left">
-                <div class="ab-hb-tick"></div>
-                <div><div class="ab-hb-name">Jogging</div><div class="ab-hb-target">30 min target</div></div>
-              </div>
-              <span class="ab-hb-val">—</span>
-            </div>
-            <div class="ab-hb-row">
-              <div class="ab-hb-left">
-                <div class="ab-hb-tick"></div>
-                <div><div class="ab-hb-name">Reading</div><div class="ab-hb-target">20 pages target</div></div>
-              </div>
-              <span class="ab-hb-val">—</span>
-            </div>
+          <div class="v3-jr-box">What made today worth remembering?</div>
+          <div class="v3-jr-tags">
+            <div class="v3-tag-btn"><svg><use href="#ic-plus"/></svg>Mood</div>
+            <div class="v3-tag-btn"><svg><use href="#ic-plus"/></svg>Energy</div>
+            <div class="v3-tag-btn" style="padding:0 8px;"><svg><use href="#ic-plus"/></svg></div>
           </div>
         </div>
 
-        <!-- STORY -->
-        <div class="ab-card">
-          <div class="ab-card-hd"><span class="ab-card-title">My Story</span></div>
-          <div class="ab-story-row">
-            <div class="ab-story-btn"><svg><use href="#ic-story"/></svg>New phase</div>
-            <div class="ab-story-btn"><svg><use href="#ic-spark"/></svg>Add event</div>
+        <!-- V3 HABITS CARD -->
+        <div class="v3-card">
+          <div class="v3-card-hd">
+            <span class="v3-card-title">Habits</span>
+            <div class="v1-card-action"><svg><use href="#ic-up-right"/></svg></div>
+          </div>
+
+          <div class="v3-cat-label">Mind &amp; Body</div>
+          <div class="v3-hb-row">
+            <div class="v3-hb-left">
+              <div class="v3-hb-tick"></div>
+              <div><div class="v3-hb-name">Meditation</div><div class="v3-hb-sub">20 min target</div></div>
+            </div>
+            <span class="v3-hb-val">—</span>
+          </div>
+          <div class="v3-hb-row">
+            <div class="v3-hb-left">
+              <div class="v3-hb-tick"></div>
+              <div><div class="v3-hb-name">Hydration</div><div class="v3-hb-sub">8 glasses target</div></div>
+            </div>
+            <span class="v3-hb-val">—</span>
+          </div>
+
+          <div class="v3-cat-label">Movement &amp; Growth</div>
+          <div class="v3-hb-row">
+            <div class="v3-hb-left">
+              <div class="v3-hb-tick"></div>
+              <div><div class="v3-hb-name">Exercise</div><div class="v3-hb-sub">40 min target</div></div>
+            </div>
+            <span class="v3-hb-val">—</span>
+          </div>
+          <div class="v3-hb-row">
+            <div class="v3-hb-left">
+              <div class="v3-hb-tick"></div>
+              <div><div class="v3-hb-name">Jogging</div><div class="v3-hb-sub">30 min target</div></div>
+            </div>
+            <span class="v3-hb-val">—</span>
+          </div>
+          <div class="v3-hb-row">
+            <div class="v3-hb-left">
+              <div class="v3-hb-tick"></div>
+              <div><div class="v3-hb-name">Reading</div><div class="v3-hb-sub">20 pages target</div></div>
+            </div>
+            <div class="v3-hb-val">—</div>
+          </div>
+        </div>
+
+        <!-- V3 STORY CARD -->
+        <div class="v3-card">
+          <div class="v3-card-hd"><span class="v3-card-title">My Story</span></div>
+          <div class="v3-st-bar">
+            <div class="v3-st-pill"><svg><use href="#ic-story"/></svg>New phase</div>
+            <div class="v3-st-pill"><svg><use href="#ic-spark"/></svg>Add event</div>
           </div>
         </div>
       </div>
 
-      <div class="tba ab-tba">
-        <div class="tba-tab"><svg><use href="#ic-journal"/></svg><span class="tba-lbl">Journal</span></div>
-        <div class="tba-tab"><svg><use href="#ic-habits"/></svg><span class="tba-lbl">Habits</span></div>
-        <div class="tba-tab" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.5px;">
-          <div class="tba-today-sq"><svg><use href="#ic-sun"/></svg></div>
-          <span class="tba-lbl tba-today-lbl">Today</span>
+      <!-- TAB BAR -->
+      <div class="v2-tba">
+        <div class="v2-tab"><svg><use href="#ic-journal"/></svg><span class="v2-tab-lbl">Journal</span></div>
+        <div class="v2-tab"><svg><use href="#ic-habits"/></svg><span class="v2-tab-lbl">Habits</span></div>
+        <div class="v2-tab act" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.5px;">
+          <div class="v2-today-sq"><svg><use href="#ic-sun"/></svg></div>
+          <span class="v2-today-lbl">Today</span>
         </div>
-        <div class="tba-tab"><svg><use href="#ic-story"/></svg><span class="tba-lbl">Story</span></div>
-        <div class="tba-tab"><svg><use href="#ic-settings"/></svg><span class="tba-lbl">Settings</span></div>
+        <div class="v2-tab"><svg><use href="#ic-story"/></svg><span class="v2-tab-lbl">Story</span></div>
+        <div class="v2-tab"><svg><use href="#ic-settings"/></svg><span class="v2-tab-lbl">Settings</span></div>
       </div>
-      <div class="home-bar ab-bar"></div>
+      <div class="v2-home"></div>
     </div>
   </div>
 </div>
