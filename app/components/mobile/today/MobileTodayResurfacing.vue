@@ -259,7 +259,6 @@ onBeforeUnmount(() => {
       <article class="mobile-today-resurfacing-content transition-[filter] duration-200 ease-out" :class="contentBlurClass">
         <div class="mobile-today-resurfacing-context">
           <div class="mobile-today-resurfacing-source">
-            <UIcon :name="sourceTheme.icon" class="size-3.5" aria-hidden="true" />
             <strong>{{ sourceTheme.label }}</strong>
           </div>
           <div class="mobile-today-resurfacing-date">
@@ -366,7 +365,6 @@ onBeforeUnmount(() => {
         </MobileResurfacingMedia>
 
         <div v-else-if="!mediaItems.length && !isJournalQuote && !isHabitAchievement && !isStoryEvent && !isPhaseMemory" class="mobile-resurfacing-slide mobile-today-resurfacing-fallback">
-          <UIcon name="i-ion-footsteps" class="size-10" aria-hidden="true" />
           <strong class="line-clamp-3">{{ props.card.headline }}</strong>
         </div>
 
