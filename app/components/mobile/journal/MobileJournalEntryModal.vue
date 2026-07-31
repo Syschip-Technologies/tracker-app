@@ -4,7 +4,7 @@ import type { DayEntry } from '~~/lib/domain/appData'
 import type { MediaKind } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
-import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
+import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalStatusTint, resolveJournalTags } from '~~/lib/domain/journal'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
 import { journalDotStyle, journalSelectedStyle, journalSwatchColorValue } from '~/utils/journalUi'
 
@@ -37,7 +37,7 @@ const emit = defineEmits<{
   'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
 }>()
 
-const { journalStatusSeries, journalTags } = useUserPreferences()
+const { journalStatusSeries, journalTags, journalCardTintStatusSeriesId } = useUserPreferences()
 const supabaseUser = useSupabaseUser()
 const summary = ref('')
 const journalEntry = ref('')
@@ -85,6 +85,21 @@ const tagControlLabel = computed(() => {
 const activeStatusSeries = computed(() => (
   enabledSeries.value.find(series => series.id === activeStatusSeriesId.value) ?? null
 ))
+const pageStatusOption = computed(() => resolveJournalStatusTint({
+  statusSeries: enabledSeries.value,
+  statusSelections: statusSelections.value,
+  preferredSeriesId: journalCardTintStatusSeriesId.value
+}))
+const pageAccentStyle = computed<Record<string, string>>(() => {
+  if (!pageStatusOption.value) {
+    return { '--mobile-journal-accent-border': 'var(--mobile-ledger-border)' }
+  }
+  const color = journalSwatchColorValue(pageStatusOption.value.swatch)
+  return {
+    '--mobile-journal-accent': color,
+    '--mobile-journal-accent-border': `color-mix(in srgb, ${color} 42%, var(--mobile-ledger-border))`
+  }
+})
 
 const editorToolbarItems = [
   [{ kind: 'undo', icon: 'i-lucide-undo-2' }, { kind: 'redo', icon: 'i-lucide-redo-2' }],
@@ -179,7 +194,11 @@ const removeMedia = async (item: DayMediaItem) => {
   catch (cause) { mediaItems.value = previous; emitMediaSummary(); mediaError.value = cause instanceof Error ? cause.message : 'Could not remove this media.' }
 }
 const openViewer = (index: number) => { slideshowIndex.value = index; slideshowOpen.value = true }
-const selectedOption = (seriesId: string) => { const series = enabledSeries.value.find(item => item.id === seriesId); return series ? findJournalStatusOption(series, statusSelections.value[seriesId] ?? '') : null }
+const selectedOption = (seriesId: string) => findJournalStatusOption(
+  enabledSeries.value,
+  seriesId,
+  statusSelections.value[seriesId]
+)
 const toggleStatusTray = (seriesId: string) => {
   activeStatusSeriesId.value = activeStatusSeriesId.value === seriesId ? null : seriesId
 }
@@ -209,7 +228,10 @@ const clearInlineStatus = (seriesId: string) => {
 <template>
   <MobileFullscreenModal :open="props.open" :title="dateLabel" description="Edit this day." :dismissible="false" @update:open="value => { if (!value) close() }">
     <template #header>
-      <header class="grid min-h-[64px] shrink-0 grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center px-2 pt-[var(--native-safe-area-top)] text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]" style="background: var(--mobile-ledger-header)">
+      <header
+        class="grid min-h-[64px] shrink-0 grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center border-b px-2 pt-[var(--native-safe-area-top)] text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]"
+        :style="{ ...pageAccentStyle, background: 'var(--mobile-ledger-header)', borderColor: 'var(--mobile-journal-accent-border, transparent)' }"
+      >
         <span aria-hidden="true" />
         <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-1">
           <UButton
@@ -247,7 +269,7 @@ const clearInlineStatus = (seriesId: string) => {
       </header>
     </template>
 
-    <div class="flex min-h-full flex-col">
+    <div class="flex min-h-full flex-col" :style="pageAccentStyle">
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>
@@ -262,7 +284,7 @@ const clearInlineStatus = (seriesId: string) => {
     </div>
     <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
       <div class="bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2">
-        <div class="flex min-h-9 items-center rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
+        <div class="flex min-h-9 items-center rounded-xl border border-[color:var(--mobile-journal-accent-border)] bg-[color:var(--mobile-ledger-field)] px-3">
           <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
         </div>
       </div>
@@ -281,7 +303,7 @@ const clearInlineStatus = (seriesId: string) => {
           size="sm"
           color="neutral"
           variant="soft"
-          class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
+          class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
           :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
           :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
           :aria-expanded="activeStatusSeriesId === series.id"
@@ -289,13 +311,14 @@ const clearInlineStatus = (seriesId: string) => {
         >
           <span
             v-if="selectedOption(series.id)"
-            class="size-2 shrink-0 rounded-full"
-            :style="{ backgroundColor: journalSwatchColorValue(selectedOption(series.id)!.swatch) }"
+            class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
+            :style="journalDotStyle(selectedOption(series.id)!.swatch)"
           />
           <span>{{ series.label }}</span>
-          <span v-if="selectedOption(series.id)" class="font-semibold opacity-80">· {{ selectedOption(series.id)!.label }}</span>
+          <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
           <UIcon v-if="activeStatusSeriesId === series.id" name="i-lucide-chevron-up" class="size-3.5 shrink-0 text-primary" />
           <UIcon v-else-if="!selectedOption(series.id)" name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
+          <UIcon v-else name="i-lucide-check" class="size-3.5 shrink-0 text-primary" />
         </UButton>
         <UButton
           icon="i-lucide-tags"
@@ -340,7 +363,7 @@ const clearInlineStatus = (seriesId: string) => {
       </div>
     </section>
     <nav class="sticky top-0 z-10 shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2" aria-label="Journal entry content">
-      <div class="grid grid-cols-2 rounded-xl bg-[color:var(--mobile-ledger-field)] p-1">
+      <div class="grid grid-cols-2 rounded-xl border border-[color:var(--mobile-journal-accent-border)] bg-[color:var(--mobile-ledger-field)] p-1">
         <button
           v-for="tab in ['journal', 'media'] as const"
           :key="tab"
