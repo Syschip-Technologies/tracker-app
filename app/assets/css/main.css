@@ -46,6 +46,7 @@
   --mobile-ledger-muted: var(--color-slate-500);
   --mobile-ledger-faint: var(--color-slate-400);
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
+  --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: #1a2942;
   --mobile-ledger-header: linear-gradient(157deg, #1a2942 0%, #0f1b30 100%);
   --mobile-ledger-header-border: rgb(255 255 255 / 0.09);
@@ -842,11 +843,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: 10px;
 }
 
-:root:not(.dark) .mobile-today-flow {
-  --home-panel-bg: color-mix(in srgb, var(--light-palette-200) 72%, var(--light-palette-300) 28%);
-}
-
 .mobile-today-flow .home-dashboard-card {
+  --home-panel-bg: var(--mobile-home-card-base);
   border-color: transparent;
   box-shadow:
     var(--mobile-ledger-shadow),
@@ -1010,6 +1008,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-today-habit-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 7px 8px 5px; border: 0; background: transparent; box-shadow: none; }
 .mobile-today-habit-filters button {
+  --mobile-habit-filter-accent: var(--mobile-ledger-muted);
   min-width: 0;
   min-height: 34px;
   display: flex;
@@ -1017,22 +1016,30 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   justify-content: center;
   gap: 4px;
   padding: 0 4px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--mobile-habit-filter-accent) 62%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mobile-habit-filter-accent) 4%, transparent);
   box-shadow: none;
+  outline: none;
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--mobile-ledger-muted);
+  color: color-mix(in srgb, var(--mobile-habit-filter-accent) 76%, var(--mobile-ledger-heading));
+  transition: border-color 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out;
 }
+.mobile-today-habit-filters button[data-bucket="due-today"] { --mobile-habit-filter-accent: var(--home-habit-accent-due); }
+.mobile-today-habit-filters button[data-bucket="in-progress"] { --mobile-habit-filter-accent: var(--home-habit-accent-progress); }
+.mobile-today-habit-filters button[data-bucket="completed"] { --mobile-habit-filter-accent: var(--home-habit-accent-done); }
+.mobile-today-habit-filters button[data-bucket="behind"] { --mobile-habit-filter-accent: var(--home-habit-accent-behind); }
 .mobile-today-filter-label,
 .mobile-today-filter-count { font-size: inherit; font-weight: inherit; line-height: 1; }
 .mobile-today-filter-label { letter-spacing: 0.045em; text-transform: uppercase; }
 .mobile-today-filter-count { display: inline-flex; align-items: center; justify-content: center; }
+.mobile-today-habit-filters button[data-active="true"] { border-color: transparent; }
 .mobile-today-habit-filters button[data-active="true"][data-bucket="due-today"] { background: var(--mobile-ledger-due-bg); color: var(--mobile-ledger-due-text); }
 .mobile-today-habit-filters button[data-active="true"][data-bucket="in-progress"] { background: var(--mobile-ledger-progress-bg); color: var(--mobile-ledger-progress-text); }
 .mobile-today-habit-filters button[data-active="true"][data-bucket="completed"] { background: var(--mobile-ledger-done-bg); color: var(--mobile-ledger-done-text); }
 .mobile-today-habit-filters button[data-active="true"][data-bucket="behind"] { background: var(--mobile-ledger-behind-bg); color: var(--mobile-ledger-behind-text); }
+.mobile-today-habit-filters button:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-habit-filter-accent) 38%, transparent); }
 
 .mobile-today-habit-panel { overflow-anchor: none; }
 .mobile-today-habit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
@@ -1906,6 +1913,7 @@ button.mobile-ledger-card:active,
   --mobile-ledger-muted: var(--ui-color-neutral-400);
   --mobile-ledger-faint: var(--ui-color-neutral-500);
   --mobile-ledger-field: color-mix(in srgb, var(--ui-bg) 70%, black);
+  --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: color-mix(in srgb, var(--ui-color-neutral-800) 88%, var(--ui-primary) 12%);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: color-mix(in srgb, white 10%, transparent);
