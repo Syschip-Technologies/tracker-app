@@ -6,7 +6,7 @@ import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
-import { journalSelectedStyle, journalSwatchColorValue } from '~/utils/journalUi'
+import { journalDotStyle, journalSelectedStyle, journalSwatchColorValue } from '~/utils/journalUi'
 
 type DayMediaItem = {
   id: string
@@ -238,10 +238,10 @@ const clearInlineStatus = (seriesId: string) => {
         </div>
         <UButton
           label="Done"
-          size="sm"
+          size="xs"
           color="primary"
           variant="solid"
-          class="min-h-9 justify-self-end px-2.5 font-extrabold shadow-sm"
+          class="h-8 min-w-[2.75rem] justify-self-end justify-center rounded-lg px-2 font-extrabold shadow-sm"
           @click="done"
         />
       </header>
@@ -261,8 +261,10 @@ const clearInlineStatus = (seriesId: string) => {
       />
     </div>
     <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
-      <div class="flex min-h-11 items-center border-b border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)]">
-        <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
+      <div class="bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2">
+        <div class="flex min-h-9 items-center rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
+          <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
+        </div>
       </div>
       <textarea
         v-model="summary"
@@ -308,20 +310,20 @@ const clearInlineStatus = (seriesId: string) => {
         />
       </div>
       <div v-if="activeStatusSeries" class="mt-3 border-t border-[color:var(--mobile-ledger-divider)] pt-3">
-        <div class="flex flex-wrap justify-center gap-2">
+        <div class="grid grid-cols-2 gap-2">
           <button
             v-for="option in activeStatusSeries.options"
             :key="option.id"
             type="button"
-            class="relative flex min-h-10 min-w-[6.5rem] items-center justify-center gap-2 overflow-hidden rounded-md border px-3 pt-0.5 text-sm font-extrabold transition-transform active:scale-[0.98]"
+            class="flex min-h-10 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]"
             :class="statusSelections[activeStatusSeries.id] === option.id ? 'text-[color:var(--mobile-ledger-heading)]' : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'"
             :style="statusSelections[activeStatusSeries.id] === option.id ? journalSelectedStyle(option.swatch) : undefined"
             :aria-pressed="statusSelections[activeStatusSeries.id] === option.id"
             @click="selectInlineStatus(activeStatusSeries.id, option.id)"
           >
-            <span class="absolute inset-x-3 top-0 h-0.5 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }" />
-            <span class="truncate">{{ option.label }}</span>
-            <UIcon v-if="statusSelections[activeStatusSeries.id] === option.id" name="i-lucide-check" class="size-3.5 shrink-0 text-primary" />
+            <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :style="journalDotStyle(option.swatch)" />
+            <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+            <UIcon v-if="statusSelections[activeStatusSeries.id] === option.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
           </button>
         </div>
         <div v-if="statusSelections[activeStatusSeries.id]" class="mt-1 flex justify-center">
@@ -337,22 +339,24 @@ const clearInlineStatus = (seriesId: string) => {
         </div>
       </div>
     </section>
-    <nav class="sticky top-0 z-10 grid shrink-0 grid-cols-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]" aria-label="Journal entry content">
+    <nav class="sticky top-0 z-10 shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2" aria-label="Journal entry content">
+      <div class="grid grid-cols-2 rounded-xl bg-[color:var(--mobile-ledger-field)] p-1">
         <button
           v-for="tab in ['journal', 'media'] as const"
           :key="tab"
           type="button"
-          class="flex min-h-11 items-center justify-center gap-1.5 border-b-2 text-xs font-extrabold capitalize transition-colors"
-          :class="activeTab === tab ? 'border-primary bg-primary/5 text-[color:var(--mobile-ledger-heading)]' : 'border-transparent text-[color:var(--mobile-ledger-text)]'"
+          class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-extrabold capitalize text-[color:var(--mobile-ledger-text)]"
+          :class="activeTab === tab ? 'bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-heading)] shadow-sm' : ''"
           :aria-pressed="activeTab === tab"
           @click="selectContentTab(tab)"
         >
           {{ tab }}
           <span v-if="tab === 'media' && mediaItems.length" class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary">{{ mediaItems.length }}</span>
         </button>
+      </div>
     </nav>
 
-    <ClientOnly v-if="activeTab === 'journal'"><UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" :editable="!props.example" :placeholder="{ placeholder: 'Write more…', mode: 'firstLine' }" class="mobile-journal-editor min-h-[clamp(18rem,46dvh,36rem)] flex-1 bg-[color:var(--mobile-ledger-card)]" :ui="{ content: 'bg-transparent', base: 'min-h-[clamp(15rem,40dvh,32rem)] px-[var(--mobile-page-x)] py-4 text-[15px] leading-7 text-[color:var(--mobile-ledger-text)] outline-none' }"><UEditorToolbar :editor="editor" :items="editorToolbarItems" size="sm" variant="ghost" class="sticky top-[44px] z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1" :ui="{ base: 'flex-nowrap overflow-x-auto justify-center gap-1' }" /></UEditor></ClientOnly>
+    <ClientOnly v-if="activeTab === 'journal'"><UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" :editable="!props.example" :placeholder="{ placeholder: 'Write more…', mode: 'firstLine' }" class="mobile-journal-editor min-h-[clamp(18rem,46dvh,36rem)] flex-1 bg-[color:var(--mobile-ledger-card)]" :ui="{ content: 'bg-transparent', base: 'min-h-[clamp(15rem,40dvh,32rem)] px-[var(--mobile-page-x)] py-4 text-[15px] leading-7 text-[color:var(--mobile-ledger-text)] outline-none' }"><UEditorToolbar :editor="editor" :items="editorToolbarItems" size="sm" variant="ghost" class="sticky top-[57px] z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1" :ui="{ base: 'flex-nowrap overflow-x-auto justify-center gap-1' }" /></UEditor></ClientOnly>
     <section v-else class="min-h-[clamp(18rem,46dvh,36rem)] flex-1 px-[var(--mobile-page-x)] py-4">
       <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
       <div v-if="uploading" class="mb-3 flex justify-center">
