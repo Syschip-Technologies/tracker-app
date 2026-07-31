@@ -5,7 +5,7 @@ import {
   cloneJournalTags,
   pickAutoJournalTagSwatch
 } from '~~/lib/domain/journal'
-import { journalSelectedStyle, journalSwatchColorValue } from '~/utils/journalUi'
+import { journalDotStyle, journalSelectedStyle, journalSwatchColorValue } from '~/utils/journalUi'
 
 const props = defineProps<{
   open: boolean
@@ -130,20 +130,20 @@ const saveTags = async () => {
     </template>
 
     <div class="pt-3">
-      <div v-if="enabledTags.length" class="flex flex-wrap justify-center gap-2">
+      <div v-if="enabledTags.length" class="grid grid-cols-2 gap-2">
         <button
           v-for="tag in enabledTags"
           :key="tag.id"
           type="button"
-          class="inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm font-bold transition-transform active:scale-[0.98]"
+          class="flex min-h-10 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]"
           :class="props.tagIds.includes(tag.id) ? 'text-[color:var(--mobile-ledger-heading)]' : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'"
           :style="props.tagIds.includes(tag.id) ? journalSelectedStyle(tag.swatch) : undefined"
           :aria-pressed="props.tagIds.includes(tag.id)"
           @click="toggleTag(tag.id)"
         >
-          <span class="size-2 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />
-          {{ tag.label }}
-          <UIcon v-if="props.tagIds.includes(tag.id)" name="i-lucide-check" class="size-3.5 text-primary" />
+          <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
+          <span class="min-w-0 flex-1 truncate">{{ tag.label }}</span>
+          <UIcon v-if="props.tagIds.includes(tag.id)" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
         </button>
       </div>
       <button
