@@ -44,7 +44,8 @@ const journalEntry = ref('')
 const statusSelections = ref<JournalStatusSelections>({})
 const tagIds = ref<string[]>([])
 const activeTab = ref<'journal' | 'media'>('journal')
-const picker = ref<{ type: 'status'; seriesId: string } | { type: 'tags' } | null>(null)
+const activeStatusSeriesId = ref<string | null>(null)
+const tagsPickerOpen = ref(false)
 const saveState = ref<'saving' | 'failed' | null>(null)
 const saveError = ref('')
 const mediaItems = ref<DayMediaItem[]>([])
@@ -81,6 +82,9 @@ const tagControlLabel = computed(() => {
   const remaining = selectedTags.value.length - 2
   return remaining > 0 ? `${visible} +${remaining}` : visible
 })
+const activeStatusSeries = computed(() => (
+  enabledSeries.value.find(series => series.id === activeStatusSeriesId.value) ?? null
+))
 
 const editorToolbarItems = [
   [{ kind: 'undo', icon: 'i-lucide-undo-2' }, { kind: 'redo', icon: 'i-lucide-redo-2' }],
@@ -118,7 +122,8 @@ const syncFromEntry = async () => {
   statusSelections.value = { ...(props.entry?.statusSelections ?? {}) }
   tagIds.value = [...(props.entry?.tagIds ?? [])]
   activeTab.value = 'journal'
-  picker.value = null
+  activeStatusSeriesId.value = null
+  tagsPickerOpen.value = false
   saveState.value = null
   saveError.value = ''
   draftRevision = 0
@@ -175,33 +180,57 @@ const removeMedia = async (item: DayMediaItem) => {
 }
 const openViewer = (index: number) => { slideshowIndex.value = index; slideshowOpen.value = true }
 const selectedOption = (seriesId: string) => { const series = enabledSeries.value.find(item => item.id === seriesId); return series ? findJournalStatusOption(series, statusSelections.value[seriesId] ?? '') : null }
+const toggleStatusTray = (seriesId: string) => {
+  activeStatusSeriesId.value = activeStatusSeriesId.value === seriesId ? null : seriesId
+}
+const openTagsPicker = () => {
+  activeStatusSeriesId.value = null
+  tagsPickerOpen.value = true
+}
+const selectContentTab = (tab: 'journal' | 'media') => {
+  activeStatusSeriesId.value = null
+  activeTab.value = tab
+}
+const selectInlineStatus = (seriesId: string, optionId: string) => {
+  const next = { ...statusSelections.value }
+  if (next[seriesId] === optionId) delete next[seriesId]
+  else next[seriesId] = optionId
+  statusSelections.value = next
+  activeStatusSeriesId.value = null
+}
+const clearInlineStatus = (seriesId: string) => {
+  const next = { ...statusSelections.value }
+  delete next[seriesId]
+  statusSelections.value = next
+  activeStatusSeriesId.value = null
+}
 </script>
 
 <template>
   <MobileFullscreenModal :open="props.open" :title="dateLabel" description="Edit this day." :dismissible="false" @update:open="value => { if (!value) close() }">
     <template #header>
-      <header class="grid min-h-[64px] shrink-0 grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 pt-[var(--native-safe-area-top)]">
+      <header class="grid min-h-[64px] shrink-0 grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center px-2 pt-[var(--native-safe-area-top)] text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]" style="background: var(--mobile-ledger-header)">
         <span aria-hidden="true" />
-        <div class="flex min-w-0 items-center justify-center">
+        <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-1">
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
-            variant="ghost"
-            class="size-9 shrink-0 justify-center rounded-full text-[color:var(--mobile-ledger-text)]"
+            variant="soft"
+            class="shrink-0 justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
-          <div class="mx-1 min-w-0 flex-1 text-center">
-            <p class="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-text)]">{{ weekdayLabel }}</p>
-            <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-[color:var(--mobile-ledger-heading)]">{{ calendarDateLabel }}</h2>
+          <div class="w-[clamp(7rem,34vw,8.5rem)] min-w-0 text-center">
+            <p class="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
+            <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
           </div>
           <UButton
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
-            variant="ghost"
-            class="size-9 shrink-0 justify-center rounded-full text-[color:var(--mobile-ledger-text)]"
+            variant="soft"
+            class="shrink-0 justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20 disabled:opacity-35"
             :disabled="!canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -211,13 +240,14 @@ const selectedOption = (seriesId: string) => { const series = enabledSeries.valu
           label="Done"
           size="sm"
           color="primary"
-          variant="ghost"
-          class="min-h-11 justify-self-end px-1.5 font-extrabold"
+          variant="solid"
+          class="min-h-9 justify-self-end px-2.5 font-extrabold shadow-sm"
           @click="done"
         />
       </header>
     </template>
 
+    <div class="flex min-h-full flex-col">
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>
@@ -230,13 +260,14 @@ const selectedOption = (seriesId: string) => { const series = enabledSeries.valu
         @click="persistDraft().catch(() => undefined)"
       />
     </div>
-    <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4">
-      <label class="text-[10px] font-extrabold uppercase tracking-[0.15em] text-[color:var(--mobile-ledger-text)]">Day summary</label>
+    <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
+      <div class="flex min-h-11 items-center border-b border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)]">
+        <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
+      </div>
       <textarea
         v-model="summary"
-        rows="2"
         maxlength="500"
-        class="mt-1.5 w-full resize-none bg-transparent font-display text-xl font-bold leading-snug text-[color:var(--mobile-ledger-heading)] outline-none placeholder:font-sans placeholder:text-[15px] placeholder:font-normal placeholder:text-[color:var(--mobile-ledger-muted)]"
+        class="mobile-journal-summary h-[clamp(4.5rem,12dvh,7rem)] w-full resize-none bg-transparent px-[var(--mobile-page-x)] py-3 font-display text-xl font-bold leading-snug text-[color:var(--mobile-ledger-heading)] outline-none"
         placeholder="How was your day?"
       />
     </section>
@@ -251,7 +282,8 @@ const selectedOption = (seriesId: string) => { const series = enabledSeries.valu
           class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
           :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
           :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
-          @click="picker = { type: 'status', seriesId: series.id }"
+          :aria-expanded="activeStatusSeriesId === series.id"
+          @click="toggleStatusTray(series.id)"
         >
           <span
             v-if="selectedOption(series.id)"
@@ -260,7 +292,8 @@ const selectedOption = (seriesId: string) => { const series = enabledSeries.valu
           />
           <span>{{ series.label }}</span>
           <span v-if="selectedOption(series.id)" class="font-semibold opacity-80">· {{ selectedOption(series.id)!.label }}</span>
-          <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
+          <UIcon v-if="activeStatusSeriesId === series.id" name="i-lucide-chevron-up" class="size-3.5 shrink-0 text-primary" />
+          <UIcon v-else-if="!selectedOption(series.id)" name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
         </UButton>
         <UButton
           icon="i-lucide-tags"
@@ -271,29 +304,56 @@ const selectedOption = (seriesId: string) => { const series = enabledSeries.valu
           class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
           :ui="{ label: 'truncate', leadingIcon: 'size-3.5 text-primary' }"
           :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
-          @click="picker = { type: 'tags' }"
+          @click="openTagsPicker"
         />
       </div>
+      <div v-if="activeStatusSeries" class="mt-3 border-t border-[color:var(--mobile-ledger-divider)] pt-3">
+        <div class="flex flex-wrap justify-center gap-2">
+          <button
+            v-for="option in activeStatusSeries.options"
+            :key="option.id"
+            type="button"
+            class="relative flex min-h-10 min-w-[6.5rem] items-center justify-center gap-2 overflow-hidden rounded-md border px-3 pt-0.5 text-sm font-extrabold transition-transform active:scale-[0.98]"
+            :class="statusSelections[activeStatusSeries.id] === option.id ? 'text-[color:var(--mobile-ledger-heading)]' : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'"
+            :style="statusSelections[activeStatusSeries.id] === option.id ? journalSelectedStyle(option.swatch) : undefined"
+            :aria-pressed="statusSelections[activeStatusSeries.id] === option.id"
+            @click="selectInlineStatus(activeStatusSeries.id, option.id)"
+          >
+            <span class="absolute inset-x-3 top-0 h-0.5 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }" />
+            <span class="truncate">{{ option.label }}</span>
+            <UIcon v-if="statusSelections[activeStatusSeries.id] === option.id" name="i-lucide-check" class="size-3.5 shrink-0 text-primary" />
+          </button>
+        </div>
+        <div v-if="statusSelections[activeStatusSeries.id]" class="mt-1 flex justify-center">
+          <UButton
+            label="Clear"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="min-h-8 text-[color:var(--mobile-ledger-text)]"
+            :aria-label="`Clear ${activeStatusSeries.label}`"
+            @click="clearInlineStatus(activeStatusSeries.id)"
+          />
+        </div>
+      </div>
     </section>
-    <div class="sticky top-0 z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2">
-      <div class="grid grid-cols-2 rounded-xl bg-[color:var(--mobile-ledger-field)] p-1">
+    <nav class="sticky top-0 z-10 grid shrink-0 grid-cols-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]" aria-label="Journal entry content">
         <button
           v-for="tab in ['journal', 'media'] as const"
           :key="tab"
           type="button"
-          class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-extrabold capitalize text-[color:var(--mobile-ledger-text)]"
-          :class="activeTab === tab ? 'bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-heading)] shadow-sm' : ''"
+          class="flex min-h-11 items-center justify-center gap-1.5 border-b-2 text-xs font-extrabold capitalize transition-colors"
+          :class="activeTab === tab ? 'border-primary bg-primary/5 text-[color:var(--mobile-ledger-heading)]' : 'border-transparent text-[color:var(--mobile-ledger-text)]'"
           :aria-pressed="activeTab === tab"
-          @click="activeTab = tab"
+          @click="selectContentTab(tab)"
         >
           {{ tab }}
           <span v-if="tab === 'media' && mediaItems.length" class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary">{{ mediaItems.length }}</span>
         </button>
-      </div>
-    </div>
+    </nav>
 
-    <ClientOnly v-if="activeTab === 'journal'"><UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" :editable="!props.example" :placeholder="{ placeholder: 'Write more…', mode: 'firstLine' }" class="min-h-[48dvh] bg-[color:var(--mobile-ledger-card)]" :ui="{ content: 'bg-transparent', base: 'min-h-[42dvh] px-[var(--mobile-page-x)] py-4 text-[15px] leading-7 text-[color:var(--mobile-ledger-text)] outline-none' }"><UEditorToolbar :editor="editor" :items="editorToolbarItems" size="sm" variant="ghost" class="sticky top-[57px] z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1" :ui="{ base: 'flex-nowrap overflow-x-auto justify-center gap-1' }" /></UEditor></ClientOnly>
-    <section v-else class="min-h-[48dvh] px-[var(--mobile-page-x)] py-4">
+    <ClientOnly v-if="activeTab === 'journal'"><UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" :editable="!props.example" :placeholder="{ placeholder: 'Write more…', mode: 'firstLine' }" class="mobile-journal-editor min-h-[clamp(18rem,46dvh,36rem)] flex-1 bg-[color:var(--mobile-ledger-card)]" :ui="{ content: 'bg-transparent', base: 'min-h-[clamp(15rem,40dvh,32rem)] px-[var(--mobile-page-x)] py-4 text-[15px] leading-7 text-[color:var(--mobile-ledger-text)] outline-none' }"><UEditorToolbar :editor="editor" :items="editorToolbarItems" size="sm" variant="ghost" class="sticky top-[44px] z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1" :ui="{ base: 'flex-nowrap overflow-x-auto justify-center gap-1' }" /></UEditor></ClientOnly>
+    <section v-else class="min-h-[clamp(18rem,46dvh,36rem)] flex-1 px-[var(--mobile-page-x)] py-4">
       <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
       <div v-if="uploading" class="mb-3 flex justify-center">
         <span class="inline-flex items-center gap-1.5 text-xs font-bold text-primary" aria-live="polite">
@@ -344,7 +404,8 @@ const selectedOption = (seriesId: string) => { const series = enabledSeries.valu
       </div>
       <p v-if="mediaError" class="mt-3 text-sm font-semibold text-error" role="alert">{{ mediaError }}</p>
     </section>
+    </div>
   </MobileFullscreenModal>
-  <MobileJournalPickerSheets :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
+  <MobileJournalPickerSheets :open="tagsPickerOpen" :tag-ids="tagIds" @close="tagsPickerOpen = false" @update:tag-ids="tagIds = $event" />
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Media viewer" description="Review media for this day." />
 </template>
