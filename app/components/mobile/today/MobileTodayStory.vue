@@ -6,7 +6,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <MobileLedgerCard label="My Story" class="mobile-today-story home-dashboard-card">
+  <MobileLedgerCard label="My Story" icon="ri:signpost-line" class="mobile-today-story home-dashboard-card">
     <div class="mobile-today-story-actions">
       <button type="button" @click="emit('createPhase')">
         <UIcon name="i-lucide-signpost" class="size-4" aria-hidden="true" />

@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" class="mobile-today-habits home-dashboard-card">
+  <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" class="mobile-today-habits home-dashboard-card">
     <template #action>
       <NuxtLink
         :to="habitsDestination"
