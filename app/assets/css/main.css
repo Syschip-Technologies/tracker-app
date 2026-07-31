@@ -919,7 +919,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-journal-summary::placeholder,
 .mobile-journal-editor .is-editor-empty:first-child::before {
-  color: var(--mobile-ledger-muted);
+  color: var(--mobile-ledger-faint);
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 400;
