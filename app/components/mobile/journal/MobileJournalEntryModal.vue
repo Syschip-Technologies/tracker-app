@@ -368,17 +368,17 @@ const returnToOverview = async () => {
         </div>
       </section>
 
-      <section class="flex min-h-[7.5rem] flex-1 px-[var(--mobile-page-x)] pb-[max(0.75rem,var(--native-safe-area-bottom))] pt-3">
+      <section class="flex min-h-[6rem] flex-1 px-[var(--mobile-page-x)] pb-[max(0.75rem,var(--native-safe-area-bottom))] pt-3">
         <div class="grid min-h-0 w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
           <button
             type="button"
-            class="flex min-h-24 min-w-0 flex-col justify-between gap-3 p-3 text-left transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-20 min-w-0 flex-col justify-center gap-1.5 p-2.5 text-left transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             aria-label="Open journal workspace"
             @click="openWorkspace('journal')"
           >
             <span class="flex w-full items-start justify-between gap-2">
-              <span class="flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                <UIcon name="hugeicons:content-writing" class="size-4.5" aria-hidden="true" />
+              <span class="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <UIcon name="hugeicons:content-writing" class="size-4" aria-hidden="true" />
               </span>
               <UIcon name="i-lucide-arrow-up-right" class="size-4 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
             </span>
@@ -390,12 +390,12 @@ const returnToOverview = async () => {
 
           <button
             type="button"
-            class="flex min-h-24 min-w-0 flex-col justify-between gap-3 p-3 text-left transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-20 min-w-0 flex-col justify-center gap-1.5 p-2.5 text-left transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             aria-label="Open media workspace"
             @click="openWorkspace('media')"
           >
             <span class="flex w-full items-start justify-between gap-2">
-              <span class="flex size-8 items-center justify-center overflow-hidden rounded-md bg-primary/10 text-primary">
+              <span class="flex size-7 items-center justify-center overflow-hidden rounded-md bg-primary/10 text-primary">
                 <img v-if="mediaItems[0]" :src="mediaItems[0].thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
                 <UIcon v-else name="i-lucide-images" class="size-4" aria-hidden="true" />
               </span>
