@@ -1,6 +1,10 @@
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
 
+const emit = defineEmits<{
+  'close:prevent': []
+}>()
+
 const props = withDefaults(defineProps<{
   expanded?: boolean
   title?: string
@@ -19,7 +23,7 @@ const contentClass = computed(() => [
   'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
   props.expanded
     ? 'h-dvh max-h-dvh rounded-none'
-    : 'h-[min(68dvh,27rem)] max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+    : 'h-[min(62dvh,25rem)] max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
 ].join(' '))
 </script>
 
@@ -34,6 +38,7 @@ const contentClass = computed(() => [
       overlay: 'bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
       content: contentClass
     }"
+    @close:prevent="emit('close:prevent')"
   >
     <template #content>
       <div class="flex h-full min-h-0 flex-col text-[color:var(--mobile-ledger-text)]">
