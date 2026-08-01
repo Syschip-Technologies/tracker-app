@@ -372,33 +372,33 @@ const returnToOverview = async () => {
         <div class="grid min-h-0 w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
           <button
             type="button"
-            class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 p-2 text-center transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-16 min-w-0 items-center justify-center p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             aria-label="Open journal workspace"
             @click="openWorkspace('journal')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-2">
-              <span class="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <span class="inline-grid max-w-full grid-cols-[1.5rem_minmax(0,auto)] grid-rows-[auto_auto] items-center gap-x-2 gap-y-0 text-left">
+              <span class="col-start-1 row-start-1 flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <UIcon name="hugeicons:content-writing" class="size-3.5" aria-hidden="true" />
               </span>
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
+              <span class="col-start-2 row-start-1 truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
+              <span class="col-start-2 row-start-2 truncate text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
             </span>
-            <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
 
           <button
             type="button"
-            class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 p-2 text-center transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-16 min-w-0 items-center justify-center p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             aria-label="Open media workspace"
             @click="openWorkspace('media')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-2">
-              <span class="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md bg-primary/10 text-primary">
+            <span class="inline-grid max-w-full grid-cols-[1.5rem_minmax(0,auto)] grid-rows-[auto_auto] items-center gap-x-2 gap-y-0 text-left">
+              <span class="col-start-1 row-start-1 flex size-6 items-center justify-center overflow-hidden rounded-md bg-primary/10 text-primary">
                 <img v-if="mediaItems[0]" :src="mediaItems[0].thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
                 <UIcon v-else name="i-lucide-images" class="size-3.5" aria-hidden="true" />
               </span>
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
+              <span class="col-start-2 row-start-1 truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
+              <span class="col-start-2 row-start-2 truncate text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
             </span>
-            <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
         </div>
       </section>
