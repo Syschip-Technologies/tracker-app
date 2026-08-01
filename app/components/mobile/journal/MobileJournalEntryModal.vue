@@ -242,15 +242,13 @@ const selectContentTab = (tab: 'journal' | 'media') => {
       />
     </div>
     <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
-      <div class="bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2">
-        <div class="flex min-h-9 items-center justify-center rounded-xl border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-center">
-          <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
-        </div>
+      <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
+        <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
       </div>
       <textarea
         v-model="summary"
         maxlength="500"
-        class="mobile-journal-summary h-[clamp(4.5rem,12dvh,7rem)] w-full resize-none bg-transparent px-[var(--mobile-page-x)] py-3 font-display text-xl font-bold leading-snug text-[color:var(--mobile-ledger-heading)] outline-none"
+        class="mobile-journal-summary h-[clamp(3.5rem,9dvh,5.5rem)] w-full resize-none bg-transparent px-[var(--mobile-page-x)] py-2 text-base font-medium leading-6 text-[color:var(--mobile-ledger-heading)] outline-none"
         placeholder="How was your day?"
       />
     </section>
@@ -306,8 +304,8 @@ const selectContentTab = (tab: 'journal' | 'media') => {
       </div>
     </nav>
 
-    <ClientOnly v-if="activeTab === 'journal'"><UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" :editable="!props.example" :placeholder="{ placeholder: 'Write more…', mode: 'firstLine' }" class="mobile-journal-editor min-h-[clamp(18rem,46dvh,36rem)] flex-1 bg-[color:var(--mobile-ledger-card)]" :ui="{ content: 'bg-transparent', base: 'min-h-[clamp(15rem,40dvh,32rem)] px-[var(--mobile-page-x)] py-4 text-[15px] leading-7 text-[color:var(--mobile-ledger-text)] outline-none' }"><UEditorToolbar :editor="editor" :items="editorToolbarItems" size="sm" variant="ghost" class="sticky top-[57px] z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1" :ui="{ base: 'flex-nowrap overflow-x-auto justify-center gap-1' }" /></UEditor></ClientOnly>
-    <section v-else class="min-h-[clamp(18rem,46dvh,36rem)] flex-1 px-[var(--mobile-page-x)] py-4">
+    <ClientOnly v-if="activeTab === 'journal'"><UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" :editable="!props.example" :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }" class="mobile-journal-editor min-h-[clamp(18rem,46dvh,36rem)] flex-1 bg-[color:var(--mobile-ledger-card)]" :ui="{ content: 'bg-transparent', base: 'min-h-[clamp(15rem,40dvh,32rem)] px-[var(--mobile-page-x)] py-4 text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none' }"><UEditorToolbar :editor="editor" :items="editorToolbarItems" size="sm" variant="ghost" class="sticky top-[57px] z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1" :ui="{ base: 'flex-nowrap overflow-x-auto justify-center gap-1' }" /></UEditor></ClientOnly>
+    <section v-else class="min-h-[clamp(18rem,46dvh,36rem)] flex-1 bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4">
       <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
       <div v-if="uploading" class="mb-3 flex justify-center">
         <span class="inline-flex items-center gap-1.5 text-xs font-bold text-primary" aria-live="polite">
@@ -315,13 +313,13 @@ const selectContentTab = (tab: 'journal' | 'media') => {
           Uploading
         </span>
       </div>
-      <div v-if="mediaLoading" class="grid grid-cols-3 gap-2">
-        <USkeleton v-for="index in 6" :key="index" class="aspect-square rounded-xl" />
+      <div v-if="mediaLoading" class="grid grid-cols-2 gap-2.5">
+        <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
       </div>
-      <div v-else class="grid grid-cols-3 gap-2">
+      <div v-else class="grid grid-cols-2 gap-2.5">
         <button
           type="button"
-          class="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/40 bg-primary/5 text-primary disabled:opacity-40"
+          class="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary disabled:opacity-40"
           :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
           aria-label="Add media"
           @click="fileInput?.click()"
@@ -329,14 +327,14 @@ const selectContentTab = (tab: 'journal' | 'media') => {
           <UIcon name="i-lucide-plus" class="size-5" />
           <span class="text-[10px] font-extrabold">Add</span>
         </button>
-        <div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-xl bg-black/5">
+        <div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
           <button
             type="button"
             class="h-full w-full"
             :aria-label="`Open media ${index + 1}`"
             @click="openViewer(index)"
           >
-            <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover">
+            <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
             <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
               <UIcon name="i-lucide-play" class="size-6 fill-white text-white" />
             </span>
