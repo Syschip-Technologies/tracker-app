@@ -23,7 +23,7 @@ const contentClass = computed(() => [
   'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
   props.expanded
     ? 'h-dvh max-h-dvh rounded-none'
-    : 'h-[min(62dvh,25rem)] max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+    : 'h-[min(58dvh,22rem)] max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
 ].join(' '))
 </script>
 
