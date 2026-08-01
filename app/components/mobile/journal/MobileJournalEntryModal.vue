@@ -43,7 +43,7 @@ const summary = ref('')
 const journalEntry = ref('')
 const statusSelections = ref<JournalStatusSelections>({})
 const tagIds = ref<string[]>([])
-const activeTab = ref<'journal' | 'media'>('journal')
+const activeWorkspace = ref<'journal' | 'media' | null>(null)
 const picker = ref<{ type: 'status'; seriesId: string } | { type: 'tags' } | null>(null)
 const saveState = ref<'saving' | 'failed' | null>(null)
 const saveError = ref('')
@@ -52,6 +52,8 @@ const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
+const overviewPanel = ref<HTMLElement | null>(null)
+const workspaceNav = ref<HTMLElement | null>(null)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
@@ -59,6 +61,7 @@ let syncDraft = false
 let draftRevision = 0
 let savedRevision = 0
 let savePromise: Promise<void> | null = null
+let mediaLoadRevision = 0
 
 const authUserId = computed(() => {
   const user = supabaseUser.value as { sub?: string; id?: string } | null
@@ -73,6 +76,25 @@ const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { da
 const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.value}`)
 const canMoveNext = computed(() => props.dateKey < useTodayKeyState().value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
+const composerExpanded = computed(() => activeWorkspace.value !== null)
+const plainJournalEntry = computed(() => journalEntry.value
+  .replace(/<[^>]*>/g, ' ')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim())
+const journalLauncherDescription = computed(() => plainJournalEntry.value || 'Add a longer note')
+const mediaLauncherDescription = computed(() => {
+  if (mediaLoading.value) return 'Loading media…'
+  if (mediaError.value && !mediaItems.value.length) return 'Could not load media'
+  if (!mediaItems.value.length) return 'Add photos or videos'
+  const photoCount = mediaItems.value.filter(item => item.mediaKind === 'image').length
+  const videoCount = mediaItems.value.length - photoCount
+  const labels = [
+    photoCount ? `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}` : '',
+    videoCount ? `${videoCount} ${videoCount === 1 ? 'video' : 'videos'}` : ''
+  ].filter(Boolean)
+  return labels.join(' · ')
+})
 const tagControlLabel = computed(() => {
   if (!selectedTags.value.length) {
     return journalTags.value.some(tag => tag.enabled) ? 'Add tags' : 'Create tags'
@@ -111,14 +133,16 @@ const scheduleSave = () => {
 }
 watch([summary, journalEntry, statusSelections, tagIds], scheduleSave, { deep: true })
 
-const syncFromEntry = async () => {
+const syncFromEntry = async (resetWorkspace: boolean) => {
   syncDraft = true
   summary.value = props.entry?.text ?? ''
   journalEntry.value = props.entry?.journalEntry ?? ''
   statusSelections.value = { ...(props.entry?.statusSelections ?? {}) }
   tagIds.value = [...(props.entry?.tagIds ?? [])]
-  activeTab.value = 'journal'
+  if (resetWorkspace) activeWorkspace.value = null
   picker.value = null
+  if (props.example) mediaItems.value = []
+  mediaError.value = ''
   saveState.value = null
   saveError.value = ''
   draftRevision = 0
@@ -127,18 +151,41 @@ const syncFromEntry = async () => {
   syncDraft = false
 }
 const loadMedia = async () => {
-  if (!props.open || props.example) return
+  const revision = ++mediaLoadRevision
+  if (!props.open || props.example) {
+    mediaLoading.value = false
+    return
+  }
+  const dateKey = props.dateKey
+  mediaItems.value = []
   mediaLoading.value = true
   mediaError.value = ''
-  try { mediaItems.value = (await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)).items ?? [] }
-  catch (cause) { mediaError.value = cause instanceof Error ? cause.message : 'Could not load media.' }
-  finally { mediaLoading.value = false }
+  try {
+    const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${dateKey}/media`)
+    if (revision === mediaLoadRevision && dateKey === props.dateKey) mediaItems.value = response.items ?? []
+  } catch (cause) {
+    if (revision === mediaLoadRevision) mediaError.value = cause instanceof Error ? cause.message : 'Could not load media.'
+  } finally {
+    if (revision === mediaLoadRevision) mediaLoading.value = false
+  }
 }
-watch(() => [props.open, props.dateKey] as const, async ([open]) => { if (open) { await syncFromEntry(); await loadMedia() } }, { immediate: true })
+watch(
+  () => ({ open: props.open, dateKey: props.dateKey }),
+  async (current, previous) => {
+    if (!current.open) {
+      mediaLoadRevision += 1
+      mediaLoading.value = false
+      return
+    }
+    await syncFromEntry(previous?.open !== true)
+    await loadMedia()
+  },
+  { immediate: true }
+)
 
 const close = async () => { if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('update:open', false) }
-const done = async () => { if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('update:open', false) }
-const navigate = async (direction: -1 | 1) => { if (direction === 1 && !canMoveNext.value) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('navigate', direction) }
+const done = async () => { if (uploading.value) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('update:open', false) }
+const navigate = async (direction: -1 | 1) => { if (uploading.value || (direction === 1 && !canMoveNext.value)) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('navigate', direction) }
 
 const emitMediaSummary = () => emit('media-change', { count: mediaItems.value.length, firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null, firstThumbKind: mediaItems.value[0]?.mediaKind ?? null, firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null })
 const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await $fetch(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
@@ -179,19 +226,47 @@ const selectedOption = (seriesId: string) => findJournalStatusOption(
   seriesId,
   statusSelections.value[seriesId]
 )
+const openWorkspace = async (tab: 'journal' | 'media') => {
+  activeWorkspace.value = tab
+  if (tab === 'media' && mediaError.value && !mediaItems.value.length) void loadMedia()
+  await nextTick()
+  workspaceNav.value?.focus()
+}
 const selectContentTab = (tab: 'journal' | 'media') => {
-  activeTab.value = tab
+  activeWorkspace.value = tab
+}
+const returnToOverview = async () => {
+  activeWorkspace.value = null
+  await nextTick()
+  overviewPanel.value?.focus()
 }
 </script>
 
 <template>
-  <MobileFullscreenModal :open="props.open" :title="dateLabel" description="Edit this day." :dismissible="false" @update:open="value => { if (!value) close() }">
-    <template #header>
-      <header
-        class="grid min-h-[64px] shrink-0 grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center border-b border-white/10 px-2 pt-[var(--native-safe-area-top)] text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]"
-        style="background: var(--mobile-ledger-header)"
-      >
-        <span aria-hidden="true" />
+  <MobileAdaptiveModal
+    :open="props.open"
+    :expanded="composerExpanded"
+    :title="dateLabel"
+    description="Edit this day."
+    @update:open="value => { if (!value) close() }"
+  >
+    <header
+      class="shrink-0 border-b border-white/10 text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]"
+      :class="composerExpanded ? 'pt-[var(--native-safe-area-top)]' : ''"
+      style="background: var(--mobile-ledger-header)"
+    >
+      <div class="grid h-16 grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center px-2">
+        <UButton
+          v-if="composerExpanded"
+          icon="i-lucide-chevron-down"
+          size="xs"
+          color="neutral"
+          variant="soft"
+          class="justify-self-start rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+          aria-label="Back to day overview"
+          @click="returnToOverview"
+        />
+        <span v-else aria-hidden="true" />
         <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-1">
           <UButton
             icon="i-lucide-chevron-left"
@@ -199,6 +274,7 @@ const selectContentTab = (tab: 'journal' | 'media') => {
             color="neutral"
             variant="soft"
             class="shrink-0 justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+            :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
@@ -212,7 +288,7 @@ const selectContentTab = (tab: 'journal' | 'media') => {
             color="neutral"
             variant="soft"
             class="shrink-0 justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20 disabled:opacity-35"
-            :disabled="!canMoveNext"
+            :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
           />
@@ -223,12 +299,12 @@ const selectContentTab = (tab: 'journal' | 'media') => {
           color="primary"
           variant="solid"
           class="h-8 min-w-[2.75rem] justify-self-end justify-center rounded-lg px-2 font-extrabold shadow-sm"
+          :loading="uploading"
           @click="done"
         />
-      </header>
-    </template>
+      </div>
+    </header>
 
-    <div class="flex min-h-full flex-col">
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ saveError }}</span>
@@ -241,123 +317,192 @@ const selectContentTab = (tab: 'journal' | 'media') => {
         @click="persistDraft().catch(() => undefined)"
       />
     </div>
-    <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
-      <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
-        <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
-      </div>
-      <textarea
-        v-model="summary"
-        maxlength="500"
-        class="mobile-journal-summary h-[clamp(3.5rem,9dvh,5.5rem)] w-full resize-none bg-transparent px-[var(--mobile-page-x)] py-2 text-base font-medium leading-6 text-[color:var(--mobile-ledger-heading)] outline-none"
-        placeholder="How was your day?"
-      />
-    </section>
-    <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <UButton
-          v-for="series in enabledSeries"
-          :key="series.id"
-          size="sm"
-          color="neutral"
-          variant="soft"
-          class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
-          :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
-          :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
-          @click="picker = { type: 'status', seriesId: series.id }"
-        >
-          <span
-            v-if="selectedOption(series.id)"
-            class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
-            :style="journalDotStyle(selectedOption(series.id)!.swatch)"
-          />
-          <span>{{ series.label }}</span>
-          <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
-          <UIcon v-if="!selectedOption(series.id)" name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
-        </UButton>
-        <UButton
-          icon="i-lucide-tags"
-          :label="tagControlLabel"
-          size="sm"
-          color="neutral"
-          variant="soft"
-          class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
-          :ui="{ label: 'truncate', leadingIcon: 'size-3.5 text-primary' }"
-          :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
-          @click="picker = { type: 'tags' }"
+    <div
+      v-if="!composerExpanded"
+      ref="overviewPanel"
+      class="min-h-0 flex-1 overflow-y-auto outline-none"
+      tabindex="-1"
+      aria-label="Day overview"
+    >
+      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
+        <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
+          <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
+        </div>
+        <textarea
+          v-model="summary"
+          maxlength="500"
+          class="mobile-journal-summary h-14 w-full resize-none bg-transparent px-[var(--mobile-page-x)] py-2 text-base font-medium leading-6 text-[color:var(--mobile-ledger-heading)] outline-none"
+          placeholder="How was your day?"
         />
-      </div>
-    </section>
-    <nav class="sticky top-0 z-10 shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2" aria-label="Journal entry content">
-      <div class="grid grid-cols-2 rounded-xl border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-1">
-        <button
-          v-for="tab in ['journal', 'media'] as const"
-          :key="tab"
-          type="button"
-          class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-extrabold capitalize text-[color:var(--mobile-ledger-text)]"
-          :class="activeTab === tab ? 'bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-heading)] shadow-sm' : ''"
-          :aria-pressed="activeTab === tab"
-          @click="selectContentTab(tab)"
-        >
-          {{ tab }}
-          <span v-if="tab === 'media' && mediaItems.length" class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary">{{ mediaItems.length }}</span>
-        </button>
-      </div>
-    </nav>
+      </section>
 
-    <ClientOnly v-if="activeTab === 'journal'"><UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" :editable="!props.example" :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }" class="mobile-journal-editor min-h-[clamp(18rem,46dvh,36rem)] flex-1 bg-[color:var(--mobile-ledger-card)]" :ui="{ content: 'bg-transparent', base: 'min-h-[clamp(15rem,40dvh,32rem)] px-[var(--mobile-page-x)] py-4 text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none' }"><UEditorToolbar :editor="editor" :items="editorToolbarItems" size="sm" variant="ghost" class="sticky top-[57px] z-10 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1" :ui="{ base: 'flex-nowrap overflow-x-auto justify-center gap-1' }" /></UEditor></ClientOnly>
-    <section v-else class="min-h-[clamp(18rem,46dvh,36rem)] flex-1 bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4">
-      <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
-      <div v-if="uploading" class="mb-3 flex justify-center">
-        <span class="inline-flex items-center gap-1.5 text-xs font-bold text-primary" aria-live="polite">
-          <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-          Uploading
-        </span>
-      </div>
-      <div v-if="mediaLoading" class="grid grid-cols-2 gap-2.5">
-        <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
-      </div>
-      <div v-else class="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          class="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary disabled:opacity-40"
-          :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
-          aria-label="Add media"
-          @click="fileInput?.click()"
-        >
-          <UIcon name="i-lucide-plus" class="size-5" />
-          <span class="text-[10px] font-extrabold">Add</span>
-        </button>
-        <div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
-          <button
-            type="button"
-            class="h-full w-full"
-            :aria-label="`Open media ${index + 1}`"
-            @click="openViewer(index)"
-          >
-            <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
-            <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
-              <UIcon name="i-lucide-play" class="size-6 fill-white text-white" />
-            </span>
-            <span v-if="item.durationMs" class="absolute bottom-1 left-1 rounded bg-black/65 px-1 py-0.5 text-[8px] font-bold text-white">
-              {{ formatMediaDuration(item.durationMs) }}
-            </span>
-          </button>
+      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
+        <div class="flex flex-wrap items-center justify-center gap-2">
           <UButton
-            icon="i-lucide-x"
-            size="xs"
+            v-for="series in enabledSeries"
+            :key="series.id"
+            size="sm"
             color="neutral"
-            variant="ghost"
-            class="absolute right-1 top-1 size-6 rounded-full bg-black/65 p-0 text-white hover:bg-black/75 active:bg-black/80"
-            :ui="{ leadingIcon: 'size-3.5' }"
-            :aria-label="`Remove media ${index + 1}`"
-            @click.stop="removeMedia(item)"
+            variant="soft"
+            class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
+            :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
+            :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
+            @click="picker = { type: 'status', seriesId: series.id }"
+          >
+            <span
+              v-if="selectedOption(series.id)"
+              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
+              :style="journalDotStyle(selectedOption(series.id)!.swatch)"
+            />
+            <span>{{ series.label }}</span>
+            <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
+            <UIcon v-if="!selectedOption(series.id)" name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
+          </UButton>
+          <UButton
+            icon="i-lucide-tags"
+            :label="tagControlLabel"
+            size="sm"
+            color="neutral"
+            variant="soft"
+            class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
+            :ui="{ label: 'truncate', leadingIcon: 'size-3.5 text-primary' }"
+            :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
+            @click="picker = { type: 'tags' }"
           />
         </div>
-      </div>
-      <p v-if="mediaError" class="mt-3 text-sm font-semibold text-error" role="alert">{{ mediaError }}</p>
-    </section>
+      </section>
+
+      <section class="px-[var(--mobile-page-x)] py-3 pb-[max(0.75rem,var(--native-safe-area-bottom))]">
+        <div class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
+          <MobileListRow
+            title="Journal"
+            :description="journalLauncherDescription"
+            icon="hugeicons:content-writing"
+            aria-label="Open journal workspace"
+            @click="openWorkspace('journal')"
+          />
+          <MobileListRow
+            title="Media"
+            :description="mediaLauncherDescription"
+            icon="i-lucide-images"
+            aria-label="Open media workspace"
+            @click="openWorkspace('media')"
+          >
+            <template #trailing>
+              <span class="flex shrink-0 items-center gap-2">
+                <span v-if="mediaItems[0]" class="relative size-9 overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
+                  <img :src="mediaItems[0].thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+                  <UIcon v-if="mediaItems[0].mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-3.5 fill-white text-white drop-shadow" />
+                </span>
+                <UIcon name="i-lucide-chevron-right" class="size-4 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+              </span>
+            </template>
+          </MobileListRow>
+        </div>
+      </section>
     </div>
-  </MobileFullscreenModal>
+
+    <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <nav
+        ref="workspaceNav"
+        class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2 outline-none"
+        tabindex="-1"
+        aria-label="Journal entry content"
+      >
+        <div class="grid grid-cols-2 rounded-xl border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-1">
+          <button
+            v-for="tab in ['journal', 'media'] as const"
+            :key="tab"
+            type="button"
+            class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-extrabold capitalize text-[color:var(--mobile-ledger-text)]"
+            :class="activeWorkspace === tab ? 'bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-heading)] shadow-sm' : ''"
+            :aria-pressed="activeWorkspace === tab"
+            @click="selectContentTab(tab)"
+          >
+            {{ tab }}
+            <span v-if="tab === 'media' && mediaItems.length" class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary">{{ mediaItems.length }}</span>
+          </button>
+        </div>
+      </nav>
+
+      <ClientOnly v-if="activeWorkspace === 'journal'">
+        <UEditor
+          v-slot="{ editor }"
+          v-model="journalEntry"
+          content-type="markdown"
+          :editable="!props.example"
+          :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+          class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
+          :ui="{
+            root: 'flex min-h-0 flex-1 flex-col',
+            content: 'min-h-0 flex-1 overflow-y-auto bg-transparent',
+            base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none'
+          }"
+        >
+          <UEditorToolbar
+            :editor="editor"
+            :items="editorToolbarItems"
+            size="sm"
+            variant="ghost"
+            class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1"
+            :ui="{ base: 'flex-nowrap justify-center gap-1 overflow-x-auto' }"
+          />
+        </UEditor>
+      </ClientOnly>
+
+      <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
+        <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
+        <div v-if="uploading" class="mb-3 flex justify-center">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-primary" aria-live="polite">
+            <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+            Uploading
+          </span>
+        </div>
+        <div v-if="mediaLoading" class="grid grid-cols-2 gap-2.5">
+          <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
+        </div>
+        <div v-else class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            class="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary disabled:opacity-40"
+            :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
+            aria-label="Add media"
+            @click="fileInput?.click()"
+          >
+            <UIcon name="i-lucide-plus" class="size-5" />
+            <span class="text-[10px] font-extrabold">Add</span>
+          </button>
+          <div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
+            <button
+              type="button"
+              class="h-full w-full"
+              :aria-label="`Open media ${index + 1}`"
+              @click="openViewer(index)"
+            >
+              <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+              <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
+                <UIcon name="i-lucide-play" class="size-6 fill-white text-white" />
+              </span>
+              <span v-if="item.durationMs" class="absolute bottom-1 left-1 rounded bg-black/65 px-1 py-0.5 text-[8px] font-bold text-white">
+                {{ formatMediaDuration(item.durationMs) }}
+              </span>
+            </button>
+            <UButton
+              icon="i-lucide-x"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              class="absolute right-1 top-1 size-6 rounded-full bg-black/65 p-0 text-white hover:bg-black/75 active:bg-black/80"
+              :ui="{ leadingIcon: 'size-3.5' }"
+              :aria-label="`Remove media ${index + 1}`"
+              @click.stop="removeMedia(item)"
+            />
+          </div>
+        </div>
+        <p v-if="mediaError" class="mt-3 text-sm font-semibold text-error" role="alert">{{ mediaError }}</p>
+      </section>
+    </div>
+  </MobileAdaptiveModal>
   <MobileJournalPickerSheets :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Media viewer" description="Review media for this day." />
 </template>
