@@ -4,6 +4,7 @@ import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/hom
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay';
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
+import { downloadImageBlob, renderElementToPngBlob } from '~/utils/exportElementImage';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
@@ -23,7 +24,6 @@ const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
-let exportFontEmbedCss: string | null = null;
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
@@ -157,7 +157,7 @@ const photoCaptionText = computed(() => {
 });
 
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
-const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
+const bodySectionLabelClass = 'whitespace-nowrap text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
 const bodySectionLabelOrnamentClass = 'home-resurfacing-section-ornament inline-flex items-center';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
@@ -352,37 +352,9 @@ async function downloadCardImage() {
   exportingCard.value = true;
 
   try {
-    await document.fonts?.ready;
-    const { getFontEmbedCSS, toBlob } = await import('html-to-image');
-    const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
-    const rect = exportRoot.getBoundingClientRect();
-    if (!exportFontEmbedCss) {
-      exportFontEmbedCss = await getFontEmbedCSS(exportRoot);
-    }
-    const blob = await toBlob(exportRoot, {
-      cacheBust: true,
-      pixelRatio,
-      width: Math.ceil(rect.width),
-      height: Math.ceil(rect.height),
-      canvasWidth: Math.ceil(rect.width * pixelRatio),
-      canvasHeight: Math.ceil(rect.height * pixelRatio),
-      skipFonts: false,
-      preferredFontFormat: 'woff2',
-      fontEmbedCSS: exportFontEmbedCss,
-      fetchRequestInit: { credentials: 'include' },
-      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
-    });
-
+    const blob = await renderElementToPngBlob(exportRoot);
     if (!blob) throw new Error('Failed to render card image');
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = exportFileName.value;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadImageBlob(blob, exportFileName.value);
   } catch (error) {
     toast.add({
       title: 'Download failed',
@@ -437,7 +409,7 @@ watch(
       data-resurface-export-root="true"
     >
       <template #header>
-        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5">
+        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_max-content] items-center gap-x-4 gap-y-0.5">
           <button
             type="button"
             class="relative z-0 col-start-1 row-start-1 -m-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
@@ -449,10 +421,10 @@ watch(
           </button>
           <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
             <UIcon name="i-ion-footsteps" class="pointer-events-none size-5 shrink-0 text-default" />
-            <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
+            <h2 class="min-w-0 whitespace-nowrap text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
               From Your Journey
             </h2>
-            <div class="flex shrink-0 items-center gap-0.5">
+            <div class="flex shrink-0 items-center gap-0.5" data-export-ignore="true">
               <UButton
                 v-if="!example"
                 :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
@@ -473,14 +445,13 @@ watch(
                 :class="exportingCard ? 'animate-spin' : ''"
                 :disabled="exportingCard"
                 aria-label="Download resurfacing card"
-                data-export-ignore="true"
                 @click="downloadCardImage"
               />
             </div>
           </div>
-          <div class="col-start-2 row-start-1 grid grid-rows-2 items-center justify-items-end gap-1 text-right">
-            <span class="self-center text-sm italic leading-none tracking-[0.03em] text-toned">{{ card.badge }}</span>
-            <span class="self-center text-base font-semibold leading-none text-highlighted text-md">{{ shortDateLabel }}</span>
+          <div class="col-start-2 row-start-1 grid grid-rows-2 items-center justify-items-end gap-1 whitespace-nowrap text-right">
+            <span class="self-center whitespace-nowrap text-sm italic leading-none tracking-[0.03em] text-toned">{{ card.badge }}</span>
+            <span class="self-center whitespace-nowrap text-base font-semibold leading-none text-highlighted text-md">{{ shortDateLabel }}</span>
           </div>
         </div>
       </template>

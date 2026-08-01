@@ -4,6 +4,7 @@ import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
+import { downloadImageBlob, renderElementToPngBlob } from '~/utils/exportElementImage'
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -23,7 +24,6 @@ const exportingCard = ref(false)
 const sharing = ref(false)
 const supabaseUser = useSupabaseUser()
 const toast = useToast()
-let exportFontEmbedCss: string | null = null
 
 const tone = computed(() => resolveHomeResurfacingAccent(props.card.sourceKind))
 const mediaItems = computed(() => props.card.media ?? [])
@@ -171,34 +171,9 @@ const downloadCardImage = async () => {
   emit('seen', props.card)
 
   try {
-    await document.fonts?.ready
-    const { getFontEmbedCSS, toBlob } = await import('html-to-image')
-    const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
-    const rect = exportRoot.getBoundingClientRect()
-    if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportRoot)
-
-    const blob = await toBlob(exportRoot, {
-      cacheBust: true,
-      pixelRatio,
-      width: Math.ceil(rect.width),
-      height: Math.ceil(rect.height),
-      canvasWidth: Math.ceil(rect.width * pixelRatio),
-      canvasHeight: Math.ceil(rect.height * pixelRatio),
-      preferredFontFormat: 'woff2',
-      fontEmbedCSS: exportFontEmbedCss,
-      fetchRequestInit: { credentials: 'include' },
-      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
-    })
+    const blob = await renderElementToPngBlob(exportRoot)
     if (!blob) throw new Error('Failed to render card image')
-
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = exportFileName.value
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    downloadImageBlob(blob, exportFileName.value)
   } catch (error) {
     toast.add({
       title: 'Download failed',

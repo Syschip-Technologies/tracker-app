@@ -2350,6 +2350,24 @@ body {
   scrollbar-gutter: stable;
 }
 
+/* Keep downloaded resurfacing cards deterministic across transient UI states. */
+[data-resurface-export-root][data-export-rendering="true"],
+[data-resurface-export-root][data-export-rendering="true"] * {
+  animation: none !important;
+  caret-color: transparent !important;
+  transition: none !important;
+}
+
+[data-resurface-export-root][data-export-rendering="true"] [data-resurfacing-export-poster="true"],
+[data-resurface-export-root][data-export-rendering="true"] [data-resurfacing-export-video-overlay="true"] {
+  opacity: 1 !important;
+}
+
+[data-resurface-export-root][data-export-rendering="true"] [data-resurfacing-export-video="true"] {
+  display: none !important;
+  opacity: 0 !important;
+}
+
 :is(html, #__nuxt) {
   background: var(--ui-bg);
   color: var(--ui-text);
