@@ -917,11 +917,19 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-summary::placeholder { color: var(--mobile-ledger-faint); }
 .mobile-today-summary:focus { border-color: color-mix(in srgb, var(--ui-primary) 48%, var(--mobile-ledger-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 10%, transparent); }
 
-.mobile-journal-summary::placeholder,
+.mobile-journal-summary::placeholder {
+  color: var(--mobile-ledger-faint);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5rem;
+  opacity: 1;
+}
+
 .mobile-journal-editor .is-editor-empty:first-child::before {
   color: var(--mobile-ledger-faint);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1.75rem;
   opacity: 1;
