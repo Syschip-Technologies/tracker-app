@@ -77,12 +77,7 @@ const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.val
 const canMoveNext = computed(() => props.dateKey < useTodayKeyState().value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
 const composerExpanded = computed(() => activeWorkspace.value !== null)
-const plainJournalEntry = computed(() => journalEntry.value
-  .replace(/<[^>]*>/g, ' ')
-  .replace(/&nbsp;/g, ' ')
-  .replace(/\s+/g, ' ')
-  .trim())
-const journalLauncherDescription = computed(() => plainJournalEntry.value || 'Add a longer note')
+const journalLauncherDescription = 'Write a diary entry'
 const mediaLauncherDescription = computed(() => {
   if (mediaLoading.value) return 'Loading media…'
   if (mediaError.value && !mediaItems.value.length) return 'Could not load media'
@@ -183,8 +178,7 @@ watch(
   { immediate: true }
 )
 
-const close = async () => { if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('update:open', false) }
-const done = async () => { if (uploading.value) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('update:open', false) }
+const close = async () => { if (uploading.value) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('update:open', false) }
 const navigate = async (direction: -1 | 1) => { if (uploading.value || (direction === 1 && !canMoveNext.value)) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('navigate', direction) }
 
 const emitMediaSummary = () => emit('media-change', { count: mediaItems.value.length, firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null, firstThumbKind: mediaItems.value[0]?.mediaKind ?? null, firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null })
@@ -249,6 +243,7 @@ const returnToOverview = async () => {
     :title="dateLabel"
     description="Edit this day."
     @update:open="value => { if (!value) close() }"
+    @close:prevent="composerExpanded ? returnToOverview() : close()"
   >
     <header
       class="shrink-0 border-b border-white/10 text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]"
@@ -294,13 +289,14 @@ const returnToOverview = async () => {
           />
         </div>
         <UButton
-          label="Done"
+          icon="i-lucide-x"
           size="xs"
-          color="primary"
-          variant="solid"
-          class="h-8 min-w-[2.75rem] justify-self-end justify-center rounded-lg px-2 font-extrabold shadow-sm"
+          color="neutral"
+          variant="soft"
+          class="justify-self-end rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
           :loading="uploading"
-          @click="done"
+          aria-label="Close journal entry"
+          @click="close"
         />
       </div>
     </header>
@@ -320,13 +316,13 @@ const returnToOverview = async () => {
     <div
       v-if="!composerExpanded"
       ref="overviewPanel"
-      class="min-h-0 flex-1 overflow-y-auto outline-none"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
       tabindex="-1"
       aria-label="Day overview"
     >
       <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
         <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
-          <h3 class="text-xs font-extrabold text-[color:var(--mobile-ledger-heading)]">Day summary</h3>
+          <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Day summary</h3>
         </div>
         <textarea
           v-model="summary"
@@ -372,32 +368,44 @@ const returnToOverview = async () => {
         </div>
       </section>
 
-      <section class="px-[var(--mobile-page-x)] py-3 pb-[max(0.75rem,var(--native-safe-area-bottom))]">
-        <div class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
-          <MobileListRow
-            title="Journal"
-            :description="journalLauncherDescription"
-            icon="hugeicons:content-writing"
+      <section class="flex min-h-[7.5rem] flex-1 px-[var(--mobile-page-x)] pb-[max(0.75rem,var(--native-safe-area-bottom))] pt-3">
+        <div class="grid min-h-0 w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
+          <button
+            type="button"
+            class="flex min-h-24 min-w-0 flex-col justify-between gap-3 p-3 text-left transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             aria-label="Open journal workspace"
             @click="openWorkspace('journal')"
-          />
-          <MobileListRow
-            title="Media"
-            :description="mediaLauncherDescription"
-            icon="i-lucide-images"
+          >
+            <span class="flex w-full items-start justify-between gap-2">
+              <span class="flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <UIcon name="hugeicons:content-writing" class="size-4.5" aria-hidden="true" />
+              </span>
+              <UIcon name="i-lucide-arrow-up-right" class="size-4 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+            </span>
+            <span class="min-w-0">
+              <span class="block text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
+              <span class="mt-0.5 block text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="flex min-h-24 min-w-0 flex-col justify-between gap-3 p-3 text-left transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             aria-label="Open media workspace"
             @click="openWorkspace('media')"
           >
-            <template #trailing>
-              <span class="flex shrink-0 items-center gap-2">
-                <span v-if="mediaItems[0]" class="relative size-9 overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
-                  <img :src="mediaItems[0].thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
-                  <UIcon v-if="mediaItems[0].mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-3.5 fill-white text-white drop-shadow" />
-                </span>
-                <UIcon name="i-lucide-chevron-right" class="size-4 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+            <span class="flex w-full items-start justify-between gap-2">
+              <span class="flex size-8 items-center justify-center overflow-hidden rounded-md bg-primary/10 text-primary">
+                <img v-if="mediaItems[0]" :src="mediaItems[0].thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+                <UIcon v-else name="i-lucide-images" class="size-4" aria-hidden="true" />
               </span>
-            </template>
-          </MobileListRow>
+              <UIcon name="i-lucide-arrow-up-right" class="size-4 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+            </span>
+            <span class="min-w-0">
+              <span class="block text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
+              <span class="mt-0.5 line-clamp-2 block text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            </span>
+          </button>
         </div>
       </section>
     </div>
