@@ -38,6 +38,7 @@ type ChartBar = {
 const props = defineProps<{
   open: boolean;
   habit: Habit | null;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -664,6 +665,20 @@ const bars = computed<ChartBar[]>(() => {
   }
 
   return out;
+});
+
+const mobileBars = computed(() => bars.value.slice(-180));
+const mobileChartDense = computed(() => mobileBars.value.length > 31);
+const mobileLabelStride = computed(() => Math.max(1, Math.ceil(mobileBars.value.length / 7)));
+const showMobileBarLabel = (index: number) => index === mobileBars.value.length - 1 || index % mobileLabelStride.value === 0;
+const mobileChartMaximum = computed(() => {
+  const values = mobileBars.value.flatMap((bar) => [bar.actual, bar.required ?? 0]);
+  return Math.max(1, ...values.filter((value) => Number.isFinite(value)));
+});
+const mobileBarHeight = (bar: ChartBar) => `${Math.max(bar.actual > 0 ? 4 : 1, (bar.actual / mobileChartMaximum.value) * 100)}%`;
+const mobileGoalHeight = computed(() => {
+  const goal = [...mobileBars.value].reverse().find((bar) => bar.required != null)?.required ?? null;
+  return goal == null ? null : `${Math.min(100, Math.max(0, (goal / mobileChartMaximum.value) * 100))}%`;
 });
 
 const chartHeight = ref(320);
@@ -2160,6 +2175,12 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
   return { streak, best, summary };
 });
 
+const mobileStatItems = computed(() => {
+  const groups = statsGroups.value;
+  if (!groups) return [];
+  return [...groups.streak, ...groups.best, ...groups.summary].slice(0, 4);
+});
+
 const initializing = ref(false);
 
 const ensureWindowEntriesLoaded = async (habit: Habit, window: { from: DateKey; to: DateKey } | null) => {
@@ -2389,7 +2410,70 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 </script>
 
 <template>
+  <div v-if="props.embedded" class="mobile-embedded-habit-chart">
+    <div class="mobile-embedded-chart-controls">
+      <UButton
+        icon="i-lucide-chevron-left"
+        color="neutral"
+        variant="soft"
+        size="xs"
+        square
+        :disabled="!canStepBack"
+        aria-label="Previous chart range"
+        @click="stepBack"
+      />
+      <strong>{{ windowFromTo?.label ?? '' }}</strong>
+      <UButton
+        icon="i-lucide-chevron-right"
+        color="neutral"
+        variant="soft"
+        size="xs"
+        square
+        :disabled="!canStepForward"
+        aria-label="Next chart range"
+        @click="stepForward"
+      />
+    </div>
+
+    <div class="mobile-embedded-chart-presets" aria-label="Chart range">
+      <UButton
+        v-for="preset in (['1w', '1m', '3m', '6m'] as const)"
+        :key="preset"
+        color="neutral"
+        size="xs"
+        :variant="range.kind === 'recent' && range.preset === preset ? 'solid' : 'soft'"
+        :disabled="isRecentPresetDisabled(preset)"
+        @click="selectRecentPreset(preset)"
+      >{{ preset.toUpperCase() }}</UButton>
+    </div>
+
+    <div v-if="error" class="mobile-embedded-chart-error">{{ error }}</div>
+    <div v-else class="mobile-embedded-chart-card">
+      <div v-if="initializing || loading" class="mobile-embedded-chart-loading">
+        <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin motion-reduce:animate-none" />
+        <span>Loading chart</span>
+      </div>
+      <div class="mobile-embedded-chart-plot" :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }">
+        <span v-if="mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }"><small>Goal</small></span>
+        <div v-for="(bar, index) in mobileBars" :key="`${bar.start}:${bar.end}`" class="mobile-embedded-chart-column">
+          <span class="mobile-embedded-chart-bar" :data-tone="bar.color" :style="{ height: mobileBarHeight(bar) }" />
+          <small v-if="showMobileBarLabel(index)">{{ formatDateCompact(bar.start) }}</small>
+        </div>
+      </div>
+      <div class="mobile-embedded-chart-legend">
+        <span><i data-tone="success" />Met</span>
+        <span><i data-tone="warning" />Below</span>
+        <span><i class="goal" />Goal</span>
+      </div>
+    </div>
+
+    <div v-if="mobileStatItems.length" class="mobile-embedded-chart-stats">
+      <div v-for="item in mobileStatItems" :key="item.key"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div>
+    </div>
+  </div>
+
   <UModal
+    v-else
     v-model:open="isOpen"
     :dismissible="true"
     :close="false"
