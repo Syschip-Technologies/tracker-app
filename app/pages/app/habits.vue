@@ -32,8 +32,9 @@ const supabaseUser = useSupabaseUser();
 const supabaseSession = useSupabaseSession();
 const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
-const { removeHabit } = useHabitsManager();
+const { removeHabit, open: openHabitsManager } = useHabitsManager();
 const { isDemoMode } = useDemoMode();
+const { useMobileShell } = useMobileShellRuntime();
 
 const {
   habitsShowHistoryFooter,
@@ -1357,7 +1358,28 @@ function handleSaved() {
 
 <template>
   <section>
-    <div class="space-y-6">
+    <ClientOnly v-if="useMobileShell">
+      <MobileHabitsView
+        :sections="sectionCards"
+        :loading="loading"
+        :error="habitsApi.error.value"
+        @add="openCreate"
+        @manage="openHabitsManager"
+        @log="openTodayModal"
+        @edit="editHabit"
+        @delete="queueDelete"
+      />
+      <template #fallback>
+        <div class="mobile-habits-page" aria-hidden="true">
+          <div class="mobile-habits-header"><div /><div class="h-4 w-16 rounded bg-elevated" /><div /></div>
+          <div class="mobile-habits-scroll space-y-2 pt-3">
+            <USkeleton v-for="index in 7" :key="index" class="h-12 w-full rounded-md" />
+          </div>
+        </div>
+      </template>
+    </ClientOnly>
+
+    <div v-else class="space-y-6">
       <div v-if="loading" :class="habitCardGridClassFor(skeletonCards.length)">
         <USkeleton
           v-for="index in skeletonCards"
@@ -1680,6 +1702,7 @@ function handleSaved() {
         v-model:open="modalOpen"
         :habit="modalHabit"
         :date="modalDate"
+        :mobile="useMobileShell"
         @saved="handleSaved"
       />
 
