@@ -78,14 +78,10 @@ const canMoveNext = computed(() => props.dateKey < useTodayKeyState().value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
-const workspaceTabs = [
+const workspaceOptions = [
   { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
   { label: 'Media', value: 'media', icon: 'i-lucide-images' }
 ] satisfies Array<{ label: string; value: 'journal' | 'media'; icon: string }>
-const selectedWorkspace = computed<'journal' | 'media'>({
-  get: () => activeWorkspace.value ?? 'journal',
-  set: value => { activeWorkspace.value = value }
-})
 const journalLauncherDescription = 'Write a diary entry'
 const mediaLauncherDescription = computed(() => {
   if (mediaLoading.value) return 'Loading media…'
@@ -252,6 +248,9 @@ const openWorkspace = async (tab: 'journal' | 'media') => {
   await nextTick()
   workspaceNav.value?.focus()
 }
+const selectContentTab = (tab: 'journal' | 'media') => {
+  activeWorkspace.value = tab
+}
 const returnToOverview = async () => {
   activeWorkspace.value = null
   await nextTick()
@@ -321,6 +320,56 @@ const returnToOverview = async () => {
           aria-label="Close journal entry"
           @click="close"
         />
+      </div>
+      <div
+        v-if="composerExpanded"
+        ref="workspaceNav"
+        class="flex min-h-14 items-center justify-between gap-3 border-t border-white/10 px-[var(--mobile-page-x)] py-2 outline-none"
+        tabindex="-1"
+        aria-label="Journal entry workspace"
+      >
+        <div class="min-w-0">
+          <h3 class="truncate font-display text-base font-extrabold leading-tight text-white">
+            {{ activeWorkspace === 'media' ? 'Media' : 'Journal' }}
+          </h3>
+          <p class="mt-0.5 truncate text-[10.5px] font-semibold leading-4 text-[color:var(--mobile-ledger-header-muted)]">
+            {{ activeWorkspace === 'media' ? mediaLauncherDescription : journalLauncherDescription }}
+          </p>
+        </div>
+
+        <div
+          class="flex shrink-0 items-center gap-1 rounded-full bg-black/15 p-1 ring-1 ring-inset ring-white/10"
+          role="group"
+          aria-label="Choose entry workspace"
+        >
+          <UButton
+            v-for="option in workspaceOptions"
+            :key="option.value"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="size-8 justify-center rounded-full p-0 transition-[background-color,color,box-shadow] duration-150"
+            :class="activeWorkspace === option.value
+              ? '!bg-white text-[color:var(--mobile-ledger-header-solid)] shadow-sm hover:!bg-white active:!bg-white'
+              : '!bg-transparent text-white/65 hover:!bg-white/10 hover:text-white active:!bg-white/15'"
+            :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
+            :aria-pressed="activeWorkspace === option.value"
+            @click="selectContentTab(option.value)"
+          >
+            <span v-if="option.value === 'journal'" class="relative flex size-4 items-center justify-center">
+              <UIcon :name="option.icon" class="size-4" aria-hidden="true" />
+              <span
+                v-if="hasJournalContent"
+                class="absolute -right-1 -top-1 size-1.5 rounded-full bg-primary ring-2 ring-white/90"
+                aria-hidden="true"
+              />
+            </span>
+            <span v-else-if="mediaItems.length" class="text-[9px] font-extrabold tabular-nums" aria-hidden="true">
+              {{ mediaItems.length }}
+            </span>
+            <UIcon v-else :name="option.icon" class="size-4" aria-hidden="true" />
+          </UButton>
+        </div>
       </div>
     </header>
 
@@ -437,52 +486,6 @@ const returnToOverview = async () => {
     </div>
 
     <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <nav
-        ref="workspaceNav"
-        class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] outline-none"
-        tabindex="-1"
-        aria-label="Journal entry content"
-      >
-        <UTabs
-          v-model="selectedWorkspace"
-          :items="workspaceTabs"
-          :content="false"
-          color="primary"
-          variant="link"
-          size="sm"
-          class="w-full"
-          :ui="{
-            root: 'w-full gap-0',
-            list: 'w-full border-0 bg-transparent p-0',
-            trigger: 'h-11 flex-1 rounded-none px-3 text-[12.5px] font-bold tracking-[0.01em]',
-            indicator: '-bottom-px h-0.5 scale-x-[0.28] rounded-full bg-primary'
-          }"
-        >
-          <template #leading="{ item }">
-            <span v-if="item.value === 'journal'" class="relative flex size-4 shrink-0 items-center justify-center">
-              <UIcon :name="item.icon" class="size-4" aria-hidden="true" />
-              <span
-                v-if="hasJournalContent"
-                class="absolute -right-1 -top-1 size-1.5 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
-                aria-hidden="true"
-              />
-            </span>
-            <span
-              v-else-if="mediaItems.length"
-              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
-              aria-hidden="true"
-            >
-              {{ mediaItems.length }}
-            </span>
-            <UIcon v-else :name="item.icon" class="size-4 shrink-0" aria-hidden="true" />
-          </template>
-          <template #default="{ item }">
-            {{ item.label }}
-            <span v-if="item.value === 'media' && mediaItems.length" class="sr-only">, {{ mediaItems.length }} items</span>
-          </template>
-        </UTabs>
-      </nav>
-
       <ClientOnly v-if="activeWorkspace === 'journal'">
         <UEditor
           v-slot="{ editor }"
