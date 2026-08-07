@@ -448,7 +448,7 @@ const returnToOverview = async () => {
           v-model="journalEntry"
           content-type="markdown"
           :editable="!props.example"
-          :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+          :placeholder="{ placeholder: 'Write what you want to remember...', mode: 'firstLine' }"
           class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
           :ui="{
             root: 'flex min-h-0 flex-1 flex-col',

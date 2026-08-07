@@ -45,6 +45,7 @@
   --mobile-ledger-text: var(--color-slate-700);
   --mobile-ledger-muted: var(--color-slate-600);
   --mobile-ledger-faint: var(--color-slate-500);
+  --mobile-ledger-placeholder: var(--color-slate-400);
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
   --mobile-ledger-header-solid: #1a2942;
   --mobile-ledger-header: linear-gradient(157deg, #1a2942 0%, #0f1b30 100%);
@@ -918,7 +919,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-summary:focus { border-color: color-mix(in srgb, var(--ui-primary) 48%, var(--mobile-ledger-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 10%, transparent); }
 
 .mobile-journal-summary::placeholder {
-  color: var(--mobile-ledger-faint);
+  color: var(--mobile-ledger-placeholder);
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 400;
@@ -927,7 +928,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-journal-editor .is-editor-empty:first-child::before {
-  color: var(--mobile-ledger-faint);
+  color: var(--mobile-ledger-placeholder);
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 400;
@@ -1748,6 +1749,7 @@ button.mobile-ledger-card:active,
   --mobile-ledger-text: var(--ui-color-neutral-200);
   --mobile-ledger-muted: var(--ui-color-neutral-300);
   --mobile-ledger-faint: var(--ui-color-neutral-400);
+  --mobile-ledger-placeholder: color-mix(in srgb, var(--ui-color-neutral-300) 68%, var(--ui-color-neutral-400));
   --mobile-ledger-field: color-mix(in srgb, var(--ui-bg) 70%, black);
   --mobile-ledger-header-solid: #0e1626;
   --mobile-ledger-header: linear-gradient(157deg, #0e1626 0%, #060b14 100%);
