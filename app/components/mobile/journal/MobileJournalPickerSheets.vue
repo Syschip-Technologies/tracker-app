@@ -47,6 +47,10 @@ const activeSeries = computed(() => {
   if (picker?.type !== 'status') return null
   return enabledSeries.value.find(series => series.id === picker.seriesId) ?? null
 })
+const pickerOptionClass = 'flex min-h-10 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]'
+const pickerOptionStateClass = (selected: boolean) => selected
+  ? 'text-[color:var(--mobile-ledger-heading)]'
+  : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'
 
 watch(() => props.picker, (picker) => {
   if (picker) return
@@ -210,7 +214,7 @@ const saveTags = async () => {
 <template>
   <MobileBottomSheet
     :open="props.picker !== null && manager === null"
-    :title="props.picker?.type === 'tags' ? 'Add context' : activeSeries?.label"
+    :title="props.picker?.type === 'tags' ? 'Tags' : activeSeries?.label"
     :description="props.picker?.type === 'tags' ? 'Choose any tags that fit this day.' : 'Choose the option that feels closest.'"
     @update:open="value => { if (!value) emit('close') }"
   >
@@ -242,15 +246,13 @@ const saveTags = async () => {
         v-for="option in activeSeries.options"
         :key="option.id"
         type="button"
-        class="flex min-h-10 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]"
-        :class="props.statusSelections[activeSeries.id] === option.id ? 'text-[color:var(--mobile-ledger-heading)]' : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'"
+        :class="[pickerOptionClass, pickerOptionStateClass(props.statusSelections[activeSeries.id] === option.id)]"
         :style="props.statusSelections[activeSeries.id] === option.id ? journalSelectedStyle(option.swatch) : undefined"
         :aria-pressed="props.statusSelections[activeSeries.id] === option.id"
         @click="selectStatus(activeSeries.id, option.id)"
       >
         <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :style="journalDotStyle(option.swatch)" />
         <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
-        <UIcon v-if="props.statusSelections[activeSeries.id] === option.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
       </button>
       <button
         type="button"
@@ -269,15 +271,13 @@ const saveTags = async () => {
           v-for="tag in enabledTags"
           :key="tag.id"
           type="button"
-          class="flex min-h-10 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]"
-          :class="props.tagIds.includes(tag.id) ? 'text-[color:var(--mobile-ledger-heading)]' : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'"
+          :class="[pickerOptionClass, pickerOptionStateClass(props.tagIds.includes(tag.id))]"
           :style="props.tagIds.includes(tag.id) ? journalSelectedStyle(tag.swatch) : undefined"
           :aria-pressed="props.tagIds.includes(tag.id)"
           @click="toggleTag(tag.id)"
         >
           <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
           <span class="min-w-0 flex-1 truncate">{{ tag.label }}</span>
-          <UIcon v-if="props.tagIds.includes(tag.id)" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
         </button>
       </div>
       <button

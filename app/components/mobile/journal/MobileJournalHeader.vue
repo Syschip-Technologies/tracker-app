@@ -19,6 +19,8 @@ const emit = defineEmits<{
 const alternateView = computed(() => props.view === 'list'
   ? { value: 'calendar' as const, label: 'calendar', icon: 'i-lucide-calendar-days' }
   : { value: 'list' as const, label: 'list', icon: 'i-lucide-list' })
+
+const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
 </script>
 
 <template>
@@ -30,7 +32,7 @@ const alternateView = computed(() => props.view === 'list'
           size="xs"
           color="neutral"
           variant="soft"
-          class="justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+          :class="[headerButtonClass, 'justify-center rounded-lg']"
           aria-label="Previous period"
           @click="emit('previous')"
         />
@@ -40,7 +42,7 @@ const alternateView = computed(() => props.view === 'list'
           size="xs"
           color="neutral"
           variant="soft"
-          class="justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20 disabled:opacity-35"
+          :class="[headerButtonClass, 'justify-center rounded-lg']"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"
@@ -52,7 +54,7 @@ const alternateView = computed(() => props.view === 'list'
         size="sm"
         color="neutral"
         variant="soft"
-        class="size-9 justify-center rounded-xl bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
         aria-label="Search journal"
         @click="emit('search')"
       />
@@ -61,7 +63,7 @@ const alternateView = computed(() => props.view === 'list'
         size="sm"
         color="neutral"
         variant="soft"
-        class="size-9 justify-center rounded-xl bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
         :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
         @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
       />
@@ -70,7 +72,7 @@ const alternateView = computed(() => props.view === 'list'
         size="sm"
         color="neutral"
         variant="soft"
-        class="size-9 justify-center rounded-xl bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
         :aria-label="`Switch to ${alternateView.label} view`"
         @click="emit('update:view', alternateView.value)"
       />
