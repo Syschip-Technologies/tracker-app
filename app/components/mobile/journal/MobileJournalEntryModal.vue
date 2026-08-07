@@ -377,9 +377,9 @@ const returnToOverview = async () => {
             :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
             @click="openWorkspace('journal')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-2 text-center">
-              <span class="relative flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                <UIcon name="hugeicons:content-writing" class="size-3.5" aria-hidden="true" />
+            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+              <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
+                <UIcon name="hugeicons:content-writing" class="size-4" aria-hidden="true" />
                 <span
                   v-if="hasJournalContent"
                   class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
@@ -397,20 +397,15 @@ const returnToOverview = async () => {
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-2 text-center">
-              <span class="relative flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                <span class="flex size-full items-center justify-center overflow-hidden rounded-md">
-                  <img v-if="mediaItems[0]" :src="mediaItems[0].thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
-                  <UIcon v-else name="i-lucide-images" class="size-3.5" aria-hidden="true" />
-                </span>
-                <span
-                  v-if="mediaItems.length"
-                  class="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-primary/20 bg-primary/15 px-0.5 text-[8px] font-extrabold leading-none text-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
-                  aria-hidden="true"
-                >
-                  {{ mediaItems.length }}
-                </span>
+            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+              <span
+                v-if="mediaItems.length"
+                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-transparent px-1 text-[9px] font-extrabold leading-none text-primary"
+                aria-hidden="true"
+              >
+                {{ mediaItems.length }}
               </span>
+              <UIcon v-else name="i-lucide-images" class="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
             <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
