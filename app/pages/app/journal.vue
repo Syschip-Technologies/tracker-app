@@ -717,8 +717,7 @@ const mobileEntryRecord = computed<Record<string, DayEntry>>(() => {
 const mobileListDays = computed<MobileJournalDay[]>(() => {
   const items = mobileCurrentMonth.value.days
     .filter((dateKey) => dateKey <= today)
-    .map((dateKey) => ({ dateKey, entry: getDisplayDay(dateKey) ?? null, isToday: dateKey === today }))
-    .filter((item) => item.isToday || hasMeaningfulMonthEntry(item.entry));
+    .map((dateKey) => ({ dateKey, entry: getDisplayDay(dateKey) ?? null, isToday: dateKey === today }));
   return journalSortOrder.value === 'desc' ? items.reverse() : items;
 });
 const mobilePeriodLabel = computed(() => journalMobileView.value === 'list'
