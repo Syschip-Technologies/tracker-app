@@ -101,9 +101,26 @@ const tagControlLabel = computed(() => {
 })
 
 const editorToolbarItems = [
-  [{ kind: 'undo', icon: 'i-lucide-undo-2' }, { kind: 'redo', icon: 'i-lucide-redo-2' }],
-  [{ kind: 'mark', mark: 'bold', icon: 'i-lucide-bold' }, { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic' }],
-  [{ kind: 'bulletList', icon: 'i-lucide-list' }, { kind: 'orderedList', icon: 'i-lucide-list-ordered' }, { kind: 'blockquote', icon: 'i-lucide-text-quote' }]
+  [
+    { kind: 'undo', icon: 'i-lucide-undo-2', tooltip: { text: 'Undo' } },
+    { kind: 'redo', icon: 'i-lucide-redo-2', tooltip: { text: 'Redo' } }
+  ],
+  [
+    { kind: 'paragraph', label: 'P', tooltip: { text: 'Paragraph' } },
+    { kind: 'heading', level: 1, label: 'H1', tooltip: { text: 'Heading 1' } },
+    { kind: 'heading', level: 2, label: 'H2', tooltip: { text: 'Heading 2' } }
+  ],
+  [
+    { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', tooltip: { text: 'Bold' } },
+    { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', tooltip: { text: 'Italic' } },
+    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', tooltip: { text: 'Strikethrough' } }
+  ],
+  [
+    { kind: 'bulletList', icon: 'i-lucide-list', tooltip: { text: 'Bullet list' } },
+    { kind: 'orderedList', icon: 'i-lucide-list-ordered', tooltip: { text: 'Numbered list' } },
+    { kind: 'blockquote', icon: 'i-lucide-text-quote', tooltip: { text: 'Quote' } },
+    { kind: 'horizontalRule', icon: 'i-lucide-separator-horizontal', tooltip: { text: 'Divider' } }
+  ]
 ] satisfies EditorToolbarItem[][]
 
 const draftPatch = (): Partial<DayEntry> => ({ text: summary.value, journalEntry: journalEntry.value, statusSelections: { ...statusSelections.value }, tagIds: [...tagIds.value] })
@@ -457,7 +474,7 @@ const returnToOverview = async () => {
             size="sm"
             variant="ghost"
             class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1"
-            :ui="{ base: 'flex-nowrap justify-center gap-1 overflow-x-auto' }"
+            :ui="{ base: 'flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain touch-pan-x' }"
           />
         </UEditor>
       </ClientOnly>
