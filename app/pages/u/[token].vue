@@ -63,7 +63,6 @@ type UploadItem = {
 
 const PREPARE_CONCURRENCY = 2;
 const UPLOAD_CONCURRENCY = 2;
-const MAX_FILES_PER_BATCH = 12;
 const BANNER_AUTO_CLEAR_MS = 4000;
 const EXPIRED_LINK_BANNER = 'This upload link expired. Go back to your desktop to generate a new link.';
 
@@ -164,10 +163,6 @@ function formatBytes(bytes: number) {
 }
 
 function validatePickedFiles(files: File[]) {
-  if (files.length > MAX_FILES_PER_BATCH) {
-    return `You can upload up to ${MAX_FILES_PER_BATCH} media items at a time. Select fewer files and try again.`;
-  }
-
   const oversized = files.find((file) => {
     if (isLikelyVideoFile(file)) return file.size > MEDIA_VIDEO_MAX_BYTES;
     if (isLikelyImageFileForLimit(file)) return file.size > MEDIA_IMAGE_MAX_BYTES;
