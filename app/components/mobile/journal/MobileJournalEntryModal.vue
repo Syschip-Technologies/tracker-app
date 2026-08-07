@@ -78,6 +78,14 @@ const canMoveNext = computed(() => props.dateKey < useTodayKeyState().value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
+const workspaceTabs = [
+  { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
+  { label: 'Media', value: 'media', icon: 'i-lucide-images' }
+] satisfies Array<{ label: string; value: 'journal' | 'media'; icon: string }>
+const selectedWorkspace = computed<'journal' | 'media'>({
+  get: () => activeWorkspace.value ?? 'journal',
+  set: value => { activeWorkspace.value = value }
+})
 const journalLauncherDescription = 'Write a diary entry'
 const mediaLauncherDescription = computed(() => {
   if (mediaLoading.value) return 'Loading media…'
@@ -243,9 +251,6 @@ const openWorkspace = async (tab: 'journal' | 'media') => {
   if (tab === 'media' && mediaError.value && !mediaItems.value.length) void loadMedia()
   await nextTick()
   workspaceNav.value?.focus()
-}
-const selectContentTab = (tab: 'journal' | 'media') => {
-  activeWorkspace.value = tab
 }
 const returnToOverview = async () => {
   activeWorkspace.value = null
@@ -434,24 +439,48 @@ const returnToOverview = async () => {
     <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
       <nav
         ref="workspaceNav"
-        class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-page)] px-[var(--mobile-page-x)] py-2 outline-none"
+        class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] outline-none"
         tabindex="-1"
         aria-label="Journal entry content"
       >
-        <div class="grid grid-cols-2 rounded-xl border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-1">
-          <button
-            v-for="tab in ['journal', 'media'] as const"
-            :key="tab"
-            type="button"
-            class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-extrabold capitalize text-[color:var(--mobile-ledger-text)]"
-            :class="activeWorkspace === tab ? 'bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-heading)] shadow-sm' : ''"
-            :aria-pressed="activeWorkspace === tab"
-            @click="selectContentTab(tab)"
-          >
-            {{ tab }}
-            <span v-if="tab === 'media' && mediaItems.length" class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary">{{ mediaItems.length }}</span>
-          </button>
-        </div>
+        <UTabs
+          v-model="selectedWorkspace"
+          :items="workspaceTabs"
+          :content="false"
+          color="primary"
+          variant="link"
+          size="sm"
+          class="w-full"
+          :ui="{
+            root: 'w-full gap-0',
+            list: 'w-full border-0 bg-transparent p-0',
+            trigger: 'h-11 flex-1 rounded-none px-3 text-[12.5px] font-bold tracking-[0.01em]',
+            indicator: '-bottom-px h-0.5 scale-x-[0.28] rounded-full bg-primary'
+          }"
+        >
+          <template #leading="{ item }">
+            <span v-if="item.value === 'journal'" class="relative flex size-4 shrink-0 items-center justify-center">
+              <UIcon :name="item.icon" class="size-4" aria-hidden="true" />
+              <span
+                v-if="hasJournalContent"
+                class="absolute -right-1 -top-1 size-1.5 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
+                aria-hidden="true"
+              />
+            </span>
+            <span
+              v-else-if="mediaItems.length"
+              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
+              aria-hidden="true"
+            >
+              {{ mediaItems.length }}
+            </span>
+            <UIcon v-else :name="item.icon" class="size-4 shrink-0" aria-hidden="true" />
+          </template>
+          <template #default="{ item }">
+            {{ item.label }}
+            <span v-if="item.value === 'media' && mediaItems.length" class="sr-only">, {{ mediaItems.length }} items</span>
+          </template>
+        </UTabs>
       </nav>
 
       <ClientOnly v-if="activeWorkspace === 'journal'">
