@@ -324,12 +324,12 @@ const returnToOverview = async () => {
       <div
         v-if="composerExpanded"
         ref="workspaceNav"
-        class="px-[var(--mobile-page-x)] pb-2.5 pt-0.5 outline-none"
+        class="px-[var(--mobile-page-x)] py-3 outline-none"
         tabindex="-1"
         aria-label="Journal entry workspace"
       >
         <div
-          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 px-1 py-2 ring-1 ring-inset ring-primary/25"
+          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 p-1 ring-1 ring-inset ring-primary/25"
           role="group"
           aria-label="Choose entry workspace"
         >
@@ -337,12 +337,12 @@ const returnToOverview = async () => {
             v-for="option in workspaceOptions"
             :key="option.value"
             size="xs"
-            color="primary"
+            color="neutral"
             variant="ghost"
             class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
             :class="activeWorkspace === option.value
-              ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-[0_2px_6px_rgb(0_0_0/0.18)] hover:!bg-primary active:!bg-primary/90'
-              : '!bg-transparent text-white/70 hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
+              ? '!bg-[color:var(--mobile-ledger-header-text)] text-primary shadow-sm hover:!bg-[color:var(--mobile-ledger-header-text)] active:!bg-[color:var(--mobile-ledger-header-text)]'
+              : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
             :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
             :aria-pressed="activeWorkspace === option.value"
             @click="selectContentTab(option.value)"
@@ -351,16 +351,14 @@ const returnToOverview = async () => {
               <UIcon :name="option.icon" class="size-4" aria-hidden="true" />
               <span
                 v-if="hasJournalContent"
-                class="absolute -right-1 -top-1 size-1.5 rounded-full ring-2"
-                :class="activeWorkspace === 'journal'
-                  ? 'bg-[color:var(--ui-primary-foreground)] ring-primary'
-                  : 'bg-primary ring-[color:var(--mobile-ledger-header-solid)]'"
+                class="absolute -right-1 -top-1 size-1.5 rounded-full bg-primary ring-2"
+                :class="activeWorkspace === 'journal' ? 'ring-[color:var(--mobile-ledger-header-text)]' : 'ring-[color:var(--mobile-ledger-header-solid)]'"
                 aria-hidden="true"
               />
             </span>
             <span
               v-else-if="mediaItems.length"
-              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/15 px-1 text-[9px] font-extrabold leading-none text-current tabular-nums ring-1 ring-inset ring-white/15"
+              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary tabular-nums"
               aria-hidden="true"
             >
               {{ mediaItems.length }}
