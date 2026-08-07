@@ -59,7 +59,6 @@ const plainJournal = computed(() => (props.entry?.journalEntry ?? '')
   .replace(/\s+/g, ' ')
   .trim())
 const summaryText = computed(() => (props.entry?.text ?? '').trim() || plainJournal.value)
-const summary = computed(() => summaryText.value || '- No entry -')
 const isPlaceholder = computed(() => !summaryText.value)
 const visibleTags = computed(() => {
   const lookup = new Map(props.tags.map(tag => [tag.id, tag]))
@@ -88,8 +87,12 @@ const visibleTags = computed(() => {
       <div class="relative z-10 min-w-0 flex-1 pr-1">
         <p
           class="line-clamp-2 text-[13px] leading-[1.35]"
-          :class="isPlaceholder ? 'text-center font-normal italic text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
-        >{{ summary }}</p>
+          :class="isPlaceholder ? 'text-center font-medium text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
+        >
+          <span v-if="isPlaceholder" aria-hidden="true">—</span>
+          <span v-else>{{ summaryText }}</span>
+          <span v-if="isPlaceholder" class="sr-only">No entry</span>
+        </p>
         <div v-if="visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
           <span
             v-for="tag in visibleTags"
