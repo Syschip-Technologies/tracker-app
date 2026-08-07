@@ -400,7 +400,7 @@ const returnToOverview = async () => {
             <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
               <span
                 v-if="mediaItems.length"
-                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-transparent px-1 text-[9px] font-extrabold leading-none text-primary"
+                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
                 aria-hidden="true"
               >
                 {{ mediaItems.length }}
