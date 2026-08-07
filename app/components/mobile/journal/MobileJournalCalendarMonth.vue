@@ -67,8 +67,11 @@ const cellStyle = (dateKey: string) => {
   if (!swatch) return undefined
   const color = journalSwatchColorValue(swatch)
   return {
-    backgroundColor: `color-mix(in srgb, ${color} 16%, var(--mobile-ledger-card))`,
-    color: `color-mix(in srgb, ${color} 72%, var(--mobile-ledger-heading))`
+    backgroundColor: `color-mix(in srgb, ${color} 14%, var(--mobile-ledger-card))`,
+    borderColor: dateKey === props.today
+      ? 'var(--ui-primary)'
+      : `color-mix(in srgb, ${color} 48%, var(--mobile-ledger-border))`,
+    color: `color-mix(in srgb, ${color} 68%, var(--mobile-ledger-heading))`
   }
 }
 
@@ -132,8 +135,8 @@ const dayAriaLabel = (dateKey: string) => {
           <button
             v-else
             type="button"
-            class="relative flex aspect-square items-center justify-center rounded-[10px] text-xs font-bold text-[color:var(--mobile-ledger-text)] transition-[box-shadow,transform] hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary active:scale-95 disabled:opacity-35"
-            :class="dateKey === props.today ? 'border-2 border-primary' : 'border border-transparent'"
+            class="relative flex aspect-square items-center justify-center rounded-md text-xs font-bold text-[color:var(--mobile-ledger-text)] transition-[box-shadow,transform] hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary active:scale-95 disabled:opacity-45"
+            :class="dateKey === props.today ? 'border-2 border-primary' : 'border border-[color:var(--mobile-ledger-border)]'"
             :style="cellStyle(dateKey)"
             :disabled="dateKey > props.today"
             :aria-label="dayAriaLabel(dateKey)"

@@ -70,6 +70,7 @@ const authUserId = computed(() => {
 const enabledSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value))
 const resolvedTags = computed(() => resolveJournalTags(journalTags.value, tagIds.value))
 const selectedTags = computed(() => tagIds.value.map(id => resolvedTags.value.find(tag => tag.id === id)).filter((tag): tag is JournalTag => Boolean(tag)))
+const primarySelectedTag = computed(() => selectedTags.value[0] ?? null)
 const dateValue = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
 const weekdayLabel = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(dateValue.value))
 const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(dateValue.value))
@@ -95,6 +96,7 @@ const mediaLauncherDescription = computed(() => {
   ].filter(Boolean)
   return labels.join(' · ')
 })
+const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
 const tagControlLabel = computed(() => {
   if (!selectedTags.value.length) {
     return journalTags.value.some(tag => tag.enabled) ? 'Add tags' : 'Create tags'
@@ -279,7 +281,7 @@ const returnToOverview = async () => {
           size="xs"
           color="neutral"
           variant="soft"
-          class="justify-self-start rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+          :class="[headerButtonClass, 'justify-self-start rounded-lg']"
           aria-label="Back to day overview"
           @click="returnToOverview"
         />
@@ -290,7 +292,7 @@ const returnToOverview = async () => {
             size="xs"
             color="neutral"
             variant="soft"
-            class="shrink-0 justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+            :class="[headerButtonClass, 'shrink-0 justify-center rounded-lg']"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
@@ -304,7 +306,7 @@ const returnToOverview = async () => {
             size="xs"
             color="neutral"
             variant="soft"
-            class="shrink-0 justify-center rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20 disabled:opacity-35"
+            :class="[headerButtonClass, 'shrink-0 justify-center rounded-lg']"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -315,7 +317,7 @@ const returnToOverview = async () => {
           size="xs"
           color="neutral"
           variant="soft"
-          class="justify-self-end rounded-lg bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+          :class="[headerButtonClass, 'justify-self-end rounded-lg']"
           :loading="uploading"
           aria-label="Close journal entry"
           @click="close"
@@ -426,16 +428,22 @@ const returnToOverview = async () => {
             <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
           </UButton>
           <UButton
-            icon="i-lucide-tags"
-            :label="tagControlLabel"
             size="sm"
             color="neutral"
             variant="soft"
             class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
-            :ui="{ label: 'truncate', leadingIcon: 'size-3.5 text-primary' }"
             :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
             @click="picker = { type: 'tags' }"
-          />
+          >
+            <span
+              v-if="primarySelectedTag"
+              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
+              :style="journalDotStyle(primarySelectedTag.swatch)"
+            />
+            <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
+            <span>Tags</span>
+            <span v-if="selectedTags.length" class="min-w-0 truncate font-extrabold">· {{ tagControlLabel }}</span>
+          </UButton>
         </div>
       </section>
 

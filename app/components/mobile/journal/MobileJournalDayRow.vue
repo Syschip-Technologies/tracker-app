@@ -55,9 +55,9 @@ const badgeStyle = computed(() => {
 
   const color = journalSwatchColorValue(badgeSwatch.value)
   return {
-    backgroundColor: `color-mix(in srgb, ${color} 82%, var(--mobile-ledger-heading))`,
-    borderColor: `color-mix(in srgb, ${color} 70%, transparent)`,
-    color: 'var(--color-white)'
+    backgroundColor: `color-mix(in srgb, ${color} 14%, var(--mobile-ledger-card))`,
+    borderColor: `color-mix(in srgb, ${color} 48%, var(--mobile-ledger-border))`,
+    color: `color-mix(in srgb, ${color} 68%, var(--mobile-ledger-heading))`
   }
 })
 
