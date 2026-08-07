@@ -47,6 +47,22 @@ const weekGroups = computed(() => {
   }
   return groups
 })
+
+const hasExpandedDayContent = (entry: DayEntry | null) => {
+  if (!entry) return false
+  const journalText = (entry.journalEntry ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return (entry.text ?? '').trim().length > 0
+    || journalText.length > 0
+    || (entry.mediaCount ?? 0) > 0
+}
+
+const isCompactWeek = (week: MobileJournalDay[]) => (
+  week.length > 0 && week.every(day => !hasExpandedDayContent(day.entry))
+)
 </script>
 
 <template>
@@ -73,17 +89,32 @@ const weekGroups = computed(() => {
         <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
         <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
           <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
-            <MobileJournalDayRow
-              v-for="(day, index) in week"
-              :key="day.dateKey"
-              :date-key="day.dateKey"
-              :entry="day.entry"
-              :status-series="props.statusSeries"
-              :tags="props.tags"
-              :today="props.today"
-              :class="index < week.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
-              @open="emit('open', $event)"
-            />
+            <div v-if="isCompactWeek(week)" class="flex items-stretch px-1.5">
+              <MobileJournalDayRow
+                v-for="day in week"
+                :key="day.dateKey"
+                compact
+                :date-key="day.dateKey"
+                :entry="day.entry"
+                :status-series="props.statusSeries"
+                :tags="props.tags"
+                :today="props.today"
+                @open="emit('open', $event)"
+              />
+            </div>
+            <template v-else>
+              <MobileJournalDayRow
+                v-for="(day, index) in week"
+                :key="day.dateKey"
+                :date-key="day.dateKey"
+                :entry="day.entry"
+                :status-series="props.statusSeries"
+                :tags="props.tags"
+                :today="props.today"
+                :class="index < week.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
+                @open="emit('open', $event)"
+              />
+            </template>
           </div>
         </div>
         <MobileEmptyState v-else class="mt-4" icon="i-lucide-book-heart" title="This month is yours" description="Open Today to capture the first moment." />

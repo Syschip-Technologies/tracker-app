@@ -10,6 +10,7 @@ const props = defineProps<{
   statusSeries: JournalStatusSeries[]
   tags: JournalTag[]
   today: string
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{ open: [dateKey: string] }>()
@@ -18,6 +19,13 @@ const date = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
 const weekday = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' }).format(date.value))
 const dayNumber = computed(() => date.value.getUTCDate())
 const isToday = computed(() => props.dateKey === props.today)
+const accessibleDate = computed(() => new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC'
+}).format(date.value))
 
 const selectedStatus = computed(() => {
   for (const series of props.statusSeries) {
@@ -67,12 +75,20 @@ const visibleTags = computed(() => {
 </script>
 
 <template>
-  <div>
+  <div :class="props.compact ? 'min-w-0 flex-1' : undefined">
     <button
       type="button"
-      class="relative flex min-h-[78px] w-full items-center gap-3 overflow-hidden px-3.5 py-3 text-left active:bg-[color:var(--mobile-ledger-field)]"
-      :class="isToday ? 'bg-primary/5 before:pointer-events-none before:absolute before:bottom-3 before:left-0 before:top-3 before:w-0.5 before:rounded-r-full before:bg-primary/70 dark:bg-primary/[0.07]' : ''"
+      class="relative flex w-full items-center overflow-hidden active:bg-[color:var(--mobile-ledger-field)]"
+      :class="[
+        props.compact ? 'min-h-14 justify-center px-1 py-2 text-center' : 'min-h-[78px] gap-3 px-3.5 py-3 text-left',
+        isToday
+          ? props.compact
+            ? 'bg-primary/5 dark:bg-primary/[0.07]'
+            : 'bg-primary/5 before:pointer-events-none before:absolute before:bottom-3 before:left-0 before:top-3 before:w-0.5 before:rounded-r-full before:bg-primary/70 dark:bg-primary/[0.07]'
+          : ''
+      ]"
       :aria-current="isToday ? 'date' : undefined"
+      :aria-label="props.compact ? `Open ${accessibleDate}` : undefined"
       @click="emit('open', props.dateKey)"
     >
       <div
@@ -84,33 +100,35 @@ const visibleTags = computed(() => {
         <span class="mt-0.5 font-display text-[17px] font-black leading-none">{{ dayNumber }}</span>
       </div>
 
-      <div class="relative z-10 min-w-0 flex-1 pr-1">
-        <p
-          class="line-clamp-2 text-[13px] leading-[1.35]"
-          :class="isPlaceholder ? 'text-center font-medium text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
-        >
-          <span v-if="isPlaceholder" aria-hidden="true">. . .</span>
-          <span v-else>{{ summaryText }}</span>
-          <span v-if="isPlaceholder" class="sr-only">No entry</span>
-        </p>
-        <div v-if="visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
-          <span
-            v-for="tag in visibleTags"
-            :key="tag.id"
-            class="inline-flex max-w-24 items-center gap-1 truncate rounded-full bg-[color:var(--mobile-ledger-field)] px-2 py-0.5 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]"
+      <template v-if="!props.compact">
+        <div class="relative z-10 min-w-0 flex-1 pr-1">
+          <p
+            class="line-clamp-2 text-[13px] leading-[1.35]"
+            :class="isPlaceholder ? 'text-center font-medium text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
           >
-            <span class="size-1 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />
-            {{ tag.label }}
-          </span>
-          <span v-if="(props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
-            <UIcon name="i-lucide-images" class="size-3" />{{ props.entry?.mediaCount }}
-          </span>
+            <span v-if="isPlaceholder" aria-hidden="true">. . .</span>
+            <span v-else>{{ summaryText }}</span>
+            <span v-if="isPlaceholder" class="sr-only">No entry</span>
+          </p>
+          <div v-if="visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
+            <span
+              v-for="tag in visibleTags"
+              :key="tag.id"
+              class="inline-flex max-w-24 items-center gap-1 truncate rounded-full bg-[color:var(--mobile-ledger-field)] px-2 py-0.5 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]"
+            >
+              <span class="size-1 rounded-full" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" />
+              {{ tag.label }}
+            </span>
+            <span v-if="(props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
+              <UIcon name="i-lucide-images" class="size-3" />{{ props.entry?.mediaCount }}
+            </span>
+          </div>
         </div>
-      </div>
 
-      <div v-if="props.entry?.mediaThumbUrl" class="absolute -right-px inset-y-0 w-[42%] overflow-hidden">
-        <img :src="props.entry.mediaThumbPreviewUrl || props.entry.mediaThumbUrl" alt="" class="h-full w-full object-cover opacity-50 [mask-image:linear-gradient(to_right,transparent_0%,black_48%,black_100%)]" />
-      </div>
+        <div v-if="props.entry?.mediaThumbUrl" class="absolute -right-px inset-y-0 w-[42%] overflow-hidden">
+          <img :src="props.entry.mediaThumbPreviewUrl || props.entry.mediaThumbUrl" alt="" class="h-full w-full object-cover opacity-50 [mask-image:linear-gradient(to_right,transparent_0%,black_48%,black_100%)]" />
+        </div>
+      </template>
     </button>
   </div>
 </template>
