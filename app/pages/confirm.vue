@@ -136,8 +136,14 @@ const trackSignupCompleted = (userId: string | null | undefined) => {
 const isProcessing = ref(false);
 const isVerified = ref(false);
 const email = ref('');
-const otpCode = ref('');
+const otpDigits = ref<string[]>([]);
+const otpCode = computed(() => otpDigits.value.join(''));
 const loading = ref(false);
+const resendLoading = ref(false);
+const resendSeconds = ref(60);
+const resendMessage = ref('');
+let resendTimer: ReturnType<typeof setInterval> | null = null;
+let lastSubmittedOtp = '';
 
 // Display error - use authError from composable
 const displayError = computed(() => authError.value?.message || '');
@@ -147,6 +153,7 @@ const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be 6 digits');
 
 // Verify OTP code
 const verifyOtp = async () => {
+  if (loading.value || isVerified.value) return;
   const validation = otpSchema.safeParse(otpCode.value);
   if (!validation.success) {
     setError(validation.error.issues[0]?.message || 'Invalid OTP format', 'form');
@@ -192,11 +199,56 @@ const verifyOtp = async () => {
       }
     }
   } catch (err: any) {
+    lastSubmittedOtp = '';
     setError(normalizeAuthError(err, 'Failed to verify OTP'), 'form');
   } finally {
     loading.value = false;
   }
 };
+
+const stopResendTimer = () => {
+  if (resendTimer) {
+    clearInterval(resendTimer);
+    resendTimer = null;
+  }
+};
+
+const startResendTimer = () => {
+  stopResendTimer();
+  resendSeconds.value = 60;
+  resendTimer = setInterval(() => {
+    resendSeconds.value = Math.max(0, resendSeconds.value - 1);
+    if (resendSeconds.value === 0) stopResendTimer();
+  }, 1000);
+};
+
+const resendVerification = async () => {
+  if (!email.value || resendLoading.value || resendSeconds.value > 0) return;
+  resendLoading.value = true;
+  resendMessage.value = '';
+  clearError();
+  try {
+    await $fetch('/api/auth/resend-verification', {
+      method: 'POST',
+      body: { email: email.value }
+    });
+    resendMessage.value = 'A fresh code is on its way.';
+    startResendTimer();
+  } catch (value) {
+    setError(normalizeAuthError(value, 'Could not resend the code. Please try again.'), 'form');
+  } finally {
+    resendLoading.value = false;
+  }
+};
+
+watch(otpDigits, (digits) => {
+  const code = digits.join('');
+  if (authError.value?.type === 'form') clearError();
+  if (code.length === 6 && /^\d{6}$/.test(code) && code !== lastSubmittedOtp) {
+    lastSubmittedOtp = code;
+    void verifyOtp();
+  }
+}, { deep: true });
 
 const publishPopupAuthResult = (status: 'success' | 'error', message?: string) => {
   const payload = { type: 'supabase:auth:oauth', status, message, sentAt: Date.now() };
@@ -364,6 +416,8 @@ onMounted(async () => {
     email.value = storedEmail;
   }
 
+  if (isFromSignup.value) startResendTimer();
+
   // If coming from link, handle verification
   if (isFromLink.value) {
     await handleLinkVerification();
@@ -398,181 +452,129 @@ onMounted(async () => {
 
 // Cleanup
 onUnmounted(() => {
+  stopResendTimer();
   sessionStorage.removeItem('pendingVerificationEmail');
 });
 </script>
 
 <template>
-  <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
-    <div class="w-full max-w-4xl">
-      <!-- Link verification variant (simple spinner + status) -->
-      <UCard v-if="isFromLink" class="w-full max-w-sm mx-auto">
-        <template #header>
-          <div class="flex items-center gap-3">
-            <div v-if="isProcessing" class="animate-spin h-5 w-5 border-2 border-primary border-t-transparent rounded-full" />
-            <UIcon
-              v-else-if="displayError"
-              name="i-lucide-x-circle"
-              class="h-5 w-5 text-error"
-            />
-            <UIcon
-              v-else-if="isVerified"
-              name="i-lucide-check-circle"
-              class="h-5 w-5 text-success"
-            />
-            <h1 class="text-xl font-semibold">
-              {{
-                displayError ? 'Verification Failed' :
-                isVerified ? 'Verified!' :
-                'Verifying...'
-              }}
-            </h1>
+  <AuthShell
+    :title="isFromSignup ? 'Verify your email' : (displayError ? 'Verification failed' : isVerified ? 'You’re verified' : 'Verifying your email')"
+    :description="isFromSignup ? `We sent a six-digit code to ${email}` : ''"
+    :show-brand="!isFromSignup"
+    :back-label="isFromSignup ? 'Sign up' : ''"
+    compact
+    @back="navigateTo('/login?tab=signup')"
+  >
+    <template v-if="isFromSignup" #leading>
+      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-blue-50 text-[color:var(--auth-primary)]">
+        <UIcon name="i-lucide-mail" class="size-6" />
+      </div>
+    </template>
+
+    <UCard v-if="isFromSignup" class="auth-card">
+      <Transition
+        mode="out-in"
+        enter-active-class="transition-all duration-200 ease-out"
+        enter-from-class="opacity-0 scale-95"
+        enter-to-class="opacity-100 scale-100"
+      >
+        <div v-if="isVerified" key="verified" class="py-8 text-center" role="status">
+          <div class="mx-auto grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+            <UIcon name="i-lucide-check" class="size-8" />
           </div>
-        </template>
-
-        <UAlert
-          v-if="displayError"
-          color="error"
-          variant="subtle"
-          :title="displayError"
-          class="mb-4"
-        />
-
-        <p v-if="isProcessing" class="text-sm text-muted">
-          Verifying your email. Please wait...
-        </p>
-
-        <p v-if="isVerified" class="text-sm text-muted">
-          Email verified successfully! Redirecting in 3 seconds...
-        </p>
-
-        <!-- Action options for errors -->
-        <div v-if="displayError" class="mt-4 space-y-3">
-          <p class="text-sm text-muted">
-            Please return to the login page to try again.
-          </p>
-
-          <!-- Show sign in button -->
-            <UButton
-              block
-              color="primary"
-              @click="goToLogin"
-            >
-              Go to Sign In
-            </UButton>
+          <p class="mt-4 font-display text-xl font-bold">Email verified</p>
+          <p class="mt-1 text-sm text-[color:var(--auth-text-muted)]">Opening your journal…</p>
         </div>
-      </UCard>
 
-      <!-- Signup verification variant (dual verification: link + OTP) -->
-      <UCard v-else-if="isFromSignup" class="w-full">
-        <template #header>
-          <div class="flex items-center gap-3">
-            <UIcon name="i-lucide-mail-check" class="h-6 w-6 text-primary flex-shrink-0" />
-            <div class="flex flex-col gap-1">
-              <h1 class="text-2xl font-bold">Verify Your Email</h1>
-              <p class="text-sm text-muted">
-                We've sent a verification email to <span class="font-medium text-default">{{ email }}</span>
-              </p>
-            </div>
-          </div>
-        </template>
+        <div v-else key="code" class="space-y-5">
+          <UAlert
+            v-if="displayError"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            :title="displayError"
+            class="auth-inline-alert"
+          />
 
-        <UAlert
-          v-if="displayError"
-          color="error"
-          variant="subtle"
-          :title="displayError"
-          class="mb-6"
-        />
-
-        <!-- Dual verification options with OR divider -->
-        <div class="relative grid md:grid-cols-[1fr_auto_1fr] gap-8 md:gap-12">
-          <!-- Left: Click link instruction -->
-          <div class="space-y-4">
-            <div class="flex items-center gap-3 mb-4">
-              <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <UIcon name="i-lucide-link" class="h-5 w-5" />
-              </div>
-              <h3 class="text-lg font-semibold">Click the Link</h3>
-            </div>
-            <p class="text-sm text-muted leading-relaxed">
-              Open your email and click the verification link to instantly verify your account.
-            </p>
-            <div class="p-4 bg-muted/30 rounded-lg border border-[var(--ui-border)]">
-              <div class="flex gap-3">
-                <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <UIcon name="i-lucide-lightbulb" class="h-4 w-4" />
-                </div>
-                <p class="text-xs text-muted leading-relaxed">
-                  Check your spam or promotions folder if you don't see the email in your inbox
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Center: OR divider -->
-          <div class="hidden md:flex flex-col items-center justify-between py-4">
-            <div class="w-px flex-1 bg-[var(--ui-border)]"/>
-            <span class="py-1 text-xs font-medium tracking-wide text-muted">OR</span>
-            <div class="w-px flex-1 bg-[var(--ui-border)]"/>
-          </div>
-
-          <!-- Mobile OR divider -->
-          <div class="md:hidden flex items-center gap-4 -my-2">
-            <div class="flex-1 h-px bg-[var(--ui-border)]"/>
-            <span class="text-xs font-semibold uppercase tracking-[0.3em] text-muted">or</span>
-            <div class="flex-1 h-px bg-[var(--ui-border)]"/>
-          </div>
-
-          <!-- Right: OTP entry -->
-          <div class="space-y-4">
-            <div class="flex items-center gap-3 mb-4">
-              <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <UIcon name="i-lucide-key-round" class="h-5 w-5" />
-              </div>
-              <h3 class="text-lg font-semibold">Enter the Code</h3>
-            </div>
-            <p class="text-sm text-muted leading-relaxed mb-4">
-              Enter the 6-digit verification code from your email:
-            </p>
-            <UInput
-              v-model="otpCode"
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9]*"
-              placeholder="000000"
-              maxlength="6"
-              :disabled="loading || isVerified"
+          <div class="flex justify-center">
+            <UPinInput
+              v-model="otpDigits"
+              type="number"
+              otp
+              autofocus
+              :length="6"
               size="xl"
-              class="[&_input]:text-center [&_input]:text-2xl [&_input]:font-mono [&_input]:tracking-[0.5em] [&_input]:pl-4"
-              @keyup.enter="verifyOtp"
+              :disabled="loading"
+              class="w-full justify-center"
+              :ui="{ base: 'size-11 rounded-xl text-lg font-bold sm:size-12' }"
+              aria-label="Six-digit verification code"
             />
+          </div>
+
+          <UButton
+            block
+            color="primary"
+            variant="solid"
+            size="xl"
+            :loading="loading"
+            :disabled="otpCode.length !== 6"
+            class="login-auth-action"
+            @click="verifyOtp"
+          >
+            Verify email
+          </UButton>
+
+          <div class="text-center text-sm text-[color:var(--auth-text-muted)]" aria-live="polite">
+            <p v-if="resendMessage" class="mb-1 font-semibold text-emerald-700">{{ resendMessage }}</p>
+            <span v-if="resendSeconds > 0">Resend available in 0:{{ String(resendSeconds).padStart(2, '0') }}</span>
             <UButton
-              :loading="loading"
-              :disabled="otpCode.length !== 6 || loading || isVerified"
-              size="lg"
-              block
-              @click="verifyOtp"
+              v-else
+              color="primary"
+              variant="link"
+              class="min-h-11"
+              :loading="resendLoading"
+              @click="resendVerification"
             >
-              <UIcon name="i-lucide-check-circle" class="mr-2" />
-              Verify Code
+              Resend code
             </UButton>
           </div>
-        </div>
-      </UCard>
 
-      <!-- Fallback for direct access without params -->
-      <UCard v-else class="w-full max-w-sm mx-auto">
-        <template #header>
-          <h1 class="text-xl font-semibold">Email Verification</h1>
-        </template>
-        <p class="text-sm text-muted mb-4">
-          This page is for email verification. Please sign up or check your email for a verification link.
+          <p class="text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
+            You can also verify by opening the link in the same email.
+          </p>
+        </div>
+      </Transition>
+    </UCard>
+
+    <UCard v-else-if="isFromLink" class="auth-card">
+      <div class="flex flex-col items-center py-7 text-center">
+        <UIcon v-if="isProcessing" name="i-lucide-loader-circle" class="size-8 animate-spin text-[color:var(--auth-primary)]" />
+        <div v-else-if="isVerified" class="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+          <UIcon name="i-lucide-check" class="size-7" />
+        </div>
+        <div v-else class="grid size-14 place-items-center rounded-full bg-red-50 text-red-700">
+          <UIcon name="i-lucide-x" class="size-7" />
+        </div>
+
+        <p class="mt-4 text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
+          {{ isProcessing ? 'Please wait while we securely confirm your link.' : isVerified ? 'Your email is confirmed. Opening your journal…' : displayError }}
         </p>
-        <UButton block @click="goToLogin">
-          Go to Login
+        <UButton v-if="displayError" block color="primary" variant="solid" size="xl" class="login-auth-action mt-5" @click="goToLogin">
+          Return to sign in
         </UButton>
-      </UCard>
-    </div>
-  </div>
+      </div>
+    </UCard>
+
+    <UCard v-else class="auth-card">
+      <div class="space-y-4 text-center">
+        <p class="text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
+          Start from sign up, or open the verification link from your email.
+        </p>
+        <UButton block color="primary" variant="solid" size="xl" class="login-auth-action" @click="goToLogin">
+          Go to sign in
+        </UButton>
+      </div>
+    </UCard>
+  </AuthShell>
 </template>

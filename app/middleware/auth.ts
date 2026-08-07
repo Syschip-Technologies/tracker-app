@@ -13,6 +13,6 @@ export default defineNuxtRouteMiddleware(() => {
   }
 
   if (!user.value && !session.value && !isDemo) {
-    return navigateTo('/login')
+    return navigateTo(isCapacitorNativeRuntime() ? '/native-launch' : '/login')
   }
 })
