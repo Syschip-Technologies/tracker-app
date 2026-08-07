@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui'
 import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
 
 const props = defineProps<{
@@ -17,17 +16,9 @@ const emit = defineEmits<{
   'update:sortOrder': [value: JournalSortOrder]
 }>()
 
-const viewOptions = [
-  { value: 'list' as const, label: 'List', icon: 'i-lucide-list' },
-  { value: 'calendar' as const, label: 'Calendar', icon: 'i-lucide-calendar-days' }
-]
-const activeView = computed(() => viewOptions.find(option => option.value === props.view) ?? viewOptions[0]!)
-const viewMenuItems = computed<DropdownMenuItem[][]>(() => [viewOptions.map(option => ({
-  label: option.label,
-  icon: option.icon,
-  trailingIcon: props.view === option.value ? 'i-lucide-check' : undefined,
-  onSelect: () => emit('update:view', option.value)
-}))])
+const alternateView = computed(() => props.view === 'list'
+  ? { value: 'calendar' as const, label: 'calendar', icon: 'i-lucide-calendar-days' }
+  : { value: 'list' as const, label: 'list', icon: 'i-lucide-list' })
 </script>
 
 <template>
@@ -74,16 +65,15 @@ const viewMenuItems = computed<DropdownMenuItem[][]>(() => [viewOptions.map(opti
         :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
         @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
       />
-      <UDropdownMenu :items="viewMenuItems" :content="{ align: 'end', side: 'bottom', sideOffset: 6 }">
-        <UButton
-          :icon="activeView.icon"
-          size="sm"
-          color="neutral"
-          variant="soft"
-          class="size-9 justify-center rounded-xl bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
-          :aria-label="`Change view. Current view: ${activeView.label}`"
-        />
-      </UDropdownMenu>
+      <UButton
+        :icon="alternateView.icon"
+        size="sm"
+        color="neutral"
+        variant="soft"
+        class="size-9 justify-center rounded-xl bg-white/10 text-white hover:bg-white/15 active:bg-white/20"
+        :aria-label="`Switch to ${alternateView.label} view`"
+        @click="emit('update:view', alternateView.value)"
+      />
     </div>
   </header>
 </template>
