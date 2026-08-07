@@ -89,7 +89,7 @@ const visibleTags = computed(() => {
           class="line-clamp-2 text-[13px] leading-[1.35]"
           :class="isPlaceholder ? 'text-center font-medium text-[color:var(--mobile-ledger-muted)]' : 'font-semibold text-[color:var(--mobile-ledger-heading)]'"
         >
-          <span v-if="isPlaceholder" aria-hidden="true">—</span>
+          <span v-if="isPlaceholder" aria-hidden="true">. . .</span>
           <span v-else>{{ summaryText }}</span>
           <span v-if="isPlaceholder" class="sr-only">No entry</span>
         </p>
