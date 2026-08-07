@@ -2681,7 +2681,7 @@ onBeforeUnmount(() => {
                       v-model="journalEntry"
                       content-type="markdown"
                       :editable="!isReadonlyExample"
-                      :placeholder="{ placeholder: 'Write what you want to remember...', mode: 'firstLine' }"
+                    :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
                       class="flex min-h-0 flex-1 flex-col"
                       :ui="{
                         root: 'flex min-h-0 flex-1 flex-col',
