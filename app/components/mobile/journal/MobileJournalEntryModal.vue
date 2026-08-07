@@ -479,16 +479,6 @@ const returnToOverview = async () => {
           <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
         </div>
         <div v-else class="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            class="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary disabled:opacity-40"
-            :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
-            aria-label="Add media"
-            @click="fileInput?.click()"
-          >
-            <UIcon name="i-lucide-plus" class="size-5" />
-            <span class="text-[10px] font-extrabold">Add</span>
-          </button>
           <div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
             <button
               type="button"
@@ -515,6 +505,18 @@ const returnToOverview = async () => {
               @click.stop="removeMedia(item)"
             />
           </div>
+          <button
+            type="button"
+            class="group flex aspect-square items-center justify-center rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:bg-primary/15 disabled:opacity-40"
+            :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
+            aria-label="Add media"
+            @click="fileInput?.click()"
+          >
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-2 text-[11px] font-extrabold transition-colors group-hover:bg-primary/15 group-active:bg-primary/20">
+              <UIcon name="i-lucide-plus" class="size-4" aria-hidden="true" />
+              <span>Add</span>
+            </span>
+          </button>
         </div>
         <p v-if="mediaError" class="mt-3 text-sm font-semibold text-error" role="alert">{{ mediaError }}</p>
       </section>
