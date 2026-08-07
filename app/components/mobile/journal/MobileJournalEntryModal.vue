@@ -341,7 +341,7 @@ const returnToOverview = async () => {
             variant="ghost"
             class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
             :class="activeWorkspace === option.value
-              ? '!bg-[color:var(--mobile-ledger-header-text)] text-primary shadow-sm hover:!bg-[color:var(--mobile-ledger-header-text)] active:!bg-[color:var(--mobile-ledger-header-text)]'
+              ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
               : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
             :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
             :aria-pressed="activeWorkspace === option.value"
@@ -351,14 +351,16 @@ const returnToOverview = async () => {
               <UIcon :name="option.icon" class="size-4" aria-hidden="true" />
               <span
                 v-if="hasJournalContent"
-                class="absolute -right-1 -top-1 size-1.5 rounded-full bg-primary ring-2"
-                :class="activeWorkspace === 'journal' ? 'ring-[color:var(--mobile-ledger-header-text)]' : 'ring-[color:var(--mobile-ledger-header-solid)]'"
+                class="absolute -right-1 -top-1 size-1.5 rounded-full ring-2"
+                :class="activeWorkspace === 'journal'
+                  ? 'bg-[color:var(--ui-primary-foreground)] ring-primary'
+                  : 'bg-primary ring-[color:var(--mobile-ledger-header-solid)]'"
                 aria-hidden="true"
               />
             </span>
             <span
               v-else-if="mediaItems.length"
-              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary tabular-nums"
+              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-black/15 px-1 text-[9px] font-extrabold leading-none text-current tabular-nums ring-1 ring-inset ring-black/10"
               aria-hidden="true"
             >
               {{ mediaItems.length }}
