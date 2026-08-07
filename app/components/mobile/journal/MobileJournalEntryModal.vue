@@ -373,9 +373,9 @@ const returnToOverview = async () => {
               class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
               :style="journalDotStyle(selectedOption(series.id)!.swatch)"
             />
+            <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
             <span>{{ series.label }}</span>
             <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
-            <UIcon v-if="!selectedOption(series.id)" name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
           </UButton>
           <UButton
             icon="i-lucide-tags"
