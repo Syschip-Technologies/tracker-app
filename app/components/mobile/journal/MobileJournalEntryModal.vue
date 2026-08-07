@@ -329,7 +329,7 @@ const returnToOverview = async () => {
         aria-label="Journal entry workspace"
       >
         <div
-          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-black/15 p-1 ring-1 ring-inset ring-white/10"
+          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 px-1 py-2 ring-1 ring-inset ring-primary/25"
           role="group"
           aria-label="Choose entry workspace"
         >
@@ -337,12 +337,12 @@ const returnToOverview = async () => {
             v-for="option in workspaceOptions"
             :key="option.value"
             size="xs"
-            color="neutral"
+            color="primary"
             variant="ghost"
             class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
             :class="activeWorkspace === option.value
-              ? '!bg-white/95 text-[color:var(--mobile-ledger-header-solid)] shadow-sm hover:!bg-white active:!bg-white'
-              : '!bg-transparent text-white/65 hover:!bg-white/10 hover:text-white active:!bg-white/15'"
+              ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-[0_2px_6px_rgb(0_0_0/0.18)] hover:!bg-primary active:!bg-primary/90'
+              : '!bg-transparent text-white/70 hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
             :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
             :aria-pressed="activeWorkspace === option.value"
             @click="selectContentTab(option.value)"
@@ -351,14 +351,16 @@ const returnToOverview = async () => {
               <UIcon :name="option.icon" class="size-4" aria-hidden="true" />
               <span
                 v-if="hasJournalContent"
-                class="absolute -right-1 -top-1 size-1.5 rounded-full bg-primary ring-2"
-                :class="activeWorkspace === 'journal' ? 'ring-white' : 'ring-[color:var(--mobile-ledger-header-solid)]'"
+                class="absolute -right-1 -top-1 size-1.5 rounded-full ring-2"
+                :class="activeWorkspace === 'journal'
+                  ? 'bg-[color:var(--ui-primary-foreground)] ring-primary'
+                  : 'bg-primary ring-[color:var(--mobile-ledger-header-solid)]'"
                 aria-hidden="true"
               />
             </span>
             <span
               v-else-if="mediaItems.length"
-              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary tabular-nums"
+              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/15 px-1 text-[9px] font-extrabold leading-none text-current tabular-nums ring-1 ring-inset ring-white/15"
               aria-hidden="true"
             >
               {{ mediaItems.length }}
@@ -502,7 +504,7 @@ const returnToOverview = async () => {
             :items="editorToolbarItems"
             size="sm"
             variant="ghost"
-            class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-1"
+            class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-2"
             :ui="{ base: 'flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain touch-pan-x' }"
           />
         </UEditor>
