@@ -108,79 +108,66 @@
     .hb-row-content > .hb-row-check,
     .hb-row-content > .hb-row-trail { margin-top: 1px; }
 
-    /* ── Progress value — now shown as a sub-line below the title, not inline ── */
-    .hb-row-meta { margin-top: 2px; display: flex; align-items: center; gap: 5px; }
+    /* ── Progress badge — right-side direct sibling of hb-row-body inside hb-row-content ── */
     .hb-row-prog {
+      flex-shrink: 0; white-space: nowrap; align-self: center;
       font-size: 10px; font-weight: 700; font-family: var(--ff-body);
       color: var(--hb-muted);
       background: var(--hb-soft);
       border: 1px solid var(--hb-line);
-      border-radius: 4px;
-      padding: 1px 5px;
+      border-radius: 5px;
+      padding: 2px 6px;
       letter-spacing: 0.01em;
     }
     .hb-row-prog.warn  { color: var(--hb-amber); background: var(--hb-amber-soft); border-color: color-mix(in srgb, var(--hb-amber) 22%, transparent); }
     .hb-row-prog.done  { color: var(--hb-green); background: var(--hb-green-soft); border-color: color-mix(in srgb, var(--hb-green) 22%, transparent); }
-    .hb-row-prog.pending { color: var(--hb-muted); font-style: italic; }
+    .hb-row-prog.blank { opacity: 0.45; }
     /* Trailing check indicator (completed habits) */
-    .hb-row-check { width: 22px; height: 22px; border-radius: 50%; background: var(--hb-green); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .hb-row-check { width: 22px; height: 22px; border-radius: 50%; background: var(--hb-green); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; align-self: center; }
     .hb-row-check svg { width: 12px; height: 12px; }
 
-    /* ── History v1 — Segmented Track (unchanged, card 1 no-history baseline) ── */
-    .hb-track { display: flex; gap: 2px; height: 6px; margin-top: 6px; }
-    .hb-track i { flex: 1; border-radius: 2px; background: var(--hb-line); font-style: normal; }
-    .hb-track i.success { background: var(--hb-green); }
-    .hb-track i.warn { background: var(--hb-amber); }
-    .hb-track i.err { background: var(--hb-red); }
-    .hb-track i.today { box-shadow: 0 0 0 1.5px var(--hb-blue); }
-
-    /* ── History v2 — Pip Track: 7 uniform rounded-square cells, color-only signal.
-       Cleaner than bar heights — the left-to-right fill wash already shows magnitude.
-       Today's pip gets a subtle ring outline. */
-    .hb-pips { display: flex; gap: 3px; margin-top: 7px; }
+    /* ── History v2 — Opacity-graded pips (card 2, inline below title).
+       Dual encoding: color = status quality, opacity = magnitude (how much done).
+       Three levels: .hi (full), .mid (partial), .low (low) + unstyled = empty.
+       Pre-attentive perception handles both channels simultaneously — low cognitive load. */
+    .hb-pips { display: flex; gap: 3px; margin-top: 6px; }
     .hb-pips i {
-      flex: 1; height: 7px; border-radius: 3px;
+      flex: 1; height: 6px; border-radius: 3px;
       background: var(--hb-line); font-style: normal;
+      opacity: 1;
     }
+    /* status via color */
     .hb-pips i.success { background: var(--hb-green); }
     .hb-pips i.warn    { background: var(--hb-amber); }
     .hb-pips i.err     { background: var(--hb-red); }
-    .hb-pips i.today   {
-      outline: 1.5px solid var(--hb-blue);
-      outline-offset: 1.5px;
-    }
+    /* magnitude via opacity — unstyled = empty (line color, subtle) */
+    .hb-pips i.hi  { opacity: 1; }
+    .hb-pips i.mid { opacity: 0.55; }
+    .hb-pips i.low { opacity: 0.25; }
+    /* today ring */
+    .hb-pips i.today { outline: 1.5px solid var(--hb-blue); outline-offset: 1.5px; }
 
-    /* ── History v3 — Right-aligned dot row: dots whose diameter encodes relative
-       magnitude. 3 sizes (sm/md/lg). Color encodes status. More refined than
-       bar-height sparklines at this compact size. */
-    .hb-row-trail { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
-    .hb-dotrow { display: flex; align-items: center; gap: 3px; height: 14px; }
-    .hb-dotrow i {
-      border-radius: 50%; background: var(--hb-line); font-style: normal;
-      flex-shrink: 0; transition: width 0.15s, height 0.15s;
+    /* ── History v3 — Saturation-encoded heat squares (card 3, right trail).
+       Same dual encoding as pips but via color-mix saturation instead of opacity.
+       Full status color = 100% magnitude; progressively desaturated toward neutral base.
+       Reads as a 7-day contribution heatmap: grey = no data, full color = goal met.
+       Saturation is more legible than opacity in dark mode where opacity creates
+       unwanted transparency on dark backgrounds. */
+    .hb-row-trail { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .hb-heat { display: flex; align-items: center; gap: 2.5px; }
+    .hb-heat i {
+      width: 8px; height: 8px; border-radius: 2px;
+      background: var(--hb-line); font-style: normal;
     }
-    /* size variants */
-    .hb-dotrow i       { width: 4px; height: 4px; }   /* empty / unknown */
-    .hb-dotrow i.sm    { width: 5px; height: 5px; }
-    .hb-dotrow i.md    { width: 7px; height: 7px; }
-    .hb-dotrow i.lg    { width: 10px; height: 10px; }
-    /* colour variants */
-    .hb-dotrow i.success { background: var(--hb-green); }
-    .hb-dotrow i.warn    { background: var(--hb-amber); }
-    .hb-dotrow i.err     { background: var(--hb-red); }
-    /* today marker — ring */
-    .hb-dotrow i.today   { box-shadow: 0 0 0 1.5px var(--hb-blue); }
-    /* progress value label for trail layout */
-    .hb-trail-val {
-      font-size: 10px; font-weight: 700; font-family: var(--ff-body);
-      color: var(--hb-muted);
-      background: var(--hb-soft);
-      border: 1px solid var(--hb-line);
-      border-radius: 4px;
-      padding: 1px 5px;
-    }
-    .hb-trail-val.warn  { color: var(--hb-amber); background: var(--hb-amber-soft); border-color: color-mix(in srgb, var(--hb-amber) 22%, transparent); }
-    .hb-trail-val.done  { color: var(--hb-green); background: var(--hb-green-soft); border-color: color-mix(in srgb, var(--hb-green) 22%, transparent); }
+    /* magnitude via saturation — default = empty (neutral line color) */
+    .hb-heat i.success { background: color-mix(in srgb, var(--hb-green) var(--sat, 25%), var(--hb-line)); }
+    .hb-heat i.warn    { background: color-mix(in srgb, var(--hb-amber) var(--sat, 25%), var(--hb-line)); }
+    .hb-heat i.err     { background: color-mix(in srgb, var(--hb-red)   var(--sat, 25%), var(--hb-line)); }
+    .hb-heat i.hi  { --sat: 100%; }
+    .hb-heat i.mid { --sat: 60%; }
+    .hb-heat i.low { --sat: 30%; }
+    /* today ring */
+    .hb-heat i.today { outline: 1.5px solid var(--hb-blue); outline-offset: 1px; }
 
     .hb-empty-day { text-align: center; padding: 30px 20px; }
     .hb-empty-day svg { width: 26px; height: 26px; color: var(--hb-faint); margin-bottom: 8px; }
@@ -463,8 +450,8 @@
                       <span class="hb-row-title">Exercise</span>
                       <span class="hb-streak"><svg><use href="#ic-flame"/></svg>6</span>
                     </div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">1 / 4 this week</span></div>
                   </div>
+                  <span class="hb-row-prog warn">1 / 4</span>
                 </div>
               </div>
               <div class="hb-row">
@@ -473,8 +460,8 @@
                   <div class="hb-row-icon attn"><svg><use href="#ic-briefcase"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Hours Worked</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">1h / 3h</span></div>
                   </div>
+                  <span class="hb-row-prog warn">1h / 3h</span>
                 </div>
               </div>
               <div class="hb-row">
@@ -483,8 +470,8 @@
                   <div class="hb-row-icon attn"><svg><use href="#ic-cookie"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">No Junk Food</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog pending">Not logged yet</span></div>
                   </div>
+                  <span class="hb-row-prog blank">—</span>
                 </div>
               </div>
             </div>
@@ -503,8 +490,8 @@
                       <span class="hb-row-title">Jogging</span>
                       <span class="hb-streak"><svg><use href="#ic-flame"/></svg>3</span>
                     </div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">20m / 60m</span></div>
                   </div>
+                  <span class="hb-row-prog warn">20m / 60m</span>
                 </div>
               </div>
               <div class="hb-row">
@@ -513,8 +500,8 @@
                   <div class="hb-row-icon"><svg><use href="#ic-smartphone"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Phone Screen Time</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">45m / 3h</span></div>
                   </div>
+                  <span class="hb-row-prog warn">45m / 3h</span>
                 </div>
               </div>
             </div>
@@ -530,7 +517,6 @@
                   <div class="hb-row-icon" style="background:var(--hb-green-soft); color:var(--hb-green);"><svg><use href="#ic-repeat"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Monthly Eat Outs</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog done">Done ✓</span></div>
                   </div>
                   <div class="hb-row-check"><svg><use href="#ic-check"/></svg></div>
                 </div>
@@ -582,11 +568,12 @@
                       <span class="hb-row-title">Exercise</span>
                       <span class="hb-streak"><svg><use href="#ic-flame"/></svg>6</span>
                     </div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">1 / 4 this week</span></div>
+                    <!-- opacity = magnitude, color = status -->
                     <div class="hb-pips">
-                      <i class="success"></i><i class="warn"></i><i class="warn"></i><i class="warn"></i><i class="warn"></i><i></i><i class="today warn"></i>
+                      <i class="success hi"></i><i class="warn mid"></i><i class="warn mid"></i><i class="warn low"></i><i class="warn low"></i><i></i><i class="today warn low"></i>
                     </div>
                   </div>
+                  <span class="hb-row-prog warn">1 / 4</span>
                 </div>
               </div>
               <div class="hb-row">
@@ -595,11 +582,11 @@
                   <div class="hb-row-icon attn"><svg><use href="#ic-briefcase"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Hours Worked</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">1h / 3h</span></div>
                     <div class="hb-pips">
-                      <i class="err"></i><i></i><i class="warn"></i><i class="success"></i><i class="warn"></i><i></i><i class="today warn"></i>
+                      <i class="err low"></i><i></i><i class="warn mid"></i><i class="success hi"></i><i class="warn mid"></i><i></i><i class="today warn low"></i>
                     </div>
                   </div>
+                  <span class="hb-row-prog warn">1h / 3h</span>
                 </div>
               </div>
               <div class="hb-row">
@@ -608,11 +595,11 @@
                   <div class="hb-row-icon attn"><svg><use href="#ic-cookie"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">No Junk Food</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog pending">Not logged yet</span></div>
                     <div class="hb-pips">
-                      <i class="success"></i><i class="success"></i><i class="success"></i><i class="success"></i><i class="success"></i><i class="success"></i><i class="today"></i>
+                      <i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="today"></i>
                     </div>
                   </div>
+                  <span class="hb-row-prog blank">—</span>
                 </div>
               </div>
             </div>
@@ -631,11 +618,11 @@
                       <span class="hb-row-title">Jogging</span>
                       <span class="hb-streak"><svg><use href="#ic-flame"/></svg>3</span>
                     </div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">20m / 60m</span></div>
                     <div class="hb-pips">
-                      <i class="success"></i><i class="success"></i><i class="success"></i><i class="success"></i><i class="warn"></i><i></i><i class="today warn"></i>
+                      <i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="warn mid"></i><i></i><i class="today warn low"></i>
                     </div>
                   </div>
+                  <span class="hb-row-prog warn">20m / 60m</span>
                 </div>
               </div>
               <div class="hb-row">
@@ -644,11 +631,11 @@
                   <div class="hb-row-icon"><svg><use href="#ic-smartphone"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Phone Screen Time</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">45m / 3h</span></div>
                     <div class="hb-pips">
-                      <i></i><i></i><i></i><i></i><i></i><i></i><i class="today success"></i>
+                      <i></i><i></i><i></i><i></i><i></i><i></i><i class="today success low"></i>
                     </div>
                   </div>
+                  <span class="hb-row-prog warn">45m / 3h</span>
                 </div>
               </div>
             </div>
@@ -664,9 +651,8 @@
                   <div class="hb-row-icon" style="background:var(--hb-green-soft); color:var(--hb-green);"><svg><use href="#ic-repeat"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Monthly Eat Outs</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog done">Done ✓</span></div>
                     <div class="hb-pips">
-                      <i></i><i class="success"></i><i></i><i></i><i class="success"></i><i></i><i class="today success"></i>
+                      <i></i><i class="success hi"></i><i></i><i></i><i class="success hi"></i><i></i><i class="today success hi"></i>
                     </div>
                   </div>
                   <div class="hb-row-check"><svg><use href="#ic-check"/></svg></div>
@@ -719,12 +705,12 @@
                       <span class="hb-row-title">Exercise</span>
                       <span class="hb-streak"><svg><use href="#ic-flame"/></svg>6</span>
                     </div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">1 / 4 this week</span></div>
                   </div>
+                  <!-- trail: badge top, heat-squares bottom -->
                   <div class="hb-row-trail">
-                    <div class="hb-trail-val warn">1/4</div>
-                    <div class="hb-dotrow">
-                      <i class="success lg"></i><i class="warn md"></i><i class="warn md"></i><i class="warn md"></i><i class="warn sm"></i><i></i><i class="today warn sm"></i>
+                    <span class="hb-row-prog warn">1 / 4</span>
+                    <div class="hb-heat">
+                      <i class="success hi"></i><i class="warn mid"></i><i class="warn mid"></i><i class="warn low"></i><i class="warn low"></i><i></i><i class="today warn low"></i>
                     </div>
                   </div>
                 </div>
@@ -735,12 +721,11 @@
                   <div class="hb-row-icon attn"><svg><use href="#ic-briefcase"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Hours Worked</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">1h / 3h</span></div>
                   </div>
                   <div class="hb-row-trail">
-                    <div class="hb-trail-val warn">1h/3h</div>
-                    <div class="hb-dotrow">
-                      <i class="err sm"></i><i></i><i class="warn md"></i><i class="success lg"></i><i class="warn md"></i><i></i><i class="today warn sm"></i>
+                    <span class="hb-row-prog warn">1h / 3h</span>
+                    <div class="hb-heat">
+                      <i class="err low"></i><i></i><i class="warn mid"></i><i class="success hi"></i><i class="warn mid"></i><i></i><i class="today warn low"></i>
                     </div>
                   </div>
                 </div>
@@ -751,12 +736,11 @@
                   <div class="hb-row-icon attn"><svg><use href="#ic-cookie"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">No Junk Food</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog pending">Not logged yet</span></div>
                   </div>
                   <div class="hb-row-trail">
-                    <div class="hb-trail-val">—</div>
-                    <div class="hb-dotrow">
-                      <i class="success md"></i><i class="success md"></i><i class="success md"></i><i class="success md"></i><i class="success md"></i><i class="success md"></i><i class="today"></i>
+                    <span class="hb-row-prog blank">—</span>
+                    <div class="hb-heat">
+                      <i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="today"></i>
                     </div>
                   </div>
                 </div>
@@ -777,12 +761,11 @@
                       <span class="hb-row-title">Jogging</span>
                       <span class="hb-streak"><svg><use href="#ic-flame"/></svg>3</span>
                     </div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">20m / 60m</span></div>
                   </div>
                   <div class="hb-row-trail">
-                    <div class="hb-trail-val warn">20m/60m</div>
-                    <div class="hb-dotrow">
-                      <i class="success lg"></i><i class="success lg"></i><i class="success lg"></i><i class="success lg"></i><i class="warn md"></i><i></i><i class="today warn sm"></i>
+                    <span class="hb-row-prog warn">20m / 60m</span>
+                    <div class="hb-heat">
+                      <i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="success hi"></i><i class="warn mid"></i><i></i><i class="today warn low"></i>
                     </div>
                   </div>
                 </div>
@@ -793,12 +776,11 @@
                   <div class="hb-row-icon"><svg><use href="#ic-smartphone"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Phone Screen Time</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog warn">45m / 3h</span></div>
                   </div>
                   <div class="hb-row-trail">
-                    <div class="hb-trail-val warn">45m/3h</div>
-                    <div class="hb-dotrow">
-                      <i></i><i></i><i></i><i></i><i></i><i></i><i class="today success sm"></i>
+                    <span class="hb-row-prog warn">45m / 3h</span>
+                    <div class="hb-heat">
+                      <i></i><i></i><i></i><i></i><i></i><i></i><i class="today success low"></i>
                     </div>
                   </div>
                 </div>
@@ -816,12 +798,11 @@
                   <div class="hb-row-icon" style="background:var(--hb-green-soft); color:var(--hb-green);"><svg><use href="#ic-repeat"/></svg></div>
                   <div class="hb-row-body">
                     <div class="hb-row-title-line"><span class="hb-row-title">Monthly Eat Outs</span></div>
-                    <div class="hb-row-meta"><span class="hb-row-prog done">Done ✓</span></div>
                   </div>
                   <div class="hb-row-trail">
                     <div class="hb-row-check"><svg><use href="#ic-check"/></svg></div>
-                    <div class="hb-dotrow">
-                      <i></i><i class="success md"></i><i></i><i></i><i class="success md"></i><i></i><i class="today success lg"></i>
+                    <div class="hb-heat">
+                      <i></i><i class="success hi"></i><i></i><i></i><i class="success hi"></i><i></i><i class="today success hi"></i>
                     </div>
                   </div>
                 </div>
