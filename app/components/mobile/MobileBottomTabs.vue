@@ -2,7 +2,7 @@
 type MobileTabItem = {
   key: 'journal' | 'habits' | 'today' | 'story' | 'settings'
   label: string
-  icon: string
+  icon?: string
   to?: string
   primary?: boolean
 }
@@ -22,7 +22,7 @@ const route = useRoute()
 const tabs: MobileTabItem[] = [
   { key: 'journal', label: 'Journal', icon: 'i-lucide-notebook-pen', to: '/app/journal' },
   { key: 'habits', label: 'Habits', icon: 'i-lucide-check-circle-2', to: '/app/habits' },
-  { key: 'today', label: 'Today', icon: 'i-lucide-sun', to: '/app', primary: true },
+  { key: 'today', label: 'Today', to: '/app', primary: true },
   { key: 'story', label: 'Story', icon: 'ri:signpost-line', to: '/app/story' },
   { key: 'settings', label: 'Settings', icon: 'i-lucide-settings-2', to: '/app/settings' }
 ]
@@ -33,6 +33,9 @@ const isActive = (tab: MobileTabItem) => {
 }
 
 const activeIndex = computed(() => tabs.findIndex(isActive))
+const showActiveIndicator = computed(() => (
+  activeIndex.value >= 0 && tabs[activeIndex.value]?.primary !== true
+))
 
 const tabDestination = (tab: MobileTabItem) => {
   if (!tab.to) return undefined
@@ -48,12 +51,12 @@ const handleTabPress = (tab: MobileTabItem) => {
 
 <template>
   <nav
-    class="mobile-bottom-tabs fixed inset-x-0 bottom-0 z-40 border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)]"
+    class="mobile-bottom-tabs fixed inset-x-0 bottom-0 z-40 bg-[color:var(--mobile-ledger-card)]"
     aria-label="Primary mobile navigation"
   >
     <div class="mobile-bottom-tabs-inner">
       <span
-        v-if="activeIndex >= 0"
+        v-if="showActiveIndicator"
         class="mobile-tab-active-indicator"
         :style="{ '--mobile-active-tab': activeIndex }"
         aria-hidden="true"
@@ -68,9 +71,9 @@ const handleTabPress = (tab: MobileTabItem) => {
           @click="handleTabPress(tab)"
         >
           <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <UIcon :name="tab.icon" class="size-[19px]" aria-hidden="true" />
+            <img src="/icon-192.png" alt="" draggable="false">
           </span>
-          <UIcon v-else :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
+          <UIcon v-else-if="tab.icon" :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
           <span class="mobile-tab-label">{{ tab.label }}</span>
         </NuxtLink>
         <button
@@ -82,9 +85,9 @@ const handleTabPress = (tab: MobileTabItem) => {
           @click="handleTabPress(tab)"
         >
           <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <UIcon :name="tab.icon" class="size-[19px]" aria-hidden="true" />
+            <img src="/icon-192.png" alt="" draggable="false">
           </span>
-          <UIcon v-else :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
+          <UIcon v-else-if="tab.icon" :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
           <span class="mobile-tab-label">{{ tab.label }}</span>
         </button>
       </template>
