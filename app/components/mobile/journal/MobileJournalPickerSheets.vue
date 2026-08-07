@@ -51,6 +51,9 @@ const pickerOptionClass = 'flex min-h-10 min-w-0 items-center gap-2 rounded-md b
 const pickerOptionStateClass = (selected: boolean) => selected
   ? 'text-[color:var(--mobile-ledger-heading)]'
   : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'
+const withoutStatusSelection = (selections: JournalStatusSelections, seriesId: string) => Object.fromEntries(
+  Object.entries(selections).filter(([key]) => key !== seriesId)
+) as JournalStatusSelections
 
 watch(() => props.picker, (picker) => {
   if (picker) return
@@ -59,17 +62,15 @@ watch(() => props.picker, (picker) => {
 })
 
 const selectStatus = (seriesId: string, optionId: string) => {
-  const next = { ...props.statusSelections }
-  if (next[seriesId] === optionId) delete next[seriesId]
-  else next[seriesId] = optionId
+  const next = props.statusSelections[seriesId] === optionId
+    ? withoutStatusSelection(props.statusSelections, seriesId)
+    : { ...props.statusSelections, [seriesId]: optionId }
   emit('update:statusSelections', next)
   emit('close')
 }
 
 const clearStatus = (seriesId: string) => {
-  const next = { ...props.statusSelections }
-  delete next[seriesId]
-  emit('update:statusSelections', next)
+  emit('update:statusSelections', withoutStatusSelection(props.statusSelections, seriesId))
   emit('close')
 }
 
@@ -150,10 +151,9 @@ const saveStatus = async () => {
         body: { statusOptions: deleted, tagIds: [] }
       })
       removeMetadataReferences({ statusOptions: deleted, tagIds: [] })
-      const nextSelections = { ...props.statusSelections }
-      if (deleted.some(item => nextSelections[item.seriesId] === item.optionId)) {
-        delete nextSelections[original.id]
-      }
+      const nextSelections = deleted.some(item => props.statusSelections[item.seriesId] === item.optionId)
+        ? withoutStatusSelection(props.statusSelections, original.id)
+        : { ...props.statusSelections }
       emit('update:statusSelections', nextSelections)
     }
     const normalized = {
