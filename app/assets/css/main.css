@@ -27,6 +27,7 @@
   --native-safe-area-left: 0px;
   --native-keyboard-height: 0px;
   --mobile-tabbar-height: 62px;
+  --mobile-tabbar-overhang: 8px;
   --mobile-home-indicator-height: 22px;
   --mobile-page-x: 18px;
   --mobile-surface-radius: 13px;
@@ -587,7 +588,7 @@ html.is-capacitor-native .mobile-app-frame::before {
 .mobile-app-content {
   min-height: 100dvh;
   padding-top: var(--native-safe-area-top);
-  padding-bottom: calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
+  padding-bottom: calc(var(--mobile-tabbar-height) + var(--mobile-tabbar-overhang) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   overflow-x: hidden;
   background: var(--mobile-ledger-page);
 }
@@ -596,6 +597,23 @@ html.is-capacitor-native .mobile-app-frame::before {
   min-height: calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   padding-bottom: calc(var(--mobile-home-indicator-height) + var(--native-safe-area-bottom));
   -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-bottom-tabs::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    var(--mobile-ledger-border) 0,
+    var(--mobile-ledger-border) calc(50% - 29px),
+    transparent calc(50% - 29px),
+    transparent calc(50% + 29px),
+    var(--mobile-ledger-border) calc(50% + 29px),
+    var(--mobile-ledger-border) 100%
+  );
+  pointer-events: none;
 }
 
 .mobile-bottom-tabs::after {
@@ -661,6 +679,10 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   transform: scale(0.92);
 }
 
+.mobile-tab-button-primary:active {
+  transform: none;
+}
+
 .mobile-tab-button:focus-visible {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-primary) 45%, transparent);
 }
@@ -688,20 +710,38 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-tab-primary-icon {
-  width: 42px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: var(--ui-primary);
-  color: white;
-  box-shadow: 0 2px 12px color-mix(in srgb, var(--ui-primary) 28%, transparent);
-  transition: transform 160ms cubic-bezier(.2, .8, .2, 1), box-shadow 120ms ease-out;
+  position: absolute;
+  top: calc(-1 * var(--mobile-tabbar-overhang));
+  width: 46px;
+  height: 46px;
+  opacity: 0.64;
+  filter: grayscale(0.35) saturate(0.42);
+  transform-origin: 50% 70%;
+  transition: transform 160ms cubic-bezier(.2, .8, .2, 1), filter 120ms ease-out, opacity 120ms ease-out;
+}
+
+.mobile-tab-primary-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .mobile-tab-button-primary {
-  color: var(--ui-primary);
+  justify-content: flex-start;
+  gap: 0;
+}
+
+.mobile-tab-button-primary .mobile-tab-label {
+  position: absolute;
+  top: 44px;
+}
+
+.mobile-tab-button-active .mobile-tab-primary-icon {
+  opacity: 1;
+  filter: grayscale(0) saturate(1) drop-shadow(0 4px 7px color-mix(in srgb, var(--ui-primary) 30%, transparent));
 }
 
 .mobile-scroll-surface {
@@ -1625,7 +1665,7 @@ button.mobile-ledger-card:active,
 
 .options-page-modal {
   position: fixed !important;
-  inset: 0 0 calc(var(--mobile-tabbar-height) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom)) !important;
+  inset: 0 0 calc(var(--mobile-tabbar-height) + var(--mobile-tabbar-overhang) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom)) !important;
   z-index: 30 !important;
   width: 100% !important;
   height: auto !important;
