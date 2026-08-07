@@ -11,7 +11,7 @@ const routeNativeLaunch = () => {
     return
   }
 
-  void navigateTo(nativeUser.value || nativeSession.value ? '/app' : '/login', { replace: true })
+  void navigateTo(nativeUser.value || nativeSession.value ? '/app' : '/native-launch', { replace: true })
 }
 
 watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })

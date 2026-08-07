@@ -82,14 +82,15 @@ export const useSignOut = () => {
   const signingOut = ref(false)
 
   const redirectToLogin = async () => {
+    const target = isCapacitorNativeRuntime() ? '/native-launch' : '/login'
     if (import.meta.client) {
       try {
-        await router.replace('/login')
+        await router.replace(target)
       } catch {
-        window.location.href = '/login'
+        window.location.href = target
       }
     } else {
-      await navigateTo('/login')
+      await navigateTo(target)
     }
   }
 

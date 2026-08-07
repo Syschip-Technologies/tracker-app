@@ -2,10 +2,8 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import type { PluginListenerHandle } from '@capacitor/core';
-import { useToast } from '@nuxt/ui/composables/useToast';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { clearDemoClientCaches, resetDemoStores } from '#imports';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
@@ -18,8 +16,8 @@ const user = useSupabaseUser();
 const session = useSupabaseSession();
 const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap();
 const route = useRoute();
-const toast = useToast();
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
+const { email: authDraftEmail, rememberEmail } = useAuthDraft();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 
@@ -62,6 +60,7 @@ watch(authBootstrapReady, (ready) => {
 }, { immediate: true });
 
 const activeTab = ref(0);
+const runtimePlatform = ref<'ios' | 'android' | 'web' | 'unknown'>('unknown');
 
 watchEffect(() => {
   if (route.query.tab === 'signup') {
@@ -72,13 +71,22 @@ watchEffect(() => {
 });
 
 const loading = ref(false);
-const demoLoading = ref(false);
 const error = ref('');
-const success = ref('');
 
 const currentEmail = ref('');
-const forgotPasswordError = ref('');
-const signInForm = useTemplateRef<{ formRef?: { clear?: () => void }; state?: Record<string, unknown> }>('signInForm');
+const signUpPassword = ref('');
+const signInForm = useTemplateRef<{ state?: Record<string, unknown> }>('signInForm');
+
+watchEffect(() => {
+  const value = signInForm.value?.state?.email;
+  if (typeof value === 'string') rememberEmail(value);
+});
+
+const rememberCurrentSignInEmail = () => {
+  const stateValue = signInForm.value?.state?.email;
+  const inputValue = document.querySelector<HTMLInputElement>('input[name="email"]')?.value;
+  rememberEmail(inputValue || (typeof stateValue === 'string' ? stateValue : ''));
+};
 let oauthPopupMonitor: number | null = null;
 let nativeAuthUrlListener: PluginListenerHandle | null = null;
 let nativeBrowserListener: PluginListenerHandle | null = null;
@@ -307,6 +315,10 @@ const handleAuthStorage = (event: StorageEvent) => {
 };
 
 onMounted(() => {
+  runtimePlatform.value = isCapacitorNativeRuntime()
+    ? getCapacitorNativePlatform()
+    : 'web';
+
   if (import.meta.client) {
     window.addEventListener('message', handleAuthMessage);
     window.addEventListener('storage', handleAuthStorage);
@@ -348,17 +360,44 @@ onBeforeUnmount(() => {
   nativeBrowserListener = null;
 });
 
-// Handler to update email and clear forgot password error
 const handleEmailUpdate = (val: unknown) => {
   const updated = typeof val === 'object' && val !== null ? (val as Record<string, unknown>) : {};
   if (typeof updated.email === 'string') {
     currentEmail.value = updated.email.trim();
-    // Clear the forgot password error when user types in email field
-    if (forgotPasswordError.value) {
-      forgotPasswordError.value = '';
-    }
+    rememberEmail(updated.email);
   }
 };
+
+const handleSignUpUpdate = (val: unknown) => {
+  const updated = typeof val === 'object' && val !== null ? (val as Record<string, unknown>) : {};
+  if (typeof updated.email === 'string') rememberEmail(updated.email);
+  signUpPassword.value = typeof updated.password === 'string' ? updated.password : '';
+};
+
+const handleFormInput = (event: Event, mode: 'signin' | 'signup') => {
+  const target = event.target as HTMLInputElement | null;
+  if (!target?.name) return;
+  if (target.name === 'email') {
+    currentEmail.value = target.value.trim();
+    rememberEmail(target.value);
+  }
+  if (mode === 'signup' && target.name === 'password') {
+    signUpPassword.value = target.value;
+  }
+};
+
+const passwordStrength = computed(() => {
+  const value = signUpPassword.value;
+  return [value.length >= 8, /[A-Z]/.test(value), /[a-z]/.test(value), /[0-9]/.test(value)]
+    .filter(Boolean).length;
+});
+
+const passwordStrengthLabel = computed(() => {
+  if (!signUpPassword.value) return 'Use 8+ characters with upper, lower and a number';
+  if (passwordStrength.value < 2) return 'Password is too weak';
+  if (passwordStrength.value < 4) return 'Almost there';
+  return 'Strong password';
+});
 
 // Zod validation schemas with proper empty field handling
 const signInSchema = z.object({
@@ -398,8 +437,6 @@ const signUpSchema = z.object({
 const handleSignIn = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
-  forgotPasswordError.value = '';
-  success.value = '';
   loading.value = true;
 
   try {
@@ -430,8 +467,6 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
 const handleSignUp = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
-  forgotPasswordError.value = '';
-  success.value = '';
   loading.value = true;
 
   try {
@@ -480,71 +515,9 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
   }
 };
 
-const handleForgotPassword = async () => {
-  // Clear all previous error and success states
-  error.value = '';
-  forgotPasswordError.value = '';
-  success.value = '';
-
-  // Try to clear form validation errors via formRef
-  // UAuthForm only exposes formRef and state, not the full UForm API
-  const form = signInForm.value?.formRef;
-  form?.clear?.();
-
-  // Get the current email from the form state
-  let email = currentEmail.value?.trim() || '';
-
-  // If currentEmail is empty, try to get from form instance
-  if (!email && signInForm.value?.state) {
-    const formState = signInForm.value.state as Record<string, unknown>;
-    const rawEmail = formState.email;
-    if (typeof rawEmail === 'string') {
-      email = rawEmail.trim();
-    }
-  }
-
-  // Validate email presence
-  if (!email) {
-    forgotPasswordError.value = 'Please enter your email in the email field above';
-    return;
-  }
-
-  // Validate email format
-  const emailSchema = z.string().email('Please enter a valid email address');
-  const result = emailSchema.safeParse(email);
-  if (!result.success) {
-    forgotPasswordError.value = result.error.issues[0]?.message || 'Please enter a valid email address';
-    return;
-  }
-
-  loading.value = true;
-
-  try {
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/update-password`,
-    });
-
-    if (resetError) throw resetError;
-
-    // Show toast notification
-    toast.add({
-      title: 'Password reset email sent',
-      description: 'Check your email for the reset link',
-      color: 'success',
-      icon: 'i-lucide-check-circle',
-    });
-  } catch (err) {
-    error.value = normalizeAuthError(err, 'Failed to send reset email');
-  } finally {
-    loading.value = false;
-  }
-};
-
 const handleGoogleSignIn = async () => {
   // Clear all previous error and success states
   error.value = '';
-  forgotPasswordError.value = '';
-  success.value = '';
   loading.value = true;
 
   try {
@@ -649,7 +622,7 @@ const signInFields = computed(() => [
     type: 'text' as const,
     label: 'Email',
     placeholder: 'Enter your email',
-    error: forgotPasswordError.value || undefined,
+    defaultValue: authDraftEmail.value || undefined,
   },
   {
     name: 'password',
@@ -670,7 +643,7 @@ const signUpFields = [
     name: 'password',
     type: 'password' as const,
     label: 'Password',
-    placeholder: 'Min 8 chars, uppercase, lowercase, number',
+    placeholder: '8+ chars, upper, lower and number',
   },
   {
     name: 'confirmPassword',
@@ -680,7 +653,7 @@ const signUpFields = [
   },
 ];
 
-const providers = [
+const providers = computed(() => runtimePlatform.value === 'ios' ? [] : [
   {
     label: 'Google',
     icon: 'i-simple-icons-google',
@@ -690,183 +663,132 @@ const providers = [
     class: 'login-auth-action py-3',
     onClick: handleGoogleSignIn,
   },
-];
+]);
 
 watch(activeTab, () => {
   error.value = '';
-  success.value = '';
-  forgotPasswordError.value = '';
   currentEmail.value = '';
+  signUpPassword.value = '';
 });
-
-async function tryDemo() {
-  if (demoLoading.value) return;
-  error.value = '';
-  demoLoading.value = true;
-  resetDemoStores();
-  clearDemoClientCaches();
-  try {
-    const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start`, {
-      method: 'POST',
-      credentials: 'include'
-    });
-    const target = response.redirectTo || '/app/journal?demo=1';
-    await navigateTo(target, { replace: true });
-  } catch (err) {
-    // Always show a generic message; hide server internals
-    error.value = 'Could not start the demo. Please try again.';
-    if (import.meta.dev) console.warn('[demo] start failed', err);
-  } finally {
-    demoLoading.value = false;
-  }
-}
 </script>
 
 <template>
-  <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
-    <div v-if="shouldHoldLoginScreen" class="login-flow-card home-dashboard-card flex flex-col items-center gap-3 rounded-md px-6 py-5 text-center">
-      <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-primary" />
-      <div class="text-sm font-medium text-default">Checking your session</div>
-    </div>
+  <AuthSplash v-if="shouldHoldLoginScreen" loading />
 
-    <div v-else class="w-full max-w-sm">
-      <div class="text-center mb-8">
-        <Logo class="mx-auto mb-4 h-12 w-12" />
-        <h1 class="text-3xl font-bold text-default mb-2">Welcome to All My Days</h1>
-        <p class="text-sm text-muted">Sign in to your account or create a new one</p>
-      </div>
+  <AuthShell
+    v-else
+    :title="activeTab === 0 ? 'Welcome back' : 'Create your account'"
+    :description="activeTab === 0 ? 'A few seconds now, a clearer picture of your days later.' : 'Start building a record that becomes more valuable every day.'"
+  >
+    <UCard class="auth-card" :ui="{ body: 'space-y-4' }">
+      <UTabs
+        v-model="activeTab"
+        :items="tabs"
+        :content="false"
+        color="primary"
+        variant="pill"
+        class="w-full"
+        :ui="{ list: 'login-auth-tabs-list w-full', trigger: 'flex-1 px-3 py-2' }"
+      />
 
-      <UCard
-        :ui="{
-          root: 'login-auth-card login-flow-card home-dashboard-card w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
-          header: 'relative',
-          body: 'relative border-t border-[color:var(--login-auth-divider)]'
-        }"
+      <UAlert
+        v-if="serviceUnavailable"
+        color="warning"
+        variant="subtle"
+        title="Authentication is temporarily unavailable"
+        :description="authServiceUnavailableMessage"
+      />
+      <UAlert
+        v-if="error"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        :title="error"
+        class="auth-inline-alert"
+      />
+
+      <Transition
+        mode="out-in"
+        enter-active-class="transition-all duration-200 ease-out"
+        enter-from-class="opacity-0 translate-y-1"
+        enter-to-class="opacity-100 translate-y-0"
+        leave-active-class="transition-all duration-150 ease-in"
+        leave-from-class="opacity-100 translate-y-0"
+        leave-to-class="opacity-0 -translate-y-1"
       >
-        <template #header>
-          <UTabs
-            v-model="activeTab"
-            :items="tabs"
-            :content="false"
-            color="primary"
-            variant="pill"
-            class="w-full"
-            :ui="{
-              list: 'login-auth-tabs-list w-full',
-              trigger: 'flex-1 p-3'
-            }"
+        <div v-if="activeTab === 0" key="signin" class="space-y-2">
+          <UAuthForm
+            ref="signInForm"
+            class="auth-form"
+            :fields="signInFields"
+            :providers="providers"
+            :separator="providers.length ? authFormSeparator : undefined"
+            :schema="signInSchema"
+            :validate-on="authFormValidateOn"
+            :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'xl', class: 'login-auth-action' }"
+            @submit="handleSignIn"
+            @input="handleFormInput($event, 'signin')"
+            @update:model-value="handleEmailUpdate"
           />
-        </template>
 
-        <UAlert
-          v-if="serviceUnavailable"
-          color="warning"
-          variant="subtle"
-          title="Auth service unreachable"
-          :description="authServiceUnavailableMessage"
-          class="mb-4"
-        />
-
-        <UAlert
-          v-if="error"
-          color="error"
-          variant="subtle"
-          :title="error"
-          class="mb-4"
-        />
-
-        <UAlert
-          v-if="success"
-          color="success"
-          variant="subtle"
-          :title="success"
-          class="mb-4"
-        />
-
-        <Transition
-          mode="out-in"
-          enter-active-class="transition-all duration-200 ease-out"
-          enter-from-class="opacity-0 translate-y-1"
-          enter-to-class="opacity-100 translate-y-0"
-          leave-active-class="transition-all duration-150 ease-in"
-          leave-from-class="opacity-100 translate-y-0"
-          leave-to-class="opacity-0 -translate-y-1"
-        >
-          <div v-if="activeTab === 0" key="signin" class="space-y-4">
-            <UAuthForm
-              ref="signInForm"
-              :fields="signInFields"
-              :providers="providers"
-              :separator="authFormSeparator"
-              :schema="signInSchema"
-              :validate-on="authFormValidateOn"
-              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'subtle', size: 'lg', class: 'login-auth-action py-3' }"
-              @submit="handleSignIn"
-              @update:model-value="handleEmailUpdate"
-            />
-
-            <div class="flex justify-end -mt-2">
-              <UButton
-                variant="link"
-                color="primary"
-                size="sm"
-                :disabled="loading"
-                @click="handleForgotPassword"
-              >
-                Forgot password?
-              </UButton>
-            </div>
-          </div>
-
-          <div v-else key="signup">
-            <UAuthForm
-              :fields="signUpFields"
-              :providers="providers"
-              :separator="authFormSeparator"
-              :schema="signUpSchema"
-              :validate-on="authFormValidateOn"
-              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'subtle', size: 'lg', class: 'login-auth-action py-3' }"
-              @submit="handleSignUp"
-            />
-          </div>
-        </Transition>
-
-      </UCard>
-
-      <!-- Independent Demo Card (simple, no slot dividers) -->
-      <UCard
-        :ui="{
-          root: 'login-flow-card home-dashboard-card mt-4 w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
-          body: 'relative'
-        }"
-      >
-        <div class="flex items-stretch gap-3">
-          <UIcon name="i-lucide-flask-conical" class="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-          <div class="min-w-0 flex-1">
-            <h3 class="font-semibold mb-1">Try Demo</h3>
-            <p class="text-sm text-muted">Explore the app with sample data.</p>
-          </div>
-          <div class="w-px shrink-0 bg-[color:var(--home-panel-divider)]" />
-          <div class="flex shrink-0 items-center">
+          <div class="flex justify-end" @pointerdown.capture="rememberCurrentSignInEmail">
             <UButton
+              variant="link"
               color="primary"
-              variant="subtle"
-              class="login-auth-action justify-center px-3 py-2 text-center leading-tight"
-              trailing-icon="i-lucide-arrow-right"
               size="sm"
-              :loading="demoLoading"
-              :disabled="loading || demoLoading"
-              @click="tryDemo"
+              :disabled="loading"
+              class="min-h-11 px-1"
+              to="/forgot-password"
             >
-              <span class="leading-tight">
-                <span class="block">Load</span>
-                <span class="block">Demo</span>
-              </span>
+              Forgot password?
             </UButton>
           </div>
         </div>
-      </UCard>
-    </div>
+
+        <div v-else key="signup" class="space-y-3">
+          <UAuthForm
+            class="auth-form"
+            :fields="signUpFields"
+            :providers="providers"
+            :separator="providers.length ? authFormSeparator : undefined"
+            :schema="signUpSchema"
+            :validate-on="authFormValidateOn"
+            @submit="handleSignUp"
+            @input="handleFormInput($event, 'signup')"
+            @update:model-value="handleSignUpUpdate"
+          >
+            <template #submit>
+              <div class="space-y-3" aria-live="polite">
+                <div>
+                  <div class="auth-strength" aria-hidden="true">
+                    <span v-for="index in 4" :key="index" :data-active="passwordStrength >= index" />
+                  </div>
+                  <p class="auth-strength-label">{{ passwordStrengthLabel }}</p>
+                </div>
+                <UButton
+                  type="submit"
+                  block
+                  color="primary"
+                  variant="solid"
+                  size="xl"
+                  :loading="loading"
+                  class="login-auth-action"
+                >
+                  Create account
+                </UButton>
+              </div>
+            </template>
+          </UAuthForm>
+
+          <p class="px-1 text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
+            By creating an account, you agree to our
+            <NuxtLink to="/terms" class="font-semibold text-[color:var(--auth-primary)]">Terms</NuxtLink>
+            and
+            <NuxtLink to="/privacy" class="font-semibold text-[color:var(--auth-primary)]">Privacy Policy</NuxtLink>.
+          </p>
+        </div>
+      </Transition>
+    </UCard>
 
     <Transition
       enter-active-class="transition-opacity duration-200 ease-out"
@@ -876,15 +798,12 @@ async function tryDemo() {
       leave-from-class="opacity-100"
       leave-to-class="opacity-0"
     >
-      <div
-        v-if="nativeOAuthCompleting"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-default/95 backdrop-blur-sm"
-      >
+      <div v-if="nativeOAuthCompleting" class="auth-light fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--auth-canvas)]/95">
         <div class="flex flex-col items-center gap-3 text-center">
-          <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-primary" />
-          <div class="text-sm font-medium text-default">Signing you in</div>
+          <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-[color:var(--auth-primary)]" />
+          <div class="text-sm font-semibold">Signing you in</div>
         </div>
       </div>
     </Transition>
-  </div>
+  </AuthShell>
 </template>
