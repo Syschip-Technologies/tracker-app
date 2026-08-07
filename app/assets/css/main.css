@@ -650,25 +650,11 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
   color: var(--mobile-tab-inactive);
   outline: none;
   transition: color 120ms ease-out, transform 120ms ease-out;
   -webkit-tap-highlight-color: transparent;
-}
-
-.mobile-tab-active-indicator {
-  position: absolute;
-  top: 0;
-  left: calc((var(--mobile-active-tab) + 0.5) * 20%);
-  width: 18px;
-  height: 2.5px;
-  z-index: 1;
-  border-radius: 999px;
-  background: var(--ui-primary);
-  transform: translateX(-50%);
-  transition: left 200ms ease-out;
-  pointer-events: none;
 }
 
 .mobile-tab-button:active {
@@ -697,6 +683,22 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   transition: color 120ms ease-out;
 }
 
+.mobile-tab-state-dot {
+  width: 4px;
+  height: 4px;
+  flex: 0 0 4px;
+  border-radius: 999px;
+  background: var(--ui-primary);
+  opacity: 0;
+  transform: scale(0.45);
+  transition: opacity 120ms ease-out, transform 160ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.mobile-tab-button-active .mobile-tab-state-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
 .mobile-tab-label {
   font-size: 9.5px;
   font-weight: 500;
@@ -713,20 +715,31 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   position: absolute;
   top: calc(-1 * var(--mobile-tabbar-overhang));
   width: 46px;
-  height: 46px;
+  height: 40px;
   opacity: 0.64;
   filter: grayscale(0.35) saturate(0.42);
   transform-origin: 50% 70%;
   transition: transform 160ms cubic-bezier(.2, .8, .2, 1), filter 120ms ease-out, opacity 120ms ease-out;
 }
 
-.mobile-tab-primary-icon img {
+.mobile-tab-primary-icon svg {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  user-select: none;
-  -webkit-user-drag: none;
+  overflow: visible;
+}
+
+.mobile-tab-primary-arch { fill: #145cf5; }
+.mobile-tab-primary-wave-back { fill: #0aa8c1; }
+.mobile-tab-primary-wave-front { fill: #10c8d2; }
+.mobile-tab-primary-orbit { fill: white; }
+.mobile-tab-primary-dot {
+  fill: var(--ui-primary);
+  opacity: 0;
+  transform: scale(0.35);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 120ms ease-out, transform 160ms cubic-bezier(.2, .8, .2, 1);
 }
 
 .mobile-tab-button-primary {
@@ -736,12 +749,17 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-tab-button-primary .mobile-tab-label {
   position: absolute;
-  top: 44px;
+  top: 40px;
 }
 
 .mobile-tab-button-active .mobile-tab-primary-icon {
   opacity: 1;
   filter: grayscale(0) saturate(1) drop-shadow(0 4px 7px color-mix(in srgb, var(--ui-primary) 30%, transparent));
+}
+
+.mobile-tab-button-active .mobile-tab-primary-dot {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .mobile-scroll-surface {
@@ -1913,8 +1931,9 @@ button.mobile-ledger-card:active,
 
 @media (prefers-reduced-motion: reduce) {
   .mobile-tab-button,
-  .mobile-tab-active-indicator,
+  .mobile-tab-state-dot,
   .mobile-tab-primary-icon,
+  .mobile-tab-primary-dot,
   .mobile-ledger-card,
   .mobile-habit-progress-fill {
     transition-duration: 0.01ms;
