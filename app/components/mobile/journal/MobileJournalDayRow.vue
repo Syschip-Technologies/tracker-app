@@ -31,7 +31,7 @@ const selectedStatus = computed(() => {
   for (const series of props.statusSeries) {
     const optionId = props.entry?.statusSelections?.[series.id]
     if (!optionId) continue
-    const option = findJournalStatusOption(series, optionId)
+    const option = findJournalStatusOption(props.statusSeries, series.id, optionId)
     if (option) return option
   }
   return null

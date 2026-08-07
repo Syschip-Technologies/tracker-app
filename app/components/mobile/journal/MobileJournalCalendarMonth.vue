@@ -48,7 +48,7 @@ const statusFor = (entry: DayEntry | undefined) => {
   for (const series of props.statusSeries) {
     const optionId = entry?.statusSelections?.[series.id]
     if (!optionId) continue
-    const option = findJournalStatusOption(series, optionId)
+    const option = findJournalStatusOption(props.statusSeries, series.id, optionId)
     if (option) return option
   }
   return null

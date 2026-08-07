@@ -135,13 +135,14 @@ const persistDraft = async () => {
   if (props.example || savedRevision >= draftRevision) return
   if (savePromise) return savePromise
   const revision = draftRevision
+  let failed = false
   saveState.value = 'saving'
   savePromise = props.saveEntry(draftPatch())
     .then(() => { savedRevision = Math.max(savedRevision, revision); saveState.value = null; saveError.value = '' })
-    .catch((cause) => { saveState.value = 'failed'; saveError.value = cause instanceof Error ? cause.message : 'Your changes could not be saved.'; throw cause })
+    .catch((cause) => { failed = true; saveState.value = 'failed'; saveError.value = cause instanceof Error ? cause.message : 'Your changes could not be saved.'; throw cause })
     .finally(() => { savePromise = null })
   try { await savePromise } finally {
-    if (savedRevision < draftRevision && saveState.value !== 'failed') void persistDraft()
+    if (savedRevision < draftRevision && !failed) void persistDraft()
   }
 }
 const scheduleSave = () => {
@@ -216,10 +217,16 @@ const uploadFile = async (file: File) => {
   const preview = new File([prepared.previewFile], 'thumb.jpg', { type: 'image/jpeg' })
   const uploader = useMultipartUpload('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix })
   const [originalResult, thumbResult] = await Promise.all([uploader(original).completed, uploader(preview).completed])
+  const originalPathname = originalResult?.pathname ?? null
+  const thumbPathname = thumbResult?.pathname ?? null
+  if (!originalPathname || !thumbPathname) {
+    await Promise.all([cleanupBlob(originalPathname), cleanupBlob(thumbPathname)])
+    throw new Error('Media upload failed.')
+  }
   try {
-    mediaItems.value = (await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, { method: 'POST', body: { mediaId, mediaKind: prepared.mediaKind, originalPathname: originalResult.pathname, thumbPathname: thumbResult.pathname, originalWidth: prepared.originalWidth, originalHeight: prepared.originalHeight, thumbWidth: prepared.previewWidth, thumbHeight: prepared.previewHeight, durationMs: prepared.durationMs, posterTimeMs: prepared.posterTimeMs } })).items ?? []
+    mediaItems.value = (await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, { method: 'POST', body: { mediaId, mediaKind: prepared.mediaKind, originalPathname, thumbPathname, originalWidth: prepared.originalWidth, originalHeight: prepared.originalHeight, thumbWidth: prepared.previewWidth, thumbHeight: prepared.previewHeight, durationMs: prepared.durationMs, posterTimeMs: prepared.posterTimeMs } })).items ?? []
     emitMediaSummary()
-  } catch (cause) { await Promise.all([cleanupBlob(originalResult.pathname), cleanupBlob(thumbResult.pathname)]); throw cause }
+  } catch (cause) { await Promise.all([cleanupBlob(originalPathname), cleanupBlob(thumbPathname)]); throw cause }
 }
 const handleFiles = async (event: Event) => {
   const input = event.target as HTMLInputElement
