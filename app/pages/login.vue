@@ -678,7 +678,6 @@ watch(activeTab, () => {
   <AuthShell
     v-else
     :title="activeTab === 0 ? 'Welcome back' : 'Create your account'"
-    :description="activeTab === 1 ? 'Start building a record that becomes more valuable every day.' : undefined"
   >
     <UCard class="auth-card" :ui="{ body: 'space-y-4' }">
       <UTabs

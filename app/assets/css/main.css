@@ -141,7 +141,7 @@
   --auth-border: color-mix(in srgb, var(--color-slate-300) 72%, white);
   --auth-control-fill: color-mix(in srgb, var(--color-slate-200) 72%, white);
   --auth-control-fill-hover: color-mix(in srgb, var(--color-slate-300) 72%, white);
-  --auth-tab-active-bg: var(--color-slate-800);
+  --auth-tab-active-bg: var(--auth-primary);
   --auth-tab-active-text: white;
   --auth-text: var(--color-slate-950);
   --auth-text-muted: var(--color-slate-600);
