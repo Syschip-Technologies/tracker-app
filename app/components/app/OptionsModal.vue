@@ -141,6 +141,8 @@ const nativePushRegistering = ref(false);
 const nativePushTesting = ref(false);
 const nativePushStatus = ref<string | null>(null);
 const nativePushAvailable = computed(() => import.meta.client && isCapacitorNativeRuntime());
+const showDevelopmentOptions = import.meta.dev;
+const hideHomeResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
 
 type StatusDeleteTarget =
   | { kind: 'option'; seriesId: string; optionId: string; label: string }
@@ -1059,6 +1061,20 @@ const sendNativePushTest = async () => {
                     value-key="value"
                     label-key="label"
                     class="w-fit min-w-0"
+                  />
+                </div>
+
+                <div
+                  v-if="showDevelopmentOptions"
+                  class="grid grid-cols-[160px_1fr] items-center gap-4 border-t border-default pt-5"
+                >
+                  <div>
+                    <label class="text-sm font-medium">Hide Resurfacing</label>
+                    <p class="mt-0.5 text-xs text-muted">Development only</p>
+                  </div>
+                  <USwitch
+                    v-model="hideHomeResurfacing"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                   />
                 </div>
               </div>
