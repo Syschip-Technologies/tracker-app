@@ -657,10 +657,10 @@ const providers = computed(() => runtimePlatform.value === 'ios' ? [] : [
   {
     label: 'Google',
     icon: 'i-simple-icons-google',
-    color: 'primary' as const,
-    variant: 'subtle' as const,
+    color: 'neutral' as const,
+    variant: 'soft' as const,
     size: 'lg' as const,
-    class: 'login-auth-action py-3',
+    class: 'auth-google-button py-3',
     onClick: handleGoogleSignIn,
   },
 ]);
@@ -678,7 +678,7 @@ watch(activeTab, () => {
   <AuthShell
     v-else
     :title="activeTab === 0 ? 'Welcome back' : 'Create your account'"
-    :description="activeTab === 0 ? 'A few seconds now, a clearer picture of your days later.' : 'Start building a record that becomes more valuable every day.'"
+    :description="activeTab === 1 ? 'Start building a record that becomes more valuable every day.' : undefined"
   >
     <UCard class="auth-card" :ui="{ body: 'space-y-4' }">
       <UTabs
