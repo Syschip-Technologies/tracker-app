@@ -234,7 +234,12 @@ watch(
   }
 );
 
-const hasResurfacing = computed(() => Boolean(homePayload.value?.resurfacing));
+const canToggleResurfacing = import.meta.dev;
+const hideResurfacing = ref(false);
+const visibleResurfacing = computed(() => (
+  canToggleResurfacing && hideResurfacing.value ? null : homePayload.value?.resurfacing ?? null
+));
+const hasResurfacing = computed(() => Boolean(visibleResurfacing.value));
 const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
 const zeroHabitsPromptDismissed = computed(() => !hasHabits.value && homeZeroHabitsDismissedCookie.value === '1');
 const showHomeHabitsCard = computed(() => hasHabits.value || !zeroHabitsPromptDismissed.value);
@@ -242,12 +247,12 @@ const desktopHomeGridClass = computed(() => (
   hasResurfacing.value ? 'home-dashboard-grid--resurfacing' : 'lg:grid-cols-2'
 ));
 const resurfacingColumnStyle = computed<Record<string, string>>(() => (
-  hasResurfacing.value ? getHomeResurfacingLayoutStyle(homePayload.value?.resurfacing) : {}
+  hasResurfacing.value ? getHomeResurfacingLayoutStyle(visibleResurfacing.value) : {}
 ));
 const homeStoryLayoutKey = computed(() => JSON.stringify({
   hasResurfacing: hasResurfacing.value,
   hasHabits: hasHabits.value,
-  resurfacingCandidateKey: homePayload.value?.resurfacing?.candidateKey ?? null
+  resurfacingCandidateKey: visibleResurfacing.value?.candidateKey ?? null
 }));
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
@@ -537,14 +542,14 @@ function clearResurfacingSeenTimer() {
 }
 
 watch(
-  () => homePayload.value?.resurfacing?.resurfacingKey ?? null,
+  () => visibleResurfacing.value?.resurfacingKey ?? null,
   (resurfacingKey) => {
     clearResurfacingSeenTimer();
     if (!import.meta.client || !resurfacingKey) return;
 
     resurfacingSeenTimer = setTimeout(() => {
       resurfacingSeenTimer = null;
-      void handleResurfacingSeen(homePayload.value?.resurfacing);
+      void handleResurfacingSeen(visibleResurfacing.value);
     }, HOME_RESURFACING_SEEN_DELAY_MS);
   },
   { immediate: true }
@@ -777,10 +782,18 @@ const handleHabitDayOptimistic = () => {
         </div>
       </header>
 
+      <div
+        v-if="canToggleResurfacing && homePayload.resurfacing"
+        class="flex justify-end"
+        :class="useMobileShell ? 'px-3 py-1.5' : 'pb-2'"
+      >
+        <USwitch v-model="hideResurfacing" label="Hide resurfacing" size="sm" />
+      </div>
+
       <div v-if="useMobileShell" class="mobile-today-flow">
         <MobileTodayResurfacing
-          v-if="homePayload.resurfacing"
-          :card="homePayload.resurfacing"
+          v-if="visibleResurfacing"
+          :card="visibleResurfacing"
           @seen="handleResurfacingSeen"
         />
 
@@ -846,8 +859,8 @@ const handleHabitDayOptimistic = () => {
         />
 
         <HomeResurfacingCard
-          v-if="homePayload.resurfacing"
-          :card="homePayload.resurfacing"
+          v-if="visibleResurfacing"
+          :card="visibleResurfacing"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
         />
@@ -924,13 +937,13 @@ const handleHabitDayOptimistic = () => {
           :style="resurfacingColumnStyle"
         >
           <div
-            v-if="homePayload.resurfacing || (!hasResurfacing && showHomeHabitsCard)"
+            v-if="visibleResurfacing || (!hasResurfacing && showHomeHabitsCard)"
             class="space-y-5"
             :class="hasResurfacing ? 'w-full' : ''"
           >
             <HomeResurfacingCard
-              v-if="homePayload.resurfacing"
-              :card="homePayload.resurfacing"
+              v-if="visibleResurfacing"
+              :card="visibleResurfacing"
               @open-source="openResurfacingSource"
               @seen="handleResurfacingSeen"
             />
