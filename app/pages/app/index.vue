@@ -692,7 +692,7 @@ const handleHabitDayOptimistic = () => {
       </template>
     </div>
 
-    <div v-else :class="useMobileShell ? 'w-full' : 'w-full space-y-1.5'">
+    <div v-else :class="useMobileShell ? 'w-full' : 'home-dashboard-layout w-full space-y-1.5'">
       <MobileTodayHeader
         v-if="useMobileShell"
         :weekday="headerWeekdayLabel"
@@ -932,16 +932,30 @@ const handleHabitDayOptimistic = () => {
 </template>
 
 <style scoped>
+.home-dashboard-layout {
+  container: home-dashboard / inline-size;
+}
+
 .home-dashboard-grid--resurfacing {
-  grid-template-columns: var(
-    --home-resurfacing-grid-template,
-    minmax(0, 1fr) fit-content(var(--resurface-card-max-width, 100%))
-  );
+  grid-template-columns:
+    minmax(32rem, 1fr)
+    minmax(22rem, min(42cqi, var(--resurface-card-max-width, 42cqi)));
 }
 
 .home-dashboard-resurfacing-column {
   width: 100%;
   max-width: var(--resurface-card-max-width, 100%);
   margin-inline: auto 0;
+}
+
+@container home-dashboard (max-width: 57.99rem) {
+  .home-dashboard-grid--resurfacing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-dashboard-resurfacing-column {
+    max-width: none;
+    margin-inline: 0;
+  }
 }
 </style>
