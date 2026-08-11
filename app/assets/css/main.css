@@ -750,6 +750,12 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   box-shadow: 0 5px 13px -5px color-mix(in srgb, var(--ui-primary) 62%, transparent);
 }
 
+.dark .mobile-tab-button-primary:not(.mobile-tab-button-active) .mobile-tab-primary-icon {
+  color: color-mix(in srgb, var(--ui-primary) 76%, white);
+  background: color-mix(in srgb, var(--ui-primary) 30%, var(--mobile-ledger-card));
+  box-shadow: 0 4px 12px -5px color-mix(in srgb, var(--ui-primary) 48%, transparent);
+}
+
 .mobile-scroll-surface {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
