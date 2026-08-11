@@ -938,22 +938,24 @@ const handleHabitDayOptimistic = () => {
 
 .home-dashboard-grid--resurfacing {
   grid-template-columns:
-    minmax(32rem, 1fr)
-    minmax(22rem, min(42cqi, var(--resurface-card-max-width, 42cqi)));
+    minmax(max(24rem, 33cqi), 1fr)
+    fit-content(var(--resurface-card-max-width, 100%));
 }
 
 .home-dashboard-resurfacing-column {
   width: 100%;
+  min-width: 22rem;
   max-width: var(--resurface-card-max-width, 100%);
   margin-inline: auto 0;
 }
 
-@container home-dashboard (max-width: 57.99rem) {
+@container home-dashboard (max-width: 47.99rem) {
   .home-dashboard-grid--resurfacing {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .home-dashboard-resurfacing-column {
+    min-width: 0;
     max-width: none;
     margin-inline: 0;
   }
