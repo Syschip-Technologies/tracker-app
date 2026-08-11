@@ -235,7 +235,7 @@ watch(
 );
 
 const canToggleResurfacing = import.meta.dev;
-const hideResurfacing = ref(false);
+const hideResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
 const visibleResurfacing = computed(() => (
   canToggleResurfacing && hideResurfacing.value ? null : homePayload.value?.resurfacing ?? null
 ));
@@ -781,14 +781,6 @@ const handleHabitDayOptimistic = () => {
           <span class="text-sm text-toned sm:hidden">{{ headerWeekdayLabel }}, {{ mobileHeaderDateLabel }}</span>
         </div>
       </header>
-
-      <div
-        v-if="canToggleResurfacing && homePayload.resurfacing"
-        class="flex justify-end"
-        :class="useMobileShell ? 'px-3 py-1.5' : 'pb-2'"
-      >
-        <USwitch v-model="hideResurfacing" label="Hide resurfacing" size="sm" />
-      </div>
 
       <div v-if="useMobileShell" class="mobile-today-flow">
         <MobileTodayResurfacing
