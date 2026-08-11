@@ -684,19 +684,22 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-tab-state-line {
-  width: 12px;
-  height: 2px;
-  flex: 0 0 2px;
-  border-radius: 2px;
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 24px;
+  height: 3px;
+  border-radius: 3px;
   background: var(--ui-primary);
   opacity: 0;
-  transform: scaleX(0.45);
+  transform: translateX(-50%) scaleX(0.45);
   transition: opacity 120ms ease-out, transform 160ms cubic-bezier(.2, .8, .2, 1);
+  pointer-events: none;
 }
 
 .mobile-tab-button-active .mobile-tab-state-line {
   opacity: 1;
-  transform: scaleX(1);
+  transform: translateX(-50%) scaleX(1);
 }
 
 .mobile-tab-label {
@@ -719,9 +722,9 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   display: grid;
   place-items: center;
   border-radius: 999px;
-  color: var(--mobile-tab-inactive);
-  background: color-mix(in srgb, var(--ui-text-muted) 10%, var(--mobile-ledger-card));
-  box-shadow: 0 3px 10px -5px rgb(15 23 42 / 0.34);
+  color: var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-primary) 14%, var(--mobile-ledger-card));
+  box-shadow: 0 3px 10px -5px color-mix(in srgb, var(--ui-primary) 28%, transparent);
   transform-origin: 50% 70%;
   transition: transform 160ms cubic-bezier(.2, .8, .2, 1), color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
@@ -736,18 +739,13 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   gap: 0;
 }
 
-.mobile-tab-button-primary .mobile-tab-state-line {
-  position: absolute;
-  top: 53px;
-}
-
 .mobile-tab-button-primary .mobile-tab-label {
   position: absolute;
   top: 39px;
 }
 
 .mobile-tab-button-active .mobile-tab-primary-icon {
-  color: white;
+  color: color-mix(in srgb, white 94%, var(--ui-primary));
   background: var(--ui-primary);
   box-shadow: 0 5px 13px -5px color-mix(in srgb, var(--ui-primary) 62%, transparent);
 }
