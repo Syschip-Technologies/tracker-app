@@ -139,6 +139,10 @@
   --auth-surface: white;
   --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
   --auth-border: color-mix(in srgb, var(--color-slate-300) 72%, white);
+  --auth-control-fill: color-mix(in srgb, var(--color-slate-200) 72%, white);
+  --auth-control-fill-hover: color-mix(in srgb, var(--color-slate-300) 72%, white);
+  --auth-tab-active-bg: var(--color-slate-800);
+  --auth-tab-active-text: white;
   --auth-text: var(--color-slate-950);
   --auth-text-muted: var(--color-slate-600);
   --auth-text-faint: var(--color-slate-500);
@@ -3252,10 +3256,10 @@ body.app-fullscreen-viewport-lock {
 .login-auth-tabs-list [data-slot="indicator"] {
   top: 0.1875rem !important;
   bottom: 0.1875rem !important;
-  border: 1px solid var(--auth-border);
+  border: 1px solid var(--auth-tab-active-bg);
   border-radius: 0.625rem !important;
-  background: var(--auth-surface) !important;
-  box-shadow: 0 2px 7px rgb(15 23 42 / 0.08) !important;
+  background: var(--auth-tab-active-bg) !important;
+  box-shadow: 0 2px 7px rgb(15 23 42 / 0.14) !important;
 }
 
 .login-auth-tabs-list [data-slot="trigger"] {
@@ -3265,7 +3269,7 @@ body.app-fullscreen-viewport-lock {
 }
 
 .login-auth-tabs-list [data-slot="trigger"][data-state="active"] {
-  color: var(--auth-primary) !important;
+  color: var(--auth-tab-active-text) !important;
 }
 
 .auth-form [data-slot="form"] {
@@ -3281,6 +3285,20 @@ body.app-fullscreen-viewport-lock {
   color: var(--auth-text) !important;
   box-shadow: none !important;
   font-weight: 650;
+}
+
+.auth-form [data-slot="providers"] .auth-google-button,
+.auth-google-button {
+  border-color: color-mix(in srgb, var(--color-slate-400) 38%, var(--auth-border)) !important;
+  background: var(--auth-control-fill) !important;
+  color: var(--auth-text) !important;
+}
+
+.auth-form [data-slot="providers"] .auth-google-button:hover,
+.auth-form [data-slot="providers"] .auth-google-button:focus-visible,
+.auth-google-button:hover,
+.auth-google-button:focus-visible {
+  background: var(--auth-control-fill-hover) !important;
 }
 
 .auth-form input,
