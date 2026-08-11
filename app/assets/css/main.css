@@ -607,10 +607,10 @@ html.is-capacitor-native .mobile-app-frame::before {
   background: linear-gradient(
     to right,
     var(--mobile-ledger-border) 0,
-    var(--mobile-ledger-border) calc(50% - 29px),
-    transparent calc(50% - 29px),
-    transparent calc(50% + 29px),
-    var(--mobile-ledger-border) calc(50% + 29px),
+    var(--mobile-ledger-border) calc(50% - 22px),
+    transparent calc(50% - 22px),
+    transparent calc(50% + 22px),
+    var(--mobile-ledger-border) calc(50% + 22px),
     var(--mobile-ledger-border) 100%
   );
   pointer-events: none;
@@ -650,7 +650,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   color: var(--mobile-tab-inactive);
   outline: none;
   transition: color 120ms ease-out, transform 120ms ease-out;
@@ -683,24 +683,20 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   transition: color 120ms ease-out;
 }
 
-.mobile-tab-state-dot {
-  position: absolute;
-  top: -2px;
-  left: 50%;
-  z-index: 2;
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
+.mobile-tab-state-line {
+  width: 12px;
+  height: 2px;
+  flex: 0 0 2px;
+  border-radius: 2px;
   background: var(--ui-primary);
   opacity: 0;
-  transform: translateX(-50%) scale(0.45);
+  transform: scaleX(0.45);
   transition: opacity 120ms ease-out, transform 160ms cubic-bezier(.2, .8, .2, 1);
-  pointer-events: none;
 }
 
-.mobile-tab-button-active .mobile-tab-state-dot {
+.mobile-tab-button-active .mobile-tab-state-line {
   opacity: 1;
-  transform: translateX(-50%) scale(1);
+  transform: scaleX(1);
 }
 
 .mobile-tab-label {
@@ -717,13 +713,12 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-tab-primary-icon {
   position: absolute;
-  top: calc(-1 * var(--mobile-tabbar-overhang));
-  width: 46px;
-  height: 44px;
-  opacity: 0.64;
-  filter: grayscale(0.35) saturate(0.42);
+  top: -5px;
+  width: 34px;
+  height: 36px;
+  color: var(--mobile-tab-inactive);
   transform-origin: 50% 70%;
-  transition: transform 160ms cubic-bezier(.2, .8, .2, 1), filter 120ms ease-out, opacity 120ms ease-out;
+  transition: transform 160ms cubic-bezier(.2, .8, .2, 1), color 120ms ease-out;
 }
 
 .mobile-tab-primary-icon svg {
@@ -731,19 +726,11 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   width: 100%;
   height: 100%;
   overflow: visible;
-}
-
-.mobile-tab-primary-arch { fill: #145cf5; }
-.mobile-tab-primary-wave-back { fill: #0aa8c1; }
-.mobile-tab-primary-wave-front { fill: #10c8d2; }
-.mobile-tab-primary-orbit { fill: white; }
-.mobile-tab-primary-dot {
-  fill: var(--ui-primary);
-  opacity: 0;
-  transform: scale(0.35);
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: opacity 120ms ease-out, transform 160ms cubic-bezier(.2, .8, .2, 1);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .mobile-tab-button-primary {
@@ -751,19 +738,18 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   gap: 0;
 }
 
+.mobile-tab-button-primary .mobile-tab-state-line {
+  position: absolute;
+  top: 32px;
+}
+
 .mobile-tab-button-primary .mobile-tab-label {
   position: absolute;
-  top: 44px;
+  top: 40px;
 }
 
 .mobile-tab-button-active .mobile-tab-primary-icon {
-  opacity: 1;
-  filter: grayscale(0) saturate(1) drop-shadow(0 4px 7px color-mix(in srgb, var(--ui-primary) 30%, transparent));
-}
-
-.mobile-tab-button-active .mobile-tab-primary-dot {
-  opacity: 1;
-  transform: scale(1);
+  color: var(--ui-primary);
 }
 
 .mobile-scroll-surface {
@@ -1935,9 +1921,8 @@ button.mobile-ledger-card:active,
 
 @media (prefers-reduced-motion: reduce) {
   .mobile-tab-button,
-  .mobile-tab-state-dot,
+  .mobile-tab-state-line,
   .mobile-tab-primary-icon,
-  .mobile-tab-primary-dot,
   .mobile-ledger-card,
   .mobile-habit-progress-fill {
     transition-duration: 0.01ms;
