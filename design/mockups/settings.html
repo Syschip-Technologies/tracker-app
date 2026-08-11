@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings – All My Days Mockups</title>
+  <link rel="stylesheet" href="shared.css" />
+  <script src="init.js"></script><script src="theme.js"></script><script src="controls.js"></script>
+
+  <style>
+    body { background: var(--home-panel-bg); }
+
+    /* ══════════════════════════════════════════════════════════════
+       SETTINGS — local token layer (mirrors --d-* / --hb-* parity)
+    ══════════════════════════════════════════════════════════════ */
+    :root {
+      --s-bg:      color-mix(in srgb, var(--color-slate-100) 78%, white);
+      --s-paper:   white;
+      --s-ink:     var(--color-slate-900);
+      --s-text:    var(--color-slate-700);
+      --s-muted:   var(--color-slate-500);
+      --s-faint:   var(--color-slate-400);
+      --s-line:    color-mix(in srgb, var(--color-slate-200) 80%, transparent);
+      --s-divider: color-mix(in srgb, var(--color-slate-200) 60%, transparent);
+      --s-soft:    color-mix(in srgb, var(--color-slate-100) 60%, white);
+      --s-blue:    var(--ui-primary);
+      --s-blue-s:  var(--app-soft-primary-bg);
+      --s-green:   var(--color-green-600);
+      --s-red:     var(--color-red-600);
+      --s-shadow:  0 1px 4px rgb(15 23 42/.06), 0 6px 16px -12px rgb(15 23 42/.25);
+    }
+    [data-theme="dark"] {
+      --s-bg:     color-mix(in srgb, var(--ui-color-neutral-900) 82%, black);
+      --s-paper:  var(--ui-color-neutral-800);
+      --s-ink:    var(--color-neutral-50);
+      --s-text:   var(--ui-color-neutral-200);
+      --s-muted:  var(--ui-color-neutral-400);
+      --s-faint:  var(--ui-color-neutral-500);
+      --s-line:   color-mix(in srgb, var(--ui-color-neutral-600) 40%, transparent);
+      --s-divider:color-mix(in srgb, var(--ui-color-neutral-600) 34%, transparent);
+      --s-soft:   color-mix(in srgb, var(--ui-bg) 70%, black);
+      --s-green:  var(--color-green-400);
+      --s-red:    var(--color-red-400);
+      --s-shadow: 0 1px 4px rgb(0 0 0/.4), 0 8px 20px -14px rgb(0 0 0/.7);
+    }
+
+    /* ─── Screen shell ─── */
+    .s-screen { background: var(--s-bg); color: var(--s-ink); }
+    .s-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 20px; }
+    .s-scroll::-webkit-scrollbar { display: none; }
+
+    /* ─── Page header ─── */
+    .s-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; background: var(--s-paper); border-bottom: 1px solid var(--s-line); }
+    .s-head-back { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--s-soft); color: var(--s-text); flex-shrink: 0; }
+    .s-head-back svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .s-head h1 { flex: 1; font-family: var(--ff-display); font-size: 17px; font-weight: 800; letter-spacing: -0.2px; color: var(--s-ink); }
+    .s-head-right { font-size: 11px; font-weight: 700; color: var(--s-blue); }
+
+    /* ─── Profile header tile ─── */
+    .s-profile { display: flex; align-items: center; gap: 12px; padding: 14px; margin: 12px 14px 0; border-radius: 14px; background: var(--s-paper); border: 1px solid var(--s-line); box-shadow: var(--s-shadow); }
+    .s-avatar { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, var(--color-blue-500), var(--color-blue-700)); display: flex; align-items: center; justify-content: center; font-family: var(--ff-display); font-size: 18px; font-weight: 800; color: white; flex-shrink: 0; }
+    .s-profile-info { flex: 1; min-width: 0; }
+    .s-profile-name { font-family: var(--ff-display); font-size: 15px; font-weight: 750; color: var(--s-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .s-profile-email { font-size: 11px; color: var(--s-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .s-profile-chev { color: var(--s-faint); flex-shrink: 0; }
+    .s-profile-chev svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ─── Section label above a group ─── */
+    .s-group-label { padding: 14px 14px 4px; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.09em; color: var(--s-muted); font-family: var(--ff-body); }
+
+    /* ─── Grouped cell list ─── */
+    .s-group { margin: 0 14px; border-radius: 14px; background: var(--s-paper); border: 1px solid var(--s-line); box-shadow: var(--s-shadow); overflow: hidden; }
+    .s-cell { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 9px 14px; position: relative; }
+    .s-cell + .s-cell { border-top: 1px solid var(--s-divider); }
+    .s-cell-icon { width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .s-cell-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .s-cell-body { flex: 1; min-width: 0; }
+    .s-cell-label { font-size: 13.5px; font-weight: 700; color: var(--s-ink); font-family: var(--ff-body); }
+    .s-cell-sub { font-size: 10.5px; color: var(--s-muted); margin-top: 1px; }
+    .s-cell-right { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+    .s-cell-val { font-size: 12px; color: var(--s-muted); font-family: var(--ff-body); font-weight: 600; white-space: nowrap; }
+    .s-cell-chev svg { width: 13px; height: 13px; fill: none; stroke: var(--s-faint); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ─── Toggle / switch ─── */
+    .s-toggle { width: 42px; height: 25px; border-radius: 999px; background: var(--s-line); position: relative; flex-shrink: 0; transition: background 0.2s; }
+    .s-toggle.on { background: var(--s-blue); }
+    .s-toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: white; box-shadow: 0 1px 4px rgb(0 0 0/.2); transition: left 0.2s; }
+    .s-toggle.on::after { left: 20px; }
+
+    /* ─── Segmented radio control (2 or 3 options) ─── */
+    .s-seg { display: inline-flex; border-radius: 9px; background: var(--s-soft); border: 1px solid var(--s-line); padding: 2px; gap: 2px; }
+    .s-seg-opt { padding: 4px 10px; border-radius: 7px; font: 700 10.5px var(--ff-body); color: var(--s-muted); transition: all 0.15s; white-space: nowrap; }
+    .s-seg-opt.active { background: var(--s-paper); color: var(--s-ink); box-shadow: 0 1px 3px rgb(0 0 0/.12); }
+
+    /* ─── Pill dropdown value ─── */
+    .s-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px 4px 10px; border: 1px solid var(--s-line); border-radius: 9px; background: var(--s-soft); font: 700 11px var(--ff-body); color: var(--s-text); }
+    .s-pill svg { width: 10px; height: 10px; fill: none; stroke: var(--s-faint); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ─── Nav row (for drill-down variant) ─── */
+    .s-nav-cell { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; cursor: pointer; }
+    .s-nav-cell + .s-nav-cell { border-top: 1px solid var(--s-divider); }
+    .s-nav-icon { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .s-nav-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .s-nav-icon.blue   { background: color-mix(in srgb, var(--color-blue-500) 16%, var(--s-paper));   color: var(--color-blue-600); }
+    .s-nav-icon.purple { background: color-mix(in srgb, var(--color-purple-500) 16%, var(--s-paper)); color: var(--color-purple-600); }
+    .s-nav-icon.orange { background: color-mix(in srgb, var(--color-orange-400) 16%, var(--s-paper)); color: var(--color-orange-500); }
+    .s-nav-icon.green  { background: color-mix(in srgb, var(--color-green-500) 16%, var(--s-paper));  color: var(--color-green-600); }
+    .s-nav-icon.teal   { background: color-mix(in srgb, var(--color-teal-500) 16%, var(--s-paper));   color: var(--color-teal-600); }
+    .s-nav-icon.indigo { background: color-mix(in srgb, var(--color-indigo-500) 16%, var(--s-paper)); color: var(--color-indigo-600); }
+    .s-nav-icon.red    { background: color-mix(in srgb, var(--color-red-500) 14%, var(--s-paper));    color: var(--s-red); }
+    [data-theme="dark"] .s-nav-icon.blue   { background: color-mix(in srgb, var(--color-blue-400) 18%, var(--s-paper));   color: var(--color-blue-400); }
+    [data-theme="dark"] .s-nav-icon.purple { background: color-mix(in srgb, var(--color-purple-400) 18%, var(--s-paper)); color: var(--color-purple-400); }
+    [data-theme="dark"] .s-nav-icon.orange { background: color-mix(in srgb, var(--color-orange-400) 18%, var(--s-paper)); color: var(--color-orange-400); }
+    [data-theme="dark"] .s-nav-icon.green  { background: color-mix(in srgb, var(--color-green-400) 18%, var(--s-paper));  color: var(--color-green-400); }
+    [data-theme="dark"] .s-nav-icon.teal   { background: color-mix(in srgb, var(--color-teal-400) 18%, var(--s-paper));   color: var(--color-teal-400); }
+    [data-theme="dark"] .s-nav-icon.indigo { background: color-mix(in srgb, var(--color-indigo-400) 18%, var(--s-paper)); color: var(--color-indigo-400); }
+    [data-theme="dark"] .s-nav-icon.red    { background: color-mix(in srgb, var(--color-red-400) 16%, var(--s-paper));    color: var(--color-red-400); }
+
+    /* ─── Status group item (Journal section) ─── */
+    .s-status-item { display: flex; align-items: center; gap: 8px; padding: 8px 14px; }
+    .s-status-item + .s-status-item { border-top: 1px solid var(--s-divider); }
+    .s-status-drag { color: var(--s-faint); flex-shrink: 0; }
+    .s-status-drag svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .s-status-name { flex: 1; font-size: 13px; font-weight: 700; color: var(--s-ink); }
+    .s-status-actions { display: flex; align-items: center; gap: 6px; }
+    .s-status-action { font-size: 11px; font-weight: 700; padding: 3px 8px; border: 1px solid var(--s-line); border-radius: 7px; background: var(--s-soft); color: var(--s-muted); }
+    .s-status-action.del { border-color: color-mix(in srgb, var(--s-red) 22%, var(--s-line)); color: var(--s-red); background: color-mix(in srgb, var(--s-red) 8%, var(--s-paper)); }
+
+    /* ─── Bottom tab bar ─── */
+    .s-tabs { height: 62px; flex: 0 0 62px; display: flex; align-items: center; background: var(--s-paper); border-top: 1px solid var(--s-line); }
+    .s-tab  { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 600 8px var(--ff-body); color: var(--s-faint); }
+    .s-tab.active { color: var(--s-blue); }
+    .s-tab svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .s-tab.active svg { stroke-width: 2.4; }
+    .s-home { height: 20px; flex: 0 0 20px; display: flex; align-items: center; justify-content: center; }
+    .s-home::after { content: ''; width: 120px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--s-ink) 20%, transparent); }
+
+    /* ─── Destructive button ─── */
+    .s-destructive { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; font: 700 13.5px var(--ff-body); color: var(--s-red); }
+
+    /* ─── Sub-page back header (Variant B detail screens) ─── */
+    .s-sub-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; background: var(--s-paper); border-bottom: 1px solid var(--s-line); }
+    .s-sub-back { display: flex; align-items: center; gap: 3px; font: 700 13px var(--ff-body); color: var(--s-blue); }
+    .s-sub-back svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .s-sub-title { flex: 1; text-align: center; font-family: var(--ff-display); font-size: 15px; font-weight: 800; color: var(--s-ink); }
+    .s-sub-spacer { width: 60px; } /* balance the back button */
+
+    /* Inline cell variants */
+    .s-cell-stacked { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; }
+    .s-cell-stacked .s-cell-right { width: 100%; }
+    .s-input { width: 100%; padding: 9px 11px; border: 1px solid var(--s-line); border-radius: 9px; background: var(--s-soft); font: 700 13px var(--ff-body); color: var(--s-ink); outline: none; }
+    .s-input:focus { border-color: var(--s-blue); background: var(--s-paper); }
+    .s-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 9px; font: 700 12px var(--ff-body); cursor: pointer; }
+    .s-btn-primary { background: var(--s-blue); color: white; }
+    .s-btn-ghost   { background: var(--s-soft); color: var(--s-text); border: 1px solid var(--s-line); }
+
+    /* Add status group row */
+    .s-add-row { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-top: 1px solid var(--s-divider); font: 700 12px var(--ff-body); color: var(--s-blue); }
+    .s-add-row svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ─── Inline SVG sprite ─── */
+  </style>
+</head>
+<body>
+  <!-- ── SVG sprite ── -->
+  <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+    <symbol id="ic-chev-l"  viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="ic-chev-r"  viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="ic-chev-d"  viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="ic-palette"  viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20Zm0 0c-3.3 0-6-2-6-4.5s3-3.5 6-3.5 6 1 6 3.5S15.3 22 12 22Z"/><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="16" cy="10" r="1.3"/></symbol>
+    <symbol id="ic-user"    viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.3 3.6-6 8-6s8 2.7 8 6"/></symbol>
+    <symbol id="ic-key"     viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><path d="m13 12 8 0m-3-3 3 3-3 3"/></symbol>
+    <symbol id="ic-journal" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4M2 10h4M2 14h4M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
+    <symbol id="ic-habits"  viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="ic-story"   viewBox="0 0 24 24"><path d="M12 3v18M12 7h6l2 3-2 3h-6V7zM12 13H6l-2 3 2 3h6v-6z"/></symbol>
+    <symbol id="ic-settings" viewBox="0 0 24 24"><path d="M20 7H4M20 17H4"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
+    <symbol id="ic-home"    viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+    <symbol id="ic-sun"     viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="ic-moon"    viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="ic-type"    viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></symbol>
+    <symbol id="ic-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+    <symbol id="ic-drag"   viewBox="0 0 24 24"><line x1="9" y1="5" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="19"/></symbol>
+    <symbol id="ic-plus"   viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="ic-notify"  viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="ic-logout"  viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+    <symbol id="ic-scroll"  viewBox="0 0 24 24"><path d="M20 7H4"/><path d="M20 12H4"/><path d="M20 17H4"/></symbol>
+    <symbol id="ic-color"   viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></symbol>
+    <symbol id="ic-life"    viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+  </defs></svg>
+
+  <div class="page-header">
+    <a href="index.html" class="back-link">← All Mockups</a>
+    <span class="divider">/</span>
+    <h1>Settings</h1>
+    <div class="header-tools">
+      <div id="phone-size-controls"></div>
+      <button class="theme-toggle-btn">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <span class="toggle-icon">🌙</span>
+        <span class="toggle-label">Dark</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="mockup-grid">
+
+    <!-- ══════════════════════════════════════════════════════════
+         VARIANT A — Grouped List (scrollable single-page)
+         Everything visible; iOS-style grouped sections.
+         Ideal for users who want to quickly scan all settings.
+    ══════════════════════════════════════════════════════════ -->
+
+    <!-- ─── A1: Main settings page ─── -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Variant A — Grouped List · Main Page</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen s-screen">
+
+          <div class="s-head">
+            <h1>Settings</h1>
+          </div>
+
+          <div class="s-scroll">
+
+            <!-- Profile tile -->
+            <div style="padding: 12px 14px 0;">
+              <div class="s-profile">
+                <div class="s-avatar">R</div>
+                <div class="s-profile-info">
+                  <div class="s-profile-name">Rohit</div>
+                  <div class="s-profile-email">rohit85.mm@gmail.com</div>
+                </div>
+                <div class="s-profile-chev"><svg><use href="#ic-chev-r"/></svg></div>
+              </div>
+            </div>
+
+            <!-- Appearance group -->
+            <div class="s-group-label">Appearance</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-blue-500) 14%,var(--s-paper));color:var(--color-blue-600)"><svg><use href="#ic-sun"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Theme</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt">Light</div>
+                    <div class="s-seg-opt active">System</div>
+                    <div class="s-seg-opt">Dark</div>
+                  </div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-purple-500) 14%,var(--s-paper));color:var(--color-purple-600)"><svg><use href="#ic-palette"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Base Palette</div></div>
+                <div class="s-cell-right">
+                  <span class="s-cell-val">Gray</span>
+                  <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-orange-400) 14%,var(--s-paper));color:var(--color-orange-500)"><svg><use href="#ic-type"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Body Font</div></div>
+                <div class="s-cell-right">
+                  <span class="s-cell-val">Source Sans 3</span>
+                  <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-orange-400) 14%,var(--s-paper));color:var(--color-orange-500)"><svg><use href="#ic-type"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Title Font</div></div>
+                <div class="s-cell-right">
+                  <span class="s-cell-val">Outfit</span>
+                  <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Views — Journal group -->
+            <div class="s-group-label">Journal View</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-blue-500) 14%,var(--s-paper));color:var(--color-blue-600)"><svg><use href="#ic-scroll"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Default Scroll</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt active">Recent</div>
+                    <div class="s-seg-opt">No Scroll</div>
+                  </div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-blue-500) 14%,var(--s-paper));color:var(--color-blue-600)"><svg><use href="#ic-calendar"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Week Starts</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt active">Mon</div>
+                    <div class="s-seg-opt">Sun</div>
+                  </div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-green-500) 14%,var(--s-paper));color:var(--color-green-600)"><svg><use href="#ic-color"/></svg></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Status Coloring</div>
+                  <div class="s-cell-sub">Dots + Tint · sourced from Mood</div>
+                </div>
+                <div class="s-cell-right">
+                  <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-green-500) 14%,var(--s-paper));color:var(--color-green-600)"><svg><use href="#ic-journal"/></svg></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Status Groups</div>
+                  <div class="s-cell-sub">Mood · Energy</div>
+                </div>
+                <div class="s-cell-right">
+                  <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Views — Habits group -->
+            <div class="s-group-label">Habits View</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-teal-500) 14%,var(--s-paper));color:var(--color-teal-600)"><svg><use href="#ic-habits"/></svg></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Partial Fill</div>
+                  <div class="s-cell-sub">Show proportional fill behind rows</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle"></div></div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-teal-500) 14%,var(--s-paper));color:var(--color-teal-600)"><svg><use href="#ic-habits"/></svg></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Streak Pill</div>
+                  <div class="s-cell-sub">Show flame streak badge on rows</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle"></div></div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-teal-500) 14%,var(--s-paper));color:var(--color-teal-600)"><svg><use href="#ic-habits"/></svg></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Card Footer</div>
+                  <div class="s-cell-sub">Show weekly summary footer</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle on"></div></div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-teal-500) 14%,var(--s-paper));color:var(--color-teal-600)"><svg><use href="#ic-habits"/></svg></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Divide Into Sections</div>
+                  <div class="s-cell-sub">Group by status (Due, Done…)</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle"></div></div>
+              </div>
+            </div>
+
+            <!-- Views — My Story group -->
+            <div class="s-group-label">My Story View</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-indigo-500) 14%,var(--s-paper));color:var(--color-indigo-600)"><svg><use href="#ic-life"/></svg></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Life Progress Bar</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle on"></div></div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-indigo-500) 14%,var(--s-paper));color:var(--color-indigo-600)"><svg><use href="#ic-story"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Descriptions</div></div>
+                <div class="s-cell-right">
+                  <span class="s-cell-val">Events + Phases</span>
+                  <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Account group -->
+            <div class="s-group-label">Account</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-red-500) 12%,var(--s-paper));color:var(--s-red)"><svg><use href="#ic-logout"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label" style="color:var(--s-red)">Sign Out</div></div>
+              </div>
+            </div>
+
+            <div style="height:4px"></div>
+          </div>
+
+          <!-- Tab bar -->
+          <div class="s-tabs">
+            <div class="s-tab">
+              <svg><use href="#ic-home"/></svg>
+              Today
+            </div>
+            <div class="s-tab">
+              <svg><use href="#ic-journal"/></svg>
+              Journal
+            </div>
+            <div class="s-tab">
+              <svg><use href="#ic-habits"/></svg>
+              Habits
+            </div>
+            <div class="s-tab">
+              <svg><use href="#ic-story"/></svg>
+              My Story
+            </div>
+            <div class="s-tab active">
+              <svg><use href="#ic-settings"/></svg>
+              Settings
+            </div>
+          </div>
+          <div class="s-home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── A2: Journal Status Coloring sub-section (inline expansion example) ─── -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Variant A — Status Groups Sub-Section</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen s-screen">
+
+          <div class="s-head">
+            <h1>Settings</h1>
+          </div>
+
+          <div class="s-scroll">
+
+            <!-- context above -->
+            <div class="s-group-label">Journal View</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-blue-500) 14%,var(--s-paper));color:var(--color-blue-600)"><svg><use href="#ic-scroll"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Default Scroll</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt active">Recent</div>
+                    <div class="s-seg-opt">No Scroll</div>
+                  </div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-blue-500) 14%,var(--s-paper));color:var(--color-blue-600)"><svg><use href="#ic-calendar"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Week Starts</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt active">Mon</div>
+                    <div class="s-seg-opt">Sun</div>
+                  </div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-icon" style="background:color-mix(in srgb,var(--color-green-500) 14%,var(--s-paper));color:var(--color-green-600)"><svg><use href="#ic-color"/></svg></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Status Coloring</div>
+                </div>
+                <div class="s-cell-right">
+                  <div class="s-pill">Dots + Tint <svg><use href="#ic-chev-d"/></svg></div>
+                </div>
+              </div>
+              <div class="s-cell" style="padding-bottom:6px">
+                <div style="width:30px;flex-shrink:0"></div>
+                <div class="s-cell-body">
+                  <div class="s-cell-sub" style="margin-bottom:5px">Tint source</div>
+                  <div class="s-seg">
+                    <div class="s-seg-opt active">Mood</div>
+                    <div class="s-seg-opt">Energy</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Status groups expanded -->
+            <div class="s-group-label">Status Groups <span style="font-weight:500;text-transform:none;letter-spacing:0;font-size:10px;color:var(--s-faint)">— tap to edit</span></div>
+            <div class="s-group">
+              <!-- Mood row (active) -->
+              <div class="s-status-item">
+                <div class="s-status-drag"><svg><use href="#ic-drag"/></svg></div>
+                <div class="s-toggle on" style="width:36px;height:21px;flex-shrink:0"></div>
+                <div class="s-status-name">Mood</div>
+                <div class="s-status-actions">
+                  <div class="s-status-action del">Delete</div>
+                  <div class="s-status-action">Edit</div>
+                </div>
+              </div>
+              <!-- Energy row (inactive) -->
+              <div class="s-status-item">
+                <div class="s-status-drag"><svg><use href="#ic-drag"/></svg></div>
+                <div class="s-toggle" style="width:36px;height:21px;flex-shrink:0"></div>
+                <div class="s-status-name">Energy</div>
+                <div class="s-status-actions">
+                  <div class="s-status-action del">Delete</div>
+                  <div class="s-status-action">Edit</div>
+                </div>
+              </div>
+              <!-- Add new -->
+              <div class="s-add-row">
+                <svg><use href="#ic-plus"/></svg>
+                Add Status Group
+              </div>
+            </div>
+
+            <div style="height:4px"></div>
+          </div>
+
+          <div class="s-tabs">
+            <div class="s-tab"><svg><use href="#ic-home"/></svg>Today</div>
+            <div class="s-tab"><svg><use href="#ic-journal"/></svg>Journal</div>
+            <div class="s-tab"><svg><use href="#ic-habits"/></svg>Habits</div>
+            <div class="s-tab"><svg><use href="#ic-story"/></svg>My Story</div>
+            <div class="s-tab active"><svg><use href="#ic-settings"/></svg>Settings</div>
+          </div>
+          <div class="s-home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         VARIANT B — Drill-Down Navigation
+         Root screen shows categories as navigation rows.
+         Each row navigates to a focused sub-screen.
+         Cleaner root; better for deep/complex settings.
+    ══════════════════════════════════════════════════════════ -->
+
+    <!-- ─── B1: Settings root ─── -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Variant B — Drill-Down · Root Screen</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen s-screen">
+
+          <div class="s-head">
+            <h1>Settings</h1>
+          </div>
+
+          <div class="s-scroll">
+
+            <!-- Profile tile -->
+            <div style="padding: 12px 14px 0;">
+              <div class="s-profile">
+                <div class="s-avatar">R</div>
+                <div class="s-profile-info">
+                  <div class="s-profile-name">Rohit</div>
+                  <div class="s-profile-email">rohit85.mm@gmail.com</div>
+                </div>
+                <div class="s-profile-chev"><svg><use href="#ic-chev-r"/></svg></div>
+              </div>
+            </div>
+
+            <!-- Appearance + Views -->
+            <div class="s-group-label">Customise</div>
+            <div class="s-group">
+              <div class="s-nav-cell">
+                <div class="s-nav-icon blue"><svg><use href="#ic-sun"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Appearance</div><div class="s-cell-sub">Theme, palette, fonts</div></div>
+                <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+              </div>
+              <div class="s-nav-cell">
+                <div class="s-nav-icon green"><svg><use href="#ic-journal"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Journal</div><div class="s-cell-sub">Scroll, week start, status groups</div></div>
+                <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+              </div>
+              <div class="s-nav-cell">
+                <div class="s-nav-icon teal"><svg><use href="#ic-habits"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Habits</div><div class="s-cell-sub">Fill, streak, sections</div></div>
+                <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+              </div>
+              <div class="s-nav-cell">
+                <div class="s-nav-icon indigo"><svg><use href="#ic-story"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">My Story</div><div class="s-cell-sub">Life bar, descriptions</div></div>
+                <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+              </div>
+            </div>
+
+            <!-- Account -->
+            <div class="s-group-label">Account</div>
+            <div class="s-group">
+              <div class="s-nav-cell">
+                <div class="s-nav-icon purple"><svg><use href="#ic-user"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Profile</div><div class="s-cell-sub">Name, birth date, lifespan</div></div>
+                <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+              </div>
+              <div class="s-nav-cell">
+                <div class="s-nav-icon orange"><svg><use href="#ic-notify"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label">Notifications</div><div class="s-cell-sub">Daily reminder (native only)</div></div>
+                <div class="s-cell-chev"><svg><use href="#ic-chev-r"/></svg></div>
+              </div>
+              <div class="s-nav-cell">
+                <div class="s-nav-icon red"><svg><use href="#ic-logout"/></svg></div>
+                <div class="s-cell-body"><div class="s-cell-label" style="color:var(--s-red)">Sign Out</div></div>
+              </div>
+            </div>
+
+            <!-- App version footer -->
+            <div style="text-align:center;padding:16px 14px 6px;font:600 10px var(--ff-body);color:var(--s-faint)">
+              All My Days · v1.0.0
+            </div>
+
+          </div>
+
+          <div class="s-tabs">
+            <div class="s-tab"><svg><use href="#ic-home"/></svg>Today</div>
+            <div class="s-tab"><svg><use href="#ic-journal"/></svg>Journal</div>
+            <div class="s-tab"><svg><use href="#ic-habits"/></svg>Habits</div>
+            <div class="s-tab"><svg><use href="#ic-story"/></svg>My Story</div>
+            <div class="s-tab active"><svg><use href="#ic-settings"/></svg>Settings</div>
+          </div>
+          <div class="s-home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── B2: Appearance sub-screen ─── -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Variant B — Appearance Sub-Screen</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen s-screen">
+
+          <div class="s-sub-head">
+            <div class="s-sub-back"><svg><use href="#ic-chev-l"/></svg>Settings</div>
+            <div class="s-sub-title">Appearance</div>
+            <div class="s-sub-spacer"></div>
+          </div>
+
+          <div class="s-scroll">
+            <div class="s-group-label">Theme</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-body"><div class="s-cell-label">Mode</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt">Light</div>
+                    <div class="s-seg-opt active">System</div>
+                    <div class="s-seg-opt">Dark</div>
+                  </div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-body"><div class="s-cell-label">Base Palette</div></div>
+                <div class="s-cell-right">
+                  <div class="s-pill">Gray <svg><use href="#ic-chev-d"/></svg></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="s-group-label">Typography</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Body Font</div>
+                  <div class="s-cell-sub" style="font-family:var(--ff-body)">Source Sans 3 — for all UI text</div>
+                </div>
+                <div class="s-cell-right">
+                  <div class="s-pill">Source Sans 3 <svg><use href="#ic-chev-d"/></svg></div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Title Font</div>
+                  <div class="s-cell-sub" style="font-family:var(--ff-display)">Outfit — for headings &amp; display</div>
+                </div>
+                <div class="s-cell-right">
+                  <div class="s-pill">Outfit <svg><use href="#ic-chev-d"/></svg></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Preview swatch -->
+            <div class="s-group-label">Preview</div>
+            <div class="s-group">
+              <div style="padding:14px;border-radius:12px;background:var(--s-soft)">
+                <div style="font-family:var(--ff-display);font-size:18px;font-weight:750;color:var(--s-ink);margin-bottom:4px">Keep going, Rohit</div>
+                <div style="font-family:var(--ff-body);font-size:12px;color:var(--s-muted)">Building All My Days · Tuesday 11 August</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="s-home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── B3: Journal sub-screen ─── -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Variant B — Journal Sub-Screen</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen s-screen">
+
+          <div class="s-sub-head">
+            <div class="s-sub-back"><svg><use href="#ic-chev-l"/></svg>Settings</div>
+            <div class="s-sub-title">Journal</div>
+            <div class="s-sub-spacer"></div>
+          </div>
+
+          <div class="s-scroll">
+            <div class="s-group-label">Reading</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-body"><div class="s-cell-label">Default Scroll</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt active">Most Recent</div>
+                    <div class="s-seg-opt">No Scroll</div>
+                  </div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-body"><div class="s-cell-label">Week Starts On</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt active">Monday</div>
+                    <div class="s-seg-opt">Sunday</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="s-group-label">Status Coloring</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-body"><div class="s-cell-label">Mode</div></div>
+                <div class="s-cell-right">
+                  <div class="s-pill">Dots + Tint <svg><use href="#ic-chev-d"/></svg></div>
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-body"><div class="s-cell-label">Tint Source</div></div>
+                <div class="s-cell-right">
+                  <div class="s-seg">
+                    <div class="s-seg-opt active">Mood</div>
+                    <div class="s-seg-opt">Energy</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="s-group-label">Status Groups <span style="font-weight:500;text-transform:none;letter-spacing:0;font-size:10px;color:var(--s-faint)">drag to reorder</span></div>
+            <div class="s-group">
+              <div class="s-status-item">
+                <div class="s-status-drag"><svg><use href="#ic-drag"/></svg></div>
+                <div class="s-toggle on" style="width:36px;height:21px;flex-shrink:0"></div>
+                <div class="s-status-name">Mood</div>
+                <div class="s-status-actions">
+                  <div class="s-status-action del">Delete</div>
+                  <div class="s-status-action">Edit</div>
+                </div>
+              </div>
+              <div class="s-status-item">
+                <div class="s-status-drag"><svg><use href="#ic-drag"/></svg></div>
+                <div class="s-toggle" style="width:36px;height:21px;flex-shrink:0"></div>
+                <div class="s-status-name">Energy</div>
+                <div class="s-status-actions">
+                  <div class="s-status-action del">Delete</div>
+                  <div class="s-status-action">Edit</div>
+                </div>
+              </div>
+              <div class="s-add-row"><svg><use href="#ic-plus"/></svg>Add Status Group</div>
+            </div>
+
+            <div style="height:4px"></div>
+          </div>
+
+          <div class="s-home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── B4: Habits sub-screen ─── -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Variant B — Habits Sub-Screen</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen s-screen">
+
+          <div class="s-sub-head">
+            <div class="s-sub-back"><svg><use href="#ic-chev-l"/></svg>Settings</div>
+            <div class="s-sub-title">Habits</div>
+            <div class="s-sub-spacer"></div>
+          </div>
+
+          <div class="s-scroll">
+            <div class="s-group-label">Display</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Partial Fill</div>
+                  <div class="s-cell-sub">Show proportional fill behind habit rows</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle"></div></div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Streak Pill</div>
+                  <div class="s-cell-sub">Show flame streak badge on each row</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle"></div></div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Card Footer</div>
+                  <div class="s-cell-sub">Show weekly summary below habit card</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle on"></div></div>
+              </div>
+            </div>
+            <div class="s-group-label">Layout</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Divide Into Sections</div>
+                  <div class="s-cell-sub">Group habits by status: Due, Behind, Done…</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle"></div></div>
+              </div>
+            </div>
+            <div style="height:4px"></div>
+          </div>
+
+          <div class="s-home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── B5: Profile sub-screen ─── -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Variant B — Profile Sub-Screen</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen s-screen">
+
+          <div class="s-sub-head">
+            <div class="s-sub-back"><svg><use href="#ic-chev-l"/></svg>Settings</div>
+            <div class="s-sub-title">Profile</div>
+            <div class="s-sub-spacer" style="text-align:right"><span class="s-head-right" style="font-size:12px">Save</span></div>
+          </div>
+
+          <div class="s-scroll">
+
+            <!-- Avatar display -->
+            <div style="display:flex;flex-direction:column;align-items:center;padding:20px 14px 16px;gap:8px">
+              <div class="s-avatar" style="width:60px;height:60px;font-size:24px">R</div>
+              <span style="font:700 12px var(--ff-body);color:var(--s-blue)">Change Avatar</span>
+            </div>
+
+            <div class="s-group-label">Identity</div>
+            <div class="s-group">
+              <div class="s-cell s-cell-stacked">
+                <div class="s-cell-label">Display Name</div>
+                <div class="s-cell-right">
+                  <input class="s-input" value="Rohit" placeholder="Your name" />
+                </div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Birth Date</div>
+                  <div class="s-cell-sub">Current: 18 November 1996</div>
+                </div>
+                <div class="s-cell-right">
+                  <span class="s-btn s-btn-ghost" style="font-size:11px;padding:6px 11px">Change</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="s-group-label">My Story</div>
+            <div class="s-group">
+              <div class="s-cell s-cell-stacked">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Life Span Estimate</div>
+                  <div class="s-cell-sub">Used to compute your life progress bar</div>
+                </div>
+                <div class="s-cell-right" style="display:flex;align-items:center;gap:8px">
+                  <input class="s-input" value="80" style="width:72px;text-align:center" />
+                  <span style="font:600 12px var(--ff-body);color:var(--s-muted)">years</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="s-group-label">Account</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Email</div>
+                  <div class="s-cell-sub">rohit85.mm@gmail.com</div>
+                </div>
+              </div>
+            </div>
+
+            <div style="height:4px"></div>
+          </div>
+
+          <div class="s-home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── B6: My Story sub-screen ─── -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Variant B — My Story Sub-Screen</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen s-screen">
+
+          <div class="s-sub-head">
+            <div class="s-sub-back"><svg><use href="#ic-chev-l"/></svg>Settings</div>
+            <div class="s-sub-title">My Story</div>
+            <div class="s-sub-spacer"></div>
+          </div>
+
+          <div class="s-scroll">
+            <div class="s-group-label">Display</div>
+            <div class="s-group">
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Life Progress Bar</div>
+                  <div class="s-cell-sub">Show percentage of estimated lifespan</div>
+                </div>
+                <div class="s-cell-right"><div class="s-toggle on"></div></div>
+              </div>
+              <div class="s-cell">
+                <div class="s-cell-body">
+                  <div class="s-cell-label">Descriptions</div>
+                  <div class="s-cell-sub">What labels appear on timeline entries</div>
+                </div>
+                <div class="s-cell-right">
+                  <div class="s-pill">Events + Phases <svg><use href="#ic-chev-d"/></svg></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Life progress preview widget -->
+            <div class="s-group-label">Your Life at a Glance</div>
+            <div class="s-group">
+              <div style="padding:14px">
+                <div style="display:flex;justify-content:space-between;font:600 10px var(--ff-body);color:var(--s-muted);margin-bottom:6px">
+                  <span>Born 1996</span>
+                  <span style="color:var(--s-blue);font-weight:800">37.2%</span>
+                  <span>Est. 2076</span>
+                </div>
+                <div style="height:8px;background:var(--s-line);border-radius:999px;overflow:hidden">
+                  <div style="width:37.2%;height:100%;background:var(--s-blue);border-radius:inherit"></div>
+                </div>
+                <div style="margin-top:8px;font:600 11px var(--ff-body);color:var(--s-muted);text-align:center">
+                  Approx. <strong style="color:var(--s-ink)">29.8 years</strong> remaining (est.)
+                </div>
+              </div>
+            </div>
+
+            <div style="height:4px"></div>
+          </div>
+
+          <div class="s-home"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /mockup-grid -->
+</body>
+</html>
