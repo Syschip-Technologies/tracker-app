@@ -713,24 +713,22 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-tab-primary-icon {
   position: absolute;
-  top: -5px;
-  width: 34px;
-  height: 36px;
+  top: -7px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
   color: var(--mobile-tab-inactive);
+  background: color-mix(in srgb, var(--ui-text-muted) 10%, var(--mobile-ledger-card));
+  box-shadow: 0 3px 10px -5px rgb(15 23 42 / 0.34);
   transform-origin: 50% 70%;
-  transition: transform 160ms cubic-bezier(.2, .8, .2, 1), color 120ms ease-out;
+  transition: transform 160ms cubic-bezier(.2, .8, .2, 1), color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 
-.mobile-tab-primary-icon svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.mobile-tab-primary-glyph {
+  width: 22px;
+  height: 22px;
 }
 
 .mobile-tab-button-primary {
@@ -740,16 +738,18 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-tab-button-primary .mobile-tab-state-line {
   position: absolute;
-  top: 32px;
+  top: 53px;
 }
 
 .mobile-tab-button-primary .mobile-tab-label {
   position: absolute;
-  top: 40px;
+  top: 39px;
 }
 
 .mobile-tab-button-active .mobile-tab-primary-icon {
-  color: var(--ui-primary);
+  color: white;
+  background: var(--ui-primary);
+  box-shadow: 0 5px 13px -5px color-mix(in srgb, var(--ui-primary) 62%, transparent);
 }
 
 .mobile-scroll-surface {

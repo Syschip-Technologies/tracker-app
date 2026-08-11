@@ -60,18 +60,13 @@ const handleTabPress = (tab: MobileTabItem) => {
           @click="handleTabPress(tab)"
         >
           <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <svg viewBox="0 0 32 34" role="presentation" aria-hidden="true">
-              <path d="M6 30V15C6 7.8 10.5 3 16 3s10 4.8 10 12v15" />
-              <path d="M6 19.5c5.8 0 10.4 3.7 13.5 10.5" />
-              <path d="M26 19.5c-4.8 0-8.6 2.3-11.5 6.6" />
-              <circle cx="16" cy="11" r="2.7" />
-            </svg>
+            <UIcon name="solar:home-linear" class="mobile-tab-primary-glyph" aria-hidden="true" />
           </span>
           <template v-else>
             <UIcon v-if="tab.icon" :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
           </template>
-          <span class="mobile-tab-state-line" aria-hidden="true" />
           <span class="mobile-tab-label">{{ tab.label }}</span>
+          <span class="mobile-tab-state-line" aria-hidden="true" />
         </NuxtLink>
         <button
           v-else
@@ -82,18 +77,13 @@ const handleTabPress = (tab: MobileTabItem) => {
           @click="handleTabPress(tab)"
         >
           <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <svg viewBox="0 0 32 34" role="presentation" aria-hidden="true">
-              <path d="M6 30V15C6 7.8 10.5 3 16 3s10 4.8 10 12v15" />
-              <path d="M6 19.5c5.8 0 10.4 3.7 13.5 10.5" />
-              <path d="M26 19.5c-4.8 0-8.6 2.3-11.5 6.6" />
-              <circle cx="16" cy="11" r="2.7" />
-            </svg>
+            <UIcon name="solar:home-linear" class="mobile-tab-primary-glyph" aria-hidden="true" />
           </span>
           <template v-else>
             <UIcon v-if="tab.icon" :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
           </template>
-          <span class="mobile-tab-state-line" aria-hidden="true" />
           <span class="mobile-tab-label">{{ tab.label }}</span>
+          <span class="mobile-tab-state-line" aria-hidden="true" />
         </button>
       </template>
     </div>
