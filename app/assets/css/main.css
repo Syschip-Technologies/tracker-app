@@ -650,7 +650,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 4px;
   color: var(--mobile-tab-inactive);
   outline: none;
   transition: color 120ms ease-out, transform 120ms ease-out;
@@ -684,19 +684,23 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-tab-state-dot {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  z-index: 2;
   width: 4px;
   height: 4px;
-  flex: 0 0 4px;
   border-radius: 999px;
   background: var(--ui-primary);
   opacity: 0;
-  transform: scale(0.45);
+  transform: translateX(-50%) scale(0.45);
   transition: opacity 120ms ease-out, transform 160ms cubic-bezier(.2, .8, .2, 1);
+  pointer-events: none;
 }
 
 .mobile-tab-button-active .mobile-tab-state-dot {
   opacity: 1;
-  transform: scale(1);
+  transform: translateX(-50%) scale(1);
 }
 
 .mobile-tab-label {
@@ -715,7 +719,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   position: absolute;
   top: calc(-1 * var(--mobile-tabbar-overhang));
   width: 46px;
-  height: 40px;
+  height: 44px;
   opacity: 0.64;
   filter: grayscale(0.35) saturate(0.42);
   transform-origin: 50% 70%;
@@ -749,7 +753,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 .mobile-tab-button-primary .mobile-tab-label {
   position: absolute;
-  top: 40px;
+  top: 44px;
 }
 
 .mobile-tab-button-active .mobile-tab-primary-icon {

@@ -60,12 +60,12 @@ const handleTabPress = (tab: MobileTabItem) => {
           @click="handleTabPress(tab)"
         >
           <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <svg viewBox="0 0 48 40" role="presentation" aria-hidden="true">
-              <path class="mobile-tab-primary-arch" d="M5 38V21C5 10.5 13.5 2 24 2s19 8.5 19 19v17H5Z" />
-              <path class="mobile-tab-primary-wave-back" d="M5 24.5c7.8 0 14.7 3.1 20.2 9.3L28.8 38H5V24.5Z" />
-              <path class="mobile-tab-primary-wave-front" d="M43 25c-7.4 0-13.6 2.8-18.8 8.5L28 38h15V25Z" />
-              <circle class="mobile-tab-primary-orbit" cx="24" cy="14" r="5.5" />
-              <circle class="mobile-tab-primary-dot" cx="24" cy="14" r="2" />
+            <svg viewBox="0 0 48 44" role="presentation" aria-hidden="true">
+              <path class="mobile-tab-primary-arch" d="M7 42V19C7 9.1 14.6 1 24 1s17 8.1 17 18v23H7Z" />
+              <path class="mobile-tab-primary-wave-back" d="M7 26c7.2 0 13.6 3.3 18.8 9.8L30.4 42H7V26Z" />
+              <path class="mobile-tab-primary-wave-front" d="M41 26.5c-6.8 0-12.6 3-17.4 9l4.8 6.5H41V26.5Z" />
+              <circle class="mobile-tab-primary-orbit" cx="24" cy="13" r="5.25" />
+              <circle class="mobile-tab-primary-dot" cx="24" cy="13" r="1.9" />
             </svg>
           </span>
           <template v-else>
@@ -83,12 +83,12 @@ const handleTabPress = (tab: MobileTabItem) => {
           @click="handleTabPress(tab)"
         >
           <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <svg viewBox="0 0 48 40" role="presentation" aria-hidden="true">
-              <path class="mobile-tab-primary-arch" d="M5 38V21C5 10.5 13.5 2 24 2s19 8.5 19 19v17H5Z" />
-              <path class="mobile-tab-primary-wave-back" d="M5 24.5c7.8 0 14.7 3.1 20.2 9.3L28.8 38H5V24.5Z" />
-              <path class="mobile-tab-primary-wave-front" d="M43 25c-7.4 0-13.6 2.8-18.8 8.5L28 38h15V25Z" />
-              <circle class="mobile-tab-primary-orbit" cx="24" cy="14" r="5.5" />
-              <circle class="mobile-tab-primary-dot" cx="24" cy="14" r="2" />
+            <svg viewBox="0 0 48 44" role="presentation" aria-hidden="true">
+              <path class="mobile-tab-primary-arch" d="M7 42V19C7 9.1 14.6 1 24 1s17 8.1 17 18v23H7Z" />
+              <path class="mobile-tab-primary-wave-back" d="M7 26c7.2 0 13.6 3.3 18.8 9.8L30.4 42H7V26Z" />
+              <path class="mobile-tab-primary-wave-front" d="M41 26.5c-6.8 0-12.6 3-17.4 9l4.8 6.5H41V26.5Z" />
+              <circle class="mobile-tab-primary-orbit" cx="24" cy="13" r="5.25" />
+              <circle class="mobile-tab-primary-dot" cx="24" cy="13" r="1.9" />
             </svg>
           </span>
           <template v-else>
