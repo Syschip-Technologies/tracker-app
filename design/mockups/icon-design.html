@@ -42,7 +42,7 @@
     [data-theme="dark"] .home-mark { color: var(--color-blue-400); }
     .home-mark .mark-fill { fill: currentColor; }
     .home-mark .mark-cutout { fill: var(--mark-cutout, var(--ui-card-bg)); }
-    .home-mark .mark-seam { fill: none; stroke: var(--mark-cutout, var(--ui-card-bg)); stroke-width: 1.35; stroke-linecap: butt; }
+    .home-mark .mark-arc { fill: none; stroke: var(--mark-cutout, var(--ui-card-bg)); stroke-width: 1.65; stroke-linecap: butt; stroke-linejoin: round; }
     .home-mark-sample svg { width: auto; height: var(--sample-size); aspect-ratio: 6 / 7; }
     .nav-preview { min-height: 82px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; padding: 13px 9px 8px; background: var(--ui-card-bg); color: var(--ui-text-muted); }
     .nav-preview-item { min-width: 0; display: grid; justify-items: center; gap: 5px; font-size: 8px; font-weight: 650; }
@@ -152,10 +152,10 @@
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
     <defs>
       <g id="amd-home-filled">
-        <path class="mark-fill" d="M2.5 12.7v-1.4C2.5 5.34 6.75.8 12 .8s9.5 4.54 9.5 10.5v1.4C17.72 12.48 14.36 13.66 12 16.3 9.64 13.66 6.28 12.48 2.5 12.7Z"/>
-        <path class="mark-fill" d="M2.5 15.05C6.28 14.83 9.64 16.01 12 18.65c2.36-2.64 5.72-3.82 9.5-3.6V26.4h-19V15.05Z"/>
+        <path class="mark-fill" d="M2.5 26.2V11.3C2.5 5.34 6.75.8 12 .8s9.5 4.54 9.5 10.5v14.9a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2Z"/>
         <circle class="mark-cutout" cx="12" cy="8.15" r="2.6"/>
-        <path class="mark-seam" d="M11.3 17.86c.17.19.464.526.7.79 2.36 2.64 3.82 4.93 4.45 7.75"/>
+        <path class="mark-arc" d="M21.5 13.9C17.7 13.68 14.35 14.87 12 17.5"/>
+        <path class="mark-arc" d="M2.5 13.9C6.3 13.68 9.65 14.87 12 17.5c2.35 2.63 3.82 5.52 4.45 9.4"/>
       </g>
       <g id="story-signpost"><path d="M8 22V4"/><path d="M8 5h10l2 3-2 3H8"/><path d="M8 13H3l-2 3 2 3h5"/></g>
       <g id="story-chapters"><path d="M12 6.5A4.5 4.5 0 0 0 7.5 2H3v17h4.5a4.5 4.5 0 0 1 4.5 3V6.5Z"/><path d="M12 6.5A4.5 4.5 0 0 1 16.5 2H21v17h-4.5a4.5 4.5 0 0 0-4.5 3"/></g>
