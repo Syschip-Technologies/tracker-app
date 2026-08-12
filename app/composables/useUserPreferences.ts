@@ -1,4 +1,3 @@
-import { useDebounceFn } from '@vueuse/core';
 import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 import {
@@ -533,7 +532,7 @@ export function useUserPreferences() {
 
   let fetchPromise: Promise<void> | null = null;
 
-  const pushPreferences = async (prefs: UserPreferences) => {
+  const pushPreferences = async (prefs: Partial<UserPreferences>) => {
     const uid = authUserId.value;
     if (!uid) {
       return false;
@@ -700,6 +699,36 @@ export function useUserPreferences() {
     return fetchPromise;
   };
 
+  let scheduledPersistTimer: ReturnType<typeof setTimeout> | null = null;
+  const cancelScheduledPersist = () => {
+    if (!scheduledPersistTimer) return;
+    clearTimeout(scheduledPersistTimer);
+    scheduledPersistTimer = null;
+  };
+  const runScheduledPersist = () => {
+    scheduledPersistTimer = null;
+    if (!import.meta.client) {
+      return;
+    }
+    const stamp = manualUpdatedAt.value ?? new Date().toISOString();
+    manualUpdatedAt.value = stamp;
+
+    const uid = authUserId.value;
+    if (!uid || isDemoMode.value) {
+      // During hydration/auth transitions (or demo mode), user can be temporarily unavailable.
+      // Keep local state and push to server once we have a real user session.
+      pendingServerPush.value = true;
+      return;
+    }
+
+    writeLocalCache(uid, state.value, stamp);
+    void pushPreferences(state.value);
+  };
+  const schedulePersist = () => {
+    cancelScheduledPersist();
+    scheduledPersistTimer = setTimeout(runScheduledPersist, 600);
+  };
+
   const sideEffectsKey = '__trackerUserPreferencesSideEffectsAttached';
   const shouldAttachSideEffects = import.meta.client && !(nuxtApp as any)[sideEffectsKey];
   if (shouldAttachSideEffects) {
@@ -755,26 +784,30 @@ export function useUserPreferences() {
       },
       { immediate: true }
     );
+
+    const refreshWhenActive = () => {
+      if (document.visibilityState !== 'visible' || isDemoMode.value || isDirty.value || isSaving.value) return;
+      void loadFromServer();
+    };
+    const syncFromAnotherTab = (event: StorageEvent) => {
+      const uid = authUserId.value;
+      if (!uid || event.key !== localCacheKeyForUser(uid) || isDirty.value || isSaving.value) return;
+      const cached = readLocalCache(uid);
+      if (!cached) return;
+      if (cached.updatedAt && manualUpdatedAt.value && cached.updatedAt <= manualUpdatedAt.value) return;
+      applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
+    };
+
+    window.addEventListener('focus', refreshWhenActive);
+    document.addEventListener('visibilitychange', refreshWhenActive);
+    window.addEventListener('storage', syncFromAnotherTab);
+    nuxtApp.hook('app:beforeUnmount', () => {
+      cancelScheduledPersist();
+      window.removeEventListener('focus', refreshWhenActive);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+      window.removeEventListener('storage', syncFromAnotherTab);
+    });
   }
-
-  const schedulePersist = useDebounceFn(() => {
-    if (!import.meta.client) {
-      return;
-    }
-    const stamp = manualUpdatedAt.value ?? new Date().toISOString();
-    manualUpdatedAt.value = stamp;
-
-    const uid = authUserId.value;
-    if (!uid || isDemoMode.value) {
-      // During hydration/auth transitions (or demo mode), user can be temporarily unavailable.
-      // Keep local state and push to server once we have a real user session.
-      pendingServerPush.value = true;
-      return;
-    }
-
-    writeLocalCache(uid, state.value, stamp);
-    pushPreferences(state.value);
-  }, 600);
 
   if (shouldAttachSideEffects) {
     watch(
@@ -1150,8 +1183,9 @@ export function useUserPreferences() {
     };
   };
 
-  const persistNow = async () => {
+  const persistNow = async (patch?: Partial<UserPreferences>) => {
     if (!import.meta.client) return false;
+    cancelScheduledPersist();
     const uid = authUserId.value;
     const stamp = new Date().toISOString();
     manualUpdatedAt.value = stamp;
@@ -1163,7 +1197,7 @@ export function useUserPreferences() {
 
     pendingServerPush.value = false;
     writeLocalCache(uid, state.value, stamp);
-    return await pushPreferences(state.value);
+    return await pushPreferences(patch ?? state.value);
   };
 
   if (shouldAttachSideEffects) {

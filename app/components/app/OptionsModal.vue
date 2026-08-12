@@ -89,6 +89,7 @@ const {
   journalStatusSeries,
   setJournalStatusSeries,
   setNeutralPalette,
+  refresh: refreshPreferences,
   persistNow
 } = useUserPreferences();
 const { removeMetadataReferences } = useJournalData();
@@ -599,12 +600,7 @@ const commitStoryLifeExpectancyYears = (value: number | string) => {
   commitOption(() => setStoryLifeExpectancyYears(parsed));
 };
 const loginDefaultDisplayName = computed(() => {
-  const currentUser = user.value as any;
-  const fullName = String(currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim();
-  if (fullName) return fullName.split(/\s+/)[0];
-  const email = String(currentUser?.email || '').trim();
-  if (email.includes('@')) return email.split('@')[0];
-  return 'there';
+  return resolveAccountDisplayName(user.value);
 });
 const currentDisplayName = computed(() => displayName.value ?? loginDefaultDisplayName.value);
 const displayNameDraft = ref('');
@@ -634,7 +630,7 @@ const saveDisplayName = async () => {
   }
   displayNameSaveState.value = 'saving';
   setDisplayName(savedName);
-  await persistNow();
+  await persistNow({ displayName: savedName });
   displayNameDraft.value = savedName;
   displayNameSaveState.value = 'saved';
   displayNameSavedTimer = setTimeout(() => {
@@ -642,6 +638,13 @@ const saveDisplayName = async () => {
     displayNameSavedTimer = null;
   }, 1600);
 };
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) void refreshPreferences();
+  }
+);
 
 watch(
   () => [props.open, activeSection.value, currentDisplayName.value] as const,

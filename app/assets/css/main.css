@@ -1914,6 +1914,10 @@ button.mobile-ledger-card:active,
   gap: 20px;
 }
 
+.mobile-settings-page .mobile-section-label {
+  text-align: center;
+}
+
 .mobile-settings-root .mobile-row-icon {
   width: 24px;
   height: 34px;

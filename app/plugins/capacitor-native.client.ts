@@ -10,6 +10,7 @@ export default defineNuxtPlugin(async () => {
   const supabase = useSupabaseClient()
   const toast = useToast()
   const homeData = useHomeData()
+  const preferences = useUserPreferences()
   const todayKey = useTodayKeyState()
   const listenerHandles: Array<{ remove: () => Promise<void> }> = []
   let resumeRefreshTimer: number | null = null
@@ -84,6 +85,7 @@ export default defineNuxtPlugin(async () => {
       return
     }
 
+    void preferences.refresh()
     if (router.currentRoute.value.path === '/app') {
       scheduleResumeRefresh()
     }

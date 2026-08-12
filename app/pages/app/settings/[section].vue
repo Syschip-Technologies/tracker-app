@@ -6,7 +6,6 @@ import type {
   StoryDescriptionDisplayMode,
   ThemePreference,
   TitleFont,
-  ViewMode,
   WeekStartsOn
 } from '~~/lib/domain/userPreferences'
 import { dateKeySchema } from '~~/lib/domain/appData'
@@ -50,10 +49,6 @@ const themeItems = [
   { label: 'System', value: 'system' },
   { label: 'Dark', value: 'dark' }
 ]
-const scrollItems = [
-  { label: 'Recent', value: 'recent' },
-  { label: 'No scroll', value: 'none' }
-]
 const weekItems = [
   { label: 'Monday', value: 1 },
   { label: 'Sunday', value: 0 }
@@ -91,7 +86,6 @@ const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => (
 const usesTint = computed(() => ['tint', 'both'].includes(preferences.journalCardStatusColoringMode.value))
 
 const updateTheme = (value: string | number) => void commit(() => preferences.setTheme(value as ThemePreference))
-const updateMode = (value: string | number) => void commit(() => preferences.setMode(value as ViewMode))
 const updateWeek = (value: string | number) => void commit(() => preferences.setWeekStartsOn(value as WeekStartsOn))
 const updatePalette = (value: unknown) => void commit(() => preferences.setNeutralPalette(value as NeutralPalette))
 const updateBodyFont = (value: unknown) => void commit(() => preferences.setBodyFont(value as BodyFont))
@@ -110,7 +104,7 @@ const lifeProgress = computed(() => {
 })
 
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
-const profileName = computed(() => preferences.displayName.value || email.value.split('@')[0] || 'Your profile')
+const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
 const profileInitial = computed(() => profileName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
 const profileDraft = reactive({
   displayName: '',
@@ -139,6 +133,19 @@ const resetProfileDraft = () => {
 watch(section, value => {
   if (value === 'profile') resetProfileDraft()
 }, { immediate: true })
+
+watch(
+  () => [preferences.displayName.value, preferences.storyBirthDate.value, preferences.storyLifeExpectancyYears.value] as const,
+  () => {
+    if (section.value === 'profile' && !profileDirty.value) resetProfileDraft()
+  }
+)
+
+onMounted(async () => {
+  const profileSnapshotBeforeRefresh = profileSnapshot.value
+  await preferences.refresh()
+  if (section.value === 'profile' && profileSnapshot.value === profileSnapshotBeforeRefresh) resetProfileDraft()
+})
 
 onBeforeRouteLeave(() => {
   if (!profileDirty.value || !import.meta.client) return true
@@ -172,7 +179,12 @@ const saveProfile = async () => {
   if (!preferences.storyTimeZone.value && import.meta.client) {
     preferences.setStoryTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || null)
   }
-  const saved = await persist()
+  const saved = await preferences.persistNow({
+    displayName: name,
+    storyBirthDate: profileDraft.birthDate || null,
+    storyLifeExpectancyYears: lifespan,
+    storyTimeZone: preferences.storyTimeZone.value
+  })
   profileSaving.value = false
   if (saved) profileBaseline.value = profileSnapshot.value
   else profileError.value = 'Could not save your profile. Try again.'
@@ -309,9 +321,6 @@ onMounted(() => {
 
       <template v-else-if="section === 'journal'">
         <MobileRowGroup label="Reading">
-          <MobileSettingsControlRow title="Default scroll">
-            <MobileSettingsSegmented :model-value="preferences.mode.value" :items="scrollItems" aria-label="Default journal scroll" @update:model-value="updateMode" />
-          </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Week starts on">
             <MobileSettingsSegmented :model-value="preferences.weekStartsOn.value" :items="weekItems" aria-label="First day of the week" @update:model-value="updateWeek" />
           </MobileSettingsControlRow>
@@ -325,10 +334,7 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
-          <div class="flex items-end justify-between gap-3">
-            <p class="mobile-section-label !mb-0">Status groups</p>
-            <span class="text-[11px] text-muted">Reorder or tap to edit</span>
-          </div>
+          <p class="mobile-section-label">Status groups</p>
           <div class="mobile-group">
             <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="mobile-settings-status-row" :data-status-index="index" :data-dragging="statusDragFrom === index">
               <div class="mobile-settings-reorder" aria-label="Reorder status group">
@@ -349,28 +355,17 @@ onMounted(() => {
             </div>
             <UButton :to="statusSettings.series.value.length < statusSettings.maxSeries ? destination('/app/settings/journal/status/new') : undefined" color="primary" variant="ghost" icon="i-lucide-plus" class="mobile-settings-add-row" :disabled="statusSettings.series.value.length >= statusSettings.maxSeries">Add status group</UButton>
           </div>
-          <div class="flex justify-end pt-2">
-            <UButton color="neutral" variant="ghost" size="sm" @click="resetConfirmOpen = true">Reset defaults</UButton>
+          <div class="flex justify-center pt-2">
+            <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-rotate-ccw" @click="resetConfirmOpen = true">Reset defaults</UButton>
           </div>
           <UAlert v-if="statusSettings.error.value" color="error" variant="soft" :title="statusSettings.error.value" />
         </section>
       </template>
 
       <template v-else-if="section === 'habits'">
-        <MobileRowGroup label="Progress">
-          <MobileSettingsControlRow title="Partial fill" description="Show proportional progress inside day tiles">
-            <USwitch :model-value="preferences.habitsUsePartialFill.value" aria-label="Use partial fill" @update:model-value="commit(() => preferences.setHabitsUsePartialFill(Boolean($event)))" />
-          </MobileSettingsControlRow>
+        <MobileRowGroup label="Habit rows">
           <MobileSettingsControlRow title="Streak pill" description="Show the current streak on habit cards">
             <USwitch :model-value="preferences.habitsShowStreakPill.value" aria-label="Show streak pill" @update:model-value="commit(() => preferences.setHabitsShowStreakPill(Boolean($event)))" />
-          </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="History footer" description="Show the weekly summary below each card">
-            <USwitch :model-value="preferences.habitsShowHistoryFooter.value" aria-label="Show history footer" @update:model-value="commit(() => preferences.setHabitsShowHistoryFooter(Boolean($event)))" />
-          </MobileSettingsControlRow>
-        </MobileRowGroup>
-        <MobileRowGroup label="Layout">
-          <MobileSettingsControlRow title="Divide into sections" description="Group habits by what needs attention">
-            <USwitch :model-value="preferences.habitsSectionCollapse.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setHabitsSectionCollapse(Boolean($event)))" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
       </template>
@@ -424,7 +419,6 @@ onMounted(() => {
           </div>
         </MobileRowGroup>
         <UAlert v-if="profileError" color="error" variant="soft" :title="profileError" />
-        <UButton color="primary" variant="solid" block size="lg" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile">Save changes</UButton>
       </template>
 
       <template v-else-if="section === 'notifications'">
