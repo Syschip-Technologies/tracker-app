@@ -16,7 +16,10 @@ const toneClass = computed(() => {
 
 <template>
   <section class="mobile-ledger-card" :class="toneClass" :data-tone="props.tone">
-    <header v-if="props.label || $slots.action" class="mobile-ledger-card-header">
+    <header v-if="props.label || $slots['start-action'] || $slots.action" class="mobile-ledger-card-header">
+      <div v-if="$slots['start-action']" class="mobile-ledger-card-start-action">
+        <slot name="start-action" />
+      </div>
       <div v-if="props.label" class="mobile-ledger-card-label">
         <slot name="icon">
           <UIcon v-if="props.icon" :name="props.icon" class="size-4 shrink-0" aria-hidden="true" />

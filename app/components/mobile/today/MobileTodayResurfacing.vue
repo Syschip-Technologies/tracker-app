@@ -15,6 +15,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  openSource: [card: ResurfacingCardPayload]
   seen: [card: ResurfacingCardPayload]
 }>()
 
@@ -61,6 +62,13 @@ const sourceDateLabel = computed(() => {
 const sourceLookbackLabel = computed(() => (
   isPhaseMemory.value ? props.card.badge.replace(/\s+ago$/i, ' in') : props.card.badge
 ))
+const sourceActionLabel = computed(() => {
+  if (isJournalQuote.value || isMediaDay.value) return 'Open journal entry'
+  if (isStoryEvent.value) return 'Open story event'
+  if (isPhaseMemory.value) return 'Open phase'
+  if (isHabitAchievement.value) return 'Open habits'
+  return 'Open source'
+})
 const journalQuote = computed(() => props.card.longText?.trim() || props.card.headline.trim())
 const journalQuoteSource = computed(() => truncateTextAtWordBoundary(journalQuote.value, 280))
 const mediaCaption = computed(() => props.card.snippet?.trim() || props.card.longText?.trim() || '')
@@ -267,7 +275,7 @@ onBeforeUnmount(() => {
         <UIcon name="i-ion-footsteps" class="size-4.5" aria-hidden="true" />
       </template>
 
-      <template #action>
+      <template #start-action>
         <div class="mobile-today-resurfacing-actions" data-export-ignore="true">
           <button
             type="button"
@@ -290,6 +298,19 @@ onBeforeUnmount(() => {
             <UIcon name="i-lucide-share-2" class="size-4.5" />
           </button>
         </div>
+      </template>
+
+      <template #action>
+        <button
+          type="button"
+          class="mobile-flat-icon-button"
+          :aria-label="sourceActionLabel"
+          :title="sourceActionLabel"
+          data-export-ignore="true"
+          @click="emit('openSource', card)"
+        >
+          <UIcon name="i-lucide-arrow-up-right" class="size-4.5" />
+        </button>
       </template>
 
       <article class="mobile-today-resurfacing-content">
