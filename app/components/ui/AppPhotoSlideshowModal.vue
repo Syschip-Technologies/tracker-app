@@ -11,6 +11,11 @@ export type AppPhotoSlideshowItem = {
   alt?: string;
 };
 
+type RetainedVideoPlayer = {
+  activatePlayback: (shouldPlay?: boolean) => void;
+  deactivatePlayback: () => void;
+};
+
 const props = withDefaults(defineProps<{
   open?: boolean;
   index?: number;
@@ -46,16 +51,30 @@ const activeItemKind = computed<MediaKind>(() => activeItem.value?.kind ?? 'imag
 const activeViewerKey = computed(() => `${activeItem.value?.id ?? 'none'}:${activeIndex.value}`);
 const activeVideoControlsVisible = ref(true);
 const retainedVideoIndices = ref<number[]>([]);
+const videoPendingById = reactive(new Map<string, boolean>());
 const renderedRetainedVideoIndices = computed(() =>
   [...retainedVideoIndices.value].sort((left, right) => left - right),
 );
 const slideshowShell = ref<HTMLElement | null>(null);
-const swipeOrigin = ref<{ x: number; y: number } | null>(null);
+const retainedVideoPlayers = new Map<number, RetainedVideoPlayer>();
+const swipeOrigin = ref<{ x: number; y: number; playbackPaused: boolean } | null>(null);
 let statusBarRequest = 0;
 let nativeStatusBarHidden = false;
 
+type SlideshowMediaPlayer = HTMLElement & {
+  autoplay?: boolean;
+  paused?: boolean;
+  play?: () => Promise<void>;
+  pause?: () => Promise<void> | void;
+};
+
+const activeVideoPending = computed(() => (
+  activeItemKind.value === 'video'
+    ? videoPendingById.get(activeItem.value?.id ?? '') ?? true
+    : false
+));
 const viewerChromeVisibilityClass = computed(() => (
-  activeItemKind.value !== 'video' || activeVideoControlsVisible.value
+  activeItemKind.value !== 'video' || activeVideoPending.value || activeVideoControlsVisible.value
     ? 'opacity-100 translate-y-0'
     : 'pointer-events-none opacity-0 -translate-y-1'
 ));
@@ -64,6 +83,7 @@ const viewerChromeLabelClass = 'flex items-center justify-center text-[color:rgb
 const viewerChromeIconButtonClass = 'flex items-center justify-center rounded-[4px] bg-transparent text-zinc-400 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)]/60 active:bg-[color:var(--ui-primary)] focus:outline-none';
 
 function closeSlideshow() {
+  pauseActiveVideo();
   modalOpen.value = false;
 }
 
@@ -73,6 +93,11 @@ function handleVideoControlsChange(visible: boolean) {
 
 function handleRetainedVideoControlsChange(index: number, visible: boolean) {
   if (index === activeIndex.value) handleVideoControlsChange(visible);
+}
+
+function handleRetainedVideoPendingChange(index: number, pending: boolean) {
+  const itemId = props.items[index]?.id;
+  if (itemId) videoPendingById.set(itemId, pending);
 }
 
 function retainActiveVideo() {
@@ -89,9 +114,47 @@ function wrappedIndex(index: number) {
   return (index % total + total) % total;
 }
 
+function activeVideoPlayer() {
+  return slideshowShell.value?.querySelector<SlideshowMediaPlayer>(
+    '[data-active-video="true"] media-player'
+  );
+}
+
+function setRetainedVideoPlayer(
+  index: number,
+  player: RetainedVideoPlayer | null
+) {
+  if (player) retainedVideoPlayers.set(index, player);
+  else retainedVideoPlayers.delete(index);
+}
+
+function pauseActiveVideo() {
+  const retainedPlayer = retainedVideoPlayers.get(activeIndex.value);
+  if (retainedPlayer) {
+    retainedPlayer.deactivatePlayback();
+    return;
+  }
+
+  const player = activeVideoPlayer();
+  if (!player) return;
+  player.autoplay = false;
+  player.removeAttribute('autoplay');
+  player.querySelector<HTMLVideoElement>('video')?.pause();
+  const pauseResult = player.pause?.();
+  if (pauseResult instanceof Promise) void pauseResult.catch(() => undefined);
+}
+
+function resumeActiveVideo() {
+  if (activeItemKind.value !== 'video') return;
+  retainedVideoPlayers.get(activeIndex.value)?.activatePlayback(true);
+}
+
 function showIndex(index: number) {
   if (itemCount.value <= 0) return;
-  emit('update:index', wrappedIndex(index));
+  const nextIndex = wrappedIndex(index);
+  if (nextIndex === activeIndex.value) return;
+  pauseActiveVideo();
+  emit('update:index', nextIndex);
 }
 
 function showPrevious() {
@@ -104,14 +167,29 @@ function showNext() {
 
 function showSwipeIndex(index: number) {
   if (itemCount.value <= 0) return;
-  emit('update:index', Math.min(Math.max(index, 0), itemCount.value - 1));
+  const nextIndex = Math.min(Math.max(index, 0), itemCount.value - 1);
+  if (nextIndex === activeIndex.value) return;
+  pauseActiveVideo();
+  emit('update:index', nextIndex);
 }
 
 function handleTouchStart(event: TouchEvent) {
   if (!props.mobile || itemCount.value <= 1 || event.touches.length !== 1) return;
   const touch = event.touches[0];
   if (!touch) return;
-  swipeOrigin.value = { x: touch.clientX, y: touch.clientY };
+  swipeOrigin.value = { x: touch.clientX, y: touch.clientY, playbackPaused: false };
+}
+
+function handleTouchMove(event: TouchEvent) {
+  const origin = swipeOrigin.value;
+  if (!props.mobile || !origin || origin.playbackPaused) return;
+  const touch = event.touches[0];
+  if (!touch) return;
+  const deltaX = touch.clientX - origin.x;
+  const deltaY = touch.clientY - origin.y;
+  if (Math.abs(deltaX) < 16 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) return;
+  origin.playbackPaused = true;
+  pauseActiveVideo();
 }
 
 function handleTouchEnd(event: TouchEvent) {
@@ -124,9 +202,18 @@ function handleTouchEnd(event: TouchEvent) {
   const deltaX = touch.clientX - origin.x;
   const deltaY = touch.clientY - origin.y;
   const threshold = Math.max(44, window.innerWidth * 0.12);
-  if (Math.abs(deltaX) < threshold || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) return;
+  if (Math.abs(deltaX) < threshold || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) {
+    if (origin.playbackPaused) resumeActiveVideo();
+    return;
+  }
 
   showSwipeIndex(activeIndex.value + (deltaX < 0 ? 1 : -1));
+}
+
+function handleTouchCancel() {
+  const origin = swipeOrigin.value;
+  swipeOrigin.value = null;
+  if (origin?.playbackPaused) resumeActiveVideo();
 }
 
 async function syncNativeStatusBar(hidden: boolean) {
@@ -152,11 +239,7 @@ async function syncNativeStatusBar(hidden: boolean) {
 }
 
 function toggleActiveVideoPlayback() {
-  const player = slideshowShell.value?.querySelector<HTMLElement & {
-    paused?: boolean;
-    play?: () => Promise<void>;
-    pause?: () => void;
-  }>('[data-active-video="true"] media-player');
+  const player = activeVideoPlayer();
   if (!player) return;
   if (player.paused) {
     void player.play?.();
@@ -213,8 +296,15 @@ watch(
 );
 
 watch(modalOpen, (open) => {
-  if (!open) retainedVideoIndices.value = [];
+  if (open) return;
+  retainedVideoIndices.value = [];
+  videoPendingById.clear();
 });
+
+watch(
+  () => props.items.map((item) => `${item.id}\u0000${item.url}`).join('\u0001'),
+  () => videoPendingById.clear()
+);
 
 watch(
   [modalOpen, () => props.mobile],
@@ -250,8 +340,9 @@ onBeforeUnmount(() => {
         tabindex="-1"
         @keydown.capture="handleViewerKeydown"
         @touchstart.passive="handleTouchStart"
+        @touchmove.passive="handleTouchMove"
         @touchend.passive="handleTouchEnd"
-        @touchcancel="swipeOrigin = null"
+        @touchcancel="handleTouchCancel"
       >
         <div class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
@@ -316,14 +407,17 @@ onBeforeUnmount(() => {
           >
             <AppVideoPlayer
               v-if="items[videoIndex]?.kind === 'video'"
+              :ref="(player) => setRetainedVideoPlayer(videoIndex, player as RetainedVideoPlayer | null)"
               :src="items[videoIndex]!.url"
               :poster="items[videoIndex]!.posterUrl"
               :content-type="items[videoIndex]!.contentType"
               :title="items[videoIndex]!.alt || 'Video'"
               preload="auto"
               :autoplay="activeItemKind === 'video' && activeIndex === videoIndex"
+              :playback-enabled="activeItemKind === 'video' && activeIndex === videoIndex"
               class="h-full w-full object-contain object-center"
               @controls-change="handleRetainedVideoControlsChange(videoIndex, $event)"
+              @pending-change="handleRetainedVideoPendingChange(videoIndex, $event)"
             />
           </div>
           <img
