@@ -792,6 +792,15 @@ const handleHabitDayOptimistic = () => {
           @open-details="openJournalDetails"
         />
 
+        <HomeResurfacingCard
+          v-if="visibleResurfacingCard"
+          :card="visibleResurfacingCard"
+          :example="!homePayload.resurfacing"
+          @open-source="openResurfacingSource"
+          @seen="handleResurfacingSeen"
+          @hide-example="hideExample('resurfacing')"
+        />
+
         <HomeHabitsCard
           v-if="hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
@@ -802,15 +811,6 @@ const handleHabitDayOptimistic = () => {
           @open-habit-day="openHabitDayForToday"
           @add-habit="openHabitComposer"
           @dismiss-empty="dismissZeroHabitsPrompt"
-        />
-
-        <HomeResurfacingCard
-          v-if="visibleResurfacingCard"
-          :card="visibleResurfacingCard"
-          :example="!homePayload.resurfacing"
-          @open-source="openResurfacingSource"
-          @seen="handleResurfacingSeen"
-          @hide-example="hideExample('resurfacing')"
         />
 
         <HomeHabitsCard
