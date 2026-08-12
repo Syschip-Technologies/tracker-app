@@ -599,23 +599,6 @@ html.is-capacitor-native .mobile-app-frame::before {
   -webkit-tap-highlight-color: transparent;
 }
 
-.mobile-bottom-tabs::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(
-    to right,
-    var(--mobile-ledger-border) 0,
-    var(--mobile-ledger-border) calc(50% - 22px),
-    var(--mobile-ledger-page) calc(50% - 22px),
-    var(--mobile-ledger-page) calc(50% + 22px),
-    var(--mobile-ledger-border) calc(50% + 22px),
-    var(--mobile-ledger-border) 100%
-  );
-  pointer-events: none;
-}
-
 .mobile-bottom-tabs::after {
   content: "";
   position: absolute;
@@ -1125,11 +1108,11 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   padding: 0 3px;
   border: 0;
   border-radius: 7px;
-  background: transparent;
+  background: var(--mobile-today-card-header);
   box-shadow: none;
   outline: none;
   font-size: 10.5px;
@@ -1174,6 +1157,12 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   box-shadow:
     0 0 0 1px var(--mobile-habit-filter-border),
     0 3px 8px color-mix(in srgb, var(--mobile-habit-filter-border) 28%, transparent);
+}
+.dark .mobile-today-habit-filters button[data-bucket="due-today"] {
+  --mobile-habit-filter-border: color-mix(in srgb, var(--ui-primary) 72%, white);
+}
+.dark .mobile-today-habit-filters button[data-bucket="completed"] {
+  --mobile-habit-filter-border: color-mix(in srgb, var(--habit-section-success-accent) 72%, white);
 }
 .mobile-today-habit-filters button:focus-visible { box-shadow: 0 0 0 2px var(--mobile-habit-filter-border); }
 
@@ -1387,7 +1376,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 @media (max-width: 380px) {
   .mobile-today-habit-filters button {
-    gap: 3px;
+    gap: 4px;
     padding-inline: 2px;
     font-size: 9.5px;
   }
