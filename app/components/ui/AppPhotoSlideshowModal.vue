@@ -49,6 +49,7 @@ const retainedVideoIndices = ref<number[]>([]);
 const renderedRetainedVideoIndices = computed(() =>
   [...retainedVideoIndices.value].sort((left, right) => left - right),
 );
+const slideshowShell = ref<HTMLElement | null>(null);
 const swipeOrigin = ref<{ x: number; y: number } | null>(null);
 let statusBarRequest = 0;
 let nativeStatusBarHidden = false;
@@ -151,11 +152,11 @@ async function syncNativeStatusBar(hidden: boolean) {
 }
 
 function toggleActiveVideoPlayback() {
-  const player = document.querySelector<HTMLElement & {
+  const player = slideshowShell.value?.querySelector<HTMLElement & {
     paused?: boolean;
     play?: () => Promise<void>;
     pause?: () => void;
-  }>('media-player');
+  }>('[data-active-video="true"] media-player');
   if (!player) return;
   if (player.paused) {
     void player.play?.();
@@ -243,6 +244,7 @@ onBeforeUnmount(() => {
   >
     <template #content>
       <div
+        ref="slideshowShell"
         class="app-photo-slideshow-shell relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [touch-action:pan-y] sm:[--slideshow-safe-x:18px]"
         :data-mobile="props.mobile"
         tabindex="-1"
@@ -303,11 +305,17 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="flex h-full w-full items-center justify-center overflow-hidden">
-          <template v-for="videoIndex in renderedRetainedVideoIndices" :key="items[videoIndex]?.id ?? videoIndex">
+        <div class="relative h-full w-full overflow-hidden">
+          <div
+            v-for="videoIndex in renderedRetainedVideoIndices"
+            :key="items[videoIndex]?.id ?? videoIndex"
+            v-show="activeItemKind === 'video' && activeIndex === videoIndex"
+            class="absolute inset-0 z-0 h-full w-full"
+            :class="{ 'z-[1]': activeItemKind === 'video' && activeIndex === videoIndex }"
+            :data-active-video="activeItemKind === 'video' && activeIndex === videoIndex ? 'true' : undefined"
+          >
             <AppVideoPlayer
               v-if="items[videoIndex]?.kind === 'video'"
-              v-show="activeItemKind === 'video' && activeIndex === videoIndex"
               :src="items[videoIndex]!.url"
               :poster="items[videoIndex]!.posterUrl"
               :content-type="items[videoIndex]!.contentType"
@@ -317,13 +325,13 @@ onBeforeUnmount(() => {
               class="h-full w-full object-contain object-center"
               @controls-change="handleRetainedVideoControlsChange(videoIndex, $event)"
             />
-          </template>
+          </div>
           <img
             v-if="activeItem && activeItemKind !== 'video'"
             :key="activeViewerKey"
             :src="activeItem.url"
             :alt="activeItem.alt ?? ''"
-            class="h-full w-full object-contain object-center"
+            class="absolute inset-0 z-[1] h-full w-full object-contain object-center"
             loading="eager"
             decoding="async"
           >
