@@ -129,12 +129,10 @@ watch(
 
       <div
         v-if="isMediaPending"
-        class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/10"
+        class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#020203]"
         aria-hidden="true"
       >
-        <div class="flex h-14 w-14 items-center justify-center rounded-full bg-black/45 shadow-[0_10px_30px_rgb(0_0_0_/_0.35)]">
-          <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-[color:var(--ui-primary)]" />
-        </div>
+        <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-[color:var(--ui-primary)]" />
       </div>
     </media-player>
 
