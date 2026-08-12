@@ -313,12 +313,14 @@ onBeforeUnmount(() => {
                 :key="item.mediaId"
                 type="button"
                 class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
+                :data-video="item.mediaKind === 'video'"
                 :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
                 @click="openSlideshow(index)"
               >
-                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-backdrop" aria-hidden="true" loading="eager" decoding="async">
                 <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content" loading="eager" decoding="async">
-                <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
+                <span v-if="item.mediaKind === 'video'" class="mobile-today-media-play" aria-hidden="true">
+                  <UIcon name="i-lucide-play" />
+                </span>
               </button>
             </MobileResurfacingMedia>
           </div>
@@ -342,12 +344,14 @@ onBeforeUnmount(() => {
                 :key="item.mediaId"
                 type="button"
                 class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
+                :data-video="item.mediaKind === 'video'"
                 :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
                 @click="openSlideshow(index)"
               >
-                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-backdrop" aria-hidden="true" loading="eager" decoding="async">
                 <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content" loading="eager" decoding="async">
-                <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
+                <span v-if="item.mediaKind === 'video'" class="mobile-today-media-play" aria-hidden="true">
+                  <UIcon name="i-lucide-play" />
+                </span>
               </button>
             </MobileResurfacingMedia>
           </div>
@@ -365,17 +369,10 @@ onBeforeUnmount(() => {
             :key="item.mediaId"
             type="button"
             class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
+            :data-video="item.mediaKind === 'video'"
             :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
             @click="openSlideshow(index)"
           >
-            <img
-              :src="mediaSource(item)"
-              alt=""
-              class="mobile-today-resurfacing-photo-backdrop"
-              aria-hidden="true"
-              loading="eager"
-              decoding="async"
-            >
             <img
               :src="mediaSource(item)"
               alt=""
@@ -383,7 +380,9 @@ onBeforeUnmount(() => {
               loading="eager"
               decoding="async"
             >
-            <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
+            <span v-if="item.mediaKind === 'video'" class="mobile-today-media-play" aria-hidden="true">
+              <UIcon name="i-lucide-play" />
+            </span>
           </button>
         </MobileResurfacingMedia>
 
