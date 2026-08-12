@@ -26,8 +26,8 @@ type Filter = {
 }
 
 const filters: Filter[] = [
-  { key: 'due-today', label: 'Due', count: 'dueTodayCount', items: 'dueToday' },
-  { key: 'in-progress', label: 'Active', count: 'inProgressCount', items: 'inProgress' },
+  { key: 'due-today', label: 'Due today', count: 'dueTodayCount', items: 'dueToday' },
+  { key: 'in-progress', label: 'In progress', count: 'inProgressCount', items: 'inProgress' },
   { key: 'completed', label: 'Done', count: 'completedCount', items: 'completed' },
   { key: 'behind', label: 'Behind', count: 'behindCount', items: 'behind' }
 ]
