@@ -1070,25 +1070,25 @@
 
     /* -----------------------------------------------------------------------
        E - Ink Paper: high-contrast depth with one primary-adjacent accent.
-       Light: pure white cards on an off-white canvas.
+       Light: blue-white cards on a softly tinted blue canvas.
        Dark: near-black cards on absolute black canvas.
        The stronger navy header follows the current mobile shell hierarchy.
        ----------------------------------------------------------------------- */
     :root {
-      --ip-canvas:  #f0f0ef;
-      --ip-paper:   #ffffff;
-      --ip-panel2:  #f7f7f6;
-      --ip-field:   #ebebea;
-      --ip-border:  #d8d8d6;
-      --ip-ink:     #111110;
-      --ip-copy:    #2e2e2c;
-      --ip-muted:   #787876;
+      --ip-canvas:  #eaf1fc;
+      --ip-paper:   #fbfdff;
+      --ip-panel2:  #f1f6fd;
+      --ip-field:   #e4eefb;
+      --ip-border:  #c5d6ee;
+      --ip-ink:     #142746;
+      --ip-copy:    #2b466f;
+      --ip-muted:   #607ba6;
       --ip-accent:  #315fc4;
       --ip-accent-s: color-mix(in srgb, var(--ip-accent) 15%, #ffffff);
-      --ip-header:  #1b2d4b;
-      --ip-header-ink: #f5f8ff;
-      --ip-header-muted: #b8c7e1;
-      --ip-shadow:  0 2px 8px rgba(0,0,0,.08), 0 8px 22px -14px rgba(0,0,0,.24);
+      --ip-header:  #dfe9f8;
+      --ip-header-ink: #172b4b;
+      --ip-header-muted: #5c759b;
+      --ip-shadow:  0 2px 8px rgba(33,72,131,.09), 0 8px 22px -14px rgba(30,65,120,.28);
     }
     [data-theme="dark"] {
       --ip-canvas:  #000000;
@@ -1101,7 +1101,7 @@
       --ip-muted:   #686866;
       --ip-accent:  #82a8ff;
       --ip-accent-s: color-mix(in srgb, var(--ip-accent) 16%, #111111);
-      --ip-header:  #111d31;
+      --ip-header:  #14233b;
       --ip-header-ink: #f3f6fc;
       --ip-header-muted: #a9bad5;
       --ip-shadow:  0 2px 8px rgba(0,0,0,.5), 0 12px 28px -16px rgba(0,0,0,.8);
@@ -1138,12 +1138,19 @@
       box-shadow: var(--ip-shadow);
       overflow: hidden;
     }
-    /* One accent rule crowns every card identically. */
+    /* One symmetric accent rule crowns every card identically. */
     .ink-paper .ip-card::before {
       content: '';
       display: block;
       height: 2px;
-      background: linear-gradient(90deg, var(--ip-accent) 0%, color-mix(in srgb, var(--ip-accent) 28%, transparent) 100%);
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in srgb, var(--ip-accent) 34%, transparent) 24%,
+        var(--ip-accent) 50%,
+        color-mix(in srgb, var(--ip-accent) 34%, transparent) 76%,
+        transparent 100%
+      );
     }
     .ink-paper .ip-card-head {
       min-height: 36px;
@@ -1153,11 +1160,19 @@
       padding: 0 10px 0 12px;
     }
     .ink-paper .ip-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       font-family: var(--ff-display);
       font-size: 12.5px;
       font-weight: 800;
       color: var(--ip-ink);
       letter-spacing: -0.1px;
+    }
+    .ink-paper .ip-title svg {
+      width: 16px;
+      height: 16px;
+      color: var(--ip-accent);
     }
     .ink-paper .td-action { color: var(--ip-accent); background: transparent; }
     .ink-paper .ip-body { padding: 8px 10px 11px; }
@@ -1187,31 +1202,24 @@
     }
     .ink-paper .td-statuses {
       margin-bottom: 7px;
-      border-bottom: 1px solid var(--ip-border);
-      border-radius: 0;
-      background: transparent;
-      justify-content: space-between;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--ip-field);
     }
     .ink-paper .td-status {
-      position: relative;
-      flex: 0 0 auto;
-      min-height: 30px;
-      border-radius: 0;
-      font-size: 10px;
+      flex: 1;
+      min-height: 28px;
+      padding-inline: 3px;
+      border-radius: 7px;
+      font-size: 9.5px;
       color: var(--ip-muted);
+      background: transparent;
     }
     .ink-paper .td-status.active {
-      color: var(--ip-accent);
-      background: transparent;
-      box-shadow: none;
-    }
-    .ink-paper .td-status.active::after {
-      content: '';
-      position: absolute;
-      inset: auto 4px -1px;
-      height: 2px;
-      border-radius: 2px;
       background: var(--ip-accent);
+      color: #fff;
+      box-shadow: 0 3px 8px color-mix(in srgb, var(--ip-accent) 28%, transparent);
     }
     .ink-paper .td-habit {
       min-height: 50px;
@@ -1614,7 +1622,7 @@
                 <!-- Journal -->
                 <section class="ip-card">
                   <div class="ip-card-head">
-                    <span class="ip-title">Journal</span>
+                    <span class="ip-title"><svg><use href="#i-journal"/></svg>Journal</span>
                     <button class="td-action" aria-label="Open journal"><svg><use href="#i-arrow-up-right"/></svg></button>
                   </div>
                   <div class="ip-body">
@@ -1629,7 +1637,7 @@
                 <!-- Habits -->
                 <section class="ip-card">
                   <div class="ip-card-head">
-                    <span class="ip-title">Habits</span>
+                    <span class="ip-title"><svg><use href="#i-check"/></svg>Habits</span>
                     <button class="td-action" aria-label="Open habits"><svg><use href="#i-arrow-up-right"/></svg></button>
                   </div>
                   <div class="ip-body">
@@ -1657,7 +1665,7 @@
                 <!-- My Story -->
                 <section class="ip-card">
                   <div class="ip-card-head">
-                    <span class="ip-title">My Story</span>
+                    <span class="ip-title"><svg><use href="#i-story"/></svg>My Story</span>
                     <button class="td-action" aria-label="Open story"><svg><use href="#i-arrow-up-right"/></svg></button>
                   </div>
                   <div class="ip-body">
