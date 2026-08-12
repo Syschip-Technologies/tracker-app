@@ -310,7 +310,7 @@
       left: 15px;
       width: 2px;
       border-radius: 2px;
-      background: linear-gradient(var(--td-cyan), var(--td-amber) 45%, var(--td-violet));
+      background: var(--td-blue);
       opacity: 0.62;
     }
     .dayline-card {
@@ -333,9 +333,9 @@
       background: var(--section-accent);
       box-shadow: 0 0 0 2px color-mix(in srgb, var(--section-accent) 24%, transparent);
     }
-    .dayline-card.journal { --section-accent: var(--td-cyan); }
-    .dayline-card.habits { --section-accent: var(--td-amber); }
-    .dayline-card.story { --section-accent: var(--td-violet); }
+    .dayline-card.journal,
+    .dayline-card.habits,
+    .dayline-card.story { --section-accent: var(--td-blue); }
     .dayline-head {
       min-height: 28px;
       display: flex;
@@ -345,7 +345,7 @@
     }
     .dayline .journal .td-field {
       min-height: 58px;
-      border-left: 3px solid color-mix(in srgb, var(--td-cyan) 72%, transparent);
+      border-left: 3px solid color-mix(in srgb, var(--td-blue) 72%, transparent);
     }
     .dayline .journal-foot {
       display: flex;
@@ -354,7 +354,7 @@
       margin-top: 7px;
     }
     .dayline .quiet-save {
-      color: var(--td-green);
+      color: var(--td-blue);
       font-size: 9px;
       font-weight: 700;
     }
@@ -368,7 +368,7 @@
     .dayline .td-habit {
       border: 0;
       background:
-        linear-gradient(90deg, color-mix(in srgb, var(--td-amber) 11%, transparent), transparent 72%),
+        linear-gradient(90deg, color-mix(in srgb, var(--td-blue) 11%, transparent), transparent 72%),
         var(--td-panel-2);
     }
     .dayline .td-habit::after {
@@ -376,11 +376,11 @@
       position: absolute;
       inset: auto 0 0;
       height: 2px;
-      background: color-mix(in srgb, var(--td-amber) 42%, transparent);
+      background: color-mix(in srgb, var(--td-blue) 42%, transparent);
     }
     .dayline .story {
       background:
-        linear-gradient(100deg, color-mix(in srgb, var(--td-violet) 10%, transparent), transparent 58%),
+        linear-gradient(100deg, color-mix(in srgb, var(--td-blue) 10%, transparent), transparent 58%),
         var(--td-panel);
     }
 
@@ -632,7 +632,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* A - Chromatic Chapters: large semantic fields, soft depth, no rails. */
+    /* A - Tonal Chapters: one accent, large semantic fields and soft depth. */
     .dayline .dayline-header {
       min-height: 60px;
       border: 0;
@@ -656,45 +656,46 @@
     }
     .dayline-card.journal {
       background:
-        linear-gradient(color-mix(in srgb, var(--td-cyan) 12%, var(--td-panel)),
-          color-mix(in srgb, var(--td-cyan) 5%, var(--td-panel)));
+        linear-gradient(color-mix(in srgb, var(--td-blue) 12%, var(--td-panel)),
+          color-mix(in srgb, var(--td-blue) 5%, var(--td-panel)));
     }
     .dayline-card.habits {
       background:
-        linear-gradient(color-mix(in srgb, var(--td-amber) 10%, var(--td-panel)),
-          color-mix(in srgb, var(--td-amber) 4%, var(--td-panel)));
+        linear-gradient(color-mix(in srgb, var(--td-blue) 10%, var(--td-panel)),
+          color-mix(in srgb, var(--td-blue) 4%, var(--td-panel)));
     }
     .dayline-card.story {
       background:
         linear-gradient(100deg,
-          color-mix(in srgb, var(--td-violet) 13%, var(--td-panel)),
-          color-mix(in srgb, var(--td-violet) 5%, var(--td-panel)));
+          color-mix(in srgb, var(--td-blue) 13%, var(--td-panel)),
+          color-mix(in srgb, var(--td-blue) 5%, var(--td-panel)));
     }
     .dayline-head {
-      position: relative;
       margin-bottom: 7px;
-      padding-left: 10px;
     }
-    .dayline-head::before {
-      content: "";
-      position: absolute;
-      inset: 6px auto 6px 0;
-      width: 3px;
-      border-radius: 3px;
-      background: var(--section-accent);
+    .dayline-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--td-ink);
+    }
+    .dayline-title svg {
+      width: 16px;
+      height: 16px;
+      color: var(--td-blue);
     }
     .dayline .journal .td-field {
       min-height: 58px;
       border: 0;
       border-radius: 9px;
-      background: color-mix(in srgb, var(--td-cyan) 7%, var(--td-field));
+      background: color-mix(in srgb, var(--td-blue) 7%, var(--td-field));
       box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.08);
     }
     .dayline .td-statuses {
       gap: 1px;
       padding: 3px;
       border-radius: 10px;
-      background: color-mix(in srgb, var(--td-amber) 7%, var(--td-field));
+      background: color-mix(in srgb, var(--td-blue) 7%, var(--td-field));
     }
     .dayline .td-status.active {
       background: var(--td-blue);
@@ -702,14 +703,18 @@
     }
     .dayline .td-habit {
       border-radius: 9px;
-      background: color-mix(in srgb, var(--td-amber) 5%, var(--td-field));
-      box-shadow: inset 3px 0 var(--td-amber);
+      background: color-mix(in srgb, var(--td-blue) 5%, var(--td-field));
+      box-shadow: inset 3px 0 var(--td-blue);
+      font-size: 9px;
+      font-weight: 700;
     }
+    .dayline .td-habit .value { font-size: 8px; }
     .dayline .td-habit::after { display: none; }
     .dayline .td-story-button {
-      background: color-mix(in srgb, var(--td-violet) 12%, var(--td-field));
+      background: color-mix(in srgb, var(--td-blue) 12%, var(--td-field));
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.07);
     }
+    .dayline .td-story-button svg { color: var(--td-blue); }
 
     /* B - Editorial Flow: typography and rules replace almost every card. */
     .open-canvas .open-header {
@@ -1263,8 +1268,8 @@
   </div>
 
   <div class="direction-intro">
-    Five distinct treatments for the same resurfacing-free day. <strong>Chromatic Chapters</strong> uses broad
-    semantic color, <strong>Editorial Flow</strong> replaces containers with type and rhythm,
+    Five distinct treatments for the same resurfacing-free day. <strong>Tonal Chapters</strong> uses broad
+    single-hue color fields, <strong>Editorial Flow</strong> replaces containers with type and rhythm,
     <strong>Signal Deck</strong> turns the page into a compact, high-feedback control surface,
     <strong>Unified Slate</strong> gives every card one cool material with no per-section tints,
     and <strong>Ink Paper</strong> applies a high-contrast treatment with the same primary-adjacent blue accent.
@@ -1272,7 +1277,7 @@
 
   <main class="mockup-grid">
     <section class="mockup-cell">
-      <div class="mockup-label">A · Chromatic Chapters</div>
+      <div class="mockup-label">A · Tonal Chapters</div>
       <div class="phone">
         <div class="status-bar"><span class="time">9:41</span><span class="icons">● ◒ ▰</span></div>
         <div class="screen">
@@ -1285,7 +1290,7 @@
               <div class="dayline-content">
                 <section class="dayline-card journal">
                   <div class="dayline-head">
-                    <h2 class="td-section-title">Journal</h2>
+                    <h2 class="td-section-title dayline-title"><svg><use href="#i-journal"/></svg>Journal</h2>
                     <button class="td-action" aria-label="Open journal"><svg><use href="#i-arrow-up-right"/></svg></button>
                   </div>
                   <div class="td-field">What's on your mind...</div>
@@ -1296,7 +1301,7 @@
                 </section>
                 <section class="dayline-card habits">
                   <div class="dayline-head">
-                    <h2 class="td-section-title">Habits</h2>
+                    <h2 class="td-section-title dayline-title"><svg><use href="#i-check"/></svg>Habits</h2>
                     <button class="td-action" aria-label="Open habits"><svg><use href="#i-arrow-up-right"/></svg></button>
                   </div>
                   <div class="td-statuses">
@@ -1320,7 +1325,7 @@
                 </section>
                 <section class="dayline-card story">
                   <div class="dayline-head">
-                    <h2 class="td-section-title">My Story</h2>
+                    <h2 class="td-section-title dayline-title"><svg><use href="#i-story"/></svg>My Story</h2>
                     <button class="td-action" aria-label="Open story"><svg><use href="#i-arrow-up-right"/></svg></button>
                   </div>
                   <div class="td-story-actions">
@@ -1340,7 +1345,7 @@
           </div>
         </div>
       </div>
-      <p class="direction-caption">Broad tonal chapters give each workflow an emotional identity. Soft depth replaces visible outlines.</p>
+      <p class="direction-caption">Broad tonal chapters use one coherent primary-adjacent accent. Icons and soft depth distinguish workflows without competing hues.</p>
     </section>
 
     <section class="mockup-cell">
