@@ -3412,8 +3412,8 @@ body.app-fullscreen-viewport-lock {
   margin: 0 auto 1.75rem;
   border: 1px solid rgb(255 255 255 / 0.34);
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.16);
-  box-shadow: inset 0 0 0 0.5rem rgb(255 255 255 / 0.055), 0 1.5rem 2.75rem -1.5rem rgb(2 6 23 / 0.58);
+  background: rgb(255 255 255 / 0.2);
+  box-shadow: 0 1.5rem 2.75rem -1.5rem rgb(2 6 23 / 0.48);
   backdrop-filter: blur(0.5rem);
   animation: auth-logo-arrive 520ms cubic-bezier(.2,.85,.3,1.35) both;
 }
