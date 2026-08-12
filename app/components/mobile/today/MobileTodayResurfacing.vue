@@ -19,14 +19,15 @@ const emit = defineEmits<{
 }>()
 
 const cardMediaIndex = ref(0)
+const cardShell = ref<HTMLElement | null>(null)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
-const contentHidden = ref(false)
+const exportingCard = ref(false)
 const sharing = ref(false)
 const journalQuoteElement = ref<HTMLElement | null>(null)
 const displayedJournalQuote = ref('')
-const supabaseUser = useSupabaseUser()
 const toast = useToast()
+let exportFontEmbedCss: string | null = null
 let journalQuoteResizeObserver: ResizeObserver | null = null
 let journalQuoteMeasureFrame: number | null = null
 const MOBILE_JOURNAL_QUOTE_LINE_LIMIT = 5
@@ -64,14 +65,10 @@ const journalQuote = computed(() => props.card.longText?.trim() || props.card.he
 const journalQuoteSource = computed(() => truncateTextAtWordBoundary(journalQuote.value, 280))
 const mediaCaption = computed(() => props.card.snippet?.trim() || props.card.longText?.trim() || '')
 const supportingCopy = computed(() => props.card.supportingText?.trim() || '')
-const contentBlurClass = computed(() => (
-  contentHidden.value ? 'pointer-events-none select-none blur-md' : 'blur-0'
-))
-
-const visibilityStorageKey = computed(() => {
-  const user = supabaseUser.value as { id?: string | null, sub?: string | null } | null
-  const userId = String(user?.id || user?.sub || '').trim() || 'anon'
-  return `tracker.home.resurfacing.visibility.${userId}`
+const exportFileName = computed(() => {
+  const datePart = props.card.sourceDate || 'on-this-day'
+  const sourcePart = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
+  return `from-your-journey-${sourcePart}-${datePart}.png`
 })
 
 const slideshowItems = computed(() => mediaItems.value.map((item) => ({
@@ -108,41 +105,59 @@ const scheduleJournalQuoteMeasurement = () => {
   })
 }
 
-const readVisibilityPreference = () => {
-  if (!import.meta.client) return false
-  try {
-    const raw = localStorage.getItem(visibilityStorageKey.value)
-    if (!raw) return false
-    const value = JSON.parse(raw) as { candidateKey?: string, hidden?: boolean }
-    return value.candidateKey === props.card.candidateKey && value.hidden === true
-  } catch {
-    return false
-  }
-}
-
-const writeVisibilityPreference = () => {
-  if (!import.meta.client) return
-  try {
-    localStorage.setItem(visibilityStorageKey.value, JSON.stringify({
-      candidateKey: props.card.candidateKey,
-      hidden: contentHidden.value
-    }))
-  } catch {
-    // Visibility remains available for this session if storage is unavailable.
-  }
-}
-
-const toggleContentVisibility = () => {
-  contentHidden.value = !contentHidden.value
-  writeVisibilityPreference()
-  emit('seen', props.card)
-}
-
 const openSlideshow = (index: number) => {
   if (!slideshowItems.value.length) return
   slideshowIndex.value = Math.min(Math.max(index, 0), slideshowItems.value.length - 1)
   slideshowOpen.value = true
   emit('seen', props.card)
+}
+
+const downloadCardImage = async () => {
+  if (!import.meta.client || exportingCard.value) return
+  const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null
+  if (!exportRoot) return
+
+  exportingCard.value = true
+  emit('seen', props.card)
+
+  try {
+    await document.fonts?.ready
+    const { getFontEmbedCSS, toBlob } = await import('html-to-image')
+    const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
+    const rect = exportRoot.getBoundingClientRect()
+    if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportRoot)
+    const blob = await toBlob(exportRoot, {
+      cacheBust: true,
+      pixelRatio,
+      width: Math.ceil(rect.width),
+      height: Math.ceil(rect.height),
+      canvasWidth: Math.ceil(rect.width * pixelRatio),
+      canvasHeight: Math.ceil(rect.height * pixelRatio),
+      skipFonts: false,
+      preferredFontFormat: 'woff2',
+      fontEmbedCSS: exportFontEmbedCss,
+      fetchRequestInit: { credentials: 'include' },
+      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
+    })
+    if (!blob) throw new Error('Failed to render card image')
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = exportFileName.value
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch (error) {
+    toast.add({
+      title: 'Download failed',
+      description: error instanceof Error ? error.message : 'Could not export this card.',
+      color: 'error'
+    })
+  } finally {
+    exportingCard.value = false
+  }
 }
 
 const shareMemory = async () => {
@@ -177,16 +192,11 @@ const shareMemory = async () => {
   }
 }
 
-watch(
-  [() => props.card.candidateKey, visibilityStorageKey],
-  () => {
-    contentHidden.value = readVisibilityPreference()
-    slideshowOpen.value = false
-    slideshowIndex.value = 0
-    cardMediaIndex.value = 0
-  },
-  { immediate: true }
-)
+watch(() => props.card.candidateKey, () => {
+  slideshowOpen.value = false
+  slideshowIndex.value = 0
+  cardMediaIndex.value = 0
+})
 
 watch(
   journalQuoteSource,
@@ -219,7 +229,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mobile-today-resurfacing-shell">
+  <div ref="cardShell" class="mobile-today-resurfacing-shell">
     <MobileLedgerCard
       label="From Your Journey"
       tone="resurfacing"
@@ -227,6 +237,7 @@ onBeforeUnmount(() => {
       :data-source-tone="tone"
       :data-source-kind="props.card.sourceKind"
       :style="cardAccentStyle"
+      data-resurface-export-root="true"
     >
       <template #icon>
         <UIcon name="i-ion-footsteps" class="size-4.5" aria-hidden="true" />
@@ -237,11 +248,12 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="mobile-flat-icon-button"
-            :aria-label="contentHidden ? 'Show resurfacing content' : 'Hide resurfacing content'"
-            :title="contentHidden ? 'Show content' : 'Blur content'"
-            @click="toggleContentVisibility"
+            :disabled="exportingCard"
+            aria-label="Download resurfacing memory"
+            title="Download memory"
+            @click="downloadCardImage"
           >
-            <UIcon :name="contentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4.5" />
+            <UIcon :name="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4.5" :class="exportingCard ? 'animate-spin' : ''" />
           </button>
           <button
             type="button"
@@ -256,7 +268,7 @@ onBeforeUnmount(() => {
         </div>
       </template>
 
-      <article class="mobile-today-resurfacing-content transition-[filter] duration-200 ease-out" :class="contentBlurClass">
+      <article class="mobile-today-resurfacing-content">
         <div class="mobile-today-resurfacing-context">
           <div class="mobile-today-resurfacing-source">
             <strong>{{ sourceTheme.label }}</strong>
