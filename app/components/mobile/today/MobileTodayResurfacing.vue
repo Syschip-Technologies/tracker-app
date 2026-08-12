@@ -316,7 +316,8 @@ onBeforeUnmount(() => {
                 :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
                 @click="openSlideshow(index)"
               >
-                <img :src="mediaSource(item)" alt="" loading="eager" decoding="async">
+                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-backdrop" aria-hidden="true" loading="eager" decoding="async">
+                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content" loading="eager" decoding="async">
                 <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
               </button>
             </MobileResurfacingMedia>
@@ -344,7 +345,8 @@ onBeforeUnmount(() => {
                 :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
                 @click="openSlideshow(index)"
               >
-                <img :src="mediaSource(item)" alt="" loading="eager" decoding="async">
+                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-backdrop" aria-hidden="true" loading="eager" decoding="async">
+                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content" loading="eager" decoding="async">
                 <UIcon v-if="item.mediaKind === 'video'" name="i-lucide-play" class="mobile-today-media-play" />
               </button>
             </MobileResurfacingMedia>
@@ -369,6 +371,15 @@ onBeforeUnmount(() => {
             <img
               :src="mediaSource(item)"
               alt=""
+              class="mobile-today-resurfacing-photo-backdrop"
+              aria-hidden="true"
+              loading="eager"
+              decoding="async"
+            >
+            <img
+              :src="mediaSource(item)"
+              alt=""
+              class="mobile-today-resurfacing-photo-content"
               loading="eager"
               decoding="async"
             >
