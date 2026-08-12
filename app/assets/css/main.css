@@ -608,8 +608,8 @@ html.is-capacitor-native .mobile-app-frame::before {
     to right,
     var(--mobile-ledger-border) 0,
     var(--mobile-ledger-border) calc(50% - 22px),
-    transparent calc(50% - 22px),
-    transparent calc(50% + 22px),
+    var(--mobile-ledger-page) calc(50% - 22px),
+    var(--mobile-ledger-page) calc(50% + 22px),
     var(--mobile-ledger-border) calc(50% + 22px),
     var(--mobile-ledger-border) 100%
   );
