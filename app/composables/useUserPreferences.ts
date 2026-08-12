@@ -548,7 +548,9 @@ export function useUserPreferences() {
       });
       // Ignore stale/out-of-order responses
       if (seq !== writeSeq.value) {
-        return false;
+        // The request still reached the server successfully. A newer write now owns
+        // the shared state, so this is superseded work rather than a save failure.
+        return true;
       }
       // Trust local state as source of truth; only update server timestamp and cache
       manualUpdatedAt.value = response.updatedAt;
