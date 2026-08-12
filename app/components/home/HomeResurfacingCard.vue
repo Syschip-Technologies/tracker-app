@@ -20,10 +20,8 @@ const cardBody = ref<HTMLElement | null>(null);
 const mediaFrame = ref<HTMLElement | null>(null);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
-const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
 let exportFontEmbedCss: string | null = null;
-const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
 const mediaItems = computed(() => props.card.media ?? []);
@@ -31,18 +29,6 @@ const hasMedia = computed(() => mediaItems.value.length > 0);
 const isTextFeature = computed(() => props.card.layout === 'text-feature');
 const isStoryFeature = computed(() => props.card.layout === 'story-feature');
 const isHabitMetric = computed(() => props.card.layout === 'habit-metric');
-
-const resurfacingVisibilityStorageKey = computed(() => {
-  const user = supabaseUser.value as { id?: string | null; sub?: string | null } | null;
-  const userId = String(user?.id || user?.sub || '').trim() || 'anon';
-  return `tracker.home.resurfacing.visibility.${userId}`;
-});
-
-const contentBlurClass = computed(() => (
-  resurfacingContentHidden.value
-    ? 'pointer-events-none select-none blur-md'
-    : 'blur-0'
-));
 
 const bodyText = computed(() => {
   const text = props.card.snippet || props.card.longText || '';
@@ -232,58 +218,6 @@ watch(renderedMediaItems, (items) => {
   }
 });
 
-type ResurfacingVisibilityPreference = {
-  candidateKey: string;
-  hidden: boolean;
-};
-
-function readResurfacingVisibilityPreference(): ResurfacingVisibilityPreference | null {
-  if (!import.meta.client) return null;
-  try {
-    const raw = localStorage.getItem(resurfacingVisibilityStorageKey.value);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ResurfacingVisibilityPreference>;
-    if (typeof parsed.candidateKey !== 'string' || typeof parsed.hidden !== 'boolean') return null;
-    return {
-      candidateKey: parsed.candidateKey,
-      hidden: parsed.hidden
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeResurfacingVisibilityPreference(hidden: boolean) {
-  if (!import.meta.client) return;
-  try {
-    localStorage.setItem(
-      resurfacingVisibilityStorageKey.value,
-      JSON.stringify({
-        candidateKey: props.card.candidateKey,
-        hidden
-      } satisfies ResurfacingVisibilityPreference)
-    );
-  } catch {
-    // ignore local storage failures
-  }
-}
-
-function syncResurfacingVisibilityPreference() {
-  const persisted = readResurfacingVisibilityPreference();
-  if (persisted?.candidateKey === props.card.candidateKey) {
-    resurfacingContentHidden.value = persisted.hidden;
-    return;
-  }
-  resurfacingContentHidden.value = false;
-  writeResurfacingVisibilityPreference(false);
-}
-
-function toggleResurfacingContentVisibility() {
-  resurfacingContentHidden.value = !resurfacingContentHidden.value;
-  writeResurfacingVisibilityPreference(resurfacingContentHidden.value);
-  emit('seen', props.card);
-}
-
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
   emit('seen', props.card);
@@ -336,13 +270,6 @@ async function downloadCardImage() {
   }
 }
 
-watch(
-  [() => props.card.candidateKey, () => resurfacingVisibilityStorageKey.value],
-  () => {
-    syncResurfacingVisibilityPreference();
-  },
-  { immediate: true }
-);
 </script>
 
 <template>
@@ -376,15 +303,6 @@ watch(
             </h2>
             <div class="flex shrink-0 items-center gap-0.5">
               <UButton
-                :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full"
-                :aria-label="resurfacingContentHidden ? 'Show From Your Journey content' : 'Hide From Your Journey content'"
-                @click="toggleResurfacingContentVisibility"
-              />
-              <UButton
                 :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
                 color="neutral"
                 variant="ghost"
@@ -405,7 +323,7 @@ watch(
         </div>
       </template>
 
-      <article ref="cardBody" class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
+      <article ref="cardBody" class="space-y-4">
         <div v-if="hasMedia" class="space-y-1.5 text-center">
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
