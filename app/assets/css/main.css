@@ -643,6 +643,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-tab-button {
+  --mobile-tab-content-gap: 5px;
   position: relative;
   min-width: 44px;
   min-height: 44px;
@@ -650,7 +651,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: var(--mobile-tab-content-gap);
   color: var(--mobile-tab-inactive);
   outline: none;
   transition: color 120ms ease-out, transform 120ms ease-out;
@@ -717,7 +718,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-tab-primary-icon {
   --app-home-mark-cutout: var(--mobile-ledger-card);
   position: absolute;
-  top: -7px;
+  top: var(--mobile-tab-primary-top);
   width: 34px;
   height: 40px;
   display: grid;
@@ -734,13 +735,14 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-tab-button-primary {
+  --mobile-tab-primary-top: -9px;
   justify-content: flex-start;
   gap: 0;
 }
 
 .mobile-tab-button-primary .mobile-tab-label {
   position: absolute;
-  top: 39px;
+  top: calc(var(--mobile-tab-primary-top) + 1px + 38px + var(--mobile-tab-content-gap));
 }
 
 .mobile-tab-button-active .mobile-tab-primary-icon {
