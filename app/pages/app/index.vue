@@ -837,9 +837,10 @@ const handleHabitDayOptimistic = () => {
         :class="desktopHomeGridClass"
         :style="resurfacingColumnStyle"
       >
-        <div class="space-y-5">
-          <div class="space-y-5">
+        <div class="home-dashboard-left-column space-y-5">
+          <div class="home-dashboard-left-primary space-y-5">
             <HomeJournalCard
+              class="home-dashboard-order-journal"
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
               :draft-status-selections="statusSelectionsDraft"
@@ -858,6 +859,7 @@ const handleHabitDayOptimistic = () => {
 
             <HomeHabitsCard
               v-if="hasResurfacing && showHomeHabitsCard"
+              class="home-dashboard-order-habits"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
@@ -871,6 +873,7 @@ const handleHabitDayOptimistic = () => {
 
           <HomeAddMemoryCard
             v-if="myStoryDesktopColumn === 'left'"
+            class="home-dashboard-order-story"
             page-to="/app/story"
             @create-phase="openStoryPhaseComposer"
             @create-event="openStoryEventComposer"
@@ -878,17 +881,18 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div
-          class="space-y-5"
+          class="home-dashboard-right-column space-y-5"
           :class="hasResurfacing ? 'home-dashboard-resurfacing-column' : ''"
           :style="resurfacingColumnStyle"
         >
           <div
             v-if="visibleResurfacingCard || (!hasResurfacing && showHomeHabitsCard)"
-            class="space-y-5"
+            class="home-dashboard-right-primary space-y-5"
             :class="hasResurfacing ? 'w-full' : ''"
           >
             <HomeResurfacingCard
               v-if="visibleResurfacingCard"
+              class="home-dashboard-order-resurfacing"
               :card="visibleResurfacingCard"
               :example="!homePayload.resurfacing"
               @open-source="openResurfacingSource"
@@ -898,6 +902,7 @@ const handleHabitDayOptimistic = () => {
 
             <HomeHabitsCard
               v-else-if="showHomeHabitsCard"
+              class="home-dashboard-order-habits"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
@@ -910,6 +915,7 @@ const handleHabitDayOptimistic = () => {
 
           <HomeAddMemoryCard
             v-if="myStoryDesktopColumn === 'right'"
+            class="home-dashboard-order-story"
             page-to="/app/story"
             @create-phase="openStoryPhaseComposer"
             @create-event="openStoryEventComposer"
@@ -958,6 +964,29 @@ const handleHabitDayOptimistic = () => {
     min-width: 0;
     max-width: none;
     margin-inline: 0;
+  }
+
+  .home-dashboard-grid--resurfacing > .home-dashboard-left-column,
+  .home-dashboard-grid--resurfacing > .home-dashboard-left-column > .home-dashboard-left-primary,
+  .home-dashboard-grid--resurfacing > .home-dashboard-right-column,
+  .home-dashboard-grid--resurfacing > .home-dashboard-right-column > .home-dashboard-right-primary {
+    display: contents;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-journal {
+    order: 1;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-resurfacing {
+    order: 2;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-habits {
+    order: 3;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-story {
+    order: 4;
   }
 }
 </style>
