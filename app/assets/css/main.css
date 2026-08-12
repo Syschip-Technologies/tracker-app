@@ -3414,23 +3414,13 @@ body.app-fullscreen-viewport-lock {
   animation: auth-logo-arrive 520ms cubic-bezier(.2,.85,.3,1.35) both;
 }
 
-.auth-splash-logo-wrap::before {
-  position: absolute;
-  inset: -1rem;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 255 255 / 0.2) 0%, rgb(191 219 254 / 0.1) 38%, transparent 72%);
-  content: '';
-  filter: blur(0.25rem);
-  pointer-events: none;
-}
-
 .auth-splash-logo {
   position: relative;
   z-index: 1;
   width: 5.25rem;
   height: 5.25rem;
   border-radius: 1.25rem;
-  filter: drop-shadow(0 1rem 1rem rgb(2 6 23 / 0.28));
+  filter: drop-shadow(0 0 0.85rem rgb(255 255 255 / 0.2)) drop-shadow(0 0.75rem 1rem rgb(30 64 175 / 0.28));
 }
 
 .auth-splash-brand h1 {
