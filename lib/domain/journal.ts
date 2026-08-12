@@ -21,6 +21,7 @@ export const JOURNAL_PRESET_SWATCH_VALUES = [
 ] as const;
 
 export const JOURNAL_STATUS_MAX_OPTIONS = 10;
+export const JOURNAL_STATUS_MAX_SERIES = 5;
 
 export const journalPresetSwatchSchema = z.enum(JOURNAL_PRESET_SWATCH_VALUES);
 const journalCustomSwatchSchema = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/);

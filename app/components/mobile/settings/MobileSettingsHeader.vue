@@ -1,0 +1,35 @@
+<script setup lang="ts">
+const props = defineProps<{
+  title: string
+  backTo?: string
+}>()
+
+const route = useRoute()
+
+const resolvedBackTo = computed(() => {
+  if (!props.backTo) return undefined
+  return route.query.mobileShell === '1'
+    ? { path: props.backTo, query: { mobileShell: '1' } }
+    : props.backTo
+})
+</script>
+
+<template>
+  <header class="mobile-settings-header">
+    <div class="mobile-settings-header-side">
+      <UButton
+        v-if="resolvedBackTo"
+        :to="resolvedBackTo"
+        color="neutral"
+        variant="ghost"
+        icon="i-lucide-chevron-left"
+        aria-label="Back"
+        class="mobile-settings-back"
+      />
+    </div>
+    <h1>{{ title }}</h1>
+    <div class="mobile-settings-header-side mobile-settings-header-actions">
+      <slot name="actions" />
+    </div>
+  </header>
+</template>

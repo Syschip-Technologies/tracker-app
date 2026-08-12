@@ -9,11 +9,6 @@ type MobileTabItem = {
 
 const props = defineProps<{
   activeKey?: MobileTabItem['key'] | null
-  settingsActive?: boolean
-}>()
-
-const emit = defineEmits<{
-  settings: []
 }>()
 
 const haptics = useNativeHaptics()
@@ -24,13 +19,10 @@ const tabs: MobileTabItem[] = [
   { key: 'habits', label: 'Habits', icon: 'i-lucide-check-circle-2', to: '/app/habits' },
   { key: 'today', label: 'Today', icon: 'i-lucide-sun', to: '/app', primary: true },
   { key: 'story', label: 'Story', icon: 'ri:signpost-line', to: '/app/story' },
-  { key: 'settings', label: 'Settings', icon: 'i-lucide-settings-2' }
+  { key: 'settings', label: 'Settings', icon: 'i-lucide-settings-2', to: '/app/settings' }
 ]
 
-const isActive = (tab: MobileTabItem) => {
-  if (tab.key === 'settings') return props.settingsActive === true
-  return props.activeKey === tab.key
-}
+const isActive = (tab: MobileTabItem) => props.activeKey === tab.key
 
 const activeIndex = computed(() => tabs.findIndex(isActive))
 
@@ -42,7 +34,6 @@ const tabDestination = (tab: MobileTabItem) => {
 
 const handleTabPress = (tab: MobileTabItem) => {
   if (tab.primary) void haptics.impact('light')
-  if (tab.key === 'settings') emit('settings')
 }
 </script>
 
@@ -73,20 +64,6 @@ const handleTabPress = (tab: MobileTabItem) => {
           <UIcon v-else :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
           <span class="mobile-tab-label">{{ tab.label }}</span>
         </NuxtLink>
-        <button
-          v-else
-          type="button"
-          class="mobile-tab-button"
-          :class="{ 'mobile-tab-button-active': isActive(tab), 'mobile-tab-button-primary': tab.primary }"
-          :aria-pressed="isActive(tab)"
-          @click="handleTabPress(tab)"
-        >
-          <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <UIcon :name="tab.icon" class="size-[19px]" aria-hidden="true" />
-          </span>
-          <UIcon v-else :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
-          <span class="mobile-tab-label">{{ tab.label }}</span>
-        </button>
       </template>
     </div>
   </nav>

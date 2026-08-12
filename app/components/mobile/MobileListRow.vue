@@ -3,7 +3,7 @@ withDefaults(defineProps<{
   title: string
   description?: string
   icon?: string
-  trailingIcon?: string
+  trailingIcon?: string | false
   meta?: string
   destructive?: boolean
   disabled?: boolean
