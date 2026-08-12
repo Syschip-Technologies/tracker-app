@@ -163,6 +163,7 @@ const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
 const handledHomeComposeKey = ref<string | null>(null);
+const handledResurfacingSourceKey = ref<string | null>(null);
 const deleteConfirmOpen = ref(false);
 const pendingDeleteTarget = ref<StoryDeleteTarget | null>(null);
 const deleteConfirmLoading = ref(false);
@@ -375,6 +376,13 @@ const clearHomeEventComposeQuery = async () => {
   await router.replace({ query: nextQuery });
 };
 
+const clearResurfacingSourceQuery = async () => {
+  const nextQuery = { ...route.query };
+  delete nextQuery.source;
+  delete nextQuery.sourceId;
+  await router.replace({ query: nextQuery });
+};
+
 watch(
   () => [route.query.compose, route.query.modal] as const,
   async ([compose, modal]) => {
@@ -406,6 +414,33 @@ watch(
     await clearHomeEventComposeQuery();
   },
   { immediate: true }
+);
+
+watch(
+  () => [route.query.source, route.query.sourceId, dataReady.value] as const,
+  async ([source, sourceId, ready]) => {
+    if (!ready || (source !== 'event' && source !== 'phase') || typeof sourceId !== 'string' || !sourceId) {
+      if (!source || !sourceId) handledResurfacingSourceKey.value = null;
+      return;
+    }
+
+    const key = `${source}:${sourceId}`;
+    if (handledResurfacingSourceKey.value === key) return;
+
+    const sourceExists = source === 'event'
+      ? events.value.some((event) => event.id === sourceId)
+      : phases.value.some((phase) => phase.id === sourceId);
+    if (!sourceExists) {
+      await clearResurfacingSourceQuery();
+      return;
+    }
+
+    handledResurfacingSourceKey.value = key;
+    if (source === 'event') openEditEvent(sourceId);
+    else openEditPhase(sourceId);
+    await clearResurfacingSourceQuery();
+  },
+  { immediate: true, flush: 'post' }
 );
 
 const authUserId = computed<string | null>(() => {

@@ -628,6 +628,16 @@ const dismissZeroHabitsPrompt = () => {
   homeZeroHabitsDismissedCookie.value = '1';
 };
 
+const resurfacingStoryRecordId = (card: ResurfacingCardPayload) => {
+  if (card.sourceKind === 'story-event' && card.sourceId.startsWith('event:')) {
+    return card.sourceId.slice('event:'.length);
+  }
+  if (card.sourceKind === 'phase-start' && card.sourceId.startsWith('phase:') && card.sourceId.endsWith(':start')) {
+    return card.sourceId.slice('phase:'.length, -':start'.length);
+  }
+  return null;
+};
+
 const openResurfacingSource = async (card: ResurfacingCardPayload) => {
   await handleResurfacingSeen(card);
   captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
@@ -637,7 +647,19 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
     return;
   }
   if (card.sourceKind === 'story-event' || card.sourceKind === 'phase-start') {
-    await navigateTo({ path: '/app/story', query: mobilePreviewQuery() });
+    const sourceId = resurfacingStoryRecordId(card);
+    await navigateTo({
+      path: '/app/story',
+      query: {
+        ...mobilePreviewQuery(),
+        ...(sourceId
+          ? {
+              source: card.sourceKind === 'story-event' ? 'event' : 'phase',
+              sourceId
+            }
+          : {})
+      }
+    });
     return;
   }
   await navigateTo({
@@ -786,6 +808,7 @@ const handleHabitDayOptimistic = () => {
         <MobileTodayResurfacing
           v-if="visibleResurfacing"
           :card="visibleResurfacing"
+          @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
         />
 
