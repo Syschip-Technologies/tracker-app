@@ -898,6 +898,340 @@
       background: color-mix(in srgb, var(--td-violet) 15%, var(--td-field));
       box-shadow: inset 0 1px color-mix(in srgb, white 5%, transparent);
     }
+
+    /* -----------------------------------------------------------------------
+       D - Warm Slate: one unified card material, no per-section tints.
+       Light: warm ivory paper.  Dark: deep warm charcoal.
+       A single fixed accent (warm gold) is used for all section ornaments.
+       ----------------------------------------------------------------------- */
+    :root {
+      --ws-paper:    #fffdf8;
+      --ws-canvas:   #f0ede6;
+      --ws-header:   #e8e4db;
+      --ws-panel2:   #f5f2eb;
+      --ws-field:    #ede9e1;
+      --ws-border:   #d6d1c6;
+      --ws-ink:      #1e1a13;
+      --ws-copy:     #3d3828;
+      --ws-muted:    #7a7264;
+      --ws-gold:     #9a7b3a;   /* fixed — independent of palette */
+      --ws-gold-s:   color-mix(in srgb, #9a7b3a 18%, #fffdf8);
+      --ws-action:   #3560c8;
+      --ws-shadow:   0 6px 16px rgba(30,22,10,.09);
+    }
+    [data-theme="dark"] {
+      --ws-paper:    #1e1c18;
+      --ws-canvas:   #131210;
+      --ws-header:   #232119;
+      --ws-panel2:   #1a1814;
+      --ws-field:    #161410;
+      --ws-border:   #2e2b23;
+      --ws-ink:      #f0ece2;
+      --ws-copy:     #c4bfaf;
+      --ws-muted:    #837d6d;
+      --ws-gold:     #c9a24e;   /* fixed — independent of palette */
+      --ws-gold-s:   color-mix(in srgb, #c9a24e 18%, #1e1c18);
+      --ws-action:   #6b96f5;
+      --ws-shadow:   0 6px 18px rgba(0,0,0,.28);
+    }
+
+    .warm-slate .td-scroll { background: var(--ws-canvas); }
+    .warm-slate .ws-header {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      background: var(--ws-header);
+      box-shadow: inset 0 -1px var(--ws-border);
+    }
+    .warm-slate .td-date { font-size: 17px; color: var(--ws-ink); }
+    .warm-slate .td-date span { color: var(--ws-muted); }
+    .warm-slate .td-phase {
+      background: var(--ws-gold-s);
+      color: var(--ws-gold);
+      box-shadow: none;
+    }
+    .warm-slate .td-phase-dot { background: var(--ws-gold); box-shadow: none; }
+    .warm-slate .ws-content {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+    }
+    /* Unified card — same surface for journal, habits, story */
+    .warm-slate .ws-card {
+      border-radius: 13px;
+      background: var(--ws-paper);
+      border: 1px solid var(--ws-border);
+      box-shadow: var(--ws-shadow);
+      overflow: hidden;
+    }
+    .warm-slate .ws-card-head {
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px 0 12px;
+      border-bottom: 1px solid var(--ws-border);
+      background: var(--ws-panel2);
+    }
+    .warm-slate .ws-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--ff-display);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ws-ink);
+    }
+    .warm-slate .ws-ornament {
+      /* small gold bar — same for all sections */
+      width: 3px;
+      height: 16px;
+      border-radius: 3px;
+      background: var(--ws-gold);
+      flex-shrink: 0;
+    }
+    .warm-slate .td-action {
+      color: var(--ws-action);
+      background: transparent;
+    }
+    .warm-slate .ws-body { padding: 9px 10px 10px; }
+    .warm-slate .td-field {
+      min-height: 56px;
+      background: var(--ws-field);
+      border: 1px solid var(--ws-border);
+      border-radius: 7px;
+      color: var(--ws-muted);
+      box-shadow: inset 0 1px 4px rgba(0,0,0,.05);
+    }
+    .warm-slate .ws-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 7px;
+    }
+    .warm-slate .td-mood {
+      background: var(--ws-field);
+      color: var(--ws-copy);
+    }
+    .warm-slate .ws-save {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--ws-gold);
+    }
+    .warm-slate .td-statuses {
+      gap: 2px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--ws-field);
+      margin-bottom: 7px;
+    }
+    .warm-slate .td-status {
+      flex: 1;
+      min-height: 28px;
+      border-radius: 7px;
+      font-size: 9.5px;
+      color: var(--ws-muted);
+      background: transparent;
+    }
+    .warm-slate .td-status.active {
+      background: var(--ws-gold);
+      color: #fff;
+      box-shadow: 0 3px 8px color-mix(in srgb, var(--ws-gold) 28%, transparent);
+    }
+    .warm-slate .td-habit {
+      min-height: 50px;
+      background: var(--ws-field);
+      border: 0;
+      border-radius: 7px;
+    }
+    .warm-slate .td-story-button {
+      background: var(--ws-field);
+      border: 1px solid var(--ws-border);
+      border-radius: 7px;
+      color: var(--ws-copy);
+    }
+    .warm-slate .td-story-button svg { color: var(--ws-gold); }
+    .warm-slate .td-nav {
+      background: var(--ws-paper);
+      border-top-color: var(--ws-border);
+    }
+    .warm-slate .td-nav-item { color: var(--ws-muted); }
+    .warm-slate .td-nav-item.active { color: var(--ws-action); }
+    .warm-slate .td-nav-item.active .td-nav-icon {
+      background: var(--ws-action);
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--ws-action) 28%, transparent);
+    }
+
+    /* -----------------------------------------------------------------------
+       E - Ink Paper: true monochrome depth, fixed brass accent.
+       Light: pure white cards on an off-white canvas.
+       Dark: near-black cards on absolute black canvas.
+       Accent (brass) is fixed, completely independent of palette.
+       ----------------------------------------------------------------------- */
+    :root {
+      --ip-canvas:  #f0f0ef;
+      --ip-paper:   #ffffff;
+      --ip-panel2:  #f7f7f6;
+      --ip-field:   #ebebea;
+      --ip-border:  #d8d8d6;
+      --ip-ink:     #111110;
+      --ip-copy:    #2e2e2c;
+      --ip-muted:   #787876;
+      --ip-brass:   #7a5f20;   /* fixed accent — independent of palette */
+      --ip-brass-s: color-mix(in srgb, #7a5f20 15%, #ffffff);
+      --ip-action:  #1a50cc;
+      --ip-shadow:  0 2px 8px rgba(0,0,0,.08), 0 8px 22px -14px rgba(0,0,0,.24);
+    }
+    [data-theme="dark"] {
+      --ip-canvas:  #000000;
+      --ip-paper:   #111111;
+      --ip-panel2:  #0d0d0d;
+      --ip-field:   #0a0a0a;
+      --ip-border:  #2a2a2a;
+      --ip-ink:     #f2f2f0;
+      --ip-copy:    #c0c0be;
+      --ip-muted:   #686866;
+      --ip-brass:   #c49b42;   /* fixed accent — independent of palette */
+      --ip-brass-s: color-mix(in srgb, #c49b42 15%, #111111);
+      --ip-action:  #6090ff;
+      --ip-shadow:  0 2px 8px rgba(0,0,0,.5), 0 12px 28px -16px rgba(0,0,0,.8);
+    }
+
+    .ink-paper .td-scroll { background: var(--ip-canvas); }
+    .ink-paper .ip-header {
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--ip-paper);
+      box-shadow: 0 1px 0 var(--ip-border);
+    }
+    .ink-paper .td-date { font-size: 17px; color: var(--ip-ink); }
+    .ink-paper .td-date span { color: var(--ip-muted); }
+    .ink-paper .td-phase {
+      background: var(--ip-brass-s);
+      color: var(--ip-brass);
+      box-shadow: none;
+    }
+    .ink-paper .td-phase-dot { background: var(--ip-brass); box-shadow: none; }
+    .ink-paper .ip-content {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 10px;
+    }
+    .ink-paper .ip-card {
+      border-radius: 14px;
+      background: var(--ip-paper);
+      box-shadow: var(--ip-shadow);
+      overflow: hidden;
+    }
+    /* Brass top-border rule — same for all cards */
+    .ink-paper .ip-card::before {
+      content: '';
+      display: block;
+      height: 2px;
+      background: linear-gradient(90deg, var(--ip-brass) 0%, color-mix(in srgb, var(--ip-brass) 28%, transparent) 100%);
+    }
+    .ink-paper .ip-card-head {
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px 0 12px;
+    }
+    .ink-paper .ip-title {
+      font-family: var(--ff-display);
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ip-ink);
+      letter-spacing: -0.1px;
+    }
+    .ink-paper .td-action { color: var(--ip-action); background: transparent; }
+    .ink-paper .ip-body { padding: 8px 10px 11px; }
+    .ink-paper .td-field {
+      min-height: 56px;
+      background: var(--ip-field);
+      border-radius: 7px;
+      border: 0;
+      color: var(--ip-muted);
+    }
+    .ink-paper .ip-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 7px;
+    }
+    .ink-paper .td-mood {
+      background: var(--ip-field);
+      color: var(--ip-copy);
+    }
+    .ink-paper .ip-save {
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--ip-brass);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .ink-paper .td-statuses {
+      margin-bottom: 7px;
+      border-bottom: 1px solid var(--ip-border);
+      border-radius: 0;
+      background: transparent;
+      justify-content: space-between;
+    }
+    .ink-paper .td-status {
+      position: relative;
+      flex: 0 0 auto;
+      min-height: 30px;
+      border-radius: 0;
+      font-size: 10px;
+      color: var(--ip-muted);
+    }
+    .ink-paper .td-status.active {
+      color: var(--ip-brass);
+      background: transparent;
+      box-shadow: none;
+    }
+    .ink-paper .td-status.active::after {
+      content: '';
+      position: absolute;
+      inset: auto 4px -1px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--ip-brass);
+    }
+    .ink-paper .td-habit {
+      min-height: 50px;
+      background: var(--ip-field);
+      border: 0;
+      border-radius: 7px;
+      color: var(--ip-copy);
+    }
+    .ink-paper .td-habit .value { color: var(--ip-muted); }
+    .ink-paper .td-story-button {
+      background: var(--ip-field);
+      border: 0;
+      border-radius: 7px;
+      color: var(--ip-copy);
+    }
+    .ink-paper .td-story-button svg { color: var(--ip-brass); }
+    .ink-paper .td-nav {
+      background: var(--ip-paper);
+      border-top-color: var(--ip-border);
+    }
+    .ink-paper .td-nav-item { color: var(--ip-muted); }
+    .ink-paper .td-nav-item.active { color: var(--ip-action); }
+    .ink-paper .td-nav-item.active .td-nav-icon {
+      background: var(--ip-action);
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--ip-action) 28%, transparent);
+    }
   </style>
 </head>
 <body>
@@ -928,9 +1262,11 @@
   </div>
 
   <div class="direction-intro">
-    Three distinct treatments for the same resurfacing-free day. <strong>Chromatic Chapters</strong> uses broad
-    semantic color, <strong>Editorial Flow</strong> replaces containers with type and rhythm, and
-    <strong>Signal Deck</strong> turns the page into a compact, high-feedback control surface.
+    Five distinct treatments for the same resurfacing-free day. <strong>Chromatic Chapters</strong> uses broad
+    semantic color, <strong>Editorial Flow</strong> replaces containers with type and rhythm,
+    <strong>Signal Deck</strong> turns the page into a compact, high-feedback control surface,
+    <strong>Warm Slate</strong> unifies all cards to a single warm material with no per-section tints,
+    and <strong>Ink Paper</strong> applies a high-contrast monochrome treatment with a fixed brass accent.
   </div>
 
   <main class="mockup-grid">
@@ -1168,6 +1504,179 @@
       </div>
       <p class="direction-caption">A dense, tactile control surface with strong selected states, inset work tiles and compact semantic headers.</p>
     </section>
+
+    <!-- ── D · Warm Slate ── -->
+    <section class="mockup-cell">
+      <div class="mockup-label">D · Warm Slate</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><span class="icons">● ◒ ▰</span></div>
+        <div class="screen">
+          <div class="today-screen warm-slate">
+            <div class="td-scroll">
+              <header class="ws-header">
+                <div class="td-date">Wednesday, <span>29 July</span></div>
+                <div class="td-phase"><i class="td-phase-dot"></i>Building All My Days</div>
+              </header>
+              <div class="ws-content">
+
+                <!-- Journal -->
+                <section class="ws-card">
+                  <div class="ws-card-head">
+                    <div class="ws-title"><i class="ws-ornament"></i>Journal</div>
+                    <button class="td-action" aria-label="Open journal"><svg><use href="#i-arrow-up-right"/></svg></button>
+                  </div>
+                  <div class="ws-body">
+                    <div class="td-field">What's on your mind...</div>
+                    <div class="ws-foot">
+                      <span class="td-mood"><svg><use href="#i-mood"/></svg>Mood</span>
+                      <span class="ws-save">Ready to save</span>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Habits -->
+                <section class="ws-card">
+                  <div class="ws-card-head">
+                    <div class="ws-title"><i class="ws-ornament"></i>Habits</div>
+                    <button class="td-action" aria-label="Open habits"><svg><use href="#i-arrow-up-right"/></svg></button>
+                  </div>
+                  <div class="ws-body">
+                    <div class="td-statuses">
+                      <button class="td-status active">Due <strong>10</strong></button>
+                      <button class="td-status">Active <strong>13</strong></button>
+                      <button class="td-status">Done <strong>0</strong></button>
+                      <button class="td-status">Behind <strong>0</strong></button>
+                    </div>
+                    <div class="td-habit-grid">
+                      <div class="td-habit">Hours Worked <span class="value">0m/3h</span></div>
+                      <div class="td-habit">Phone Screen Time <span class="value">0m/3h</span></div>
+                      <div class="td-habit">No Junk Food <span class="value">0/1</span></div>
+                      <div class="td-habit">test - Weight <span class="value">0/76 mg</span></div>
+                      <div class="td-habit">test - Evening Routine <span class="value">0/1</span></div>
+                      <div class="td-habit">Test - Take medicine <span class="value">0/3</span></div>
+                      <div class="td-habit">Test - Walking <span class="value">0/5000</span></div>
+                      <div class="td-habit">Test - Junk Food <span class="value">Clear</span></div>
+                      <div class="td-habit">Test - Eating Out <span class="value">0/2</span></div>
+                      <div class="td-habit">Test - Coffee Cups <span class="value">0/3</span></div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- My Story -->
+                <section class="ws-card">
+                  <div class="ws-card-head">
+                    <div class="ws-title"><i class="ws-ornament"></i>My Story</div>
+                    <button class="td-action" aria-label="Open story"><svg><use href="#i-arrow-up-right"/></svg></button>
+                  </div>
+                  <div class="ws-body">
+                    <div class="td-story-actions">
+                      <button class="td-story-button"><svg><use href="#i-story"/></svg>New phase</button>
+                      <button class="td-story-button"><svg><use href="#i-sparkles"/></svg>Add event</button>
+                    </div>
+                  </div>
+                </section>
+
+              </div>
+            </div>
+            <nav class="td-nav">
+              <div class="td-nav-item"><span class="td-nav-icon"><svg><use href="#i-journal"/></svg></span>Journal</div>
+              <div class="td-nav-item"><span class="td-nav-icon"><svg><use href="#i-check"/></svg></span>Habits</div>
+              <div class="td-nav-item active"><span class="td-nav-icon"><svg><use href="#i-sun"/></svg></span>Today</div>
+              <div class="td-nav-item"><span class="td-nav-icon"><svg><use href="#i-story"/></svg></span>Story</div>
+              <div class="td-nav-item"><span class="td-nav-icon"><svg><use href="#i-sliders"/></svg></span>Settings</div>
+            </nav>
+          </div>
+        </div>
+      </div>
+      <p class="direction-caption">One warm material for every card. A fixed gold accent (independent of palette) ornaments all sections equally — no per-section tints, no colour hierarchy.</p>
+    </section>
+
+    <!-- ── E · Ink Paper ── -->
+    <section class="mockup-cell">
+      <div class="mockup-label">E · Ink Paper</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><span class="icons">● ◒ ▰</span></div>
+        <div class="screen">
+          <div class="today-screen ink-paper">
+            <div class="td-scroll">
+              <header class="ip-header">
+                <div class="td-date">Wednesday, <span>29 July</span></div>
+                <div class="td-phase"><i class="td-phase-dot"></i>Building All My Days</div>
+              </header>
+              <div class="ip-content">
+
+                <!-- Journal -->
+                <section class="ip-card">
+                  <div class="ip-card-head">
+                    <span class="ip-title">Journal</span>
+                    <button class="td-action" aria-label="Open journal"><svg><use href="#i-arrow-up-right"/></svg></button>
+                  </div>
+                  <div class="ip-body">
+                    <div class="td-field">What's on your mind...</div>
+                    <div class="ip-foot">
+                      <span class="td-mood"><svg><use href="#i-mood"/></svg>Mood</span>
+                      <span class="ip-save">Save</span>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Habits -->
+                <section class="ip-card">
+                  <div class="ip-card-head">
+                    <span class="ip-title">Habits</span>
+                    <button class="td-action" aria-label="Open habits"><svg><use href="#i-arrow-up-right"/></svg></button>
+                  </div>
+                  <div class="ip-body">
+                    <div class="td-statuses">
+                      <button class="td-status active">Due <strong>10</strong></button>
+                      <button class="td-status">Active <strong>13</strong></button>
+                      <button class="td-status">Done <strong>0</strong></button>
+                      <button class="td-status">Behind <strong>0</strong></button>
+                    </div>
+                    <div class="td-habit-grid">
+                      <div class="td-habit">Hours Worked <span class="value">0m/3h</span></div>
+                      <div class="td-habit">Phone Screen Time <span class="value">0m/3h</span></div>
+                      <div class="td-habit">No Junk Food <span class="value">0/1</span></div>
+                      <div class="td-habit">test - Weight <span class="value">0/76 mg</span></div>
+                      <div class="td-habit">test - Evening Routine <span class="value">0/1</span></div>
+                      <div class="td-habit">Test - Take medicine <span class="value">0/3</span></div>
+                      <div class="td-habit">Test - Walking <span class="value">0/5000</span></div>
+                      <div class="td-habit">Test - Junk Food <span class="value">Clear</span></div>
+                      <div class="td-habit">Test - Eating Out <span class="value">0/2</span></div>
+                      <div class="td-habit">Test - Coffee Cups <span class="value">0/3</span></div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- My Story -->
+                <section class="ip-card">
+                  <div class="ip-card-head">
+                    <span class="ip-title">My Story</span>
+                    <button class="td-action" aria-label="Open story"><svg><use href="#i-arrow-up-right"/></svg></button>
+                  </div>
+                  <div class="ip-body">
+                    <div class="td-story-actions">
+                      <button class="td-story-button"><svg><use href="#i-story"/></svg>New phase</button>
+                      <button class="td-story-button"><svg><use href="#i-sparkles"/></svg>Add event</button>
+                    </div>
+                  </div>
+                </section>
+
+              </div>
+            </div>
+            <nav class="td-nav">
+              <div class="td-nav-item"><span class="td-nav-icon"><svg><use href="#i-journal"/></svg></span>Journal</div>
+              <div class="td-nav-item"><span class="td-nav-icon"><svg><use href="#i-check"/></svg></span>Habits</div>
+              <div class="td-nav-item active"><span class="td-nav-icon"><svg><use href="#i-sun"/></svg></span>Today</div>
+              <div class="td-nav-item"><span class="td-nav-icon"><svg><use href="#i-story"/></svg></span>Story</div>
+              <div class="td-nav-item"><span class="td-nav-icon"><svg><use href="#i-sliders"/></svg></span>Settings</div>
+            </nav>
+          </div>
+        </div>
+      </div>
+      <p class="direction-caption">Pure monochrome depth. A thin brass rule crowns every card identically. Light: white on off-white canvas. Dark: near-black on absolute black. No hue variation between sections.</p>
+    </section>
+
   </main>
 </body>
 </html>
