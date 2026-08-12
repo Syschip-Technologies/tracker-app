@@ -1099,9 +1099,10 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2px;
   margin: 7px 8px 0;
-  padding: 3px;
+  padding: 0;
   border: 0;
   border-radius: 9px;
+  overflow: hidden;
   background: var(--mobile-today-card-header);
   box-shadow: none;
 }
@@ -1159,7 +1160,7 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   background: var(--mobile-habit-filter-bg);
   color: var(--mobile-habit-filter-text);
   box-shadow:
-    0 0 0 1px var(--mobile-habit-filter-border),
+    inset 0 0 0 1px var(--mobile-habit-filter-border),
     0 3px 8px color-mix(in srgb, var(--mobile-habit-filter-border) 28%, transparent);
 }
 .dark .mobile-today-habit-filters button[data-bucket="due-today"] {
@@ -1285,7 +1286,8 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   pointer-events: none;
 }
 .mobile-today-resurfacing-photo-content {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 1;
   display: block;
   width: 100%;
