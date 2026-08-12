@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
+import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
   JOURNAL_PRESET_SWATCH_VALUES,
   JOURNAL_STATUS_MAX_OPTIONS,
+  JOURNAL_STATUS_MAX_SERIES,
   JOURNAL_MOOD_SERIES_ID,
   cloneJournalStatusSeries,
   createDefaultJournalStatusSeries,
@@ -276,31 +278,7 @@ const buildDefaultStatusOption = (
   sortOrder
 });
 
-const validateStatusSeries = (nextSeries: JournalStatusSeries[]) => {
-  const groupLabels = new Set<string>();
-  for (const series of nextSeries) {
-    const groupLabel = normalizeStatusGroupLabel(series.label);
-    if (!groupLabel) return 'Status group names cannot be empty.';
-    const groupKey = groupLabel.toLocaleLowerCase();
-    if (groupLabels.has(groupKey)) return `A status group named ${groupLabel} already exists.`;
-    groupLabels.add(groupKey);
-
-    if (series.options.length < 2) return `${groupLabel} needs at least two options.`;
-    if (series.options.length > JOURNAL_STATUS_MAX_OPTIONS) {
-      return `${groupLabel} can have at most ${JOURNAL_STATUS_MAX_OPTIONS} options.`;
-    }
-
-    const optionLabels = new Set<string>();
-    for (const option of series.options) {
-      const optionLabel = normalizeStatusOptionLabel(option.label);
-      if (!optionLabel) return `${groupLabel} has an empty status option.`;
-      const optionKey = optionLabel.toLocaleLowerCase();
-      if (optionLabels.has(optionKey)) return `${groupLabel} already has a status named ${optionLabel}.`;
-      optionLabels.add(optionKey);
-    }
-  }
-  return null;
-};
+const validateStatusSeries = validateJournalStatusSeries;
 
 const normalizeStatusSeriesForCommit = (nextSeries: JournalStatusSeries[]) => nextSeries.map((series) => ({
   ...series,
@@ -404,6 +382,10 @@ const commitStatusGroupEnabled = (seriesId: string, enabled: boolean) => {
 };
 
 const addStatusGroup = () => {
+  if (journalStatusSeries.value.length >= JOURNAL_STATUS_MAX_SERIES) {
+    statusGroupError.value = `You can have up to ${JOURNAL_STATUS_MAX_SERIES} status groups.`;
+    return;
+  }
   const label = uniqueStatusGroupLabel();
 
   const nextGroup: JournalStatusSeries = {
@@ -1238,7 +1220,7 @@ const sendNativePushTest = async () => {
                       <UButton color="neutral" variant="outline" size="md" @click="resetJournalMetadataOpen = true">
                         Reset to Defaults
                       </UButton>
-                      <UButton color="primary" variant="soft" size="md" @click="addStatusGroup">
+                      <UButton color="primary" variant="soft" size="md" :disabled="journalStatusSeries.length >= JOURNAL_STATUS_MAX_SERIES" @click="addStatusGroup">
                         Add Status Group
                       </UButton>
                     </div>

@@ -536,7 +536,7 @@ export function useUserPreferences() {
   const pushPreferences = async (prefs: UserPreferences) => {
     const uid = authUserId.value;
     if (!uid) {
-      return;
+      return false;
     }
     // Capture sequence for this request and mark saving state for the latest write
     const seq = ++writeSeq.value;
@@ -548,7 +548,7 @@ export function useUserPreferences() {
       });
       // Ignore stale/out-of-order responses
       if (seq !== writeSeq.value) {
-        return;
+        return false;
       }
       // Trust local state as source of truth; only update server timestamp and cache
       manualUpdatedAt.value = response.updatedAt;
@@ -556,6 +556,7 @@ export function useUserPreferences() {
       if (import.meta.client) {
         writeLocalCache(uid, state.value, manualUpdatedAt.value);
       }
+      return true;
     } catch (error) {
       console.error('[useUserPreferences] Failed to persist preferences', error);
       captureHandledError(error, {
@@ -564,6 +565,7 @@ export function useUserPreferences() {
         level: 'error',
         statusCode: extractStatusCode(error)
       })
+      return false;
     } finally {
       // Only clear saving if this was the latest write
       if (seq === writeSeq.value) {
@@ -1147,19 +1149,19 @@ export function useUserPreferences() {
   };
 
   const persistNow = async () => {
-    if (!import.meta.client) return;
+    if (!import.meta.client) return false;
     const uid = authUserId.value;
     const stamp = new Date().toISOString();
     manualUpdatedAt.value = stamp;
 
     if (!uid || isDemoMode.value) {
       pendingServerPush.value = true;
-      return;
+      return true;
     }
 
     pendingServerPush.value = false;
     writeLocalCache(uid, state.value, stamp);
-    await pushPreferences(state.value);
+    return await pushPreferences(state.value);
   };
 
   if (shouldAttachSideEffects) {

@@ -50,8 +50,6 @@ onBeforeUnmount(() => {
   <div class="contents">
     <MobileAppShell
       v-if="useMobileShell"
-      :settings-active="isOptionsModalOpen"
-      @settings="openOptionsModal"
     >
       <slot />
     </MobileAppShell>
@@ -68,6 +66,7 @@ onBeforeUnmount(() => {
       </main>
     </div>
     <OptionsModal
+      v-if="!useMobileShell"
       v-model:open="isOptionsModalOpen"
     />
     <HabitsManagerModal v-if="!useMobileShell" @add-habit="() => launchAddHabitModal(true)" />
