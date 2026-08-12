@@ -908,6 +908,10 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
     inset 0 -18px 28px -28px color-mix(in srgb, var(--home-panel-glass-bottom) 72%, transparent);
 }
 
+html:not(.dark) .mobile-today-flow > .home-dashboard-card {
+  border-width: 0;
+}
+
 .mobile-today-flow .mobile-ledger-card-header {
   min-height: 40px;
   padding: 1px 4px 0 12px;
@@ -1098,7 +1102,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: 3px;
   border: 0;
   border-radius: 9px;
-  background: var(--mobile-today-field);
+  background: var(--mobile-today-card-header);
   box-shadow: none;
 }
 .mobile-today-habit-filters button {
@@ -1112,7 +1116,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: 0 3px;
   border: 0;
   border-radius: 7px;
-  background: var(--mobile-today-card-header);
+  background: transparent;
   box-shadow: none;
   outline: none;
   font-size: 10.5px;
@@ -1122,7 +1126,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 .mobile-today-filter-label,
 .mobile-today-filter-count { width: 100%; font-size: inherit; font-weight: inherit; line-height: 1; text-align: center; }
-.mobile-today-filter-label { min-width: 0; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
+.mobile-today-filter-label { min-width: 0; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap; }
 .mobile-today-filter-count {
   display: inline-flex;
   align-items: center;
@@ -1133,7 +1137,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 .mobile-today-habit-filters button[data-bucket="due-today"] {
   --mobile-habit-filter-bg: var(--mobile-ledger-due-bg);
-  --mobile-habit-filter-border: var(--mobile-ledger-due-border);
+  --mobile-habit-filter-border: var(--home-habit-accent-due);
   --mobile-habit-filter-text: var(--mobile-ledger-due-text);
 }
 .mobile-today-habit-filters button[data-bucket="in-progress"] {
@@ -1143,7 +1147,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 .mobile-today-habit-filters button[data-bucket="completed"] {
   --mobile-habit-filter-bg: var(--mobile-ledger-done-bg);
-  --mobile-habit-filter-border: var(--mobile-ledger-done-border);
+  --mobile-habit-filter-border: var(--home-habit-accent-done);
   --mobile-habit-filter-text: var(--mobile-ledger-done-text);
 }
 .mobile-today-habit-filters button[data-bucket="behind"] {
@@ -1159,10 +1163,10 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
     0 3px 8px color-mix(in srgb, var(--mobile-habit-filter-border) 28%, transparent);
 }
 .dark .mobile-today-habit-filters button[data-bucket="due-today"] {
-  --mobile-habit-filter-border: color-mix(in srgb, var(--ui-primary) 72%, white);
+  --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-due) 72%, white);
 }
 .dark .mobile-today-habit-filters button[data-bucket="completed"] {
-  --mobile-habit-filter-border: color-mix(in srgb, var(--habit-section-success-accent) 72%, white);
+  --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-done) 72%, white);
 }
 .mobile-today-habit-filters button:focus-visible { box-shadow: 0 0 0 2px var(--mobile-habit-filter-border); }
 
