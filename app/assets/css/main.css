@@ -1016,13 +1016,14 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-save-pill-enter-from, .mobile-save-pill-leave-to { opacity: 0; transform: translateY(-2px); }
 
 .mobile-today-summary {
+  display: block;
   width: calc(100% - 16px);
   height: 60px;
   min-height: 60px;
   resize: none;
   border: 0;
   border-radius: 6px;
-  margin: 8px 8px 0;
+  margin: 9px 8px 0;
   padding: 12px;
   background: var(--mobile-today-field);
   box-shadow: inset 0 1px 4px color-mix(in srgb, var(--mobile-today-ink) 7%, transparent);
@@ -1124,14 +1125,14 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   padding: 0 3px;
   border: 0;
   border-radius: 7px;
   background: transparent;
   box-shadow: none;
   outline: none;
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 750;
   color: var(--mobile-today-muted);
   transition: border-color 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out;
@@ -1144,7 +1145,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   align-items: center;
   justify-content: center;
   opacity: 0.78;
-  font-size: 9px;
+  font-size: inherit;
   font-variant-numeric: tabular-nums;
 }
 .mobile-today-habit-filters button[data-bucket="due-today"] {
@@ -1275,11 +1276,33 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-story-memory .mobile-today-resurfacing-media { margin-top: 12px; }
 .mobile-today-phase-memory .mobile-today-resurfacing-media { margin-top: 9px; }
 .mobile-today-resurfacing-caption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--mobile-ledger-text); }
-.mobile-today-resurfacing-photo { position: relative; overflow: hidden; border: 0; padding: 0; }
-.mobile-today-resurfacing-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+.mobile-today-resurfacing-photo { position: relative; overflow: hidden; border: 0; padding: 0; isolation: isolate; }
+.mobile-today-resurfacing-photo-backdrop {
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  width: 116%;
+  height: 116%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  filter: blur(14px) saturate(0.82);
+  opacity: 0.48;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+.mobile-today-resurfacing-photo-content {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
 .mobile-today-resurfacing-fallback { min-height: 180px; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; color: var(--mobile-ledger-muted); }
 .mobile-today-resurfacing-fallback strong { max-width: 80%; font-size: 22px; color: var(--mobile-ledger-heading); }
-.mobile-today-media-play { position: absolute; width: 42px; height: 42px; padding: 10px; border-radius: 999px; background: rgb(15 23 42 / 0.66); color: white; }
+.mobile-today-media-play { position: absolute; z-index: 2; width: 42px; height: 42px; padding: 10px; border-radius: 999px; background: rgb(15 23 42 / 0.66); color: white; }
 .mobile-resurfacing-card-enter-active, .mobile-resurfacing-card-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
 .mobile-resurfacing-card-enter-from, .mobile-resurfacing-card-leave-to { opacity: 0; transform: scale(0.985); }
 
@@ -1364,11 +1387,11 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 
 @media (max-width: 380px) {
   .mobile-today-habit-filters button {
-    gap: 2px;
+    gap: 3px;
     padding-inline: 2px;
-    font-size: 8.5px;
+    font-size: 9.5px;
   }
-  .mobile-today-filter-count { font-size: 8px; }
+  .mobile-today-filter-count { font-size: inherit; }
   .mobile-today-resurfacing .mobile-ledger-card-body { padding: 11px; }
   .mobile-today-resurfacing-actions .mobile-flat-icon-button { width: 34px; }
 }
@@ -3248,6 +3271,7 @@ body.app-fullscreen-viewport-lock {
   max-width: none;
   margin: -1px;
   object-fit: cover;
+  object-position: center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
