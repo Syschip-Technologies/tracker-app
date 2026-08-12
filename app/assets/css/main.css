@@ -750,7 +750,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-page {
   --mobile-today-canvas: #f5f6f8;
   --mobile-today-card: #fbfdff;
-  --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 11%, var(--mobile-today-card));
+  --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 13.2%, var(--mobile-today-card));
   --mobile-today-field: #e4eefb;
   --mobile-today-border: #c5d6ee;
   --mobile-today-ink: #142746;
@@ -772,9 +772,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding: calc(3px + var(--native-safe-area-top)) calc(14px + var(--native-safe-area-right)) 3px calc(14px + var(--native-safe-area-left));
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
-  box-shadow:
-    inset 0 -1px 0 var(--mobile-ledger-header-border),
-    var(--mobile-ledger-header-shadow);
+  box-shadow: var(--mobile-ledger-header-shadow);
 }
 
 .mobile-today-header[data-has-phases="false"] {
@@ -881,8 +879,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-flow {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
+  gap: 20px;
+  padding: 20px 10px;
 }
 
 .mobile-today-flow > .home-dashboard-card:not(.mobile-today-resurfacing) {
@@ -1156,11 +1154,17 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   --mobile-habit-filter-border: var(--mobile-ledger-behind-border);
   --mobile-habit-filter-text: var(--mobile-ledger-behind-text);
 }
+html:not(.dark) .mobile-today-habit-filters button[data-bucket="completed"] {
+  --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-done) 52%, var(--color-green-700));
+}
+html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
+  --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-behind) 52%, var(--color-red-700));
+}
 .mobile-today-habit-filters button[data-active="true"] {
   background: var(--mobile-habit-filter-bg);
   color: var(--mobile-habit-filter-text);
   box-shadow:
-    inset 0 0 0 1px var(--mobile-habit-filter-border),
+    inset 0 0 0 1.5px var(--mobile-habit-filter-border),
     0 3px 8px color-mix(in srgb, var(--mobile-habit-filter-border) 28%, transparent);
 }
 .dark .mobile-today-habit-filters button[data-bucket="due-today"] {
@@ -1271,20 +1275,6 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
 .mobile-today-phase-memory .mobile-today-resurfacing-media { margin-top: 9px; }
 .mobile-today-resurfacing-caption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--mobile-ledger-text); }
 .mobile-today-resurfacing-photo { position: relative; overflow: hidden; border: 0; padding: 0; isolation: isolate; }
-.mobile-today-resurfacing-photo-backdrop {
-  position: absolute;
-  inset: -8%;
-  z-index: 0;
-  width: 116%;
-  height: 116%;
-  max-width: none;
-  object-fit: cover;
-  object-position: center;
-  filter: blur(14px) saturate(0.82);
-  opacity: 0.48;
-  transform: scale(1.04);
-  pointer-events: none;
-}
 .mobile-today-resurfacing-photo-content {
   position: absolute;
   inset: 0;
@@ -1292,12 +1282,33 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
+}
+.mobile-today-resurfacing-photo[data-video="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.24), transparent 52%, rgb(0 0 0 / 0.08));
+  pointer-events: none;
 }
 .mobile-today-resurfacing-fallback { min-height: 180px; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; color: var(--mobile-ledger-muted); }
 .mobile-today-resurfacing-fallback strong { max-width: 80%; font-size: 22px; color: var(--mobile-ledger-heading); }
-.mobile-today-media-play { position: absolute; z-index: 2; width: 42px; height: 42px; padding: 10px; border-radius: 999px; background: rgb(15 23 42 / 0.66); color: white; }
+.mobile-today-media-play {
+  position: absolute;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--ui-primary);
+  color: white;
+  box-shadow: 0 10px 24px rgb(15 23 42 / 0.28);
+  pointer-events: none;
+}
+.mobile-today-media-play svg { width: 20px; height: 20px; transform: translateX(1px); }
 .mobile-resurfacing-card-enter-active, .mobile-resurfacing-card-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
 .mobile-resurfacing-card-enter-from, .mobile-resurfacing-card-leave-to { opacity: 0; transform: scale(0.985); }
 
