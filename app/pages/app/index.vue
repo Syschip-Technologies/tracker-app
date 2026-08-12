@@ -774,7 +774,7 @@ const handleHabitDayOptimistic = () => {
         />
       </div>
 
-      <div v-else class="space-y-5 lg:hidden">
+      <div v-else class="home-dashboard-single-column space-y-5 lg:hidden">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
@@ -955,6 +955,12 @@ const handleHabitDayOptimistic = () => {
   margin-inline: auto 0;
 }
 
+.home-dashboard-single-column :deep(.home-resurfacing-card-shell) {
+  min-width: 0;
+  max-width: none;
+  margin-inline: 0;
+}
+
 @container home-dashboard (max-width: 47.99rem) {
   .home-dashboard-grid--resurfacing {
     grid-template-columns: minmax(0, 1fr);
@@ -979,6 +985,9 @@ const handleHabitDayOptimistic = () => {
 
   .home-dashboard-grid--resurfacing .home-dashboard-order-resurfacing {
     order: 2;
+    min-width: 0;
+    max-width: none;
+    margin-inline: 0;
   }
 
   .home-dashboard-grid--resurfacing .home-dashboard-order-habits {
