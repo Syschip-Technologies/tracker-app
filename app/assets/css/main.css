@@ -1150,12 +1150,34 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   font-size: 9px;
   font-variant-numeric: tabular-nums;
 }
-.mobile-today-habit-filters button[data-active="true"] {
-  background: var(--mobile-today-accent);
-  color: white;
-  box-shadow: 0 3px 8px color-mix(in srgb, var(--mobile-today-accent) 28%, transparent);
+.mobile-today-habit-filters button[data-bucket="due-today"] {
+  --mobile-habit-filter-bg: var(--mobile-ledger-due-bg);
+  --mobile-habit-filter-border: var(--mobile-ledger-due-border);
+  --mobile-habit-filter-text: var(--mobile-ledger-due-text);
 }
-.mobile-today-habit-filters button:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-today-accent) 38%, transparent); }
+.mobile-today-habit-filters button[data-bucket="in-progress"] {
+  --mobile-habit-filter-bg: var(--mobile-ledger-progress-bg);
+  --mobile-habit-filter-border: var(--mobile-ledger-progress-border);
+  --mobile-habit-filter-text: var(--mobile-ledger-progress-text);
+}
+.mobile-today-habit-filters button[data-bucket="completed"] {
+  --mobile-habit-filter-bg: var(--mobile-ledger-done-bg);
+  --mobile-habit-filter-border: var(--mobile-ledger-done-border);
+  --mobile-habit-filter-text: var(--mobile-ledger-done-text);
+}
+.mobile-today-habit-filters button[data-bucket="behind"] {
+  --mobile-habit-filter-bg: var(--mobile-ledger-behind-bg);
+  --mobile-habit-filter-border: var(--mobile-ledger-behind-border);
+  --mobile-habit-filter-text: var(--mobile-ledger-behind-text);
+}
+.mobile-today-habit-filters button[data-active="true"] {
+  background: var(--mobile-habit-filter-bg);
+  color: var(--mobile-habit-filter-text);
+  box-shadow:
+    0 0 0 1px var(--mobile-habit-filter-border),
+    0 3px 8px color-mix(in srgb, var(--mobile-habit-filter-border) 28%, transparent);
+}
+.mobile-today-habit-filters button:focus-visible { box-shadow: 0 0 0 2px var(--mobile-habit-filter-border); }
 
 .mobile-today-habit-panel { overflow-anchor: none; }
 .mobile-today-habit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 7px 8px 8px; }
