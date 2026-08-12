@@ -60,7 +60,7 @@ const handleTabPress = (tab: MobileTabItem) => {
           @click="handleTabPress(tab)"
         >
           <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <UIcon name="akar-icons:home" class="mobile-tab-primary-glyph" aria-hidden="true" />
+            <AppHomeMark class="mobile-tab-primary-glyph" aria-hidden="true" />
           </span>
           <template v-else>
             <UIcon v-if="tab.icon" :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
@@ -77,7 +77,7 @@ const handleTabPress = (tab: MobileTabItem) => {
           @click="handleTabPress(tab)"
         >
           <span v-if="tab.primary" class="mobile-tab-primary-icon">
-            <UIcon name="akar-icons:home" class="mobile-tab-primary-glyph" aria-hidden="true" />
+            <AppHomeMark class="mobile-tab-primary-glyph" aria-hidden="true" />
           </span>
           <template v-else>
             <UIcon v-if="tab.icon" :name="tab.icon" class="mobile-tab-icon" aria-hidden="true" />
