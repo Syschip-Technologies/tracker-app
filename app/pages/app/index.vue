@@ -102,12 +102,7 @@ const homePageError = computed(() => {
 const greetingName = computed(() => {
   const preferredName = displayName.value?.trim() || homePayload.value?.greetingName?.trim();
   if (preferredName) return preferredName;
-  const user = supabaseUser.value as any;
-  const fullName = String(user?.user_metadata?.full_name || user?.user_metadata?.name || '').trim();
-  if (fullName) return fullName.split(/\s+/)[0];
-  const email = String(user?.email || '').trim();
-  if (email.includes('@')) return email.split('@')[0];
-  return 'there';
+  return resolveAccountDisplayName(supabaseUser.value);
 });
 
 const greetingMessages = [

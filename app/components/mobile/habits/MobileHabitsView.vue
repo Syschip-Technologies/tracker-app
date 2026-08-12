@@ -11,6 +11,7 @@ const props = defineProps<{
   sections: HabitSection[]
   loading?: boolean
   error?: string | null
+  showStreakPill?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -96,6 +97,7 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
                 v-for="card in section.cards"
                 :key="card.habit.id"
                 :summary="card"
+                :show-streak="props.showStreakPill"
                 @click="openDetail(card)"
               />
             </div>

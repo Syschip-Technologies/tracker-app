@@ -89,9 +89,9 @@ const finishPointerReorder = (event: PointerEvent) => {
         </MobileRowGroup>
 
         <section class="space-y-1.5">
-          <div class="flex items-end justify-between gap-3">
+          <div class="relative flex items-end justify-center">
             <p class="mobile-section-label !mb-0">Options</p>
-            <span class="text-[11px] text-muted">{{ status.draft.value.options.length }} of {{ status.maxOptions }}</span>
+            <span class="absolute right-0 text-[11px] text-muted">{{ status.draft.value.options.length }} of {{ status.maxOptions }}</span>
           </div>
           <div class="mobile-group">
             <div
@@ -124,7 +124,6 @@ const finishPointerReorder = (event: PointerEvent) => {
         </section>
 
         <UAlert v-if="status.error.value" color="error" variant="soft" :title="status.error.value" />
-        <UButton color="primary" variant="solid" block size="lg" :loading="status.saving.value" :disabled="!dirty" @click="save">Save status group</UButton>
       </template>
 
       <MobileErrorState v-else title="Status group unavailable" message="It may have been removed on another device.">

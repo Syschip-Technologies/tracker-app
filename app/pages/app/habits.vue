@@ -1363,6 +1363,7 @@ function handleSaved() {
         :sections="sectionCards"
         :loading="loading"
         :error="habitsApi.error.value"
+        :show-streak-pill="habitsShowStreakPill"
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openTodayModal"

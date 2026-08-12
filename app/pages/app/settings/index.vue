@@ -16,10 +16,7 @@ const destination = (path: string) => route.query.mobileShell === '1'
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Exploring with sample data' : '')))
 const accountName = computed(() => {
   if (displayName.value) return displayName.value
-  const metadata = user.value?.user_metadata as Record<string, unknown> | undefined
-  const candidate = String(metadata?.full_name || metadata?.name || '').trim()
-  if (candidate) return candidate
-  return email.value.includes('@') ? email.value.split('@')[0] : (isDemoMode.value ? 'Demo profile' : 'Your profile')
+  return resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile')
 })
 const initial = computed(() => accountName.value.trim().charAt(0).toLocaleUpperCase() || 'A')
 const showNotifications = computed(() => isNative.value || isPreview.value)
@@ -58,7 +55,6 @@ const confirmSignOut = async () => {
       </MobileRowGroup>
 
       <MobileRowGroup label="Account">
-        <MobileListRow title="Profile" description="Name, birth date and lifespan" icon="i-lucide-user-round" @click="navigateTo(destination('/app/settings/profile'))" />
         <MobileListRow v-if="showNotifications" title="Notifications" description="Push permission and device status" icon="i-lucide-bell" @click="navigateTo(destination('/app/settings/notifications'))" />
         <MobileListRow :title="isDemoMode ? 'Exit Demo' : 'Sign Out'" icon="i-lucide-log-out" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>

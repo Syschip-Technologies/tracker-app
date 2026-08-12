@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { HabitCardSummary } from '~/components/habits/habitCardModels'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   summary: HabitCardSummary
-}>()
+  showStreak?: boolean
+}>(), {
+  showStreak: true
+})
 
 const progress = computed(() => Math.min(100, Math.max(0, props.summary.progress.ring.ratio * 100)))
 const isComplete = computed(() => props.summary.progress.ring.showCheck || props.summary.statusKey === 'completed')
@@ -30,7 +33,7 @@ const valueLabel = computed(() => {
       <span class="min-w-0 flex-1">
         <span class="mobile-habits-row-heading">
           <span class="mobile-habits-row-title">{{ summary.title }}</span>
-          <span v-if="summary.streak > 0" class="mobile-habits-row-streak">
+          <span v-if="showStreak && summary.streak > 0" class="mobile-habits-row-streak">
             <UIcon name="i-lucide-flame" class="size-3" />{{ summary.streak }}
           </span>
         </span>
