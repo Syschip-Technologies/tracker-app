@@ -9,7 +9,7 @@
       d="M2.5 15.05C6.28 14.83 9.64 16.01 12 18.65c2.36-2.64 5.72-3.82 9.5-3.6V26.4h-19V15.05Z"
     />
     <circle cx="12" cy="8.15" r="2.6" class="app-home-mark-cutout" />
-    <path d="M12 18.65c2.38 2.1 3.82 4.58 4.45 7.75" class="app-home-mark-seam" />
+    <path d="M11.3 17.86c.17.19.464.526.7.79 2.36 2.64 3.82 4.93 4.45 7.75" class="app-home-mark-seam" />
   </svg>
 </template>
 
