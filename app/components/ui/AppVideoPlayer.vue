@@ -20,11 +20,30 @@ const player = ref<HTMLElement & {
   poster?: string;
   autoplay?: boolean;
   play?: () => Promise<void>;
+  pause?: () => void;
 } | null>(null);
 const sourceType = computed(() => props.contentType || 'video/mp4');
 const preloadMode = computed(() => props.preload || 'metadata');
 const isMediaPending = ref(true);
+const showPendingOverlay = ref(true);
+const hasBeenPlayable = ref(false);
 let controlsObserver: MutationObserver | null = null;
+let pendingOverlayTimer: ReturnType<typeof setTimeout> | null = null;
+let appliedSourceKey = '';
+let componentDisposed = false;
+
+function clearPendingOverlayTimer() {
+  if (!pendingOverlayTimer) return;
+  clearTimeout(pendingOverlayTimer);
+  pendingOverlayTimer = null;
+}
+
+function resetMediaPending() {
+  clearPendingOverlayTimer();
+  hasBeenPlayable.value = false;
+  isMediaPending.value = true;
+  showPendingOverlay.value = true;
+}
 
 function readControlsVisible() {
   const el = player.value;
@@ -53,7 +72,10 @@ function setupControlsObserver() {
 function syncPlayerSource() {
   const el = player.value;
   if (!el) return;
-  isMediaPending.value = true;
+  const sourceKey = `${props.src}\u0000${sourceType.value}\u0000${props.poster || ''}`;
+  if (sourceKey === appliedSourceKey) return;
+  appliedSourceKey = sourceKey;
+  resetMediaPending();
   el.src = { src: props.src, type: sourceType.value };
   el.poster = props.poster || '';
   el.autoplay = props.autoplay === true;
@@ -62,10 +84,23 @@ function syncPlayerSource() {
 
 function markMediaPending() {
   isMediaPending.value = true;
+  if (!hasBeenPlayable.value) {
+    showPendingOverlay.value = true;
+    return;
+  }
+
+  clearPendingOverlayTimer();
+  pendingOverlayTimer = setTimeout(() => {
+    pendingOverlayTimer = null;
+    if (isMediaPending.value) showPendingOverlay.value = true;
+  }, 1000);
 }
 
 function markMediaPlayable() {
+  clearPendingOverlayTimer();
   isMediaPending.value = false;
+  hasBeenPlayable.value = true;
+  showPendingOverlay.value = false;
 }
 
 async function playIfRequested() {
@@ -79,9 +114,14 @@ async function playIfRequested() {
   }
 }
 
+function pausePlayer() {
+  player.value?.pause?.();
+}
+
 onMounted(() => {
-  syncPlayerSource();
+  componentDisposed = false;
   void customElements.whenDefined('media-player').then(() => {
+    if (componentDisposed) return;
     syncPlayerSource();
     setupControlsObserver();
     void playIfRequested();
@@ -89,15 +129,31 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  componentDisposed = true;
+  clearPendingOverlayTimer();
   controlsObserver?.disconnect();
   controlsObserver = null;
 });
 
 watch(
-  () => [props.src, props.poster, sourceType.value, props.autoplay, preloadMode.value],
+  () => [props.src, props.poster, sourceType.value],
   () => nextTick(() => {
     syncPlayerSource();
     void playIfRequested();
+  }),
+  { flush: 'post' }
+);
+
+watch(
+  () => props.autoplay,
+  (autoplay) => nextTick(() => {
+    const el = player.value;
+    if (el) {
+      el.autoplay = autoplay === true;
+      el.toggleAttribute('autoplay', autoplay === true);
+    }
+    if (autoplay) void playIfRequested();
+    else pausePlayer();
   }),
   { flush: 'post' }
 );
@@ -119,6 +175,7 @@ watch(
       @seeking="markMediaPending"
       @can-play="() => { markMediaPlayable(); void playIfRequested(); }"
       @loaded-data="markMediaPlayable"
+      @seeked="markMediaPlayable"
       @playing="markMediaPlayable"
       @play="emit('play')"
       @pause="emit('pause')"
@@ -128,7 +185,7 @@ watch(
       <media-plyr-layout click-to-play />
 
       <div
-        v-if="isMediaPending"
+        v-if="showPendingOverlay"
         class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#020203]"
         aria-hidden="true"
       >
