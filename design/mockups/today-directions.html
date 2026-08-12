@@ -900,38 +900,35 @@
     }
 
     /* -----------------------------------------------------------------------
-       D - Warm Slate: one unified card material, no per-section tints.
-       Light: warm ivory paper.  Dark: deep warm charcoal.
-       A single fixed accent (warm gold) is used for all section ornaments.
+       D - Unified Slate: one card material and one primary-adjacent accent.
+       The cool slate surfaces retain the tactile, inset-control philosophy.
        ----------------------------------------------------------------------- */
     :root {
-      --ws-paper:    #fffdf8;
-      --ws-canvas:   #f0ede6;
-      --ws-header:   #e8e4db;
-      --ws-panel2:   #f5f2eb;
-      --ws-field:    #ede9e1;
-      --ws-border:   #d6d1c6;
-      --ws-ink:      #1e1a13;
-      --ws-copy:     #3d3828;
-      --ws-muted:    #7a7264;
-      --ws-gold:     #9a7b3a;   /* fixed — independent of palette */
-      --ws-gold-s:   color-mix(in srgb, #9a7b3a 18%, #fffdf8);
-      --ws-action:   #3560c8;
-      --ws-shadow:   0 6px 16px rgba(30,22,10,.09);
+      --ws-paper:    #ffffff;
+      --ws-canvas:   #edf1f7;
+      --ws-header:   #e3e9f3;
+      --ws-panel2:   #f3f6fa;
+      --ws-field:    #e9eef6;
+      --ws-border:   #ced7e5;
+      --ws-ink:      #172033;
+      --ws-copy:     #33415c;
+      --ws-muted:    #68758c;
+      --ws-accent:   #315fc4;
+      --ws-accent-s: color-mix(in srgb, var(--ws-accent) 15%, var(--ws-paper));
+      --ws-shadow:   0 6px 16px rgba(31,49,82,.09);
     }
     [data-theme="dark"] {
-      --ws-paper:    #1e1c18;
-      --ws-canvas:   #131210;
-      --ws-header:   #232119;
-      --ws-panel2:   #1a1814;
-      --ws-field:    #161410;
-      --ws-border:   #2e2b23;
-      --ws-ink:      #f0ece2;
-      --ws-copy:     #c4bfaf;
-      --ws-muted:    #837d6d;
-      --ws-gold:     #c9a24e;   /* fixed — independent of palette */
-      --ws-gold-s:   color-mix(in srgb, #c9a24e 18%, #1e1c18);
-      --ws-action:   #6b96f5;
+      --ws-paper:    #192231;
+      --ws-canvas:   #0d1420;
+      --ws-header:   #202c3f;
+      --ws-panel2:   #1d2838;
+      --ws-field:    #121b29;
+      --ws-border:   #2b3a50;
+      --ws-ink:      #eef3fc;
+      --ws-copy:     #c2ccdc;
+      --ws-muted:    #8290a6;
+      --ws-accent:   #82a8ff;
+      --ws-accent-s: color-mix(in srgb, var(--ws-accent) 18%, var(--ws-paper));
       --ws-shadow:   0 6px 18px rgba(0,0,0,.28);
     }
 
@@ -949,11 +946,11 @@
     .warm-slate .td-date { font-size: 17px; color: var(--ws-ink); }
     .warm-slate .td-date span { color: var(--ws-muted); }
     .warm-slate .td-phase {
-      background: var(--ws-gold-s);
-      color: var(--ws-gold);
+      background: var(--ws-accent-s);
+      color: var(--ws-accent);
       box-shadow: none;
     }
-    .warm-slate .td-phase-dot { background: var(--ws-gold); box-shadow: none; }
+    .warm-slate .td-phase-dot { background: var(--ws-accent); box-shadow: none; }
     .warm-slate .ws-content {
       display: flex;
       flex-direction: column;
@@ -987,15 +984,15 @@
       color: var(--ws-ink);
     }
     .warm-slate .ws-ornament {
-      /* small gold bar — same for all sections */
+      /* One accent bar is shared by all sections. */
       width: 3px;
       height: 16px;
       border-radius: 3px;
-      background: var(--ws-gold);
+      background: var(--ws-accent);
       flex-shrink: 0;
     }
     .warm-slate .td-action {
-      color: var(--ws-action);
+      color: var(--ws-accent);
       background: transparent;
     }
     .warm-slate .ws-body { padding: 9px 10px 10px; }
@@ -1020,7 +1017,7 @@
     .warm-slate .ws-save {
       font-size: 9px;
       font-weight: 700;
-      color: var(--ws-gold);
+      color: var(--ws-accent);
     }
     .warm-slate .td-statuses {
       gap: 2px;
@@ -1038,9 +1035,9 @@
       background: transparent;
     }
     .warm-slate .td-status.active {
-      background: var(--ws-gold);
+      background: var(--ws-accent);
       color: #fff;
-      box-shadow: 0 3px 8px color-mix(in srgb, var(--ws-gold) 28%, transparent);
+      box-shadow: 0 3px 8px color-mix(in srgb, var(--ws-accent) 28%, transparent);
     }
     .warm-slate .td-habit {
       min-height: 50px;
@@ -1054,23 +1051,23 @@
       border-radius: 7px;
       color: var(--ws-copy);
     }
-    .warm-slate .td-story-button svg { color: var(--ws-gold); }
+    .warm-slate .td-story-button svg { color: var(--ws-accent); }
     .warm-slate .td-nav {
       background: var(--ws-paper);
       border-top-color: var(--ws-border);
     }
     .warm-slate .td-nav-item { color: var(--ws-muted); }
-    .warm-slate .td-nav-item.active { color: var(--ws-action); }
+    .warm-slate .td-nav-item.active { color: var(--ws-accent); }
     .warm-slate .td-nav-item.active .td-nav-icon {
-      background: var(--ws-action);
-      box-shadow: 0 4px 12px color-mix(in srgb, var(--ws-action) 28%, transparent);
+      background: var(--ws-accent);
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--ws-accent) 28%, transparent);
     }
 
     /* -----------------------------------------------------------------------
-       E - Ink Paper: true monochrome depth, fixed brass accent.
+       E - Ink Paper: high-contrast depth with one primary-adjacent accent.
        Light: pure white cards on an off-white canvas.
        Dark: near-black cards on absolute black canvas.
-       Accent (brass) is fixed, completely independent of palette.
+       The stronger navy header follows the current mobile shell hierarchy.
        ----------------------------------------------------------------------- */
     :root {
       --ip-canvas:  #f0f0ef;
@@ -1081,9 +1078,11 @@
       --ip-ink:     #111110;
       --ip-copy:    #2e2e2c;
       --ip-muted:   #787876;
-      --ip-brass:   #7a5f20;   /* fixed accent — independent of palette */
-      --ip-brass-s: color-mix(in srgb, #7a5f20 15%, #ffffff);
-      --ip-action:  #1a50cc;
+      --ip-accent:  #315fc4;
+      --ip-accent-s: color-mix(in srgb, var(--ip-accent) 15%, #ffffff);
+      --ip-header:  #1b2d4b;
+      --ip-header-ink: #f5f8ff;
+      --ip-header-muted: #b8c7e1;
       --ip-shadow:  0 2px 8px rgba(0,0,0,.08), 0 8px 22px -14px rgba(0,0,0,.24);
     }
     [data-theme="dark"] {
@@ -1095,9 +1094,11 @@
       --ip-ink:     #f2f2f0;
       --ip-copy:    #c0c0be;
       --ip-muted:   #686866;
-      --ip-brass:   #c49b42;   /* fixed accent — independent of palette */
-      --ip-brass-s: color-mix(in srgb, #c49b42 15%, #111111);
-      --ip-action:  #6090ff;
+      --ip-accent:  #82a8ff;
+      --ip-accent-s: color-mix(in srgb, var(--ip-accent) 16%, #111111);
+      --ip-header:  #111d31;
+      --ip-header-ink: #f3f6fc;
+      --ip-header-muted: #a9bad5;
       --ip-shadow:  0 2px 8px rgba(0,0,0,.5), 0 12px 28px -16px rgba(0,0,0,.8);
     }
 
@@ -1109,17 +1110,17 @@
       justify-content: space-between;
       gap: 10px;
       padding: 10px 14px;
-      background: var(--ip-paper);
-      box-shadow: 0 1px 0 var(--ip-border);
+      background: var(--ip-header);
+      box-shadow: 0 1px 0 color-mix(in srgb, var(--ip-accent) 22%, var(--ip-border));
     }
-    .ink-paper .td-date { font-size: 17px; color: var(--ip-ink); }
-    .ink-paper .td-date span { color: var(--ip-muted); }
+    .ink-paper .td-date { font-size: 17px; color: var(--ip-header-ink); }
+    .ink-paper .td-date span { color: var(--ip-header-muted); }
     .ink-paper .td-phase {
-      background: var(--ip-brass-s);
-      color: var(--ip-brass);
+      background: color-mix(in srgb, var(--ip-accent) 24%, transparent);
+      color: color-mix(in srgb, var(--ip-accent) 74%, white);
       box-shadow: none;
     }
-    .ink-paper .td-phase-dot { background: var(--ip-brass); box-shadow: none; }
+    .ink-paper .td-phase-dot { background: var(--ip-accent); box-shadow: none; }
     .ink-paper .ip-content {
       display: flex;
       flex-direction: column;
@@ -1132,12 +1133,12 @@
       box-shadow: var(--ip-shadow);
       overflow: hidden;
     }
-    /* Brass top-border rule — same for all cards */
+    /* One accent rule crowns every card identically. */
     .ink-paper .ip-card::before {
       content: '';
       display: block;
       height: 2px;
-      background: linear-gradient(90deg, var(--ip-brass) 0%, color-mix(in srgb, var(--ip-brass) 28%, transparent) 100%);
+      background: linear-gradient(90deg, var(--ip-accent) 0%, color-mix(in srgb, var(--ip-accent) 28%, transparent) 100%);
     }
     .ink-paper .ip-card-head {
       min-height: 36px;
@@ -1153,7 +1154,7 @@
       color: var(--ip-ink);
       letter-spacing: -0.1px;
     }
-    .ink-paper .td-action { color: var(--ip-action); background: transparent; }
+    .ink-paper .td-action { color: var(--ip-accent); background: transparent; }
     .ink-paper .ip-body { padding: 8px 10px 11px; }
     .ink-paper .td-field {
       min-height: 56px;
@@ -1175,7 +1176,7 @@
     .ink-paper .ip-save {
       font-size: 9px;
       font-weight: 800;
-      color: var(--ip-brass);
+      color: var(--ip-accent);
       text-transform: uppercase;
       letter-spacing: 0.06em;
     }
@@ -1195,7 +1196,7 @@
       color: var(--ip-muted);
     }
     .ink-paper .td-status.active {
-      color: var(--ip-brass);
+      color: var(--ip-accent);
       background: transparent;
       box-shadow: none;
     }
@@ -1205,7 +1206,7 @@
       inset: auto 4px -1px;
       height: 2px;
       border-radius: 2px;
-      background: var(--ip-brass);
+      background: var(--ip-accent);
     }
     .ink-paper .td-habit {
       min-height: 50px;
@@ -1221,16 +1222,16 @@
       border-radius: 7px;
       color: var(--ip-copy);
     }
-    .ink-paper .td-story-button svg { color: var(--ip-brass); }
+    .ink-paper .td-story-button svg { color: var(--ip-accent); }
     .ink-paper .td-nav {
       background: var(--ip-paper);
       border-top-color: var(--ip-border);
     }
     .ink-paper .td-nav-item { color: var(--ip-muted); }
-    .ink-paper .td-nav-item.active { color: var(--ip-action); }
+    .ink-paper .td-nav-item.active { color: var(--ip-accent); }
     .ink-paper .td-nav-item.active .td-nav-icon {
-      background: var(--ip-action);
-      box-shadow: 0 4px 12px color-mix(in srgb, var(--ip-action) 28%, transparent);
+      background: var(--ip-accent);
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--ip-accent) 28%, transparent);
     }
   </style>
 </head>
@@ -1265,8 +1266,8 @@
     Five distinct treatments for the same resurfacing-free day. <strong>Chromatic Chapters</strong> uses broad
     semantic color, <strong>Editorial Flow</strong> replaces containers with type and rhythm,
     <strong>Signal Deck</strong> turns the page into a compact, high-feedback control surface,
-    <strong>Warm Slate</strong> unifies all cards to a single warm material with no per-section tints,
-    and <strong>Ink Paper</strong> applies a high-contrast monochrome treatment with a fixed brass accent.
+    <strong>Unified Slate</strong> gives every card one cool material with no per-section tints,
+    and <strong>Ink Paper</strong> applies a high-contrast treatment with the same primary-adjacent blue accent.
   </div>
 
   <main class="mockup-grid">
@@ -1505,9 +1506,9 @@
       <p class="direction-caption">A dense, tactile control surface with strong selected states, inset work tiles and compact semantic headers.</p>
     </section>
 
-    <!-- ── D · Warm Slate ── -->
+    <!-- ── D · Unified Slate ── -->
     <section class="mockup-cell">
-      <div class="mockup-label">D · Warm Slate</div>
+      <div class="mockup-label">D · Unified Slate</div>
       <div class="phone">
         <div class="status-bar"><span class="time">9:41</span><span class="icons">● ◒ ▰</span></div>
         <div class="screen">
@@ -1588,7 +1589,7 @@
           </div>
         </div>
       </div>
-      <p class="direction-caption">One warm material for every card. A fixed gold accent (independent of palette) ornaments all sections equally — no per-section tints, no colour hierarchy.</p>
+      <p class="direction-caption">One cool slate material for every card. A single primary-adjacent blue ornaments all sections equally — no per-section tints or competing accent hues.</p>
     </section>
 
     <!-- ── E · Ink Paper ── -->
@@ -1674,7 +1675,7 @@
           </div>
         </div>
       </div>
-      <p class="direction-caption">Pure monochrome depth. A thin brass rule crowns every card identically. Light: white on off-white canvas. Dark: near-black on absolute black. No hue variation between sections.</p>
+      <p class="direction-caption">High-contrast ink-paper depth. One primary-adjacent blue crowns every card, drives actions, and colors the stronger shell-like header. No hue variation between sections.</p>
     </section>
 
   </main>
