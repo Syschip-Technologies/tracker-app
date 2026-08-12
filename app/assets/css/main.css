@@ -3406,37 +3406,39 @@ body.app-fullscreen-viewport-lock {
 
 .auth-splash-logo-wrap {
   display: grid;
-  width: 5.5rem;
-  height: 5.5rem;
+  width: 6.5rem;
+  height: 6.5rem;
   place-items: center;
-  margin: 0 auto 1.25rem;
-  border: 0.1875rem solid var(--color-blue-100);
+  margin: 0 auto 1.75rem;
+  border: 1px solid rgb(255 255 255 / 0.34);
   border-radius: 50%;
-  background: white;
-  box-shadow: 0 0.5rem 0 rgb(15 23 42 / 0.18), 0 1.25rem 2rem -1.25rem rgb(2 6 23 / 0.72);
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 0.5rem rgb(255 255 255 / 0.055), 0 1.5rem 2.75rem -1.5rem rgb(2 6 23 / 0.58);
+  backdrop-filter: blur(0.5rem);
   animation: auth-logo-arrive 520ms cubic-bezier(.2,.85,.3,1.35) both;
 }
 
 .auth-splash-logo {
-  width: 4.125rem;
-  height: 4.125rem;
-  border-radius: 1.125rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 1.25rem;
 }
 
 .auth-splash-brand h1 {
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: 2.125rem;
   font-weight: 800;
-  letter-spacing: -0.035em;
+  letter-spacing: 0.025em;
   line-height: 1.05;
   animation: auth-rise-in 420ms 100ms ease-out both;
 }
 
 .auth-splash-brand p {
-  margin-top: 0.625rem;
+  margin-top: 0.875rem;
   color: rgb(255 255 255 / 0.76);
   font-size: 0.9375rem;
-  line-height: 1.5;
+  letter-spacing: 0.035em;
+  line-height: 1.65;
   animation: auth-rise-in 420ms 160ms ease-out both;
 }
 
