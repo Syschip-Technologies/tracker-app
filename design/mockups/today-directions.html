@@ -1070,12 +1070,12 @@
 
     /* -----------------------------------------------------------------------
        E - Ink Paper: high-contrast depth with one primary-adjacent accent.
-       Light: blue-white cards on a softly tinted blue canvas.
+       Light: blue-white cards on a neutral off-white canvas.
        Dark: near-black cards on absolute black canvas.
        The stronger navy header follows the current mobile shell hierarchy.
        ----------------------------------------------------------------------- */
     :root {
-      --ip-canvas:  #eaf1fc;
+      --ip-canvas:  #f5f6f8;
       --ip-paper:   #fbfdff;
       --ip-panel2:  #f1f6fd;
       --ip-field:   #e4eefb;
@@ -1146,9 +1146,11 @@
       background: linear-gradient(
         90deg,
         transparent 0%,
-        color-mix(in srgb, var(--ip-accent) 34%, transparent) 24%,
+        color-mix(in srgb, var(--ip-accent) 78%, transparent) 10%,
+        var(--ip-accent) 18%,
         var(--ip-accent) 50%,
-        color-mix(in srgb, var(--ip-accent) 34%, transparent) 76%,
+        var(--ip-accent) 82%,
+        color-mix(in srgb, var(--ip-accent) 78%, transparent) 90%,
         transparent 100%
       );
     }
