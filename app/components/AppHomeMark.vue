@@ -11,6 +11,6 @@
   fill: none;
   stroke: var(--app-home-mark-cutout, var(--ui-bg));
   stroke-width: 1.35;
-  stroke-linecap: round;
+  stroke-linecap: butt;
 }
 </style>
