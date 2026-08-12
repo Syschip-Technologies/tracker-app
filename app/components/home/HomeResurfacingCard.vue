@@ -119,6 +119,18 @@ const renderedMediaItems = computed(() => {
   if (isRenderedPhotoGrid.value) return activePhotoPresentation.value.items;
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
+const videoPreloader = useVideoPreloadPool(4);
+const renderedVideoUrls = computed(() => renderedMediaItems.value
+  .filter(isVideoMediaItem)
+  .map((item) => item.originalUrl));
+
+function scheduleVideoWarmup() {
+  videoPreloader.schedule(renderedVideoUrls.value, renderedVideoUrls.value[0]);
+}
+
+function warmVideo(item: ResurfacingMedia) {
+  if (isVideoMediaItem(item)) videoPreloader.preloadAuto(item.originalUrl);
+}
 
 const slideshowItems = computed(() => renderedMediaItems.value.map((item) => ({
   id: item.mediaId,
@@ -217,6 +229,13 @@ watch(renderedMediaItems, (items) => {
     slideshowIndex.value = items.length - 1;
   }
 });
+
+watch(() => props.card.candidateKey, () => {
+  videoPreloader.dispose();
+  nextTick(scheduleVideoWarmup);
+});
+
+onMounted(scheduleVideoWarmup);
 
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
@@ -357,6 +376,9 @@ async function downloadCardImage() {
                 class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
                 :class="isVideoMediaItem(item) ? 'cursor-pointer' : 'cursor-zoom-in'"
                 :aria-label="`Open media ${index + 1}`"
+                @pointerenter="warmVideo(item)"
+                @pointerdown="warmVideo(item)"
+                @focus="warmVideo(item)"
                 @click="openSlideshow(index)"
               >
                 <img
@@ -386,6 +408,9 @@ async function downloadCardImage() {
             class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
             :class="isVideoMediaItem(primaryMediaItem) ? 'cursor-pointer' : 'cursor-zoom-in'"
             aria-label="Open media viewer"
+            @pointerenter="warmVideo(primaryMediaItem)"
+            @pointerdown="warmVideo(primaryMediaItem)"
+            @focus="warmVideo(primaryMediaItem)"
             @click="openSlideshow(0)"
           >
             <img

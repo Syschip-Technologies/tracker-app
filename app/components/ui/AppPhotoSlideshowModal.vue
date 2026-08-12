@@ -45,6 +45,10 @@ const activeItem = computed(() => props.items[activeIndex.value] ?? null);
 const activeItemKind = computed<MediaKind>(() => activeItem.value?.kind ?? 'image');
 const activeViewerKey = computed(() => `${activeItem.value?.id ?? 'none'}:${activeIndex.value}`);
 const activeVideoControlsVisible = ref(true);
+const retainedVideoIndices = ref<number[]>([]);
+const renderedRetainedVideoIndices = computed(() =>
+  [...retainedVideoIndices.value].sort((left, right) => left - right),
+);
 const swipeOrigin = ref<{ x: number; y: number } | null>(null);
 let statusBarRequest = 0;
 let nativeStatusBarHidden = false;
@@ -64,6 +68,18 @@ function closeSlideshow() {
 
 function handleVideoControlsChange(visible: boolean) {
   activeVideoControlsVisible.value = visible;
+}
+
+function handleRetainedVideoControlsChange(index: number, visible: boolean) {
+  if (index === activeIndex.value) handleVideoControlsChange(visible);
+}
+
+function retainActiveVideo() {
+  if (!modalOpen.value || activeItemKind.value !== 'video') return;
+  retainedVideoIndices.value = [
+    ...retainedVideoIndices.value.filter((index) => index !== activeIndex.value),
+    activeIndex.value
+  ].slice(-2);
 }
 
 function wrappedIndex(index: number) {
@@ -190,9 +206,14 @@ watch(
   [modalOpen, activeIndex, activeItemKind],
   () => {
     activeVideoControlsVisible.value = true;
+    retainActiveVideo();
   },
-  { flush: 'post' }
+  { immediate: true, flush: 'post' }
 );
+
+watch(modalOpen, (open) => {
+  if (!open) retainedVideoIndices.value = [];
+});
 
 watch(
   [modalOpen, () => props.mobile],
@@ -283,20 +304,22 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="flex h-full w-full items-center justify-center overflow-hidden">
-          <AppVideoPlayer
-            v-if="activeItem && activeItemKind === 'video'"
-            :key="activeViewerKey"
-            :src="activeItem.url"
-            :poster="activeItem.posterUrl"
-            :content-type="activeItem.contentType"
-            :title="activeItem.alt || 'Video'"
-            preload="auto"
-            autoplay
-            class="h-full w-full object-contain object-center"
-            @controls-change="handleVideoControlsChange"
-          />
+          <template v-for="videoIndex in renderedRetainedVideoIndices" :key="items[videoIndex]?.id ?? videoIndex">
+            <AppVideoPlayer
+              v-if="items[videoIndex]?.kind === 'video'"
+              v-show="activeItemKind === 'video' && activeIndex === videoIndex"
+              :src="items[videoIndex]!.url"
+              :poster="items[videoIndex]!.posterUrl"
+              :content-type="items[videoIndex]!.contentType"
+              :title="items[videoIndex]!.alt || 'Video'"
+              preload="auto"
+              :autoplay="activeItemKind === 'video' && activeIndex === videoIndex"
+              class="h-full w-full object-contain object-center"
+              @controls-change="handleRetainedVideoControlsChange(videoIndex, $event)"
+            />
+          </template>
           <img
-            v-else-if="activeItem"
+            v-if="activeItem && activeItemKind !== 'video'"
             :key="activeViewerKey"
             :src="activeItem.url"
             :alt="activeItem.alt ?? ''"

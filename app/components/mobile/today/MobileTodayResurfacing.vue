@@ -82,6 +82,23 @@ const slideshowItems = computed(() => mediaItems.value.map((item) => ({
 })))
 
 const mediaSource = (item: ResurfacingMedia) => item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl
+const videoPreloader = useVideoPreloadPool(4)
+const videoUrls = computed(() => mediaItems.value
+  .filter((item) => item.mediaKind === 'video')
+  .map((item) => item.originalUrl))
+
+const activeVideoUrl = computed(() => {
+  const item = mediaItems.value[cardMediaIndex.value]
+  return item?.mediaKind === 'video' ? item.originalUrl : null
+})
+
+const scheduleVideoWarmup = () => {
+  videoPreloader.schedule(videoUrls.value, activeVideoUrl.value)
+}
+
+const warmVideo = (item: ResurfacingMedia) => {
+  if (item.mediaKind === 'video') videoPreloader.preloadAuto(item.originalUrl)
+}
 
 const measureJournalQuote = () => {
   if (!import.meta.client || !journalQuoteElement.value) return
@@ -196,6 +213,12 @@ watch(() => props.card.candidateKey, () => {
   slideshowOpen.value = false
   slideshowIndex.value = 0
   cardMediaIndex.value = 0
+  videoPreloader.dispose()
+  nextTick(scheduleVideoWarmup)
+})
+
+watch(cardMediaIndex, () => {
+  if (activeVideoUrl.value) videoPreloader.preloadAuto(activeVideoUrl.value)
 })
 
 watch(
@@ -218,6 +241,7 @@ onMounted(() => {
   if (journalQuoteElement.value) journalQuoteResizeObserver.observe(journalQuoteElement.value)
   scheduleJournalQuoteMeasurement()
   void document.fonts?.ready.then(scheduleJournalQuoteMeasurement)
+  scheduleVideoWarmup()
 })
 
 onBeforeUnmount(() => {
@@ -315,6 +339,9 @@ onBeforeUnmount(() => {
                 class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
                 :data-video="item.mediaKind === 'video'"
                 :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
+                @pointerenter="warmVideo(item)"
+                @pointerdown="warmVideo(item)"
+                @focus="warmVideo(item)"
                 @click="openSlideshow(index)"
               >
                 <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content" loading="eager" decoding="async">
@@ -346,6 +373,9 @@ onBeforeUnmount(() => {
                 class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
                 :data-video="item.mediaKind === 'video'"
                 :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
+                @pointerenter="warmVideo(item)"
+                @pointerdown="warmVideo(item)"
+                @focus="warmVideo(item)"
                 @click="openSlideshow(index)"
               >
                 <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content" loading="eager" decoding="async">
@@ -371,6 +401,9 @@ onBeforeUnmount(() => {
             class="mobile-resurfacing-slide mobile-today-resurfacing-photo"
             :data-video="item.mediaKind === 'video'"
             :aria-label="`Open media ${index + 1} of ${mediaItems.length}`"
+            @pointerenter="warmVideo(item)"
+            @pointerdown="warmVideo(item)"
+            @focus="warmVideo(item)"
             @click="openSlideshow(index)"
           >
             <img
