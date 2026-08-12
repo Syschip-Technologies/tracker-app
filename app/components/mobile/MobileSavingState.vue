@@ -4,16 +4,24 @@ withDefaults(defineProps<{
   busy?: boolean
   state?: 'saving' | 'saved' | 'failed'
   inline?: boolean
+  retryable?: boolean
 }>(), {
   label: 'Saving...',
   busy: true,
   state: 'saving',
-  inline: false
+  inline: false,
+  retryable: false
 })
+
+const emit = defineEmits<{
+  retry: []
+}>()
 </script>
 
 <template>
-  <div
+  <component
+    :is="state === 'failed' && retryable ? 'button' : 'div'"
+    :type="state === 'failed' && retryable ? 'button' : undefined"
     class="inline-flex items-center gap-1.5 border-0 text-xs font-bold"
     :class="{
       'min-h-[28px] rounded-lg px-3': !inline,
@@ -21,10 +29,12 @@ withDefaults(defineProps<{
       'bg-[color:var(--mobile-ledger-progress-bg)] text-[color:var(--mobile-ledger-progress-text)]': state === 'saving',
       'bg-[color:var(--mobile-ledger-done-bg)] text-[color:var(--mobile-ledger-done-text)]': state === 'saved',
       'bg-[color:var(--mobile-ledger-behind-bg)] text-[color:var(--mobile-ledger-behind-text)]': state === 'failed',
-      '!bg-transparent': inline
+      '!bg-transparent': inline,
+      'cursor-pointer': state === 'failed' && retryable
     }"
-    role="status"
-    aria-live="polite"
+    :role="state === 'failed' && retryable ? undefined : 'status'"
+    :aria-live="state === 'failed' && retryable ? undefined : 'polite'"
+    @click="state === 'failed' && retryable && emit('retry')"
   >
     <UIcon
       :name="state === 'failed' ? 'i-lucide-circle-alert' : state === 'saved' ? 'i-lucide-check' : 'i-lucide-loader-circle'"
@@ -34,8 +44,8 @@ withDefaults(defineProps<{
     />
     <span>
       <slot>
-        {{ state === 'failed' ? 'Failed - tap to retry' : state === 'saved' ? 'Saved' : label }}
+        {{ state === 'failed' ? (retryable ? 'Failed - tap to retry' : 'Save failed') : state === 'saved' ? 'Saved' : label }}
       </slot>
     </span>
-  </div>
+  </component>
 </template>

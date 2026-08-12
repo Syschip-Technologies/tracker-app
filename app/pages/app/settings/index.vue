@@ -51,7 +51,7 @@ const confirmSignOut = async () => {
       </UButton>
 
       <MobileRowGroup label="Customise">
-        <MobileListRow title="Appearance" description="Theme, palette and type" icon="i-lucide-sun-medium" @click="navigateTo(destination('/app/settings/appearance'))" />
+        <MobileListRow title="Appearance" description="Theme, palette and type" icon="i-lucide-paintbrush-vertical" @click="navigateTo(destination('/app/settings/appearance'))" />
         <MobileListRow title="Journal" description="Reading, week start and statuses" icon="i-lucide-notebook-pen" @click="navigateTo(destination('/app/settings/journal'))" />
         <MobileListRow title="Habits" description="Progress, streaks and sections" icon="i-lucide-circle-check-big" @click="navigateTo(destination('/app/settings/habits'))" />
         <MobileListRow title="My Story" description="Life progress and descriptions" icon="ri:signpost-line" @click="navigateTo(destination('/app/settings/story'))" />

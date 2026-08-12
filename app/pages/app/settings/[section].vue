@@ -278,7 +278,7 @@ onMounted(() => {
     <div class="mobile-settings-page">
       <MobileSettingsHeader :title="title" :back-to="backTo">
         <template #actions>
-          <MobileSavingState v-if="saveState !== 'idle' && section !== 'profile'" :state="saveState === 'idle' ? 'saving' : saveState" inline />
+          <MobileSavingState v-if="saveState !== 'idle' && section !== 'profile'" :state="saveState === 'idle' ? 'saving' : saveState" inline retryable @retry="persist" />
           <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile">Save</UButton>
         </template>
       </MobileSettingsHeader>
