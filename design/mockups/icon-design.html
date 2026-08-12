@@ -43,14 +43,14 @@
     .home-mark .mark-fill { fill: currentColor; }
     .home-mark .mark-cutout { fill: var(--mark-cutout, var(--ui-card-bg)); }
     .home-mark .mark-arc { fill: none; stroke: var(--mark-cutout, var(--ui-card-bg)); stroke-width: 1.65; stroke-linecap: butt; stroke-linejoin: round; }
-    .home-mark-sample svg { width: auto; height: var(--sample-size); aspect-ratio: 6 / 7; }
+    .home-mark-sample svg { width: auto; height: var(--sample-size); aspect-ratio: 13 / 14; }
     .nav-preview { min-height: 82px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; padding: 13px 9px 8px; background: var(--ui-card-bg); color: var(--ui-text-muted); }
     .nav-preview-item { min-width: 0; display: grid; justify-items: center; gap: 5px; font-size: 8px; font-weight: 650; }
     .nav-preview-item svg { width: 18px; height: 18px; }
     .nav-preview-item.is-today { --mark-cutout: var(--ui-primary); position: relative; color: var(--ui-primary); }
     .nav-preview-home { width: 39px; height: 39px; display: grid; place-items: center; margin-top: -13px; border-radius: 999px; background: color-mix(in srgb, var(--ui-primary) 15%, var(--ui-card-bg)); }
     .nav-preview-item.is-today .home-mark { --mark-cutout: color-mix(in srgb, var(--ui-primary) 15%, var(--ui-card-bg)); }
-    .nav-preview-item.is-today svg { width: auto; height: 25px; aspect-ratio: 6 / 7; }
+    .nav-preview-item.is-today svg { width: auto; height: 25px; aspect-ratio: 13 / 14; }
     .nav-preview-line { width: 24px; height: 3px; display: block; margin-top: 1px; border-radius: 999px; background: var(--ui-primary); }
     @media (max-width: 820px) {
       .icon-page { width: min(100% - 28px, 580px); padding-top: 28px; }
@@ -74,15 +74,15 @@
       <h2 class="group-title">Today navigation</h2>
       <div class="candidate-list">
         <article class="candidate-row">
-          <div class="candidate-meta"><strong>Home Mark · Open Day</strong><code>custom / amd-home-filled / 6:7</code></div>
+          <div class="candidate-meta"><strong>Home Mark · Open Day</strong><code>custom / amd-home-filled / 13:14</code></div>
           <div class="size-pair">
-            <div class="icon-sample home-mark-sample" style="--sample-size:18px"><svg class="home-mark" viewBox="0 0 24 28"><use href="#amd-home-filled"/></svg><small>18</small></div>
-            <div class="icon-sample home-mark-sample" style="--sample-size:24px"><svg class="home-mark" viewBox="0 0 24 28"><use href="#amd-home-filled"/></svg><small>24</small></div>
+            <div class="icon-sample home-mark-sample" style="--sample-size:18px"><svg class="home-mark" viewBox="0 0 26 28"><use href="#amd-home-filled"/></svg><small>18</small></div>
+            <div class="icon-sample home-mark-sample" style="--sample-size:24px"><svg class="home-mark" viewBox="0 0 26 28"><use href="#amd-home-filled"/></svg><small>24</small></div>
           </div>
           <div class="ui-preview nav-preview" aria-label="Bottom navigation preview">
             <div class="nav-preview-item"><svg class="icon-lucide" viewBox="0 0 24 24"><use href="#journal-pen"/></svg><span>Journal</span></div>
             <div class="nav-preview-item"><svg class="icon-lucide" viewBox="0 0 24 24"><use href="#habits-cycle-check"/></svg><span>Habits</span></div>
-            <div class="nav-preview-item is-today"><span class="nav-preview-home"><svg class="home-mark" viewBox="0 0 24 28"><use href="#amd-home-filled"/></svg></span><span>Today</span><i class="nav-preview-line"></i></div>
+            <div class="nav-preview-item is-today"><span class="nav-preview-home"><svg class="home-mark" viewBox="0 0 26 28"><use href="#amd-home-filled"/></svg></span><span>Today</span><i class="nav-preview-line"></i></div>
             <div class="nav-preview-item"><svg class="icon-lucide" viewBox="0 0 24 24"><use href="#story-signpost"/></svg><span>Story</span></div>
             <div class="nav-preview-item"><svg class="icon-lucide" viewBox="0 0 24 24"><use href="#preview-sliders"/></svg><span>Settings</span></div>
           </div>
@@ -152,10 +152,10 @@
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
     <defs>
       <g id="amd-home-filled">
-        <path class="mark-fill" d="M2.5 26.2V11.3C2.5 5.34 6.75.8 12 .8s9.5 4.54 9.5 10.5v14.9a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2Z"/>
-        <circle class="mark-cutout" cx="12" cy="8.15" r="2.6"/>
-        <path class="mark-arc" d="M21.5 13.9C17.7 13.68 14.35 14.87 12 17.5"/>
-        <path class="mark-arc" d="M2.5 13.9C6.3 13.68 9.65 14.87 12 17.5c2.35 2.63 3.82 5.52 4.45 9.4"/>
+        <path class="mark-fill" d="M2.5 26.2V11.3C2.5 5.34 7.2.8 13 .8s10.5 4.54 10.5 10.5v14.9a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2Z"/>
+        <circle class="mark-cutout" cx="13" cy="8.15" r="3"/>
+        <path class="mark-arc" d="M23.5 13.9C19.3 13.68 15.6 14.87 13 17.5"/>
+        <path class="mark-arc" d="M2.5 13.9C6.7 13.68 10.4 14.87 13 17.5s4.22 5.52 4.92 9.4"/>
       </g>
       <g id="story-signpost"><path d="M8 22V4"/><path d="M8 5h10l2 3-2 3H8"/><path d="M8 13H3l-2 3 2 3h5"/></g>
       <g id="story-chapters"><path d="M12 6.5A4.5 4.5 0 0 0 7.5 2H3v17h4.5a4.5 4.5 0 0 1 4.5 3V6.5Z"/><path d="M12 6.5A4.5 4.5 0 0 1 16.5 2H21v17h-4.5a4.5 4.5 0 0 0-4.5 3"/></g>
