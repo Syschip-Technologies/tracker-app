@@ -730,7 +730,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-tab-primary-glyph {
   width: auto;
   height: 34px;
-  aspect-ratio: 6 / 7;
+  aspect-ratio: 13 / 14;
 }
 
 .mobile-tab-button-primary {
