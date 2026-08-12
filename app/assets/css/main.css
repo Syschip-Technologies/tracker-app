@@ -3405,23 +3405,32 @@ body.app-fullscreen-viewport-lock {
 }
 
 .auth-splash-logo-wrap {
+  position: relative;
   display: grid;
-  width: 6.5rem;
-  height: 6.5rem;
+  width: 7.5rem;
+  height: 7.5rem;
   place-items: center;
   margin: 0 auto 1.75rem;
-  border: 1px solid rgb(255 255 255 / 0.34);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.2);
-  box-shadow: 0 1.5rem 2.75rem -1.5rem rgb(2 6 23 / 0.48);
-  backdrop-filter: blur(0.5rem);
   animation: auth-logo-arrive 520ms cubic-bezier(.2,.85,.3,1.35) both;
 }
 
+.auth-splash-logo-wrap::before {
+  position: absolute;
+  inset: -1rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.2) 0%, rgb(191 219 254 / 0.1) 38%, transparent 72%);
+  content: '';
+  filter: blur(0.25rem);
+  pointer-events: none;
+}
+
 .auth-splash-logo {
-  width: 4.5rem;
-  height: 4.5rem;
+  position: relative;
+  z-index: 1;
+  width: 5.25rem;
+  height: 5.25rem;
   border-radius: 1.25rem;
+  filter: drop-shadow(0 1rem 1rem rgb(2 6 23 / 0.28));
 }
 
 .auth-splash-brand h1 {
@@ -3530,6 +3539,8 @@ body.app-fullscreen-viewport-lock {
   .auth-heading { margin-bottom: 1rem; }
   .auth-heading-logo { width: 3rem; height: 3rem; margin-bottom: 0.6rem; }
   .auth-title { font-size: 1.55rem; }
+  .auth-splash-logo-wrap { width: 6.75rem; height: 6.75rem; margin-bottom: 1.4rem; }
+  .auth-splash-logo { width: 4.75rem; height: 4.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
