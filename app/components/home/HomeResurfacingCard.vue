@@ -141,6 +141,7 @@ const renderedMediaItems = computed(() => {
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
 const videoPreloader = useVideoPreloadPool(4);
+const isVideoMediaItem = (item: ResurfacingMedia) => item.mediaKind === 'video';
 const renderedVideoUrls = computed(() => renderedMediaItems.value
   .filter(isVideoMediaItem)
   .map((item) => item.originalUrl));

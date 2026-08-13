@@ -4,7 +4,7 @@
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
-		import { getHabitDayTileState, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+		import { getHabitDayTileState, getHabitPeriodStackState, type HabitPeriodStackState } from '~~/lib/domain/habitProgress';
 		import { formatHomeHabitProgressLabel } from '~~/lib/domain/homeHabits';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
@@ -488,9 +488,10 @@ const mobilePreviewEntries = computed<HabitEntry[]>(() => {
   return [...otherEntries, preview];
 });
 
-const mobileProgressState = computed(() => {
+const mobileProgressState = computed<HabitPeriodStackState>(() => {
   if (!props.habit || !props.date) {
-    return { fill: 0, actual: 0, required: null, color: 'neutral' as const };
+    const date = props.date || today.value;
+    return { start: date, end: date, fill: 0, actual: 0, required: null, color: 'neutral' };
   }
   return getHabitPeriodStackState(
     props.habit,
