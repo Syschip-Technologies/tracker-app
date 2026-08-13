@@ -1636,7 +1636,10 @@ button.mobile-ledger-card:active,
 .mobile-habits-row-streak { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; font-size: 10px; font-weight: 800; color: var(--color-orange-500); }
 .mobile-habits-row-progress,
 .mobile-habits-row-check { width: 20px; height: 20px; flex: 0 0 auto; border-radius: 999px; }
-.mobile-habits-row-progress { border: 1.5px solid color-mix(in srgb, var(--mobile-habit-row-accent) 56%, var(--mobile-ledger-border)); background: conic-gradient(var(--mobile-habit-row-accent) var(--mobile-habit-progress), transparent 0); box-shadow: inset 0 0 0 3px var(--mobile-habit-row-surface); }
+.mobile-habits-row-progress svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mobile-habits-row-progress-track { fill: color-mix(in srgb, var(--mobile-ledger-faint) 8%, var(--mobile-habit-row-surface)); }
+.mobile-habits-row-progress-slice { fill: var(--mobile-habit-row-accent); }
+.mobile-habits-row-progress-outline { fill: none; stroke: color-mix(in srgb, var(--mobile-habit-row-accent) 56%, var(--mobile-ledger-border)); stroke-width: 1.5; }
 .mobile-habits-row-check { display: inline-flex; align-items: center; justify-content: center; background: var(--home-habit-accent-done); color: white; }
 .mobile-habits-row-metric {
   width: calc(var(--mobile-habit-metric-content-width, 5ch) + 18px);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HabitCardSummary } from '~/components/habits/habitCardModels'
-import { presentMobileHabitRow } from './mobileHabitRowPresentation'
+import { getMobileHabitPieSlicePath, presentMobileHabitRow } from './mobileHabitRowPresentation'
 
 const props = withDefaults(defineProps<{
   summary: HabitCardSummary
@@ -11,8 +11,8 @@ const props = withDefaults(defineProps<{
 })
 
 const presentation = computed(() => presentMobileHabitRow(props.summary))
+const pieSlicePath = computed(() => getMobileHabitPieSlicePath(presentation.value.progressPercent))
 const rowStyle = computed(() => ({
-  '--mobile-habit-progress': `${presentation.value.progressPercent * 3.6}deg`,
   '--mobile-habit-metric-content-width': `${props.metricCharacterCount ?? presentation.value.metricCharacterCount}ch`
 }))
 </script>
@@ -41,7 +41,14 @@ const rowStyle = computed(() => ({
       <span v-if="presentation.isComplete" class="mobile-habits-row-check" aria-hidden="true">
         <UIcon name="i-lucide-check" class="size-3.5" />
       </span>
-      <span v-else class="mobile-habits-row-progress" :data-tone="summary.progress.ring.tone" aria-hidden="true" />
+      <span v-else class="mobile-habits-row-progress" aria-hidden="true">
+        <svg viewBox="0 0 20 20" focusable="false">
+          <circle class="mobile-habits-row-progress-track" cx="10" cy="10" r="8.5" />
+          <circle v-if="presentation.progressPercent >= 100" class="mobile-habits-row-progress-slice" cx="10" cy="10" r="8.5" />
+          <path v-else-if="pieSlicePath" class="mobile-habits-row-progress-slice" :d="pieSlicePath" />
+          <circle class="mobile-habits-row-progress-outline" cx="10" cy="10" r="8.5" />
+        </svg>
+      </span>
       <span class="mobile-habits-row-metric">
         <span class="mobile-habits-row-value" :data-tone="summary.progress.ring.tone">{{ presentation.valueLabel }}</span>
         <span v-if="presentation.cadenceLabel" class="mobile-habits-row-cadence" aria-hidden="true">{{ presentation.cadenceLabel }}</span>

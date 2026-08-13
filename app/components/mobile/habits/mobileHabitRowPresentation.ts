@@ -2,6 +2,8 @@ import type { HabitCardSummary } from '~/components/habits/habitCardModels'
 
 const DEFAULT_METRIC_CHARACTER_COUNT = 3
 const MAX_METRIC_CHARACTER_COUNT = 12
+const PIE_CENTER = 10
+const PIE_RADIUS = 8.5
 
 type Cadence = {
   interval: number
@@ -79,4 +81,21 @@ export function getSectionMetricCharacterCount(cards: HabitCardSummary[]): numbe
     (widest, card) => Math.max(widest, presentMobileHabitRow(card).metricCharacterCount),
     DEFAULT_METRIC_CHARACTER_COUNT
   )
+}
+
+export function getMobileHabitPieSlicePath(progressPercent: number): string | null {
+  const boundedProgress = Math.min(100, Math.max(0, progressPercent))
+  if (boundedProgress <= 0 || boundedProgress >= 100) return null
+
+  const endAngle = (boundedProgress / 100) * Math.PI * 2 - Math.PI / 2
+  const endX = PIE_CENTER + PIE_RADIUS * Math.cos(endAngle)
+  const endY = PIE_CENTER + PIE_RADIUS * Math.sin(endAngle)
+  const largeArcFlag = boundedProgress > 50 ? 1 : 0
+
+  return [
+    `M ${PIE_CENTER} ${PIE_CENTER}`,
+    `L ${PIE_CENTER} ${PIE_CENTER - PIE_RADIUS}`,
+    `A ${PIE_RADIUS} ${PIE_RADIUS} 0 ${largeArcFlag} 1 ${endX.toFixed(3)} ${endY.toFixed(3)}`,
+    'Z'
+  ].join(' ')
 }
