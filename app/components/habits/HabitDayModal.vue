@@ -39,6 +39,8 @@ const mobileSheetDragY = ref(0);
 let mobileSheetDragStartY: number | null = null;
 let mobileStepDelay: ReturnType<typeof setTimeout> | null = null;
 let mobileStepInterval: ReturnType<typeof setInterval> | null = null;
+let mobileAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let activeSaveCount = 0;
 
 function handleCloseAutoFocus(event: Event) {
   event.preventDefault();
@@ -112,8 +114,14 @@ function moveDate(days: number) {
   date.setDate(date.getDate() + days);
   const next = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   if (next > today.value) return;
+  flushMobileAutosave();
   emit('update:date', next);
   void haptics.selection();
+}
+
+function closeMobileSheet() {
+  flushMobileAutosave();
+  emit('update:open', false);
 }
 
 function startMobileSheetDrag(event: PointerEvent) {
@@ -127,7 +135,7 @@ function moveMobileSheetDrag(event: PointerEvent) {
 }
 
 function finishMobileSheetDrag() {
-  if (mobileSheetDragY.value > 90) emit('update:open', false);
+  if (mobileSheetDragY.value > 90) closeMobileSheet();
   mobileSheetDragStartY = null;
   mobileSheetDragY.value = 0;
 }
@@ -645,17 +653,19 @@ async function selectMobileBooleanState(status: 'done' | 'not-done') {
   oncePerDayStatus.value = status;
   oncePerDaySelectionTouched.value = true;
   showAnimation.value = isAvoidOncePerDay.value ? status === 'not-done' : status === 'done';
+  void persistDraft();
   await haptics.impact('medium');
 }
 
 async function clearMobileDay() {
+  cancelMobileAutosave();
   await haptics.impact('light');
   await resetDayToDefaults();
-  emit('update:open', false);
 }
 
-watch(() => [props.open, props.mobile] as const, ([open, mobile]) => {
+watch(() => [props.open, props.mobile] as const, ([open, mobile], [wasOpen]) => {
   if (!import.meta.client || !mobile) return;
+  if (wasOpen && !open) flushMobileAutosave();
   document.body.style.overflow = open ? 'hidden' : '';
   if (open) {
     mobileSheetPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -668,11 +678,12 @@ watch(() => [props.open, props.mobile] as const, ([open, mobile]) => {
 
 onBeforeUnmount(() => {
   stopMobileStep();
+  flushMobileAutosave();
   if (import.meta.client) document.body.style.overflow = '';
 });
 
 function handleMobileEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape' && props.mobile && props.open) emit('update:open', false);
+  if (event.key === 'Escape' && props.mobile && props.open) closeMobileSheet();
 }
 
 onMounted(() => {
@@ -754,23 +765,11 @@ async function resetDayToDefaults() {
   }
 }
 
-async function confirm() {
-  if (!props.habit || !props.date) return;
-  if (saving.value) return;
-
-  const habit = props.habit;
-  const dateKey = props.date;
-  const config = habit.currentConfig;
-  if (!config) return;
-
-  saving.value = true;
-
-  const habitId = habit.id;
-  const beforeEntries = (entriesMap.value[habitId] || []).slice();
-  const existing = currentEntry.value;
-
+function buildDraftPayload(): { payload: HabitEntryInput; shouldClearEntry: boolean } | null {
+  const config = props.habit?.currentConfig;
+  if (!config || !props.date) return null;
   const basePayload: HabitEntryInput = {
-    entryDate: dateKey,
+    entryDate: props.date,
     valueNumber: undefined,
     valueCount: undefined,
     valueParts: undefined,
@@ -830,9 +829,72 @@ async function confirm() {
       )
     );
 
+  return { payload: basePayload, shouldClearEntry };
+}
+
+function draftMatchesCurrentEntry(): boolean {
+  const draft = buildDraftPayload();
+  const existing = currentEntry.value;
+  if (!draft) return true;
+  if (draft.shouldClearEntry) return !existing;
+  if (!existing) return false;
+
+  return (draft.payload.valueCount ?? null) === (existing.valueCount ?? null)
+    && (draft.payload.valueNumber ?? null) === (existing.valueNumber ?? null)
+    && JSON.stringify(draft.payload.valueParts ?? null) === JSON.stringify(existing.valueParts ?? null);
+}
+
+function cancelMobileAutosave() {
+  if (mobileAutosaveTimer) clearTimeout(mobileAutosaveTimer);
+  mobileAutosaveTimer = null;
+}
+
+function scheduleMobileAutosave(delay = 500) {
+  if (!props.mobile) return;
+  cancelMobileAutosave();
+  mobileAutosaveTimer = setTimeout(() => {
+    mobileAutosaveTimer = null;
+    void persistDraft();
+  }, delay);
+}
+
+function flushMobileAutosave() {
+  if (!mobileAutosaveTimer) return;
+  cancelMobileAutosave();
+  void persistDraft();
+}
+
+function updateSaving(delta: 1 | -1) {
+  activeSaveCount = Math.max(0, activeSaveCount + delta);
+  saving.value = activeSaveCount > 0;
+}
+
+async function persistDraft(options: { closeDrawer?: boolean } = {}) {
+  const habit = props.habit;
+  const dateKey = props.date;
+  const draft = buildDraftPayload();
+  if (!habit || !dateKey || !draft) return;
+
+  cancelMobileAutosave();
+  if (draftMatchesCurrentEntry()) {
+    if (options.closeDrawer) emit('update:open', false);
+    return;
+  }
+  if (props.mobile && saving.value) {
+    scheduleMobileAutosave(150);
+    if (options.closeDrawer) emit('update:open', false);
+    return;
+  }
+
+  const habitId = habit.id;
+  const beforeEntries = (entriesMap.value[habitId] || []).slice();
+  const existing = currentEntry.value;
+  const { payload: basePayload, shouldClearEntry } = draft;
+
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}`;
   saveTokens.set(key, token);
+  updateSaving(1);
 
   if (shouldClearEntry) {
     if (existing) {
@@ -842,26 +904,24 @@ async function confirm() {
     }
 
     showAnimation.value = false;
-    emit('update:open', false);
-    saving.value = false;
+    if (options.closeDrawer) emit('update:open', false);
 
-    void (async () => {
-      try {
-        await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
-        if (saveTokens.get(key) !== token) return;
-        emit('saved');
-      } catch (err) {
-        if (saveTokens.get(key) !== token) return;
-        if (existing) {
-          upsertLocal(existing);
-          emit('optimistic');
-        }
-        console.error('[HabitDayModal] failed to clear empty entry', err);
-        toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
-      } finally {
-        if (saveTokens.get(key) === token) saveTokens.delete(key);
+    try {
+      await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
+      if (saveTokens.get(key) !== token) return;
+      emit('saved');
+    } catch (err) {
+      if (saveTokens.get(key) !== token) return;
+      if (existing) {
+        upsertLocal(existing);
+        emit('optimistic');
       }
-    })();
+      console.error('[HabitDayModal] failed to clear empty entry', err);
+      toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
+    } finally {
+      if (saveTokens.get(key) === token) saveTokens.delete(key);
+      updateSaving(-1);
+    }
     return;
   }
 
@@ -884,45 +944,52 @@ async function confirm() {
   noteChartEntry(habitId, dateKey);
   emit('optimistic');
 
-  // Close immediately; persistence continues in background.
   showAnimation.value = false;
-  emit('update:open', false);
-  saving.value = false;
+  if (options.closeDrawer) emit('update:open', false);
 
-  void (async () => {
-    try {
-      const saved = await appApi.fetchApi<HabitEntry>(`/api/habits/${habitId}/entries/by-date/${dateKey}`, {
-        method: 'PUT',
-        body: basePayload
-      });
+  try {
+    const saved = await appApi.fetchApi<HabitEntry>(`/api/habits/${habitId}/entries/by-date/${dateKey}`, {
+      method: 'PUT',
+      body: basePayload
+    });
 
-      if (saveTokens.get(key) !== token) return;
+    if (saveTokens.get(key) !== token) return;
 
-      if (saved) {
-        upsertLocal(saved);
-      } else {
-        upsertLocal(optimistic);
-      }
-
-      emit('saved');
-    } catch (err) {
-      if (saveTokens.get(key) !== token) return;
-
-      entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
-      emit('optimistic');
-      console.error('[HabitDayModal] failed to save entry', err);
-      toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
-    } finally {
-      if (saveTokens.get(key) === token) saveTokens.delete(key);
+    if (saved) {
+      upsertLocal(saved);
+    } else {
+      upsertLocal(optimistic);
     }
-  })();
+
+    emit('saved');
+  } catch (err) {
+    if (saveTokens.get(key) !== token) return;
+
+    entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
+    initDefaults();
+    emit('optimistic');
+    console.error('[HabitDayModal] failed to save entry', err);
+    toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
+  } finally {
+    if (saveTokens.get(key) === token) saveTokens.delete(key);
+    updateSaving(-1);
+  }
 }
+
+function confirm() {
+  void persistDraft({ closeDrawer: true });
+}
+
+watch(total, (value, previous) => {
+  if (value === previous || isOncePerDay.value) return;
+  scheduleMobileAutosave();
+});
 </script>
 
 <template>
   <Teleport v-if="props.mobile" to="body">
     <Transition name="mobile-habit-sheet">
-      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self="emit('update:open', false)">
+      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self="closeMobileSheet">
         <section
           ref="mobileSheetElement"
           class="mobile-habit-sheet"
@@ -971,7 +1038,6 @@ async function confirm() {
                 type="button"
                 :data-selected="(Boolean(currentEntry) || oncePerDaySelectionTouched) && oncePerDayStatus === choice.value"
                 :data-tone="choice.tone"
-                :disabled="saving"
                 @click="selectMobileBooleanState(choice.value)"
               >
                 <UIcon :name="choice.icon" class="size-5" />
@@ -1031,16 +1097,11 @@ async function confirm() {
 
           </template>
 
-          <div class="mobile-habit-actions" :data-has-clear="Boolean(currentEntry)">
-            <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
-              <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
-              Save
-            </button>
+          <div class="mobile-habit-actions">
             <button
-              v-if="currentEntry"
               type="button"
               class="mobile-habit-clear-entry"
-              :disabled="saving"
+              :disabled="saving || !currentEntry"
               @click="clearMobileDay"
             >Clear entry</button>
           </div>
@@ -1260,7 +1321,7 @@ async function confirm() {
 	          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" :disabled="saving" @click="reset">
 	            Reset
 	          </UButton>
-	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="confirm">
+	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" :disabled="saving" @click="confirm">
 	            Confirm
 	          </UButton>
 	        </div>
