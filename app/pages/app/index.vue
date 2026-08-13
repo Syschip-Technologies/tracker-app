@@ -73,7 +73,7 @@ const habitDayModalDate = ref<string | null>(null);
 const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
 const HABIT_DAY_OPEN_TIMEOUT_MS = 8_000;
 
-const withHabitDayOpenTimeout = async <T>(operation: Promise<T>): Promise<T> => {
+const withHabitDayOpenTimeout = async <T,>(operation: Promise<T>): Promise<T> => {
   let timeout: ReturnType<typeof setTimeout> | null = null;
   try {
     return await Promise.race([
