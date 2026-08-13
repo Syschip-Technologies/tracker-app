@@ -51,7 +51,7 @@ const loggedTodayPercent = computed(() => todayActivity.value.length
   ? Math.round((loggedTodayCount.value / todayActivity.value.length) * 100)
   : 0)
 const zeroProgressMessage = computed(() => todayActivity.value.length
-  ? 'Start with one small win'
+  ? 'Start with one small win!'
   : 'Nothing scheduled today')
 const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20'
 
@@ -134,18 +134,18 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
             <span class="mobile-habits-section-label">
               <span>{{ section.title }}</span>
               <span class="mobile-habits-section-count" :data-section="section.key">{{ section.cards.length }}</span>
-              <UButton
-                :icon="expanded[section.key] ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-                size="xs"
-                color="neutral"
-                variant="soft"
-                class="ml-2 size-6 justify-center rounded-full p-0 text-[color:var(--mobile-ledger-muted)]"
-                :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3 shrink-0' }"
-                :aria-label="expanded[section.key] ? `Collapse ${section.title}` : `Expand ${section.title}`"
-                :aria-expanded="expanded[section.key]"
-                @click="expanded[section.key] = !expanded[section.key]"
-              />
             </span>
+            <UButton
+              :icon="expanded[section.key] ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+              size="xs"
+              color="neutral"
+              variant="soft"
+              class="mobile-habits-section-toggle size-6 justify-center rounded-full p-0 text-[color:var(--mobile-ledger-muted)]"
+              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3 shrink-0' }"
+              :aria-label="expanded[section.key] ? `Collapse ${section.title}` : `Expand ${section.title}`"
+              :aria-expanded="expanded[section.key]"
+              @click="expanded[section.key] = !expanded[section.key]"
+            />
           </div>
           <Transition name="mobile-habits-collapse">
             <div v-if="expanded[section.key]" class="mobile-habits-list">

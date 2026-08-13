@@ -1589,9 +1589,9 @@ button.mobile-ledger-card:active,
   position: relative;
   width: 100%;
   min-height: 39px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
   margin-bottom: 4px;
   padding: 2px 32px 7px;
   font-size: 11px;
@@ -1601,7 +1601,8 @@ button.mobile-ledger-card:active,
   color: var(--mobile-ledger-muted);
   text-align: center;
 }
-.mobile-habits-section-label { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.mobile-habits-section-label { grid-column: 2; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.mobile-habits-section-toggle { grid-column: 3; justify-self: start; margin-left: 7px; }
 .mobile-habits-section-count {
   min-width: 18px;
   height: 18px;
