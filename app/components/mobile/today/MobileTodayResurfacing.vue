@@ -140,25 +140,6 @@ const openSlideshow = (index: number) => {
   emit('seen', props.card)
 }
 
-const createExportSnapshot = (source: HTMLElement) => {
-  const snapshot = source.cloneNode(true) as HTMLElement
-  const sourceRect = source.getBoundingClientRect()
-  snapshot.dataset.exportSnapshot = 'true'
-  snapshot.removeAttribute('data-resurface-export-root')
-  snapshot.querySelectorAll('[data-export-ignore="true"], .mobile-resurfacing-counter')
-    .forEach((element) => element.remove())
-  Object.assign(snapshot.style, {
-    position: 'fixed',
-    top: '0',
-    left: '-10000px',
-    width: `${Math.ceil(sourceRect.width)}px`,
-    maxWidth: 'none',
-    pointerEvents: 'none'
-  })
-  cardShell.value?.appendChild(snapshot)
-  return snapshot
-}
-
 const showDownloadConfirmation = (displayPath: string) => {
   if (downloadConfirmationTimer) clearTimeout(downloadConfirmationTimer)
   downloadConfirmation.value = displayPath
@@ -175,17 +156,16 @@ const downloadCardImage = async () => {
 
   exportingCard.value = true
   emit('seen', props.card)
-  let exportSnapshot: HTMLElement | null = null
+  exportRoot.dataset.exportSnapshot = 'true'
 
   try {
     await document.fonts?.ready
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     const { getFontEmbedCSS, toBlob } = await import('html-to-image')
     const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
-    exportSnapshot = createExportSnapshot(exportRoot)
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    const rect = exportSnapshot.getBoundingClientRect()
-    if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportSnapshot)
-    const blob = await toBlob(exportSnapshot, {
+    const rect = exportRoot.getBoundingClientRect()
+    if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportRoot)
+    const blob = await toBlob(exportRoot, {
       cacheBust: true,
       pixelRatio,
       width: Math.ceil(rect.width),
@@ -196,7 +176,10 @@ const downloadCardImage = async () => {
       preferredFontFormat: 'woff2',
       fontEmbedCSS: exportFontEmbedCss,
       fetchRequestInit: { credentials: 'include' },
-      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
+      filter: (node) => !(node instanceof HTMLElement && (
+        node.dataset.exportIgnore === 'true'
+        || node.classList.contains('mobile-resurfacing-counter')
+      ))
     })
     if (!blob) throw new Error('Failed to render card image')
 
@@ -211,7 +194,7 @@ const downloadCardImage = async () => {
       color: 'error'
     })
   } finally {
-    exportSnapshot?.remove()
+    delete exportRoot.dataset.exportSnapshot
     exportingCard.value = false
   }
 }
