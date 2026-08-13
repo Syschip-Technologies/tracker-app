@@ -953,6 +953,18 @@ async function confirm() {
           </div>
 
           <template v-if="trackingMode === 'boolean' && isOncePerDay">
+            <div v-if="mobileCadenceDays.length" class="mobile-habit-cadence" :aria-label="mobileCadenceSummary">
+              <div aria-hidden="true">
+                <span
+                  v-for="day in mobileCadenceDays"
+                  :key="day.date"
+                  :data-state="day.state"
+                  :data-current="day.date === props.date"
+                />
+              </div>
+              <p>{{ mobileCadenceSummary }}</p>
+            </div>
+
             <div class="mobile-habit-boolean-options" role="group" aria-label="Habit status">
               <button
                 v-for="choice in mobileBooleanChoices"
@@ -971,18 +983,6 @@ async function confirm() {
             <div class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
               <p><span>{{ mobileProgressTitle }}</span><strong>{{ mobileProgressLabel }}</strong></p>
               <div><span :style="{ width: `${mobileProgress}%` }" /></div>
-            </div>
-
-            <div v-if="mobileCadenceDays.length" class="mobile-habit-cadence" :aria-label="mobileCadenceSummary">
-              <div aria-hidden="true">
-                <span
-                  v-for="day in mobileCadenceDays"
-                  :key="day.date"
-                  :data-state="day.state"
-                  :data-current="day.date === props.date"
-                />
-              </div>
-              <p>{{ mobileCadenceSummary }}</p>
             </div>
 
             <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
