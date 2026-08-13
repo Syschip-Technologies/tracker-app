@@ -14,6 +14,10 @@ const props = withDefaults(defineProps<{
 })
 
 const boundedProgress = computed(() => Math.min(100, Math.max(0, props.progress)))
+const terminalProgress = computed(() => (
+  props.state === 'done' || props.state === 'behind' || Boolean(props.resolution)
+))
+const renderedProgress = computed(() => terminalProgress.value ? 100 : boundedProgress.value)
 </script>
 
 <template>
@@ -25,9 +29,9 @@ const boundedProgress = computed(() => Math.min(100, Math.max(0, props.progress)
     :data-resolution="props.resolution"
   >
     <span
-      v-if="boundedProgress > 0"
+      v-if="renderedProgress > 0"
       class="mobile-habit-progress-fill"
-      :style="{ width: `max(14px, ${boundedProgress}%)` }"
+      :style="{ width: `max(14px, ${renderedProgress}%)` }"
       aria-hidden="true"
     />
     <span class="mobile-habit-copy">
