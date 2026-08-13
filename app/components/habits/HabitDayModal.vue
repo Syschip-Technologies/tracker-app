@@ -580,9 +580,9 @@ const mobileCadenceSummary = computed(() => {
   const required = Math.max(0, Math.round(mobileProgressState.value.required ?? 0));
   const period = mobileCadenceDays.value.length === 7 ? 'this week' : 'this period';
   if (goalDirection.value === 'at-most') {
-    return `${actual} of ${required} allowed ${required === 1 ? 'day' : 'days'} used ${period}`;
+    return `${actual} of ${required} used ${period}`;
   }
-  return `${actual} of ${required} target ${required === 1 ? 'day' : 'days'} done ${period}`;
+  return `${actual} of ${required} done ${period}`;
 });
 
 const mobileBooleanChoices = computed(() => (
@@ -592,8 +592,8 @@ const mobileBooleanChoices = computed(() => (
         { value: 'done' as const, label: 'Did it', icon: 'i-lucide-circle-x', tone: 'error' }
       ]
     : [
-        { value: 'done' as const, label: 'Done', icon: 'i-lucide-circle-check', tone: 'success' },
-        { value: 'not-done' as const, label: 'Not done', icon: 'i-lucide-circle-x', tone: 'error' }
+        { value: 'not-done' as const, label: 'Not done', icon: 'i-lucide-circle-x', tone: 'error' },
+        { value: 'done' as const, label: 'Done', icon: 'i-lucide-circle-check', tone: 'success' }
       ]
 ));
 
