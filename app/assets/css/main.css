@@ -1431,6 +1431,7 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
   width: min(100%, 560px);
   max-height: calc(100dvh - var(--native-safe-area-top) - 18px);
   overflow-y: auto;
+  border-top: 1px solid var(--mobile-today-sheet-border);
   border-radius: 22px 22px 0 0;
   padding: 8px 16px calc(16px + var(--native-safe-area-bottom));
   background: var(--mobile-today-sheet-bg);
