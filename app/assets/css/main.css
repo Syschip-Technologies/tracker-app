@@ -941,6 +941,15 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   border-color: transparent;
 }
 
+.mobile-ledger-card.mobile-today-journal.home-dashboard-card > .mobile-ledger-card-header {
+  background-color: color-mix(
+    in srgb,
+    var(--mobile-today-journal-header-accent) var(--journal-card-tint-strength),
+    var(--mobile-today-card-header)
+  );
+  transition: background-color 180ms ease;
+}
+
 .mobile-today-journal .mobile-ledger-card-label,
 .mobile-today-habits .mobile-ledger-card-label,
 .mobile-today-story .mobile-ledger-card-label {

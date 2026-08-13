@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import type { HomeJournalCard } from '~~/lib/domain/home'
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal'
-import { resolveHomeJournalAccent } from '~/utils/homeAccent'
+import type { HomeJournalAccent } from '~/utils/homeAccent'
 import { journalOutlineStyle, journalSelectedStyle } from '~/utils/journalUi'
 
 const props = defineProps<{
-  journalColor: HomeJournalCard['color']
   summary: string
   selections: JournalStatusSelections
   series: JournalStatusSeries[]
-  tintSeries: JournalStatusSeries[]
-  preferredTintSeriesId: string | null
+  accent: HomeJournalAccent | null
   saving: boolean
 }>()
 
@@ -42,15 +39,9 @@ const statusSummaryStyle = (series: JournalStatusSeries) => {
   return option ? journalSelectedStyle(option.swatch) : undefined
 }
 
-const journalAccent = computed(() => resolveHomeJournalAccent({
-  color: props.journalColor,
-  statusSeries: props.tintSeries,
-  statusSelections: props.selections,
-  preferredSeriesId: props.preferredTintSeriesId
-}))
-
 const journalCardStyle = computed(() => ({
-  '--mobile-today-journal-accent': journalAccent.value?.colorValue ?? 'transparent'
+  '--mobile-today-journal-accent': props.accent?.colorValue ?? 'transparent',
+  '--mobile-today-journal-header-accent': props.accent?.colorValue ?? 'var(--mobile-today-card-header)'
 }))
 
 const statusOptionStyle = (swatch: JournalSwatch, selected: boolean) => (
@@ -158,7 +149,7 @@ const chooseOption = (optionId: string) => {
     label="Journal"
     icon="i-lucide-notebook-pen"
     class="mobile-today-journal home-dashboard-card"
-    :data-swatch="journalAccent?.swatch ?? 'neutral'"
+    :data-swatch="props.accent?.swatch ?? 'neutral'"
     :style="journalCardStyle"
   >
     <template #action>

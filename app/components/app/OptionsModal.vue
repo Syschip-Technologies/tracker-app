@@ -236,10 +236,6 @@ const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
   set: (value) => commitOption(() => setJournalCardStatusColoringMode(value))
 });
 
-const journalCardUsesTint = computed(() => (
-  journalCardStatusColoringMode.value === 'tint'
-  || journalCardStatusColoringMode.value === 'both'
-));
 const enabledJournalStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const journalTintStatusOptions = computed(() => enabledJournalStatusSeries.value.map((series) => ({
   label: series.label,
@@ -1122,10 +1118,10 @@ const sendNativePushTest = async () => {
                     class="w-fit min-w-0"
                   />
                 </div>
-                <div v-if="journalCardUsesTint" class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Tint Source</label>
-                    <UTooltip text="This status determines the tint color for journal cards on both Journal and Home." :content="{ side: 'top' }">
+                    <UTooltip text="This status determines the tint color for the mobile Today journal card and for tinted journal cards on web." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>
