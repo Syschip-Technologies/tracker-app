@@ -1352,18 +1352,12 @@ function parseCachedResurfacingPayload(payloadJson: string | null): ResurfacingC
 
 function isStoryResurfacingPayload(payload: ResurfacingCardPayload): boolean {
   return payload.sourceKind === 'story-event'
-    || payload.sourceKind === 'phase-start'
-    || payload.sourceKind === 'phase-end';
+    || payload.sourceKind === 'phase-start';
 }
 
 function isLegacyStoryPresentation(payload: ResurfacingCardPayload): boolean {
   return isStoryResurfacingPayload(payload)
     && payload.presentationVersion < HOME_RESURFACING_STORY_PRESENTATION_VERSION;
-}
-
-function isRetiredResurfacingPayload(payload: ResurfacingCardPayload): boolean {
-  // Keep legacy payloads parseable for history/analytics, but never select them again.
-  return payload.sourceKind === 'phase-end';
 }
 
 function buildCarryForwardCandidate(
@@ -1372,7 +1366,6 @@ function buildCarryForwardCandidate(
   forDate: string
 ): InternalCandidate | null {
   if (payload.sourceKind === 'habit-milestone') return null;
-  if (isRetiredResurfacingPayload(payload)) return null;
   if (isLegacyStoryPresentation(payload)) return null;
 
   const daysSinceShown = dayDistance(shownDate, forDate);
@@ -1490,7 +1483,6 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
     cachedPayload.sourceKind === 'phase-start'
     && cachedPayload.storyDetails?.kind !== 'phase'
   ) return undefined;
-  if (isRetiredResurfacingPayload(cachedPayload)) return undefined;
   if (isLegacyStoryPresentation(cachedPayload)) return undefined;
   // Carry-forward cards are derived from recent daily cache and must remain
   // eligible for re-evaluation so stale carried cards cannot stay frozen.

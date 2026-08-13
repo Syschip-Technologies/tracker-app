@@ -128,7 +128,7 @@ async function playIfRequested(force = false) {
       componentDisposed
       || (!force && !props.autoplay)
       || !playbackIsEnabled()
-      || el.autoplay === false
+      || !el.hasAttribute('autoplay')
     ) {
       await Promise.resolve(el.pause?.()).catch(() => undefined);
     }

@@ -208,7 +208,8 @@ onBeforeUnmount(() => {
   completionTimeouts.clear();
 });
 
-const toggleSection = (key: SectionKey) => {
+const toggleSection = (key: SectionKey | 'all') => {
+  if (key === 'all') return;
   const section = displaySections.value.find((s) => s.key === key);
   if (!section || section.count === 0) return;
   expanded.value = {
@@ -381,7 +382,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           :class="section.count === 0
             ? 'cursor-default opacity-95'
             : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
-          :aria-expanded="section.count > 0 ? expanded[section.key] : false"
+          :aria-expanded="section.count > 0 ? isSectionExpanded(section.key) : false"
           :aria-disabled="section.count === 0"
           :tabindex="section.count === 0 ? -1 : 0"
           @click="toggleSection(section.key)"
@@ -389,7 +390,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           <span
             v-if="section.count > 0"
             class="flex items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
-            :class="expanded[section.key] ? 'rotate-180' : ''"
+            :class="isSectionExpanded(section.key) ? 'rotate-180' : ''"
           >
             <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
           </span>
