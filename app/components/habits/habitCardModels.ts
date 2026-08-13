@@ -82,6 +82,7 @@ export type HabitCardSummary = {
   sectionTone: HabitCardTone;
   surfaceTone: HabitCardTone;
   isBinaryGoal: boolean;
+  hasCurrentPeriodEntries: boolean;
   progress: HabitProgressDisplay;
   historyLabel: string;
   historyCountLabel: string;

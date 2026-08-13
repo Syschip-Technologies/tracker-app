@@ -1148,6 +1148,7 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     sectionTone: classification.sectionTone,
     surfaceTone: classification.surfaceTone,
     isBinaryGoal: classification.isBinaryGoal,
+    hasCurrentPeriodEntries: currentStatus.hasReports,
     progress,
     historyLabel: toCapitalCaseLabel('History'),
     historyCountLabel: historyEmpty ? 'No History' : `${historySuccessCount}/${historyVisibleCount}`,
@@ -1372,7 +1373,10 @@ function handleSaved() {
       />
       <template #fallback>
         <div class="mobile-habits-page" aria-hidden="true">
-          <div class="mobile-habits-header"><div /><div class="h-4 w-16 rounded bg-elevated" /><div /></div>
+          <div class="mobile-habits-header">
+            <div class="h-4 w-16 rounded bg-elevated" />
+            <div class="flex gap-1.5"><div class="size-11 rounded-md bg-elevated" /><div class="size-11 rounded-md bg-elevated" /></div>
+          </div>
           <div class="mobile-habits-scroll space-y-2 pt-3">
             <USkeleton v-for="index in 7" :key="index" class="h-12 w-full rounded-md" />
           </div>
