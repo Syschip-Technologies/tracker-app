@@ -1451,7 +1451,7 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 .mobile-habit-date-stepper strong { display: block; font-size: 12px; color: var(--mobile-today-sheet-text); }
 .mobile-habit-date-stepper span { display: block; margin-top: 2px; }
 
-.mobile-habit-sheet-heading { margin-top: 7px; text-align: center; }
+.mobile-habit-sheet-heading { margin-top: 15px; text-align: center; }
 .mobile-habit-sheet-heading h2 { font-family: var(--font-display); font-size: 20px; font-weight: 800; line-height: 1.15; color: var(--mobile-today-sheet-text); }
 .mobile-habit-sheet-heading p { margin-top: 5px; font-size: 11px; color: var(--mobile-today-sheet-muted); }
 
@@ -1472,13 +1472,15 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 .mobile-habit-exceptions { display: flex; justify-content: center; gap: 20px; margin-top: 4px; }
 .mobile-habit-exceptions button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; font-size: 11px; font-weight: 650; color: var(--mobile-today-sheet-muted); }
 
-.mobile-habit-entry-control { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 10px; margin-top: 18px; }
-.mobile-habit-entry-control > button { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--mobile-today-sheet-border); border-radius: 10px; color: var(--ui-primary); touch-action: none; transition: transform 100ms ease, background-color 120ms ease; }
+.mobile-habit-entry-control { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: 44px auto; align-items: center; column-gap: 12px; row-gap: 8px; margin-top: 26px; }
+.mobile-habit-entry-control > button { grid-row: 1; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--mobile-today-sheet-border); border-radius: 10px; color: var(--ui-primary); touch-action: none; transition: transform 100ms ease, background-color 120ms ease; }
+.mobile-habit-entry-control > button:first-of-type { grid-column: 1; }
+.mobile-habit-entry-control > button:last-of-type { grid-column: 3; }
 .mobile-habit-entry-control > button:active { transform: scale(0.94); background: color-mix(in srgb, var(--ui-primary) 10%, transparent); }
-.mobile-habit-value-field { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.mobile-habit-value-field > * { width: min(100%, 13rem); }
+.mobile-habit-value-field { grid-column: 2; grid-row: 1; min-width: 0; width: min(100%, 13rem); justify-self: center; }
+.mobile-habit-value-field > * { width: 100%; }
 .mobile-habit-value-field input { min-height: 44px; font-family: var(--font-display); font-size: 22px; font-weight: 750; color: var(--mobile-today-sheet-text); }
-.mobile-habit-value-field > span { width: 100%; overflow: hidden; font-size: 11px; color: var(--mobile-today-sheet-muted); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-habit-value-context { grid-column: 2; grid-row: 2; width: 100%; overflow: hidden; font-size: 11px; color: var(--mobile-today-sheet-muted); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 
 .mobile-habit-goal-progress { margin-top: 15px; }
 .mobile-habit-goal-progress > div { height: 8px; overflow: hidden; margin-top: 7px; border-radius: 999px; background: var(--mobile-today-sheet-border); }

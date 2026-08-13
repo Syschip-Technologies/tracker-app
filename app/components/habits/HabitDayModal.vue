@@ -968,7 +968,6 @@ async function confirm() {
                   :max="1_000_000"
                   :ui="{ base: 'text-center tabular-nums' }"
                 />
-                <span>{{ mobileValueContextLabel }}</span>
               </label>
               <button
                 type="button"
@@ -978,6 +977,7 @@ async function confirm() {
                 @pointercancel="stopMobileStep"
                 @pointerleave="stopMobileStep"
               ><UIcon name="i-lucide-plus" class="size-4" /></button>
+              <span class="mobile-habit-value-context">{{ mobileValueContextLabel }}</span>
             </div>
 
             <div class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
