@@ -141,7 +141,7 @@ const openSlideshow = (index: number) => {
   if (!slideshowItems.value.length) return
   slideshowIndex.value = Math.min(Math.max(index, 0), slideshowItems.value.length - 1)
   slideshowOpen.value = true
-  emit('seen', props.card)
+  if (!props.example) emit('seen', props.card)
 }
 
 const showDownloadConfirmation = (displayPath: string) => {
