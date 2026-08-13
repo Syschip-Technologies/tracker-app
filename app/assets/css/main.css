@@ -1810,22 +1810,36 @@ button.mobile-ledger-card:active,
 .mobile-habit-progress-fill::after {
   inset: 2px 0 2px 2px;
   border: 1.5px solid var(--mobile-habit-fill-color);
-  border-right: 0;
+  border-right-color: transparent;
   border-radius: 7px 0 0 7px;
 }
 
-.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill { width: 100% !important; }
-.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill::before { right: 4px; }
-.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill::after { border-right: 1.5px solid var(--mobile-habit-fill-color); }
-.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill { width: 100% !important; }
-.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::before { right: 6px; }
-.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::after { right: 2px; border-right: 1.5px solid var(--mobile-habit-fill-color); }
-.mobile-habit-progress[data-resolution="completed"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }
-.mobile-habit-progress[data-resolution="behind"] { --mobile-habit-fill-color: var(--habit-tile-error-bg); }
+.mobile-habit-progress:is([data-state="done"], [data-state="behind"]) .mobile-habit-progress-fill::before {
+  right: 4px;
+  border-radius: 6px;
+}
+
+.mobile-habit-progress:is([data-state="done"], [data-state="behind"]) .mobile-habit-progress-fill::after {
+  border-right-color: var(--mobile-habit-fill-color);
+  border-radius: 7px;
+}
+
+.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::before {
+  right: 6px;
+  border-radius: 6px;
+}
+
+.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::after {
+  right: 2px;
+  border-right-color: var(--mobile-habit-fill-color);
+  border-radius: 7px;
+}
 
 .mobile-habit-progress[data-tone="success"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }
 .mobile-habit-progress[data-tone="warning"] { --mobile-habit-fill-color: var(--habit-tile-warning-bg); }
 .mobile-habit-progress[data-tone="error"] { --mobile-habit-fill-color: var(--habit-tile-error-bg); }
+.mobile-habit-progress[data-resolution="completed"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }
+.mobile-habit-progress[data-resolution="behind"] { --mobile-habit-fill-color: var(--habit-tile-error-bg); }
 
 .mobile-habit-check {
   position: relative;
