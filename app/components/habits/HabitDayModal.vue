@@ -103,16 +103,6 @@ const mobileDateLabel = computed(() => {
   return `${weekday}, ${calendarDate}`;
 });
 
-const mobileRelativeDateLabel = computed(() => {
-  if (!props.date) return '';
-  if (props.date === today.value) return 'Today';
-  const [year, month, day] = today.value.split('-').map((value) => Number.parseInt(value, 10));
-  const yesterday = new Date(year || 1970, (month || 1) - 1, day || 1);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayKey = [yesterday.getFullYear(), String(yesterday.getMonth() + 1).padStart(2, '0'), String(yesterday.getDate()).padStart(2, '0')].join('-');
-  return props.date === yesterdayKey ? 'Yesterday' : mobileDateLabel.value;
-});
-
 const canMoveForward = computed(() => Boolean(props.date && props.date < today.value));
 
 function moveDate(days: number) {
@@ -953,7 +943,7 @@ async function confirm() {
           />
           <div class="mobile-habit-date-stepper">
             <button type="button" aria-label="Previous day" @click="moveDate(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button>
-            <div><strong>{{ mobileRelativeDateLabel }}</strong><span v-if="mobileRelativeDateLabel !== mobileDateLabel">{{ mobileDateLabel }}</span></div>
+            <div><strong>{{ mobileDateLabel }}</strong></div>
             <button type="button" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)"><UIcon name="i-lucide-chevron-right" class="size-4" /></button>
           </div>
 
