@@ -276,9 +276,13 @@ const visibleResurfacingExample = computed(() => {
   const examples = homePayload.value?.examples;
   return examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
 });
+const visibleRealResurfacingCard = computed(() => {
+  if (canToggleResurfacing && hideResurfacing.value) return null;
+  return homePayload.value?.resurfacing ?? null;
+});
 const visibleResurfacingCard = computed(() => {
   if (canToggleResurfacing && hideResurfacing.value) return null;
-  return homePayload.value?.resurfacing ?? visibleResurfacingExample.value ?? null;
+  return visibleRealResurfacingCard.value ?? visibleResurfacingExample.value ?? null;
 });
 const hasResurfacing = computed(() => Boolean(visibleResurfacingCard.value));
 const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
@@ -548,6 +552,7 @@ const openJournalDetails = async () => {
 
 async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undefined) {
   if (!card?.resurfacingKey) return;
+  if (card.resurfacingKey !== homePayload.value?.resurfacing?.resurfacingKey) return;
   if (markedSeenResurfacingCandidateKeys.has(card.resurfacingKey)) return;
   markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
 
@@ -583,14 +588,14 @@ function clearResurfacingSeenTimer() {
 }
 
 watch(
-  () => visibleResurfacingCard.value?.resurfacingKey ?? null,
+  () => visibleRealResurfacingCard.value?.resurfacingKey ?? null,
   (resurfacingKey) => {
     clearResurfacingSeenTimer();
     if (!import.meta.client || !resurfacingKey) return;
 
     resurfacingSeenTimer = setTimeout(() => {
       resurfacingSeenTimer = null;
-      void handleResurfacingSeen(visibleResurfacingCard.value);
+      void handleResurfacingSeen(visibleRealResurfacingCard.value);
     }, HOME_RESURFACING_SEEN_DELAY_MS);
   },
   { immediate: true }
