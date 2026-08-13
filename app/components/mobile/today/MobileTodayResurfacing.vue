@@ -10,7 +10,6 @@ import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
 import { downloadBlob } from '~/utils/fileDownload'
-import { brandCardExport } from '~/utils/brandCardExport'
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -153,18 +152,28 @@ const showDownloadConfirmation = (displayPath: string) => {
 const downloadCardImage = async () => {
   if (!import.meta.client || exportingCard.value) return
   const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null
-  if (!exportRoot) return
+  const exportShell = cardShell.value
+  if (!exportRoot || !exportShell) return
+
+  const previousShellHeight = exportShell.style.height
+  const previousShellOverflow = exportShell.style.overflow
+  exportShell.style.height = `${Math.ceil(exportShell.getBoundingClientRect().height)}px`
+  exportShell.style.overflow = 'hidden'
 
   exportingCard.value = true
   emit('seen', props.card)
 
   try {
+    await nextTick()
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    exportRoot.dataset.exportSnapshot = 'true'
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    const brandImage = exportRoot.querySelector('.mobile-today-resurfacing-export-brand img') as HTMLImageElement | null
+    await brandImage?.decode().catch(() => undefined)
     await document.fonts?.ready
     const { getFontEmbedCSS, toBlob } = await import('html-to-image')
     const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
     const rect = exportRoot.getBoundingClientRect()
-    const label = exportRoot.querySelector('.mobile-ledger-card-label') as HTMLElement | null
-    const sourceAction = exportRoot.querySelector('.mobile-today-resurfacing-source-action') as HTMLElement | null
     if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportRoot)
     const blob = await toBlob(exportRoot, {
       cacheBust: true,
@@ -184,11 +193,7 @@ const downloadCardImage = async () => {
     })
     if (!blob) throw new Error('Failed to render card image')
 
-    const brandedBlob = await brandCardExport(blob, {
-      iconColor: sourceAction ? getComputedStyle(sourceAction).color : '#3b82f6',
-      textColor: label ? getComputedStyle(label).color : '#334155'
-    })
-    const download = await downloadBlob(brandedBlob, exportFileName.value)
+    const download = await downloadBlob(blob, exportFileName.value)
     if (download.destination === 'documents') {
       showDownloadConfirmation(download.displayPath)
     }
@@ -199,6 +204,10 @@ const downloadCardImage = async () => {
       color: 'error'
     })
   } finally {
+    delete exportRoot.dataset.exportSnapshot
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    exportShell.style.height = previousShellHeight
+    exportShell.style.overflow = previousShellOverflow
     exportingCard.value = false
   }
 }
@@ -465,8 +474,25 @@ onBeforeUnmount(() => {
         </div>
 
         <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption line-clamp-3">{{ mediaCaption }}</p>
+        <div class="mobile-today-resurfacing-export-brand" aria-hidden="true">
+          <span>Made with</span>
+          <img src="/icon-192.png" alt="" width="192" height="192">
+          <strong>All My Days</strong>
+        </div>
       </article>
     </MobileLedgerCard>
+
+    <Transition name="mobile-download-confirmation">
+      <div v-if="exportingCard" class="mobile-resurfacing-export-cover" role="status" aria-live="polite">
+        <div class="mobile-download-preparing-card">
+          <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />
+          <span>
+            <strong>Preparing download</strong>
+            <span>Creating your memory card</span>
+          </span>
+        </div>
+      </div>
+    </Transition>
   </div>
 
   <Teleport to="body">
