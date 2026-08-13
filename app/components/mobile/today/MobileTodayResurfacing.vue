@@ -11,13 +11,17 @@ import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
 import { downloadBlob } from '~/utils/fileDownload'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   card: ResurfacingCardPayload
-}>()
+  example?: boolean
+}>(), {
+  example: false
+})
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload]
   seen: [card: ResurfacingCardPayload]
+  hideExample: []
 }>()
 
 const cardMediaIndex = ref(0)
@@ -137,7 +141,7 @@ const openSlideshow = (index: number) => {
   if (!slideshowItems.value.length) return
   slideshowIndex.value = Math.min(Math.max(index, 0), slideshowItems.value.length - 1)
   slideshowOpen.value = true
-  emit('seen', props.card)
+  if (!props.example) emit('seen', props.card)
 }
 
 const showDownloadConfirmation = (displayPath: string) => {
@@ -291,10 +295,28 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="cardShell" class="mobile-today-resurfacing-shell">
+    <div
+      v-if="props.example"
+      class="flex items-center rounded-t-md gap-3 border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-2.5"
+      data-export-ignore="true"
+    >
+      <p class="min-w-0 flex-1 text-xs leading-relaxed text-toned">
+        This is an example "From Your Journey" card. <br> As you add entries, this space resurfaces your memories and achievements.
+      </p>
+      <button
+        type="button"
+        class="app-soft-neutral-action inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-2.5 py-2 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        @click="emit('hideExample')"
+      >
+        <span>Hide<br>Example</span>
+      </button>
+    </div>
+
     <MobileLedgerCard
       label="From Your Journey"
       tone="resurfacing"
       class="mobile-today-resurfacing home-dashboard-card"
+      :class="props.example ? '!rounded-t-none' : ''"
       :data-source-tone="tone"
       :data-source-kind="props.card.sourceKind"
       :style="cardAccentStyle"
@@ -305,7 +327,7 @@ onBeforeUnmount(() => {
       </template>
 
       <template #start-action>
-        <div class="mobile-today-resurfacing-actions" data-export-ignore="true">
+        <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
           <button
             type="button"
             class="mobile-flat-icon-button"
@@ -331,6 +353,7 @@ onBeforeUnmount(() => {
 
       <template #action>
         <button
+          v-if="!props.example"
           type="button"
           class="mobile-flat-icon-button mobile-today-resurfacing-source-action"
           :aria-label="sourceActionLabel"
