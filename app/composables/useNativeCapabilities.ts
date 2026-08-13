@@ -68,20 +68,24 @@ export function useNativeCapabilities() {
   const network = useState<NativeNetworkState>('native.network.state', defaultNetworkState)
   const keyboard = useState<NativeKeyboardState>('native.keyboard.state', defaultKeyboardState)
   const api = useAppApi()
+  const colorMode = useColorMode()
 
   const isNative = () => isCapacitorNativeRuntime()
+
+  const syncStatusBarStyle = async () => {
+    if (!isNative()) return
+
+    const { StatusBar, Style } = await import('@capacitor/status-bar')
+    const dark = colorMode.value === 'dark'
+    await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => undefined)
+  }
 
   const configureStatusBar = async () => {
     if (!isNative()) return
 
-    const [{ StatusBar, Style }, colorMode] = await Promise.all([
-      import('@capacitor/status-bar'),
-      Promise.resolve(useColorMode())
-    ])
-
-    const dark = (colorMode as any).value === 'dark'
+    const { StatusBar } = await import('@capacitor/status-bar')
     await StatusBar.setOverlaysWebView({ overlay: true }).catch(() => undefined)
-    await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => undefined)
+    await syncStatusBarStyle()
     await StatusBar.show().catch(() => undefined)
   }
 
@@ -335,6 +339,7 @@ export function useNativeCapabilities() {
     keyboard: readonly(keyboard),
     attachSafeAreaClass,
     configureStatusBar,
+    syncStatusBarStyle,
     hideSplashWhenReady,
     setupKeyboard,
     setupNetwork,

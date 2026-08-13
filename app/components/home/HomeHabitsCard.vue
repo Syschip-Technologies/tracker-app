@@ -17,13 +17,16 @@ type ResolutionTransition = {
 
 const COMPLETION_HANDOFF_MS = 1680;
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   summary: HomeHabitsSummary;
   pageTo: string;
   wide?: boolean;
   completionAnimationTokens?: Record<string, number>;
   emptyDismissed?: boolean;
-}>();
+  showStatusFilters?: boolean;
+}>(), {
+  showStatusFilters: true
+});
 
 const emit = defineEmits<{
   openHabitDay: [habitId: string];
@@ -79,6 +82,12 @@ const displaySections = computed<Array<{
     count: sectionMap[key].items.length,
     items: sectionMap[key].items
   }));
+});
+
+const renderedSections = computed(() => {
+  if (props.showStatusFilters) return displaySections.value;
+  const items = displaySections.value.flatMap((section) => section.items);
+  return [{ key: 'all' as const, label: '', count: items.length, items }];
 });
 
 const expanded = ref<Record<SectionKey, boolean>>({
@@ -199,7 +208,8 @@ onBeforeUnmount(() => {
   completionTimeouts.clear();
 });
 
-const toggleSection = (key: SectionKey) => {
+const toggleSection = (key: SectionKey | 'all') => {
+  if (key === 'all') return;
   const section = displaySections.value.find((s) => s.key === key);
   if (!section || section.count === 0) return;
   expanded.value = {
@@ -207,6 +217,10 @@ const toggleSection = (key: SectionKey) => {
     [key]: !expanded.value[key]
   };
 };
+
+const isSectionExpanded = (key: SectionKey | 'all') => (
+  key === 'all' || expanded.value[key]
+);
 
 const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning' | 'error' | 'neutral' => {
   return item.progressTone;
@@ -285,7 +299,7 @@ const isCompletedHabit = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
   transitionTargetBucket(item) === 'completed' || item.bucket === 'completed'
 );
 
-const sectionCountClass = (section: { key: SectionKey; count: number }) => {
+const sectionCountClass = (section: { key: SectionKey | 'all'; count: number }) => {
   const toneClass = section.count === 0
     ? 'bg-muted/55 text-muted opacity-80'
     : section.key === 'due-today'
@@ -357,17 +371,18 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 
     <div v-else class="-mt-3">
       <section
-        v-for="section in displaySections"
+        v-for="section in renderedSections"
         :key="section.key"
-        class="py-3"
+        :class="props.showStatusFilters ? 'py-3' : 'px-1 pb-2 pt-1'"
       >
         <button
+          v-if="props.showStatusFilters"
           type="button"
-          class="group flex w-full h-full items-center gap-3 rounded-sm text-left transition-colors"
+          class="group flex w-full h-full items-center gap-3 rounded-sm pb-2 text-left transition-colors"
           :class="section.count === 0
             ? 'cursor-default opacity-95'
             : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
-          :aria-expanded="section.count > 0 ? expanded[section.key] : false"
+          :aria-expanded="section.count > 0 ? isSectionExpanded(section.key) : false"
           :aria-disabled="section.count === 0"
           :tabindex="section.count === 0 ? -1 : 0"
           @click="toggleSection(section.key)"
@@ -375,7 +390,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           <span
             v-if="section.count > 0"
             class="flex items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
-            :class="expanded[section.key] ? 'rotate-180' : ''"
+            :class="isSectionExpanded(section.key) ? 'rotate-180' : ''"
           >
             <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
           </span>
@@ -389,10 +404,11 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           </span>
         </button>
 
-        <div v-if="section.count > 0 && expanded[section.key]" class="pt-1.5">
+        <div v-if="section.count > 0 && isSectionExpanded(section.key)" :class="props.showStatusFilters ? 'pt-1.5' : ''">
             <TransitionGroup
               tag="div"
-              class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4 pt-2"
+              class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4"
+              :class="props.showStatusFilters ? 'pt-2' : 'pt-1'"
             >
 	              <button
 	                v-for="item in section.items"

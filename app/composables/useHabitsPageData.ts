@@ -12,7 +12,7 @@ type HabitEntryPreloadResponse = {
 };
 
 export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<number>>) {
-  const requestFetch = useRequestFetch();
+  const appApi = useAppApi();
   const habitsApi = useHabitsApi();
   const habitEntries = useHabitEntries();
 
@@ -26,7 +26,7 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
       const habits = canUseWarmCache && cachedHabits.length > 0
         ? cachedHabits
         : habitsListSchema.parse(
-            await requestFetch('/api/habits', { signal })
+            await appApi.fetchApi('/api/habits', { signal })
           );
       const habitsForEntries = canUseWarmCache && cachedHabits.length > 0 ? cachedHabits : habits;
 
@@ -38,7 +38,7 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
         const responses = await Promise.all(
           requests.map(async (request) => {
             const payload = habitEntriesResponseSchema.parse(
-              await requestFetch('/api/habits/entries', {
+              await appApi.fetchApi('/api/habits/entries', {
                 method: 'POST',
                 body: {
                   habitIds: request.ids,
@@ -74,7 +74,8 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
 
       for (const response of next.entryResponses) {
         habitEntries.setEntries(response.payload, {
-          requests: [response.request]
+          requests: [response.request],
+          requestStartedAt: next.requestStartedAt
         });
       }
     },

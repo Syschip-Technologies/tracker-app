@@ -2,9 +2,19 @@
 import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 
 const isOptionsModalOpen = ref(false);
+const route = useRoute();
 
 const { pinned, width } = useSidebarState();
 const { useMobileShell } = useMobileShellRuntime();
+const isMobileSettingsPage = computed(() => useMobileShell.value && route.path === '/app/settings');
+
+watch(isMobileSettingsPage, (isSettingsPage) => {
+  if (isSettingsPage) {
+    isOptionsModalOpen.value = true;
+  } else if (useMobileShell.value) {
+    isOptionsModalOpen.value = false;
+  }
+}, { immediate: true });
 
 // Habits modals: centralize sequencing
 useHabitsManager();
@@ -50,7 +60,7 @@ onBeforeUnmount(() => {
   <div class="contents">
     <MobileAppShell
       v-if="useMobileShell"
-      :settings-active="isOptionsModalOpen"
+      :settings-active="isMobileSettingsPage || isOptionsModalOpen"
       @settings="openOptionsModal"
     >
       <slot />
@@ -69,6 +79,7 @@ onBeforeUnmount(() => {
     </div>
     <OptionsModal
       v-model:open="isOptionsModalOpen"
+      :page-mode="isMobileSettingsPage"
     />
     <HabitsManagerModal @add-habit="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->

@@ -28,8 +28,7 @@ const statusGrid = ref<HTMLElement | null>(null);
 const statusGridHasPairedColumns = ref(false);
 let statusGridResizeObserver: ResizeObserver | null = null;
 
-const { journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
-
+const { journalCardStatusColoringMode, journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
 const savedButtonClass = computed(() => {
   return props.isSaving
     ? 'home-journal-save-state-action--saving'
@@ -47,6 +46,9 @@ const activeStatusTint = computed(() => resolveHomeJournalAccent({
   preferredSeriesId: journalCardTintStatusSeriesId.value
 }));
 const journalAccent = computed(() => {
+  if (journalCardStatusColoringMode.value !== 'tint' && journalCardStatusColoringMode.value !== 'both') {
+    return 'transparent';
+  }
   return activeStatusTint.value?.colorValue ?? 'transparent';
 });
 const journalCardStyle = computed<Record<string, string>>(() => {

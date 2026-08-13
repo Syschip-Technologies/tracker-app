@@ -23,6 +23,7 @@ import {
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
+import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { fetchUserPreferences, upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -104,6 +105,7 @@ type EventSource = {
   date: string;
   title: string;
   description: string | null;
+  colorKey: string;
   media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
@@ -111,10 +113,12 @@ type EventSource = {
 type PhaseStartSource = {
   sourceId: string;
   date: string;
-  title: string;
   startDate: string;
   endDate: string | null;
+  title: string;
   description: string | null;
+  kind: 'phase-start';
+  colorKey: string;
   media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
@@ -333,8 +337,7 @@ function stripMarkdownToText(value: string | null | undefined): string {
 
 function cleanSnippet(value: string, maxLength = 160): string {
   const text = trimText(value).replace(/\s+/g, ' ');
-  if (text.length <= maxLength) return text;
-  return `${text.slice(0, maxLength - 1).trimEnd()}…`;
+  return truncateTextAtWordBoundary(text, maxLength);
 }
 
 function excerptFromJournalEntry(journalEntry: string | null, maxLength = 280): string {
@@ -476,15 +479,27 @@ function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaIt
   };
 }
 
-function mapStoryMediaItems(items: StoryEventMediaItem[]): ResurfacingCardPayload['media'] {
-  return items.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map((item) => buildResurfacingMediaItem({
+function buildResurfacingStoryMediaItem(item: StoryEventMediaItem): ResurfacingMediaItem {
+  const width = normalizeMediaDimension(item.width);
+  const height = normalizeMediaDimension(item.height);
+  return {
     mediaId: item.id,
     mediaKind: item.mediaKind,
-    originalContentType: item.originalContentType,
-    originalWidth: item.width,
-    originalHeight: item.height,
-    durationMs: item.durationMs
-  }));
+    contentType: item.originalContentType,
+    originalUrl: item.originalUrl,
+    thumbUrl: item.thumbUrl,
+    aspect: classifyMediaAspect(width, height),
+    width,
+    height,
+    aspectRatio: width && height ? width / height : item.aspectRatio,
+    durationMs: typeof item.durationMs === 'number' && Number.isFinite(item.durationMs)
+      ? Math.max(0, Math.round(item.durationMs))
+      : null
+  };
+}
+
+function mapStoryMediaItems(items: StoryEventMediaItem[]): ResurfacingCardPayload['media'] {
+  return items.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem);
 }
 
 function appendMediaItem(
@@ -941,6 +956,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     supportingText: narrative || null,
     layout,
     media: source.media,
+    accentColorKey: source.colorKey,
     storyDetails: {
       kind: 'event',
       eventDate: source.date
@@ -976,9 +992,10 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
     headline: source.title,
     snippet: null,
     longText: null,
-    supportingText: narrative || null,
+    supportingText: narrative ? cleanSnippet(narrative, 120) : null,
     layout: chooseMilestoneLayout(source.media),
     media: source.media,
+    accentColorKey: source.colorKey,
     storyDetails: {
       kind: 'phase',
       startDate: source.startDate,
@@ -1458,6 +1475,14 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
   // instead of reselecting from mutable history for the rest of the day.
   const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
   if (!cachedPayload) return undefined;
+  if (
+    (cachedPayload.sourceKind === 'story-event' || cachedPayload.sourceKind === 'phase-start')
+    && !cachedPayload.accentColorKey
+  ) return undefined;
+  if (
+    cachedPayload.sourceKind === 'phase-start'
+    && cachedPayload.storyDetails?.kind !== 'phase'
+  ) return undefined;
   if (isLegacyStoryPresentation(cachedPayload)) return undefined;
   // Carry-forward cards are derived from recent daily cache and must remain
   // eligible for re-evaluation so stale carried cards cannot stay frozen.
@@ -1714,12 +1739,14 @@ async function selectResurfacingCard(
         date: event.eventDate,
         title: event.title,
         description: event.description ?? null,
+        colorKey: event.colorKey,
         media: eventMedia,
         sourceHash: hashValue([
           event.id,
           event.eventDate,
           event.title,
           event.description,
+          event.colorKey,
           event.updatedAt,
           eventMedia.map((item) => item.mediaId)
         ])
@@ -1737,6 +1764,8 @@ async function selectResurfacingCard(
         startDate: phase.startDate,
         endDate: phase.endDate,
         description: phase.description ?? null,
+        kind: 'phase-start' as const,
+        colorKey: phase.colorKey,
         media: phaseMedia,
         sourceHash: hashValue([
           phase.id,
@@ -1745,6 +1774,7 @@ async function selectResurfacingCard(
           phase.endDate,
           phase.title,
           phase.description,
+          phase.colorKey,
           phase.updatedAt,
           phaseMedia.map((item) => item.mediaId)
         ])

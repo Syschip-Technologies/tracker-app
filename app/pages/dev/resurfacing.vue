@@ -58,6 +58,7 @@ function buildCard(
     supportingText: null,
     layout: 'text-feature',
     media: [],
+    accentColorKey: null,
     storyDetails: null,
     presentationVersion: 1,
     ...overrides
