@@ -96,7 +96,7 @@ export default defineNuxtPlugin(async () => {
       authBootstrapReady.value = true;
     }
 
-    supabase.auth.onAuthStateChange(async (event, session) => {
+    supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         applySessionState(session);
         authBootstrapReady.value = true;

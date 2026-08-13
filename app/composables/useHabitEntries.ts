@@ -405,7 +405,7 @@ export function useHabitEntries() {
     if (!(nuxtApp as any)[authListenerKey]) {
       (nuxtApp as any)[authListenerKey] = true;
 
-      supabase.auth.onAuthStateChange(async (event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
         const evt = String(event || '').toUpperCase();
         const uid =
           (session as any)?.user?.id ??

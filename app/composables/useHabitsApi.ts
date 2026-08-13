@@ -746,7 +746,7 @@ export function useHabitsApi() {
     if (!(nuxtApp as any)[authListenerKey]) {
       (nuxtApp as any)[authListenerKey] = true;
 
-      supabase.auth.onAuthStateChange(async (event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
         const evt = String(event || '').toUpperCase();
         const uid =
           (session as any)?.user?.id ??
@@ -773,11 +773,12 @@ export function useHabitsApi() {
           if (nextUid) {
             hydrateFromStorage(nextUid);
           }
-          try {
-            await refresh({ silent: true, force: true });
-          } catch (err) {
-            console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
-          }
+          // Supabase runs auth callbacks while holding its session lock.
+          setTimeout(() => {
+            void refresh({ silent: true, force: true }).catch((err) => {
+              console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
+            });
+          }, 0);
         }
       });
     }
