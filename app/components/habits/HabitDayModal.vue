@@ -1032,7 +1032,7 @@ watch(total, (value, previous) => {
               aria-label="Clear entry"
               title="Clear entry"
               @click="clearMobileDay"
-            ><UIcon name="i-solar-eraser-bold-duotone" class="size-6" /></button>
+            ><UIcon name="i-lucide-circle-x" class="size-6" /></button>
           </div>
 
           <template v-if="trackingMode === 'boolean' && isOncePerDay">
