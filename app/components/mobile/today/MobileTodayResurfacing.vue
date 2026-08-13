@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
       </p>
       <button
         type="button"
-        class="app-soft-neutral-action inline-flex min-h-11 w-14 shrink-0 items-center justify-center rounded-md px-2 py-1.5 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="app-soft-neutral-action inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-2.5 py-2 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         @click="emit('hideExample')"
       >
         <span>Hide<br>Example</span>
