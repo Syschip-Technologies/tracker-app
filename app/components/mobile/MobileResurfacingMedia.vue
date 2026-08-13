@@ -36,7 +36,7 @@ const handleScroll = (event: Event) => {
       <div class="mobile-resurfacing-strip" @scroll.passive="handleScroll">
         <slot />
       </div>
-      <span class="mobile-resurfacing-counter">{{ activeIndex + 1 }} / {{ props.count }}</span>
+      <span v-if="props.count > 1" class="mobile-resurfacing-counter">{{ activeIndex + 1 }} / {{ props.count }}</span>
     </div>
     <div v-if="props.count > 1" class="mobile-resurfacing-dots" aria-hidden="true">
       <span v-for="index in props.count" :key="index" class="mobile-resurfacing-dot" :data-active="activeIndex === index - 1" />
