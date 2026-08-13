@@ -1460,9 +1460,9 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 .mobile-habit-boolean-options button:active { transform: scale(0.98); }
 .mobile-habit-boolean-options button[data-selected="true"][data-tone="success"] { border-color: color-mix(in srgb, var(--color-emerald-500) 58%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-emerald-500) 15%, var(--mobile-today-sheet-bg)); color: var(--color-emerald-600); }
 .mobile-habit-boolean-options button[data-selected="true"][data-tone="error"] { border-color: color-mix(in srgb, var(--color-red-500) 58%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-red-500) 13%, var(--mobile-today-sheet-bg)); color: var(--color-red-600); }
-.mobile-habit-actions { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; margin-top: 16px; }
-.mobile-habit-actions[data-has-clear="true"] { grid-template-columns: minmax(0, 1fr) auto; }
-.mobile-habit-clear-entry { min-height: 48px; padding-inline: 14px; border: 1px solid var(--mobile-today-sheet-border); border-radius: 12px; color: var(--mobile-today-sheet-muted); font-size: 11px; font-weight: 650; transition: background-color 120ms ease, opacity 120ms ease; }
+.mobile-habit-actions { min-height: 48px; display: flex; align-items: stretch; justify-content: flex-end; margin-top: 16px; }
+.mobile-habit-clear-entry { min-width: 112px; min-height: 48px; padding-inline: 14px; border: 1px solid var(--mobile-today-sheet-border); border-radius: 12px; color: var(--mobile-today-sheet-muted); font-size: 11px; font-weight: 650; transition: background-color 120ms ease, opacity 120ms ease; }
+.mobile-habit-clear-entry:disabled { opacity: 0.38; }
 .mobile-habit-clear-entry:active { background: color-mix(in srgb, var(--ui-primary) 8%, transparent); }
 
 .mobile-habit-cadence { margin-top: 12px; padding-top: 2px; }
@@ -1492,7 +1492,6 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 .mobile-habit-goal-progress[data-tone="error"] > div > span { background: var(--habit-tile-error-bg); }
 .mobile-habit-goal-progress p { display: flex; justify-content: space-between; gap: 12px; font-size: 10.5px; color: var(--mobile-today-sheet-muted); }
 .mobile-habit-goal-progress p strong { color: var(--mobile-today-sheet-text); }
-.mobile-habit-save { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; background: var(--ui-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--ui-primary) 20%, transparent); font-size: 13px; font-weight: 750; color: white; }
 .mobile-habit-sheet-enter-active, .mobile-habit-sheet-leave-active { transition: background 180ms ease; }
 .mobile-habit-sheet-enter-active .mobile-habit-sheet, .mobile-habit-sheet-leave-active .mobile-habit-sheet { transition: transform 230ms cubic-bezier(.2,.8,.2,1); }
 .mobile-habit-sheet-enter-from, .mobile-habit-sheet-leave-to { background: transparent; }
