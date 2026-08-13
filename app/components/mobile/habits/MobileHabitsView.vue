@@ -119,7 +119,6 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
             <span class="mobile-habits-summary-progress-label mobile-habits-summary-progress-label-filled" aria-hidden="true">{{ loggedTodayCount }}/{{ todayActivity.length }}</span>
           </div>
           <div v-else class="mobile-habits-summary-encouragement">
-            <UIcon name="i-lucide-sparkles" class="size-3.5" />
             <span>{{ zeroProgressMessage }}</span>
           </div>
           <div class="mobile-habits-summary-statuses" :class="{ 'mobile-habits-summary-statuses-only': !todayActivity.length }">

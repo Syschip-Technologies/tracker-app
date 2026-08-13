@@ -1546,8 +1546,7 @@ button.mobile-ledger-card:active,
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--mobile-ledger-muted);
 }
