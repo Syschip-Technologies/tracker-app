@@ -20,6 +20,7 @@ const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
   (e: 'update:date', value: string | null): void
   (e: 'optimistic' | 'saved'): void
+  (e: 'closed'): void
 }>();
 
 const saving = ref(false);
@@ -998,7 +999,7 @@ watch(total, (value, previous) => {
 
 <template>
   <Teleport v-if="props.mobile" to="body">
-    <Transition name="mobile-habit-sheet">
+    <Transition name="mobile-habit-sheet" @after-leave="emit('closed')">
       <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self="closeMobileSheet">
         <section
           ref="mobileSheetElement"

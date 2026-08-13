@@ -71,7 +71,21 @@ const habitDayOpeningId = ref<string | null>(null);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
+const pendingMobileHabitReconciliations = new Set<string>();
+const habitDayModalClosing = ref(false);
+const closingHabitDayId = ref<string | null>(null);
 const HABIT_DAY_OPEN_TIMEOUT_MS = 8_000;
+
+watch(habitDayModalOpen, (open, wasOpen) => {
+  if (!useMobileShell.value) return;
+  if (wasOpen && !open) {
+    habitDayModalClosing.value = true;
+    closingHabitDayId.value = habitDayModalHabit.value?.id ?? null;
+  } else if (open) {
+    habitDayModalClosing.value = false;
+    closingHabitDayId.value = null;
+  }
+});
 
 const withHabitDayOpenTimeout = async <T,>(operation: Promise<T>): Promise<T> => {
   let timeout: ReturnType<typeof setTimeout> | null = null;
@@ -422,10 +436,11 @@ const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: H
     ...previousSummary.completed,
     ...previousSummary.behind
   ].find((item) => item.habitId === habitId);
-  const nextItem = nextSummary.completed.find((item) => item.habitId === habitId);
+  const nextItem = [...nextSummary.completed, ...nextSummary.behind]
+    .find((item) => item.habitId === habitId);
 
   if (!previousItem || !nextItem) return;
-  if (previousItem.bucket === 'completed') return;
+  if (previousItem.bucket === nextItem.bucket) return;
 
   homeHabitCompletionAnimationTokens.value = {
     ...homeHabitCompletionAnimationTokens.value,
@@ -805,6 +820,13 @@ const refreshAndReconcileHomeHabit = async (habitId: string) => {
 const handleHabitDaySaved = () => {
   const habitId = habitDayModalHabit.value?.id;
   if (!habitId) return;
+
+  if (useMobileShell.value) {
+    if (habitDayModalOpen.value || habitDayModalClosing.value || pendingMobileHabitReconciliations.has(habitId)) return;
+    void refreshAndReconcileHomeHabit(habitId);
+    return;
+  }
+
   reconcileHomeHabitFromEntries(habitId, true);
   void refreshAndReconcileHomeHabit(habitId);
 };
@@ -812,7 +834,23 @@ const handleHabitDaySaved = () => {
 const handleHabitDayOptimistic = () => {
   const habitId = habitDayModalHabit.value?.id;
   if (!habitId) return;
+
+  if (useMobileShell.value && (habitDayModalOpen.value || habitDayModalClosing.value)) {
+    pendingMobileHabitReconciliations.add(habitId);
+    return;
+  }
+
   reconcileHomeHabitFromEntries(habitId, true);
+};
+
+const handleHabitDayClosed = () => {
+  const habitId = closingHabitDayId.value;
+  habitDayModalClosing.value = false;
+  closingHabitDayId.value = null;
+  if (!habitId || !pendingMobileHabitReconciliations.delete(habitId)) return;
+
+  reconcileHomeHabitFromEntries(habitId, true);
+  void refreshAndReconcileHomeHabit(habitId);
 };
 </script>
 
@@ -1093,6 +1131,7 @@ const handleHabitDayOptimistic = () => {
           @update:date="handleHabitDayDateUpdate"
           @optimistic="handleHabitDayOptimistic"
           @saved="handleHabitDaySaved"
+          @closed="handleHabitDayClosed"
         />
       </ClientOnly>
     </div>
