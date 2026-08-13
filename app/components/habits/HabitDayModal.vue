@@ -173,6 +173,7 @@ const { map: entriesMap, upsertLocal, removeLocal } = useHabitEntries();
 const { noteEntry: noteChartEntry } = useHabitChartCache();
 
 const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
+const oncePerDaySelectionTouched = ref(false);
 const oncePerDayDone = computed<boolean>({
   get: () => oncePerDayStatus.value === 'done',
   set: (v) => {
@@ -372,6 +373,7 @@ watch(() => [props.open, props.date] as const, ([open]) => {
 
 function initDefaults() {
   showAnimation.value = false;
+  oncePerDaySelectionTouched.value = false;
   if (!props.habit || !props.date) {
     entries.value = [0];
     entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
@@ -454,7 +456,12 @@ const mobilePreviewEntries = computed<HabitEntry[]>(() => {
 
   const existingEntries = entriesMap.value[habit.id] || [];
   const otherEntries = existingEntries.filter((entry) => entry.entryDate !== date);
-  if (total.value <= 0) return otherEntries;
+  const draftValue = isOncePerDay.value
+    ? (oncePerDayStatus.value === 'done' ? 1 : 0)
+    : total.value;
+  const hasDraftEntry = Boolean(currentEntry.value)
+    || (isOncePerDay.value ? oncePerDaySelectionTouched.value : draftValue > 0);
+  if (!hasDraftEntry) return otherEntries;
 
   const existing = currentEntry.value;
   const preview: HabitEntry = {
@@ -470,11 +477,11 @@ const mobilePreviewEntries = computed<HabitEntry[]>(() => {
   };
 
   if (trackingMode.value === 'boolean' || measuredCategory.value === 'count') {
-    preview.valueCount = Math.max(0, Math.round(total.value));
+    preview.valueCount = Math.max(0, Math.round(draftValue));
   } else {
-    preview.valueNumber = total.value;
+    preview.valueNumber = draftValue;
     if (measuredCategory.value === 'time' && isTimePartsFormat.value) {
-      preview.valueParts = secondsToParts(total.value, measuredFormat.value);
+      preview.valueParts = secondsToParts(draftValue, measuredFormat.value);
     }
   }
 
@@ -503,7 +510,7 @@ const mobileProgressLabel = computed(() => {
     mobileProgressState.value.required
   );
 });
-const mobileProgressTitle = computed(() => goalDirection.value === 'at-most' ? 'Limit usage' : 'Goal progress');
+const mobileProgressTitle = computed(() => goalDirection.value === 'at-most' ? 'Limit Goal' : 'Goal progress');
 
 const mobileGoalLabel = computed(() => {
   if (!mobileMeasuredGoal.value) return goalSummary.value;
@@ -538,12 +545,17 @@ const mobileGoalSummary = computed(() => {
   return `${cadence} goal · ${mobileGoalLabel.value}`;
 });
 
-const mobileValueContextLabel = computed(() => {
-  const measured = props.habit?.currentConfig?.measured;
-  if (measured?.category === 'count') return `${countLabelFor(total.value)} ${props.date === today.value ? 'today' : 'this day'}`;
-  const period = props.date === today.value ? 'today' : 'this day';
-  return measuredUnit.value ? `${measuredUnit.value} logged ${period}` : `Logged ${period}`;
-});
+const mobileBooleanChoices = computed(() => (
+  isAvoidOncePerDay.value
+    ? [
+        { value: 'not-done' as const, label: 'Avoided', icon: 'i-lucide-shield-check', tone: 'success' },
+        { value: 'done' as const, label: 'Did it', icon: 'i-lucide-circle-x', tone: 'error' }
+      ]
+    : [
+        { value: 'done' as const, label: 'Done', icon: 'i-lucide-circle-check', tone: 'success' },
+        { value: 'not-done' as const, label: 'Not done', icon: 'i-lucide-circle-x', tone: 'error' }
+      ]
+));
 
 const mobileStepAmount = computed(() => {
   const measured = props.habit?.currentConfig?.measured;
@@ -590,24 +602,14 @@ function startMobileStep(direction: -1 | 1) {
   }, 420);
 }
 
-async function selectMobileBooleanState() {
-  if (isAvoidOncePerDay.value) {
-    oncePerDayStatus.value = 'not-done';
-    showAnimation.value = !showAnimation.value;
-  } else {
-    oncePerDayDone.value = !oncePerDayDone.value;
-    showAnimation.value = oncePerDayDone.value;
-  }
+async function selectMobileBooleanState(status: 'done' | 'not-done') {
+  oncePerDayStatus.value = status;
+  oncePerDaySelectionTouched.value = true;
+  showAnimation.value = isAvoidOncePerDay.value ? status === 'not-done' : status === 'done';
   await haptics.impact('medium');
 }
 
-async function logMobileMiss() {
-  oncePerDayStatus.value = 'not-done';
-  await haptics.impact('light');
-  await confirm();
-}
-
-async function skipMobileDay() {
+async function clearMobileDay() {
   await haptics.impact('light');
   await resetDayToDefaults();
   emit('update:open', false);
@@ -911,35 +913,31 @@ async function confirm() {
           </div>
 
           <template v-if="trackingMode === 'boolean' && isOncePerDay">
-            <div v-if="props.habit?.currentConfig?.boolean?.count" class="mobile-habit-cadence">
-              <span
-                v-for="index in Math.min(7, Math.max(1, props.habit.currentConfig.boolean.count))"
-                :key="index"
-                :data-filled="oncePerDayDone && index === 1"
-              />
-              <p>{{ oncePerDayDone ? 1 : 0 }} of {{ props.habit.currentConfig.boolean.count }} done this {{ props.habit.currentConfig.boolean.unit }}</p>
+            <div class="mobile-habit-boolean-options" role="group" aria-label="Habit status">
+              <button
+                v-for="choice in mobileBooleanChoices"
+                :key="choice.value"
+                type="button"
+                :data-selected="(Boolean(currentEntry) || oncePerDaySelectionTouched) && oncePerDayStatus === choice.value"
+                :data-tone="choice.tone"
+                :disabled="saving"
+                @click="selectMobileBooleanState(choice.value)"
+              >
+                <UIcon :name="choice.icon" class="size-5" />
+                <span>{{ choice.label }}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              class="mobile-habit-boolean-target"
-              :data-complete="isAvoidOncePerDay ? showAnimation : oncePerDayDone"
-              :disabled="saving"
-              @click="selectMobileBooleanState"
-            >
-              <span><UIcon name="i-lucide-check" class="size-7" /></span>
-              <span class="mobile-habit-boolean-copy">
-                <strong>{{ isAvoidOncePerDay ? 'Avoid for today' : 'Complete for today' }}</strong>
-                <small>Select this state, then save</small>
-              </span>
-            </button>
+
+            <div class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
+              <p><span>{{ mobileProgressTitle }}</span><strong>{{ mobileProgressLabel }}</strong></p>
+              <div><span :style="{ width: `${mobileProgress}%` }" /></div>
+            </div>
+
             <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
               <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
               Save
             </button>
-            <div class="mobile-habit-exceptions">
-              <button type="button" @click="skipMobileDay"><UIcon name="i-lucide-skip-forward" class="size-4" /> Skip today</button>
-              <button type="button" @click="logMobileMiss">Log a miss</button>
-            </div>
+            <button v-if="currentEntry" type="button" class="mobile-habit-clear-entry" @click="clearMobileDay">Clear entry</button>
           </template>
 
           <template v-else>
@@ -977,7 +975,6 @@ async function confirm() {
                 @pointercancel="stopMobileStep"
                 @pointerleave="stopMobileStep"
               ><UIcon name="i-lucide-plus" class="size-4" /></button>
-              <span class="mobile-habit-value-context">{{ mobileValueContextLabel }}</span>
             </div>
 
             <div class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
