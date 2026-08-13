@@ -1362,6 +1362,7 @@ function handleSaved() {
     <ClientOnly v-if="useMobileShell">
       <MobileHabitsView
         :sections="sectionCards"
+        :today-activity="loggedTodayDots"
         :loading="loading"
         :error="habitsApi.error.value"
         :show-streak-pill="habitsShowStreakPill"
@@ -1373,9 +1374,12 @@ function handleSaved() {
       />
       <template #fallback>
         <div class="mobile-habits-page" aria-hidden="true">
-          <div class="mobile-habits-header">
-            <div class="h-4 w-16 rounded bg-white/15" />
-            <div class="flex gap-1.5"><div class="size-9 rounded-xl bg-white/10" /><div class="size-9 rounded-xl bg-white/10" /></div>
+          <div class="mobile-habits-header -mt-[var(--mobile-shell-content-top-safe,0px)] px-[var(--mobile-page-x)] pb-4 pt-[max(14px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
+            <div class="flex items-center gap-2">
+              <div class="h-4 w-16 flex-1 rounded bg-white/15" />
+              <div class="size-9 rounded-xl bg-white/10" />
+              <div class="size-9 rounded-xl bg-white/10" />
+            </div>
           </div>
           <div class="mobile-habits-scroll space-y-2 pt-3">
             <USkeleton v-for="index in 7" :key="index" class="h-12 w-full rounded-md" />
