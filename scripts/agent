@@ -421,6 +421,7 @@ Usage:
   ./scripts/agent start <w1..w5> <T0001>
   ./scripts/agent dev <root|w1..w5> [--force]
   ./scripts/agent mobile <w1..w5> [android-live|android-connect|android-bundled|status] [api-origin]
+  ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]
   ./scripts/agent new-session <planner|w1..w5>
   ./scripts/agent new <planner|w1..w5>
   ./scripts/agent resume <planner|w1..w5>
@@ -446,6 +447,7 @@ Env:
   BASE_BRANCH=$(base_branch)
   ANDROID_ADB_EXE=/path/to/adb.exe
   ANDROID_DEV_HOME=$HOME/.local/android-dev
+  MOBILE_GATE_API_ORIGIN=https://preview.allmydays.co
 EOF
 }
 
@@ -1110,6 +1112,66 @@ android_adb_quick() {
   "$adb" "$@"
 }
 
+android_launch_package() {
+  local adb="$1"
+  local serial="$2"
+  local package_name="$3"
+
+  echo "Waking Android device and dismissing the keyguard if possible..."
+  android_adb_quick "$adb" -s "$serial" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  android_adb_quick "$adb" -s "$serial" shell wm dismiss-keyguard >/dev/null 2>&1 || true
+
+  local component
+  component="$(
+    android_adb_quick "$adb" -s "$serial" shell cmd package resolve-activity \
+      --brief \
+      -a android.intent.action.MAIN \
+      -c android.intent.category.LAUNCHER \
+      -p "$package_name" 2>/dev/null \
+      | tr -d '\r' \
+      | tail -n 1
+  )"
+  [[ "$component" == "$package_name/"* ]] || die "Could not resolve the launcher activity for $package_name after installation."
+
+  local launch_output
+  if command -v timeout >/dev/null 2>&1; then
+    launch_output="$(timeout "${ANDROID_LAUNCH_TIMEOUT:-30s}" "$adb" -s "$serial" shell am start -W -n "$component" 2>&1 | tr -d '\r')" || {
+      printf '%s\n' "$launch_output" >&2
+      die "Android failed to start $component within ${ANDROID_LAUNCH_TIMEOUT:-30s}."
+    }
+  elif ! launch_output="$("$adb" -s "$serial" shell am start -W -n "$component" 2>&1 | tr -d '\r')"; then
+    printf '%s\n' "$launch_output" >&2
+    die "Android failed to start $component."
+  fi
+  printf '%s\n' "$launch_output"
+  printf '%s\n' "$launch_output" | grep -Eq '^Status: (ok|timeout)$' || die "Android rejected the launch request for $component."
+
+  local attempt foreground
+  for attempt in 1 2 3 4 5; do
+    foreground="$(
+      android_adb_quick "$adb" -s "$serial" shell dumpsys activity activities 2>/dev/null \
+        | tr -d '\r' \
+        | sed -n '/ResumedActivity:/p' \
+        | head -n 1 \
+        || true
+    )"
+    if [[ "$foreground" == *"$component"* ]]; then
+      echo "Confirmed foreground activity: $component"
+      return 0
+    fi
+    sleep 1
+  done
+
+  local window_policy
+  window_policy="$(android_adb_quick "$adb" -s "$serial" shell dumpsys window policy 2>/dev/null | tr -d '\r' || true)"
+  if printf '%s\n' "$window_policy" | grep -q 'showing=true'; then
+    die "The app started behind a secure lock screen. Unlock the Android device, then rerun this command."
+  fi
+
+  [[ -n "$foreground" ]] && echo "Current foreground state: $foreground" >&2
+  die "Android reported launch success, but $component did not reach the foreground."
+}
+
 android_device_serial_quick() {
   local adb="$1"
   local serial="${ANDROID_SERIAL:-}"
@@ -1496,7 +1558,7 @@ cmd_mobile() {
   )
 
   echo "Launching co.allmydays.app on device..."
-  "$adb" -s "$serial" shell monkey -p co.allmydays.app 1 >/dev/null
+  android_launch_package "$adb" "$serial" "co.allmydays.app"
 
   echo ""
   if [[ "$mode" == "android-live" ]]; then
@@ -1513,6 +1575,160 @@ cmd_mobile() {
   else
     echo "  API origin: $bundled_api_origin"
   fi
+}
+
+cmd_mobile_gate_android() {
+  need git
+  need node
+  need pnpm
+  need sha256sum
+
+  local target="${1:-}"
+  local api_origin="${2:-${MOBILE_GATE_API_ORIGIN:-https://preview.allmydays.co}}"
+  local package_name="co.allmydays.app"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]"
+  [[ "$target" == "root" || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: root or ${SLOTS[*]}"
+
+  api_origin="${api_origin%/}"
+  [[ "$api_origin" =~ ^https://[^[:space:]]+$ ]] || die "Mobile gate API origin must be an HTTPS URL: $api_origin"
+
+  local wt_path
+  if [[ "$target" == "root" ]]; then
+    wt_path="$REPO_ROOT"
+  else
+    wt_path="$SLOT_BASE/$target"
+    [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+    ensure_slot_env_files "$wt_path"
+  fi
+
+  local adb serial model android_release
+  adb="$(android_adb_path)"
+  serial="$(android_device_serial "$adb")"
+  model="$("$adb" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
+  android_release="$("$adb" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
+
+  local android_dev_home java_home android_home
+  android_dev_home="${ANDROID_DEV_HOME:-"$HOME/.local/android-dev"}"
+  java_home="${JAVA_HOME:-"$android_dev_home/jdk-21"}"
+  android_home="${ANDROID_HOME:-"$android_dev_home/android-sdk"}"
+
+  [[ -x "$java_home/bin/java" ]] || die "Missing JDK at $java_home. Set JAVA_HOME or install JDK 21 there."
+  [[ -d "$android_home" ]] || die "Missing Android SDK at $android_home. Set ANDROID_HOME or install the SDK there."
+  [[ -f "$android_home/platforms/android-36/android.jar" ]] || die "Missing Android platform android-36 in $android_home."
+
+  printf 'sdk.dir=%s\n' "$android_home" > "$wt_path/android/local.properties"
+
+  local native_state_before native_state_after
+  native_state_before="$({
+    git -C "$wt_path" diff HEAD --binary -- android
+    git -C "$wt_path" ls-files --others --exclude-standard -- android | sort
+  } | sha256sum | awk '{ print $1 }')"
+
+  echo "Android bundled gate"
+  echo "  Target: $target"
+  echo "  API origin: $api_origin"
+  echo "  Device: ${model:-unknown} ${android_release:+(Android $android_release)} [$serial]"
+  echo "  ADB: $adb"
+
+  echo "Generating and syncing production-like Capacitor assets..."
+  (
+    cd "$wt_path"
+    export JAVA_HOME="$java_home"
+    export ANDROID_HOME="$android_home"
+    export ANDROID_SDK_ROOT="$android_home"
+    export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+    unset CAPACITOR_DEV_SERVER_URL
+    export NUXT_PUBLIC_APP_ENV="preview"
+    export NUXT_PUBLIC_MOBILE_API_ORIGIN="$api_origin"
+    pnpm mobile:generate
+    pnpm exec cap sync android
+    node scripts/normalize-capacitor-android.mjs android
+  )
+
+  local web_assets="$wt_path/.output/public"
+  local capacitor_config="$wt_path/android/app/src/main/assets/capacitor.config.json"
+  [[ -f "$web_assets/index.html" ]] || die "Mobile generation did not produce $web_assets/index.html."
+  [[ -f "$capacitor_config" ]] || die "Capacitor sync did not produce $capacitor_config."
+
+  node - "$capacitor_config" <<'NODE'
+const { readFileSync } = require('node:fs')
+
+const configPath = process.argv[2]
+const config = JSON.parse(readFileSync(configPath, 'utf8'))
+if (config.server?.url) {
+  throw new Error(`Bundled Android config contains a live-reload server URL: ${config.server.url}`)
+}
+if (config.server?.cleartext === true) {
+  throw new Error('Bundled Android config enables cleartext server traffic.')
+}
+NODE
+
+  local secret_matches
+  secret_matches="$(grep -RIlE \
+    -e '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' \
+    -e '"private_key"[[:space:]]*:' \
+    "$web_assets" 2>/dev/null | head -n 10 || true)"
+  if [[ -n "$secret_matches" ]]; then
+    printf '%s\n' "$secret_matches" >&2
+    die "Generated mobile web assets contain private-key material."
+  fi
+
+  native_state_after="$({
+    git -C "$wt_path" diff HEAD --binary -- android
+    git -C "$wt_path" ls-files --others --exclude-standard -- android | sort
+  } | sha256sum | awk '{ print $1 }')"
+  if [[ "$native_state_before" != "$native_state_after" ]]; then
+    git -C "$wt_path" status --short -- android >&2
+    die "Capacitor sync changed tracked Android files. Review and commit the generated native changes, then rerun the gate."
+  fi
+
+  if [[ ! -s "$wt_path/android/app/google-services.json" ]]; then
+    echo "WARN: android/app/google-services.json is absent; Firebase-specific Android configuration was not validated." >&2
+  fi
+
+  if [[ -d "$wt_path/android/app/src/main/assets/public" ]]; then
+    find "$wt_path/android/app/src/main/assets/public" -type f \( -name '*.gz' -o -name '*.br' \) -delete
+  fi
+
+  echo "Running Android Lint, building, and installing the debug shell..."
+  (
+    cd "$wt_path/android"
+    export JAVA_HOME="$java_home"
+    export ANDROID_HOME="$android_home"
+    export ANDROID_SDK_ROOT="$android_home"
+    export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+    ./gradlew :app:lintDebug :app:installDebug
+  )
+
+  local artifact_dir="$OPS_DIR/artifacts/$target/mobile-gate"
+  local logcat_file="$artifact_dir/android-startup-logcat.txt"
+  mkdir -p "$artifact_dir"
+
+  android_adb_quick "$adb" -s "$serial" logcat -c >/dev/null 2>&1 || true
+  android_adb_quick "$adb" -s "$serial" shell am force-stop "$package_name" >/dev/null
+  echo "Launching bundled app for startup smoke test..."
+  android_launch_package "$adb" "$serial" "$package_name"
+  sleep "${MOBILE_GATE_STARTUP_WAIT_SECONDS:-8}"
+
+  local pid
+  pid="$(android_adb_quick "$adb" -s "$serial" shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  android_adb_quick "$adb" -s "$serial" logcat -d -v threadtime > "$logcat_file" 2>/dev/null || true
+  if [[ -z "$pid" ]]; then
+    tail -n 120 "$logcat_file" >&2 || true
+    die "The Android app process exited during the startup smoke test. Log: $logcat_file"
+  fi
+
+  if grep -Eq \
+    'FATAL EXCEPTION|Unable to start activity|Process: co\.allmydays\.app, PID:|java\.lang\.(ClassNotFoundException|NoSuchMethodError)' \
+    "$logcat_file"; then
+    grep -nE \
+      'FATAL EXCEPTION|Unable to start activity|Process: co\.allmydays\.app, PID:|java\.lang\.(ClassNotFoundException|NoSuchMethodError)' \
+      "$logcat_file" >&2 || true
+    die "Android reported a fatal startup error. Log: $logcat_file"
+  fi
+
+  echo "OK: bundled Android app installed and remained healthy (pid $pid)."
+  echo "Startup log: $logcat_file"
 }
 
 cmd_new_session() {
@@ -1764,6 +1980,7 @@ case "$cmd" in
   start) cmd_start "$@" ;;
   dev) cmd_dev "$@" ;;
   mobile) cmd_mobile "$@" ;;
+  mobile-gate-android) cmd_mobile_gate_android "$@" ;;
   new-session|new) cmd_new_session "$@" ;;
   resume) cmd_resume "$@" ;;
   r) cmd_resume "$@" ;;
