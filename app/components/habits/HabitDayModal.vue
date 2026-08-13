@@ -985,11 +985,6 @@ async function confirm() {
               <div><span :style="{ width: `${mobileProgress}%` }" /></div>
             </div>
 
-            <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
-              <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
-              Save
-            </button>
-            <button v-if="currentEntry" type="button" class="mobile-habit-clear-entry" @click="clearMobileDay">Clear entry</button>
           </template>
 
           <template v-else>
@@ -1035,11 +1030,23 @@ async function confirm() {
               <div><span :style="{ width: `${mobileProgress}%` }" /></div>
             </div>
 
+          </template>
+
+          <div class="mobile-habit-actions">
             <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
               <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
               Save
             </button>
-          </template>
+            <button
+              type="button"
+              class="mobile-habit-clear-entry"
+              :data-visible="Boolean(currentEntry)"
+              :disabled="saving || !currentEntry"
+              :aria-hidden="!currentEntry"
+              :tabindex="currentEntry ? 0 : -1"
+              @click="clearMobileDay"
+            >Clear entry</button>
+          </div>
         </section>
       </div>
     </Transition>
