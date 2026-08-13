@@ -23,13 +23,14 @@ mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate [T0001] [--ui-check] [--headed] [--base-url <url>] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
+  pnpm -s gate [T0001] [--mobile-android] [--ui-check] [--headed] [--base-url <url>] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
 
 Options:
   --allow-lint-fail       Run lint but do not fail the gate if it fails (prints warnings).
   --skip-lint             Alias for --allow-lint-fail.
   --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
   --skip-typecheck        Alias for --allow-typecheck-fail.
+  --mobile-android        Build, lint, install, and smoke-test the bundled Android app on a connected device.
   --ui-check              Run optional Playwright UI smoke after build (default: off).
   --headed                Run UI check headed (only used with --ui-check).
   --base-url <url>        Base URL for UI check (required with --ui-check).
@@ -40,6 +41,7 @@ SKIP_LINT=0
 SKIP_TYPECHECK=0
 TICKET_ID=""
 UI_CHECK=0
+MOBILE_ANDROID=0
 HEADED=0
 BASE_URL_ARG=""
 
@@ -57,6 +59,7 @@ while [[ $idx -lt ${#args[@]} ]]; do
   case "$arg" in
     --allow-lint-fail|--skip-lint) SKIP_LINT=1 ;;
     --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
+    --mobile-android) MOBILE_ANDROID=1 ;;
     --ui-check) UI_CHECK=1 ;;
     --headed) HEADED=1 ;;
     --base-url)
@@ -110,6 +113,16 @@ fi
 
 echo "== gate: build =="
 pnpm -s build
+
+if [[ "$MOBILE_ANDROID" == "1" ]]; then
+  GATE_TARGET="root"
+  if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ && "$(basename "$(dirname "$ROOT")")" == "_slots" ]]; then
+    GATE_TARGET="$(basename "$ROOT")"
+  fi
+
+  echo "== gate: mobile-android =="
+  "$ROOT/scripts/agent" mobile-gate-android "$GATE_TARGET"
+fi
 
 if [[ "$UI_CHECK" != "1" ]]; then
   echo "OK: gate passed"
