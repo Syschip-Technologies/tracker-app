@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
   <div ref="cardShell" class="mobile-today-resurfacing-shell">
     <div
       v-if="props.example"
-      class="mb-2.5 flex items-center gap-3 rounded-md border border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-2.5"
+      class="flex items-center gap-2.5 rounded-t-md border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-2.5"
       data-export-ignore="true"
     >
       <p class="min-w-0 flex-1 text-xs leading-relaxed text-toned">
@@ -305,10 +305,10 @@ onBeforeUnmount(() => {
       </p>
       <button
         type="button"
-        class="app-soft-neutral-action shrink-0 rounded-md px-2.5 py-2 text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="app-soft-neutral-action inline-flex min-h-11 w-14 shrink-0 items-center justify-center rounded-md px-2 py-1.5 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         @click="emit('hideExample')"
       >
-        Hide example
+        <span>Hide<br>Example</span>
       </button>
     </div>
 
@@ -316,6 +316,7 @@ onBeforeUnmount(() => {
       label="From Your Journey"
       tone="resurfacing"
       class="mobile-today-resurfacing home-dashboard-card"
+      :class="props.example ? '!rounded-t-none' : ''"
       :data-source-tone="tone"
       :data-source-kind="props.card.sourceKind"
       :style="cardAccentStyle"
