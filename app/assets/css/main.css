@@ -1460,10 +1460,10 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 .mobile-habit-boolean-options button:active { transform: scale(0.98); }
 .mobile-habit-boolean-options button[data-selected="true"][data-tone="success"] { border-color: color-mix(in srgb, var(--color-emerald-500) 58%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-emerald-500) 15%, var(--mobile-today-sheet-bg)); color: var(--color-emerald-600); }
 .mobile-habit-boolean-options button[data-selected="true"][data-tone="error"] { border-color: color-mix(in srgb, var(--color-red-500) 58%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-red-500) 13%, var(--mobile-today-sheet-bg)); color: var(--color-red-600); }
-.mobile-habit-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 10px; margin-top: 16px; }
+.mobile-habit-actions { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; margin-top: 16px; }
+.mobile-habit-actions[data-has-clear="true"] { grid-template-columns: minmax(0, 1fr) auto; }
 .mobile-habit-clear-entry { min-height: 48px; padding-inline: 14px; border: 1px solid var(--mobile-today-sheet-border); border-radius: 12px; color: var(--mobile-today-sheet-muted); font-size: 11px; font-weight: 650; transition: background-color 120ms ease, opacity 120ms ease; }
-.mobile-habit-clear-entry[data-visible="false"] { visibility: hidden; opacity: 0; pointer-events: none; }
-.mobile-habit-clear-entry[data-visible="true"]:active { background: color-mix(in srgb, var(--ui-primary) 8%, transparent); }
+.mobile-habit-clear-entry:active { background: color-mix(in srgb, var(--ui-primary) 8%, transparent); }
 
 .mobile-habit-cadence { margin-top: 12px; padding-top: 2px; }
 .mobile-habit-cadence > div { display: flex; align-items: center; justify-content: center; gap: 5px; }
@@ -1780,7 +1780,7 @@ button.mobile-ledger-card:active,
   gap: 5px;
   overflow: hidden;
   padding: 8px;
-  border: 1px solid var(--mobile-habit-fill-color);
+  border: 1px solid transparent;
   border-radius: 8px;
   background: var(--home-story-tile-bg);
   box-shadow: var(--home-panel-tile-shadow), inset 0 1px 0 rgb(255 255 255 / 0.05);
@@ -1795,11 +1795,23 @@ button.mobile-ledger-card:active,
   transition: width 300ms ease-out;
 }
 
-.mobile-habit-progress-fill::before {
+.mobile-habit-progress-fill::before,
+.mobile-habit-progress-fill::after {
   content: "";
   position: absolute;
-  inset: 4px 4px 4px 5px;
+}
+
+.mobile-habit-progress-fill::before {
+  inset: 6px 0 6px 6px;
+  border-radius: 6px 0 0 6px;
   background: var(--mobile-habit-fill-color);
+}
+
+.mobile-habit-progress-fill::after {
+  inset: 2px 0 2px 2px;
+  border: 1.5px solid var(--mobile-habit-fill-color);
+  border-right: 0;
+  border-radius: 7px 0 0 7px;
 }
 
 .mobile-habit-progress[data-tone="success"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }

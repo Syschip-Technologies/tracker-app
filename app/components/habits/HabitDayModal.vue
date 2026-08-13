@@ -1032,18 +1032,16 @@ async function confirm() {
 
           </template>
 
-          <div class="mobile-habit-actions">
+          <div class="mobile-habit-actions" :data-has-clear="Boolean(currentEntry)">
             <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
               <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
               Save
             </button>
             <button
+              v-if="currentEntry"
               type="button"
               class="mobile-habit-clear-entry"
-              :data-visible="Boolean(currentEntry)"
-              :disabled="saving || !currentEntry"
-              :aria-hidden="!currentEntry"
-              :tabindex="currentEntry ? 0 : -1"
+              :disabled="saving"
               @click="clearMobileDay"
             >Clear entry</button>
           </div>
