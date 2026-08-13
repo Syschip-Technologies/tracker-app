@@ -6,6 +6,7 @@ import type { JournalStatusSelections } from '~~/lib/domain/journal';
 import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
+import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 
 definePageMeta({ appView: 'home' });
@@ -33,7 +34,7 @@ const toast = useToast();
 const { upsertDay, getDay } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
-const { displayName, journalCardTintStatusSeriesId, journalStatusSeries, homeHabitsShowStatusFilters } = useUserPreferences();
+const { displayName, journalCardTintStatusSeriesId, journalStatusSeries, homeHabitsShowStatusFilters, weekStartsOn } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
@@ -686,7 +687,8 @@ const openHabitDayForToday = async (habitId: string) => {
     }
     if (!habit) return;
 
-    await fetchHabitEntries([habitId], { from: todayKey, to: todayKey }, { force: true });
+    const period = getHabitPeriodBounds(habit, todayKey, { weekStartsOn: weekStartsOn.value });
+    await fetchHabitEntries([habitId], { from: period.start, to: period.end }, { force: true });
     habitDayModalHabit.value = habit;
     habitDayModalDate.value = todayKey;
     habitDayModalOpen.value = true;
@@ -699,6 +701,31 @@ const openHabitDayForToday = async (habitId: string) => {
     });
   } finally {
     if (habitDayOpeningId.value === habitId) habitDayOpeningId.value = null;
+  }
+};
+
+let habitDayDateRequest = 0;
+const handleHabitDayDateUpdate = async (date: string | null) => {
+  if (!date) {
+    habitDayModalDate.value = null;
+    return;
+  }
+
+  const habit = habitDayModalHabit.value;
+  if (!habit) return;
+  const request = ++habitDayDateRequest;
+  const period = getHabitPeriodBounds(habit, date, { weekStartsOn: weekStartsOn.value });
+  try {
+    await fetchHabitEntries([habit.id], { from: period.start, to: period.end }, { force: true });
+    if (request === habitDayDateRequest) habitDayModalDate.value = date;
+  } catch (error) {
+    if (request !== habitDayDateRequest) return;
+    console.error('[home] failed to load habit cadence before changing day', error);
+    toast.add({
+      title: 'Could not load this day',
+      description: 'Check your connection and try again.',
+      color: 'error'
+    });
   }
 };
 
@@ -988,9 +1015,10 @@ const handleHabitDayOptimistic = () => {
       <ClientOnly>
   <HabitDayModal
     v-model:open="habitDayModalOpen"
-    v-model:date="habitDayModalDate"
+    :date="habitDayModalDate"
     :habit="habitDayModalHabit"
     :mobile="useMobileShell"
+          @update:date="handleHabitDayDateUpdate"
           @optimistic="handleHabitDayOptimistic"
           @saved="handleHabitDaySaved"
         />

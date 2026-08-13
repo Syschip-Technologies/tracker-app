@@ -4,6 +4,8 @@
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+		import { getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+		import { formatHomeHabitProgressLabel } from '~~/lib/domain/homeHabits';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
 
@@ -30,6 +32,7 @@ const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh
 const showAnimation = ref(false);
 const today = useTodayKeyState();
 const haptics = useNativeHaptics();
+const { weekStartsOn } = useUserPreferences();
 const mobileSheetElement = ref<HTMLElement | null>(null);
 let mobileSheetPreviousFocus: HTMLElement | null = null;
 const mobileSheetDragY = ref(0);
@@ -444,23 +447,63 @@ const mobileMeasuredGoal = computed(() => {
   return Number(measured.goalValue ?? 0);
 });
 
-const mobileProgress = computed(() => {
-  const goal = mobileMeasuredGoal.value;
-  if (goal <= 0) return 0;
-  return Math.min(100, Math.max(0, (total.value / goal) * 100));
+const mobilePreviewEntries = computed<HabitEntry[]>(() => {
+  const habit = props.habit;
+  const date = props.date;
+  if (!habit || !date) return [];
+
+  const existingEntries = entriesMap.value[habit.id] || [];
+  const otherEntries = existingEntries.filter((entry) => entry.entryDate !== date);
+  if (total.value <= 0) return otherEntries;
+
+  const existing = currentEntry.value;
+  const preview: HabitEntry = {
+    id: existing?.id ?? `${habit.id}:${date}:preview`,
+    habitId: habit.id,
+    entryDate: date,
+    valueNumber: null,
+    valueCount: null,
+    valueParts: null,
+    note: existing?.note ?? null,
+    createdAt: existing?.createdAt ?? '1970-01-01T00:00:00.000Z',
+    updatedAt: existing?.updatedAt ?? '1970-01-01T00:00:00.000Z'
+  };
+
+  if (trackingMode.value === 'boolean' || measuredCategory.value === 'count') {
+    preview.valueCount = Math.max(0, Math.round(total.value));
+  } else {
+    preview.valueNumber = total.value;
+    if (measuredCategory.value === 'time' && isTimePartsFormat.value) {
+      preview.valueParts = secondsToParts(total.value, measuredFormat.value);
+    }
+  }
+
+  return [...otherEntries, preview];
 });
 
-const mobileValueLabel = computed(() => {
-  const measured = props.habit?.currentConfig?.measured;
-  if (!measured) return String(Math.max(0, Math.round(total.value)));
-  if (measured.category === 'time') {
-    if (isTimePartsFormat.value) return formatTimeSecondsSmart(total.value, measured.timeFormat);
-    const unit = (measured.goalUnit || measured.unit || '').toLowerCase();
-    if (['min', 'mins', 'minute', 'minutes', 'm'].includes(unit)) return formatTimeSecondsSmart(total.value * 60, 'hh:mm');
-    if (['hr', 'hrs', 'hour', 'hours', 'h'].includes(unit)) return formatTimeSecondsSmart(total.value * 3600, 'hh:mm');
+const mobileProgressState = computed(() => {
+  if (!props.habit || !props.date) {
+    return { fill: 0, actual: 0, required: null, color: 'neutral' as const };
   }
-  return `${formatNumberTrim(total.value, 2)}${measuredUnit.value ? ` ${measuredUnit.value}` : ''}`;
+  return getHabitPeriodStackState(
+    props.habit,
+    mobilePreviewEntries.value,
+    props.date,
+    today.value,
+    { weekStartsOn: weekStartsOn.value }
+  );
 });
+
+const mobileProgress = computed(() => Math.round(mobileProgressState.value.fill * 100));
+const mobileProgressLabel = computed(() => {
+  if (!props.habit) return '';
+  return formatHomeHabitProgressLabel(
+    props.habit,
+    mobileProgressState.value.actual,
+    mobileProgressState.value.required
+  );
+});
+const mobileProgressTitle = computed(() => goalDirection.value === 'at-most' ? 'Limit usage' : 'Goal progress');
 
 const mobileGoalLabel = computed(() => {
   if (!mobileMeasuredGoal.value) return goalSummary.value;
@@ -498,20 +541,8 @@ const mobileGoalSummary = computed(() => {
 const mobileValueContextLabel = computed(() => {
   const measured = props.habit?.currentConfig?.measured;
   if (measured?.category === 'count') return `${countLabelFor(total.value)} ${props.date === today.value ? 'today' : 'this day'}`;
-  return props.date === today.value ? 'Logged today' : 'Logged this day';
-});
-
-const mobilePrimaryValueLabel = computed(() => {
-  if (measuredCategory.value === 'count') return formatNumberTrim(total.value, 0);
-  return mobileValueLabel.value;
-});
-
-const mobileCountQuickAdds = computed(() => {
-  const goal = mobileMeasuredGoal.value;
-  if (goal <= 10) return [1, 2, 4];
-  if (goal <= 100) return [5, 10, 25];
-  if (goal <= 1000) return [50, 100, 250];
-  return [250, 500, 1000];
+  const period = props.date === today.value ? 'today' : 'this day';
+  return measuredUnit.value ? `${measuredUnit.value} logged ${period}` : `Logged ${period}`;
 });
 
 const mobileStepAmount = computed(() => {
@@ -557,30 +588,6 @@ function startMobileStep(direction: -1 | 1) {
       changeMobileValue(direction, repeats > 10 ? 4 : repeats > 5 ? 2 : 1);
     }, 130);
   }, 420);
-}
-
-function quickAddMobile(minutes: number) {
-  const measured = props.habit?.currentConfig?.measured;
-  if (!measured || measured.category !== 'time') return;
-  if (isTimePartsFormat.value) setMobileTotal(total.value + (minutes * 60));
-  else {
-    const unit = (measured.goalUnit || measured.unit || '').toLowerCase();
-    setMobileTotal(total.value + (['hr', 'hrs', 'hour', 'hours', 'h'].includes(unit) ? minutes / 60 : minutes));
-  }
-  void haptics.selection();
-}
-
-function quickAddMobileCount(amount: number) {
-  if (!isCountCategory.value) return;
-  setMobileTotal(total.value + amount);
-  void haptics.selection();
-}
-
-function addMobileSession() {
-  if (entryCount.value >= MAX_ENTRIES_PER_DAY) return;
-  if (isTimePartsFormat.value) entriesParts.value = [...entriesParts.value, { hh: 0, mm: 0, ss: 0 }];
-  else entries.value = [...entries.value, 0];
-  void haptics.selection();
 }
 
 async function selectMobileBooleanState() {
@@ -936,7 +943,7 @@ async function confirm() {
           </template>
 
           <template v-else>
-            <div class="mobile-habit-measured-control">
+            <div class="mobile-habit-entry-control">
               <button
                 type="button"
                 aria-label="Decrease value"
@@ -944,8 +951,25 @@ async function confirm() {
                 @pointerup="stopMobileStep"
                 @pointercancel="stopMobileStep"
                 @pointerleave="stopMobileStep"
-              ><UIcon name="i-lucide-minus" class="size-5" /></button>
-              <div><strong>{{ mobilePrimaryValueLabel }}</strong><span>{{ mobileValueContextLabel }}</span></div>
+              ><UIcon name="i-lucide-minus" class="size-4" /></button>
+              <label class="mobile-habit-value-field">
+                <TimePartsInput
+                  v-if="isTimePartsFormat"
+                  v-model="entriesParts[0]"
+                  :format="measuredFormatLower"
+                />
+                <UInput
+                  v-else
+                  v-model.number="entries[0]"
+                  type="number"
+                  :inputmode="trackingMode === 'boolean' || isCountCategory ? 'numeric' : 'decimal'"
+                  :step="mobileStepAmount"
+                  :min="0"
+                  :max="1_000_000"
+                  :ui="{ base: 'text-center tabular-nums' }"
+                />
+                <span>{{ mobileValueContextLabel }}</span>
+              </label>
               <button
                 type="button"
                 aria-label="Increase value"
@@ -953,29 +977,18 @@ async function confirm() {
                 @pointerup="stopMobileStep"
                 @pointercancel="stopMobileStep"
                 @pointerleave="stopMobileStep"
-              ><UIcon name="i-lucide-plus" class="size-5" /></button>
+              ><UIcon name="i-lucide-plus" class="size-4" /></button>
             </div>
 
-            <div v-if="measuredCategory === 'time'" class="mobile-habit-quick-add">
-              <button type="button" @click="quickAddMobile(15)">+15 min</button>
-              <button type="button" @click="quickAddMobile(30)">+30 min</button>
-              <button type="button" @click="quickAddMobile(60)">+1 hour</button>
-            </div>
-            <div v-else-if="isCountCategory" class="mobile-habit-quick-add">
-              <button v-for="amount in mobileCountQuickAdds" :key="amount" type="button" @click="quickAddMobileCount(amount)">+{{ amount }}</button>
-            </div>
-
-            <div class="mobile-habit-goal-progress">
-              <p><span>Daily progress</span><strong>{{ mobileValueLabel }} of {{ mobileGoalLabel }}</strong></p>
-              <div><span :style="{ width: `${mobileProgress}%` }" :data-complete="mobileProgress >= 100" /></div>
+            <div class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
+              <p><span>{{ mobileProgressTitle }}</span><strong>{{ mobileProgressLabel }}</strong></p>
+              <div><span :style="{ width: `${mobileProgress}%` }" /></div>
             </div>
 
             <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
               <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
               Save
             </button>
-            <button v-if="measuredCategory === 'time'" type="button" class="mobile-habit-add-session" :disabled="entryCount >= MAX_ENTRIES_PER_DAY" @click="addMobileSession">+ Add another session</button>
-            <button v-else-if="isCountCategory" type="button" class="mobile-habit-add-session" @click="setMobileTotal(0)">Reset to zero</button>
           </template>
         </section>
       </div>
