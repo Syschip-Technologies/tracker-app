@@ -11,13 +11,17 @@ import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
 import { downloadBlob } from '~/utils/fileDownload'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   card: ResurfacingCardPayload
-}>()
+  example?: boolean
+}>(), {
+  example: false
+})
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload]
   seen: [card: ResurfacingCardPayload]
+  hideExample: []
 }>()
 
 const cardMediaIndex = ref(0)
@@ -291,6 +295,23 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="cardShell" class="mobile-today-resurfacing-shell">
+    <div
+      v-if="props.example"
+      class="mb-2.5 flex items-center gap-3 rounded-md border border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-2.5"
+      data-export-ignore="true"
+    >
+      <p class="min-w-0 flex-1 text-xs leading-relaxed text-toned">
+        This is an example memory. Add journal, My Story, and habit entries to see your own moments here.
+      </p>
+      <button
+        type="button"
+        class="app-soft-neutral-action shrink-0 rounded-md px-2.5 py-2 text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        @click="emit('hideExample')"
+      >
+        Hide example
+      </button>
+    </div>
+
     <MobileLedgerCard
       label="From Your Journey"
       tone="resurfacing"
@@ -305,7 +326,7 @@ onBeforeUnmount(() => {
       </template>
 
       <template #start-action>
-        <div class="mobile-today-resurfacing-actions" data-export-ignore="true">
+        <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
           <button
             type="button"
             class="mobile-flat-icon-button"
@@ -331,6 +352,7 @@ onBeforeUnmount(() => {
 
       <template #action>
         <button
+          v-if="!props.example"
           type="button"
           class="mobile-flat-icon-button mobile-today-resurfacing-source-action"
           :aria-label="sourceActionLabel"
