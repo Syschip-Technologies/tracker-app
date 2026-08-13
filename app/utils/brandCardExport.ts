@@ -25,9 +25,6 @@ const drawAppMark = (
 }
 
 export type CardExportBrand = {
-  pixelRatio: number
-  x: number
-  centerY: number
   iconColor: string
   textColor: string
 }
@@ -35,7 +32,6 @@ export type CardExportBrand = {
 export async function brandCardExport(blob: Blob, brand: CardExportBrand): Promise<Blob> {
   const bitmap = await createImageBitmap(blob)
   try {
-    const scale = Math.max(1, brand.pixelRatio)
     const canvas = document.createElement('canvas')
     canvas.width = bitmap.width
     canvas.height = bitmap.height
@@ -44,15 +40,15 @@ export async function brandCardExport(blob: Blob, brand: CardExportBrand): Promi
 
     context.drawImage(bitmap, 0, 0)
 
-    const markHeight = 18 * scale
-    const textSize = 11.5 * scale
+    const markHeight = bitmap.width * 0.032
+    const textSize = bitmap.width * 0.024
     context.font = `700 ${textSize}px Outfit, sans-serif`
     context.textBaseline = 'middle'
     const label = 'All My Days'
-    const gap = 7 * scale
+    const gap = bitmap.width * 0.012
     const markWidth = markHeight * (24 / 28)
-    const brandX = brand.x * scale
-    const centerY = brand.centerY * scale
+    const brandX = bitmap.width * 0.038
+    const centerY = bitmap.width * 0.075
     drawAppMark(context, brandX, centerY - (markHeight / 2), markHeight, brand.iconColor)
     context.fillStyle = brand.textColor
     context.fillText(label, brandX + markWidth + gap, centerY)
