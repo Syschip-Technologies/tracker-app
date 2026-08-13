@@ -1111,7 +1111,7 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   outline: none;
   font-size: 10.5px;
   font-weight: 750;
-  color: var(--mobile-today-muted);
+  color: var(--mobile-ledger-heading);
   transition: border-color 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out;
 }
 .mobile-today-filter-label,
@@ -1121,7 +1121,7 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.78;
+  opacity: 1;
   font-size: inherit;
   font-variant-numeric: tabular-nums;
 }
