@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import type { HabitCardSummary } from '~/components/habits/habitCardModels'
+import { presentMobileHabitRow } from './mobileHabitRowPresentation'
 
 const props = withDefaults(defineProps<{
   summary: HabitCardSummary
   showStreak?: boolean
+  metricCharacterCount?: number
 }>(), {
   showStreak: true
 })
 
-const progress = computed(() => Math.min(100, Math.max(0, props.summary.progress.ring.ratio * 100)))
-const isComplete = computed(() => props.summary.progress.ring.showCheck || props.summary.statusKey === 'completed')
-const valueLabel = computed(() => {
-  if (isComplete.value) return null
-  if (!props.summary.habit.hasEntries || props.summary.historyEmpty) return 'No history'
-  const ring = props.summary.progress.ring
-  return [ring.centerText, ring.centerHint].filter(Boolean).join('') || props.summary.statusLabel
-})
+const presentation = computed(() => presentMobileHabitRow(props.summary))
+const rowStyle = computed(() => ({
+  '--mobile-habit-progress': `${presentation.value.progressPercent * 3.6}deg`,
+  '--mobile-habit-metric-content-width': `${props.metricCharacterCount ?? presentation.value.metricCharacterCount}ch`
+}))
 </script>
 
 <template>
@@ -23,9 +22,10 @@ const valueLabel = computed(() => {
     type="button"
     class="mobile-habits-row"
     :data-tone="summary.progress.ring.tone"
-    :aria-label="`${summary.title}. ${summary.statusLabel}. ${summary.progress.summaryLabel}`"
+    :data-emphasized="summary.hasCurrentPeriodEntries || presentation.isComplete || summary.progress.ring.tone === 'error' ? 'true' : undefined"
+    :style="rowStyle"
+    :aria-label="`${summary.title}. ${summary.statusLabel}. ${summary.progress.summaryLabel}. ${summary.cadenceLabel}`"
   >
-    <span class="mobile-habits-row-fill" :style="{ width: `${progress}%` }" aria-hidden="true" />
     <span class="mobile-habits-row-content">
       <span class="mobile-habits-row-icon" aria-hidden="true">
         <UIcon :name="summary.iconName" class="size-3.5" />
@@ -38,10 +38,14 @@ const valueLabel = computed(() => {
           </span>
         </span>
       </span>
-      <span v-if="isComplete" class="mobile-habits-row-check" aria-label="Completed">
+      <span v-if="presentation.isComplete" class="mobile-habits-row-check" aria-hidden="true">
         <UIcon name="i-lucide-check" class="size-3.5" />
       </span>
-      <span v-else class="mobile-habits-row-value">{{ valueLabel }}</span>
+      <span v-else class="mobile-habits-row-progress" :data-tone="summary.progress.ring.tone" aria-hidden="true" />
+      <span class="mobile-habits-row-metric">
+        <span class="mobile-habits-row-value" :data-tone="summary.progress.ring.tone">{{ presentation.valueLabel }}</span>
+        <span v-if="presentation.cadenceLabel" class="mobile-habits-row-cadence" aria-hidden="true">{{ presentation.cadenceLabel }}</span>
+      </span>
     </span>
   </button>
 </template>

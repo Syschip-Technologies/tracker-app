@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { HabitCardSummary, HabitSectionKey } from '~/components/habits/habitCardModels'
+import { getSectionMetricCharacterCount } from './mobileHabitRowPresentation'
 
 type HabitSection = {
   key: HabitSectionKey
@@ -32,6 +33,14 @@ const expanded = reactive<Record<HabitSectionKey, boolean>>({
 })
 
 const total = computed(() => props.sections.reduce((sum, section) => sum + section.cards.length, 0))
+const presentedSections = computed(() => props.sections.map(section => ({
+  ...section,
+  metricCharacterCount: getSectionMetricCharacterCount(section.cards)
+})))
+const allCards = computed(() => props.sections.flatMap(section => section.cards))
+const startedCount = computed(() => allCards.value.filter(card => card.hasCurrentPeriodEntries).length)
+const completedCount = computed(() => allCards.value.filter(card => card.statusKey === 'completed').length)
+const hasStarted = computed(() => startedCount.value > 0)
 
 function openDetail(card: HabitCardSummary) {
   selected.value = card
@@ -47,9 +56,8 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
 <template>
   <div class="mobile-habits-page">
     <header class="mobile-habits-header">
-      <div class="w-[6.25rem]" />
       <h1>Habits</h1>
-      <div class="flex w-[6.25rem] justify-end gap-1.5">
+      <div class="flex justify-end gap-1.5">
         <UButton class="size-11 justify-center" color="neutral" variant="soft" size="sm" square icon="i-lucide-list-restart" aria-label="Manage habits" @click="emit('manage')" />
         <UButton class="size-11 justify-center" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add habit" @click="emit('add')" />
       </div>
@@ -58,7 +66,7 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
     <main class="mobile-habits-scroll">
       <template v-if="loading">
         <div v-for="index in 7" :key="index" class="mobile-habits-skeleton">
-          <USkeleton class="size-7 rounded-full" />
+          <USkeleton class="size-7 rounded-md" />
           <USkeleton class="h-3.5 flex-1" />
           <USkeleton class="h-3.5 w-10" />
         </div>
@@ -80,7 +88,18 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
       </MobileEmptyState>
 
       <template v-else>
-        <section v-for="section in sections" :key="section.key" class="mobile-habits-section">
+        <div class="mobile-habits-intro">
+          <div class="mobile-habits-intro-copy">
+            <strong>{{ hasStarted ? 'Today is moving' : 'A fresh start' }}</strong>
+            <span>{{ hasStarted ? `${startedCount} of ${total} habits started` : 'Nothing logged yet today' }}</span>
+          </div>
+          <span class="mobile-habits-intro-summary" :data-active="completedCount > 0">
+            <span aria-hidden="true" />
+            {{ hasStarted ? `${completedCount} done` : '0 started' }}
+          </span>
+        </div>
+
+        <section v-for="section in presentedSections" :key="section.key" class="mobile-habits-section">
           <button
             type="button"
             class="mobile-habits-section-head"
@@ -98,6 +117,7 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
                 :key="card.habit.id"
                 :summary="card"
                 :show-streak="props.showStreakPill"
+                :metric-character-count="section.metricCharacterCount"
                 @click="openDetail(card)"
               />
             </div>
