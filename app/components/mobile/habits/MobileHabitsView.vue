@@ -99,7 +99,7 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
           class="mobile-habits-summary"
         >
           <span class="sr-only">{{ loggedTodayCount }} of {{ todayActivity.length }} habits logged today</span>
-          <div class="mobile-habits-summary-main">
+          <div v-if="todayActivity.length" class="mobile-habits-summary-main">
             <div class="mobile-habits-summary-ratio" aria-hidden="true">
               <strong>{{ loggedTodayCount }}</strong><span>/{{ todayActivity.length }}</span>
             </div>
@@ -112,9 +112,9 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
               />
             </div>
           </div>
-          <div class="mobile-habits-summary-statuses">
+          <div class="mobile-habits-summary-statuses" :class="{ 'mobile-habits-summary-statuses-only': !todayActivity.length }">
             <div v-for="status in props.statusCounts" :key="status.key" class="mobile-habits-summary-status" :data-section="status.key">
-              <span><i />{{ status.title }}</span>
+              <span>{{ status.title }}</span>
               <strong>{{ status.count }}</strong>
             </div>
           </div>
@@ -130,8 +130,8 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
                 size="xs"
                 color="neutral"
                 variant="soft"
-                class="ml-2 size-7 justify-center rounded-full text-[color:var(--mobile-ledger-muted)]"
-                :ui="{ base: 'items-center justify-center', leadingIcon: 'shrink-0' }"
+                class="ml-2 size-6 justify-center rounded-full p-0 text-[color:var(--mobile-ledger-muted)]"
+                :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3 shrink-0' }"
                 :aria-label="expanded[section.key] ? `Collapse ${section.title}` : `Expand ${section.title}`"
                 :aria-expanded="expanded[section.key]"
                 @click="expanded[section.key] = !expanded[section.key]"
