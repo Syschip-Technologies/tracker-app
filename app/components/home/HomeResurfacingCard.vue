@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
+import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay';
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
+import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme';
 import { downloadImageBlob, renderElementToPngBlob } from '~/utils/exportElementImage';
 
 const props = defineProps<{
@@ -22,9 +24,7 @@ const cardBody = ref<HTMLElement | null>(null);
 const mediaFrame = ref<HTMLElement | null>(null);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
-const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
-const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
 const mediaItems = computed(() => props.card.media ?? []);
@@ -42,24 +42,18 @@ const storyDateRangeLabel = computed(() => {
   return formatStoryResurfacingRangeLabel(details.startDate, details.endDate);
 });
 
-const resurfacingVisibilityStorageKey = computed(() => {
-  const user = supabaseUser.value as { id?: string | null; sub?: string | null } | null;
-  const userId = String(user?.id || user?.sub || '').trim() || 'anon';
-  return `tracker.home.resurfacing.visibility.${userId}`;
-});
-
-const contentBlurClass = computed(() => (
-  resurfacingContentHidden.value
-    ? 'pointer-events-none select-none blur-md'
-    : 'blur-0'
-));
-
 const bodyText = computed(() => {
   const text = props.card.snippet || props.card.longText || '';
   const normalised = text.trim().toLowerCase();
   if (!normalised || normalised === props.card.headline.trim().toLowerCase()) return '';
   return text;
 });
+
+const journalExcerpt = computed(() => (
+  isTextFeature.value
+    ? truncateTextAtWordBoundary(bodyText.value, 270, ' ...')
+    : ''
+));
 
 const supportingText = computed(() => {
   const value = props.card.supportingText || '';
@@ -80,58 +74,13 @@ const shortDateLabel = computed(() => {
   }).format(date);
 });
 
-type ResurfacingTheme = {
-  label: string;
-  detailLabel: string;
-  icon: string;
-  supportingLabel: string;
-};
-
-const sourceTheme = computed<ResurfacingTheme>(() => {
-  switch (props.card.sourceKind) {
-    case 'journal-day':
-      return {
-        label: 'Journal Entry',
-        detailLabel: 'From your journal',
-        icon: 'i-lucide-book-marked',
-        supportingLabel: 'Journal memory'
-      };
-    case 'media-day':
-      return {
-        label: 'Journal Memory',
-        detailLabel: 'Captured that day',
-        icon: 'i-lucide-image',
-        supportingLabel: 'Saved memory'
-      };
-    case 'story-event':
-      return {
-        label: 'Story Event',
-        detailLabel: 'Saved in My Story',
-        icon: 'i-lucide-flag',
-        supportingLabel: 'My Story event'
-      };
-    case 'phase-start':
-      return {
-        label: 'Story Phase',
-        detailLabel: 'Saved in My Story',
-        icon: 'i-lucide-signpost',
-        supportingLabel: 'My Story phase'
-      };
-    case 'habit-milestone':
-      return {
-        label: 'Habit Achievement',
-        detailLabel: 'A consistency achievement',
-        icon: 'i-lucide-sparkles',
-        supportingLabel: 'Achievement'
-      };
-    default:
-      return {
-        label: 'Memory',
-        detailLabel: 'From your history',
-        icon: 'i-lucide-history',
-        supportingLabel: 'Saved memory'
-      };
-  }
+const sourceTheme = computed(() => resolveHomeResurfacingTheme(props.card.sourceKind));
+const sourceActionLabel = computed(() => {
+  if (props.card.sourceKind === 'journal-day' || props.card.sourceKind === 'media-day') return 'Open journal entry';
+  if (props.card.sourceKind === 'story-event') return 'Open story event';
+  if (props.card.sourceKind === 'phase-start') return 'Open phase';
+  if (props.card.sourceKind === 'habit-milestone') return 'Open habits';
+  return 'Open source';
 });
 
 const resurfacingToneClass = computed(() => (
@@ -185,6 +134,19 @@ const renderedMediaItems = computed(() => {
   if (isRenderedPhotoGrid.value) return activePhotoPresentation.value.items;
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
+const videoPreloader = useVideoPreloadPool(4);
+const isVideoMediaItem = (item: ResurfacingMedia) => item.mediaKind === 'video';
+const renderedVideoUrls = computed(() => renderedMediaItems.value
+  .filter(isVideoMediaItem)
+  .map((item) => item.originalUrl));
+
+function scheduleVideoWarmup() {
+  videoPreloader.schedule(renderedVideoUrls.value, renderedVideoUrls.value[0]);
+}
+
+function warmVideo(item: ResurfacingMedia) {
+  if (isVideoMediaItem(item)) videoPreloader.preloadAuto(item.originalUrl);
+}
 
 const slideshowItems = computed(() => renderedMediaItems.value.map((item) => ({
   id: item.mediaId,
@@ -287,58 +249,12 @@ watch(renderedMediaItems, (items) => {
   }
 });
 
-type ResurfacingVisibilityPreference = {
-  candidateKey: string;
-  hidden: boolean;
-};
+watch(() => props.card.candidateKey, () => {
+  videoPreloader.dispose();
+  nextTick(scheduleVideoWarmup);
+});
 
-function readResurfacingVisibilityPreference(): ResurfacingVisibilityPreference | null {
-  if (!import.meta.client) return null;
-  try {
-    const raw = localStorage.getItem(resurfacingVisibilityStorageKey.value);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ResurfacingVisibilityPreference>;
-    if (typeof parsed.candidateKey !== 'string' || typeof parsed.hidden !== 'boolean') return null;
-    return {
-      candidateKey: parsed.candidateKey,
-      hidden: parsed.hidden
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeResurfacingVisibilityPreference(hidden: boolean) {
-  if (!import.meta.client) return;
-  try {
-    localStorage.setItem(
-      resurfacingVisibilityStorageKey.value,
-      JSON.stringify({
-        candidateKey: props.card.candidateKey,
-        hidden
-      } satisfies ResurfacingVisibilityPreference)
-    );
-  } catch {
-    // ignore local storage failures
-  }
-}
-
-function syncResurfacingVisibilityPreference() {
-  const persisted = readResurfacingVisibilityPreference();
-  if (persisted?.candidateKey === props.card.candidateKey) {
-    resurfacingContentHidden.value = persisted.hidden;
-    return;
-  }
-  resurfacingContentHidden.value = false;
-  writeResurfacingVisibilityPreference(false);
-}
-
-function toggleResurfacingContentVisibility() {
-  resurfacingContentHidden.value = !resurfacingContentHidden.value;
-  writeResurfacingVisibilityPreference(resurfacingContentHidden.value);
-  if (props.example) return;
-  emit('seen', props.card);
-}
+onMounted(scheduleVideoWarmup);
 
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
@@ -366,13 +282,6 @@ async function downloadCardImage() {
   }
 }
 
-watch(
-  [() => props.card.candidateKey, () => resurfacingVisibilityStorageKey.value],
-  () => {
-    syncResurfacingVisibilityPreference();
-  },
-  { immediate: true }
-);
 </script>
 
 <template>
@@ -409,54 +318,53 @@ watch(
       data-resurface-export-root="true"
     >
       <template #header>
-        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_max-content] items-center gap-x-4 gap-y-0.5">
-          <button
-            type="button"
-            class="relative z-0 col-start-1 row-start-1 -m-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-            aria-label="Open resurfacing source"
-            :disabled="example"
-            @click="!example && emit('openSource', card)"
-          >
-            <span class="sr-only">Open resurfacing source</span>
-          </button>
+        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5">
           <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
             <UIcon name="i-ion-footsteps" class="pointer-events-none size-5 shrink-0 text-default" />
-            <h2 class="min-w-0 whitespace-nowrap text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
+            <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
               From Your Journey
             </h2>
-            <div class="flex shrink-0 items-center gap-0.5" data-export-ignore="true">
-              <UButton
-                v-if="!example"
-                :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full"
-                :aria-label="resurfacingContentHidden ? 'Show resurfacing content' : 'Hide resurfacing content'"
-                @click="toggleResurfacingContentVisibility"
-              />
-              <UButton
-                v-if="!example"
-                :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full"
-                :class="exportingCard ? 'animate-spin' : ''"
-                :disabled="exportingCard"
-                aria-label="Download resurfacing card"
-                @click="downloadCardImage"
-              />
+            <div class="flex shrink-0 items-center gap-0.5">
+              <UTooltip text="Download card" :content="{ side: 'bottom' }">
+                <UButton
+                  v-if="!example"
+                  :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full"
+                  :class="exportingCard ? 'animate-spin' : ''"
+                  :disabled="exportingCard"
+                  aria-label="Download From Your Journey card"
+                  data-export-ignore="true"
+                  @click="downloadCardImage"
+                />
+              </UTooltip>
             </div>
           </div>
-          <div class="col-start-2 row-start-1 grid grid-rows-2 items-center justify-items-end gap-1 whitespace-nowrap text-right">
-            <span class="self-center whitespace-nowrap text-sm italic leading-none tracking-[0.03em] text-toned">{{ card.badge }}</span>
-            <span class="self-center whitespace-nowrap text-base font-semibold leading-none text-highlighted text-md">{{ shortDateLabel }}</span>
+          <div class="col-start-2 row-start-1 flex items-center justify-end gap-2">
+            <div class="grid grid-rows-2 items-center justify-items-end gap-0 text-right">
+              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
+              <span class="self-center text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
+            </div>
+            <UTooltip :text="sourceActionLabel" :content="{ side: 'bottom' }">
+              <UButton
+                v-if="!example"
+                icon="i-lucide-arrow-up-right"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="rounded-full"
+                :aria-label="sourceActionLabel"
+                data-export-ignore="true"
+                @click="emit('openSource', card)"
+              />
+            </UTooltip>
           </div>
         </div>
       </template>
 
-      <article ref="cardBody" class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
+      <article ref="cardBody" class="space-y-4">
         <div v-if="hasMedia" class="space-y-1.5 text-center">
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
@@ -482,25 +390,66 @@ watch(
               :key="item.mediaId"
               :class="photoCellClass(index)"
             >
-              <HomeResurfacingMediaButton
-                :item="item"
-                :loading="mediaLoading(index)"
-                :fetch-priority="mediaFetchPriority(index)"
-                :ariaLabel="`Open media ${index + 1}`"
-                @open="openSlideshow(index)"
-              />
+              <button
+                type="button"
+                class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
+                :class="isVideoMediaItem(item) ? 'cursor-pointer' : 'cursor-zoom-in'"
+                :aria-label="`Open media ${index + 1}`"
+                @pointerenter="warmVideo(item)"
+                @pointerdown="warmVideo(item)"
+                @focus="warmVideo(item)"
+                @click="openSlideshow(index)"
+              >
+                <img
+                  :src="displayMediaSrc(item)"
+                  :data-resurfacing-media-id="item.mediaId"
+                  alt=""
+                  class="app-image-cover-bleed"
+                  :loading="mediaLoading(index)"
+                  decoding="async"
+                  :fetchpriority="mediaFetchPriority(index)"
+                >
+                <div
+                  v-if="isVideoMediaItem(item)"
+                  class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8"
+                >
+                  <div class="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-white shadow-lg">
+                    <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
 
-          <HomeResurfacingMediaButton
+          <button
             v-else-if="primaryMediaItem"
-            :item="primaryMediaItem"
-            loading="eager"
-            fetch-priority="high"
-            large-play-button
-            ariaLabel="Open media viewer"
-            @open="openSlideshow(0)"
-          />
+            type="button"
+            class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
+            :class="isVideoMediaItem(primaryMediaItem) ? 'cursor-pointer' : 'cursor-zoom-in'"
+            aria-label="Open media viewer"
+            @pointerenter="warmVideo(primaryMediaItem)"
+            @pointerdown="warmVideo(primaryMediaItem)"
+            @focus="warmVideo(primaryMediaItem)"
+            @click="openSlideshow(0)"
+          >
+            <img
+              :src="displayMediaSrc(primaryMediaItem)"
+              :data-resurfacing-media-id="primaryMediaItem.mediaId"
+              alt=""
+              class="app-image-cover-bleed"
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
+            >
+            <div
+              v-if="isVideoMediaItem(primaryMediaItem)"
+              class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8"
+            >
+              <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg">
+                <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
+              </div>
+            </div>
+          </button>
         </div>
 
         <div
@@ -619,11 +568,11 @@ watch(
                 <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">“</span>
               </div>
               <div
-                v-if="bodyText"
-                class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
+                v-if="journalExcerpt"
+                class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-normal text-highlighted"
               >
-                <p class="line-clamp-6 hyphens-auto text-justify  [text-justify:inter-word] [text-wrap:pretty]">
-                  {{ bodyText }}
+                <p class="hyphens-none break-normal [overflow-wrap:normal] [text-align:justify] [text-align-last:auto] [text-justify:inter-word]">
+                  {{ journalExcerpt }}
                 </p>
               </div>
               <h3

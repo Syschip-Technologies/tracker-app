@@ -1,4 +1,4 @@
-import { sqliteTable, text, primaryKey, integer, real, index, foreignKey } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, primaryKey, integer, real, index, uniqueIndex, foreignKey } from 'drizzle-orm/sqlite-core';
 import { relations } from 'drizzle-orm';
 
 export const habits = sqliteTable('habits', {
@@ -70,7 +70,8 @@ export const habitEntries = sqliteTable('habit_entries', {
     foreignColumns: [habits.userId, habits.id],
     name: 'fk_habit_entries_habit'
   })).onDelete('cascade'),
-  habitDateIdx: index('idx_habit_entries_habit_date').on(table.userId, table.habitId, table.entryDate)
+  habitDateIdx: index('idx_habit_entries_habit_date').on(table.userId, table.habitId, table.entryDate),
+  habitDateUniqueIdx: uniqueIndex('idx_habit_entries_user_habit_date_unique').on(table.userId, table.habitId, table.entryDate)
 }));
 
 export const days = sqliteTable('days', {

@@ -120,7 +120,7 @@ function formatCompactToken(token: CompactValueToken, includeHint = true): strin
   return `${token.text}${hint.length <= 1 ? '' : ' '}${hint}`;
 }
 
-function formatHomeProgressLabel(habit: Habit, actual: number, required: number | null): string {
+export function formatHomeHabitProgressLabel(habit: Habit, actual: number, required: number | null): string {
   const direction = normalizeHabitDirection(habit.currentConfig?.direction);
 
   if (required == null) {
@@ -544,7 +544,7 @@ export function toHomeHabitSummaryItem(
     bucket: status.bucket,
     outlineTone: outlineToneForHabit(status),
     progressFill: progress.fill,
-    progressLabel: formatHomeProgressLabel(habit, progress.actual, progress.required),
+    progressLabel: formatHomeHabitProgressLabel(habit, progress.actual, progress.required),
     progressTone: progressToneForHabit(habit, progress.actual, progress.color)
   };
 }

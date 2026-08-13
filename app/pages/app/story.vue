@@ -78,6 +78,7 @@ const {
 } = useUserPreferences();
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
+const appApi = useAppApi();
 
 const {
   phases,
@@ -178,6 +179,7 @@ const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
 const handledHomeComposeKey = ref<string | null>(null);
+const handledResurfacingSourceKey = ref<string | null>(null);
 const deleteConfirmOpen = ref(false);
 const pendingDeleteTarget = ref<StoryDeleteTarget | null>(null);
 const deleteConfirmLoading = ref(false);
@@ -241,7 +243,7 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
     }
 
     if (payload.phoneDraftId) {
-      const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
+      const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
         method: 'POST',
         body: { phaseId: savedPhaseId }
       });
@@ -392,6 +394,13 @@ const clearHomeEventComposeQuery = async () => {
   await router.replace({ query: nextQuery });
 };
 
+const clearResurfacingSourceQuery = async () => {
+  const nextQuery = { ...route.query };
+  delete nextQuery.source;
+  delete nextQuery.sourceId;
+  await router.replace({ query: nextQuery });
+};
+
 watch(
   () => [route.query.compose, route.query.modal] as const,
   async ([compose, modal]) => {
@@ -425,6 +434,33 @@ watch(
   { immediate: true }
 );
 
+watch(
+  () => [route.query.source, route.query.sourceId, dataReady.value] as const,
+  async ([source, sourceId, ready]) => {
+    if (!ready || (source !== 'event' && source !== 'phase') || typeof sourceId !== 'string' || !sourceId) {
+      if (!source || !sourceId) handledResurfacingSourceKey.value = null;
+      return;
+    }
+
+    const key = `${source}:${sourceId}`;
+    if (handledResurfacingSourceKey.value === key) return;
+
+    const sourceExists = source === 'event'
+      ? events.value.some((event) => event.id === sourceId)
+      : phases.value.some((phase) => phase.id === sourceId);
+    if (!sourceExists) {
+      await clearResurfacingSourceQuery();
+      return;
+    }
+
+    handledResurfacingSourceKey.value = key;
+    if (source === 'event') openEditEvent(sourceId);
+    else openEditPhase(sourceId);
+    await clearResurfacingSourceQuery();
+  },
+  { immediate: true, flush: 'post' }
+);
+
 const authUserId = computed<string | null>(() => {
   const user = supabaseUser.value as any;
   const id = (user?.sub ?? user?.id ?? null) as string | null;
@@ -445,7 +481,7 @@ const cleanupUploadedPaths = async (pathnames: Array<string | null | undefined>)
 
   await Promise.all(unique.map(async (pathname) => {
     try {
-      await $fetch(`/api/media/blob/remove/${encodePathForApi(pathname)}`, { method: 'DELETE' });
+      await appApi.fetchApi(`/api/media/blob/remove/${encodePathForApi(pathname)}`, { method: 'DELETE' });
     } catch {
       // Best-effort blob cleanup.
     }
@@ -544,7 +580,7 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
     }
 
     if (payload.phoneDraftId) {
-      const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
+      const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
         method: 'POST',
         body: { eventId: savedEventId }
       });

@@ -20,6 +20,7 @@ type SearchResponse = {
 };
 
 export function useJournalSearch() {
+  const appApi = useAppApi();
   const results = ref<JournalSearchResult[]>([]);
   const loading = ref(false);
   const error = ref<string | null>(null);
@@ -46,7 +47,7 @@ export function useJournalSearch() {
       if (!p?.q) {
         return { query: '', results: [] };
       }
-      return await $fetch<SearchResponse>('/api/search/journal', {
+      return await appApi.fetchApi<SearchResponse>('/api/search/journal', {
         query: { q: p.q, limit: p.limit },
         signal: signal as AbortSignal | undefined
       });

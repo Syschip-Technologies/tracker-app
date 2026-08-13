@@ -17,6 +17,8 @@ export const resolveHomeJournalAccent = (value: {
     : null
 }
 
+export type HomeJournalAccent = NonNullable<ReturnType<typeof resolveHomeJournalAccent>>
+
 export const resolveHomeResurfacingAccent = (
   sourceKind: ResurfacingSourceKind
 ): HomeResurfacingAccent => {

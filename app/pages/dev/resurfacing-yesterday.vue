@@ -48,7 +48,7 @@ const resurfacingCard = computed(() => homePayload.value?.resurfacing ?? null);
             color="neutral"
             variant="outline"
             :loading="status === 'pending'"
-            @click="refresh"
+            @click="() => refresh()"
           />
         </div>
       </div>

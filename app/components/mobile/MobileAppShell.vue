@@ -15,6 +15,7 @@ const activeTab = computed(() => {
   if (route.path.startsWith('/app/journal')) return 'journal'
   if (route.path.startsWith('/app/habits')) return 'habits'
   if (route.path.startsWith('/app/story')) return 'story'
+  if (route.path.startsWith('/app/settings')) return 'settings'
   return null
 })
 </script>

@@ -5,6 +5,7 @@ type TimePartsModel = { hh?: number; mm?: number; ss?: number };
 const props = defineProps<{
   format: string | null | undefined;
   placeholder?: string;
+  align?: 'left' | 'center' | 'right';
 }>();
 
 const model = defineModel<TimePartsModel>({ default: () => ({}) });
@@ -31,7 +32,13 @@ const inputBaseClass = computed(() => {
         ? 'w-[10ch]'
         : 'w-[9ch]';
 
-  return `${width} px-3 py-1.5 text-sm text-right tabular-nums`;
+  const alignment = props.align === 'center'
+    ? 'text-center'
+    : props.align === 'left'
+      ? 'text-left'
+      : 'text-right';
+
+  return `${width} px-3 py-1.5 text-sm ${alignment} tabular-nums`;
 });
 
 const clampInt = (n: number, min: number, max: number) => {

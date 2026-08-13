@@ -1,4 +1,9 @@
 <script setup lang="ts">
+const route = useRoute()
+const storyDestination = computed(() => route.query.mobileShell === '1'
+  ? { path: '/app/story', query: { mobileShell: '1' } }
+  : '/app/story')
+
 const emit = defineEmits<{
   createPhase: []
   createEvent: []
@@ -6,17 +11,26 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <MobileLedgerCard label="My Story" icon="i-lucide-milestone" class="mobile-today-story">
+  <MobileLedgerCard label="My Story" icon="ri:signpost-line" class="mobile-today-story home-dashboard-card">
+    <template #action>
+      <NuxtLink
+        :to="storyDestination"
+        class="mobile-today-card-action"
+        aria-label="View My Story"
+        title="View My Story"
+      >
+        <UIcon name="i-lucide-arrow-up-right" class="size-5" aria-hidden="true" />
+      </NuxtLink>
+    </template>
+
     <div class="mobile-today-story-actions">
-      <button type="button" @click="emit('createEvent')">
-        <span class="mobile-today-story-icon"><UIcon name="i-lucide-bookmark-plus" class="size-5" /></span>
-        <span><strong>Add a memory</strong><small>Capture a moment from today</small></span>
-        <UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" />
-      </button>
       <button type="button" @click="emit('createPhase')">
-        <span class="mobile-today-story-icon"><UIcon name="i-lucide-milestone" class="size-5" /></span>
-        <span><strong>Start a phase</strong><small>Mark a new chapter</small></span>
-        <UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" />
+        <UIcon name="i-lucide-signpost" class="size-4" aria-hidden="true" />
+        <strong>New phase</strong>
+      </button>
+      <button type="button" @click="emit('createEvent')">
+        <UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />
+        <strong>Add event</strong>
       </button>
     </div>
   </MobileLedgerCard>

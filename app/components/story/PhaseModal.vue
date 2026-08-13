@@ -9,6 +9,8 @@ import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 
+const appApi = useAppApi();
+
 type DraftMediaFile = {
   id: string;
   file: File;
@@ -457,7 +459,7 @@ const refreshPhoneDraftMedia = async () => {
             handled = true;
           }
           if (res.draftItems.length > 0) {
-            const attachRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
+            const attachRes = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
               method: 'POST',
               body: { phaseId }
             });
@@ -481,8 +483,8 @@ const refreshPhoneDraftMedia = async () => {
     if (props.mode === 'edit' && props.phase?.id) {
       const phaseId = props.phase.id;
       const [targetResult, draftResult] = await Promise.allSettled([
-        $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media`),
-        $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`)
+        appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media`),
+        appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`)
       ]);
       if (!isCurrentRequest()) return;
 
@@ -493,7 +495,7 @@ const refreshPhoneDraftMedia = async () => {
       if (draftResult.status === 'fulfilled') {
         const draftItems = draftResult.value.items ?? [];
         if (draftItems.length > 0) {
-          const attachRes = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
+          const attachRes = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/attach`, {
             method: 'POST',
             body: { phaseId }
           });
@@ -507,7 +509,7 @@ const refreshPhoneDraftMedia = async () => {
     }
 
     try {
-      const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`);
+      const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`);
       const items = res.items ?? [];
       if (!isCurrentRequest()) return;
       phoneDraftMedia.value = items;
@@ -553,7 +555,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
   phoneSessionCreating.value = true;
   try {
-    const res = await $fetch<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
+    const res = await appApi.fetchApi<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
       method: 'POST',
       body: {
         scope: 'story-event-draft',
@@ -622,7 +624,7 @@ async function copyPhoneLink() {
 const removePhoneDraftMedia = async (mediaId: string) => {
   const draftId = phoneDraftId.value;
   if (!draftId) return;
-  const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/media/${encodeURIComponent(mediaId)}`, {
+  const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/media/${encodeURIComponent(mediaId)}`, {
     method: 'DELETE'
   });
   phoneDraftMedia.value = res.items ?? [];
@@ -640,7 +642,7 @@ const removeExistingMedia = async (mediaId: string) => {
   emit('phone-media-attached', phaseId, optimistic);
 
   try {
-    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media/${encodeURIComponent(mediaId)}`, {
+    const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media/${encodeURIComponent(mediaId)}`, {
       method: 'DELETE'
     });
     const items = res.items ?? [];
@@ -679,7 +681,7 @@ const reorderPhoneDraftMedia = async (ids: string[]) => {
   const previous = phoneDraftMedia.value;
   phoneDraftMedia.value = orderByIds(previous, ids);
   try {
-    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/order`, {
+    const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/order`, {
       method: 'PUT',
       body: { mediaIds: ids }
     });
@@ -700,7 +702,7 @@ const reorderExistingMedia = async (ids: string[]) => {
   emit('phone-media-attached', phaseId, optimistic);
 
   try {
-    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media/order`, {
+    const res = await appApi.fetchApi<{ items: StoryEventMediaItem[] }>(`/api/story/phases/${encodeURIComponent(phaseId)}/media/order`, {
       method: 'PUT',
       body: { mediaIds: ids }
     });
@@ -718,7 +720,7 @@ const discardPhoneDraft = async () => {
   const draftId = phoneDraftId.value;
   if (!draftId || completedSave.value) return;
   if (!phoneDraftMedia.value.length && !phoneSession.value) return;
-  await $fetch(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' }).catch(() => {});
+  await appApi.fetchApi(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' }).catch(() => {});
   phoneDraftMedia.value = [];
 };
 
