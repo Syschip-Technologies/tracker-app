@@ -1509,40 +1509,47 @@ button.mobile-ledger-card:active,
   background: var(--mobile-ledger-card);
   box-shadow: var(--mobile-ledger-shadow);
 }
-.mobile-habits-summary-main { min-height: 30px; display: flex; align-items: stretch; }
-.mobile-habits-summary-ratio {
-  min-width: 55px;
-  display: flex;
-  align-self: center;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  line-height: 1;
-}
-.mobile-habits-summary-ratio strong { font-size: 19px; font-weight: 850; color: var(--mobile-ledger-heading); }
-.mobile-habits-summary-ratio span { font-size: 13px; font-weight: 750; color: var(--mobile-ledger-muted); }
-.mobile-habits-summary-divider { width: 1px; flex: 0 0 auto; margin: 0 12px 0 7px; background: var(--habit-banner-divider); }
-.mobile-habits-summary-activity {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 1px 4px;
-}
-.mobile-habits-summary-activity > span {
-  min-width: 3px;
-  max-width: 18px;
-  height: 7px;
-  flex: 1 1 12px;
+.mobile-habits-summary-progress {
+  --mobile-habits-progress: 0%;
+  position: relative;
+  height: 28px;
+  overflow: hidden;
+  border: 1px solid var(--mobile-ledger-border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--habit-banner-neutral-outline) 10%, transparent);
-  box-shadow: inset 0 0 0 1px var(--habit-banner-neutral-outline);
+  background: var(--mobile-ledger-habit-track);
 }
-.mobile-habits-summary-activity > span[data-logged="true"] {
-  background: var(--home-habit-accent-done);
-  box-shadow: none;
+.mobile-habits-summary-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--mobile-habits-progress);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--home-habit-accent-done) 72%, var(--mobile-ledger-card));
+  transition: width 220ms ease-out;
+}
+.mobile-habits-summary-progress-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 850;
+  line-height: 1;
+  color: var(--mobile-ledger-heading);
+}
+.mobile-habits-summary-progress-label-filled {
+  clip-path: inset(0 calc(100% - var(--mobile-habits-progress)) 0 0);
+  color: var(--habit-center-success);
+}
+.mobile-habits-summary-encouragement {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mobile-ledger-muted);
 }
 .mobile-habits-summary-statuses {
   display: grid;
@@ -2469,6 +2476,7 @@ button.mobile-ledger-card:active,
   .mobile-tab-primary-icon,
   .mobile-ledger-card,
   .mobile-habit-progress-fill,
+  .mobile-habits-summary-progress-fill,
   .mobile-habits-row,
   .mobile-habits-collapse-enter-active,
   .mobile-habits-collapse-leave-active,

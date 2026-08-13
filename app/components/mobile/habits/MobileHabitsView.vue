@@ -47,6 +47,12 @@ const presentedSections = computed(() => props.sections.map(section => ({
 })))
 const todayActivity = computed(() => props.todayActivity ?? [])
 const loggedTodayCount = computed(() => todayActivity.value.filter(Boolean).length)
+const loggedTodayPercent = computed(() => todayActivity.value.length
+  ? Math.round((loggedTodayCount.value / todayActivity.value.length) * 100)
+  : 0)
+const zeroProgressMessage = computed(() => todayActivity.value.length
+  ? 'Start with one small win'
+  : 'Nothing scheduled today')
 const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20'
 
 function openDetail(card: HabitCardSummary) {
@@ -98,19 +104,23 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
         <div
           class="mobile-habits-summary"
         >
-          <span class="sr-only">{{ loggedTodayCount }} of {{ todayActivity.length }} habits logged today</span>
-          <div v-if="todayActivity.length" class="mobile-habits-summary-main">
-            <div class="mobile-habits-summary-ratio" aria-hidden="true">
-              <strong>{{ loggedTodayCount }}</strong><span>/{{ todayActivity.length }}</span>
-            </div>
-            <div class="mobile-habits-summary-divider" aria-hidden="true" />
-            <div class="mobile-habits-summary-activity" aria-hidden="true">
-              <span
-                v-for="(logged, index) in todayActivity"
-                :key="index"
-                :data-logged="logged"
-              />
-            </div>
+          <div
+            v-if="loggedTodayCount"
+            class="mobile-habits-summary-progress"
+            role="progressbar"
+            aria-label="Habits logged today"
+            :aria-valuemin="0"
+            :aria-valuemax="todayActivity.length"
+            :aria-valuenow="loggedTodayCount"
+            :style="{ '--mobile-habits-progress': `${loggedTodayPercent}%` }"
+          >
+            <span class="mobile-habits-summary-progress-fill" aria-hidden="true" />
+            <strong class="mobile-habits-summary-progress-label">{{ loggedTodayCount }}/{{ todayActivity.length }}</strong>
+            <span class="mobile-habits-summary-progress-label mobile-habits-summary-progress-label-filled" aria-hidden="true">{{ loggedTodayCount }}/{{ todayActivity.length }}</span>
+          </div>
+          <div v-else class="mobile-habits-summary-encouragement">
+            <UIcon name="i-lucide-sparkles" class="size-3.5" />
+            <span>{{ zeroProgressMessage }}</span>
           </div>
           <div class="mobile-habits-summary-statuses" :class="{ 'mobile-habits-summary-statuses-only': !todayActivity.length }">
             <div v-for="status in props.statusCounts" :key="status.key" class="mobile-habits-summary-status" :data-section="status.key">
