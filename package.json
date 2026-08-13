@@ -7,7 +7,7 @@
     "dev:stable": "NUXT_DEV_DISABLE_HMR=1 node ./node_modules/nuxt/bin/nuxt.mjs dev",
     "build": "node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs build",
     "mobile:generate": "NUXT_PUBLIC_APP_TARGET=capacitor node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs generate",
-    "mobile:sync": "pnpm mobile:generate && pnpm exec cap sync",
+    "mobile:sync": "pnpm mobile:generate && pnpm exec cap sync && node scripts/normalize-capacitor-android.mjs",
     "mobile:open:ios": "pnpm exec cap open ios",
     "mobile:open:android": "pnpm exec cap open android",
     "preview": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler dev --remote --config wrangler.staging.jsonc",

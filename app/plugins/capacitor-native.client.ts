@@ -76,8 +76,10 @@ export default defineNuxtPlugin(async () => {
     listenerHandles.push(networkHandle)
   }
   await native.hideSplashWhenReady()
-  listenerHandles.push(...await setupPushNotificationListeners())
-  void native.registerPushIfAlreadyPermitted()
+  if (await native.isPushNotificationsConfigured()) {
+    listenerHandles.push(...await setupPushNotificationListeners())
+    void native.registerPushIfAlreadyPermitted()
+  }
 
   const appStateHandle = await App.addListener('appStateChange', ({ isActive }) => {
     if (!isActive) {
