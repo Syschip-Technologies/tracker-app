@@ -297,11 +297,11 @@ onBeforeUnmount(() => {
   <div ref="cardShell" class="mobile-today-resurfacing-shell">
     <div
       v-if="props.example"
-      class="flex items-center gap-2.5 rounded-t-md border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-2.5"
+      class="flex items-center rounded-t-md gap-3 border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-2.5"
       data-export-ignore="true"
     >
       <p class="min-w-0 flex-1 text-xs leading-relaxed text-toned">
-        This is an example memory. Add journal, My Story, and habit entries to see your own moments here.
+        This is an example "From Your Journey" card. <br> As you add entries, this space resurfaces your memories and achievements.
       </p>
       <button
         type="button"
