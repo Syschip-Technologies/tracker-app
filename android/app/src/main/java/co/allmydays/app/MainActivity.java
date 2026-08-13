@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NativeConfigPlugin.class);
         super.onCreate(savedInstanceState);
         applySurfaceFallbacks();
         configureWebViewHardening();
@@ -79,11 +80,14 @@ public class MainActivity extends BridgeActivity {
         applySurfaceFallbacks(webView);
     }
 
+    @SuppressWarnings("deprecation") // System bar colors remain required on Android 14 and earlier.
     private void applySurfaceFallbacks(WebView webView) {
         int backgroundColor = getColor(R.color.app_window_background);
         getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
-        getWindow().setStatusBarColor(backgroundColor);
-        getWindow().setNavigationBarColor(backgroundColor);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            getWindow().setStatusBarColor(backgroundColor);
+            getWindow().setNavigationBarColor(backgroundColor);
+        }
         getWindow().getDecorView().setBackgroundColor(backgroundColor);
         if (webView != null) {
             webView.setBackgroundColor(backgroundColor);

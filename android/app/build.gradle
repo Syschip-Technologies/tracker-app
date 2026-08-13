@@ -24,9 +24,16 @@ android {
     }
 }
 
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+def localAndroidLibraries = files(
+    fileTree(dir: 'libs', include: ['*.aar', '*.jar']),
+    fileTree(dir: '../capacitor-cordova-android-plugins/src/main/libs', include: ['*.aar', '*.jar'])
+)
+
+if (!localAndroidLibraries.isEmpty()) {
+    repositories {
+        flatDir {
+            dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+        }
     }
 }
 
