@@ -10,6 +10,7 @@ import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
 import { downloadBlob } from '~/utils/fileDownload'
+import { brandCardExport } from '~/utils/brandCardExport'
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -156,11 +157,9 @@ const downloadCardImage = async () => {
 
   exportingCard.value = true
   emit('seen', props.card)
-  exportRoot.dataset.exportSnapshot = 'true'
 
   try {
     await document.fonts?.ready
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     const { getFontEmbedCSS, toBlob } = await import('html-to-image')
     const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
     const rect = exportRoot.getBoundingClientRect()
@@ -183,7 +182,8 @@ const downloadCardImage = async () => {
     })
     if (!blob) throw new Error('Failed to render card image')
 
-    const download = await downloadBlob(blob, exportFileName.value)
+    const brandedBlob = await brandCardExport(blob, pixelRatio)
+    const download = await downloadBlob(brandedBlob, exportFileName.value)
     if (download.destination === 'documents') {
       showDownloadConfirmation(download.displayPath)
     }
@@ -194,7 +194,6 @@ const downloadCardImage = async () => {
       color: 'error'
     })
   } finally {
-    delete exportRoot.dataset.exportSnapshot
     exportingCard.value = false
   }
 }
@@ -461,10 +460,6 @@ onBeforeUnmount(() => {
         </div>
 
         <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption line-clamp-3">{{ mediaCaption }}</p>
-        <div class="mobile-today-resurfacing-export-brand" aria-hidden="true">
-          <span />
-          <strong>All My Days</strong>
-        </div>
       </article>
     </MobileLedgerCard>
   </div>

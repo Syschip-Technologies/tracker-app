@@ -1272,27 +1272,6 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 .mobile-today-story-memory .mobile-today-resurfacing-media { margin-top: 12px; }
 .mobile-today-phase-memory .mobile-today-resurfacing-media { margin-top: 9px; }
 .mobile-today-resurfacing-caption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--mobile-ledger-text); }
-.mobile-today-resurfacing-export-brand { display: none; }
-.mobile-today-resurfacing[data-export-snapshot="true"] .mobile-today-resurfacing-export-brand {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 11px;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--mobile-resurface-accent) 20%, transparent);
-  font-family: var(--font-display);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--mobile-ledger-muted) 82%, var(--mobile-resurface-accent));
-}
-.mobile-today-resurfacing-export-brand > span {
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--mobile-resurface-accent);
-}
 .mobile-download-confirmation-layer {
   position: fixed;
   z-index: 120;
