@@ -12,6 +12,35 @@ The web Habits page (`app/pages/app/habits.vue`) groups habits into four live bu
 
 ## Screens
 
+### Habits — Zero Progress · Quiet Tracks
+
+- **Recommended variant.** Every untouched row retains a faint progress baseline with a visible start node and goal terminus, so zero progress reads as a deliberate state rather than absent styling. Once logged, the existing semantic fill grows over this same track—no second progress language is introduced.
+- The small page-level summary acknowledges the shared state once (`0 started`) instead of repeating “not started” in every row. Goal values split the current value from its target to keep the right edge useful but visually quiet.
+- Non-daily cadence is a tertiary line inside that same trailing metric column (`1W`, `3D`), with no chip, icon, border, or status color. Daily cadence is omitted where the section already establishes “today”; the compact label appears identically in untouched, partial, on-track, and completed examples so the period context never has to be recalled from Habit Detail.
+- **◆ Note:** the introductory line appears only while every visible habit is untouched; after the first log, normal section and row status treatments take over.
+
+### Habits — Zero Progress · Action Lanes
+
+- Individual rounded lanes create stronger rhythm and separation when a section contains many visually identical untouched habits. A hollow readiness marker supplies a consistent scan target beside the goal value without behaving like a checkbox or claiming completion.
+- Habit icons receive a restrained primary-tinted stroke because they represent identity/action, not status; green, amber, and red remain reserved for actual progress outcomes. This variant is more tactile and inviting, but intentionally consumes slightly more vertical space than Quiet Tracks.
+- Cadence uses the same restrained metric-stack treatment as Quiet Tracks. Keeping it beneath the value preserves the fixed trailing column and avoids adding badge clutter to an already richer row treatment.
+- **◆ Note:** the readiness marker is informational and the whole row remains the tap target; it must not become a second quick-log control.
+
+### Habits — Mixed Progress · Quiet Tracks
+
+- Partial progress grows directly along the formerly empty baseline: amber for an open goal, green for an at-most habit that is safely on track, and a full green line plus endpoint/check when complete. Untouched rows keep the same faint baseline, allowing mixed states to scan without changing row geometry.
+- Semantic emphasis stays concentrated in the track, current value, and icon; the row surface remains neutral. This makes Quiet Tracks the lower-load option for users with very long habit lists.
+
+### Habits — Mixed Progress · Action Lanes
+
+- Partial lanes gain a low-saturation semantic wash and a compact radial progress marker; completed lanes use the same restrained green surface with a filled check. Icon treatment follows the lane state so the eye can scan identity and progress together.
+- This variant provides stronger reward and differentiation as progress accumulates, at the cost of more color and vertical separation. The trailing metric column uses the width required by its longest value, keeping every divider on one vertical axis. Values remain right-aligned while cadence is centered beneath them within that shared space.
+
+### Habits — Mixed Progress · Action Lanes · Centered Metrics
+
+- Direct comparison variant for the trailing metric treatment: lane fills, pie progress, cadence, and fixed divider position are unchanged, but both the progress value and cadence are centered inside the column to form one balanced stack.
+- The original Action Lanes mockup intentionally remains right-aligned, making alignment the only variable under review between the two progress-present variants.
+
 ### Habits — List · No History / Mini Bars History / Right-Aligned Vertical History
 
 - **Left-to-right fill replaces the ring.** Each row is its own progress surface: a translucent tone-colored wash grows from the row's left edge across its full width (`.hb-row-fill`, width = today's/current-period completion ratio), with icon, title, streak, and a trailing value (`1/4`, `1h/3h`, or a green check for a satisfied habit) layered on top. This directly follows `today.md`'s existing rule for the Today ledger — *"Habit progress uses fill width for quantity and color for state"* — so List now speaks the same visual language as Today's habit tiles instead of introducing a second progress idiom (the ring).

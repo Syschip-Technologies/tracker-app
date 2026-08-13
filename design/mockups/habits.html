@@ -205,6 +205,54 @@
     .hb-empty-day svg { width: 26px; height: 26px; color: var(--hb-faint); margin-bottom: 8px; }
     .hb-empty-day p { font-size: 12.5px; color: var(--hb-muted); font-family: var(--ff-body); }
 
+    /* ─── Dense zero-progress studies ─── */
+    .hb-zero-intro { margin: 8px 14px 2px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .hb-zero-intro-copy { min-width: 0; }
+    .hb-zero-intro-copy strong { display: block; font: 800 13px/1.2 var(--ff-display); color: var(--hb-ink); }
+    .hb-zero-intro-copy span { display: block; margin-top: 2px; font: 500 10.5px/1.3 var(--ff-body); color: var(--hb-muted); }
+    .hb-zero-summary { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid var(--hb-line); border-radius: 999px; font: 750 10px/1 var(--ff-body); color: var(--hb-muted); background: color-mix(in srgb, var(--hb-paper) 72%, transparent); }
+    .hb-zero-summary i { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--hb-faint); }
+
+    /* Variant A: the empty baseline remains visible, so 0 reads as a state rather than missing UI. */
+    .hb-list.tracked .hb-row-content { padding-bottom: 15px; }
+    .hb-zero-track { position: absolute; z-index: 2; left: 48px; right: 12px; bottom: 7px; height: 3px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--hb-faint) 15%, transparent); }
+    .hb-zero-track::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 6px; border-radius: inherit; background: var(--hb-faint); opacity: .5; }
+    .hb-zero-track::after { content: ''; position: absolute; top: 0; right: 0; width: 1px; height: 3px; background: var(--hb-faint); opacity: .55; }
+    .hb-zero-track.has-progress::before { width: var(--p, 0%); opacity: 1; }
+    .hb-zero-track.has-progress.warn::before { background: var(--hb-amber); }
+    .hb-zero-track.has-progress.success::before { background: var(--hb-green); }
+    .hb-zero-track.has-progress.err::before { background: var(--hb-red); }
+    .hb-zero-track.complete::after { width: 5px; height: 5px; top: -1px; border-radius: 50%; background: var(--hb-green); opacity: 1; }
+    .hb-zero-goal.on-track b { color: var(--hb-green); }
+    .hb-zero-goal.in-flight b { color: var(--hb-amber); }
+    .hb-zero-goal { width: 58px; flex: 0 0 58px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; font-family: var(--ff-display); white-space: nowrap; }
+    .hb-metric-main { width: 100%; display: flex; justify-content: flex-end; align-items: baseline; gap: 2px; }
+    .hb-zero-goal b { font-size: 12px; color: var(--hb-text); }
+    .hb-zero-goal small { font-size: 9.5px; color: var(--hb-faint); }
+    .hb-zero-dash { color: var(--hb-faint); font: 700 12px/1 var(--ff-display); }
+    .hb-cadence { align-self: stretch; text-align: center; font: 750 8px/1 var(--ff-body); letter-spacing: .055em; color: color-mix(in srgb, var(--hb-muted) 76%, transparent); text-transform: uppercase; }
+    .hb-complete-metric { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+
+    /* Variant B: separated action lanes trade a little density for stronger scan rhythm. */
+    .hb-lanes { display: grid; gap: 6px; margin: 0 10px; }
+    .hb-lanes .hb-row { min-height: 49px; border: 1px solid var(--hb-line); border-radius: 11px; background: var(--hb-paper); box-shadow: 0 1px 2px rgb(15 23 42/.035); }
+    .hb-lanes .hb-row + .hb-row { border-top: 1px solid var(--hb-line); }
+    .hb-lanes .hb-row-content { padding: 9px 10px; }
+    .hb-lanes .hb-row-icon { width: 28px; height: 28px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--hb-blue) 18%, var(--hb-line)); background: color-mix(in srgb, var(--hb-blue) 7%, var(--hb-paper)); color: color-mix(in srgb, var(--hb-blue) 68%, var(--hb-text)); }
+    .hb-lanes .hb-row.lane-warn { border-color: color-mix(in srgb, var(--hb-amber) 28%, var(--hb-line)); background: color-mix(in srgb, var(--hb-amber) 7%, var(--hb-paper)); }
+    .hb-lanes .hb-row.lane-success { border-color: color-mix(in srgb, var(--hb-green) 26%, var(--hb-line)); background: color-mix(in srgb, var(--hb-green) 7%, var(--hb-paper)); }
+    .hb-lanes .hb-row.lane-warn .hb-row-icon { border-color: color-mix(in srgb, var(--hb-amber) 35%, var(--hb-line)); background: var(--hb-amber-soft); color: var(--hb-amber); }
+    .hb-lanes .hb-row.lane-success .hb-row-icon { border-color: color-mix(in srgb, var(--hb-green) 34%, var(--hb-line)); background: var(--hb-green-soft); color: var(--hb-green); }
+    .hb-ready-mark { width: 18px; height: 18px; flex: 0 0 auto; display: grid; place-items: center; border: 1.5px solid color-mix(in srgb, var(--hb-faint) 70%, transparent); border-radius: 50%; }
+    .hb-ready-mark.partial { border-color: color-mix(in srgb, var(--hb-amber) 42%, var(--hb-line)); background: conic-gradient(var(--hb-amber) var(--p, 30%), transparent 0); box-shadow: inset 0 0 0 3px var(--hb-paper); }
+    .hb-lanes .hb-row-check { width: 20px; height: 20px; }
+    .hb-lane-metric { width: 68px; flex: 0 0 68px; padding-left: 8px; border-left: 1px solid var(--hb-divider); display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 3px; white-space: nowrap; }
+    .hb-lane-value { width: 100%; font: 750 11px/1 var(--ff-display); color: var(--hb-muted); text-align: right; }
+    .hb-lane-value.warn { color: var(--hb-amber); }
+    .hb-lane-value.success { color: var(--hb-green); }
+    .hb-lanes.centered-metrics .hb-lane-value { text-align: center; }
+    .hb-lanes .hb-sec { margin-inline: 4px; }
+
     /* ─── Detail screen ─── */
     /* Fixed header: title + goal + Progress/Chart tabs — sits above the scroll area so switching
        tabs never moves the tab control itself. The ring only ever renders inside the Progress
@@ -450,6 +498,173 @@
   </div>
 
   <div class="mockup-grid">
+
+    <!-- ═══════════ ZERO PROGRESS STUDY A · QUIET TRACKS ═══════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Habits — Zero Progress · Quiet Tracks</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen hb-screen">
+          <div class="hb-head">
+            <h1>Habits</h1>
+            <div class="hb-head-acts"><div class="hb-icon-btn"><svg><use href="#ic-drag"/></svg></div><div class="hb-icon-btn"><svg><use href="#ic-plus"/></svg></div></div>
+          </div>
+          <div class="hb-scroll">
+            <div class="hb-zero-intro">
+              <div class="hb-zero-intro-copy"><strong>A fresh start</strong><span>Nothing logged yet today</span></div>
+              <span class="hb-zero-summary"><i></i>0 started</span>
+            </div>
+            <div class="hb-sec"><div class="hb-sec-lbl">Due Today <span class="hb-sec-count due">10</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+            <div class="hb-list tracked">
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-briefcase"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Hours Worked</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0m</b><small>/3h</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-smartphone"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Phone Screen Time</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0m</b><small>/3h</small></span></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">No Junk Food</span></div></div><span class="hb-zero-dash">—</span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Weight</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0</b><small>/76kg</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Evening Routine</span></div></div><span class="hb-zero-dash">—</span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-square-check"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Take Medicine</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0</b><small>/3</small></span><em class="hb-cadence">3D</em></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-footprints"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Walking</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0</b><small>/5000</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Junk Food</span></div></div><span class="hb-zero-dash">—</span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Eating Out</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0</b><small>/2</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Coffee Cups</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0</b><small>/3</small></span><em class="hb-cadence">3D</em></span></div><span class="hb-zero-track"></span></div>
+            </div>
+            <div class="hb-sec"><div class="hb-sec-lbl">In Progress <span class="hb-sec-count prog">3</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+            <div class="hb-list tracked">
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Exercise</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0</b><small>/4</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Meditation</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0</b><small>/4</small></span><em class="hb-cadence">3D</em></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-footprints"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Jogging</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0m</b><small>/60m</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ ZERO PROGRESS STUDY B · ACTION LANES ═══════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Habits — Zero Progress · Action Lanes</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen hb-screen">
+          <div class="hb-head">
+            <h1>Habits</h1>
+            <div class="hb-head-acts"><div class="hb-icon-btn"><svg><use href="#ic-drag"/></svg></div><div class="hb-icon-btn"><svg><use href="#ic-plus"/></svg></div></div>
+          </div>
+          <div class="hb-scroll">
+            <div class="hb-zero-intro">
+              <div class="hb-zero-intro-copy"><strong>Ready when you are</strong><span>Tap a habit to log progress</span></div>
+              <span class="hb-zero-summary"><i></i>0 of 13</span>
+            </div>
+            <div class="hb-lanes">
+              <div class="hb-sec"><div class="hb-sec-lbl">Due Today <span class="hb-sec-count due">10</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-briefcase"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Hours Worked</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0m/3h</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-smartphone"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Phone Screen Time</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0m/3h</span></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">No Junk Food</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">—</span></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Weight</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/76kg</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Evening Routine</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">—</span></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-square-check"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Take Medicine</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/3</span><em class="hb-cadence">3D</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-footprints"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Walking</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/5000</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Junk Food</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">—</span></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Eating Out</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/2</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Coffee Cups</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/3</span><em class="hb-cadence">3D</em></span></div></div>
+              <div class="hb-sec"><div class="hb-sec-lbl">In Progress <span class="hb-sec-count prog">3</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Exercise</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/4</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Meditation</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/4</span><em class="hb-cadence">3D</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-footprints"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Jogging</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0m/60m</span><em class="hb-cadence">1W</em></span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ MIXED STATE STUDY A · QUIET TRACKS ═══════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Habits — Mixed Progress · Quiet Tracks</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen hb-screen">
+          <div class="hb-head"><h1>Habits</h1><div class="hb-head-acts"><div class="hb-icon-btn"><svg><use href="#ic-drag"/></svg></div><div class="hb-icon-btn"><svg><use href="#ic-plus"/></svg></div></div></div>
+          <div class="hb-scroll">
+            <div class="hb-zero-intro"><div class="hb-zero-intro-copy"><strong>Today is moving</strong><span>5 of 10 habits started</span></div><span class="hb-zero-summary" style="color:var(--hb-green); border-color:color-mix(in srgb,var(--hb-green) 28%,var(--hb-line));"><i style="border-color:var(--hb-green); background:var(--hb-green);"></i>2 done</span></div>
+            <div class="hb-sec"><div class="hb-sec-lbl">Due Today <span class="hb-sec-count due">5</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+            <div class="hb-list tracked">
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon attn"><svg><use href="#ic-briefcase"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Hours Worked</span></div></div><span class="hb-zero-goal in-flight"><span class="hb-metric-main"><b>1h</b><small>/3h</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track has-progress warn" style="--p:33%;"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon attn"><svg><use href="#ic-footprints"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Walking</span></div></div><span class="hb-zero-goal in-flight"><span class="hb-metric-main"><b>3200</b><small>/5000</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track has-progress warn" style="--p:64%;"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Weight</span></div></div><span class="hb-zero-goal"><span class="hb-metric-main"><b>0</b><small>/76kg</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon attn"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Coffee Cups</span></div></div><span class="hb-zero-goal in-flight"><span class="hb-metric-main"><b>1</b><small>/3</small></span><em class="hb-cadence">3D</em></span></div><span class="hb-zero-track has-progress warn" style="--p:33%;"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Evening Routine</span></div></div><span class="hb-zero-dash">—</span></div><span class="hb-zero-track"></span></div>
+            </div>
+            <div class="hb-sec"><div class="hb-sec-lbl">In Progress <span class="hb-sec-count prog">3</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+            <div class="hb-list tracked">
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon attn"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Exercise</span><span class="hb-streak"><svg><use href="#ic-flame"/></svg>3</span></div></div><span class="hb-zero-goal in-flight"><span class="hb-metric-main"><b>2</b><small>/4</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track has-progress warn" style="--p:50%;"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon" style="background:var(--hb-green-soft);color:var(--hb-green);"><svg><use href="#ic-smartphone"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Phone Screen Time</span></div></div><span class="hb-zero-goal on-track"><span class="hb-metric-main"><b>45m</b><small>/3h</small></span></span></div><span class="hb-zero-track has-progress success" style="--p:25%;"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon" style="background:var(--hb-green-soft);color:var(--hb-green);"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Eating Out</span></div></div><span class="hb-zero-goal on-track"><span class="hb-metric-main"><b>1</b><small>/2</small></span><em class="hb-cadence">1W</em></span></div><span class="hb-zero-track has-progress success" style="--p:50%;"></span></div>
+            </div>
+            <div class="hb-sec"><div class="hb-sec-lbl">Completed <span class="hb-sec-count done">2</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+            <div class="hb-list tracked">
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon" style="background:var(--hb-green-soft);color:var(--hb-green);"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">No Junk Food</span></div></div><div class="hb-row-check"><svg><use href="#ic-check"/></svg></div></div><span class="hb-zero-track has-progress success complete" style="--p:100%;"></span></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon" style="background:var(--hb-green-soft);color:var(--hb-green);"><svg><use href="#ic-square-check"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Take Medicine</span></div></div><div class="hb-complete-metric"><div class="hb-row-check"><svg><use href="#ic-check"/></svg></div><em class="hb-cadence">3D</em></div></div><span class="hb-zero-track has-progress success complete" style="--p:100%;"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ MIXED STATE STUDY B · ACTION LANES ═══════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Habits — Mixed Progress · Action Lanes</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen hb-screen">
+          <div class="hb-head"><h1>Habits</h1><div class="hb-head-acts"><div class="hb-icon-btn"><svg><use href="#ic-drag"/></svg></div><div class="hb-icon-btn"><svg><use href="#ic-plus"/></svg></div></div></div>
+          <div class="hb-scroll">
+            <div class="hb-zero-intro"><div class="hb-zero-intro-copy"><strong>Today is moving</strong><span>5 of 10 habits started</span></div><span class="hb-zero-summary" style="color:var(--hb-green); border-color:color-mix(in srgb,var(--hb-green) 28%,var(--hb-line));"><i style="border-color:var(--hb-green); background:var(--hb-green);"></i>2 done</span></div>
+            <div class="hb-lanes">
+              <div class="hb-sec"><div class="hb-sec-lbl">Due Today <span class="hb-sec-count due">5</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+              <div class="hb-row lane-warn"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-briefcase"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Hours Worked</span></div></div><span class="hb-ready-mark partial" style="--p:33%;"></span><span class="hb-lane-metric"><span class="hb-lane-value warn">1h/3h</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row lane-warn"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-footprints"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Walking</span></div></div><span class="hb-ready-mark partial" style="--p:64%;"></span><span class="hb-lane-metric"><span class="hb-lane-value warn">3200/5000</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Weight</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/76kg</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row lane-warn"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Coffee Cups</span></div></div><span class="hb-ready-mark partial" style="--p:33%;"></span><span class="hb-lane-metric"><span class="hb-lane-value warn">1/3</span><em class="hb-cadence">3D</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Evening Routine</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">—</span></span></div></div>
+              <div class="hb-sec"><div class="hb-sec-lbl">In Progress <span class="hb-sec-count prog">3</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+              <div class="hb-row lane-warn"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Exercise</span><span class="hb-streak"><svg><use href="#ic-flame"/></svg>3</span></div></div><span class="hb-ready-mark partial" style="--p:50%;"></span><span class="hb-lane-metric"><span class="hb-lane-value warn">2/4</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row lane-success"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-smartphone"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Phone Screen Time</span></div></div><span class="hb-ready-mark partial" style="--p:25%;border-color:var(--hb-green);background:conic-gradient(var(--hb-green) 25%,transparent 0);"></span><span class="hb-lane-metric"><span class="hb-lane-value success">45m/3h</span></span></div></div>
+              <div class="hb-row lane-success"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Eating Out</span></div></div><span class="hb-ready-mark partial" style="--p:50%;border-color:var(--hb-green);background:conic-gradient(var(--hb-green) 50%,transparent 0);"></span><span class="hb-lane-metric"><span class="hb-lane-value success">1/2</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-sec"><div class="hb-sec-lbl">Completed <span class="hb-sec-count done">2</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+              <div class="hb-row lane-success"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">No Junk Food</span></div></div><div class="hb-row-check"><svg><use href="#ic-check"/></svg></div><span class="hb-lane-metric"><span class="hb-lane-value success">Done</span></span></div></div>
+              <div class="hb-row lane-success"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-square-check"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Take Medicine</span></div></div><div class="hb-row-check"><svg><use href="#ic-check"/></svg></div><span class="hb-lane-metric"><span class="hb-lane-value success">3/3</span><em class="hb-cadence">3D</em></span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ MIXED STATE STUDY C · ACTION LANES · CENTERED METRICS ═══════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Habits — Mixed Progress · Action Lanes · Centered Metrics</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"></div></div>
+        <div class="screen hb-screen">
+          <div class="hb-head"><h1>Habits</h1><div class="hb-head-acts"><div class="hb-icon-btn"><svg><use href="#ic-drag"/></svg></div><div class="hb-icon-btn"><svg><use href="#ic-plus"/></svg></div></div></div>
+          <div class="hb-scroll">
+            <div class="hb-zero-intro"><div class="hb-zero-intro-copy"><strong>Today is moving</strong><span>5 of 10 habits started</span></div><span class="hb-zero-summary" style="color:var(--hb-green); border-color:color-mix(in srgb,var(--hb-green) 28%,var(--hb-line));"><i style="border-color:var(--hb-green); background:var(--hb-green);"></i>2 done</span></div>
+            <div class="hb-lanes centered-metrics">
+              <div class="hb-sec"><div class="hb-sec-lbl">Due Today <span class="hb-sec-count due">5</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+              <div class="hb-row lane-warn"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-briefcase"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Hours Worked</span></div></div><span class="hb-ready-mark partial" style="--p:33%;"></span><span class="hb-lane-metric"><span class="hb-lane-value warn">1h/3h</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row lane-warn"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-footprints"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Walking</span></div></div><span class="hb-ready-mark partial" style="--p:64%;"></span><span class="hb-lane-metric"><span class="hb-lane-value warn">3200/5000</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Weight</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">0/76kg</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row lane-warn"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Coffee Cups</span></div></div><span class="hb-ready-mark partial" style="--p:33%;"></span><span class="hb-lane-metric"><span class="hb-lane-value warn">1/3</span><em class="hb-cadence">3D</em></span></div></div>
+              <div class="hb-row"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-repeat"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Evening Routine</span></div></div><span class="hb-ready-mark"></span><span class="hb-lane-metric"><span class="hb-lane-value">—</span></span></div></div>
+              <div class="hb-sec"><div class="hb-sec-lbl">In Progress <span class="hb-sec-count prog">3</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+              <div class="hb-row lane-warn"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-activity"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Exercise</span><span class="hb-streak"><svg><use href="#ic-flame"/></svg>3</span></div></div><span class="hb-ready-mark partial" style="--p:50%;"></span><span class="hb-lane-metric"><span class="hb-lane-value warn">2/4</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-row lane-success"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-smartphone"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Phone Screen Time</span></div></div><span class="hb-ready-mark partial" style="--p:25%;border-color:var(--hb-green);background:conic-gradient(var(--hb-green) 25%,transparent 0);"></span><span class="hb-lane-metric"><span class="hb-lane-value success">45m/3h</span></span></div></div>
+              <div class="hb-row lane-success"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Eating Out</span></div></div><span class="hb-ready-mark partial" style="--p:50%;border-color:var(--hb-green);background:conic-gradient(var(--hb-green) 50%,transparent 0);"></span><span class="hb-lane-metric"><span class="hb-lane-value success">1/2</span><em class="hb-cadence">1W</em></span></div></div>
+              <div class="hb-sec"><div class="hb-sec-lbl">Completed <span class="hb-sec-count done">2</span></div><svg class="hb-sec-chev"><use href="#ic-chevron-down"/></svg></div>
+              <div class="hb-row lane-success"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-cookie"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">No Junk Food</span></div></div><div class="hb-row-check"><svg><use href="#ic-check"/></svg></div><span class="hb-lane-metric"><span class="hb-lane-value success">Done</span></span></div></div>
+              <div class="hb-row lane-success"><div class="hb-row-content"><div class="hb-row-icon"><svg><use href="#ic-square-check"/></svg></div><div class="hb-row-body"><div class="hb-row-title-line"><span class="hb-row-title">Take Medicine</span></div></div><div class="hb-row-check"><svg><use href="#ic-check"/></svg></div><span class="hb-lane-metric"><span class="hb-lane-value success">3/3</span><em class="hb-cadence">3D</em></span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- ═══════════ 1. HABITS — LIST · NO HISTORY ═══════════ -->
     <div class="mockup-cell">
