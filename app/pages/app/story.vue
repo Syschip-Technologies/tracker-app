@@ -3,6 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { buildStoryExampleEvent, buildStoryExamplePhase } from '~~/lib/domain/firstLoadExamples';
 import type { StoryEventMediaItem } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
@@ -69,6 +70,8 @@ const {
   storyTimeZone,
   storyDescriptionDisplayMode,
   weekStartsOn,
+  examplesDismissed,
+  dismissExample,
   setStoryBirthDate,
   persistNow,
   loading: prefsLoading
@@ -116,6 +119,19 @@ const storyLoadError = computed(() => {
 });
 const storyCanvasReady = computed(() => birthDateReady.value && dataReady.value && !storyLoading.value);
 const storyWaitingForData = computed(() => birthDateReady.value && !dataReady.value && !storyLoadError.value);
+const storyExample = computed(() => (
+  dataReady.value
+  && phases.value.length === 0
+  && events.value.length === 0
+  && !examplesDismissed.value.story
+    ? {
+        phase: buildStoryExamplePhase(),
+        event: buildStoryExampleEvent()
+      }
+    : null
+));
+const storyCanvasPhases = computed(() => storyExample.value ? [storyExample.value.phase] : phases.value);
+const storyCanvasEvents = computed(() => storyExample.value ? [storyExample.value.event] : events.value);
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -189,6 +205,7 @@ const openCreatePhase = (startDate?: string | null) => {
   phaseModalOpen.value = true;
 };
 const openEditPhase = (id: string) => {
+  if (id.startsWith('example-')) return;
   editingPhaseId.value = id;
   phaseModalMode.value = 'edit';
   phaseModalDefaultStartDate.value = null;
@@ -362,6 +379,7 @@ const openCreateEvent = (dateKey?: string) => {
   eventModalOpen.value = true;
 };
 const openEditEvent = (id: string) => {
+  if (id.startsWith('example-')) return;
   editingEventId.value = id;
   eventModalMode.value = 'edit';
   eventModalDefaultDate.value = null;
@@ -707,25 +725,34 @@ const handleConfirm = () => {
           class="flex items-center justify-center"
           style="min-height: calc(100dvh - var(--app-header-h, 56px) - 1.5rem);"
         >
-          <UCard class="w-full max-w-xl">
+          <UCard
+            class="w-full max-w-xl text-center"
+            :ui="{
+              root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+              header: 'px-6 pt-6 pb-3 sm:px-7 sm:pt-7',
+              body: 'px-6 py-4 sm:px-7',
+              footer: 'px-6 py-4 sm:px-7 sm:py-5'
+            }"
+          >
             <template #header>
               <div class="space-y-2">
-                <h1 class="font-display text-lg font-semibold tracking-tight">Set up My Story</h1>
-                <p class="text-sm text-muted leading-relaxed">
-                  Add your date of birth to start visualizing your story timeline.
+                <h1 class="font-display text-2xl font-semibold tracking-tight text-highlighted">Set up My Story</h1>
+                <p class="mx-auto max-w-md text-sm text-muted leading-relaxed">
+                  Add your birth date to anchor your timeline.
                 </p>
               </div>
             </template>
 
             <div class="space-y-4">
-              <div class="space-y-2">
-                <div class="space-y-2">
+              <div class="flex justify-center">
+                <div class="flex flex-col items-center space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
                   <DatePopoverPicker
                     v-model="formBirthDate"
                     :week-starts-on="weekStartsOn"
                     size="md"
-                    trigger-class="w-40"
+                    trigger-class="!w-36"
+                    overlay-gap-class="gap-1.5 -translate-x-1"
                     :min="minBirthDateIso"
                     :max="maxBirthDateIso"
                     :invalid="birthDateInvalid"
@@ -738,8 +765,8 @@ const handleConfirm = () => {
             </div>
 
             <template #footer>
-              <div class="flex justify-end">
-                <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleConfirm">
+              <div class="flex min-h-10 items-center justify-center">
+                <UButton color="neutral" variant="outline" class="app-soft-primary-action px-6" @click="handleConfirm">
                   Confirm
                 </UButton>
               </div>
@@ -783,12 +810,13 @@ const handleConfirm = () => {
             ref="storyCanvasRef"
             :birth-date="birthDateForCanvas"
             :time-zone="storyTimeZone"
-            :phases="phases"
-            :events="events"
+            :phases="storyCanvasPhases"
+            :events="storyCanvasEvents"
             :description-display-mode="storyDescriptionDisplayMode"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
             :section-mode="sectionMode"
+            :example-mode="!!storyExample"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"
@@ -796,6 +824,7 @@ const handleConfirm = () => {
             @viewport-date-change="storyViewportDateKey = $event"
             @create-phase="openCreatePhase($event)"
             @create-event="openCreateEvent($event)"
+            @hide-example="dismissExample('story')"
             @edit-phase="openEditPhase"
             @edit-event="openEditEvent"
           />

@@ -18,10 +18,13 @@ const props = defineProps<{
   maxWidth?: number;
   maxLines?: number;
   calculatedWidth?: number;
+  example?: boolean;
 }>();
 
 const emit = defineEmits<{
   click: [];
+  addTodayEntry: [];
+  clearExample: [];
 }>();
 
 // Parse date components
@@ -239,7 +242,9 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card group relative overflow-hidden rounded-md p-3 box-border shadow-none',
+      'journal-card group relative p-3 box-border shadow-none',
+      props.example ? 'journal-card--example rounded-md' : 'rounded-md',
+      props.example ? 'overflow-visible' : 'overflow-hidden',
       cardSurfaceClass,
       cardInteractionClass,
       cardMotionClass,
@@ -248,7 +253,11 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
-    <div v-if="hasMediaPreview" class="pointer-events-none absolute -inset-px overflow-hidden bg-neutral-100 dark:bg-neutral-900">
+    <div
+      v-if="hasMediaPreview"
+      class="pointer-events-none absolute -inset-px overflow-hidden bg-neutral-100 dark:bg-neutral-900"
+      :class="props.example ? 'rounded-md group-hover:rounded-b-none group-focus-within:rounded-b-none' : 'rounded-md'"
+    >
       <img
         :src="cardMediaSrc!"
         alt=""
@@ -286,5 +295,44 @@ const handleClick = () => {
         Today's entry
       </div>
     </div>
+
+    <div
+      v-if="props.example"
+      class="pointer-events-none absolute -left-px -right-px top-full z-40 box-border opacity-0 transition duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      @click.stop
+    >
+      <div class="rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-3 py-3 shadow-lg">
+        <p class="text-left text-sm leading-relaxed text-toned">
+          Example journal entry. Click to explore media and long-form writing.
+        </p>
+        <div class="my-2.5 h-px bg-[color:var(--ui-border)]" />
+        <div class="flex flex-wrap justify-center gap-2">
+          <UButton
+            label="Add Today's Entry"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="app-soft-primary-action"
+            @click.stop="emit('addTodayEntry')"
+          />
+          <UButton
+            label="Hide Example"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="app-soft-neutral-action"
+            @click.stop="emit('clearExample')"
+          />
+        </div>
+      </div>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.journal-card--example:hover,
+.journal-card--example:focus-within {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+</style>

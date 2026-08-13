@@ -108,6 +108,10 @@ type EventMediaPreviewTile = {
   itemStyle: Record<string, string>;
 };
 
+type StoryTitleSegment =
+  | { kind: 'text'; value: string }
+  | { kind: 'icon'; token: 'heart' | 'plane'; icon: string; label: string };
+
 type EventMediaStripView = {
   tiles: EventMediaPreviewTile[];
   contentStyle: Record<string, string>;
@@ -222,6 +226,7 @@ const props = defineProps<{
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
+  exampleMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -229,6 +234,7 @@ const emit = defineEmits<{
   'hover-month': [key: string | null];
   'create-phase': [defaultStartDate: string];
   'create-event': [defaultDate: string];
+  'hide-example': [];
   'edit-phase': [id: string];
   'edit-event': [id: string];
   'viewport-year-change': [year: number];
@@ -456,6 +462,34 @@ const lightboxOpen = ref(false);
 const lightboxItems = ref<StoryEventMediaItem[]>([]);
 const lightboxIndex = ref(0);
 const lightboxEventTitle = ref('');
+
+const storyTitleIconByToken = {
+  heart: { icon: 'i-lucide-heart', label: 'Heart' },
+  plane: { icon: 'i-lucide-plane', label: 'Travel' }
+} as const;
+
+const storyTitleSegments = (title: string): StoryTitleSegment[] => {
+  const segments: StoryTitleSegment[] = [];
+  const tokenPattern = /\{(heart|plane|aeroplane)\}/gi;
+  let cursor = 0;
+  const pushText = (value: string) => {
+    const normalised = value.replace(/\s+/g, ' ').trim();
+    if (normalised) segments.push({ kind: 'text', value: normalised });
+  };
+  for (const match of title.matchAll(tokenPattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) {
+      pushText(title.slice(cursor, index));
+    }
+    const token = match[1]?.toLowerCase() === 'heart' ? 'heart' : 'plane';
+    segments.push({ kind: 'icon', token, ...storyTitleIconByToken[token] });
+    cursor = index + match[0].length;
+  }
+  if (cursor < title.length) {
+    pushText(title.slice(cursor));
+  }
+  return segments.length ? segments : [{ kind: 'text', value: title.trim() }];
+};
 
 const nowKey = computed(() => todayKey());
 const safeEvents = computed<StoryEvent[]>(() => (
@@ -2318,7 +2352,8 @@ watch(viewportDateKey, (dateKey) => {
       <template v-for="layout in eventCardLayouts" :key="`event-card-${layout.entry.event.id}`">
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el as Element | null)"
-          class="group/card pointer-events-auto absolute overflow-hidden rounded-[14px]"
+          class="group/card pointer-events-auto absolute rounded-[14px]"
+          :class="props.exampleMode ? 'overflow-visible' : 'overflow-hidden'"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
@@ -2326,16 +2361,17 @@ watch(viewportDateKey, (dateKey) => {
             maxHeight: eventDescriptionExpanded(layout.entry.event.id) ? undefined : `${layout.previewPlan.maxCardHeight}px`,
             ...eventCardShellStyle(layout.entry.event.id),
             transition: 'box-shadow 180ms ease',
-            cursor: 'pointer'
+            cursor: props.exampleMode ? 'default' : 'pointer'
           }"
           @mouseenter="eventHoverEnter(layout.entry.event)"
           @mouseleave="eventHoverLeave"
-          @click="emit('edit-event', layout.entry.event.id)"
+          @click="!props.exampleMode && emit('edit-event', layout.entry.event.id)"
         >
           <!-- Photos: horizontal filmstrip with a single active-image wash behind it. -->
           <div
             v-if="layout.previewPlan.mediaItems.length"
             class="relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
+            :class="props.exampleMode ? 'rounded-t-[14px]' : ''"
             :style="{ height: `${layout.previewPlan.mediaHeight}px` }"
           >
             <img
@@ -2359,30 +2395,15 @@ watch(viewportDateKey, (dateKey) => {
                 :class="mediaStripTransitionClass(`event:${layout.entry.event.id}`)"
                 :style="[layout.previewPlan.stripStyle, eventMediaStripView(layout).contentStyle]"
               >
-                <button
+                <StoryMediaStripTile
                   v-for="tile in eventMediaStripView(layout).tiles"
                   :key="tile.media.id"
-                  type="button"
-                  class="relative flex h-full shrink-0 snap-center items-center justify-center overflow-visible bg-transparent"
-                  :style="tile.itemStyle"
-                  @click.stop="openLightbox(layout.entry.event.title, layout.previewPlan.mediaItems, tile.originalIndex)"
-                >
-                  <img
-                    :src="eventMediaUrl(tile.media)!"
-                    alt=""
-                    class="block h-full w-auto max-w-none rounded-[10px]"
-                    loading="lazy"
-                    decoding="async"
-                  >
-                  <span
-                    v-if="tile.media.mediaKind === 'video'"
-                    class="pointer-events-none absolute inset-0 flex items-center justify-center"
-                  >
-                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md">
-                      <UIcon name="i-lucide-play" class="ml-0.5 h-3.5 w-3.5 fill-current" />
-                    </span>
-                  </span>
-                </button>
+                  :media="tile.media"
+                  :src="eventMediaUrl(tile.media)!"
+                  :item-style="tile.itemStyle"
+                  :ariaLabel="tile.media.mediaKind === 'video' ? 'Open video' : 'Open photo'"
+                  @open="openLightbox(layout.entry.event.title, layout.previewPlan.mediaItems, tile.originalIndex)"
+                />
               </div>
             </div>
             <button
@@ -2417,6 +2438,7 @@ watch(viewportDateKey, (dateKey) => {
           <!-- Text body: distinct surface bg -->
           <div
             class="px-4 pb-4 pt-3"
+            :class="props.exampleMode ? 'rounded-b-none' : ''"
             :style="eventCardTextSurfaceStyle(layout.entry.event)"
           >
             <div
@@ -2425,8 +2447,19 @@ watch(viewportDateKey, (dateKey) => {
               :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
             <div class="flex items-center justify-between gap-3">
-              <h3 class="min-w-0 flex-1 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
-                {{ layout.entry.event.title }}
+              <h3 class="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
+                <template
+                  v-for="(segment, segmentIndex) in storyTitleSegments(layout.entry.event.title)"
+                  :key="`event-title-${layout.entry.event.id}-${segmentIndex}`"
+                >
+                  <span v-if="segment.kind === 'text'">{{ segment.value }}</span>
+                  <UIcon
+                    v-else
+                    :name="segment.icon"
+                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0"
+                    :aria-label="segment.label"
+                  />
+                </template>
               </h3>
               <span class="shrink-0 text-[12px] font-semibold uppercase tracking-widest tabular-nums text-[color:var(--story-event-card-local-title)]">
                 {{ eventDateLabel(layout.entry.event.eventDate) }}
@@ -2449,13 +2482,43 @@ watch(viewportDateKey, (dateKey) => {
               {{ layout.entry.event.description }}
             </p>
             <button
-              v-if="eventDescriptionCanExpand(layout)"
+              v-if="!props.exampleMode && eventDescriptionCanExpand(layout)"
               type="button"
               class="ml-auto mt-2 block text-right text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--story-event-card-local-title)] opacity-75 transition-opacity hover:opacity-100"
               @click.stop="setEventDescriptionExpanded(layout.entry.event.id, !eventDescriptionExpanded(layout.entry.event.id))"
             >
               {{ eventDescriptionExpanded(layout.entry.event.id) ? 'See less' : 'See more' }}
             </button>
+          </div>
+          <div
+            v-if="props.exampleMode"
+            class="absolute left-0 right-0 top-full z-40 rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 shadow-lg"
+            @click.stop
+          >
+            <p class="text-left text-sm leading-relaxed text-toned">
+              This is an example Memory. <br />Memories are dated events, with optional photos, videos, and descriptions.
+            </p>
+            <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
+            <div class="flex flex-wrap justify-center gap-2">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                class="app-soft-primary-action"
+                @click.stop="emit('create-event', nowKey)"
+              >
+                Add Memory
+              </UButton>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                class="app-soft-neutral-action"
+                @click.stop="emit('hide-example')"
+              >
+                Hide Example
+              </UButton>
+            </div>
           </div>
         </div>
       </template>
@@ -2495,18 +2558,20 @@ watch(viewportDateKey, (dateKey) => {
           :ref="(el) => setPhaseMarkerRef(marker.phase.id, el as Element | null)"
           role="button"
           tabindex="0"
-          class="group/phase-card pointer-events-auto absolute overflow-hidden rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+          class="group/phase-card pointer-events-auto absolute rounded-md text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
+          :class="props.exampleMode ? 'overflow-visible' : 'overflow-hidden'"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
           @focus="setMarkerHover(marker.phase.id)"
           @blur="setMarkerHover(null)"
-          @click="emit('edit-phase', marker.phase.id)"
-          @keydown.enter.prevent="emit('edit-phase', marker.phase.id)"
-          @keydown.space.prevent="emit('edit-phase', marker.phase.id)"
+          @click="!props.exampleMode && emit('edit-phase', marker.phase.id)"
+          @keydown.enter.prevent="!props.exampleMode && emit('edit-phase', marker.phase.id)"
+          @keydown.space.prevent="!props.exampleMode && emit('edit-phase', marker.phase.id)"
         >
           <div
             class="relative flex min-w-0 flex-col gap-2.5 overflow-hidden px-4 py-4.5 text-center"
+            :class="props.exampleMode ? 'rounded-t-md' : ''"
             :style="{
               ...phaseMarkerColorSurfaceStyle(marker),
               color: 'var(--story-phase-marker-text)',
@@ -2520,8 +2585,19 @@ watch(viewportDateKey, (dateKey) => {
               aria-hidden="true"
             />
             <div class="relative flex min-w-0 items-center justify-center">
-              <span class="break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
-                {{ marker.phase.title }}
+              <span class="inline-flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
+                <template
+                  v-for="(segment, segmentIndex) in storyTitleSegments(marker.phase.title)"
+                  :key="`phase-title-${marker.phase.id}-${segmentIndex}`"
+                >
+                  <span v-if="segment.kind === 'text'">{{ segment.value }}</span>
+                  <UIcon
+                    v-else
+                    :name="segment.icon"
+                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0"
+                    :aria-label="segment.label"
+                  />
+                </template>
               </span>
             </div>
             <div class="relative self-center whitespace-nowrap text-[12px] font-semibold uppercase leading-none tracking-widest tabular-nums text-[color:var(--story-category-card-title)]">
@@ -2548,30 +2624,15 @@ watch(viewportDateKey, (dateKey) => {
                 :class="mediaStripTransitionClass(`phase:${marker.phase.id}`)"
                 :style="[marker.previewPlan.stripStyle, phaseMediaStripView(marker).contentStyle]"
               >
-                <button
+                <StoryMediaStripTile
                   v-for="tile in phaseMediaStripView(marker).tiles"
                   :key="tile.media.id"
-                  type="button"
-                  class="relative flex h-full shrink-0 snap-center items-center justify-center overflow-visible bg-transparent"
-                  :style="tile.itemStyle"
-                  @click.stop="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
-                >
-                  <img
-                    :src="eventMediaUrl(tile.media)!"
-                    alt=""
-                    class="block h-full w-auto max-w-none rounded-[10px]"
-                    loading="lazy"
-                    decoding="async"
-                  >
-                  <span
-                    v-if="tile.media.mediaKind === 'video'"
-                    class="pointer-events-none absolute inset-0 flex items-center justify-center"
-                  >
-                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md">
-                      <UIcon name="i-lucide-play" class="ml-0.5 h-3.5 w-3.5 fill-current" />
-                    </span>
-                  </span>
-                </button>
+                  :media="tile.media"
+                  :src="eventMediaUrl(tile.media)!"
+                  :item-style="tile.itemStyle"
+                  :ariaLabel="tile.media.mediaKind === 'video' ? 'Open video' : 'Open photo'"
+                  @open="openLightbox(marker.phase.title, marker.previewPlan.mediaItems, tile.originalIndex)"
+                />
               </div>
             </div>
             <button
@@ -2603,7 +2664,7 @@ watch(viewportDateKey, (dateKey) => {
             </div>
           </div>
           <div
-            v-if="marker.previewPlan.descriptionLines > 0"
+            v-if="!props.exampleMode && marker.previewPlan.descriptionLines > 0"
             class="relative overflow-hidden px-4 pb-4"
             :class="marker.previewPlan.mediaItems.length ? 'pt-3' : 'pt-0'"
             :style="phaseMarkerColorSurfaceStyle(marker)"
@@ -2632,6 +2693,37 @@ watch(viewportDateKey, (dateKey) => {
             >
               {{ phaseDescriptionExpanded(marker.phase.id) ? 'See less' : 'See more' }}
             </button>
+          </div>
+          <div
+            v-if="props.exampleMode"
+            class="absolute left-0 right-0 top-full z-40 rounded-b-md border border-t-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 shadow-lg"
+            @click.stop
+          >
+            <p class="text-left text-sm leading-relaxed text-toned">
+              This is an example Phase. <br />
+              Phases are chapters or periods of your life that you'd like to remember.
+            </p>
+            <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
+            <div class="flex flex-wrap justify-center gap-2">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                class="app-soft-primary-action"
+                @click.stop="emit('create-phase', nowKey)"
+              >
+                Add Phase
+              </UButton>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                class="app-soft-neutral-action"
+                @click.stop="emit('hide-example')"
+              >
+                Hide Example
+              </UButton>
+            </div>
           </div>
         </div>
       </template>

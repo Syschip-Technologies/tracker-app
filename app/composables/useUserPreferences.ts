@@ -9,6 +9,8 @@ import {
   type UserPreferences,
   type ViewMode,
   type JournalLayout,
+  type JournalMobileView,
+  type JournalSortOrder,
   type ThemePreference,
   type BodyFont,
   type TitleFont,
@@ -18,6 +20,7 @@ import {
   type StoryDescriptionDisplayMode,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
+import type { ExampleVisibilityKey } from '~~/lib/domain/firstLoadExamples';
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
 import { cloneJournalStatusSeries, cloneJournalTags } from '~~/lib/domain/journal';
 import type { StoryCategory } from '~~/lib/domain/story';
@@ -203,6 +206,11 @@ export function useUserPreferences() {
   const today = useTodayDateParts();
   const currentYear = today.value.year;
   const currentMonth = today.value.month;
+  const todayDateKey = [
+    String(today.value.year).padStart(4, '0'),
+    String(today.value.month).padStart(2, '0'),
+    String(today.value.day).padStart(2, '0')
+  ].join('-');
 
   const clampYear = (value: number) => {
     if (Number.isNaN(value)) return currentYear;
@@ -496,6 +504,12 @@ export function useUserPreferences() {
         applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
       }
     }
+    if (!state.value.examplesFirstLoadedDate) {
+      state.value = {
+        ...state.value,
+        examplesFirstLoadedDate: todayDateKey
+      };
+    }
     // Always rehydrate story setup from local cache (demo mode + pre-auth),
     // so refreshing the story view doesn't lose DOB/lifespan.
     applyStorySetupCache(authUserId.value ?? null);
@@ -611,6 +625,16 @@ export function useUserPreferences() {
             ...response.prefs,
             storyBirthDate: state.value.storyBirthDate,
             storyTimeZone: state.value.storyTimeZone
+          });
+          applyPreferences(nextPrefs, { updatedAt: response.updatedAt });
+          await pushPreferences(state.value);
+          return;
+        }
+
+        if (!response.prefs.examplesFirstLoadedDate && state.value.examplesFirstLoadedDate) {
+          const nextPrefs = userPreferencesSchema.parse({
+            ...response.prefs,
+            examplesFirstLoadedDate: state.value.examplesFirstLoadedDate
           });
           applyPreferences(nextPrefs, { updatedAt: response.updatedAt });
           await pushPreferences(state.value);
@@ -834,6 +858,21 @@ export function useUserPreferences() {
       isDirty.value = true;
       schedulePersist();
     }
+  };
+
+  const setJournalMobileView = (value: JournalMobileView) => {
+    if (state.value.journalMobileView === value) return;
+    state.value = { ...state.value, journalMobileView: value };
+  };
+
+  const setJournalSortOrder = (value: JournalSortOrder) => {
+    if (state.value.journalSortOrder === value) return;
+    state.value = { ...state.value, journalSortOrder: value };
+  };
+
+  const setJournalCurrentMonthSummaryOpen = (value: boolean) => {
+    if (state.value.journalCurrentMonthSummaryOpen === value) return;
+    state.value = { ...state.value, journalCurrentMonthSummaryOpen: value };
   };
 
   const setSidebarPinned = (value: boolean) => {
@@ -1109,6 +1148,17 @@ export function useUserPreferences() {
     state.value = { ...state.value, dailyReminderTime: next };
   };
 
+  const dismissExample = (key: ExampleVisibilityKey) => {
+    if (state.value.examplesDismissed[key]) return;
+    state.value = {
+      ...state.value,
+      examplesDismissed: {
+        ...state.value.examplesDismissed,
+        [key]: true
+      }
+    };
+  };
+
   const persistNow = async () => {
     if (!import.meta.client) return;
     const uid = authUserId.value;
@@ -1157,6 +1207,9 @@ export function useUserPreferences() {
     mode: computed(() => state.value.mode),
     displayName: computed(() => state.value.displayName),
     journalLayout: computed(() => state.value.journalLayout),
+    journalMobileView: computed(() => state.value.journalMobileView),
+    journalSortOrder: computed(() => state.value.journalSortOrder),
+    journalCurrentMonthSummaryOpen: computed(() => state.value.journalCurrentMonthSummaryOpen),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     weekStartsOn: computed(() => state.value.weekStartsOn),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
@@ -1188,6 +1241,8 @@ export function useUserPreferences() {
     notificationsEnabled: computed(() => state.value.notificationsEnabled),
     dailyReminderEnabled: computed(() => state.value.dailyReminderEnabled),
     dailyReminderTime: computed(() => state.value.dailyReminderTime),
+    examplesDismissed: computed(() => state.value.examplesDismissed),
+    examplesFirstLoadedDate: computed(() => state.value.examplesFirstLoadedDate ?? todayDateKey),
     // neutralColor removed
     hydrated: computed(() => isHydrated.value),
     applying: computed(() => isApplying.value),
@@ -1199,6 +1254,9 @@ export function useUserPreferences() {
     setDisplayName,
     setMode,
     setJournalLayout,
+    setJournalMobileView,
+    setJournalSortOrder,
+    setJournalCurrentMonthSummaryOpen,
     setSidebarPinned,
     setMonthFlowWeekSeparator,
     setWeekStartsOn,
@@ -1229,6 +1287,7 @@ export function useUserPreferences() {
     setHabitChartModalPreference,
     setNotificationsEnabled,
     setDailyReminderEnabled,
-    setDailyReminderTime
+    setDailyReminderTime,
+    dismissExample
   };
 }

@@ -24,16 +24,17 @@ const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 
 const nativeOAuthCompleting = ref(false);
+const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
 const shouldHoldLoginScreen = computed(() => {
   if (nativeOAuthCompleting.value) {
     return true;
   }
 
-  if (!authBootstrapReady.value) {
+  if (isNativeRuntime.value && !authBootstrapReady.value) {
     return true;
   }
 
-  return !!user.value || !!session.value;
+  return isNativeRuntime.value && (!!user.value || !!session.value);
 });
 
 watch([user, session], () => {
@@ -61,10 +62,6 @@ watch(authBootstrapReady, (ready) => {
 }, { immediate: true });
 
 const activeTab = ref(0);
-const tabButtonClass = (index: number) => [
-  'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
-  activeTab.value === index ? 'login-auth-tab-selected' : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
-];
 
 watchEffect(() => {
   if (route.query.tab === 'signup') {
@@ -635,9 +632,16 @@ const handleGoogleSignIn = async () => {
 };
 
 const tabs = [
-  { label: 'Log in' },
-  { label: 'Sign up' }
+  { label: 'Log in', value: 0 },
+  { label: 'Sign up', value: 1 }
 ];
+const authFormValidateOn: Array<'input' | 'blur' | 'change' | 'focus'> = [];
+const authFormSeparator = {
+  label: 'or',
+  ui: {
+    border: 'border-[color:var(--login-auth-divider)]'
+  }
+};
 
 const signInFields = computed(() => [
   {
@@ -680,10 +684,10 @@ const providers = [
   {
     label: 'Google',
     icon: 'i-simple-icons-google',
-    color: 'neutral' as const,
+    color: 'primary' as const,
     variant: 'subtle' as const,
     size: 'lg' as const,
-    class: 'py-3',
+    class: 'login-auth-action py-3',
     onClick: handleGoogleSignIn,
   },
 ];
@@ -720,29 +724,38 @@ async function tryDemo() {
 
 <template>
   <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
-    <div v-if="shouldHoldLoginScreen" class="flex flex-col items-center gap-3 text-center">
+    <div v-if="shouldHoldLoginScreen" class="login-flow-card home-dashboard-card flex flex-col items-center gap-3 rounded-md px-6 py-5 text-center">
       <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-primary" />
       <div class="text-sm font-medium text-default">Checking your session</div>
     </div>
 
     <div v-else class="w-full max-w-sm">
       <div class="text-center mb-8">
-        <h1 class="text-3xl font-bold text-default mb-2">Welcome</h1>
+        <Logo class="mx-auto mb-4 h-12 w-12" />
+        <h1 class="text-3xl font-bold text-default mb-2">Welcome to All My Days</h1>
         <p class="text-sm text-muted">Sign in to your account or create a new one</p>
       </div>
 
-      <UCard class="w-full">
+      <UCard
+        :ui="{
+          root: 'login-auth-card login-flow-card home-dashboard-card w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+          header: 'relative',
+          body: 'relative border-t border-[color:var(--login-auth-divider)]'
+        }"
+      >
         <template #header>
-          <div class="flex gap-1 p-1 rounded-lg bg-muted/30">
-            <button
-              v-for="(tab, index) in tabs"
-              :key="index"
-              :class="tabButtonClass(index)"
-              @click="activeTab = index"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
+          <UTabs
+            v-model="activeTab"
+            :items="tabs"
+            :content="false"
+            color="primary"
+            variant="pill"
+            class="w-full"
+            :ui="{
+              list: 'login-auth-tabs-list w-full',
+              trigger: 'flex-1 p-3'
+            }"
+          />
         </template>
 
         <UAlert
@@ -784,8 +797,10 @@ async function tryDemo() {
               ref="signInForm"
               :fields="signInFields"
               :providers="providers"
+              :separator="authFormSeparator"
               :schema="signInSchema"
-              :submit="{ label: 'Sign in', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
+              :validate-on="authFormValidateOn"
+              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'subtle', size: 'lg', class: 'login-auth-action py-3' }"
               @submit="handleSignIn"
               @update:model-value="handleEmailUpdate"
             />
@@ -807,8 +822,10 @@ async function tryDemo() {
             <UAuthForm
               :fields="signUpFields"
               :providers="providers"
+              :separator="authFormSeparator"
               :schema="signUpSchema"
-              :submit="{ label: 'Create account', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
+              :validate-on="authFormValidateOn"
+              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'subtle', size: 'lg', class: 'login-auth-action py-3' }"
               @submit="handleSignUp"
             />
           </div>
@@ -817,23 +834,34 @@ async function tryDemo() {
       </UCard>
 
       <!-- Independent Demo Card (simple, no slot dividers) -->
-      <UCard class="w-full mt-4">
-        <div class="flex items-start gap-3">
+      <UCard
+        :ui="{
+          root: 'login-flow-card home-dashboard-card mt-4 w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+          body: 'relative'
+        }"
+      >
+        <div class="flex items-stretch gap-3">
           <UIcon name="i-lucide-flask-conical" class="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-          <div class="flex-1">
+          <div class="min-w-0 flex-1">
             <h3 class="font-semibold mb-1">Try Demo</h3>
-            <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
+            <p class="text-sm text-muted">Explore the app with sample data.</p>
+          </div>
+          <div class="w-px shrink-0 bg-[color:var(--home-panel-divider)]" />
+          <div class="flex shrink-0 items-center">
             <UButton
-              color="neutral"
-              variant="outline"
-              class="app-soft-primary-action"
+              color="primary"
+              variant="subtle"
+              class="login-auth-action justify-center px-3 py-2 text-center leading-tight"
               trailing-icon="i-lucide-arrow-right"
               size="sm"
               :loading="demoLoading"
               :disabled="loading || demoLoading"
               @click="tryDemo"
             >
-              Load Demo
+              <span class="leading-tight">
+                <span class="block">Load</span>
+                <span class="block">Demo</span>
+              </span>
             </UButton>
           </div>
         </div>

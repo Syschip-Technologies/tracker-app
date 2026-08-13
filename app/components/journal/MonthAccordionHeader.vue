@@ -24,9 +24,9 @@ type MonthTagSummary = {
 };
 
 type MonthOverview = {
-  capturedDays: number;
-  journalDays: number;
-  memoryDays: number;
+  entries: number;
+  journaled: number;
+  captures: number;
   topTags: MonthTagSummary[];
   statusSeries: MonthStatusSeriesSummary[];
 };
@@ -48,9 +48,9 @@ const detailsOpen = ref(false);
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const metrics = computed(() => ([
-  { label: 'Entries', value: props.overview.capturedDays, icon: 'i-lucide-calendar-heart' },
-  { label: 'Journal Logs', value: props.overview.journalDays, icon: 'i-lucide-notebook-pen' },
-  { label: 'Media', value: props.overview.memoryDays, icon: 'i-lucide-image' }
+  { label: 'Entries', value: props.overview.entries, icon: 'i-lucide-calendar-heart' },
+  { label: 'Journaled', value: props.overview.journaled, icon: 'i-lucide-notebook-pen' },
+  { label: 'Captures', value: props.overview.captures, icon: 'i-lucide-image' }
 ]));
 
 const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((series) => series.total > 0));

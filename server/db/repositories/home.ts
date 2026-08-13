@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
+import { FIRST_LOAD_EXAMPLES, FIRST_LOAD_EXAMPLE_MEDIA, buildJournalExample } from '~~/lib/domain/firstLoadExamples';
 import { normalizeJournalDayMetadata } from '~~/lib/domain/journal';
 import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
@@ -18,13 +19,14 @@ import {
   type HomePayload,
   type ResurfacingCardPayload,
   type ResurfacingCandidate,
+  type ResurfacingMedia,
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
-import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
+import { fetchUserPreferences, upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { parseImageDimensions } from '~~/server/utils/imageDimensions';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getDb } from '../client';
@@ -40,7 +42,8 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-06-12-video-player-v2';
+const HOME_RESURFACING_CACHE_VERSION = '2026-07-15-phase-start-only-v1';
+const HOME_RESURFACING_STORY_PRESENTATION_VERSION = 2;
 
 const parseJsonColumn = (value: string | null | undefined): unknown => {
   if (!value) return undefined;
@@ -495,6 +498,10 @@ function buildResurfacingStoryMediaItem(item: StoryEventMediaItem): ResurfacingM
   };
 }
 
+function mapStoryMediaItems(items: StoryEventMediaItem[]): ResurfacingCardPayload['media'] {
+  return items.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem);
+}
+
 function appendMediaItem(
   bucket: Map<string, ResurfacingCardPayload['media']>,
   key: string,
@@ -946,14 +953,15 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     headline: source.title,
     snippet: null,
     longText: null,
-    supportingText: narrative ? cleanSnippet(narrative, 120) : null,
+    supportingText: narrative ? cleanSnippet(narrative, 280) : null,
     layout,
     media: source.media,
     accentColorKey: source.colorKey,
     storyDetails: {
       kind: 'event',
       eventDate: source.date
-    }
+    },
+    presentationVersion: HOME_RESURFACING_STORY_PRESENTATION_VERSION
   });
 
   return {
@@ -975,7 +983,7 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
     resurfacingKey: buildResurfacingKey(source.sourceId, lookbackKind, source.date, forDate),
-    sourceKind: source.kind,
+    sourceKind: 'phase-start',
     sourceId: source.sourceId,
     sourceDate: source.date,
     lookbackKind,
@@ -992,12 +1000,13 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
       kind: 'phase',
       startDate: source.startDate,
       endDate: source.endDate
-    }
+    },
+    presentationVersion: HOME_RESURFACING_STORY_PRESENTATION_VERSION
   });
 
   return {
     candidateKey: card.candidateKey,
-    sourceKind: source.kind,
+    sourceKind: 'phase-start',
     sourceId: source.sourceId,
     sourceDate: source.date,
     exactDate: lookbackKind === 'week-year' ? anniversaryInYear(source.date, parseDateKey(forDate).getFullYear()) : forDate,
@@ -1125,45 +1134,6 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
   return sources;
 }
 
-async function loadStoryEventMedia(userId: string, forDate: string): Promise<Map<string, ResurfacingCardPayload['media']>> {
-  const db = getDb();
-  const rows = await db.all(sql`
-    SELECT
-      mem.event_id as eventId,
-      mem.media_id as mediaId,
-      m.media_kind as mediaKind,
-      m.original_content_type as originalContentType,
-      m.original_width as originalWidth,
-      m.original_height as originalHeight,
-      m.duration_ms as durationMs
-    FROM story_event_media mem
-    INNER JOIN story_events e
-      ON e.user_id = mem.user_id
-     AND e.id = mem.event_id
-    LEFT JOIN media m
-      ON m.user_id = mem.user_id
-     AND m.id = mem.media_id
-    WHERE mem.user_id = ${userId}
-      AND e.event_date < ${forDate}
-    ORDER BY e.event_date DESC, mem.sort_order ASC, mem.created_at ASC
-  `) as Array<{
-    eventId: string;
-    mediaId: string;
-    mediaKind: ResurfacingMediaItem['mediaKind'];
-    originalContentType: string | null;
-    originalWidth: number | null;
-    originalHeight: number | null;
-    durationMs: number | null;
-  }>;
-
-  const mediaByEventId = new Map<string, ResurfacingCardPayload['media']>();
-  for (const row of rows) {
-    appendMediaItem(mediaByEventId, row.eventId, buildResurfacingMediaItem(row));
-  }
-
-  return mediaByEventId;
-}
-
 async function loadTodayJournalCard(userId: string, forDate: string): Promise<HomeJournalCard> {
   const db = getDb();
   const row = await db
@@ -1250,6 +1220,77 @@ function buildHomeHabitsSummary(habits: Habit[], entriesByHabitId: Record<string
   });
 }
 
+function hasJournalCardContent(journal: HomeJournalCard): boolean {
+  return (
+    trimText(journal.summary).length > 0
+    || trimText(journal.journalEntry).length > 0
+    || Object.keys(journal.statusSelections ?? {}).length > 0
+    || (journal.tagIds?.length ?? 0) > 0
+    || journal.mediaCount > 0
+  );
+}
+
+async function hasAnyJournalContent(userId: string): Promise<boolean> {
+  const db = getDb();
+  const row = await db
+    .select({
+      value: sql<number>`1`
+    })
+    .from(days)
+    .leftJoin(dayMedia, and(eq(dayMedia.userId, days.userId), eq(dayMedia.dayDate, days.date)))
+    .where(and(
+      eq(days.userId, userId),
+      sql`(
+        length(trim(coalesce(${days.text}, ''))) > 0
+        OR length(trim(coalesce(${days.journalEntry}, ''))) > 0
+        OR coalesce(${days.statusSelectionsJson}, '{}') <> '{}'
+        OR coalesce(${days.tagIdsJson}, '[]') <> '[]'
+        OR ${dayMedia.mediaId} IS NOT NULL
+      )`
+    ))
+    .limit(1)
+    .get() as { value: number } | undefined;
+
+  return !!row;
+}
+
+function toExampleResurfacingMedia(item: typeof FIRST_LOAD_EXAMPLE_MEDIA.resurfacing1): ResurfacingMedia {
+  return {
+    mediaId: item.id,
+    mediaKind: item.mediaKind,
+    contentType: item.contentType,
+    originalUrl: item.originalUrl,
+    thumbUrl: item.thumbUrl,
+    aspect: item.aspect,
+    width: null,
+    height: null,
+    aspectRatio: null,
+    durationMs: null
+  };
+}
+
+function buildExampleResurfacingCard(firstLoadedDate: string): ResurfacingCardPayload {
+  const sourceDate = addMonths(firstLoadedDate, -12);
+  const sourceDateLabel = formatFullDate(sourceDate);
+
+  return resurfacingCardPayloadSchema.parse({
+    candidateKey: `example-resurfacing:${firstLoadedDate}`,
+    resurfacingKey: `example-resurfacing:${firstLoadedDate}`,
+    sourceKind: 'media-day',
+    sourceId: 'example-resurfacing',
+    sourceDate,
+    lookbackKind: 'exact-year',
+    dateLabel: sourceDateLabel,
+    badge: '1 year ago',
+    headline: sourceDateLabel,
+    snippet: "First date with Tyler. It was really warm and comfortable. Before I knew it, 3 hours had passed and I still didn't want to leave.",
+    longText: null,
+    supportingText: null,
+    layout: 'photo-full-caption',
+    media: [toExampleResurfacingMedia(FIRST_LOAD_EXAMPLE_MEDIA.resurfacing1)]
+  });
+}
+
 function exactLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
   const result: ResurfacingLookbackKind[] = [];
   const currentYear = parseDateKey(forDate).getFullYear();
@@ -1309,12 +1350,30 @@ function parseCachedResurfacingPayload(payloadJson: string | null): ResurfacingC
   }
 }
 
+function isStoryResurfacingPayload(payload: ResurfacingCardPayload): boolean {
+  return payload.sourceKind === 'story-event'
+    || payload.sourceKind === 'phase-start'
+    || payload.sourceKind === 'phase-end';
+}
+
+function isLegacyStoryPresentation(payload: ResurfacingCardPayload): boolean {
+  return isStoryResurfacingPayload(payload)
+    && payload.presentationVersion < HOME_RESURFACING_STORY_PRESENTATION_VERSION;
+}
+
+function isRetiredResurfacingPayload(payload: ResurfacingCardPayload): boolean {
+  // Keep legacy payloads parseable for history/analytics, but never select them again.
+  return payload.sourceKind === 'phase-end';
+}
+
 function buildCarryForwardCandidate(
   payload: ResurfacingCardPayload,
   shownDate: string,
   forDate: string
 ): InternalCandidate | null {
   if (payload.sourceKind === 'habit-milestone') return null;
+  if (isRetiredResurfacingPayload(payload)) return null;
+  if (isLegacyStoryPresentation(payload)) return null;
 
   const daysSinceShown = dayDistance(shownDate, forDate);
   if (daysSinceShown < 1 || daysSinceShown > 2) return null;
@@ -1388,7 +1447,9 @@ function buildSourceHash(candidates: InternalCandidate[]): string {
           candidate.card.headline,
           candidate.card.snippet,
           candidate.card.longText,
-          candidate.card.supportingText
+          candidate.card.supportingText,
+          candidate.card.storyDetails,
+          candidate.card.presentationVersion
         ])
         .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
     ]
@@ -1429,6 +1490,8 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
     cachedPayload.sourceKind === 'phase-start'
     && cachedPayload.storyDetails?.kind !== 'phase'
   ) return undefined;
+  if (isRetiredResurfacingPayload(cachedPayload)) return undefined;
+  if (isLegacyStoryPresentation(cachedPayload)) return undefined;
   // Carry-forward cards are derived from recent daily cache and must remain
   // eligible for re-evaluation so stale carried cards cannot stay frozen.
   if (cachedPayload.candidateKey.includes(':carry:')) return undefined;
@@ -1674,42 +1737,57 @@ async function selectResurfacingCard(
   const frozenSnapshot = readFrozenDailyResurfacingSnapshot(cached);
   if (frozenSnapshot) return frozenSnapshot;
 
-  const eventMediaById = await loadStoryEventMedia(userId, forDate);
   const recentDailyCaches = await readRecentDailyCaches(userId, addDays(forDate, -2), forDate);
   const eventSources: EventSource[] = events
     .filter((event) => event.eventDate < forDate)
-    .map((event) => ({
-      sourceId: `event:${event.id}`,
-      date: event.eventDate,
-      title: event.title,
-      description: event.description ?? null,
-      colorKey: event.colorKey,
-      media: eventMediaById.get(event.id) ?? [],
-      sourceHash: hashValue([
-        event.id,
-        event.eventDate,
-        event.title,
-        event.description,
-        event.colorKey,
-        event.updatedAt,
-        (eventMediaById.get(event.id) ?? []).map((item) => item.mediaId)
-      ])
-    }));
+    .map((event) => {
+      const eventMedia = mapStoryMediaItems(event.media);
+      return {
+        sourceId: `event:${event.id}`,
+        date: event.eventDate,
+        title: event.title,
+        description: event.description ?? null,
+        colorKey: event.colorKey,
+        media: eventMedia,
+        sourceHash: hashValue([
+          event.id,
+          event.eventDate,
+          event.title,
+          event.description,
+          event.colorKey,
+          event.updatedAt,
+          eventMedia.map((item) => item.mediaId)
+        ])
+      };
+    });
 
   const phaseStartSources: PhaseStartSource[] = phases
     .filter((phase) => phase.startDate < forDate)
-    .map((phase) => ({
-      sourceId: `phase:${phase.id}:start`,
-      date: phase.startDate,
-      startDate: phase.startDate,
-      endDate: phase.endDate,
-      title: phase.title,
-      description: phase.description ?? null,
-      kind: 'phase-start',
-      colorKey: phase.colorKey,
-      media: phase.media.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem),
-      sourceHash: hashValue([phase.id, 'start', phase.startDate, phase.description, phase.colorKey, phase.updatedAt, phase.media.map((item) => item.id)])
-    }));
+    .map((phase) => {
+      const phaseMedia = mapStoryMediaItems(phase.media);
+      return {
+        sourceId: `phase:${phase.id}:start`,
+        date: phase.startDate,
+        title: phase.title,
+        startDate: phase.startDate,
+        endDate: phase.endDate,
+        description: phase.description ?? null,
+        kind: 'phase-start' as const,
+        colorKey: phase.colorKey,
+        media: phaseMedia,
+        sourceHash: hashValue([
+          phase.id,
+          'start',
+          phase.startDate,
+          phase.endDate,
+          phase.title,
+          phase.description,
+          phase.colorKey,
+          phase.updatedAt,
+          phaseMedia.map((item) => item.mediaId)
+        ])
+      };
+    });
 
   const habitMilestoneSources = buildHabitMilestoneSources(habits, entriesByHabitId, forDate).filter((item) => item.date < forDate);
   const recentHabitSeenKeys = habitMilestoneSources
@@ -1801,9 +1879,10 @@ async function selectResurfacingCard(
 }
 
 export async function fetchHomePayload(userId: string, requestedDate?: string | null): Promise<HomePayload> {
+  const loadDate = todayKey();
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
-    : todayKey();
+    : loadDate;
   const [journal, phases, events, habits, daySources, preferences] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
@@ -1826,13 +1905,29 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     Promise.resolve(buildHomeHabitsSummary(habits, entriesByHabitId, forDate)),
     selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId)
   ]);
+  const resolvedPreferences = preferences.prefs.examplesFirstLoadedDate
+    ? preferences
+    : await upsertUserPreferences(userId, { examplesFirstLoadedDate: loadDate });
+  const firstLoadedDate = resolvedPreferences.prefs.examplesFirstLoadedDate ?? loadDate;
+  const dismissed = resolvedPreferences.prefs.examplesDismissed;
+  const hasJournalContent = hasJournalCardContent(journal) || await hasAnyJournalContent(userId);
+  const hasStoryContent = phases.length > 0 || events.length > 0;
+  const hasHabitContent = habits.length > 0;
 
   return homePayloadSchema.parse({
     forDate,
-    greetingName: preferences.prefs.displayName,
+    greetingName: resolvedPreferences.prefs.displayName,
     journal,
     activePhases,
     habits: habitsSummary,
-    resurfacing
+    resurfacing,
+    examples: {
+      journal: !hasJournalContent && !dismissed.journal ? buildJournalExample(firstLoadedDate) : null,
+      story: !hasStoryContent && !dismissed.story ? FIRST_LOAD_EXAMPLES.story : null,
+      habits: !hasHabitContent && !dismissed.habits ? FIRST_LOAD_EXAMPLES.habits : null,
+      resurfacing: !resurfacing && !dismissed.resurfacing
+        ? buildExampleResurfacingCard(firstLoadedDate)
+        : null
+    }
   });
 }

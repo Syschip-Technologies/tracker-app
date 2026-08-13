@@ -44,8 +44,9 @@
   --mobile-ledger-shadow: 0 1px 4px rgb(15 23 42 / 0.06), 0 6px 16px -12px rgb(15 23 42 / 0.25);
   --mobile-ledger-heading: var(--color-slate-900);
   --mobile-ledger-text: var(--color-slate-700);
-  --mobile-ledger-muted: var(--color-slate-500);
-  --mobile-ledger-faint: var(--color-slate-400);
+  --mobile-ledger-muted: var(--color-slate-600);
+  --mobile-ledger-faint: var(--color-slate-500);
+  --mobile-ledger-placeholder: color-mix(in srgb, var(--mobile-ledger-faint) 58%, var(--mobile-ledger-card));
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: #dfe9f8;
@@ -130,10 +131,20 @@
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 17%, white 83%);
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
   --app-soft-primary-text: color-mix(in srgb, var(--ui-primary) 98%, white);
+  --login-auth-action-bg: color-mix(in srgb, var(--ui-primary) 12%, var(--home-panel-bg) 88%);
+  --login-auth-action-hover-bg: color-mix(in srgb, var(--ui-primary) 16%, var(--home-panel-bg) 84%);
+  --login-auth-action-text: var(--app-soft-primary-text);
+  --login-auth-tab-selected-bg: var(--login-auth-action-bg);
+  --login-auth-tab-selected-text: var(--login-auth-action-text);
   --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 72%, var(--ui-border) 28%);
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 62%, var(--ui-border) 38%);
   --app-soft-secondary-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
   --app-soft-secondary-text: var(--ui-text);
+  --example-helper-bg: var(--home-panel-bg);
+  --example-helper-button-bg: color-mix(in srgb, var(--home-panel-bg) 88%, var(--ui-text-muted) 12%);
+  --example-helper-button-hover-bg: color-mix(in srgb, var(--home-panel-bg) 76%, var(--ui-text-muted) 24%);
+  --example-helper-button-border: color-mix(in srgb, var(--home-panel-bg) 62%, var(--ui-text-muted) 38%);
+  --example-helper-button-hover-border: color-mix(in srgb, var(--home-panel-bg) 54%, var(--ui-text-muted) 46%);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 58%, var(--light-palette-100) 42%);
   --habit-modal-flat-bg: color-mix(in srgb, white 14%, var(--light-palette-200) 86%);
   --habit-modal-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
@@ -187,7 +198,7 @@
   --habit-band-progress-alpha: 90%;
   --habit-banner-bg: color-mix(in srgb, var(--tracker-card-bg) 96%, var(--ui-bg));
   --habit-banner-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
-  --habit-banner-divider: color-mix(in srgb, var(--ui-border) 68%, transparent);
+  --habit-banner-divider: color-mix(in srgb, var(--ui-border) 88%, var(--ui-text-muted) 12%);
   --habit-banner-track: color-mix(in srgb, var(--ui-border) 80%, transparent);
   --habit-banner-connector: color-mix(in srgb, var(--ui-border) 86%, transparent);
   --habit-banner-dot-border: color-mix(in srgb, var(--ui-color-neutral-500) 58%, var(--ui-border));
@@ -233,8 +244,8 @@
   --habit-state-error-surface: color-mix(in srgb, var(--journal-red-bg) 99%, var(--ui-bg));
   --habit-state-error-border: color-mix(in srgb, var(--journal-red-bg) 32%, var(--ui-border));
   --habit-state-error-fill: color-mix(in srgb, var(--habit-tile-error-bg) 52%, var(--ui-bg));
-  --habit-history-fill-success: var(--habit-state-success-fill);
-  --habit-history-fill-warning: color-mix(in srgb, var(--habit-state-warning-fill) 84%, var(--ui-bg));
+  --habit-history-fill-success: color-mix(in srgb, var(--habit-tile-success-bg) 92%, var(--ui-bg));
+  --habit-history-fill-warning: color-mix(in srgb, var(--habit-state-warning-fill) 92%, var(--ui-bg));
   --habit-history-fill-error: color-mix(in srgb, var(--habit-state-error-fill) 15%, var(--journal-red-badge));
 
   /* Habits tile fills (keep opaque so band progress doesn't bleed through). */
@@ -291,17 +302,17 @@
   --tracker-card-accent-bottom-strength: 7%;
   --tracker-card-accent-top-target: rgb(255 255 255 / 0.44);
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.18);
-  --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 60%, var(--light-palette-200) 40%);
-  --home-panel-elevated-bg: color-mix(in srgb, white 34%, var(--light-palette-100) 66%);
-  --home-panel-divider: color-mix(in srgb, var(--light-palette-300) 46%, white 54%);
+  --home-panel-bg: color-mix(in srgb, var(--light-palette-100) 52%, var(--light-palette-200) 48%);
+  --home-panel-elevated-bg: color-mix(in srgb, white 26%, var(--light-palette-100) 74%);
+  --home-panel-divider: color-mix(in srgb, var(--light-palette-300) 62%, var(--home-panel-bg) 38%);
   --home-panel-shadow: 0 20px 34px -26px rgb(15 23 42 / 0.14), 0 8px 16px -18px rgb(15 23 42 / 0.06);
   --home-panel-highlight: rgb(255 255 255 / 0.16);
   --home-panel-muted: color-mix(in srgb, white 38%, var(--light-palette-100) 62%);
   --home-panel-input-bg: color-mix(in srgb, white 34%, var(--light-palette-50) 66%);
   --home-panel-tile-shadow: 0 10px 18px -18px rgb(15 23 42 / 0.06);
-  --home-panel-glass-top: rgb(255 255 255 / 0.1);
-  --home-panel-glass-mid: rgb(255 255 255 / 0.04);
-  --home-panel-glass-bottom: color-mix(in srgb, var(--light-palette-200) 16%, transparent);
+  --home-panel-glass-top: color-mix(in srgb, var(--light-palette-300) 13%, transparent);
+  --home-panel-glass-mid: color-mix(in srgb, var(--light-palette-300) 6%, transparent);
+  --home-panel-glass-bottom: color-mix(in srgb, var(--light-palette-300) 18%, transparent);
   --home-panel-secondary-action-bg: var(--home-panel-elevated-bg);
   --home-panel-secondary-action-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
   --home-panel-secondary-action-hover: color-mix(in srgb, white 28%, var(--light-palette-200) 72%);
@@ -314,6 +325,8 @@
   --home-card-accent-radial-focus-y: 47%;
   --home-card-accent-radial-midpoint: 52%;
   --home-card-accent-radial-end: 86%;
+  --home-resurfacing-card-accent-top-strength: var(--home-card-accent-top-strength);
+  --home-resurfacing-card-accent-bottom-strength: var(--home-card-accent-bottom-strength);
   --journal-card-tint-strength: 22%;
   --home-story-tile-bg: var(--ui-bg);
   --home-story-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 88%, var(--light-palette-100) 12%);
@@ -335,11 +348,11 @@
   --app-skeleton-highlight: rgb(255 255 255 / 0.28);
   --app-skeleton-shadow: rgb(15 23 42 / 0.05);
   --app-skeleton-wash: rgb(255 255 255 / 0.14);
-  --home-journal-saving-bg: color-mix(in srgb, var(--color-emerald-500) 18%, var(--habit-modal-flat-bg));
-  --home-journal-saving-text: color-mix(in srgb, var(--color-emerald-500) 78%, var(--ui-text));
+  --home-journal-saving-bg: color-mix(in srgb, var(--color-green-500) 18%, var(--habit-modal-flat-bg));
+  --home-journal-saving-text: color-mix(in srgb, var(--color-green-500) 78%, var(--ui-text));
   --home-journal-saving-icon-bg: transparent;
-  --home-journal-saved-bg: color-mix(in srgb, var(--color-emerald-500) 18%, var(--habit-modal-flat-bg));
-  --home-journal-saved-text: color-mix(in srgb, var(--color-emerald-500) 78%, var(--ui-text));
+  --home-journal-saved-bg: color-mix(in srgb, var(--color-green-500) 18%, var(--habit-modal-flat-bg));
+  --home-journal-saved-text: color-mix(in srgb, var(--color-green-500) 78%, var(--ui-text));
   --home-journal-saved-icon-bg: transparent;
   --journal-card-entry-icon: color-mix(in srgb, var(--ui-text-highlighted) 76%, var(--ui-text-muted));
   --story-phase-fill-strength: 34%;
@@ -348,7 +361,9 @@
   --story-active-chip-border-strength: 35%;
   --story-active-chip-text-strength: 72%;
   --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 72%, var(--ui-text-highlighted));
-  --resurface-habit-accent: var(--journal-green-bg);
+  --resurface-journal-accent: var(--color-blue-500);
+  --resurface-story-accent: var(--color-amber-500);
+  --resurface-habit-accent: var(--color-green-500);
   --resurface-habit-surface: color-mix(in srgb, var(--resurface-habit-accent) 7%, var(--ui-bg));
   --resurface-habit-surface-soft: color-mix(in srgb, var(--resurface-habit-accent) 4%, var(--ui-bg));
   --resurface-accent-glow: color-mix(in srgb, var(--resurface-accent) 8%, transparent);
@@ -428,6 +443,11 @@
   --story-phase-emerald-500: oklch(67% 0.135 162);
   --story-phase-emerald-700: oklch(53% 0.13 166);
   --story-phase-emerald-800: oklch(41% 0.1 168);
+  --story-phase-green-200: var(--color-green-200);
+  --story-phase-green-300: var(--color-green-300);
+  --story-phase-green-500: var(--color-green-500);
+  --story-phase-green-700: var(--color-green-700);
+  --story-phase-green-800: var(--color-green-800);
   --story-phase-amber-200: oklch(91% 0.095 86);
   --story-phase-amber-300: oklch(84% 0.15 78);
   --story-phase-amber-500: oklch(75% 0.155 67);
@@ -1016,10 +1036,31 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
 .mobile-today-habits .mobile-ledger-card-body { padding: 0; }
 
 .mobile-today-statuses {
+  margin-top: 8px;
   padding: 9px 12px 11px;
   border-top: 0;
 }
-.mobile-today-status-summaries {
+
+.mobile-journal-summary::placeholder {
+  color: var(--mobile-ledger-placeholder);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5rem;
+  opacity: 1;
+}
+
+.mobile-journal-editor .is-editor-empty:first-child::before {
+  color: var(--mobile-ledger-placeholder);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.75rem;
+  opacity: 1;
+}
+
+.mobile-today-status-summaries,
+.mobile-today-status-tabs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2333,8 +2374,8 @@ button.mobile-ledger-card:active,
   --mobile-ledger-shadow: 0 1px 4px rgb(0 0 0 / 0.4), 0 8px 20px -14px rgb(0 0 0 / 0.7);
   --mobile-ledger-heading: var(--color-neutral-50);
   --mobile-ledger-text: var(--ui-color-neutral-200);
-  --mobile-ledger-muted: var(--ui-color-neutral-400);
-  --mobile-ledger-faint: var(--ui-color-neutral-500);
+  --mobile-ledger-muted: var(--ui-color-neutral-300);
+  --mobile-ledger-faint: var(--ui-color-neutral-400);
   --mobile-ledger-field: color-mix(in srgb, var(--ui-bg) 70%, black);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: #14233b;
@@ -2390,10 +2431,20 @@ button.mobile-ledger-card:active,
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 50%, var(--ui-bg));
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
   --app-soft-primary-text: var(--color-white);
+  --login-auth-action-bg: color-mix(in srgb, var(--ui-primary) 34%, var(--home-panel-bg) 66%);
+  --login-auth-action-hover-bg: color-mix(in srgb, var(--ui-primary) 42%, var(--home-panel-bg) 58%);
+  --login-auth-action-text: color-mix(in srgb, white 94%, var(--ui-primary) 6%);
+  --login-auth-tab-selected-bg: color-mix(in srgb, var(--ui-primary) 42%, var(--home-panel-bg) 58%);
+  --login-auth-tab-selected-text: var(--login-auth-action-text);
   --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 76%, var(--ui-color-neutral-700) 24%);
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 66%, var(--ui-color-neutral-700) 34%);
   --app-soft-secondary-border: color-mix(in srgb, var(--ui-color-neutral-600) 34%, var(--ui-border));
   --app-soft-secondary-text: var(--ui-text);
+  --example-helper-bg: color-mix(in srgb, var(--home-panel-bg) 92%, white 8%);
+  --example-helper-button-bg: color-mix(in srgb, var(--home-panel-bg) 76%, white 16%);
+  --example-helper-button-hover-bg: color-mix(in srgb, var(--home-panel-bg) 68%, white 24%);
+  --example-helper-button-border: color-mix(in srgb, var(--home-panel-bg) 74%, white 22%);
+  --example-helper-button-hover-border: color-mix(in srgb, var(--home-panel-bg) 66%, white 30%);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 72%, var(--ui-color-neutral-700) 28%);
   --habit-modal-flat-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --habit-modal-divider: color-mix(in srgb, white 12%, var(--ui-border) 88%);
@@ -2447,7 +2498,7 @@ button.mobile-ledger-card:active,
   --habit-band-progress-alpha: 70%;
   --habit-banner-bg: color-mix(in srgb, var(--tracker-card-bg) 96%, var(--ui-bg));
   --habit-banner-border: color-mix(in srgb, var(--tracker-card-border) 92%, var(--ui-border));
-  --habit-banner-divider: color-mix(in srgb, var(--tracker-card-inner-ring) 90%, transparent);
+  --habit-banner-divider: color-mix(in srgb, white 18%, var(--tracker-card-inner-ring) 82%);
   --habit-banner-track: color-mix(in srgb, var(--ui-border) 88%, transparent);
   --habit-banner-connector: color-mix(in srgb, var(--ui-color-neutral-500) 64%, transparent);
   --habit-banner-dot-border: color-mix(in srgb, var(--ui-color-neutral-400) 68%, var(--ui-border));
@@ -2553,7 +2604,7 @@ button.mobile-ledger-card:active,
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.01);
   --home-panel-bg: color-mix(in srgb, var(--ui-color-neutral-800) 92%, black 8%);
   --home-panel-elevated-bg: color-mix(in srgb, var(--ui-bg) 94%, var(--ui-color-neutral-700) 6%);
-  --home-panel-divider: rgb(255 255 255 / 0.08);
+  --home-panel-divider: rgb(255 255 255 / 0.13);
   --home-panel-shadow: 0 26px 36px -24px rgb(0 0 0 / 0.58), 0 12px 18px -14px rgb(0 0 0 / 0.34);
   --home-panel-highlight: rgb(255 255 255 / 0.035);
   --home-panel-muted: color-mix(in srgb, var(--ui-bg-muted) 72%, black 28%);
@@ -2574,6 +2625,8 @@ button.mobile-ledger-card:active,
   --home-card-accent-radial-focus-y: 54%;
   --home-card-accent-radial-midpoint: 58%;
   --home-card-accent-radial-end: 92%;
+  --home-resurfacing-card-accent-top-strength: var(--home-card-accent-top-strength);
+  --home-resurfacing-card-accent-bottom-strength: var(--home-card-accent-bottom-strength);
   --journal-card-tint-strength: 22%;
   --home-story-tile-bg: var(--home-panel-elevated-bg);
   --home-story-tile-hover-bg: var(--home-panel-elevated-bg);
@@ -2590,11 +2643,11 @@ button.mobile-ledger-card:active,
   --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
   --home-active-phase-pill-border: var(--app-soft-primary-border);
   --home-active-phase-pill-text: var(--app-soft-primary-text);
-  --home-journal-saving-bg: color-mix(in srgb, var(--color-emerald-500) 18%, var(--habit-modal-flat-bg));
-  --home-journal-saving-text: color-mix(in srgb, var(--color-emerald-500) 78%, var(--ui-text));
+  --home-journal-saving-bg: color-mix(in srgb, var(--color-green-500) 18%, var(--habit-modal-flat-bg));
+  --home-journal-saving-text: color-mix(in srgb, var(--color-green-500) 78%, var(--ui-text));
   --home-journal-saving-icon-bg: transparent;
-  --home-journal-saved-bg: color-mix(in srgb, var(--color-emerald-500) 18%, var(--habit-modal-flat-bg));
-  --home-journal-saved-text: color-mix(in srgb, var(--color-emerald-500) 78%, var(--ui-text));
+  --home-journal-saved-bg: color-mix(in srgb, var(--color-green-500) 18%, var(--habit-modal-flat-bg));
+  --home-journal-saved-text: color-mix(in srgb, var(--color-green-500) 78%, var(--ui-text));
   --home-journal-saved-icon-bg: transparent;
   --journal-card-entry-icon: color-mix(in srgb, white 82%, var(--ui-text-muted) 18%);
   --story-phase-fill-strength: 34%;
@@ -2603,7 +2656,9 @@ button.mobile-ledger-card:active,
   --story-active-chip-border-strength: 35%;
   --story-active-chip-text-strength: 72%;
   --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 70%, var(--ui-text-muted));
-  --resurface-habit-accent: color-mix(in srgb, var(--journal-green-bg) 52%, var(--color-green-500) 48%);
+  --resurface-journal-accent: var(--color-blue-500);
+  --resurface-story-accent: var(--color-amber-500);
+  --resurface-habit-accent: var(--color-green-500);
   --resurface-habit-surface: color-mix(in srgb, var(--resurface-habit-accent) 14%, var(--ui-bg));
   --resurface-habit-surface-soft: color-mix(in srgb, var(--resurface-habit-accent) 9%, var(--ui-bg));
   --resurface-accent-glow: color-mix(in srgb, var(--resurface-accent) 8%, transparent);
@@ -2683,6 +2738,11 @@ button.mobile-ledger-card:active,
   --story-phase-emerald-500: oklch(69% 0.16 162);
   --story-phase-emerald-700: oklch(55% 0.16 166);
   --story-phase-emerald-800: oklch(44% 0.12 168);
+  --story-phase-green-200: var(--color-green-200);
+  --story-phase-green-300: var(--color-green-300);
+  --story-phase-green-500: var(--color-green-500);
+  --story-phase-green-700: var(--color-green-700);
+  --story-phase-green-800: var(--color-green-800);
   --story-phase-amber-200: oklch(94% 0.12 86);
   --story-phase-amber-300: oklch(87% 0.18 78);
   --story-phase-amber-500: oklch(78% 0.17 67);
@@ -2749,7 +2809,7 @@ button.mobile-ledger-card:active,
   --journal-green-badge: var(--color-green-700);
 
   /* Brand mapping: lighter shade on dark */
-  --ui-primary: var(--color-blue-500);
+  --ui-primary: var(--color-blue-400);
   --ui-primary-foreground: var(--ui-color-neutral-950);
   --ui-secondary: var(--ui-color-secondary-400);
 
@@ -3179,8 +3239,8 @@ body.app-fullscreen-viewport-lock {
   --resurface-accent: var(--home-resurfacing-accent-journal);
   --home-card-accent: var(--resurface-accent);
   --resurface-photo-surface: color-mix(in srgb, var(--home-card-accent) 12%, var(--home-panel-elevated-bg));
-  --home-card-accent-top-strength: 40%;
-  --home-card-accent-bottom-strength: 12%;
+  --home-card-accent-top-strength: var(--home-resurfacing-card-accent-top-strength);
+  --home-card-accent-bottom-strength: var(--home-resurfacing-card-accent-bottom-strength);
 }
 
 .home-resurfacing-card--journal,
@@ -3198,7 +3258,7 @@ body.app-fullscreen-viewport-lock {
 
 .home-resurfacing-card--habit {
   --resurface-accent: var(--home-resurfacing-accent-habit);
-  --home-card-accent: var(--resurface-habit-accent);
+  --home-card-accent: var(--resurface-accent);
 }
 
 .home-resurfacing-section-ornament {
@@ -3266,6 +3326,12 @@ body.app-fullscreen-viewport-lock {
     inset 0 -20px 32px -30px color-mix(in srgb, var(--home-panel-glass-bottom) 80%, transparent);
 }
 
+.login-flow-card {
+  --home-card-accent: transparent;
+  --home-card-accent-top-strength: 0%;
+  --home-card-accent-bottom-strength: 0%;
+}
+
 .home-dashboard-tile {
   border-color: transparent;
   background: var(--home-panel-elevated-bg);
@@ -3305,11 +3371,10 @@ body.app-fullscreen-viewport-lock {
 }
 
 .home-dashboard-input {
-  border-color: transparent;
+  border-color: transparent !important;
   background: var(--home-panel-input-bg);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.04),
-    inset 0 0 0 1px color-mix(in srgb, var(--home-panel-divider) 82%, transparent);
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .home-section-link {
@@ -3374,7 +3439,9 @@ body.app-fullscreen-viewport-lock {
 }
 
 .home-journal-primary-action {
-  border: 0 !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: var(--app-soft-primary-border) !important;
   background: var(--app-soft-primary-bg) !important;
   color: var(--app-soft-primary-text) !important;
   box-shadow: none !important;
@@ -3386,7 +3453,7 @@ body.app-fullscreen-viewport-lock {
 
 .home-journal-primary-action:hover,
 .home-journal-primary-action:focus-visible {
-  border: 0 !important;
+  border-color: var(--app-soft-primary-border) !important;
   background: var(--app-soft-primary-hover-bg) !important;
   color: var(--app-soft-primary-text) !important;
   box-shadow: none !important;
@@ -3436,6 +3503,29 @@ body.app-fullscreen-viewport-lock {
   transform: none;
 }
 
+.app-soft-neutral-action {
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: var(--example-helper-button-border) !important;
+  background: var(--example-helper-button-bg) !important;
+  color: var(--ui-text) !important;
+  box-shadow: none !important;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease,
+    color 160ms ease !important;
+}
+
+.app-soft-neutral-action:hover,
+.app-soft-neutral-action:focus-visible {
+  border-color: var(--example-helper-button-hover-border) !important;
+  background: var(--example-helper-button-hover-bg) !important;
+  color: var(--ui-text) !important;
+  box-shadow: none !important;
+  transform: none;
+}
+
 .app-soft-primary-surface {
   border-color: var(--app-soft-primary-border);
   background: var(--app-soft-primary-bg);
@@ -3443,19 +3533,43 @@ body.app-fullscreen-viewport-lock {
   box-shadow: none;
 }
 
-.login-auth-tab-selected {
-  border-color: var(--app-soft-primary-border) !important;
-  background: var(--app-soft-primary-bg) !important;
-  color: var(--app-soft-primary-text) !important;
-  box-shadow: none !important;
+.login-auth-tabs-list {
+  background: color-mix(in srgb, var(--home-panel-input-bg) 84%, var(--home-panel-bg) 16%) !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--home-panel-divider) 36%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--home-panel-highlight) 80%, transparent);
 }
 
-.login-auth-tab-selected:hover,
-.login-auth-tab-selected:focus-visible {
-  border-color: var(--app-soft-primary-border) !important;
-  background: var(--app-soft-primary-hover-bg) !important;
-  color: var(--app-soft-primary-text) !important;
-  box-shadow: none !important;
+.login-auth-tabs-list [data-slot="indicator"] {
+  top: 0 !important;
+  bottom: 0 !important;
+  background: var(--login-auth-tab-selected-bg) !important;
+}
+
+.login-auth-tabs-list [data-slot="trigger"][data-state="active"] {
+  color: var(--login-auth-tab-selected-text) !important;
+}
+
+.login-auth-card {
+  --login-auth-divider: var(--home-panel-divider);
+}
+
+.login-auth-card > [data-slot="body"] {
+  border-top: 1px solid var(--login-auth-divider) !important;
+}
+
+.login-auth-action {
+  background: var(--login-auth-action-bg) !important;
+  color: var(--login-auth-action-text) !important;
+  font-weight: 600;
+}
+
+.login-auth-action:hover,
+.login-auth-action:focus-visible {
+  background: var(--login-auth-action-hover-bg) !important;
+  color: var(--login-auth-action-text) !important;
 }
 
 .app-soft-secondary-action {

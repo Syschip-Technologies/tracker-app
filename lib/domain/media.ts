@@ -2,6 +2,8 @@ export const MEDIA_KIND_VALUES = ['image', 'video'] as const;
 
 export type MediaKind = typeof MEDIA_KIND_VALUES[number];
 
+export const MAX_DAY_MEDIA_ITEMS = 50;
+
 export const IMAGE_MEDIA_CONTENT_TYPES = [
   'image/jpeg',
   'image/png',

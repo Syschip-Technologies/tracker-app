@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { defineAsyncComponent } from 'vue';
+import { FIRST_LOAD_EXAMPLES } from '~~/lib/domain/firstLoadExamples';
 import type {
   HabitCardSummary,
   HabitProgressLayout,
@@ -36,7 +37,15 @@ const { isDemoMode } = useDemoMode();
 const toast = useToast();
 const modalOpeningId = ref<string | null>(null);
 
-const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill, weekStartsOn } = useUserPreferences();
+const {
+  habitsShowHistoryFooter,
+  habitsSectionCollapse,
+  habitsShowStreakPill,
+  habitsUsePartialFill,
+  weekStartsOn,
+  examplesDismissed,
+  dismissExample
+} = useUserPreferences();
 
 const todayKey = useTodayKeyState();
 const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
@@ -64,6 +73,11 @@ const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractio
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
+const habitsExample = computed(() => (
+  activeHabits.value.length === 0 && !examplesDismissed.value.habits
+    ? FIRST_LOAD_EXAMPLES.habits
+    : null
+));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
   Object.fromEntries(activeHabits.value.map((habit) => [habit.id, habit])) as Record<string, Habit>
 );
@@ -102,7 +116,14 @@ const confirmDeleting = computed(() => {
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
-const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
+const habitCardGridBaseClass = 'mx-auto grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
+
+function habitCardGridClassFor(count: number): string {
+  if (count <= 1) return `${habitCardGridBaseClass} max-w-[20rem]`;
+  if (count === 2) return `${habitCardGridBaseClass} max-w-[42rem]`;
+  if (count === 3) return `${habitCardGridBaseClass} max-w-[64rem]`;
+  return `${habitCardGridBaseClass} max-w-none`;
+}
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -115,6 +136,120 @@ function formatDateKey(date: Date): string {
     String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0')
   ].join('-');
+}
+
+function addDaysKey(dateKey: string, days: number): string {
+  const date = parseDateKey(dateKey);
+  date.setDate(date.getDate() + days);
+  return formatDateKey(date);
+}
+
+const exampleHabit = computed<Habit>(() => {
+  const now = '2024-01-01T00:00:00.000Z';
+  const startDate = addDaysKey(todayKey.value, -48);
+  return {
+    id: 'example-habit',
+    title: FIRST_LOAD_EXAMPLES.habits.title,
+    description: 'Read for 120 minutes each week.',
+    startDate,
+    endDate: null,
+    missedEntryMode: 'neutral',
+    sortOrder: 0,
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null,
+    hasEntries: true,
+    currentConfig: {
+      id: 'example-habit-config',
+      habitId: 'example-habit',
+      effectiveFrom: startDate,
+      trackingMode: 'measured',
+      direction: 'at-least',
+      boolean: null,
+      measured: {
+        category: 'time',
+        unit: 'min',
+        timeFormat: 'minutes',
+        goalValue: 120,
+        goalUnit: 'min',
+        cadenceInterval: 1,
+        cadenceUnit: 'week'
+      },
+      createdAt: now,
+      updatedAt: now
+    }
+  };
+});
+
+const exampleHabitEntries = computed<HabitEntry[]>(() => (
+  (() => {
+    const now = '2024-01-01T00:00:00.000Z';
+    const habit = exampleHabit.value;
+    const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
+    const completedTotals = [135, 150, 95, 125, 140, 110];
+    const completedPeriods: Array<{ start: string; end: string }> = [];
+    let cursor = addDaysKey(currentBounds.start, -1);
+
+    while (completedPeriods.length < completedTotals.length) {
+      const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
+      completedPeriods.unshift(bounds);
+      cursor = addDaysKey(bounds.start, -1);
+    }
+
+    const clampToPeriod = (dateKey: string, start: string, end: string) => {
+      if (dateKey < start) return start;
+      if (dateKey > end) return end;
+      return dateKey;
+    };
+
+    const entries: HabitEntry[] = [];
+    const pushEntry = (id: string, entryDate: string, valueNumber: number) => {
+      entries.push({
+        id,
+        habitId: 'example-habit',
+        entryDate,
+        valueNumber,
+        valueCount: null,
+        valueParts: null,
+        note: null,
+        createdAt: now,
+        updatedAt: now
+      });
+    };
+
+    completedPeriods.forEach((period, index) => {
+      const total = completedTotals[index] ?? 120;
+      const firstValue = Math.round(total * 0.58);
+      const secondValue = total - firstValue;
+      const firstDate = clampToPeriod(addDaysKey(period.start, 1), period.start, period.end);
+      const secondDate = clampToPeriod(addDaysKey(period.end, -1), period.start, period.end);
+      pushEntry(`example-habit-entry-${index}-a`, firstDate, firstValue);
+      pushEntry(`example-habit-entry-${index}-b`, secondDate === firstDate ? period.end : secondDate, secondValue);
+    });
+
+    pushEntry('example-habit-entry-current-a', clampToPeriod(addDaysKey(todayKey.value, -2), currentBounds.start, todayKey.value), 55);
+    pushEntry('example-habit-entry-current-b', todayKey.value, 35);
+
+    return entries;
+  })()
+));
+
+const exampleHabitVisible = computed(() => activeHabits.value.length === 0 && !!habitsExample.value);
+
+function isExampleHabit(habit: Pick<Habit, 'id'>): boolean {
+  return exampleHabitVisible.value && habit.id === exampleHabit.value.id;
+}
+
+function entriesForHabit(habit: Habit): HabitEntry[] {
+  if (isExampleHabit(habit)) return exampleHabitEntries.value;
+  return entriesByHabit.value[habit.id] || [];
+}
+
+function entryForHabitDate(habit: Habit, dateKey: string): HabitEntry | undefined {
+  if (isExampleHabit(habit)) {
+    return exampleHabitEntries.value.find((entry) => entry.entryDate === dateKey);
+  }
+  return byDate.value[dateKey]?.[habit.id];
 }
 
 function addDays(dateKey: string, days: number): string {
@@ -577,7 +712,7 @@ function markerVisualForDay(
   dateKey: string,
   periodStatus: ReturnType<typeof getHabitPeriodStatus>
 ): HabitPeriodMarker {
-  const entry = byDate.value[dateKey]?.[habit.id];
+  const entry = entryForHabitDate(habit, dateKey);
   const hasReport = hasEntryReport(entry);
   const direction = normalizeDirection(habit.currentConfig?.direction);
   const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
@@ -593,7 +728,7 @@ function markerVisualForDay(
   const decision = getPeriodDecisionState(habit, periodStatus);
   const periodVisualTone = getHabitPeriodVisualState(
     habit,
-    entriesByHabit.value[habit.id] || [],
+    entriesForHabit(habit),
     periodStatus.end,
     todayKey.value,
     periodOptions.value
@@ -736,7 +871,7 @@ function historyPeriodLabelForCount(habit: Habit, count: number): string {
 
 function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const items: HabitHistoryItem[] = [];
-  const entries = entriesByHabit.value[habit.id] || [];
+  const entries = entriesForHabit(habit);
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
   // Always render a 10-day pulse, padding with inactive slots before the habit start date.
@@ -764,7 +899,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     const tone = marker.tone;
     const tooltip = marker.isInactive
       ? { title: dayFormatter.format(parseDateKey(dateKey)), detail: 'Outside schedule' }
-      : historySummaryForDay(habit, dateKey, byDate.value[dateKey]?.[habit.id]);
+      : historySummaryForDay(habit, dateKey, entryForHabitDate(habit, dateKey));
 
     items.push({
       key: dateKey,
@@ -973,8 +1108,8 @@ function progressDisplayForPeriod(
   };
 }
 
-function buildHabitCard(habit: Habit): HabitCardSummary {
-  const entries = entriesByHabit.value[habit.id] || [];
+function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSummary {
+  const entries = sourceEntries ?? entriesByHabit.value[habit.id] ?? [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
   const currentVisualTone = getHabitPeriodVisualState(habit, entries, todayKey.value, todayKey.value, periodOptions.value).color;
@@ -1028,11 +1163,18 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
 const cards = computed(() => {
   return activeHabits.value.map((habit) => buildHabitCard(habit));
 });
+const exampleHabitCard = computed(() => (
+  habitsExample.value ? buildHabitCard(exampleHabit.value, exampleHabitEntries.value) : null
+));
+const snapshotCards = computed(() => {
+  const example = exampleHabitCard.value;
+  return example && activeHabits.value.length === 0 ? [example] : cards.value;
+});
 
-const dueTodayCards = computed(() => cards.value.filter((card) => card.sectionKey === 'due-today'));
-const inProgressCards = computed(() => cards.value.filter((card) => card.sectionKey === 'in-progress'));
-const completedCards = computed(() => cards.value.filter((card) => card.sectionKey === 'completed'));
-const behindCards = computed(() => cards.value.filter((card) => card.sectionKey === 'behind'));
+const dueTodayCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'due-today'));
+const inProgressCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'in-progress'));
+const completedCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'completed'));
+const behindCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'behind'));
 const flatCards = computed(() => cards.value);
 
 const sectionCards = computed(() => ([
@@ -1048,11 +1190,22 @@ const bannerPills = computed(() => ([
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
 ]));
 
-const habitsScheduledToday = computed(() => activeHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
+const snapshotHabits = computed(() => (
+  exampleHabitCard.value && activeHabits.value.length === 0 ? [exampleHabit.value] : activeHabits.value
+));
+
+const habitsScheduledToday = computed(() => snapshotHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
+
+function snapshotEntryForHabit(habitId: string) {
+  if (habitId === exampleHabit.value.id && exampleHabitVisible.value) {
+    return exampleHabitEntries.value.find((entry) => entry.entryDate === todayKey.value) ?? null;
+  }
+  return byDate.value[todayKey.value]?.[habitId] ?? null;
+}
 
 const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit) => ({
   habitId: habit.id,
-  logged: countsAsLoggedToday(habit, byDate.value[todayKey.value]?.[habit.id])
+  logged: countsAsLoggedToday(habit, snapshotEntryForHabit(habit.id))
 })));
 const loggedTodayCount = computed(() => loggedTodayStatuses.value.filter((item) => item.logged).length);
 const loggedTodayTotal = computed(() => loggedTodayStatuses.value.length);
@@ -1221,7 +1374,7 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" :class="habitCardGridClass">
+      <div v-if="loading" :class="habitCardGridClassFor(skeletonCards.length)">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
@@ -1229,9 +1382,118 @@ function handleSaved() {
         />
       </div>
 
-      <div v-else-if="!activeHabits.length" class="flex min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)] items-center justify-center">
+      <div v-else-if="!activeHabits.length" class="min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)]">
+        <div v-if="exampleHabitCard" class="mx-auto flex w-full max-w-[44rem] flex-col gap-6">
+          <div class="flex justify-center pb-5">
+            <UCard
+              :ui="{
+                root: 'home-dashboard-card w-fit max-w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+                body: 'px-3.5 py-3 sm:px-3 sm:py-3.5'
+              }"
+            >
+              <div class="grid gap-x-1.5 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:grid-rows-[auto_auto]">
+                <div class="flex min-h-[4.85rem] items-center justify-center border-b border-[color:var(--habit-banner-divider)] px-1.5 text-center sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0">
+                  <div class="mx-auto flex w-[4.7rem] flex-col items-center justify-center leading-4">
+                    <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Today's</span>
+                    <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Snapshot</span>
+                  </div>
+                </div>
+
+                <div class="grid w-full px-1 gap-3 pb-3 sm:w-auto sm:grid-cols-4 sm:content-start">
+                  <button
+                    v-for="section in bannerPills"
+                    :key="`example-${section.key}`"
+                    type="button"
+                    class="flex w-full cursor-default items-center rounded-md border px-2.5 py-0.5 text-left opacity-85 sm:w-[7.55rem]"
+                    :class="bannerCardToneClass(section.tone)"
+                    disabled
+                  >
+                    <div class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.25 py-1.5 px-1">
+                      <span class="flex whitespace-normal text-[10px] font-semibold uppercase leading-[1.28] tracking-[0.14em] text-muted">
+                        {{ section.title }}
+                      </span>
+                      <span class="text-[1.05rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                    </div>
+                  </button>
+                </div>
+
+                <div class="h-full pt-3 border-t border-[color:var(--habit-banner-divider)]">
+                  <div class="flex h-full items-center justify-center gap-3">
+                    <div
+                      class="grid items-center"
+                      :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots?.length || 0, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                    >
+                      <div
+                        v-for="(filled, idx) in loggedTodayDots"
+                        :key="`example-logged-dot-${idx}`"
+                        class="flex items-center justify-center"
+                      >
+                        <div
+                          class="size-2 rounded-full"
+                          :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </UCard>
+          </div>
+
+          <div class="relative mx-auto flex w-full max-w-[64rem] flex-col items-center gap-4 lg:block">
+            <div class="mx-auto flex w-full max-w-[20rem] flex-col">
+              <HabitSummaryCard
+                :summary="exampleHabitCard"
+                :show-history-footer="habitsShowHistoryFooter"
+                :show-streak-pill="habitsShowStreakPill"
+                :use-partial-fill="habitsUsePartialFill"
+                example
+                @clear-example="dismissExample('habits')"
+              />
+            </div>
+
+            <div
+              class="hidden w-4 shrink-0 -translate-x-1/2 items-center justify-center text-muted lg:absolute lg:top-1/2 lg:flex lg:-translate-y-1/2"
+              style="left: calc(50% + 10rem + 1.125rem);"
+            >
+              <UIcon name="i-lucide-chevron-left" class="size-4" />
+            </div>
+
+            <div
+              class="habit-example-helper-card relative z-20 w-full max-w-[20rem] rounded-md border border-default/70 bg-[color:var(--example-helper-bg)] px-5 py-4 shadow-sm lg:absolute lg:top-1/2 lg:-translate-y-1/2"
+            >
+              <p class="text-left text-sm leading-relaxed text-toned">
+                This is an example habit. <br />
+                You can create almost any kind of habit, hover over the central label to log completion, and access chart view from the menu on the top right.
+              </p>
+              <div class="my-3 h-px bg-[color:var(--home-panel-divider)]" />
+              <div class="flex flex-nowrap items-stretch justify-center gap-3">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="md"
+                  class="app-soft-primary-action min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
+                  @click="openCreate()"
+                >
+                  <span class="whitespace-normal text-center leading-tight">Add New Habit</span>
+                </UButton>
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="md"
+                  class="app-soft-neutral-action min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
+                  @click="dismissExample('habits')"
+                >
+                  <span class="whitespace-normal text-center leading-tight">Hide Example</span>
+                </UButton>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <UCard
-          :ui="{ root: 'home-dashboard-card w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
+          v-else
+          :ui="{ root: 'home-dashboard-card mx-auto w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
         >
           <div class="flex flex-col items-center space-y-5 text-center">
             <div class="space-y-2">
@@ -1350,7 +1612,7 @@ function handleSaved() {
         </div>
 
         <template v-if="!sectionEnabled">
-          <div :class="habitCardGridClass">
+          <div :class="habitCardGridClassFor(flatCards.length)">
             <HabitSummaryCard
               v-for="card in flatCards"
               :key="card.habit.id"
@@ -1400,7 +1662,7 @@ function handleSaved() {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" :class="habitCardGridClass">
+            <div v-if="isSectionExpanded(section.key)" :class="habitCardGridClassFor(section.cards?.length || 0)">
               <HabitSummaryCard
                 v-for="card in section.cards || []"
                 :key="card.habit.id"
@@ -1445,3 +1707,11 @@ function handleSaved() {
     </ClientOnly>
   </section>
 </template>
+
+<style scoped>
+@media (min-width: 64rem) {
+  .habit-example-helper-card {
+    left: calc(50% + 10rem + 2.25rem);
+  }
+}
+</style>
