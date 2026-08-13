@@ -8,19 +8,16 @@ const props = defineProps<{
   selections: JournalStatusSelections
   series: JournalStatusSeries[]
   accent: HomeJournalAccent | null
-  saving: boolean
 }>()
 
 const emit = defineEmits<{
   'update:summary': [value: string]
-  selectStatus: [seriesId: string, optionId: string]
+  selectStatus: [seriesId: string, optionId: string | null]
   openDetails: []
 }>()
 
 const activeSeriesId = ref('')
-const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
 const summaryTextarea = useTemplateRef<HTMLTextAreaElement>('summary-textarea')
-let savedTimer: ReturnType<typeof setTimeout> | null = null
 let summaryResizeObserver: ResizeObserver | null = null
 let summaryResizeFrame: number | null = null
 let summaryTextareaWidth = 0
@@ -92,21 +89,6 @@ watch(
   { immediate: true }
 )
 
-watch(() => props.saving, (saving, wasSaving) => {
-  if (savedTimer) clearTimeout(savedTimer)
-  if (saving) {
-    saveState.value = 'saving'
-    return
-  }
-  if (wasSaving) {
-    saveState.value = 'saved'
-    savedTimer = setTimeout(() => {
-      saveState.value = 'idle'
-      savedTimer = null
-    }, 3000)
-  }
-})
-
 watch(() => props.summary, () => nextTick(scheduleSummaryResize))
 
 onMounted(() => {
@@ -124,7 +106,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  if (savedTimer) clearTimeout(savedTimer)
   summaryResizeObserver?.disconnect()
   summaryResizeObserver = null
   if (summaryResizeFrame !== null) cancelAnimationFrame(summaryResizeFrame)
@@ -138,7 +119,8 @@ const chooseSeries = (seriesId: string) => {
 
 const chooseOption = (optionId: string) => {
   if (!activeSeries.value) return
-  emit('selectStatus', activeSeries.value.id, optionId)
+  const nextOptionId = props.selections[activeSeries.value.id] === optionId ? null : optionId
+  emit('selectStatus', activeSeries.value.id, nextOptionId)
   activeSeriesId.value = ''
   void useNativeHaptics().selection()
 }
@@ -154,12 +136,6 @@ const chooseOption = (optionId: string) => {
   >
     <template #action>
       <div class="mobile-today-journal-actions">
-        <Transition name="mobile-save-pill">
-          <span v-if="saveState !== 'idle'" class="mobile-today-save-state" :data-state="saveState">
-            <UIcon :name="saveState === 'saving' ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-3.5', { 'animate-spin': saveState === 'saving' }]" />
-            {{ saveState === 'saving' ? 'Saving...' : 'Saved' }}
-          </span>
-        </Transition>
         <button
           type="button"
           class="mobile-today-card-action"
