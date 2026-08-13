@@ -567,7 +567,7 @@ const mobileCadenceDays = computed<Array<{ date: string; state: MobileCadenceDay
   const start = new Date(Date.UTC(startYear || 1970, (startMonth || 1) - 1, startDay || 1));
   const end = new Date(Date.UTC(endYear || 1970, (endMonth || 1) - 1, endDay || 1));
   const span = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
-  if (span < 2 || span > 14) return [];
+  if (span < 1 || span > 14) return [];
 
   const entriesByDate = new Map(mobilePreviewEntries.value.map((entry) => [entry.entryDate, entry]));
   return Array.from({ length: span }, (_, index) => {
@@ -586,6 +586,15 @@ const mobileCadenceSummary = computed(() => {
   if (!mobileCadenceDays.value.length) return '';
   const actual = Math.max(0, Math.round(mobileProgressState.value.actual));
   const required = Math.max(0, Math.round(mobileProgressState.value.required ?? 0));
+  if (mobileCadenceDays.value.length === 1) {
+    const hasReport = mobilePreviewEntries.value.some((entry) => (
+      entry.entryDate === props.date
+      && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null)
+    ));
+    if (!hasReport) return 'Not logged';
+    if (isAvoidOncePerDay.value) return actual > 0 ? 'Did it' : 'Avoided';
+    return actual > 0 ? 'Done' : 'Not done';
+  }
   if (goalDirection.value === 'at-most') {
     return `${actual}/${required} used`;
   }
@@ -1016,10 +1025,23 @@ watch(total, (value, previous) => {
           <div class="mobile-habit-sheet-heading">
             <h2>{{ habitTitle }}</h2>
             <p>{{ mobileGoalSummary }}</p>
+            <button
+              type="button"
+              class="mobile-habit-clear-entry"
+              :disabled="saving || !currentEntry"
+              aria-label="Clear entry"
+              title="Clear entry"
+              @click="clearMobileDay"
+            ><UIcon name="i-lucide-eraser" class="size-4" /></button>
           </div>
 
           <template v-if="trackingMode === 'boolean' && isOncePerDay">
-            <div v-if="mobileCadenceDays.length" class="mobile-habit-cadence" :aria-label="mobileCadenceSummary">
+            <div
+              v-if="mobileCadenceDays.length"
+              class="mobile-habit-cadence"
+              :data-days="mobileCadenceDays.length"
+              :aria-label="mobileCadenceSummary"
+            >
               <div aria-hidden="true">
                 <span
                   v-for="day in mobileCadenceDays"
@@ -1045,7 +1067,7 @@ watch(total, (value, previous) => {
               </button>
             </div>
 
-            <div class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
+            <div v-if="!mobileCadenceDays.length" class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
               <p><span>{{ mobileProgressTitle }}</span><strong>{{ mobileProgressLabel }}</strong></p>
               <div><span :style="{ width: `${mobileProgress}%` }" /></div>
             </div>
@@ -1097,14 +1119,6 @@ watch(total, (value, previous) => {
 
           </template>
 
-          <div class="mobile-habit-actions">
-            <button
-              type="button"
-              class="mobile-habit-clear-entry"
-              :disabled="saving || !currentEntry"
-              @click="clearMobileDay"
-            >Clear entry</button>
-          </div>
         </section>
       </div>
     </Transition>
