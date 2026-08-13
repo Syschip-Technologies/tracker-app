@@ -49,7 +49,7 @@
   --mobile-ledger-placeholder: color-mix(in srgb, var(--mobile-ledger-faint) 58%, var(--mobile-ledger-card));
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card));
-  --mobile-ledger-header-solid: #dfe9f8;
+  --mobile-ledger-header-solid: color-mix(in srgb, var(--ui-primary) 24%, var(--color-slate-100));
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --mobile-ledger-header-shadow: 0 3px 12px -8px rgb(34 73 132 / 0.28);
@@ -768,7 +768,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-today-page {
   --mobile-today-canvas: #f5f6f8;
   --mobile-today-card: #fbfdff;
-  --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 13.2%, var(--mobile-today-card));
+  --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 20%, var(--mobile-today-card));
   --mobile-today-field: #e4eefb;
   --mobile-today-border: #c5d6ee;
   --mobile-today-ink: #142746;
@@ -1916,8 +1916,9 @@ button.mobile-ledger-card:active,
   z-index: 3;
   inset: 2px;
   overflow: hidden;
-  border: 2px solid var(--mobile-habit-resolution-color);
+  border: 1.5px solid var(--mobile-habit-resolution-color);
   border-radius: 6px;
+  background: color-mix(in srgb, var(--mobile-habit-resolution-color) 10%, transparent);
   pointer-events: none;
   animation: mobile-habit-resolution-ring 1680ms cubic-bezier(.2,.8,.2,1) both;
 }
@@ -1931,22 +1932,7 @@ button.mobile-ledger-card:active,
   animation: mobile-habit-resolution-sheen 900ms 120ms ease-out both;
 }
 
-.mobile-habit-resolution > svg {
-  position: absolute;
-  top: 50%;
-  right: 7px;
-  width: 24px;
-  height: 24px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--mobile-habit-resolution-color);
-  color: white;
-  transform: translateY(-50%);
-  animation: mobile-habit-resolution-icon 420ms cubic-bezier(.2,.9,.2,1) both;
-}
-
 .mobile-habit-progress[data-resolution="behind"] .mobile-habit-resolution { --mobile-habit-resolution-color: var(--habit-tile-error-bg); }
-.mobile-habit-progress[data-resolution] .mobile-habit-trailing { opacity: 0; }
 
 @keyframes mobile-habit-resolution-ring {
   0% { opacity: 0; transform: scale(0.97); }
@@ -1957,12 +1943,6 @@ button.mobile-ledger-card:active,
 @keyframes mobile-habit-resolution-sheen {
   from { transform: translateX(-120%); }
   to { transform: translateX(120%); }
-}
-
-@keyframes mobile-habit-resolution-icon {
-  0% { opacity: 0; transform: translateY(-50%) scale(0.55); }
-  70% { opacity: 1; transform: translateY(-50%) scale(1.08); }
-  100% { opacity: 1; transform: translateY(-50%) scale(1); }
 }
 
 .mobile-habit-progress[data-state="done"] .mobile-habit-check {
@@ -2338,8 +2318,7 @@ button.mobile-ledger-card:active,
   }
 
   .mobile-habit-resolution,
-  .mobile-habit-resolution::before,
-  .mobile-habit-resolution > svg {
+  .mobile-habit-resolution::before {
     animation-duration: 0.01ms;
   }
 
@@ -2377,7 +2356,7 @@ button.mobile-ledger-card:active,
   --mobile-ledger-faint: var(--ui-color-neutral-400);
   --mobile-ledger-field: color-mix(in srgb, var(--ui-bg) 70%, black);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card));
-  --mobile-ledger-header-solid: #14233b;
+  --mobile-ledger-header-solid: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-color-neutral-900));
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: color-mix(in srgb, var(--ui-primary) 20%, transparent);
   --mobile-ledger-header-shadow: 0 5px 16px -10px rgb(0 0 0 / 0.88);
@@ -2849,7 +2828,7 @@ button.mobile-ledger-card:active,
 .dark .mobile-today-page {
   --mobile-today-canvas: #0b111b;
   --mobile-today-card: #151d29;
-  --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 13%, var(--mobile-today-card));
+  --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 21%, var(--mobile-today-card));
   --mobile-today-field: #0e1622;
   --mobile-today-border: #2a374a;
   --mobile-today-ink: #f2f5fa;

@@ -6,6 +6,10 @@ export type DownloadedFile = {
   displayPath: string
 }
 
+export type ShareableFile = {
+  uri: string
+}
+
 const blobToBase64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader()
   reader.onerror = () => reject(reader.error ?? new Error('Could not read the generated file.'))
@@ -48,4 +52,20 @@ export async function downloadBlob(blob: Blob, fileName: string): Promise<Downlo
     destination: 'browser',
     displayPath: fileName
   }
+}
+
+export async function cacheBlobForSharing(blob: Blob, fileName: string): Promise<ShareableFile> {
+  if (!isCapacitorNativeRuntime()) {
+    throw new Error('Native file sharing is not available in this browser.')
+  }
+
+  const path = `share/${fileName}`
+  await Filesystem.writeFile({
+    path,
+    data: await blobToBase64(blob),
+    directory: Directory.Cache,
+    recursive: true
+  })
+  const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache })
+  return { uri }
 }
