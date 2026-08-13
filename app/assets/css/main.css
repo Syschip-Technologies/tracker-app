@@ -1464,12 +1464,13 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 
 .mobile-habit-cadence { margin-top: 12px; padding-top: 2px; }
 .mobile-habit-cadence > div { display: flex; align-items: center; justify-content: center; gap: 5px; }
-.mobile-habit-cadence > div > span { min-width: 12px; max-width: 26px; height: 7px; flex: 1 1 0; border-radius: 999px; background: var(--mobile-today-sheet-border); }
+.mobile-habit-cadence > div > span { min-width: 12px; max-width: 26px; height: 7px; flex: 1 1 0; border: 1px solid transparent; border-radius: 999px; background: var(--mobile-today-sheet-border); }
 .mobile-habit-cadence > div > span[data-state="success"] { background: var(--habit-tile-success-bg); }
 .mobile-habit-cadence > div > span[data-state="warning"] { background: var(--habit-tile-warning-bg); }
 .mobile-habit-cadence > div > span[data-state="error"] { background: var(--habit-tile-error-bg); }
-.mobile-habit-cadence > div > span[data-current="true"] { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+.mobile-habit-cadence > div > span[data-current="true"] { border-color: var(--ui-primary); }
 .mobile-habit-cadence p { margin-top: 6px; text-align: center; font-size: 10px; font-weight: 650; color: var(--mobile-today-sheet-muted); }
+.mobile-habit-cadence + .mobile-habit-boolean-options { margin-top: 24px; }
 
 .mobile-habit-entry-control { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: 44px; align-items: center; column-gap: 12px; margin-top: 34px; }
 .mobile-habit-entry-control > button { grid-row: 1; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--mobile-today-sheet-border); border-radius: 10px; color: var(--ui-primary); touch-action: none; transition: transform 100ms ease, background-color 120ms ease; }
