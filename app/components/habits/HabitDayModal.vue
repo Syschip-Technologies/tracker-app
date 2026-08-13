@@ -578,11 +578,10 @@ const mobileCadenceSummary = computed(() => {
   if (!mobileCadenceDays.value.length) return '';
   const actual = Math.max(0, Math.round(mobileProgressState.value.actual));
   const required = Math.max(0, Math.round(mobileProgressState.value.required ?? 0));
-  const period = mobileCadenceDays.value.length === 7 ? 'this week' : 'this period';
   if (goalDirection.value === 'at-most') {
-    return `${actual} of ${required} used ${period}`;
+    return `${actual}/${required} used`;
   }
-  return `${actual} of ${required} done ${period}`;
+  return `${actual}/${required} done`;
 });
 
 const mobileBooleanChoices = computed(() => (
