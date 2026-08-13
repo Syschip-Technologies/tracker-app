@@ -1509,7 +1509,7 @@ button.mobile-ledger-card:active,
   background: var(--mobile-ledger-card);
   box-shadow: var(--mobile-ledger-shadow);
 }
-.mobile-habits-summary-main { min-height: 34px; display: flex; align-items: stretch; }
+.mobile-habits-summary-main { min-height: 30px; display: flex; align-items: stretch; }
 .mobile-habits-summary-ratio {
   min-width: 55px;
   display: flex;
@@ -1527,20 +1527,19 @@ button.mobile-ledger-card:active,
   flex: 1;
   display: flex;
   align-items: center;
-  justify-content: space-evenly;
-  gap: 2px;
-  padding: 1px 2px;
+  justify-content: center;
+  gap: 3px;
+  padding: 1px 4px;
 }
 .mobile-habits-summary-activity > span {
-  width: 5px;
-  min-width: 2px;
-  max-width: 5px;
-  height: 28px;
-  flex: 1 1 5px;
+  min-width: 3px;
+  max-width: 18px;
+  height: 6px;
+  flex: 1 1 12px;
   border-radius: 999px;
-  background: var(--ui-bg);
+  background: var(--habit-banner-track);
 }
-.mobile-habits-summary-activity > span[data-logged="true"] { background: var(--journal-green-bg); }
+.mobile-habits-summary-activity > span[data-logged="true"] { background: var(--home-habit-accent-done); }
 .mobile-habits-summary-statuses {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1548,6 +1547,7 @@ button.mobile-ledger-card:active,
   padding-top: 8px;
   border-top: 1px solid var(--habit-banner-divider);
 }
+.mobile-habits-summary-statuses-only { margin-top: 0; padding-top: 1px; border-top: 0; }
 .mobile-habits-summary-status {
   --mobile-habits-summary-accent: var(--habit-section-neutral-accent);
   min-width: 0;
@@ -1562,17 +1562,13 @@ button.mobile-ledger-card:active,
 .mobile-habits-summary-status:first-child { border-left: 0; }
 .mobile-habits-summary-status span {
   min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 8px;
-  font-weight: 750;
+  font-size: 9.5px;
+  font-weight: 700;
   line-height: 1.1;
   color: var(--mobile-ledger-muted);
   white-space: nowrap;
 }
-.mobile-habits-summary-status i { width: 4px; height: 4px; flex: 0 0 auto; border-radius: 999px; background: var(--mobile-habits-summary-accent); }
-.mobile-habits-summary-status strong { flex: 0 0 auto; font-family: var(--font-display); font-size: 12px; font-weight: 850; line-height: 1; color: var(--mobile-ledger-heading); }
+.mobile-habits-summary-status strong { flex: 0 0 auto; font-family: var(--font-display); font-size: 14px; font-weight: 850; line-height: 1; color: var(--mobile-habits-summary-accent); }
 .mobile-habits-summary-status[data-section="due-today"] { --mobile-habits-summary-accent: var(--home-habit-accent-due); }
 .mobile-habits-summary-status[data-section="in-progress"] { --mobile-habits-summary-accent: var(--home-habit-accent-progress); }
 .mobile-habits-summary-status[data-section="completed"] { --mobile-habits-summary-accent: var(--home-habit-accent-done); }
