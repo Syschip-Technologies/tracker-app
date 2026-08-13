@@ -373,7 +373,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         <button
           v-if="props.showStatusFilters"
           type="button"
-          class="group flex w-full h-full items-center gap-3 rounded-sm border-b border-[color:var(--home-panel-divider)] pb-2 text-left transition-colors"
+          class="group flex w-full h-full items-center gap-3 rounded-sm pb-2 text-left transition-colors"
           :class="section.count === 0
             ? 'cursor-default opacity-95'
             : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
