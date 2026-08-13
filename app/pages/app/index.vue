@@ -861,7 +861,6 @@ const handleHabitDayOptimistic = () => {
           :selections="statusSelectionsDraft"
           :series="mobileHomeStatusSeries"
           :accent="todayJournalAccent"
-          :saving="quickJournalPending"
           @update:summary="handleSummaryDraftUpdate"
           @select-status="handleStatusSelect"
           @open-details="openJournalDetails"

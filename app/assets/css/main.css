@@ -991,24 +991,6 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-primary) 45%, transparent);
 }
 
-.mobile-today-save-state {
-  min-height: 26px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 7px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--color-emerald-500) 11%, transparent);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-emerald-700);
-  white-space: nowrap;
-}
-
-.mobile-today-save-state[data-state="saving"] { background: transparent; color: var(--mobile-ledger-muted); }
-.mobile-save-pill-enter-active, .mobile-save-pill-leave-active { transition: opacity 150ms ease, transform 150ms ease; }
-.mobile-save-pill-enter-from, .mobile-save-pill-leave-to { opacity: 0; transform: translateY(-2px); }
-
 .mobile-today-summary {
   display: block;
   width: calc(100% - 16px);
