@@ -1184,7 +1184,7 @@ const sectionCards = computed(() => ([
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
 ]).filter((section) => Array.isArray(section.cards) && section.cards.length > 0));
 const bannerPills = computed(() => ([
-  { key: 'due-today' as const, title: 'Due today', tone: 'warning' as const, count: dueTodayCards.value.length },
+  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, count: dueTodayCards.value.length },
   { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: inProgressCards.value.length },
   { key: 'completed' as const, title: 'Completed', tone: 'success' as const, count: completedCards.value.length },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
@@ -1362,6 +1362,7 @@ function handleSaved() {
     <ClientOnly v-if="useMobileShell">
       <MobileHabitsView
         :sections="sectionCards"
+        :status-counts="bannerPills"
         :today-activity="loggedTodayDots"
         :loading="loading"
         :error="habitsApi.error.value"

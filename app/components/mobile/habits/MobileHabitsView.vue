@@ -8,8 +8,15 @@ type HabitSection = {
   cards: HabitCardSummary[]
 }
 
+type HabitStatusCount = {
+  key: HabitSectionKey
+  title: string
+  count: number
+}
+
 const props = defineProps<{
   sections: HabitSection[]
+  statusCounts: HabitStatusCount[]
   todayActivity?: boolean[]
   loading?: boolean
   error?: string | null
@@ -90,37 +97,47 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
       <template v-else>
         <div
           class="mobile-habits-summary"
-          role="status"
-          :aria-label="`${loggedTodayCount} of ${todayActivity.length} habits logged today`"
         >
-          <div class="mobile-habits-summary-ratio">
-            <strong>{{ loggedTodayCount }}</strong><span>/{{ todayActivity.length }}</span>
+          <span class="sr-only">{{ loggedTodayCount }} of {{ todayActivity.length }} habits logged today</span>
+          <div class="mobile-habits-summary-main">
+            <div class="mobile-habits-summary-ratio" aria-hidden="true">
+              <strong>{{ loggedTodayCount }}</strong><span>/{{ todayActivity.length }}</span>
+            </div>
+            <div class="mobile-habits-summary-divider" aria-hidden="true" />
+            <div class="mobile-habits-summary-activity" aria-hidden="true">
+              <span
+                v-for="(logged, index) in todayActivity"
+                :key="index"
+                :data-logged="logged"
+              />
+            </div>
           </div>
-          <div class="mobile-habits-summary-divider" aria-hidden="true" />
-          <div class="mobile-habits-summary-activity" aria-hidden="true">
-            <span
-              v-for="(logged, index) in todayActivity"
-              :key="index"
-              :data-logged="logged"
-            />
+          <div class="mobile-habits-summary-statuses">
+            <div v-for="status in props.statusCounts" :key="status.key" class="mobile-habits-summary-status" :data-section="status.key">
+              <span><i />{{ status.title }}</span>
+              <strong>{{ status.count }}</strong>
+            </div>
           </div>
         </div>
 
         <section v-for="section in presentedSections" :key="section.key" class="mobile-habits-section">
-          <button
-            type="button"
-            class="mobile-habits-section-head"
-            :aria-expanded="expanded[section.key]"
-            @click="expanded[section.key] = !expanded[section.key]"
-          >
+          <div class="mobile-habits-section-head">
             <span class="mobile-habits-section-label">
               <span>{{ section.title }}</span>
               <span class="mobile-habits-section-count" :data-section="section.key">{{ section.cards.length }}</span>
-              <span class="mobile-habits-section-chevron">
-                <UIcon name="i-lucide-chevron-down" class="size-3.5 transition-transform motion-reduce:transition-none" :class="expanded[section.key] ? '' : '-rotate-90'" />
-              </span>
+              <UButton
+                :icon="expanded[section.key] ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                size="xs"
+                color="neutral"
+                variant="soft"
+                class="ml-2 size-7 justify-center rounded-full text-[color:var(--mobile-ledger-muted)]"
+                :ui="{ base: 'items-center justify-center', leadingIcon: 'shrink-0' }"
+                :aria-label="expanded[section.key] ? `Collapse ${section.title}` : `Expand ${section.title}`"
+                :aria-expanded="expanded[section.key]"
+                @click="expanded[section.key] = !expanded[section.key]"
+              />
             </span>
-          </button>
+          </div>
           <Transition name="mobile-habits-collapse">
             <div v-if="expanded[section.key]" class="mobile-habits-list">
               <MobileHabitRow
