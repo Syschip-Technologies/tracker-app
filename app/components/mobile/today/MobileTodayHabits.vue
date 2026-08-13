@@ -8,6 +8,7 @@ const props = defineProps<{
   showStatusFilters: boolean
 }>()
 const route = useRoute()
+const haptics = useNativeHaptics()
 const habitsDestination = computed(() => route.query.mobileShell === '1'
   ? { path: '/app/habits', query: { mobileShell: '1' } }
   : '/app/habits')
@@ -25,6 +26,21 @@ type Filter = {
   items: keyof Pick<HomeHabitsSummary, 'dueToday' | 'inProgress' | 'completed' | 'behind'>
 }
 
+type DisplayHabitItem = HomeHabitSummaryItem & {
+  transientResolution?: {
+    targetBucket: 'completed' | 'behind'
+  }
+}
+
+type ResolutionTransition = {
+  item: HomeHabitSummaryItem
+  sourceBucket: HomeHabitBucket
+  sourceIndex: number
+  targetBucket: 'completed' | 'behind'
+}
+
+const RESOLUTION_HANDOFF_MS = 1680
+
 const filters: Filter[] = [
   { key: 'due-today', label: 'Due today', count: 'dueTodayCount', items: 'dueToday' },
   { key: 'in-progress', label: 'In progress', count: 'inProgressCount', items: 'inProgress' },
@@ -37,60 +53,116 @@ const activeFilter = ref<HomeHabitBucket>(initialFilter())
 const isSwitchingFilter = ref(false)
 
 const activeConfig = computed(() => filters.find((filter) => filter.key === activeFilter.value) ?? filters[0]!)
-const completionGhosts = ref<HomeHabitSummaryItem[]>([])
-const completionGhostTimers = new Map<string, ReturnType<typeof setTimeout>>()
-const allItems = computed<HomeHabitSummaryItem[]>(() => [
-  ...props.summary.dueToday,
-  ...props.summary.inProgress,
-  ...props.summary.completed,
-  ...props.summary.behind
-])
-const visibleItems = computed<HomeHabitSummaryItem[]>(() => {
-  if (!props.showStatusFilters) return allItems.value
-  const items = props.summary[activeConfig.value.items]
-  if (activeFilter.value === 'completed') return items
-  return [...items, ...completionGhosts.value.filter((ghost) => !items.some((item) => item.habitId === ghost.habitId))]
+const previousItemsById = ref<Record<string, { bucket: HomeHabitBucket; index: number; item: HomeHabitSummaryItem }>>({})
+const resolutionTransitions = ref<Record<string, ResolutionTransition>>({})
+const resolutionTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+const displaySections = computed<Record<HomeHabitBucket, DisplayHabitItem[]>>(() => {
+  const sections: Record<HomeHabitBucket, DisplayHabitItem[]> = {
+    'due-today': [...props.summary.dueToday],
+    'in-progress': [...props.summary.inProgress],
+    completed: props.summary.completed.filter((item) => resolutionTransitions.value[item.habitId]?.targetBucket !== 'completed'),
+    behind: props.summary.behind.filter((item) => resolutionTransitions.value[item.habitId]?.targetBucket !== 'behind')
+  }
+
+  for (const [habitId, transition] of Object.entries(resolutionTransitions.value)) {
+    const sourceItems = sections[transition.sourceBucket]
+    if (sourceItems.some((item) => item.habitId === habitId)) continue
+    const insertionIndex = Math.max(0, Math.min(transition.sourceIndex, sourceItems.length))
+    sourceItems.splice(insertionIndex, 0, {
+      ...transition.item,
+      bucket: transition.sourceBucket,
+      transientResolution: { targetBucket: transition.targetBucket }
+    })
+  }
+
+  return sections
 })
+
+const visibleItems = computed<DisplayHabitItem[]>(() => {
+  if (props.showStatusFilters) return displaySections.value[activeFilter.value]
+  return filters.flatMap((filter) => displaySections.value[filter.key])
+})
+
+const displayCount = (filter: Filter) => displaySections.value[filter.key].length
 const stateFor = (item: HomeHabitSummaryItem) => {
   if (item.bucket === 'completed') return 'done'
   if (item.bucket === 'behind') return 'behind'
   if (item.bucket === 'in-progress') return 'progress'
   return 'unlogged'
 }
+const resolutionFor = (item: DisplayHabitItem) => item.transientResolution?.targetBucket
+
+const clearResolutionTransition = (habitId: string) => {
+  const timer = resolutionTimers.get(habitId)
+  if (timer) {
+    clearTimeout(timer)
+    resolutionTimers.delete(habitId)
+  }
+  if (!resolutionTransitions.value[habitId]) return
+  const { [habitId]: _removed, ...next } = resolutionTransitions.value
+  resolutionTransitions.value = next
+}
 
 const chooseFilter = async (filter: Filter) => {
   if (activeFilter.value === filter.key) return
   isSwitchingFilter.value = true
-  completionGhosts.value = []
   activeFilter.value = filter.key
   await nextTick()
   isSwitchingFilter.value = false
-  void useNativeHaptics().selection()
+  void haptics.selection()
 }
 
 watch(
-  () => ({ ...props.completionAnimationTokens }),
-  (tokens, previous = {}) => {
-    for (const [habitId, token] of Object.entries(tokens)) {
-      if (token === previous[habitId] || activeFilter.value === 'completed') continue
-      const completed = props.summary.completed.find((item) => item.habitId === habitId)
-      if (!completed) continue
-      completionGhosts.value = [...completionGhosts.value.filter((item) => item.habitId !== habitId), completed]
-      const previousTimer = completionGhostTimers.get(habitId)
-      if (previousTimer) clearTimeout(previousTimer)
-      completionGhostTimers.set(habitId, setTimeout(() => {
-        completionGhosts.value = completionGhosts.value.filter((item) => item.habitId !== habitId)
-        completionGhostTimers.delete(habitId)
-      }, 520))
+  () => [props.summary, props.completionAnimationTokens] as const,
+  ([summary]) => {
+    const nextItemsById: Record<string, { bucket: HomeHabitBucket; index: number; item: HomeHabitSummaryItem }> = {}
+    const sectionEntries = filters.map((filter) => ({ key: filter.key, items: summary[filter.items] }))
+
+    for (const section of sectionEntries) {
+      section.items.forEach((item, index) => {
+        nextItemsById[item.habitId] = { bucket: section.key, index, item }
+      })
     }
+
+    const previousMap = previousItemsById.value
+    for (const targetBucket of ['completed', 'behind'] as const) {
+      for (const item of summary[targetBucket]) {
+        const previous = previousMap[item.habitId]
+        if (!previous || previous.bucket === targetBucket || resolutionTransitions.value[item.habitId]) continue
+
+        resolutionTransitions.value = {
+          ...resolutionTransitions.value,
+          [item.habitId]: {
+            item,
+            sourceBucket: previous.bucket,
+            sourceIndex: previous.index,
+            targetBucket
+          }
+        }
+        resolutionTimers.set(item.habitId, setTimeout(() => {
+          clearResolutionTransition(item.habitId)
+        }, RESOLUTION_HANDOFF_MS))
+      }
+    }
+
+    for (const habitId of Object.keys(resolutionTransitions.value)) {
+      if (!nextItemsById[habitId]) clearResolutionTransition(habitId)
+    }
+    previousItemsById.value = nextItemsById
   },
-  { deep: true }
+  { immediate: true, deep: true }
 )
 
 onBeforeUnmount(() => {
-  for (const timer of completionGhostTimers.values()) clearTimeout(timer)
-  completionGhostTimers.clear()
+  for (const timer of resolutionTimers.values()) clearTimeout(timer)
+  resolutionTimers.clear()
 })
+
+const openHabit = (habitId: string) => {
+  void haptics.selection()
+  emit('openHabit', habitId)
+}
 </script>
 
 <template>
@@ -117,11 +189,11 @@ onBeforeUnmount(() => {
           :data-bucket="filter.key"
           :data-active="activeFilter === filter.key"
           :aria-selected="activeFilter === filter.key"
-          :aria-label="`${filter.label}, ${props.summary[filter.count]}`"
+          :aria-label="`${filter.label}, ${displayCount(filter)}`"
           @click="chooseFilter(filter)"
         >
           <span class="mobile-today-filter-label">{{ filter.label }}</span>
-          <span class="mobile-today-filter-count">{{ props.summary[filter.count] }}</span>
+          <span class="mobile-today-filter-count">{{ displayCount(filter) }}</span>
         </button>
       </div>
 
@@ -147,7 +219,8 @@ onBeforeUnmount(() => {
             :progress="item.progressFill * 100"
             :state="stateFor(item)"
             :tone="item.progressTone"
-            @click="emit('openHabit', item.habitId)"
+            :resolution="resolutionFor(item)"
+            @click="openHabit(item.habitId)"
           />
         </TransitionGroup>
 
