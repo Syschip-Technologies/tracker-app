@@ -1810,8 +1810,11 @@ button.mobile-ledger-card:active,
 .mobile-habit-progress-fill::after {
   inset: 2px 0 2px 2px;
   border: 1.5px solid var(--mobile-habit-fill-color);
+  border-right: 0;
   border-radius: 7px 0 0 7px;
 }
+
+.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill::after { border-right-width: 1.5px; }
 
 .mobile-habit-progress[data-tone="success"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }
 .mobile-habit-progress[data-tone="warning"] { --mobile-habit-fill-color: var(--habit-tile-warning-bg); }
