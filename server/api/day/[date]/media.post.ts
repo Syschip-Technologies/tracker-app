@@ -112,23 +112,28 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  await attachMediaToDay(userId, date, {
-    mediaId: parsed.mediaId,
-    mediaKind: parsed.mediaKind,
-    originalPathname: parsed.originalPathname,
-    thumbPathname: parsed.thumbPathname,
-    originalContentType: originalType,
-    thumbContentType: thumbType,
-    originalBytes,
-    thumbBytes,
-    originalWidth: parsed.originalWidth ?? null,
-    originalHeight: parsed.originalHeight ?? null,
-    thumbWidth: parsed.thumbWidth ?? null,
-    thumbHeight: parsed.thumbHeight ?? null,
-    durationMs: parsed.mediaKind === 'video' ? parsed.durationMs ?? null : null,
-    posterTimeMs: parsed.mediaKind === 'video' ? parsed.posterTimeMs ?? null : null,
-    source: 'desktop'
-  });
+  try {
+    await attachMediaToDay(userId, date, {
+      mediaId: parsed.mediaId,
+      mediaKind: parsed.mediaKind,
+      originalPathname: parsed.originalPathname,
+      thumbPathname: parsed.thumbPathname,
+      originalContentType: originalType,
+      thumbContentType: thumbType,
+      originalBytes,
+      thumbBytes,
+      originalWidth: parsed.originalWidth ?? null,
+      originalHeight: parsed.originalHeight ?? null,
+      thumbWidth: parsed.thumbWidth ?? null,
+      thumbHeight: parsed.thumbHeight ?? null,
+      durationMs: parsed.mediaKind === 'video' ? parsed.durationMs ?? null : null,
+      posterTimeMs: parsed.mediaKind === 'video' ? parsed.posterTimeMs ?? null : null,
+      source: 'desktop'
+    });
+  } catch (error) {
+    await cleanupUploads();
+    throw error;
+  }
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);

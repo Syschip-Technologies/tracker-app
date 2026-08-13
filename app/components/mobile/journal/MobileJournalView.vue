@@ -1,0 +1,142 @@
+<script setup lang="ts">
+import type { DayEntry } from '~~/lib/domain/appData'
+import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
+import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
+import { startOfWeekKeyUTC } from '~~/lib/domain/weekStart'
+import type { MobileJournalDay, MobileJournalMonth } from '~/types/mobileJournal'
+
+const props = defineProps<{
+  ready: boolean
+  view: JournalMobileView
+  sortOrder: JournalSortOrder
+  currentMonthSummaryOpen: boolean
+  periodLabel: string
+  canMoveForward: boolean
+  currentMonth: MobileJournalMonth | null
+  calendarMonths: MobileJournalMonth[]
+  listDays: MobileJournalDay[]
+  entries: Record<string, DayEntry>
+  statusSeries: JournalStatusSeries[]
+  tags: JournalTag[]
+  today: string
+  weekStartsOn: 0 | 1
+  searchOpen: boolean
+}>()
+
+const emit = defineEmits<{
+  previous: []
+  next: []
+  open: [dateKey: string]
+  search: []
+  closeSearch: []
+  'update:view': [value: JournalMobileView]
+  'update:sortOrder': [value: JournalSortOrder]
+  'update:currentMonthSummaryOpen': [value: boolean]
+}>()
+
+const weekGroups = computed(() => {
+  const groups: MobileJournalDay[][] = []
+  let activeWeek = ''
+  for (const day of props.listDays) {
+    const week = startOfWeekKeyUTC(day.dateKey, props.weekStartsOn)
+    if (week !== activeWeek) {
+      activeWeek = week
+      groups.push([])
+    }
+    groups.at(-1)?.push(day)
+  }
+  return groups
+})
+
+const hasExpandedDayContent = (entry: DayEntry | null) => {
+  if (!entry) return false
+  const journalText = (entry.journalEntry ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return (entry.text ?? '').trim().length > 0
+    || journalText.length > 0
+    || (entry.mediaCount ?? 0) > 0
+}
+
+const isCompactWeek = (week: MobileJournalDay[]) => (
+  week.length > 0 && week.every(day => !hasExpandedDayContent(day.entry))
+)
+</script>
+
+<template>
+  <div class="min-h-full bg-[color:var(--mobile-ledger-page)] pb-5">
+    <MobileJournalHeader
+      :label="props.periodLabel"
+      :view="props.view"
+      :sort-order="props.sortOrder"
+      :can-move-forward="props.canMoveForward"
+      @previous="emit('previous')"
+      @next="emit('next')"
+      @search="emit('search')"
+      @update:view="emit('update:view', $event)"
+      @update:sort-order="emit('update:sortOrder', $event)"
+    />
+
+    <div v-if="!props.ready" class="space-y-3 px-[var(--mobile-page-x)] py-4">
+      <USkeleton class="h-44 rounded-md" />
+      <USkeleton v-for="index in 4" :key="index" class="h-20 rounded-md" />
+    </div>
+
+    <main v-else class="px-[var(--mobile-page-x)] py-4">
+      <template v-if="props.view === 'list'">
+        <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
+        <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
+          <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+            <div v-if="isCompactWeek(week)" class="flex items-stretch px-1.5">
+              <MobileJournalDayRow
+                v-for="day in week"
+                :key="day.dateKey"
+                compact
+                :date-key="day.dateKey"
+                :entry="day.entry"
+                :status-series="props.statusSeries"
+                :tags="props.tags"
+                :today="props.today"
+                @open="emit('open', $event)"
+              />
+            </div>
+            <template v-else>
+              <MobileJournalDayRow
+                v-for="(day, index) in week"
+                :key="day.dateKey"
+                :date-key="day.dateKey"
+                :entry="day.entry"
+                :status-series="props.statusSeries"
+                :tags="props.tags"
+                :today="props.today"
+                :class="index < week.length - 1 ? 'border-b border-[color:var(--mobile-ledger-divider)]' : ''"
+                @open="emit('open', $event)"
+              />
+            </template>
+          </div>
+        </div>
+        <MobileEmptyState v-else class="mt-4" icon="i-lucide-book-heart" title="This month is yours" description="Open Today to capture the first moment." />
+      </template>
+
+      <div v-else class="space-y-6">
+        <MobileJournalCalendarMonth
+          v-for="month in props.calendarMonths"
+          :key="month.key"
+          :month="month"
+          :entries="props.entries"
+          :status-series="props.statusSeries"
+          :today="props.today"
+          :week-starts-on="props.weekStartsOn"
+          :current-month-summary-open="props.currentMonthSummaryOpen"
+          @open="emit('open', $event)"
+          @update:current-month-summary-open="emit('update:currentMonthSummaryOpen', $event)"
+        />
+        <MobileEmptyState v-if="!props.calendarMonths.length" icon="i-lucide-calendar-heart" title="A fresh year" description="Your current month will appear here when data finishes loading." />
+      </div>
+    </main>
+
+    <MobileJournalSearch v-if="props.searchOpen" @close="emit('closeSearch')" @select="emit('open', $event)" />
+  </div>
+</template>

@@ -34,7 +34,7 @@ const accessibleDescription = computed(() => props.description || 'Bottom sheet 
               <h2 v-if="props.title" class="font-display text-lg font-extrabold text-[color:var(--mobile-ledger-heading)]">
                 {{ props.title }}
               </h2>
-              <p v-if="props.description" class="mt-1 text-sm text-muted">
+              <p v-if="props.description" class="mt-1 text-sm text-[color:var(--mobile-ledger-text)]">
                 {{ props.description }}
               </p>
             </div>
