@@ -1462,7 +1462,7 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 .mobile-habit-boolean-options button[data-selected="true"][data-tone="success"] { border-color: color-mix(in srgb, var(--color-emerald-500) 58%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-emerald-500) 15%, var(--mobile-today-sheet-bg)); color: var(--color-emerald-600); }
 .mobile-habit-boolean-options button[data-selected="true"][data-tone="error"] { border-color: color-mix(in srgb, var(--color-red-500) 58%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-red-500) 13%, var(--mobile-today-sheet-bg)); color: var(--color-red-600); }
 .mobile-habit-clear-entry { position: absolute; top: 0; right: 0; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 10px; color: var(--mobile-today-sheet-muted); transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease; }
-.mobile-habit-clear-entry:not(:disabled) { border-color: color-mix(in srgb, var(--color-red-500) 34%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-red-500) 8%, transparent); color: var(--color-red-500); }
+.mobile-habit-clear-entry:not(:disabled) { color: var(--color-pink-500); }
 .mobile-habit-clear-entry:disabled { opacity: 0.38; }
 .mobile-habit-clear-entry:active { background: color-mix(in srgb, var(--ui-primary) 8%, transparent); }
 
