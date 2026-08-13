@@ -69,6 +69,22 @@ const habitDayOpeningId = ref<string | null>(null);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
+const HABIT_DAY_OPEN_TIMEOUT_MS = 8_000;
+
+const withHabitDayOpenTimeout = async <T>(operation: Promise<T>): Promise<T> => {
+  let timeout: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('habit-day-open-timeout')), HABIT_DAY_OPEN_TIMEOUT_MS);
+      })
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+};
+
 const homeStoryColumnCookie = useCookie<string | null>('tracker-home-story-column', {
   default: () => null,
   watch: false,
@@ -699,13 +715,15 @@ const openHabitDayForToday = async (habitId: string) => {
   let habit = activeHabitsById.value[habitId] ?? null;
   try {
     if (!habit) {
-      await habitsApi.refresh({ force: true, silent: true });
+      await withHabitDayOpenTimeout(habitsApi.refresh({ force: true, silent: true }));
       habit = activeHabitsById.value[habitId] ?? null;
     }
     if (!habit) return;
 
     const period = getHabitPeriodBounds(habit, todayKey, { weekStartsOn: weekStartsOn.value });
-    await fetchHabitEntries([habitId], { from: period.start, to: period.end }, { force: true });
+    await withHabitDayOpenTimeout(
+      fetchHabitEntries([habitId], { from: period.start, to: period.end }, { force: true })
+    );
     habitDayModalHabit.value = habit;
     habitDayModalDate.value = todayKey;
     habitDayModalOpen.value = true;
