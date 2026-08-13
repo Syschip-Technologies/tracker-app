@@ -8,6 +8,7 @@ import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
+import { resolveHomeJournalAccent } from '~/utils/homeAccent';
 
 definePageMeta({ appView: 'home' });
 
@@ -34,7 +35,13 @@ const toast = useToast();
 const { upsertDay, getDay } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
-const { displayName, journalCardTintStatusSeriesId, journalStatusSeries, homeHabitsShowStatusFilters, weekStartsOn } = useUserPreferences();
+const {
+  displayName,
+  journalCardTintStatusSeriesId,
+  journalStatusSeries,
+  homeHabitsShowStatusFilters,
+  weekStartsOn
+} = useUserPreferences();
 const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
@@ -163,6 +170,16 @@ const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(jou
 const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
 const mobileHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 5));
 const hiddenHomeStatusSeriesCount = computed(() => Math.max(0, enabledHomeStatusSeries.value.length - visibleHomeStatusSeries.value.length));
+const todayJournalAccent = computed(() => {
+  const journal = homePayload.value?.journal;
+  if (!journal) return null;
+  return resolveHomeJournalAccent({
+    color: journal.color,
+    statusSeries: enabledHomeStatusSeries.value,
+    statusSelections: statusSelectionsDraft.value,
+    preferredSeriesId: journalCardTintStatusSeriesId.value
+  });
+});
 const activePhases = computed(() => homePayload.value?.activePhases ?? []);
 const persistedJournalSummary = computed(() => {
   const day = journalDayEntry.value;
@@ -840,12 +857,10 @@ const handleHabitDayOptimistic = () => {
         />
 
         <MobileTodayJournal
-          :journal-color="homePayload.journal.color"
           :summary="summaryDraft"
           :selections="statusSelectionsDraft"
           :series="mobileHomeStatusSeries"
-          :tint-series="enabledHomeStatusSeries"
-          :preferred-tint-series-id="journalCardTintStatusSeriesId"
+          :accent="todayJournalAccent"
           :saving="quickJournalPending"
           @update:summary="handleSummaryDraftUpdate"
           @select-status="handleStatusSelect"

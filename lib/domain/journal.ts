@@ -454,11 +454,8 @@ export const resolveJournalStatusTint = (value: {
     ? enabledSeries.find((series) => series.id === value.preferredSeriesId)
     : null;
 
-  return (
-    (preferredSeries ? resolveFromSeries(preferredSeries) : null)
-    ?? enabledSeries.map(resolveFromSeries).find((entry) => entry !== null)
-    ?? null
-  );
+  const sourceSeries = preferredSeries ?? enabledSeries[0];
+  return sourceSeries ? resolveFromSeries(sourceSeries) : null;
 };
 
 export type JournalMetadataItem = {
