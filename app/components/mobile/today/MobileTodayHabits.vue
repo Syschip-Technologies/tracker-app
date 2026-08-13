@@ -146,8 +146,16 @@ watch(
       }
     }
 
-    for (const habitId of Object.keys(resolutionTransitions.value)) {
-      if (!nextItemsById[habitId]) clearResolutionTransition(habitId)
+    for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
+      const latest = nextItemsById[habitId]
+      if (!latest || latest.bucket !== transition.targetBucket) {
+        clearResolutionTransition(habitId)
+        continue
+      }
+      resolutionTransitions.value = {
+        ...resolutionTransitions.value,
+        [habitId]: { ...transition, item: latest.item }
+      }
     }
     previousItemsById.value = nextItemsById
   },

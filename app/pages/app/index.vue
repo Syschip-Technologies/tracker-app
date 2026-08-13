@@ -764,26 +764,37 @@ const handleHabitDayDateUpdate = async (date: string | null) => {
   }
 };
 
-const handleHabitDaySaved = () => {
+const reconcileHomeHabitFromEntries = (habitId: string, animate = false) => {
   const summary = homePayload.value?.habits;
-  const habitId = habitDayModalHabit.value?.id;
-  if (summary && habitId) {
-    const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
-    triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
-    patchHomeHabits(nextSummary);
-  }
+  if (!summary || !habitId) return;
+  const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
+  if (animate) triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
+  patchHomeHabits(nextSummary);
+};
 
-  void refreshHome({ force: true, silent: true, forDate: todayKey });
+const refreshAndReconcileHomeHabit = async (habitId: string) => {
+  try {
+    await refreshHome({ force: true, silent: true, forDate: todayKey });
+  } catch (error) {
+    console.error('[home] failed to refresh after habit save', error);
+  } finally {
+    // A deduplicated refresh may have started before the latest autosave.
+    // The shared entry cache is mutation-aware, so it must win the final paint.
+    reconcileHomeHabitFromEntries(habitId);
+  }
+};
+
+const handleHabitDaySaved = () => {
+  const habitId = habitDayModalHabit.value?.id;
+  if (!habitId) return;
+  reconcileHomeHabitFromEntries(habitId, true);
+  void refreshAndReconcileHomeHabit(habitId);
 };
 
 const handleHabitDayOptimistic = () => {
-  const summary = homePayload.value?.habits;
   const habitId = habitDayModalHabit.value?.id;
-  if (summary && habitId) {
-    const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
-    triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
-    patchHomeHabits(nextSummary);
-  }
+  if (!habitId) return;
+  reconcileHomeHabitFromEntries(habitId, true);
 };
 </script>
 
