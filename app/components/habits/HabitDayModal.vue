@@ -4,7 +4,7 @@
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
-		import { getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+		import { getHabitDayTileState, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
 		import { formatHomeHabitProgressLabel } from '~~/lib/domain/homeHabits';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
@@ -98,7 +98,9 @@ const mobileDateLabel = computed(() => {
   if (!props.date) return '';
   const [year, month, day] = props.date.split('-').map((value) => Number.parseInt(value, 10));
   const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+  const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(date);
+  const calendarDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(date);
+  return `${weekday}, ${calendarDate}`;
 });
 
 const mobileRelativeDateLabel = computed(() => {
@@ -536,13 +538,61 @@ const mobileGoalSummary = computed(() => {
     : config.measured?.cadenceInterval;
   const cadence = cadenceInterval === 1
     ? cadenceUnit === 'week' ? 'Weekly' : cadenceUnit === 'month' ? 'Monthly' : 'Daily'
+    : cadenceInterval === 2 && cadenceUnit === 'week' ? 'Biweekly'
     : `Every ${cadenceInterval || 1} ${cadenceUnit || 'day'}s`;
 
   if (config.trackingMode === 'boolean' && config.boolean) {
     const count = Number(config.boolean.count ?? 1);
-    return `${cadence} goal · ${count} ${count === 1 ? 'day' : 'days'}`;
+    if (config.boolean.oncePerDay) {
+      if (goalDirection.value === 'at-most') {
+        return cadence === 'Daily' && count === 1
+          ? 'Daily goal · Avoid'
+          : `${cadence} limit · Up to ${count} ${count === 1 ? 'day' : 'days'}`;
+      }
+      return cadence === 'Daily' && count === 1
+        ? 'Daily goal · Mark done'
+        : `${cadence} goal · ${count} ${count === 1 ? 'day' : 'days'}`;
+    }
+    return `${cadence} ${goalDirection.value === 'at-most' ? 'limit' : 'goal'} · ${goalDirection.value === 'at-most' ? 'Up to ' : ''}${count} ${count === 1 ? 'time' : 'times'}`;
   }
   return `${cadence} goal · ${mobileGoalLabel.value}`;
+});
+
+type MobileCadenceDayState = 'empty' | 'success' | 'warning' | 'error';
+
+const mobileCadenceDays = computed<Array<{ date: string; state: MobileCadenceDayState }>>(() => {
+  const habit = props.habit;
+  if (!habit || !props.date || !isOncePerDay.value) return [];
+
+  const [startYear, startMonth, startDay] = mobileProgressState.value.start.split('-').map(Number);
+  const [endYear, endMonth, endDay] = mobileProgressState.value.end.split('-').map(Number);
+  const start = new Date(Date.UTC(startYear || 1970, (startMonth || 1) - 1, startDay || 1));
+  const end = new Date(Date.UTC(endYear || 1970, (endMonth || 1) - 1, endDay || 1));
+  const span = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  if (span < 2 || span > 14) return [];
+
+  const entriesByDate = new Map(mobilePreviewEntries.value.map((entry) => [entry.entryDate, entry]));
+  return Array.from({ length: span }, (_, index) => {
+    const date = new Date(start.getTime() + index * 86_400_000);
+    const dateKey = [
+      date.getUTCFullYear(),
+      String(date.getUTCMonth() + 1).padStart(2, '0'),
+      String(date.getUTCDate()).padStart(2, '0')
+    ].join('-');
+    const color = getHabitDayTileState(habit, entriesByDate.get(dateKey), dateKey, today.value).color;
+    return { date: dateKey, state: color === 'neutral' ? 'empty' : color };
+  });
+});
+
+const mobileCadenceSummary = computed(() => {
+  if (!mobileCadenceDays.value.length) return '';
+  const actual = Math.max(0, Math.round(mobileProgressState.value.actual));
+  const required = Math.max(0, Math.round(mobileProgressState.value.required ?? 0));
+  const period = mobileCadenceDays.value.length === 7 ? 'this week' : 'this period';
+  if (goalDirection.value === 'at-most') {
+    return `${actual} of ${required} allowed ${required === 1 ? 'day' : 'days'} used ${period}`;
+  }
+  return `${actual} of ${required} target ${required === 1 ? 'day' : 'days'} done ${period}`;
 });
 
 const mobileBooleanChoices = computed(() => (
@@ -928,7 +978,18 @@ async function confirm() {
               </button>
             </div>
 
-            <div class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
+            <div v-if="mobileCadenceDays.length" class="mobile-habit-cadence" :aria-label="mobileCadenceSummary">
+              <div aria-hidden="true">
+                <span
+                  v-for="day in mobileCadenceDays"
+                  :key="day.date"
+                  :data-state="day.state"
+                />
+              </div>
+              <p>{{ mobileCadenceSummary }}</p>
+            </div>
+
+            <div v-else class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
               <p><span>{{ mobileProgressTitle }}</span><strong>{{ mobileProgressLabel }}</strong></p>
               <div><span :style="{ width: `${mobileProgress}%` }" /></div>
             </div>
@@ -955,6 +1016,7 @@ async function confirm() {
                   v-if="isTimePartsFormat"
                   v-model="entriesParts[0]"
                   :format="measuredFormatLower"
+                  align="center"
                 />
                 <UInput
                   v-else

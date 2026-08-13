@@ -24,7 +24,12 @@ const boundedProgress = computed(() => Math.min(100, Math.max(0, props.progress)
     :data-tone="props.tone"
     :data-resolution="props.resolution"
   >
-    <span class="mobile-habit-progress-fill" :style="{ width: `${boundedProgress}%` }" aria-hidden="true" />
+    <span
+      v-if="boundedProgress > 0"
+      class="mobile-habit-progress-fill"
+      :style="{ width: `max(14px, ${boundedProgress}%)` }"
+      aria-hidden="true"
+    />
     <span class="mobile-habit-copy">
       <span class="mobile-habit-title">{{ props.title }}</span>
       <span v-if="props.meta" class="mobile-habit-meta">{{ props.meta }}</span>
