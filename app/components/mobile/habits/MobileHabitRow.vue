@@ -43,8 +43,8 @@ const rowStyle = computed(() => ({
       </span>
       <span v-else class="mobile-habits-row-progress" aria-hidden="true">
         <svg viewBox="0 0 20 20" focusable="false">
-          <circle class="mobile-habits-row-progress-track" cx="10" cy="10" r="8.5" />
-          <circle v-if="presentation.progressPercent >= 100" class="mobile-habits-row-progress-slice" cx="10" cy="10" r="8.5" />
+          <circle class="mobile-habits-row-progress-track" cx="10" cy="10" r="6.25" />
+          <circle v-if="presentation.progressPercent >= 100" class="mobile-habits-row-progress-slice" cx="10" cy="10" r="6.25" />
           <path v-else-if="pieSlicePath" class="mobile-habits-row-progress-slice" :d="pieSlicePath" />
           <circle class="mobile-habits-row-progress-outline" cx="10" cy="10" r="8.5" />
         </svg>
