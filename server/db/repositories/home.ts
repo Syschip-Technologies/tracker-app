@@ -1484,9 +1484,6 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
     && cachedPayload.storyDetails?.kind !== 'phase'
   ) return undefined;
   if (isLegacyStoryPresentation(cachedPayload)) return undefined;
-  // Carry-forward cards are derived from recent daily cache and must remain
-  // eligible for re-evaluation so stale carried cards cannot stay frozen.
-  if (cachedPayload.candidateKey.includes(':carry:')) return undefined;
   if (cachedPayload.media.some((item) => !item.width || !item.height)) return undefined;
 
   return cachedPayload;
@@ -1591,7 +1588,11 @@ async function readResurfacingHistory(userId: string, sinceDate: string): Promis
     .all() as HistoryRow[];
 }
 
-async function readSeenResurfacingKeys(userId: string, resurfacingKeys: string[]): Promise<Set<string>> {
+async function readPreviouslySeenResurfacingKeys(
+  userId: string,
+  resurfacingKeys: string[],
+  forDate: string
+): Promise<Set<string>> {
   if (!resurfacingKeys.length) return new Set();
 
   try {
@@ -1602,7 +1603,8 @@ async function readSeenResurfacingKeys(userId: string, resurfacingKeys: string[]
       .where(
         and(
           eq(homeResurfacingSeen.userId, userId),
-          inArray(homeResurfacingSeen.resurfacingKey, resurfacingKeys)
+          inArray(homeResurfacingSeen.resurfacingKey, resurfacingKeys),
+          lt(homeResurfacingSeen.firstSeenDate, forDate)
         )
       )
       .all() as Array<{ resurfacingKey: string }>;
@@ -1615,6 +1617,8 @@ async function readSeenResurfacingKeys(userId: string, resurfacingKeys: string[]
 }
 
 export async function markResurfacingSeen(userId: string, marker: SeenMarker, forDate: string) {
+  if (marker.resurfacingKey.startsWith('example-resurfacing:') || marker.sourceId === 'example-resurfacing') return;
+
   try {
     const db = getDb();
     const existing = await db
@@ -1789,9 +1793,10 @@ async function selectResurfacingCard(
     .map((row) => parseCachedResurfacingPayload(row.payloadJson))
     .filter((payload): payload is ResurfacingCardPayload => Boolean(payload?.resurfacingKey))
     .map((payload) => payload.resurfacingKey);
-  const seenResurfacingKeys = await readSeenResurfacingKeys(
+  const seenResurfacingKeys = await readPreviouslySeenResurfacingKeys(
     userId,
-    Array.from(new Set([...recentHabitSeenKeys, ...carryForwardSeenKeys]))
+    Array.from(new Set([...recentHabitSeenKeys, ...carryForwardSeenKeys])),
+    forDate
   );
 
   const reservationSourceIds = new Set<string>();
