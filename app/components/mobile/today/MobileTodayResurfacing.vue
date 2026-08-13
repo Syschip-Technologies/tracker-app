@@ -9,6 +9,7 @@ import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
 import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
+import { downloadBlob } from '~/utils/fileDownload'
 
 const props = defineProps<{
   card: ResurfacingCardPayload
@@ -25,10 +26,12 @@ const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 const exportingCard = ref(false)
 const sharing = ref(false)
+const downloadConfirmation = ref<string | null>(null)
 const journalQuoteElement = ref<HTMLElement | null>(null)
 const displayedJournalQuote = ref('')
 const toast = useToast()
 let exportFontEmbedCss: string | null = null
+let downloadConfirmationTimer: ReturnType<typeof setTimeout> | null = null
 let journalQuoteResizeObserver: ResizeObserver | null = null
 let journalQuoteMeasureFrame: number | null = null
 const MOBILE_JOURNAL_QUOTE_LINE_LIMIT = 5
@@ -137,6 +140,34 @@ const openSlideshow = (index: number) => {
   emit('seen', props.card)
 }
 
+const createExportSnapshot = (source: HTMLElement) => {
+  const snapshot = source.cloneNode(true) as HTMLElement
+  const sourceRect = source.getBoundingClientRect()
+  snapshot.dataset.exportSnapshot = 'true'
+  snapshot.removeAttribute('data-resurface-export-root')
+  snapshot.querySelectorAll('[data-export-ignore="true"], .mobile-resurfacing-counter')
+    .forEach((element) => element.remove())
+  Object.assign(snapshot.style, {
+    position: 'fixed',
+    top: '0',
+    left: '-10000px',
+    width: `${Math.ceil(sourceRect.width)}px`,
+    maxWidth: 'none',
+    pointerEvents: 'none'
+  })
+  cardShell.value?.appendChild(snapshot)
+  return snapshot
+}
+
+const showDownloadConfirmation = (displayPath: string) => {
+  if (downloadConfirmationTimer) clearTimeout(downloadConfirmationTimer)
+  downloadConfirmation.value = displayPath
+  downloadConfirmationTimer = setTimeout(() => {
+    downloadConfirmation.value = null
+    downloadConfirmationTimer = null
+  }, 2600)
+}
+
 const downloadCardImage = async () => {
   if (!import.meta.client || exportingCard.value) return
   const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null
@@ -144,14 +175,17 @@ const downloadCardImage = async () => {
 
   exportingCard.value = true
   emit('seen', props.card)
+  let exportSnapshot: HTMLElement | null = null
 
   try {
     await document.fonts?.ready
     const { getFontEmbedCSS, toBlob } = await import('html-to-image')
     const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
-    const rect = exportRoot.getBoundingClientRect()
-    if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportRoot)
-    const blob = await toBlob(exportRoot, {
+    exportSnapshot = createExportSnapshot(exportRoot)
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    const rect = exportSnapshot.getBoundingClientRect()
+    if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportSnapshot)
+    const blob = await toBlob(exportSnapshot, {
       cacheBust: true,
       pixelRatio,
       width: Math.ceil(rect.width),
@@ -166,14 +200,10 @@ const downloadCardImage = async () => {
     })
     if (!blob) throw new Error('Failed to render card image')
 
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = exportFileName.value
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    const download = await downloadBlob(blob, exportFileName.value)
+    if (download.destination === 'documents') {
+      showDownloadConfirmation(download.displayPath)
+    }
   } catch (error) {
     toast.add({
       title: 'Download failed',
@@ -181,6 +211,7 @@ const downloadCardImage = async () => {
       color: 'error'
     })
   } finally {
+    exportSnapshot?.remove()
     exportingCard.value = false
   }
 }
@@ -253,6 +284,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (downloadConfirmationTimer) clearTimeout(downloadConfirmationTimer)
+  downloadConfirmationTimer = null
   journalQuoteResizeObserver?.disconnect()
   journalQuoteResizeObserver = null
   if (journalQuoteMeasureFrame !== null) cancelAnimationFrame(journalQuoteMeasureFrame)
@@ -303,7 +336,7 @@ onBeforeUnmount(() => {
       <template #action>
         <button
           type="button"
-          class="mobile-flat-icon-button"
+          class="mobile-flat-icon-button mobile-today-resurfacing-source-action"
           :aria-label="sourceActionLabel"
           :title="sourceActionLabel"
           data-export-ignore="true"
@@ -445,9 +478,29 @@ onBeforeUnmount(() => {
         </div>
 
         <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption line-clamp-3">{{ mediaCaption }}</p>
+        <div class="mobile-today-resurfacing-export-brand" aria-hidden="true">
+          <span />
+          <strong>All My Days</strong>
+        </div>
       </article>
     </MobileLedgerCard>
   </div>
+
+  <Teleport to="body">
+    <Transition name="mobile-download-confirmation">
+      <div v-if="downloadConfirmation" class="mobile-download-confirmation-layer" role="status" aria-live="polite">
+        <div class="mobile-download-confirmation-card">
+          <span class="mobile-download-confirmation-icon" aria-hidden="true">
+            <UIcon name="i-lucide-check" />
+          </span>
+          <span class="mobile-download-confirmation-copy">
+            <strong>Downloaded</strong>
+            <span>Saved in Documents / All My Days</span>
+          </span>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 
   <AppPhotoSlideshowModal
     v-model:open="slideshowOpen"
