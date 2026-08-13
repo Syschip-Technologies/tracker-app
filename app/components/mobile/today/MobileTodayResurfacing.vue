@@ -163,6 +163,10 @@ const downloadCardImage = async () => {
     const { getFontEmbedCSS, toBlob } = await import('html-to-image')
     const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1))
     const rect = exportRoot.getBoundingClientRect()
+    const header = exportRoot.querySelector('.mobile-ledger-card-header') as HTMLElement | null
+    const label = exportRoot.querySelector('.mobile-ledger-card-label') as HTMLElement | null
+    const sourceAction = exportRoot.querySelector('.mobile-today-resurfacing-source-action') as HTMLElement | null
+    const headerRect = header?.getBoundingClientRect()
     if (!exportFontEmbedCss) exportFontEmbedCss = await getFontEmbedCSS(exportRoot)
     const blob = await toBlob(exportRoot, {
       cacheBust: true,
@@ -182,7 +186,13 @@ const downloadCardImage = async () => {
     })
     if (!blob) throw new Error('Failed to render card image')
 
-    const brandedBlob = await brandCardExport(blob, pixelRatio)
+    const brandedBlob = await brandCardExport(blob, {
+      pixelRatio,
+      x: 12,
+      centerY: headerRect ? headerRect.top - rect.top + (headerRect.height / 2) : 20,
+      iconColor: sourceAction ? getComputedStyle(sourceAction).color : '#3b82f6',
+      textColor: label ? getComputedStyle(label).color : '#334155'
+    })
     const download = await downloadBlob(brandedBlob, exportFileName.value)
     if (download.destination === 'documents') {
       showDownloadConfirmation(download.displayPath)
