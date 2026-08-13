@@ -842,7 +842,7 @@ const handleHabitDayOptimistic = () => {
       </template>
     </div>
 
-    <div v-else :class="useMobileShell ? 'w-full' : 'w-full space-y-1.5'">
+    <div v-else :class="useMobileShell ? 'w-full' : 'home-dashboard-layout w-full space-y-1.5'">
       <MobileTodayHeader
         v-if="useMobileShell"
         :weekday="headerWeekdayLabel"
@@ -923,7 +923,7 @@ const handleHabitDayOptimistic = () => {
         />
       </div>
 
-      <div v-else class="space-y-5 lg:hidden">
+      <div v-else class="home-dashboard-single-column space-y-5 lg:hidden">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
@@ -941,6 +941,15 @@ const handleHabitDayOptimistic = () => {
           @open-details="openJournalDetails"
         />
 
+        <HomeResurfacingCard
+          v-if="visibleResurfacingCard"
+          :card="visibleResurfacingCard"
+          :example="!homePayload.resurfacing"
+          @open-source="openResurfacingSource"
+          @seen="handleResurfacingSeen"
+          @hide-example="hideExample('resurfacing')"
+        />
+
         <HomeHabitsCard
           v-if="hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
@@ -953,15 +962,6 @@ const handleHabitDayOptimistic = () => {
           @add-habit="openHabitComposer"
           @dismiss-empty="dismissZeroHabitsPrompt"
         />
-        <HomeResurfacingCard
-          v-if="visibleResurfacingCard"
-          :card="visibleResurfacingCard"
-          :example="!homePayload.resurfacing"
-          @open-source="openResurfacingSource"
-          @seen="handleResurfacingSeen"
-          @hide-example="hideExample('resurfacing')"
-        />
-
         <HomeHabitsCard
           v-if="!hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
@@ -987,9 +987,10 @@ const handleHabitDayOptimistic = () => {
         :class="desktopHomeGridClass"
         :style="resurfacingColumnStyle"
       >
-        <div class="space-y-5">
-          <div class="space-y-5">
+        <div class="home-dashboard-left-column space-y-5">
+          <div class="home-dashboard-left-primary space-y-5">
             <HomeJournalCard
+              class="home-dashboard-order-journal"
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
               :draft-status-selections="statusSelectionsDraft"
@@ -1008,6 +1009,7 @@ const handleHabitDayOptimistic = () => {
 
             <HomeHabitsCard
               v-if="hasResurfacing && showHomeHabitsCard"
+              class="home-dashboard-order-habits"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
@@ -1022,6 +1024,7 @@ const handleHabitDayOptimistic = () => {
 
           <HomeAddMemoryCard
             v-if="myStoryDesktopColumn === 'left'"
+            class="home-dashboard-order-story"
             page-to="/app/story"
             @create-phase="openStoryPhaseComposer"
             @create-event="openStoryEventComposer"
@@ -1029,17 +1032,18 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div
-          class="space-y-5"
+          class="home-dashboard-right-column space-y-5"
           :class="hasResurfacing ? 'home-dashboard-resurfacing-column' : ''"
           :style="resurfacingColumnStyle"
         >
           <div
             v-if="visibleResurfacingCard || (!hasResurfacing && showHomeHabitsCard)"
-            class="space-y-5"
+            class="home-dashboard-right-primary space-y-5"
             :class="hasResurfacing ? 'w-full' : ''"
           >
             <HomeResurfacingCard
               v-if="visibleResurfacingCard"
+              class="home-dashboard-order-resurfacing"
               :card="visibleResurfacingCard"
               :example="!homePayload.resurfacing"
               @open-source="openResurfacingSource"
@@ -1049,6 +1053,7 @@ const handleHabitDayOptimistic = () => {
 
             <HomeHabitsCard
               v-else-if="showHomeHabitsCard"
+              class="home-dashboard-order-habits"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
@@ -1062,6 +1067,7 @@ const handleHabitDayOptimistic = () => {
 
           <HomeAddMemoryCard
             v-if="myStoryDesktopColumn === 'right'"
+            class="home-dashboard-order-story"
             page-to="/app/story"
             @create-phase="openStoryPhaseComposer"
             @create-event="openStoryEventComposer"
@@ -1085,16 +1091,64 @@ const handleHabitDayOptimistic = () => {
 </template>
 
 <style scoped>
+.home-dashboard-layout {
+  container: home-dashboard / inline-size;
+}
+
 .home-dashboard-grid--resurfacing {
-  grid-template-columns: var(
-    --home-resurfacing-grid-template,
-    minmax(0, 1fr) minmax(0, 1fr)
-  );
+  grid-template-columns:
+    minmax(max(24rem, 33cqi), 1fr)
+    fit-content(var(--resurface-card-max-width, 100%));
 }
 
 .home-dashboard-resurfacing-column {
   width: 100%;
+  min-width: 22rem;
   max-width: var(--resurface-card-max-width, 100%);
-  margin-inline: 0 auto;
+  margin-inline: auto 0;
+}
+
+.home-dashboard-single-column :deep(.home-resurfacing-card-shell) {
+  min-width: 0;
+  max-width: none;
+  margin-inline: 0;
+}
+
+@container home-dashboard (max-width: 47.99rem) {
+  .home-dashboard-grid--resurfacing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-dashboard-resurfacing-column {
+    min-width: 0;
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  .home-dashboard-grid--resurfacing > .home-dashboard-left-column,
+  .home-dashboard-grid--resurfacing > .home-dashboard-left-column > .home-dashboard-left-primary,
+  .home-dashboard-grid--resurfacing > .home-dashboard-right-column,
+  .home-dashboard-grid--resurfacing > .home-dashboard-right-column > .home-dashboard-right-primary {
+    display: contents;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-journal {
+    order: 1;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-resurfacing {
+    order: 2;
+    min-width: 0;
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-habits {
+    order: 3;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-story {
+    order: 4;
+  }
 }
 </style>

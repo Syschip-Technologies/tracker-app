@@ -23,7 +23,7 @@ const emit = defineEmits<{
         class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open My Story page"
       >
-        <UIcon name="ri:signpost-line" class="size-4 mr-1" />
+        <UIcon name="i-lucide-milestone" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">My Story</h2>
       </NuxtLink>
     </template>
@@ -34,7 +34,7 @@ const emit = defineEmits<{
         class="group relative flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
         @click="emit('createPhase')"
       >
-        <UIcon name="bi:bookmark" class="size-4 shrink-0 self-center text-default" />
+        <UIcon name="i-lucide-split" class="size-4 shrink-0 self-center text-default" />
         <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">I started a new chapter in my life today</span>
       </button>
 

@@ -60,7 +60,6 @@ export function chooseHomeResurfacingPhotoPresentation(
 export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | null | undefined): Record<string, string> {
   if (!card || card.media.length === 0) {
     return {
-      '--home-resurfacing-grid-template': 'minmax(0, 1fr) minmax(0, 1fr)',
       '--resurface-card-max-width': '100%'
     };
   }

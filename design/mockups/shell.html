@@ -40,14 +40,29 @@
     /* ═══════════════════════════════════════════════════
        GLYPH RAIL TAB BAR
        In normal flex flow (not position:absolute).
-       Icon + label per tab. Today = filled sqircle.
+       Icon + label per tab. Today = elevated branded arch.
        Active tab: 2px line at top, icon + label tinted.
     ═══════════════════════════════════════════════════ */
     .tba {
       flex-shrink: 0; height: 62px;
+      --tba-border: var(--ui-border);
+      position: relative;
       background: var(--ui-bg);
-      border-top: 1px solid var(--ui-border);
       display: flex; align-items: stretch;
+      overflow: visible;
+    }
+    .tba::before {
+      content: '';
+      position: absolute; top: 0; right: 0; left: 0;
+      height: 1px;
+      background: linear-gradient(to right,
+        var(--tba-border) 0,
+        var(--tba-border) calc(50% - 29px),
+        transparent calc(50% - 29px),
+        transparent calc(50% + 29px),
+        var(--tba-border) calc(50% + 29px),
+        var(--tba-border) 100%);
+      pointer-events: none;
     }
     .tba-item {
       flex: 1; position: relative;
@@ -69,26 +84,35 @@
     .tba-item.act .tba-lbl { color: var(--ui-primary); font-weight: 600; }
     /* Today slot */
     .tba-today {
-      flex: 1; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 4px;
+      flex: 1; position: relative;
+      min-width: 44px; min-height: 44px;
+      display: flex; flex-direction: column;
+      align-items: center;
     }
-    .tba-sq {
-      width: 42px; height: 30px; border-radius: 10px;
-      background: var(--ui-primary);
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 12px rgba(37,99,235,0.28);
+    .tba-mark {
+      position: absolute; top: -8px;
+      width: 46px; height: 46px;
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 7px rgba(37,99,235,0.28));
+      transform-origin: 50% 70%;
+      transition: transform 160ms cubic-bezier(.2,.8,.2,1), filter 120ms ease-out;
+    }
+    .tba-today:active .tba-mark {
+      transform: scale(0.92);
     }
     .tba-today-lbl {
+      position: absolute; top: 44px;
       font-size: 9.5px; font-weight: 600; font-family: var(--ff-body);
       color: var(--ui-primary); line-height: 1;
     }
 
     /* dark overrides for tab bar */
-    .dk .tba { background: #1c1c1e; border-top-color: rgba(255,255,255,0.08); }
+    .dk .tba, .tba.dk { --tba-border: rgba(255,255,255,0.08); background: #1c1c1e; }
     .dk .tba-lbl { color: rgba(255,255,255,0.35); }
     .dk .tba-item.act .tba-lbl { color: #60a5fa; }
     .dk .tba-item.act::before { background: #60a5fa; }
-    .dk .tba-sq { background: #3b82f6; box-shadow: 0 2px 12px rgba(59,130,246,0.34); }
+    .dk .tba-mark { filter: drop-shadow(0 4px 8px rgba(59,130,246,0.34)); }
     .dk .tba-today-lbl { color: #60a5fa; }
     .dk .home-ind-bar { background: rgba(255,255,255,0.14); }
 
@@ -530,7 +554,7 @@
        Rendered at width="20" height="20" via <use href="#id"/>
   ─────────────────────────────────────────────────────────────────────── -->
   <svg style="display:none" aria-hidden="true">
-    <!-- notebook-pen (i-lucide-notebook-pen) -->
+    <!-- notebook-pen (i-lucide-book-marked) -->
     <symbol id="ic-journal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/>
       <path d="M2 6h4"/>
@@ -544,19 +568,7 @@
       <circle cx="12" cy="12" r="10"/>
       <path d="m9 12 2 2 4-4"/>
     </symbol>
-    <!-- sun (i-lucide-sun) -->
-    <symbol id="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="4"/>
-      <path d="M12 2v2"/>
-      <path d="M12 20v2"/>
-      <path d="m4.93 4.93 1.41 1.41"/>
-      <path d="m17.66 17.66 1.41 1.41"/>
-      <path d="M2 12h2"/>
-      <path d="M20 12h2"/>
-      <path d="m6.34 17.66-1.41 1.41"/>
-      <path d="m19.07 4.93-1.41 1.41"/>
-    </symbol>
-    <!-- signpost-line (ri:signpost-line) — two directional signs on a pole -->
+    <!-- signpost-line (i-lucide-milestone) — two directional signs on a pole -->
     <symbol id="ic-story" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 3v18"/>
       <path d="M12 7h6l2 3-2 3h-6V7z"/>
@@ -656,7 +668,7 @@
               <span class="tba-lbl">Habits</span>
             </div>
             <div class="tba-today">
-              <div class="tba-sq"><svg width="19" height="19" style="color:white;"><use href="#ic-sun"/></svg></div>
+              <img class="tba-mark" src="../../public/icon-192.png" alt="" draggable="false" />
               <span class="tba-today-lbl">Today</span>
             </div>
             <div class="tba-item">
@@ -742,7 +754,7 @@
               <span class="tba-lbl">Habits</span>
             </div>
             <div class="tba-today">
-              <div class="tba-sq"><svg width="19" height="19" style="color:white;"><use href="#ic-sun"/></svg></div>
+              <img class="tba-mark" src="../../public/icon-192.png" alt="" draggable="false" />
               <span class="tba-today-lbl">Today</span>
             </div>
             <div class="tba-item">
@@ -782,7 +794,7 @@
               <table style="width:100%;border-collapse:collapse;font-family:var(--ff-body);font-size:10px;">
                 <tr style="border-top:1px solid var(--ui-border);"><td style="padding:5px 12px;color:var(--ui-primary);font-weight:700;width:48%;">62px</td><td style="color:var(--ui-text-muted);">Tab bar height</td></tr>
                 <tr style="border-top:1px solid var(--ui-border);"><td style="padding:5px 12px;color:var(--ui-primary);font-weight:700;">44px min</td><td style="color:var(--ui-text-muted);">Tap target per tab</td></tr>
-                <tr style="border-top:1px solid var(--ui-border);"><td style="padding:5px 12px;color:var(--ui-primary);font-weight:700;">42×30px</td><td style="color:var(--ui-text-muted);">Today sqircle, r=10</td></tr>
+                <tr style="border-top:1px solid var(--ui-border);"><td style="padding:5px 12px;color:var(--ui-primary);font-weight:700;">46×46px</td><td style="color:var(--ui-text-muted);">Today brand mark, raised 8px</td></tr>
                 <tr style="border-top:1px solid var(--ui-border);"><td style="padding:5px 12px;color:var(--ui-primary);font-weight:700;">2.5px line</td><td style="color:var(--ui-text-muted);">Active indicator, top edge</td></tr>
                 <tr style="border-top:1px solid var(--ui-border);"><td style="padding:5px 12px;color:var(--ui-primary);font-weight:700;">22px</td><td style="color:var(--ui-text-muted);">Home indicator area</td></tr>
               </table>
@@ -794,7 +806,7 @@
               <div style="display:flex;gap:14px;flex-wrap:wrap;">
                 <div style="display:flex;align-items:center;gap:5px;"><svg width="16" height="16" style="color:#94a3b8;"><use href="#ic-habits"/></svg><span style="font-size:10px;font-family:var(--ff-body);color:var(--ui-text-muted);">Inactive</span></div>
                 <div style="display:flex;align-items:center;gap:5px;"><svg width="16" height="16" style="color:#2563eb;"><use href="#ic-habits"/></svg><span style="font-size:10px;font-family:var(--ff-body);color:var(--ui-primary);">Active</span></div>
-                <div style="display:flex;align-items:center;gap:5px;"><div style="width:28px;height:22px;border-radius:7px;background:var(--ui-primary);display:flex;align-items:center;justify-content:center;"><svg width="14" height="14" style="color:white;"><use href="#ic-sun"/></svg></div><span style="font-size:10px;font-family:var(--ff-body);color:var(--ui-primary);">Today</span></div>
+                <div style="display:flex;align-items:center;gap:5px;"><img src="../../public/icon-192.png" alt="" style="display:block;width:28px;height:28px;filter:drop-shadow(0 2px 4px rgba(37,99,235,0.22));"><span style="font-size:10px;font-family:var(--ff-body);color:var(--ui-primary);">Today</span></div>
               </div>
             </div>
           </div>
@@ -814,7 +826,7 @@
                 <span class="tba-lbl">Habits</span>
               </div>
               <div class="tba-today">
-                <div class="tba-sq"><svg width="19" height="19" style="color:white;"><use href="#ic-sun"/></svg></div>
+                <img class="tba-mark" src="../../public/icon-192.png" alt="" draggable="false" />
                 <span class="tba-today-lbl">Today</span>
               </div>
               <div class="tba-item">

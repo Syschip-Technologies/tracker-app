@@ -184,7 +184,7 @@
   }
 
   /* ── Page nav order (prev / next chevrons embedded in the header pill) ──── */
-  const PAGES = ['index.html', 'today.html', 'mobile-resurfacing.html', 'journal.html', 'shell.html', 'auth.html', 'web-resurfacing.html'];
+  const PAGES = ['index.html', 'icon-design.html', 'today.html', 'mobile-resurfacing.html', 'journal.html', 'habits.html', 'shell.html', 'auth.html', 'web-resurfacing.html'];
   function currentPage() {
     return (location.pathname.split('/').pop() || 'index.html') || 'index.html';
   }
