@@ -1814,10 +1814,14 @@ button.mobile-ledger-card:active,
   border-radius: 7px 0 0 7px;
 }
 
+.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill { width: 100% !important; }
 .mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill::before { right: 4px; }
-.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill::after { border-right-width: 1.5px; }
+.mobile-habit-progress[data-state="done"] .mobile-habit-progress-fill::after { border-right: 1.5px solid var(--mobile-habit-fill-color); }
+.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill { width: 100% !important; }
 .mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::before { right: 6px; }
-.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::after { right: 2px; }
+.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::after { right: 2px; border-right: 1.5px solid var(--mobile-habit-fill-color); }
+.mobile-habit-progress[data-resolution="completed"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }
+.mobile-habit-progress[data-resolution="behind"] { --mobile-habit-fill-color: var(--habit-tile-error-bg); }
 
 .mobile-habit-progress[data-tone="success"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }
 .mobile-habit-progress[data-tone="warning"] { --mobile-habit-fill-color: var(--habit-tile-warning-bg); }
@@ -1853,11 +1857,12 @@ button.mobile-ledger-card:active,
 }
 
 .mobile-habit-resolution {
+  --mobile-habit-resolution-color: var(--habit-tile-success-bg);
   position: absolute;
   z-index: 3;
   inset: 2px;
   overflow: hidden;
-  border: 2px solid var(--habit-tile-success-bg);
+  border: 2px solid var(--mobile-habit-resolution-color);
   border-radius: 6px;
   pointer-events: none;
   animation: mobile-habit-resolution-ring 1680ms cubic-bezier(.2,.8,.2,1) both;
@@ -1880,14 +1885,13 @@ button.mobile-ledger-card:active,
   height: 24px;
   padding: 4px;
   border-radius: 999px;
-  background: var(--habit-tile-success-bg);
+  background: var(--mobile-habit-resolution-color);
   color: white;
   transform: translateY(-50%);
   animation: mobile-habit-resolution-icon 420ms cubic-bezier(.2,.9,.2,1) both;
 }
 
-.mobile-habit-progress[data-resolution="behind"] .mobile-habit-resolution { border-color: var(--habit-tile-error-bg); }
-.mobile-habit-progress[data-resolution="behind"] .mobile-habit-resolution > svg { background: var(--habit-tile-error-bg); }
+.mobile-habit-progress[data-resolution="behind"] .mobile-habit-resolution { --mobile-habit-resolution-color: var(--habit-tile-error-bg); }
 .mobile-habit-progress[data-resolution] .mobile-habit-trailing { opacity: 0; }
 
 @keyframes mobile-habit-resolution-ring {
