@@ -1374,8 +1374,8 @@ function handleSaved() {
       <template #fallback>
         <div class="mobile-habits-page" aria-hidden="true">
           <div class="mobile-habits-header">
-            <div class="h-4 w-16 rounded bg-elevated" />
-            <div class="flex gap-1.5"><div class="size-11 rounded-md bg-elevated" /><div class="size-11 rounded-md bg-elevated" /></div>
+            <div class="h-4 w-16 rounded bg-white/15" />
+            <div class="flex gap-1.5"><div class="size-9 rounded-xl bg-white/10" /><div class="size-9 rounded-xl bg-white/10" /></div>
           </div>
           <div class="mobile-habits-scroll space-y-2 pt-3">
             <USkeleton v-for="index in 7" :key="index" class="h-12 w-full rounded-md" />
