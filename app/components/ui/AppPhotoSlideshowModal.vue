@@ -50,6 +50,7 @@ const activeItem = computed(() => props.items[activeIndex.value] ?? null);
 const activeItemKind = computed<MediaKind>(() => activeItem.value?.kind ?? 'image');
 const activeViewerKey = computed(() => `${activeItem.value?.id ?? 'none'}:${activeIndex.value}`);
 const activeVideoControlsVisible = ref(true);
+const mobileChromeVisible = ref(true);
 const retainedVideoIndices = ref<number[]>([]);
 const videoPendingById = reactive(new Map<string, boolean>());
 const renderedRetainedVideoIndices = computed(() =>
@@ -58,6 +59,7 @@ const renderedRetainedVideoIndices = computed(() =>
 const slideshowShell = ref<HTMLElement | null>(null);
 const retainedVideoPlayers = new Map<number, RetainedVideoPlayer>();
 const swipeOrigin = ref<{ x: number; y: number; playbackPaused: boolean } | null>(null);
+const adjacentPreloads = new Map<string, HTMLImageElement>();
 let statusBarRequest = 0;
 let nativeStatusBarHidden = false;
 
@@ -74,7 +76,8 @@ const activeVideoPending = computed(() => (
     : false
 ));
 const viewerChromeVisibilityClass = computed(() => (
-  activeItemKind.value !== 'video' || activeVideoPending.value || activeVideoControlsVisible.value
+  activeVideoPending.value
+  || (mobileChromeVisible.value && (activeItemKind.value !== 'video' || activeVideoControlsVisible.value))
     ? 'opacity-100 translate-y-0'
     : 'pointer-events-none opacity-0 -translate-y-1'
 ));
@@ -106,6 +109,24 @@ function retainActiveVideo() {
     ...retainedVideoIndices.value.filter((index) => index !== activeIndex.value),
     activeIndex.value
   ].slice(-2);
+}
+
+function handleMediaTap(event: MouseEvent) {
+  if (!props.mobile) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('button, a, [role="button"], media-control-bar')) return;
+  mobileChromeVisible.value = !mobileChromeVisible.value;
+}
+
+function preloadAdjacentItems() {
+  if (!props.mobile || itemCount.value < 2) return;
+  for (const index of [activeIndex.value - 1, activeIndex.value + 1]) {
+    const item = props.items[Math.min(Math.max(index, 0), itemCount.value - 1)];
+    if (!item || item.kind === 'video' || adjacentPreloads.has(item.url)) continue;
+    const image = new Image();
+    image.src = item.url;
+    adjacentPreloads.set(item.url, image);
+  }
 }
 
 function wrappedIndex(index: number) {
@@ -291,6 +312,8 @@ watch(
   () => {
     activeVideoControlsVisible.value = true;
     retainActiveVideo();
+    mobileChromeVisible.value = true;
+    preloadAdjacentItems();
   },
   { immediate: true, flush: 'post' }
 );
@@ -316,6 +339,7 @@ watch(
 
 onBeforeUnmount(() => {
   statusBarRequest += 1;
+  adjacentPreloads.clear();
   if (!nativeStatusBarHidden || !isCapacitorNativeRuntime()) return;
   void import('@capacitor/status-bar').then(({ StatusBar }) => StatusBar.show()).catch(() => undefined);
   nativeStatusBarHidden = false;
@@ -396,7 +420,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="relative h-full w-full overflow-hidden">
+        <div class="relative h-full w-full overflow-hidden" @click="handleMediaTap">
           <div
             v-for="videoIndex in renderedRetainedVideoIndices"
             :key="items[videoIndex]?.id ?? videoIndex"
@@ -429,6 +453,19 @@ onBeforeUnmount(() => {
             loading="eager"
             decoding="async"
           >
+        </div>
+
+        <div
+          v-if="props.mobile && itemCount > 1"
+          class="pointer-events-none absolute bottom-[max(18px,var(--native-safe-area-bottom))] left-0 right-0 z-20 flex justify-center gap-1.5 transition-opacity duration-200"
+          :class="mobileChromeVisible ? 'opacity-100' : 'opacity-0'"
+        >
+          <span
+            v-for="index in itemCount"
+            :key="index"
+            class="h-1.5 rounded-full bg-white/45 transition-[width,background-color]"
+            :class="index - 1 === activeIndex ? 'w-4 bg-white' : 'w-1.5'"
+          />
         </div>
       </div>
     </template>

@@ -3,16 +3,19 @@ import { useToast } from '@nuxt/ui/composables/useToast';
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
+import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay';
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
+  example?: boolean;
 }>();
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload];
   seen: [card: ResurfacingCardPayload];
+  hideExample: [];
 }>();
 
 const cardShell = ref<HTMLElement | null>(null);
@@ -29,6 +32,15 @@ const hasMedia = computed(() => mediaItems.value.length > 0);
 const isTextFeature = computed(() => props.card.layout === 'text-feature');
 const isStoryFeature = computed(() => props.card.layout === 'story-feature');
 const isHabitMetric = computed(() => props.card.layout === 'habit-metric');
+const isStorySource = computed(() => (
+  props.card.sourceKind === 'story-event'
+  || props.card.sourceKind === 'phase-start'
+));
+const storyDateRangeLabel = computed(() => {
+  const details = props.card.storyDetails;
+  if (details?.kind !== 'phase') return '';
+  return formatStoryResurfacingRangeLabel(details.startDate, details.endDate);
+});
 
 const bodyText = computed(() => {
   const text = props.card.snippet || props.card.longText || '';
@@ -89,6 +101,7 @@ const captionHeadline = computed(() => {
 });
 
 const photoCaptionKicker = computed(() => {
+  if (isStorySource.value) return '';
   if (!hasMedia.value || !captionHeadline.value || captionHeadline.value === bodyText.value) return '';
   return captionHeadline.value;
 });
@@ -107,6 +120,7 @@ const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
 const photoResurfacingTextSectionClass = 'space-y-2.5 text-center';
 const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed text-toned';
 const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
+const storyDescriptionClass = 'line-clamp-3 text-sm leading-relaxed text-toned';
 const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 const photoFrameClass = computed(() => [
   'home-resurfacing-media-frame relative overflow-hidden rounded-t-sm border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
@@ -189,10 +203,6 @@ const photoCellClass = (index: number) => [
 
 const photoLayoutStyle = computed<Record<string, string>>(() => getHomeResurfacingLayoutStyle(props.card));
 
-function isVideoMediaItem(item: ResurfacingMedia | null | undefined) {
-  return item?.mediaKind === 'video';
-}
-
 function displayMediaSrc(item: ResurfacingMedia) {
   return item.mediaKind === 'video' ? item.thumbUrl : item.originalUrl;
 }
@@ -222,6 +232,7 @@ const openSlideshow = (index: number) => {
   const maxIndex = renderedMediaItems.value.length - 1;
   slideshowIndex.value = Math.min(maxIndex, Math.max(0, index));
   slideshowOpen.value = true;
+  if (props.example) return;
   emit('seen', props.card);
 };
 
@@ -246,7 +257,9 @@ onMounted(scheduleVideoWarmup);
 
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
-  emit('seen', props.card);
+  if (!props.example) {
+    emit('seen', props.card);
+  }
 
   const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null;
   if (!exportRoot) return;
@@ -304,9 +317,28 @@ async function downloadCardImage() {
     :class="['home-resurfacing-card-shell w-full', resurfacingToneClass]"
     :style="photoLayoutStyle"
   >
+    <div
+      v-if="example"
+      class="grid grid-cols-[minmax(0,1fr)_5.75rem] items-stretch overflow-hidden rounded-t-md border border-b-0 border-default/70 bg-[color:var(--example-helper-bg)] px-4 py-3 sm:px-5"
+      data-export-ignore="true"
+    >
+      <p class="self-center text-sm leading-relaxed text-toned sm:text-[0.95rem]">
+        This is an example "From Your Journey" card. <br> As you add journal, my story and habit entries, this space reminds you of your memories and achievements.
+      </p>
+      <div class="ml-3 flex items-stretch border-l border-default/70 pl-3">
+        <button
+          type="button"
+          class="app-soft-neutral-action mx-auto inline-flex h-fit self-center rounded-md px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          @click="emit('hideExample')"
+        >
+          <span>Hide<br>Example</span>
+        </button>
+      </div>
+    </div>
+
     <UCard
       :ui="{
-        root: 'home-dashboard-card group overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+        root: `home-dashboard-card group overflow-hidden ${example ? 'rounded-t-none rounded-b-md' : 'rounded-md'} border border-transparent ring-0 shadow-none`,
         header: 'relative px-5 py-4 sm:px-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
@@ -322,6 +354,7 @@ async function downloadCardImage() {
             <div class="flex shrink-0 items-center gap-0.5">
               <UTooltip text="Download card" :content="{ side: 'bottom' }">
                 <UButton
+                  v-if="!example"
                   :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
                   color="neutral"
                   variant="ghost"
@@ -343,6 +376,7 @@ async function downloadCardImage() {
             </div>
             <UTooltip :text="sourceActionLabel" :content="{ side: 'bottom' }">
               <UButton
+                v-if="!example"
                 icon="i-lucide-arrow-up-right"
                 color="neutral"
                 variant="ghost"
@@ -508,10 +542,17 @@ async function downloadCardImage() {
             v-if="hasPhotoText"
             class="home-resurfacing-photo-caption mx-auto w-full rounded-b-sm rounded-t-none px-5 py-4"
           >
-            <div :class="photoResurfacingTextSectionClass">
-              <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">
-                {{ photoCaptionText }}
+            <div v-if="isStorySource" class="space-y-2 text-center">
+              <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">
+                {{ captionHeadline }}
+              </h3>
+              <p v-if="storyDateRangeLabel" class="text-sm italic leading-snug text-muted">
+                {{ storyDateRangeLabel }}
               </p>
+              <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
+            </div>
+            <div v-else :class="photoResurfacingTextSectionClass">
+              <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">{{ photoCaptionText }}</p>
               <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
             </div>
           </div>
@@ -528,8 +569,11 @@ async function downloadCardImage() {
           </div>
           <div :class="resurfacingTextSectionClass">
             <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
+            <p v-if="storyDateRangeLabel" class="text-sm italic leading-snug text-muted">
+              {{ storyDateRangeLabel }}
+            </p>
             <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
-            <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
+            <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
           </div>
         </div>
 
@@ -590,7 +634,7 @@ async function downloadCardImage() {
       v-model:index="slideshowIndex"
       :items="slideshowItems"
       title="Resurfacing media"
-      description="Browse the media shown on this From Your Journey card."
+      description="Browse the media shown on this resurfacing card."
     />
   </div>
 </template>

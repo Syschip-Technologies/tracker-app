@@ -10,6 +10,7 @@ const props = defineProps<{
   showStreakPill?: boolean;
   usePartialFill?: boolean;
   deleting?: boolean;
+  example?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   chart: [habitId: string];
   edit: [habitId: string];
   delete: [habitId: string];
+  clearExample: [];
 }>();
 
 const cardClass = computed(() => {
@@ -29,17 +31,26 @@ const cardStyle = computed<Record<string, string>>(() => ({
   '--home-card-accent-bottom-strength': '0%'
 }));
 
-const menuItems = computed<DropdownMenuItem[][]>(() => [[
-  { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) },
-  {
-    label: 'Delete',
-    icon: 'i-lucide-trash-2',
-    color: 'error',
-    disabled: !!props.deleting,
-    onSelect: () => emit('delete', props.summary.habit.id)
+const menuItems = computed<DropdownMenuItem[][]>(() => {
+  if (props.example) {
+    return [[
+      { label: 'Chart', icon: 'i-lucide-bar-chart-3', disabled: true },
+      { label: 'Edit', icon: 'i-lucide-pencil', disabled: true },
+      { label: 'Hide Example', icon: 'i-lucide-x', onSelect: () => emit('clearExample') }
+    ]];
   }
-]]);
+  return [[
+    { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
+    { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.summary.habit.id) },
+    {
+      label: 'Delete',
+      icon: 'i-lucide-trash-2',
+      color: 'error',
+      disabled: !!props.deleting,
+      onSelect: () => emit('delete', props.summary.habit.id)
+    }
+  ]];
+});
 
 const menuContent = {
   side: 'bottom',
@@ -105,6 +116,8 @@ const headerActionsClass = computed(() => (
   showStreak.value ? 'habit-card-header__actions--with-streak' : 'habit-card-header__actions--menu-only'
 ));
 
+const isCompletedHabit = computed(() => props.summary.sectionKey === 'completed');
+
 const centerWellClass = computed(() => (
   headerTwoRows.value
     ? 'py-1.5 translate-y-0'
@@ -123,7 +136,7 @@ function updateHeaderLayout() {
   const titleMeasure = headerTitleMeasureEl.value;
   if (!headerEl.value || !titleSlot || !titleMeasure) return;
 
-  const titleSafetyBuffer = 2;
+  const titleSafetyBuffer = isCompletedHabit.value ? 22 : 2;
   const oneLineTitleFits = titleMeasure.scrollWidth <= titleSlot.clientWidth - titleSafetyBuffer;
   const shouldUseTwoRows = !oneLineTitleFits;
 
@@ -140,7 +153,7 @@ watch(
 );
 
 watch(
-  [() => props.summary.title, showStreak, titleTextClass],
+  [() => props.summary.title, () => props.summary.sectionKey, showStreak, titleTextClass],
   () => queueHeaderLayoutMeasure(),
   { flush: 'post' }
 );
@@ -475,7 +488,16 @@ function selectHistory(key: string) {
 }
 
 function openActiveDate() {
+  if (props.example) return;
   emit('open', props.summary.habit.id, activeReferenceDateKey.value);
+}
+
+function handleHistoryMarkerClick(key: string) {
+  if (props.example) {
+    selectHistory(key);
+    return;
+  }
+  emit('open', props.summary.habit.id, key);
 }
 
 function clamp01(value: number) {
@@ -579,7 +601,7 @@ const activeSingleDayChipClass = computed(() => {
           <div ref="headerTitleSlotEl" class="habit-card-header__title min-w-0">
             <UTooltip
               v-if="titleTooltip"
-              class="inline-flex min-w-0 max-w-full"
+              class="inline-flex min-w-0 max-w-full py-1"
               :delay-duration="0"
               :content="titleTooltipContent"
               :ui="titleTooltipUi"
@@ -595,18 +617,36 @@ const activeSingleDayChipClass = computed(() => {
                 </div>
               </template>
 
-              <h2 class="habit-title block max-w-full truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
-                {{ summary.title }}
-              </h2>
+              <div class="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                <h2 class="habit-title min-w-0 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
+                  {{ summary.title }}
+                </h2>
+                <UIcon
+                  v-if="isCompletedHabit"
+                  name="i-solar-check-circle-bold"
+                  class="size-5 ml-1.5 shrink-0 text-green-500 dark:text-green-200"
+                  aria-label="Completed"
+                />
+              </div>
             </UTooltip>
 
-            <h2
+            <div
               v-else
-              class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
-              :class="titleTextClass"
+              class="inline-flex min-w-0 max-w-full flex-1 items-center gap-1.5"
             >
-              {{ summary.title }}
-            </h2>
+              <h2
+                class="habit-title min-w-0 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
+                :class="titleTextClass"
+              >
+                {{ summary.title }}
+              </h2>
+              <UIcon
+                v-if="isCompletedHabit"
+                name="i-solar-check-circle-bold"
+                class="size-5 shrink-0 text-green-500 dark:text-green-200"
+                aria-label="Completed"
+              />
+            </div>
 	          </div>
 	
 		        <div class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" :class="headerActionsClass" @click.stop>
@@ -743,7 +783,7 @@ const activeSingleDayChipClass = computed(() => {
                     type="button"
                     class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="cycleTileClass(marker)"
-                    @click="emit('open', summary.habit.id, marker.key)"
+                    @click="handleHistoryMarkerClick(marker.key)"
                   >
                     <div
                       aria-hidden="true"
@@ -830,7 +870,7 @@ const activeSingleDayChipClass = computed(() => {
 	                    type="button"
 	                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
 	                    :class="cycleTileClass(marker)"
-	                    @click="emit('open', summary.habit.id, marker.key)"
+		                    @click="handleHistoryMarkerClick(marker.key)"
 	                  >
                     <div
                       aria-hidden="true"

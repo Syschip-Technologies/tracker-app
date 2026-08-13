@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { appDataSchema, type DayEntry } from '~~/lib/domain/appData';
+import { buildJournalExample, buildJournalExampleDayEntry } from '~~/lib/domain/firstLoadExamples';
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
-import { getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
+import { addDaysKeyUTC, getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
+import type { MobileJournalDay, MobileJournalMonth } from '~/types/mobileJournal';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -18,11 +20,21 @@ const appApi = useAppApi();
 const {
   mode,
   journalLayout,
+  journalMobileView,
+  journalSortOrder,
+  journalCurrentMonthSummaryOpen,
+  setJournalMobileView,
+  setJournalSortOrder,
+  setJournalCurrentMonthSummaryOpen,
   expandMonthsWithData,
   weekStartsOn,
   journalStatusSeries,
-  journalTags
+  journalTags,
+  examplesDismissed,
+  examplesFirstLoadedDate,
+  dismissExample
 } = useUserPreferences();
+const { useMobileShell } = useMobileShellRuntime();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
 const { data, meta, dataReady, loadData, applyFetchedData, getDay, upsertDay, setData } = useJournalData();
@@ -40,6 +52,7 @@ const today = useTodayKeyState().value;
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
 const handledHomeComposeKey = ref<string | null>(null);
+const mobileSearchOpen = computed(() => useMobileShell.value && route.query.search === '1');
 
 // Accordion expansion state keyed by YYYY-MM
 const expandedMonths = ref<Set<string>>(new Set());
@@ -113,6 +126,10 @@ const handleCardClick = (dateKey: string) => {
 
 const modalEntry = computed<DayEntry | undefined>(() => {
   if (!selectedEntry.value) return undefined;
+
+  if (selectedEntry.value === journalExampleDayEntry.value?.date) {
+    return journalExampleDayEntry.value;
+  }
 
   const existing = getDay(selectedEntry.value);
   const draft = journalDetailsDraft.value;
@@ -199,6 +216,54 @@ const submitEditDay = () => {
 const [todayYearStr = '0', todayMonthStr = '0'] = today.split('-');
 const todayYear = Number.parseInt(todayYearStr, 10);
 const todayMonth = Number.parseInt(todayMonthStr, 10);
+const hasAnyJournalContent = computed(() => (
+  (meta.value?.yearsWithEntries?.length ?? 0) > 0
+  || data.value.days.some((day) => (
+    (day.text ?? '').trim().length > 0
+    || (day.journalEntry ?? '').trim().length > 0
+    || Object.keys(day.statusSelections ?? {}).length > 0
+    || (day.tagIds?.length ?? 0) > 0
+    || (day.mediaCount ?? 0) > 0
+  ))
+));
+const journalExample = computed(() => (
+  dataReady.value && !hasAnyJournalContent.value && !examplesDismissed.value.journal
+    ? buildJournalExample(examplesFirstLoadedDate.value)
+    : null
+));
+const journalExampleDayEntry = computed(() => (
+  journalExample.value ? buildJournalExampleDayEntry(examplesFirstLoadedDate.value) : null
+));
+const isSelectedEntryExample = computed(() => selectedEntry.value === journalExampleDayEntry.value?.date);
+const isJournalExampleDay = (dateKey: string) => dateKey === journalExampleDayEntry.value?.date;
+const getDisplayDay = (dateKey: string) => (
+  dateKey === journalExampleDayEntry.value?.date ? journalExampleDayEntry.value : getDay(dateKey)
+);
+const openTodayEntry = () => {
+  handleCardClick(today);
+};
+const clearJournalExample = () => {
+  dismissExample('journal');
+  if (isSelectedEntryExample.value) {
+    modalOpen.value = false;
+    selectedEntry.value = null;
+  }
+};
+
+watch(
+  journalExampleDayEntry,
+  (entry) => {
+    if (!entry) return;
+    const [exampleYear = 0, exampleMonth = 1] = entry.date.split('-').map((value) => Number.parseInt(value, 10));
+    if (Number.isFinite(exampleYear) && exampleYear > 0) {
+      year.value = exampleYear;
+    }
+    if (showMonths.value && Number.isFinite(exampleMonth) && exampleMonth > 0) {
+      month.value = exampleMonth;
+    }
+  },
+  { immediate: true }
+);
 
 type MonthSummary = {
   month: number;
@@ -207,9 +272,9 @@ type MonthSummary = {
   days: string[];
   visibleDays: string[];
   overview: {
-    capturedDays: number;
-    journalDays: number;
-    memoryDays: number;
+    entries: number;
+    journaled: number;
+    captures: number;
     topTags: Array<{ id: string; label: string; swatch: JournalSwatch; count: number }>;
     statusSeries: Array<{
       id: string;
@@ -234,8 +299,14 @@ const hasMeaningfulMonthEntry = (entry: DayEntry | null | undefined) => {
     || journal.length > 0
     || entry.completedHabits.length > 0
     || Object.keys(entry.statusSelections ?? {}).length > 0
-    || (entry.tagIds?.length ?? 0) > 0;
+    || (entry.tagIds?.length ?? 0) > 0
+    || (entry.mediaCount ?? 0) > 0;
 };
+
+const hasWrittenMonthEntry = (entry: DayEntry) => (
+  (entry.text ?? '').trim().length > 0
+  || (entry.journalEntry ?? '').trim().length > 0
+);
 
 const months = computed<MonthSummary[]>(() => {
   const targetYear = year.value;
@@ -248,7 +319,7 @@ const months = computed<MonthSummary[]>(() => {
     const days = getMonthDays(ymYear, ymMonth);
 
     const filteredDays = days.filter((dateKey) => {
-      const entry = getDay(dateKey);
+      const entry = getDisplayDay(dateKey);
       const hasText = (entry?.text ?? '').trim().length > 0;
       const isToday = dateKey === today;
       const isPast = dateKey < today;
@@ -260,11 +331,11 @@ const months = computed<MonthSummary[]>(() => {
       : days.filter((dateKey) => dateKey <= today);
 
     const entriesThisMonth = days
-      .map((dk) => getDay(dk))
+      .map((dk) => getDisplayDay(dk))
       .filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
-    const capturedEntries = entriesThisMonth.filter((entry) => hasMeaningfulMonthEntry(entry));
-    const hasEntries = capturedEntries.length > 0;
+    const writtenEntries = entriesThisMonth.filter(hasWrittenMonthEntry);
+    const hasEntries = entriesThisMonth.some((entry) => hasMeaningfulMonthEntry(entry));
 
     const tagCounts = new Map<string, number>();
     for (const entry of entriesThisMonth) {
@@ -315,9 +386,9 @@ const months = computed<MonthSummary[]>(() => {
       days,
       visibleDays,
       overview: {
-        capturedDays: capturedEntries.length,
-        journalDays: entriesThisMonth.filter((entry) => (entry.journalEntry ?? '').trim().length > 0).length,
-        memoryDays: entriesThisMonth.filter((entry) => (entry.mediaCount ?? 0) > 0).length,
+        entries: writtenEntries.length,
+        journaled: entriesThisMonth.filter((entry) => (entry.journalEntry ?? '').trim().length > 0).length,
+        captures: entriesThisMonth.reduce((total, entry) => total + (entry.mediaCount ?? 0), 0),
         topTags,
         statusSeries
       },
@@ -349,6 +420,18 @@ const minDateKey = (a: string, b: string) => (a <= b ? a : b);
 const desiredRange = computed(() => {
   const y = year.value;
   const m = month.value;
+  if (useMobileShell.value) {
+    if (journalMobileView.value === 'list') {
+      return {
+        from: startOfMonthKey(y, m),
+        to: minDateKey(endOfMonthKey(y, m), today)
+      };
+    }
+    return {
+      from: `${y}-01-01`,
+      to: minDateKey(`${y}-12-31`, today)
+    };
+  }
   if (showMonths.value) {
     const from = startOfMonthKey(y, m);
     const to = minDateKey(endOfMonthKey(y, m), today);
@@ -380,7 +463,7 @@ watch(
     await loadData({ silent: dataReady.value, range });
 
     // Prefetch the previous month to reduce perceived lag when paging back.
-    if (!import.meta.client || !showMonths.value) return;
+    if (!import.meta.client || (useMobileShell.value ? journalMobileView.value !== 'list' : !showMonths.value)) return;
 
     const prev = prevMonthRange(year.value, month.value);
     const key = prefetchKey(prev);
@@ -418,9 +501,9 @@ function ensureMonthSummary(targetYear: number, targetMonth: number): MonthSumma
     days,
     visibleDays: days,
     overview: {
-      capturedDays: 0,
-      journalDays: 0,
-      memoryDays: 0,
+      entries: 0,
+      journaled: 0,
+      captures: 0,
       topTags: [],
       statusSeries: []
     },
@@ -568,6 +651,110 @@ const weeksByMonth = computed(() => {
   });
 });
 
+const buildMobileMonth = (targetYear: number, targetMonth: number): MobileJournalMonth => {
+  const days = getMonthDays(targetYear, targetMonth);
+  const entries = days
+    .map((dateKey) => getDisplayDay(dateKey))
+    .filter((entry): entry is DayEntry => Boolean(entry));
+  const tagCounts = new Map<string, number>();
+  for (const entry of entries) {
+    for (const tagId of new Set(entry.tagIds ?? [])) {
+      tagCounts.set(tagId, (tagCounts.get(tagId) ?? 0) + 1);
+    }
+  }
+  const statusSeries = enabledMonthStatusSeries.value
+    .map((series) => {
+      const options = series.options.map((option) => ({
+        id: option.id,
+        label: option.label,
+        swatch: option.swatch,
+        count: entries.filter((entry) => entry.statusSelections?.[series.id] === option.id).length
+      }));
+      return {
+        id: series.id,
+        label: series.label,
+        total: options.reduce((sum, option) => sum + option.count, 0),
+        options
+      };
+    })
+    .filter((series) => series.total > 0);
+  const overview = {
+    entries: entries.filter(hasWrittenMonthEntry).length,
+    journaled: entries.filter((entry) => (entry.journalEntry ?? '').trim().length > 0).length,
+    captures: entries.reduce((sum, entry) => sum + (entry.mediaCount ?? 0), 0),
+    topTags: [...tagCounts.entries()]
+      .map(([id, count]) => {
+        const tag = monthTagLookup.value.get(id);
+        return { id, label: tag?.label ?? id, swatch: tag?.swatch ?? 'blue' as JournalSwatch, count };
+      })
+      .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label)),
+    statusSeries
+  };
+  return {
+    key: monthKey(targetYear, targetMonth),
+    month: targetMonth,
+    year: targetYear,
+    label: monthLabel(targetYear, targetMonth),
+    days,
+    overview,
+    isCurrent: targetYear === todayYear && targetMonth === todayMonth,
+    isEmpty: !entries.some(hasMeaningfulMonthEntry)
+  };
+};
+
+const mobileCurrentMonth = computed(() => buildMobileMonth(year.value, month.value));
+const mobileCalendarMonths = computed(() => {
+  const maxMonth = year.value === todayYear ? todayMonth : 12;
+  const result = Array.from({ length: maxMonth }, (_, index) => buildMobileMonth(year.value, index + 1))
+    .filter((item) => item.isCurrent || !item.isEmpty);
+  return journalSortOrder.value === 'desc' ? result.reverse() : result;
+});
+const mobileEntryRecord = computed<Record<string, DayEntry>>(() => {
+  const record: Record<string, DayEntry> = {};
+  for (const day of data.value.days) record[day.date] = day;
+  if (journalExampleDayEntry.value) record[journalExampleDayEntry.value.date] = journalExampleDayEntry.value;
+  return record;
+});
+const mobileListDays = computed<MobileJournalDay[]>(() => {
+  const items = mobileCurrentMonth.value.days
+    .filter((dateKey) => dateKey <= today)
+    .map((dateKey) => ({ dateKey, entry: getDisplayDay(dateKey) ?? null, isToday: dateKey === today }));
+  return journalSortOrder.value === 'desc' ? items.reverse() : items;
+});
+const mobilePeriodLabel = computed(() => journalMobileView.value === 'list'
+  ? monthLabel(year.value, month.value)
+  : String(year.value));
+const mobileCanMoveForward = computed(() => journalMobileView.value === 'list'
+  ? year.value < todayYear || (year.value === todayYear && month.value < todayMonth)
+  : year.value < todayYear);
+const moveMobilePeriod = (direction: -1 | 1) => {
+  if (direction > 0 && !mobileCanMoveForward.value) return;
+  if (journalMobileView.value === 'calendar') {
+    year.value += direction;
+    return;
+  }
+  let nextMonth = month.value + direction;
+  let nextYear = year.value;
+  if (nextMonth < 1) { nextMonth = 12; nextYear -= 1; }
+  if (nextMonth > 12) { nextMonth = 1; nextYear += 1; }
+  year.value = nextYear;
+  month.value = nextMonth;
+};
+const openMobileSearch = () => router.push({ query: { ...route.query, search: '1' } });
+const closeMobileSearch = async () => {
+  const query = { ...route.query };
+  delete query.search;
+  await router.replace({ query });
+};
+const openMobileDay = async (dateKey: string) => {
+  if (dateKey > today) return;
+  const [targetYear, targetMonth] = dateKey.split('-').map(Number);
+  if (Number.isFinite(targetYear)) year.value = targetYear;
+  if (Number.isFinite(targetMonth)) month.value = targetMonth;
+  if (mobileSearchOpen.value) await closeMobileSearch();
+  handleCardClick(dateKey);
+};
+
 // Load data on mount
 onMounted(async () => {
   if (import.meta.client) {
@@ -636,7 +823,7 @@ const handleModalClose = () => {
 };
 
 const handleModalSave = async (patch: Partial<DayEntry>) => {
-  if (!selectedEntry.value) {
+  if (!selectedEntry.value || isSelectedEntryExample.value) {
     return;
   }
 
@@ -650,13 +837,26 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   }
 };
 
+const saveMobileEntry = async (patch: Partial<DayEntry>) => {
+  if (!selectedEntry.value || isSelectedEntryExample.value) return;
+  await upsertDay(selectedEntry.value, patch);
+  clearJournalDetailsDraft();
+};
+
+const navigateMobileEntry = async (direction: -1 | 1) => {
+  if (!selectedEntry.value) return;
+  const target = addDaysKeyUTC(selectedEntry.value, direction);
+  if (target > today) return;
+  await openMobileDay(target);
+};
+
 const handleModalMediaCountChange = (payload: {
   count: number;
   firstThumbUrl: string | null;
   firstThumbKind: 'image' | 'video' | null;
   firstThumbDurationMs: number | null;
 }) => {
-  if (!selectedEntry.value) {
+  if (!selectedEntry.value || isSelectedEntryExample.value) {
     return;
   }
 
@@ -747,6 +947,34 @@ const handleModalMediaCountChange = (payload: {
         </div>
       </template>
 
+      <MobileJournalView
+        v-if="useMobileShell"
+        :ready="dataReady"
+        :view="journalMobileView"
+        :sort-order="journalSortOrder"
+        :current-month-summary-open="journalCurrentMonthSummaryOpen"
+        :period-label="mobilePeriodLabel"
+        :can-move-forward="mobileCanMoveForward"
+        :current-month="mobileCurrentMonth"
+        :calendar-months="mobileCalendarMonths"
+        :list-days="mobileListDays"
+        :entries="mobileEntryRecord"
+        :status-series="enabledMonthStatusSeries"
+        :tags="journalTags"
+        :today="today"
+        :week-starts-on="weekStartsOn"
+        :search-open="mobileSearchOpen"
+        @previous="moveMobilePeriod(-1)"
+        @next="moveMobilePeriod(1)"
+        @open="openMobileDay"
+        @search="openMobileSearch"
+        @close-search="closeMobileSearch"
+        @update:view="setJournalMobileView"
+        @update:sort-order="setJournalSortOrder"
+        @update:current-month-summary-open="setJournalCurrentMonthSummaryOpen"
+      />
+
+      <template v-else>
       <div v-if="!dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
         <div class="space-y-4">
           <div class="flex items-center gap-3">
@@ -759,7 +987,6 @@ const handleModalMediaCountChange = (payload: {
         </div>
       </div>
       <div v-else>
-        
         <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center" style="min-height: calc(100vh - var(--app-header-h, 48px));">
           <UCard class="w-full max-w-md text-center">
             <template #header>
@@ -808,9 +1035,12 @@ const handleModalMediaCountChange = (payload: {
             <div v-if="isMonthExpanded(monthSummary.year, monthSummary.month)" class="space-y-2">
               <MonthFlowRows
                 :days="monthSummary.visibleDays"
-                :get-day="getDay"
+                :get-day="getDisplayDay"
                 :today="today"
+                :is-example-day="isJournalExampleDay"
                 @open-day="handleCardClick"
+                @add-today-entry="openTodayEntry"
+                @clear-example="clearJournalExample"
               />
             </div>
           </div>
@@ -861,9 +1091,12 @@ const handleModalMediaCountChange = (payload: {
                         layout="fill"
                         :show-weekday="false"
                         :date-key="slot"
-                        :entry="getDay(slot)"
+                        :entry="getDisplayDay(slot)"
                         :is-today="slot === today"
+                        :example="isJournalExampleDay(slot)"
                         @click="handleCardClick(slot)"
+                        @add-today-entry="openTodayEntry"
+                        @clear-example="clearJournalExample"
                       />
                       <div v-else class="h-full" aria-hidden="true" />
                     </template>
@@ -897,9 +1130,12 @@ const handleModalMediaCountChange = (payload: {
                 v-for="week in monthSummary.weeks"
                 :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
                 :week="week"
-                :get-day="getDay"
+                :get-day="getDisplayDay"
                 :today="today"
+                :is-example-day="isJournalExampleDay"
                 @open-day="handleCardClick"
+                @add-today-entry="openTodayEntry"
+                @clear-example="clearJournalExample"
               />
             </div>
           </div>
@@ -911,9 +1147,24 @@ const handleModalMediaCountChange = (payload: {
         v-model:is-open="modalOpen"
         :date-key="selectedEntry || today"
         :entry="modalEntry"
+        :example="isSelectedEntryExample"
+        :example-media="journalExample?.media ?? []"
         @close="handleModalClose"
+        @clear-example="clearJournalExample"
         @media-count-change="handleModalMediaCountChange"
         @save="handleModalSave"
+      />
+      </template>
+
+      <MobileJournalEntryModal
+        v-if="useMobileShell"
+        v-model:open="modalOpen"
+        :date-key="selectedEntry || today"
+        :entry="modalEntry"
+        :example="isSelectedEntryExample"
+        :save-entry="saveMobileEntry"
+        @navigate="navigateMobileEntry"
+        @media-change="handleModalMediaCountChange"
       />
 
     </ClientOnly>

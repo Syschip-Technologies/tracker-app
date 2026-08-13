@@ -42,7 +42,7 @@ onBeforeUnmount(() => {
 
 const features = [
   { title: 'Lightning‑fast journal', body: 'Capture a thought in seconds and move on. Autosaved, always.', icon: 'i-lucide-bolt' },
-  { title: 'Habit tracking', body: 'Build consistency with clear streaks and daily progress at a glance.', icon: 'i-lucide-check-circle-2' },
+  { title: 'Habit tracking', body: 'Build consistency with clear streaks and daily progress at a glance.', icon: 'i-lucide-circle-check-big' },
   { title: 'Flexible views', body: 'Week flow, month grid, or full calendar — see your days any way you like.', icon: 'i-lucide-calendar-range' },
   { title: 'My Story timeline', body: 'Map out the chapters and moments that define your life.', icon: 'ri:signpost-line' },
   { title: 'Mood & context', body: 'Tag each day with mood swatches and custom status markers.', icon: 'i-lucide-smile' },

@@ -40,7 +40,9 @@ const {
   journalCardTintStatusSeriesId,
   journalStatusSeries,
   homeHabitsShowStatusFilters,
-  weekStartsOn
+  weekStartsOn,
+  examplesDismissed,
+  dismissExample
 } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
@@ -270,10 +272,15 @@ watch(
 
 const canToggleResurfacing = import.meta.dev;
 const hideResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
-const visibleResurfacing = computed(() => (
-  canToggleResurfacing && hideResurfacing.value ? null : homePayload.value?.resurfacing ?? null
-));
-const hasResurfacing = computed(() => Boolean(visibleResurfacing.value));
+const visibleResurfacingExample = computed(() => {
+  const examples = homePayload.value?.examples;
+  return examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
+});
+const visibleResurfacingCard = computed(() => {
+  if (canToggleResurfacing && hideResurfacing.value) return null;
+  return homePayload.value?.resurfacing ?? visibleResurfacingExample.value ?? null;
+});
+const hasResurfacing = computed(() => Boolean(visibleResurfacingCard.value));
 const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
 const zeroHabitsPromptDismissed = computed(() => !hasHabits.value && homeZeroHabitsDismissedCookie.value === '1');
 const showHomeHabitsCard = computed(() => hasHabits.value || !zeroHabitsPromptDismissed.value);
@@ -281,12 +288,12 @@ const desktopHomeGridClass = computed(() => (
   hasResurfacing.value ? 'home-dashboard-grid--resurfacing' : 'lg:grid-cols-2'
 ));
 const resurfacingColumnStyle = computed<Record<string, string>>(() => (
-  hasResurfacing.value ? getHomeResurfacingLayoutStyle(visibleResurfacing.value) : {}
+  hasResurfacing.value ? getHomeResurfacingLayoutStyle(visibleResurfacingCard.value) : {}
 ));
 const homeStoryLayoutKey = computed(() => JSON.stringify({
   hasResurfacing: hasResurfacing.value,
   hasHabits: hasHabits.value,
-  resurfacingCandidateKey: visibleResurfacing.value?.candidateKey ?? null
+  resurfacingCandidateKey: visibleResurfacingCard.value?.candidateKey ?? null
 }));
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
@@ -576,14 +583,14 @@ function clearResurfacingSeenTimer() {
 }
 
 watch(
-  () => visibleResurfacing.value?.resurfacingKey ?? null,
+  () => visibleResurfacingCard.value?.resurfacingKey ?? null,
   (resurfacingKey) => {
     clearResurfacingSeenTimer();
     if (!import.meta.client || !resurfacingKey) return;
 
     resurfacingSeenTimer = setTimeout(() => {
       resurfacingSeenTimer = null;
-      void handleResurfacingSeen(visibleResurfacing.value);
+      void handleResurfacingSeen(visibleResurfacingCard.value);
     }, HOME_RESURFACING_SEEN_DELAY_MS);
   },
   { immediate: true }
@@ -655,6 +662,10 @@ const openHabitComposer = async () => {
   requestAnimationFrame(() => {
     window.dispatchEvent(new CustomEvent('habits:add-habit'));
   });
+};
+
+const hideExample = (key: 'journal' | 'story' | 'habits' | 'resurfacing') => {
+  dismissExample(key);
 };
 
 const dismissZeroHabitsPrompt = () => {
@@ -799,7 +810,7 @@ const handleHabitDayOptimistic = () => {
 </script>
 
 <template>
-  <section :class="useMobileShell ? 'mobile-today-page' : 'px-4 py-8 sm:px-6 lg:px-8'">
+  <section :class="useMobileShell ? 'mobile-today-page' : 'px-3 py-8 sm:px-4 lg:px-5'">
     <div v-if="homePageError && !homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
@@ -879,8 +890,8 @@ const handleHabitDayOptimistic = () => {
 
       <div v-if="useMobileShell" class="mobile-today-flow">
         <MobileTodayResurfacing
-          v-if="visibleResurfacing"
-          :card="visibleResurfacing"
+          v-if="visibleResurfacingCard"
+          :card="visibleResurfacingCard"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
         />
@@ -942,12 +953,13 @@ const handleHabitDayOptimistic = () => {
           @add-habit="openHabitComposer"
           @dismiss-empty="dismissZeroHabitsPrompt"
         />
-
         <HomeResurfacingCard
-          v-if="visibleResurfacing"
-          :card="visibleResurfacing"
+          v-if="visibleResurfacingCard"
+          :card="visibleResurfacingCard"
+          :example="!homePayload.resurfacing"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
+          @hide-example="hideExample('resurfacing')"
         />
 
         <HomeHabitsCard
@@ -1022,15 +1034,17 @@ const handleHabitDayOptimistic = () => {
           :style="resurfacingColumnStyle"
         >
           <div
-            v-if="visibleResurfacing || (!hasResurfacing && showHomeHabitsCard)"
+            v-if="visibleResurfacingCard || (!hasResurfacing && showHomeHabitsCard)"
             class="space-y-5"
             :class="hasResurfacing ? 'w-full' : ''"
           >
             <HomeResurfacingCard
-              v-if="visibleResurfacing"
-              :card="visibleResurfacing"
+              v-if="visibleResurfacingCard"
+              :card="visibleResurfacingCard"
+              :example="!homePayload.resurfacing"
               @open-source="openResurfacingSource"
               @seen="handleResurfacingSeen"
+              @hide-example="hideExample('resurfacing')"
             />
 
             <HomeHabitsCard

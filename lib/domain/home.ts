@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
+import { firstLoadExamplesObjectSchema } from './firstLoadExamples';
 import { journalStatusSelectionsSchema, journalTagIdsSchema } from './journal';
 import { MEDIA_KIND_VALUES } from './media';
 
@@ -149,7 +150,8 @@ export const resurfacingCardPayloadSchema = z.object({
   layout: resurfacingLayoutKindSchema,
   media: resurfacingMediaListSchema.default([]),
   accentColorKey: z.string().min(1).nullable().default(null),
-  storyDetails: resurfacingStoryDetailsSchema.nullable().default(null)
+  storyDetails: resurfacingStoryDetailsSchema.nullable().default(null),
+  presentationVersion: z.number().int().positive().default(1)
 });
 
 export const resurfacingCandidateSchema = z.object({
@@ -170,7 +172,15 @@ export const homePayloadSchema = z.object({
   journal: homeJournalCardSchema,
   activePhases: z.array(homeActivePhaseSchema).default([]),
   habits: homeHabitsSummarySchema,
-  resurfacing: resurfacingCardPayloadSchema.nullable()
+  resurfacing: resurfacingCardPayloadSchema.nullable(),
+  examples: firstLoadExamplesObjectSchema.extend({
+    resurfacing: resurfacingCardPayloadSchema.nullable().default(null)
+  }).default({
+    journal: null,
+    story: null,
+    habits: null,
+    resurfacing: null
+  })
 });
 
 export const markResurfacingSeenSchema = z.object({

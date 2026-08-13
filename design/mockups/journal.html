@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Journal – All My Days Mockups</title>
+  <link rel="stylesheet" href="shared.css" />
+  <script src="init.js"></script>
+  <script src="theme.js"></script>
+  <script src="controls.js"></script>
+  <style>
+    body { background: var(--home-panel-bg); }
+
+    /* ─── Status bar fills ────────────────────────────────── */
+    .si-d { fill: #0f172a; }
+    .si-l { fill: rgba(255,255,255,0.88); }
+
+    /* ─── Home indicator ──────────────────────────────────── */
+    .home-ind { flex-shrink: 0; height: 22px; display: flex; align-items: center; justify-content: center; }
+    .home-ind-bar { width: 130px; height: 4px; border-radius: 2px; background: var(--ui-border); }
+
+    /* ═══════════════════════════════════════════════════
+       GLYPH RAIL TAB BAR (matches today.html / shell.html)
+    ═══════════════════════════════════════════════════ */
+    .tba { flex-shrink: 0; height: 62px; background: var(--ui-bg); border-top: 1px solid var(--ui-border); display: flex; align-items: stretch; }
+    .tba-item { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-top: 4px; }
+    .tba-item.act::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 18px; height: 2.5px; border-radius: 1.5px; background: var(--ui-primary); }
+    .tba-lbl { font-size: 9.5px; font-weight: 500; font-family: var(--ff-body); color: var(--ui-text-muted); line-height: 1; }
+    .tba-item.act .tba-lbl { color: var(--ui-primary); font-weight: 600; }
+    .tba-today { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+    .tba-sq { width: 42px; height: 30px; border-radius: 10px; background: var(--ui-primary); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 12px rgba(37,99,235,0.28); }
+    .tba-today-lbl { font-size: 9.5px; font-weight: 600; font-family: var(--ff-body); color: var(--ui-primary); line-height: 1; }
+    [data-theme="dark"] .tba { background: #1c1c1e; border-top-color: rgba(255,255,255,0.08); }
+    [data-theme="dark"] .tba-lbl { color: rgba(255,255,255,0.35); }
+    [data-theme="dark"] .tba-item.act .tba-lbl { color: #60a5fa; }
+    [data-theme="dark"] .tba-item.act::before { background: #60a5fa; }
+    [data-theme="dark"] .tba-sq { background: #3b82f6; box-shadow: 0 2px 12px rgba(59,130,246,0.34); }
+    [data-theme="dark"] .tba-today-lbl { color: #60a5fa; }
+
+    /* ══════════════════════════════════════════════════════════
+       LEDGER token system (ported from today.html for visual
+       consistency across mobile mockups). See today.md for the
+       full theming rationale.
+    ══════════════════════════════════════════════════════════ */
+    :root {
+      --lg-page-bg:      var(--home-panel-bg);
+      --lg-card-bg:      #ffffff;
+      --lg-card-border:  color-mix(in srgb, var(--color-slate-300) 44%, transparent);
+      --lg-card-shadow:  0 1px 4px rgba(15,23,42,0.06), 0 6px 16px -12px rgba(15,23,42,0.25);
+      --lg-divider:      color-mix(in srgb, var(--color-slate-200) 80%, transparent);
+      --lg-heading:      var(--color-slate-900);
+      --lg-text:         var(--color-slate-700);
+      --lg-muted:        var(--color-slate-500);
+      --lg-faint:        var(--color-slate-400);
+      --lg-accent:       var(--ui-primary);
+      --lg-chip-bg:      transparent;
+      --lg-chip-border:  var(--color-slate-200);
+      --lg-chip-fg:      var(--color-slate-600);
+      --lg-field-bg:     color-mix(in srgb, var(--color-slate-100) 60%, white);
+      --lg-field-border: var(--color-slate-200);
+      --lg-hdr-solid:    #1a2942;
+      --lg-hdr-bg:       linear-gradient(157deg, #1a2942 0%, #0f1b30 100%);
+      --lg-hdr-fg:       #f4f7fb;
+      --lg-hdr-dim:      rgba(226,232,240,0.62);
+      --lg-hdr-eyebrow:  rgba(148,197,253,0.85);
+      --lg-due-bg:    color-mix(in srgb, var(--color-blue-500) 9%, var(--lg-card-bg));
+      --lg-due-br:    color-mix(in srgb, var(--color-blue-500) 26%, transparent);
+      --lg-due-fg:    var(--color-blue-700);
+      --lg-due-ac:    var(--color-blue-500);
+      --lg-prog-bg:   color-mix(in srgb, var(--color-orange-400) 13%, var(--lg-card-bg));
+      --lg-prog-br:   color-mix(in srgb, var(--color-orange-400) 34%, transparent);
+      --lg-prog-fg:   var(--color-orange-700);
+      --lg-prog-ac:   var(--color-orange-400);
+      --lg-done-bg:   color-mix(in srgb, var(--color-green-500) 13%, var(--lg-card-bg));
+      --lg-done-br:   color-mix(in srgb, var(--color-green-500) 30%, transparent);
+      --lg-done-fg:   var(--color-green-700);
+      --lg-done-ac:   var(--color-green-500);
+      --lg-behind-bg: color-mix(in srgb, var(--color-red-500) 11%, var(--lg-card-bg));
+      --lg-behind-br: color-mix(in srgb, var(--color-red-500) 30%, transparent);
+      --lg-behind-fg: var(--color-red-700);
+      --lg-behind-ac: var(--color-red-500);
+      --lg-h-base:    color-mix(in srgb, var(--color-slate-200) 60%, var(--lg-card-bg));
+      --lg-h-cell-br: color-mix(in srgb, var(--color-slate-300) 46%, transparent);
+      --jl-photo-1: linear-gradient(115deg, #f6ad7a 0%, #e07a5f 45%, #6b4a3a 100%);
+      --jl-photo-2: linear-gradient(115deg, #8ecae6 0%, #4a7c96 50%, #1d3557 100%);
+      --jl-photo-3: linear-gradient(115deg, #c8d9a3 0%, #6a8f5c 50%, #2f4a2a 100%);
+    }
+    [data-theme="dark"] {
+      --lg-page-bg:      color-mix(in srgb, var(--ui-bg) 82%, black 18%);
+      --lg-card-bg:      var(--ui-color-neutral-800);
+      --lg-card-border:  color-mix(in srgb, var(--ui-color-neutral-600) 40%, transparent);
+      --lg-card-shadow:  0 1px 4px rgba(0,0,0,0.4), 0 8px 20px -14px rgba(0,0,0,0.7);
+      --lg-divider:      color-mix(in srgb, var(--ui-color-neutral-600) 34%, transparent);
+      --lg-heading:      var(--color-neutral-50);
+      --lg-text:         var(--ui-color-neutral-200);
+      --lg-muted:        var(--ui-color-neutral-400);
+      --lg-faint:        var(--ui-color-neutral-500);
+      --lg-accent:       var(--color-blue-400);
+      --lg-chip-border:  var(--ui-color-neutral-600);
+      --lg-chip-fg:      var(--ui-color-neutral-300);
+      --lg-field-bg:     color-mix(in srgb, var(--ui-bg) 70%, black 30%);
+      --lg-field-border: var(--ui-color-neutral-700);
+      --lg-hdr-solid:    #0e1626;
+      --lg-hdr-bg:       linear-gradient(157deg, #0e1626 0%, #060b14 100%);
+      --lg-hdr-fg:       #f1f5f9;
+      --lg-hdr-dim:      rgba(203,213,225,0.55);
+      --lg-hdr-eyebrow:  rgba(96,165,250,0.9);
+      --lg-due-fg:    var(--color-blue-300);
+      --lg-prog-fg:   var(--color-orange-300);
+      --lg-done-fg:   var(--color-green-300);
+      --lg-behind-fg: var(--color-red-300);
+      --lg-due-bg:    color-mix(in srgb, var(--color-blue-500) 20%, var(--lg-card-bg));
+      --lg-prog-bg:   color-mix(in srgb, var(--color-orange-400) 20%, var(--lg-card-bg));
+      --lg-done-bg:   color-mix(in srgb, var(--color-green-500) 20%, var(--lg-card-bg));
+      --lg-behind-bg: color-mix(in srgb, var(--color-red-500) 20%, var(--lg-card-bg));
+      --lg-h-base:    color-mix(in srgb, white 8%, var(--lg-card-bg));
+      --lg-h-cell-br: color-mix(in srgb, var(--ui-color-neutral-600) 46%, transparent);
+    }
+
+    .lg-screen { background: var(--lg-page-bg); }
+    .lg-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; background: var(--lg-page-bg); }
+    .lg-scroll::-webkit-scrollbar { display: none; }
+
+    .lg-card { background: var(--lg-card-bg); border: 1px solid var(--lg-card-border); border-radius: 14px; margin: 9px 9px 0; box-shadow: var(--lg-card-shadow); overflow: hidden; }
+    .lg-card:first-child { margin-top: 9px; }
+    .lg-card-hd { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 8px; }
+    .lg-card-hd-lbl { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--lg-heading); font-family: var(--ff-body); }
+    .lg-card-hd-lbl svg { color: var(--lg-accent); }
+    .lg-card-hd-act { font-size: 11.5px; font-weight: 600; color: var(--lg-accent); font-family: var(--ff-body); }
+    .lg-card-body { padding: 0 12px 11px; }
+
+    .lg-jr-card { --lg-jr: var(--lg-accent); border-color: color-mix(in srgb, var(--lg-jr) 22%, var(--lg-card-border)); background:
+      radial-gradient(130% 125% at 50% 42%,
+        color-mix(in srgb, var(--lg-jr) 15%, var(--lg-card-bg)) 0%,
+        color-mix(in srgb, var(--lg-jr) 6%, var(--lg-card-bg)) 58%,
+        var(--lg-card-bg) 100%); }
+    .lg-jr-card.m-great { --lg-jr: var(--color-green-500); }
+    .lg-jr-card.m-okay  { --lg-jr: var(--color-amber-300); }
+    .lg-jr-card.m-hard  { --lg-jr: var(--color-red-500); }
+
+    .lg-j-field { min-height: 92px; background: var(--lg-field-bg); border: 1px solid var(--lg-field-border); border-radius: 11px; padding: 11px 12px; font-size: 13.5px; line-height: 1.55; color: var(--lg-faint); font-family: var(--ff-body); }
+    .lg-j-field.filled { color: var(--lg-text); }
+
+    .lg-st-tabs { display: flex; gap: 2px; margin: 0 0 10px; border-bottom: 1px solid var(--lg-divider); }
+    .lg-st-tab { flex: 1; text-align: center; padding: 0 2px 7px; font-size: 11px; font-weight: 600; color: var(--lg-muted); font-family: var(--ff-body); border-bottom: 2px solid transparent; margin-bottom: -1px; position: relative; }
+    .lg-st-tab.act { color: var(--lg-accent); border-bottom-color: var(--lg-accent); }
+    .lg-st-tab .lg-st-dot { position: absolute; top: 0; left: 50%; transform: translateX(9px); width: 5px; height: 5px; border-radius: 50%; background: var(--color-green-500); }
+    .lg-st-opts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .lg-st-opt { height: 30px; padding: 0 12px; border-radius: 9px; border: 1.5px solid var(--lg-chip-border); background: var(--lg-chip-bg); font-size: 12.5px; font-weight: 600; color: var(--lg-chip-fg); font-family: var(--ff-body); display: flex; align-items: center; }
+    .lg-st-opt.sel { background: color-mix(in srgb, var(--lg-accent) 12%, var(--lg-card-bg)); border-color: color-mix(in srgb, var(--lg-accent) 46%, transparent); color: var(--lg-accent); }
+
+    /* ══════════════════════════════════════════════════════════
+       JOURNAL-SPECIFIC (jl-) COMPONENTS
+    ══════════════════════════════════════════════════════════ */
+
+    /* ─── Header: month stepper + search/view actions ─── */
+    .jl-hdr { background: var(--lg-hdr-bg); padding: 14px 15px; flex-shrink: 0; }
+    .jl-hdr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .jl-monthstep { display: flex; align-items: center; gap: 6px; }
+    .jl-monthstep-btn { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.5); flex-shrink: 0; }
+    .jl-monthstep-lbl { font-family: var(--ff-display); font-size: 19px; font-weight: 800; color: var(--lg-hdr-fg); letter-spacing: -0.4px; white-space: nowrap; }
+    .jl-hdr-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .jl-hdr-icon { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.75); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); }
+    .jl-hdr-icon.act { background: rgba(96,165,250,0.18); border-color: rgba(96,165,250,0.35); color: #93c5fd; }
+
+    /* ─── List view: day rows grouped in one card ─── */
+    .jl-day-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--lg-divider); }
+    .jl-day-row:last-child { border-bottom: none; }
+    .jl-day-badge { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--lg-h-base); }
+    .jl-day-badge .num { font-family: var(--ff-display); font-size: 15px; font-weight: 800; line-height: 1; color: var(--lg-heading); }
+    .jl-day-badge .dow { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lg-muted); margin-top: 2px; }
+    .jl-day-row.mood-great .jl-day-badge { background: var(--lg-done-bg); }
+    .jl-day-row.mood-great .jl-day-badge .num { color: var(--lg-done-fg); }
+    .jl-day-row.mood-okay .jl-day-badge { background: var(--lg-prog-bg); }
+    .jl-day-row.mood-okay .jl-day-badge .num { color: var(--lg-prog-fg); }
+    .jl-day-row.mood-hard .jl-day-badge { background: var(--lg-behind-bg); }
+    .jl-day-row.mood-hard .jl-day-badge .num { color: var(--lg-behind-fg); }
+    .jl-day-row.empty .jl-day-badge { background: transparent; border: 1.5px dashed var(--lg-chip-border); }
+    .jl-day-row.empty .jl-day-badge .num { color: var(--lg-faint); }
+    .jl-day-body { flex: 1; min-width: 0; padding-top: 1px; }
+    .jl-day-summary { font-size: 12.5px; line-height: 1.45; color: var(--lg-text); font-family: var(--ff-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .jl-day-row.empty .jl-day-summary { color: var(--lg-faint); font-style: italic; }
+    .jl-day-tags { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+    .jl-tag-pill { --pc: #64748b; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px; border-radius: 5px; font-size: 9.5px; font-weight: 600; font-family: var(--ff-body); background: color-mix(in srgb, var(--pc) 16%, var(--lg-card-bg)); color: color-mix(in srgb, var(--pc) 82%, var(--lg-text)); }
+    .jl-tag-pill .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--pc); flex-shrink: 0; }
+    /* Photo-preview backdrop for rows with media — mirrors the web JournalCard's
+       full-bleed dimmed <img> + scrim treatment (app/components/journal/JournalCard.vue),
+       adapted to a horizontal row: the photo tint fades in from the trailing edge behind
+       a small corner badge instead of washing the whole card. */
+    .jl-day-row.has-media { position: relative; }
+    .jl-day-row.has-media::before { content:''; position: absolute; inset: -1px -12px; z-index: 0; background: var(--jl-photo); opacity: 0.22; -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 40%, black 82%); mask-image: linear-gradient(90deg, transparent 0%, transparent 40%, black 82%); }
+    [data-theme="dark"] .jl-day-row.has-media::before { opacity: 0.34; }
+    .jl-day-row.has-media > * { position: relative; z-index: 1; }
+    .jl-day-media { flex-shrink: 0; align-self: center; display: flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px 0 5px; border-radius: 999px; background: rgba(10,15,25,0.62); color: #fff; }
+    .jl-day-media svg { width: 11px; height: 11px; opacity: 0.9; }
+    .jl-day-media .cnt { font-size: 9.5px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+
+    /* ─── Calendar grid view ─── */
+    .jl-cal-dow { display: grid; grid-template-columns: repeat(7,1fr); gap: 5px; padding: 0 0 7px; }
+    .jl-cal-dow span { text-align: center; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--lg-muted); font-family: var(--ff-body); }
+    .jl-cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 5px; }
+    /* Status reads as a full-cell colour wash (the recognisable, scannable
+       treatment) — a dot-only version was tried and read as flatter/less
+       legible at a glance. The Month Summary Card above the grid now carries
+       the legend (colour + label + count together) so the grid itself stays
+       unencumbered. */
+    .jl-cal-cell { position: relative; aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--lg-h-base); }
+    .jl-cal-cell .num { font-size: 12px; font-weight: 700; font-family: var(--ff-body); color: var(--lg-heading); }
+    .jl-cal-cell.pad { background: transparent; }
+    .jl-cal-cell.today { box-shadow: 0 0 0 2px var(--lg-accent) inset; }
+    .jl-cal-cell.mood-great { background: var(--lg-done-bg); }
+    .jl-cal-cell.mood-great .num { color: var(--lg-done-fg); }
+    .jl-cal-cell.mood-okay { background: var(--lg-prog-bg); }
+    .jl-cal-cell.mood-okay .num { color: var(--lg-prog-fg); }
+    .jl-cal-cell.mood-hard { background: var(--lg-behind-bg); }
+    .jl-cal-cell.mood-hard .num { color: var(--lg-behind-fg); }
+    .jl-cal-cell.empty-day { border: 1.5px dashed var(--lg-chip-border); background: transparent; }
+    .jl-cal-cell.empty-day .num { color: var(--lg-faint); }
+    .jl-cal-media-dot { position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.7; }
+
+    /* Month Summary Card — mobile take on the web's month-hover accordion card
+       (JournalMonthAccordionHeader): entry/journal/media metric tiles, then a
+       status-series breakdown and a tags breakdown, each chip carrying its own
+       colour + count. Touch has no hover, so unlike the web version this is
+       simply always visible at the top of both List and Calendar — and since
+       every status chip already shows its colour, label and count together, it
+       doubles as the colour legend, replacing the earlier tap-to-reveal popover
+       entirely (nothing left for that popover to do that this card doesn't).*/
+    /* ─── Month Summary Card ─── */
+    /* Three-tile metric strip + segmented mood bar + tag strip.
+       Compact, scannable, no centred-chip clutter. */
+    .jl-mo-card,
+    .lg-card > .lg-card-body.jl-month-body { padding: 10px 11px 11px; }
+
+    /* Metric tiles */
+    .jl-msc-tiles { display: flex; gap: 6px; }
+    .jl-msc-tile {
+      flex: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 1px;
+      padding: 7px 4px 6px;
+      border-radius: 10px;
+      background: var(--lg-h-base);
+    }
+    .jl-msc-tile .val {
+      font-family: var(--ff-display); font-size: 17px; font-weight: 800;
+      color: var(--lg-heading); line-height: 1;
+    }
+    .jl-msc-tile .lbl {
+      font-family: var(--ff-body); font-size: 9px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--lg-muted); margin-top: 1px;
+    }
+    .jl-msc-tile.hi .val { color: var(--lg-accent); }
+
+    /* Mood bar */
+    .jl-msc-bar-wrap { margin-top: 9px; }
+    .jl-msc-bar-lbl {
+      font-family: var(--ff-body); font-size: 9px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--lg-faint); margin-bottom: 5px;
+    }
+    .jl-msc-bar {
+      display: flex; height: 6px; border-radius: 4px; overflow: hidden; gap: 2px;
+    }
+    .jl-msc-bar-seg { height: 100%; border-radius: 4px; flex-shrink: 0; }
+    .jl-msc-legend {
+      display: flex; gap: 8px; margin-top: 5px; flex-wrap: nowrap;
+    }
+    .jl-msc-leg-item {
+      display: flex; align-items: center; gap: 4px;
+      font-family: var(--ff-body); font-size: 9.5px; font-weight: 600;
+      color: var(--lg-muted); white-space: nowrap;
+    }
+    .jl-msc-leg-dot {
+      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+    }
+    .jl-msc-leg-item .cnt { color: var(--lg-heading); font-weight: 800; }
+
+    /* Tag strip */
+    .jl-msc-tags { display: flex; gap: 5px; margin-top: 9px; overflow-x: auto; scrollbar-width: none; }
+    .jl-msc-tags::-webkit-scrollbar { display: none; }
+    .jl-msc-tag {
+      flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 4px;
+      height: 21px; padding: 0 8px 0 6px;
+      border-radius: 999px;
+      border: 1px solid var(--lg-chip-border);
+      font-family: var(--ff-body); font-size: 10px; font-weight: 700;
+      color: var(--lg-chip-fg);
+    }
+    .jl-msc-tag .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .jl-msc-tag .cnt {
+      font-size: 9px; font-weight: 800;
+      color: var(--lg-faint);
+    }
+
+    /* Year grid (Calendar) — a scrollable stack of month blocks (most recent
+       first) instead of one month per screen. Each block is a centred month
+       title, then the Month Summary Card (see above), then the grid. The
+       current month's card is always expanded; past months' cards default
+       collapsed behind a chevron toggle (.jl-mo-toggle) — same full card,
+       just hidden until asked for, since a full breakdown for every month of
+       the year at once is more than most scans need. */
+    .jl-mo-block { margin: 14px 9px 0; }
+    .jl-mo-block:first-of-type { margin-top: 9px; }
+    .jl-mo-hd { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 2px 9px; }
+    .jl-mo-hd .name { font-family: var(--ff-display); font-size: 13.5px; font-weight: 800; color: var(--lg-heading); letter-spacing: -0.2px; }
+    .jl-mo-toggle { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--lg-muted); background: var(--lg-h-base); flex-shrink: 0; }
+    .jl-mo-card { background: var(--lg-card-bg); border: 1px solid var(--lg-card-border); border-radius: 14px; box-shadow: var(--lg-card-shadow); padding: 10px 12px 11px; margin-bottom: 9px; }
+    .jl-mo-grid-card { background: var(--lg-card-bg); border: 1px solid var(--lg-card-border); border-radius: 12px; padding: 8px; box-shadow: var(--lg-card-shadow); }
+    .jl-cal-grid.compact { gap: 3px; }
+    .jl-cal-grid.compact .jl-cal-cell .num { font-size: 9.5px; }
+    .jl-cal-grid.compact .jl-cal-cell { border-radius: 6px; }
+
+    /* ─── Full-screen compose toolbar (shared by Journal/Media tabs) ─── */
+    .jl-toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 11px 14px 10px; border-bottom: 1px solid var(--lg-divider); background: var(--lg-card-bg); }
+    .jl-toolbar-x { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--lg-muted); flex-shrink: 0; }
+    .jl-toolbar-date { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+    .jl-toolbar-nav { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--lg-faint); flex-shrink: 0; }
+    .jl-toolbar-date-txt { text-align: center; min-width: 0; }
+    .jl-toolbar-date-txt .d1 { font-size: 13px; font-weight: 800; font-family: var(--ff-display); color: var(--lg-heading); white-space: nowrap; }
+    .jl-toolbar-done { font-size: 14px; font-weight: 700; color: var(--lg-accent); font-family: var(--ff-body); flex-shrink: 0; }
+
+    .jl-seg { display: flex; gap: 3px; padding: 3px; border-radius: 11px; background: var(--lg-h-base); margin: 12px 0 0; }
+    .jl-seg-opt { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; height: 32px; border-radius: 8px; font-size: 12px; font-weight: 700; font-family: var(--ff-body); color: var(--lg-muted); }
+    .jl-seg-opt.act { background: var(--lg-card-bg); color: var(--lg-heading); box-shadow: 0 1px 3px rgba(15,23,42,0.12); }
+    .jl-seg-opt .cnt { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: color-mix(in srgb, var(--lg-accent) 16%, transparent); color: var(--lg-accent); font-size: 9.5px; font-weight: 800; }
+
+    .jl-sec-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--lg-muted); font-family: var(--ff-body); margin: 14px 0 7px; }
+    .jl-sec-lbl:first-child { margin-top: 0; }
+
+    /* Multi-select tag chips (distinct from single-select status chips: check glyph on select) */
+    .jl-tags-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .jl-tag-chip { --pc: #64748b; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 9px; border: 1.5px solid var(--lg-chip-border); font-size: 12px; font-weight: 600; font-family: var(--ff-body); color: var(--lg-chip-fg); }
+    .jl-tag-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pc); flex-shrink: 0; }
+    .jl-tag-chip.sel { background: color-mix(in srgb, var(--pc) 14%, var(--lg-card-bg)); border-color: color-mix(in srgb, var(--pc) 45%, transparent); color: color-mix(in srgb, var(--pc) 80%, var(--lg-text)); }
+    .jl-tag-chip.add { border-style: dashed; color: var(--lg-muted); }
+
+    /* Rich text toolbar (compact) */
+    .jl-rt-toolbar { display: flex; align-items: center; gap: 2px; padding: 4px; margin-bottom: 8px; border-radius: 9px; background: var(--lg-h-base); overflow-x: auto; scrollbar-width: none; }
+    .jl-rt-toolbar::-webkit-scrollbar { display: none; }
+    .jl-rt-btn { flex-shrink: 0; width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; color: var(--lg-text); font-size: 11px; font-weight: 800; font-family: var(--ff-display); }
+    .jl-rt-btn.act { background: var(--lg-card-bg); color: var(--lg-accent); box-shadow: 0 1px 2px rgba(15,23,42,0.1); }
+    .jl-rt-sep { width: 1px; height: 16px; background: var(--lg-chip-border); margin: 0 3px; flex-shrink: 0; }
+
+    /* Media masonry (2-col) */
+    .jl-media-add { display: flex; align-items: center; gap: 10px; height: 46px; border-radius: 11px; border: 1.5px dashed var(--lg-chip-border); padding: 0 13px; margin-bottom: 10px; }
+    .jl-media-add-ic { width: 26px; height: 26px; border-radius: 7px; background: color-mix(in srgb, var(--lg-accent) 12%, transparent); display: flex; align-items: center; justify-content: center; color: var(--lg-accent); flex-shrink: 0; }
+    .jl-media-add-txt { font-size: 12.5px; font-weight: 700; color: var(--lg-heading); font-family: var(--ff-body); }
+    .jl-media-add-sub { font-size: 10px; color: var(--lg-muted); font-family: var(--ff-body); margin-left: auto; }
+    .jl-media-grid { columns: 2; column-gap: 8px; }
+    .jl-media-tile { position: relative; break-inside: avoid; margin-bottom: 8px; border-radius: 11px; overflow: hidden; background: linear-gradient(135deg,#c9d7ee,#aebfdd); display: flex; align-items: center; justify-content: center; }
+    .jl-media-tile svg.ph { opacity: 0.5; }
+    .jl-media-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    .jl-media-play-btn { width: 32px; height: 32px; border-radius: 50%; background: rgba(10,15,25,0.55); display: flex; align-items: center; justify-content: center; }
+    .jl-media-dur { position: absolute; left: 6px; bottom: 6px; height: 16px; padding: 0 6px; border-radius: 5px; background: rgba(10,15,25,0.65); color: #fff; font-size: 9px; font-weight: 700; font-family: var(--ff-body); display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+    .jl-media-remove { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 50%; background: rgba(10,15,25,0.55); display: flex; align-items: center; justify-content: center; color: #fff; }
+
+    /* ══════════════════════════════════════════════════════════
+       DAY ENTRY v2 — fresh mobile-native take (jl2-)
+       Three-section design, alternating background so it reads as
+       distinct bands: (1) Day Summary — page bg, same as the journal
+       canvas below, since both are "what you wrote"; (2) a meta band
+       (status series + tags + the Journal/Media segmented control) on
+       card bg — visually the "structural" middle layer, elevated above
+       the content it describes; (3) the swappable body (Journal canvas
+       ↔ Media grid) — page bg again, echoing section 1. No autosave
+       indicator (saves silently); status series carry an inline muted
+       name so multiple active series (Mood, Energy, …) stay legible
+       side by side, visually distinct from the outline-style tag chips.
+    ══════════════════════════════════════════════════════════ */
+    .jl2-summary-sec { flex-shrink: 0; padding: 13px 12px 12px; background: var(--lg-page-bg); }
+    .jl2-summary-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--lg-muted); font-family: var(--ff-body); }
+    .jl2-summary { margin-top: 3px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--lg-heading); font-family: var(--ff-body); }
+    .jl2-meta-sec { flex-shrink: 0; padding-bottom: 11px; background: var(--lg-page-bg); border-top: 1px solid var(--lg-divider); border-bottom: 1px solid var(--lg-divider); }
+    .jl2-strip { background: var(--lg-card-bg); padding: 10px 0; }
+    .jl2-strip .jl2-row + .jl2-row { margin-top: 8px; }
+    .jl2-meta-sec .jl-seg { margin: 11px 12px 0; }
+    .jl2-row { display: flex; align-items: center; gap: 6px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+    .jl2-row::-webkit-scrollbar { display: none; }
+    .jl2-status-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 27px; padding: 0 10px; border-radius: 9px; font-size: 12px; font-weight: 700; font-family: var(--ff-body); white-space: nowrap; }
+    .jl2-status-chip .series { font-weight: 600; opacity: 0.62; margin-right: 1px; }
+    .jl2-status-chip .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .jl2-status-chip.mood-great { background: var(--lg-done-bg); color: var(--lg-done-fg); }
+    .jl2-status-chip.mood-great .dot { background: var(--lg-done-ac); }
+    .jl2-status-chip.mood-okay { background: var(--lg-prog-bg); color: var(--lg-prog-fg); }
+    .jl2-status-chip.mood-okay .dot { background: var(--lg-prog-ac); }
+    .jl2-status-chip.mood-hard { background: var(--lg-behind-bg); color: var(--lg-behind-fg); }
+    .jl2-status-chip.mood-hard .dot { background: var(--lg-behind-ac); }
+    .jl2-status-chip.nrg-high { background: color-mix(in srgb, var(--color-blue-500) 13%, var(--lg-card-bg)); color: var(--color-blue-600); }
+    .jl2-status-chip.nrg-high .dot { background: var(--color-blue-500); }
+    [data-theme="dark"] .jl2-status-chip.nrg-high { color: var(--color-blue-300); }
+
+    .jl2-canvas { padding: 14px 16px 24px; font-size: 13.5px; line-height: 1.65; color: var(--lg-text); font-family: var(--ff-body); }
+
+    .jl2-meta-sec .jl2-rt-bar { margin-top: 10px; padding: 8px 10px 0; border-top: 1px solid var(--lg-divider); }
+    .jl2-rt-bar { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+    .jl2-rt-bar::-webkit-scrollbar { display: none; }
+    .jl2-rt-bar .jl-rt-sep { margin: 0 4px; }
+
+    /* Native 3-col "+ tile" media picker */
+    .jl2-media-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; }
+    .jl2-media-add-tile { aspect-ratio: 1; border-radius: 11px; border: 1.5px dashed var(--lg-chip-border); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--lg-accent); }
+    .jl2-media-add-tile span { font-size: 8.5px; font-weight: 700; color: var(--lg-muted); font-family: var(--ff-body); }
+    .jl-media-tile-sq { position: relative; aspect-ratio: 1; border-radius: 11px; overflow: hidden; background: linear-gradient(135deg,#c9d7ee,#aebfdd); display: flex; align-items: center; justify-content: center; }
+    .jl-media-tile-sq svg.ph { opacity: 0.5; }
+    .jl2-media-cap { text-align: center; font-size: 10px; color: var(--lg-faint); font-family: var(--ff-body); margin-top: 9px; }
+
+    /* Media viewer (full screen) */
+    .jl-viewer { background: #000; }
+    .jl-viewer-top { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 24px; background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, transparent 100%); }
+    .jl-viewer-x { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; color: #fff; }
+    .jl-viewer-count { font-size: 12px; font-weight: 700; color: #fff; font-family: var(--ff-body); font-variant-numeric: tabular-nums; background: rgba(255,255,255,0.12); height: 26px; padding: 0 11px; border-radius: 999px; display: flex; align-items: center; }
+    .jl-viewer-media { flex: 1; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#33475b,#1b2735); }
+    .jl-viewer-dots { position: absolute; bottom: 20px; left: 0; right: 0; display: flex; justify-content: center; gap: 5px; }
+    .jl-viewer-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.35); }
+    .jl-viewer-dot.on { background: #fff; }
+
+    /* Search page */
+    .jl-search-bar { flex-shrink: 0; display: flex; align-items: center; gap: 9px; padding: 11px 14px; background: var(--lg-card-bg); border-bottom: 1px solid var(--lg-divider); }
+    .jl-search-back { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--lg-muted); flex-shrink: 0; }
+    .jl-search-input { flex: 1; height: 36px; border-radius: 10px; background: var(--lg-field-bg); border: 1px solid var(--lg-field-border); display: flex; align-items: center; gap: 8px; padding: 0 11px; }
+    .jl-search-input input-txt { font-size: 13px; color: var(--lg-heading); font-family: var(--ff-body); }
+    .jl-search-count { padding: 11px 12px 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--lg-muted); font-family: var(--ff-body); }
+    .jl-search-row { padding: 10px 12px; border-bottom: 1px solid var(--lg-divider); }
+    .jl-search-row:last-child { border-bottom: none; }
+    .jl-search-date { font-size: 10.5px; font-weight: 700; color: var(--lg-muted); font-family: var(--ff-body); margin-bottom: 3px; }
+    .jl-search-snip { font-size: 12.5px; line-height: 1.5; color: var(--lg-text); font-family: var(--ff-body); }
+    .jl-search-snip mark { background: color-mix(in srgb, var(--lg-accent) 22%, transparent); color: var(--lg-accent); border-radius: 3px; padding: 0 2px; font-weight: 700; }
+
+    /* Bottom sheet (tag/status edit) — reused pattern from Today's habit modal */
+    .hs-overlay { position: absolute; inset: 0; background: rgba(8,12,20,0.5); backdrop-filter: blur(2px); z-index: 10; }
+    .hs-sheet { position: absolute; bottom: 0; left: 0; right: 0; background: var(--lg-card-bg); border-radius: 24px 24px 0 0; z-index: 20; padding-bottom: 16px; box-shadow: 0 -10px 34px rgba(0,0,0,0.24); max-height: 82%; display: flex; flex-direction: column; }
+    .hs-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--lg-chip-border); margin: 9px auto 6px; flex-shrink: 0; }
+    .hs-title { font-family: var(--ff-display); font-size: 17px; font-weight: 800; color: var(--lg-heading); letter-spacing: -0.2px; text-align: center; padding: 4px 16px 12px; flex-shrink: 0; }
+    .hs-primary { margin: 13px 16px 0; height: 48px; border-radius: 13px; background: var(--lg-accent); color: #fff; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14.5px; font-weight: 700; font-family: var(--ff-body); flex-shrink: 0; }
+
+    .jl-edit-list { flex: none; overflow-y: auto; max-height: 340px; padding: 0 10px; }
+    .jl-edit-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px solid var(--lg-divider); }
+    .jl-edit-row:last-of-type { border-bottom: none; }
+    .jl-edit-swatch { width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; border: 2px solid var(--lg-card-bg); box-shadow: 0 0 0 1.5px var(--pc); background: var(--pc); }
+    .jl-edit-label { flex: 1; font-size: 13.5px; font-weight: 600; color: var(--lg-heading); font-family: var(--ff-body); }
+    .jl-edit-drag { width: 20px; height: 20px; color: var(--lg-faint); flex-shrink: 0; }
+    .jl-edit-del { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--lg-faint); flex-shrink: 0; }
+    .jl-edit-add { display: flex; align-items: center; gap: 10px; padding: 10px 6px; color: var(--lg-accent); font-size: 13.5px; font-weight: 700; font-family: var(--ff-body); }
+    .jl-edit-add-ic { width: 26px; height: 26px; border-radius: 50%; border: 1.5px dashed var(--lg-accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .jl-swatch-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; padding: 4px 6px 10px 42px; }
+    .jl-swatch-dot { width: 24px; height: 24px; border-radius: 50%; background: var(--pc); }
+    .jl-swatch-dot.sel { box-shadow: 0 0 0 2px var(--lg-card-bg), 0 0 0 3.5px var(--pc); }
+  </style>
+</head>
+<body>
+
+  <!-- ─── Lucide icon symbols ──────────────────────────────── -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="ic-journal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/>
+      <path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/>
+      <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>
+    </symbol>
+    <symbol id="ic-habits" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>
+    </symbol>
+    <symbol id="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2"/><path d="M12 20v2"/>
+      <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+      <path d="M2 12h2"/><path d="M20 12h2"/>
+      <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+    </symbol>
+    <symbol id="ic-story" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v18"/>
+      <path d="M12 7h6l2 3-2 3h-6V7z"/>
+      <path d="M12 13H6l-2 3 2 3h6v-6z"/>
+    </symbol>
+    <symbol id="ic-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 7H4"/><path d="M20 17H4"/>
+      <circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/>
+    </symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+    </symbol>
+    <symbol id="ic-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+      <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+    </symbol>
+    <symbol id="ic-rows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/>
+    </symbol>
+    <symbol id="ic-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/>
+      <circle cx="12" cy="13" r="3"/>
+    </symbol>
+    <symbol id="ic-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>
+    </symbol>
+    <symbol id="ic-drag" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>
+      <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
+      <circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>
+    </symbol>
+  </svg>
+
+  <div class="page-header">
+    <a href="index.html" class="back-link">← All Mockups</a>
+    <span class="divider">/</span>
+    <h1>Journal</h1>
+    <div class="header-tools">
+      <div id="phone-size-controls"></div>
+      <button class="theme-toggle-btn">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <span class="toggle-icon">🌙</span>
+        <span class="toggle-label">Dark</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="mockup-grid">
+
+    <!-- ═══════════════════════════════════════════════════
+         1. JOURNAL — LIST (DEFAULT)
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — List (Default)</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--lg-hdr-solid);">
+          <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" fill="white" fill-opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" fill="white" fill-opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".28"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="white" stroke-opacity=".45"/><rect x="2" y="2" width="9" height="7" rx="1.5" fill="white" fill-opacity=".8"/><path d="M20 3.5v4a2 2 0 000-4z" fill="white" fill-opacity=".4"/></svg>
+          </div>
+        </div>
+        <div class="screen lg-screen" style="padding:0;">
+
+          <div class="jl-hdr">
+            <div class="jl-hdr-top">
+              <div class="jl-monthstep">
+                <div class="jl-monthstep-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+                <div class="jl-monthstep-lbl">July 2026</div>
+                <div class="jl-monthstep-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>
+              </div>
+              <div class="jl-hdr-actions">
+                <div class="jl-hdr-icon"><svg width="15" height="15"><use href="#ic-search"/></svg></div>
+                <div class="jl-hdr-icon"><svg width="15" height="15"><use href="#ic-grid"/></svg></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg-scroll">
+            <div class="lg-card">
+              <div class="lg-card-body jl-month-body">
+                <!-- Metric tiles -->
+                <div class="jl-msc-tiles">
+                  <div class="jl-msc-tile hi">
+                    <span class="val">12</span>
+                    <span class="lbl">Entries</span>
+                  </div>
+                  <div class="jl-msc-tile">
+                    <span class="val">9</span>
+                    <span class="lbl">Journaled</span>
+                  </div>
+                  <div class="jl-msc-tile">
+                    <span class="val">4</span>
+                    <span class="lbl">Captures</span>
+                  </div>
+                </div>
+                <!-- Mood bar -->
+                <div class="jl-msc-bar-wrap">
+                  <div class="jl-msc-bar-lbl">Mood</div>
+                  <div class="jl-msc-bar">
+                    <div class="jl-msc-bar-seg" style="width:83%;background:var(--lg-done-ac);"></div>
+                    <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
+                    <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
+                  </div>
+                  <div class="jl-msc-legend">
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">1</span></div>
+                  </div>
+                </div>
+                <!-- Tag strip -->
+                <div class="jl-msc-tags">
+                  <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">6</span></div>
+                  <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">2</span></div>
+                  <div class="jl-msc-tag"><span class="dot" style="background:#8b5cf6;"></span>Friends <span class="cnt">3</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg-card">
+              <div class="lg-card-body" style="padding-top:2px;">
+
+                <div class="jl-day-row mood-great">
+                  <div class="jl-day-badge"><div class="num">1</div><div class="dow">WED</div></div>
+                  <div class="jl-day-body">
+                    <div class="jl-day-summary">Lot better focus today, need to keep this as the base and build</div>
+                  </div>
+                </div>
+
+                <div class="jl-day-row mood-okay">
+                  <div class="jl-day-badge"><div class="num">2</div><div class="dow">THU</div></div>
+                  <div class="jl-day-body">
+                    <div class="jl-day-summary">Lot of time is being lost in the morning and diffusely</div>
+                  </div>
+                </div>
+
+                <div class="jl-day-row mood-great">
+                  <div class="jl-day-badge"><div class="num">3</div><div class="dow">FRI</div></div>
+                  <div class="jl-day-body">
+                    <div class="jl-day-summary">Finally finished milestones/my story view! Yay! Web view is now done. Hopefully can move mobile quickly.</div>
+                    <div class="jl-day-tags"><div class="jl-tag-pill" style="--pc:#2563eb;"><span class="dot"></span>Work</div></div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <div class="lg-card">
+              <div class="lg-card-body" style="padding-top:2px;">
+
+                <div class="jl-day-row mood-great">
+                  <div class="jl-day-badge"><div class="num">9</div><div class="dow">THU</div></div>
+                  <div class="jl-day-body">
+                    <div class="jl-day-summary">Made progress on first load UI, mobile mockups</div>
+                    <div class="jl-day-tags"><div class="jl-tag-pill" style="--pc:#2563eb;"><span class="dot"></span>Work</div></div>
+                  </div>
+                </div>
+
+                <div class="jl-day-row mood-great">
+                  <div class="jl-day-badge"><div class="num">10</div><div class="dow">FRI</div></div>
+                  <div class="jl-day-body">
+                    <div class="jl-day-summary">Worked on phase 4 and phase 5 today page designs and first load UI, went to KR Market with Nirmal and Bala</div>
+                    <div class="jl-day-tags"><div class="jl-tag-pill" style="--pc:#2563eb;"><span class="dot"></span>Work</div><div class="jl-tag-pill" style="--pc:#f59e0b;"><span class="dot"></span>Personal</div></div>
+                  </div>
+                </div>
+
+                <div class="jl-day-row mood-great has-media" style="--jl-photo:var(--jl-photo-2);">
+                  <div class="jl-day-badge"><div class="num">11</div><div class="dow">SAT</div></div>
+                  <div class="jl-day-body">
+                    <div class="jl-day-summary">Cuppa jo with Sara, Pranit, Ashi, Maitrey, Anubhav, Susan</div>
+                    <div class="jl-day-tags"><div class="jl-tag-pill" style="--pc:#8b5cf6;"><span class="dot"></span>Friends</div></div>
+                  </div>
+                  <div class="jl-day-media">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                    <span class="cnt">1</span>
+                  </div>
+                </div>
+
+                <div class="jl-day-row mood-great has-media" style="--jl-photo:var(--jl-photo-1);">
+                  <div class="jl-day-badge"><div class="num">12</div><div class="dow">SUN</div></div>
+                  <div class="jl-day-body">
+                    <div class="jl-day-summary">Kaunversations Gully Games - met Mihika, Shruti, Faiz, Swati (the one you forgot), Yashas. Poker night at Simoni's</div>
+                    <div class="jl-day-tags"><div class="jl-tag-pill" style="--pc:#8b5cf6;"><span class="dot"></span>Friends</div></div>
+                  </div>
+                  <div class="jl-day-media">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                    <span class="cnt">3</span>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <div class="lg-card">
+              <div class="lg-card-body" style="padding-top:2px;">
+
+                <div class="jl-day-row" style="border-color:color-mix(in srgb, var(--lg-accent) 30%, var(--lg-divider));">
+                  <div class="jl-day-badge" style="box-shadow:0 0 0 2px var(--lg-accent) inset;"><div class="num">13</div><div class="dow">MON</div></div>
+                  <div class="jl-day-body">
+                    <div class="jl-day-summary" style="color:var(--lg-accent);font-weight:600;font-style:normal;">Today — tap to add your entry</div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <div class="tba">
+            <div class="tba-item act"><svg width="20" height="20" style="color:var(--ui-primary);"><use href="#ic-journal"/></svg><span class="tba-lbl">Journal</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-habits"/></svg><span class="tba-lbl">Habits</span></div>
+            <div class="tba-today"><div class="tba-sq"><svg width="19" height="19" style="color:white;"><use href="#ic-sun"/></svg></div><span class="tba-today-lbl">Today</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-story"/></svg><span class="tba-lbl">Story</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-settings"/></svg><span class="tba-lbl">Settings</span></div>
+          </div>
+          <div class="home-ind"><div class="home-ind-bar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         2. JOURNAL — CALENDAR (YEAR GRID)
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — Calendar (Year Grid)</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--lg-hdr-solid);">
+          <span class="time" style="color:rgba(255,255,255,0.9);">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" fill="white" fill-opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" fill="white" fill-opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".28"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="white" stroke-opacity=".45"/><rect x="2" y="2" width="9" height="7" rx="1.5" fill="white" fill-opacity=".8"/><path d="M20 3.5v4a2 2 0 000-4z" fill="white" fill-opacity=".4"/></svg>
+          </div>
+        </div>
+        <div class="screen lg-screen" style="padding:0;">
+
+          <div class="jl-hdr">
+            <div class="jl-hdr-top">
+              <div class="jl-monthstep">
+                <div class="jl-monthstep-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+                <div class="jl-monthstep-lbl">2026</div>
+                <div class="jl-monthstep-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>
+              </div>
+              <div class="jl-hdr-actions">
+                <div class="jl-hdr-icon"><svg width="15" height="15"><use href="#ic-search"/></svg></div>
+                <div class="jl-hdr-icon act"><svg width="15" height="15"><use href="#ic-rows"/></svg></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg-scroll" style="padding-top:11px;">
+            <div class="jl-mo-block">
+              <div class="jl-mo-hd"><span class="name">July</span></div>
+              <div class="jl-mo-card">
+                <!-- Metric tiles -->
+                <div class="jl-msc-tiles">
+                  <div class="jl-msc-tile hi">
+                    <span class="val">12</span>
+                    <span class="lbl">Entries</span>
+                  </div>
+                  <div class="jl-msc-tile">
+                    <span class="val">9</span>
+                    <span class="lbl">Journaled</span>
+                  </div>
+                  <div class="jl-msc-tile">
+                    <span class="val">4</span>
+                    <span class="lbl">Captures</span>
+                  </div>
+                </div>
+                <!-- Mood bar -->
+                <div class="jl-msc-bar-wrap">
+                  <div class="jl-msc-bar-lbl">Mood</div>
+                  <div class="jl-msc-bar">
+                    <div class="jl-msc-bar-seg" style="width:83%;background:var(--lg-done-ac);"></div>
+                    <div class="jl-msc-bar-seg" style="width:9%;background:var(--lg-prog-ac);"></div>
+                    <div class="jl-msc-bar-seg" style="width:8%;background:var(--lg-behind-ac);"></div>
+                  </div>
+                  <div class="jl-msc-legend">
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">10</span></div>
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">1</span></div>
+                  </div>
+                </div>
+                <!-- Tag strip -->
+                <div class="jl-msc-tags">
+                  <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">6</span></div>
+                  <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">2</span></div>
+                  <div class="jl-msc-tag"><span class="dot" style="background:#8b5cf6;"></span>Friends <span class="cnt">3</span></div>
+                </div>
+              </div>
+              <div class="jl-mo-grid-card">
+                <div class="jl-cal-dow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+                <div class="jl-cal-grid">
+                  <div class="jl-cal-cell pad"></div><div class="jl-cal-cell pad"></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">1</div></div>
+                  <div class="jl-cal-cell mood-okay"><div class="num">2</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">3</div><div class="jl-cal-media-dot" style="color:var(--lg-done-fg);"></div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">4</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">5</div><div class="jl-cal-media-dot" style="color:var(--lg-done-fg);"></div></div>
+
+                  <div class="jl-cal-cell mood-great"><div class="num">6</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">7</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">8</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">9</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">10</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">11</div><div class="jl-cal-media-dot" style="color:var(--lg-done-fg);"></div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">12</div><div class="jl-cal-media-dot" style="color:var(--lg-done-fg);"></div></div>
+
+                  <div class="jl-cal-cell today"><div class="num">13</div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Past month, collapsed (default state) -->
+            <div class="jl-mo-block">
+              <div class="jl-mo-hd">
+                <span class="name">June</span>
+                <div class="jl-mo-toggle"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+              </div>
+              <div class="jl-mo-grid-card">
+                <div class="jl-cal-grid compact">
+                  <div class="jl-cal-cell mood-great"><div class="num">1</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">2</div><div class="jl-cal-media-dot"></div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">3</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">4</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">5</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">6</div><div class="jl-cal-media-dot"></div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">7</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">8</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">9</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">10</div></div>
+                  <div class="jl-cal-cell empty-day"><div class="num">11</div></div>
+                  <div class="jl-cal-cell mood-hard"><div class="num">12</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">13</div><div class="jl-cal-media-dot"></div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">14</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">15</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">16</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">17</div><div class="jl-cal-media-dot"></div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">18</div></div>
+                  <div class="jl-cal-cell mood-okay"><div class="num">19</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">20</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">21</div></div>
+                  <div class="jl-cal-cell mood-okay"><div class="num">22</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">23</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">24</div></div>
+                  <div class="jl-cal-cell mood-okay"><div class="num">25</div></div>
+                  <div class="jl-cal-cell empty-day"><div class="num">26</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">27</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">28</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">29</div></div>
+                  <div class="jl-cal-cell mood-okay"><div class="num">30</div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Past month, expanded (chevron tapped — demonstrates the open state) -->
+            <div class="jl-mo-block">
+              <div class="jl-mo-hd">
+                <span class="name">May</span>
+                <div class="jl-mo-toggle" style="transform:rotate(180deg);"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+              </div>
+              <div class="jl-mo-card">
+                <!-- Metric tiles -->
+                <div class="jl-msc-tiles">
+                  <div class="jl-msc-tile hi">
+                    <span class="val">28</span>
+                    <span class="lbl">Entries</span>
+                  </div>
+                  <div class="jl-msc-tile">
+                    <span class="val">23</span>
+                    <span class="lbl">Journaled</span>
+                  </div>
+                  <div class="jl-msc-tile">
+                    <span class="val">2</span>
+                    <span class="lbl">Captures</span>
+                  </div>
+                </div>
+                <!-- Mood bar -->
+                <div class="jl-msc-bar-wrap">
+                  <div class="jl-msc-bar-lbl">Mood</div>
+                  <div class="jl-msc-bar">
+                    <div class="jl-msc-bar-seg" style="width:79%;background:var(--lg-done-ac);"></div>
+                    <div class="jl-msc-bar-seg" style="width:7%;background:var(--lg-prog-ac);"></div>
+                    <div class="jl-msc-bar-seg" style="width:14%;background:var(--lg-behind-ac);"></div>
+                  </div>
+                  <div class="jl-msc-legend">
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-done-ac);"></span>Great <span class="cnt">22</span></div>
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-prog-ac);"></span>Okay <span class="cnt">1</span></div>
+                    <div class="jl-msc-leg-item"><span class="jl-msc-leg-dot" style="background:var(--lg-behind-ac);"></span>Hard <span class="cnt">5</span></div>
+                  </div>
+                </div>
+                <!-- Tag strip -->
+                <div class="jl-msc-tags">
+                  <div class="jl-msc-tag"><span class="dot" style="background:#2563eb;"></span>Work <span class="cnt">10</span></div>
+                  <div class="jl-msc-tag"><span class="dot" style="background:#10b981;"></span>Health <span class="cnt">9</span></div>
+                  <div class="jl-msc-tag"><span class="dot" style="background:#f59e0b;"></span>Personal <span class="cnt">6</span></div>
+                </div>
+              </div>
+              <div class="jl-mo-grid-card">
+                <div class="jl-cal-grid compact">
+                  <div class="jl-cal-cell pad"></div><div class="jl-cal-cell pad"></div><div class="jl-cal-cell pad"></div><div class="jl-cal-cell pad"></div>
+                  <div class="jl-cal-cell mood-hard"><div class="num">1</div></div>
+                  <div class="jl-cal-cell mood-okay"><div class="num">2</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">3</div></div>
+                  <div class="jl-cal-cell mood-hard"><div class="num">4</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">5</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">6</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">7</div></div>
+                  <div class="jl-cal-cell mood-hard"><div class="num">8</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">9</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">10</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">11</div><div class="jl-cal-media-dot"></div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">12</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">13</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">14</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">15</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">16</div></div>
+                  <div class="jl-cal-cell mood-hard"><div class="num">17</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">18</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">19</div></div>
+                  <div class="jl-cal-cell empty-day"><div class="num">20</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">21</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">22</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">23</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">24</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">25</div></div>
+                  <div class="jl-cal-cell empty-day"><div class="num">26</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">27</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">28</div><div class="jl-cal-media-dot"></div></div>
+                  <div class="jl-cal-cell empty-day"><div class="num">29</div></div>
+                  <div class="jl-cal-cell mood-hard"><div class="num">30</div></div>
+                  <div class="jl-cal-cell mood-great"><div class="num">31</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tba">
+            <div class="tba-item act"><svg width="20" height="20" style="color:var(--ui-primary);"><use href="#ic-journal"/></svg><span class="tba-lbl">Journal</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-habits"/></svg><span class="tba-lbl">Habits</span></div>
+            <div class="tba-today"><div class="tba-sq"><svg width="19" height="19" style="color:white;"><use href="#ic-sun"/></svg></div><span class="tba-today-lbl">Today</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-story"/></svg><span class="tba-lbl">Story</span></div>
+            <div class="tba-item"><svg width="20" height="20" style="color:#94a3b8;"><use href="#ic-settings"/></svg><span class="tba-lbl">Settings</span></div>
+          </div>
+          <div class="home-ind"><div class="home-ind-bar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         3. JOURNAL — DAY ENTRY (JOURNAL TAB)
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — Day Entry (Journal tab)</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"><svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" class="si-d"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" class="si-d"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" class="si-d"/></svg><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="#0f172a" stroke-opacity=".45"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/><path d="M20 3.5v4a2 2 0 000-4z" fill="#0f172a" opacity=".4"/></svg></div></div>
+        <div class="screen lg-screen" style="padding:0;">
+
+          <div class="jl-toolbar">
+            <div class="jl-toolbar-x"><svg width="13" height="13" viewBox="0 0 12 12" fill="none"><path d="M2 2l8 8M10 2L2 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+            <div class="jl-toolbar-date">
+              <div class="jl-toolbar-nav"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+              <div class="jl-toolbar-date-txt"><div class="d1">Friday, 10 July</div></div>
+              <div class="jl-toolbar-nav"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>
+            </div>
+            <div class="jl-toolbar-done">Done</div>
+          </div>
+
+          <div class="jl2-summary-sec">
+            <div class="jl2-summary-lbl">Day Summary</div>
+            <div class="jl2-summary">Great day for getting things done.</div>
+          </div>
+
+          <div class="jl2-meta-sec">
+            <div class="jl2-strip">
+              <div class="jl2-row">
+                <div class="jl2-status-chip mood-great"><span class="series">Mood</span><span class="dot"></span>Great</div>
+                <div class="jl2-status-chip nrg-high"><span class="series">Energy</span><span class="dot"></span>High</div>
+              </div>
+              <div class="jl2-row">
+                <div class="jl-tag-chip sel" style="--pc:#2563eb;"><span class="dot"></span>Work</div>
+                <div class="jl-tag-chip" style="--pc:#10b981;"><span class="dot"></span>Health</div>
+                <div class="jl-tag-chip" style="--pc:#f43f5e;"><span class="dot"></span>Family</div>
+                <div class="jl-tag-chip add">+</div>
+              </div>
+            </div>
+            <div class="jl-seg">
+              <div class="jl-seg-opt act"><svg width="13" height="13"><use href="#ic-journal"/></svg>Journal</div>
+              <div class="jl-seg-opt"><svg width="13" height="13"><use href="#ic-image"/></svg>Media <span class="cnt">3</span></div>
+            </div>
+            <div class="jl2-rt-bar">
+              <div class="jl-rt-btn act">P</div>
+              <div class="jl-rt-btn">H1</div>
+              <div class="jl-rt-btn">H2</div>
+              <div class="jl-rt-sep"></div>
+              <div class="jl-rt-btn" style="font-style:italic;font-weight:800;">B</div>
+              <div class="jl-rt-btn" style="font-style:italic;">I</div>
+              <div class="jl-rt-sep"></div>
+              <div class="jl-rt-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div>
+            </div>
+          </div>
+
+          <div class="lg-scroll">
+            <div class="jl2-canvas">Finished the release early and took a long walk by the river afterwards — clear head, good energy all afternoon. Worked on phase 4 and phase 5 today page designs and first load UI, went to KR Market with Nirmal and Bala.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         4. JOURNAL — DAY ENTRY (MEDIA TAB)
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — Day Entry (Media tab)</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"><svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" class="si-d"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" class="si-d"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" class="si-d"/></svg><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="#0f172a" stroke-opacity=".45"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/><path d="M20 3.5v4a2 2 0 000-4z" fill="#0f172a" opacity=".4"/></svg></div></div>
+        <div class="screen lg-screen" style="padding:0;">
+
+          <div class="jl-toolbar">
+            <div class="jl-toolbar-x"><svg width="13" height="13" viewBox="0 0 12 12" fill="none"><path d="M2 2l8 8M10 2L2 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+            <div class="jl-toolbar-date">
+              <div class="jl-toolbar-nav"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+              <div class="jl-toolbar-date-txt"><div class="d1">Sunday, 12 July</div></div>
+              <div class="jl-toolbar-nav"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>
+            </div>
+            <div class="jl-toolbar-done">Done</div>
+          </div>
+
+          <div class="jl2-summary-sec">
+            <div class="jl2-summary-lbl">Day Summary</div>
+            <div class="jl2-summary">Kaunversations Gully Games - met Mihika, Shruti, Faiz, Swati, Yashas. Poker night at Simoni's.</div>
+          </div>
+
+          <div class="jl2-meta-sec">
+            <div class="jl2-strip">
+              <div class="jl2-row">
+                <div class="jl2-status-chip mood-great"><span class="series">Mood</span><span class="dot"></span>Great</div>
+              </div>
+              <div class="jl2-row">
+                <div class="jl-tag-chip sel" style="--pc:#8b5cf6;"><span class="dot"></span>Friends</div>
+                <div class="jl-tag-chip add">+</div>
+              </div>
+            </div>
+            <div class="jl-seg">
+              <div class="jl-seg-opt"><svg width="13" height="13"><use href="#ic-journal"/></svg>Journal</div>
+              <div class="jl-seg-opt act"><svg width="13" height="13"><use href="#ic-image"/></svg>Media <span class="cnt">3</span></div>
+            </div>
+          </div>
+
+          <div class="lg-scroll" style="padding:12px 12px 0;">
+            <div class="jl2-media-grid">
+              <div class="jl2-media-add-tile">
+                <svg width="18" height="18"><use href="#ic-camera"/></svg>
+                <span>Add</span>
+              </div>
+              <div class="jl-media-tile-sq">
+                <svg class="ph" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.5"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <div class="jl-media-remove"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="white" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+              <div class="jl-media-tile-sq">
+                <svg class="ph" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.5"><path d="M3 3h18v18H3z"/><path d="m3 15 5-5 4 4 5-5 4 4"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>
+                <div class="jl-media-play"><div class="jl-media-play-btn"><svg width="13" height="13" viewBox="0 0 12 12" fill="white"><path d="M3 2l7 4-7 4z"/></svg></div></div>
+                <div class="jl-media-dur">0:25</div>
+                <div class="jl-media-remove"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="white" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+              <div class="jl-media-tile-sq">
+                <svg class="ph" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.5"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <div class="jl-media-remove"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="white" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+            </div>
+            <div class="jl2-media-cap">12 max</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         5. JOURNAL — MEDIA VIEWER (FULL SCREEN)
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — Media Viewer (full screen)</div>
+      <div class="phone">
+        <div class="status-bar" style="background:transparent;">
+          <span class="time" style="color:white;">9:41</span>
+          <div class="icons">
+            <svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" fill="white" fill-opacity=".8"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" fill="white" fill-opacity=".8"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".8"/><rect x="11.2" y="0" width="2.5" height="11" rx="0.5" fill="white" fill-opacity=".28"/></svg>
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="white" stroke-opacity=".45"/><rect x="2" y="2" width="9" height="7" rx="1.5" fill="white" fill-opacity=".8"/><path d="M20 3.5v4a2 2 0 000-4z" fill="white" fill-opacity=".4"/></svg>
+          </div>
+        </div>
+        <div class="screen jl-viewer" style="padding:0;top:0;">
+          <div class="jl-viewer-top">
+            <div class="jl-viewer-x"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+            <div class="jl-viewer-count">2 / 3</div>
+            <div style="width:30px;"></div>
+          </div>
+          <div class="jl-viewer-media">
+            <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.4"><path d="M3 3h18v18H3z"/><path d="m3 15 5-5 4 4 5-5 4 4"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>
+          </div>
+          <div class="jl-viewer-dots"><span class="jl-viewer-dot"></span><span class="jl-viewer-dot on"></span><span class="jl-viewer-dot"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         6. JOURNAL — SEARCH
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — Search</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"><svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" class="si-d"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" class="si-d"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" class="si-d"/></svg><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="#0f172a" stroke-opacity=".45"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/><path d="M20 3.5v4a2 2 0 000-4z" fill="#0f172a" opacity=".4"/></svg></div></div>
+        <div class="screen lg-screen" style="padding:0;">
+
+          <div class="jl-search-bar">
+            <div class="jl-search-back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+            <div class="jl-search-input">
+              <svg width="14" height="14" style="color:var(--lg-faint);flex-shrink:0;"><use href="#ic-search"/></svg>
+              <span style="font-size:13px;color:var(--lg-heading);font-family:var(--ff-body);">mobile</span>
+            </div>
+          </div>
+
+          <div class="lg-scroll">
+            <div class="jl-search-count">5 MATCHES</div>
+            <div class="lg-card" style="margin-top:0;">
+              <div class="lg-card-body" style="padding-top:0;">
+                <div class="jl-search-row">
+                  <div class="jl-search-date">9 Jul 2026</div>
+                  <div class="jl-search-snip">made progress on first load UI, <mark>mobile</mark> mockups</div>
+                </div>
+                <div class="jl-search-row">
+                  <div class="jl-search-date">8 Jul 2026</div>
+                  <div class="jl-search-snip">made progress with <mark>mobile</mark> development</div>
+                </div>
+                <div class="jl-search-row">
+                  <div class="jl-search-date">6 Jul 2026</div>
+                  <div class="jl-search-snip">getting into a better rhythm, focused on <mark>mobile</mark> development setup</div>
+                </div>
+                <div class="jl-search-row">
+                  <div class="jl-search-date">3 Jul 2026</div>
+                  <div class="jl-search-snip">finally finished milestones/my story view! Yay! Web view is now done. Hopefully can move <mark>mobile</mark> quickly.</div>
+                </div>
+                <div class="jl-search-row">
+                  <div class="jl-search-date">16 Dec 2025</div>
+                  <div class="jl-search-snip">lot of time on <mark>mobile</mark> Youtube</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         7. JOURNAL — EDIT TAGS (BOTTOM SHEET)
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — Edit Tags (bottom sheet)</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"><svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" class="si-d"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" class="si-d"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" class="si-d"/></svg><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="#0f172a" stroke-opacity=".45"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/><path d="M20 3.5v4a2 2 0 000-4z" fill="#0f172a" opacity=".4"/></svg></div></div>
+        <div class="screen lg-screen" style="padding:0;overflow:hidden;">
+          <!-- Faint Day Entry context behind the sheet -->
+          <div style="opacity:0.38;pointer-events:none;">
+            <div class="jl-toolbar"><div class="jl-toolbar-x"></div><div class="jl-toolbar-date"><div class="jl-toolbar-date-txt"><div class="d1">Friday, 10 July</div></div></div><div class="jl-toolbar-done">Done</div></div>
+            <div style="padding:12px;">
+              <div class="jl-tags-row">
+                <div class="jl-tag-chip sel" style="--pc:#2563eb;"><span class="dot"></span>Work</div>
+                <div class="jl-tag-chip" style="--pc:#10b981;"><span class="dot"></span>Health</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hs-overlay"></div>
+          <div class="hs-sheet" style="max-height:88%;">
+            <div class="hs-handle"></div>
+            <div class="hs-title">Edit Tags</div>
+            <div class="jl-edit-list">
+              <div class="jl-edit-row">
+                <div class="jl-edit-swatch" style="--pc:#2563eb;"></div>
+                <div class="jl-edit-label">Work</div>
+                <svg class="jl-edit-drag" viewBox="0 0 24 24"><use href="#ic-drag"/></svg>
+                <div class="jl-edit-del"><svg width="13" height="13" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+              <div class="jl-edit-row">
+                <div class="jl-edit-swatch" style="--pc:#10b981;"></div>
+                <div class="jl-edit-label">Health</div>
+                <svg class="jl-edit-drag" viewBox="0 0 24 24"><use href="#ic-drag"/></svg>
+                <div class="jl-edit-del"><svg width="13" height="13" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+              <!-- Expanded row: swatch tapped, colour grid shown inline -->
+              <div class="jl-edit-row" style="border-bottom:none;flex-wrap:wrap;">
+                <div class="jl-edit-swatch" style="--pc:#f43f5e;box-shadow:0 0 0 2px var(--lg-card-bg),0 0 0 3.5px var(--pc);"></div>
+                <div class="jl-edit-label">Family</div>
+                <svg class="jl-edit-drag" viewBox="0 0 24 24"><use href="#ic-drag"/></svg>
+                <div class="jl-edit-del"><svg width="13" height="13" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+              <div class="jl-swatch-grid">
+                <div class="jl-swatch-dot" style="--pc:#f43f5e;"></div>
+                <div class="jl-swatch-dot sel" style="--pc:#f43f5e;"></div>
+                <div class="jl-swatch-dot" style="--pc:#f97316;"></div>
+                <div class="jl-swatch-dot" style="--pc:#f59e0b;"></div>
+                <div class="jl-swatch-dot" style="--pc:#84cc16;"></div>
+                <div class="jl-swatch-dot" style="--pc:#10b981;"></div>
+                <div class="jl-swatch-dot" style="--pc:#06b6d4;"></div>
+                <div class="jl-swatch-dot" style="--pc:#3b82f6;"></div>
+                <div class="jl-swatch-dot" style="--pc:#6366f1;"></div>
+                <div class="jl-swatch-dot" style="--pc:#8b5cf6;"></div>
+                <div class="jl-swatch-dot" style="--pc:#d946ef;"></div>
+                <div class="jl-swatch-dot" style="--pc:#ec4899;"></div>
+                <div class="jl-swatch-dot" style="--pc:#78716c;"></div>
+                <div class="jl-swatch-dot" style="--pc:#64748b;"></div>
+                <div class="jl-swatch-dot" style="--pc:#14b8a6;"></div>
+                <div class="jl-swatch-dot" style="--pc:#a3e635;"></div>
+              </div>
+              <div class="jl-edit-add">
+                <div class="jl-edit-add-ic"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+                Add tag
+              </div>
+            </div>
+            <div class="hs-primary">Done</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         8. JOURNAL — EDIT STATUS (BOTTOM SHEET)
+    ═══════════════════════════════════════════════════ -->
+    <div class="mockup-cell">
+      <div class="mockup-label">Journal — Edit Status (bottom sheet)</div>
+      <div class="phone">
+        <div class="status-bar"><span class="time">9:41</span><div class="icons"><svg width="14" height="11" viewBox="0 0 14 11"><rect x="0" y="2" width="2.5" height="9" rx="0.5" class="si-d"/><rect x="3.8" y="1" width="2.5" height="10" rx="0.5" class="si-d"/><rect x="7.5" y="0" width="2.5" height="11" rx="0.5" class="si-d"/></svg><svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x=".5" y=".5" width="18" height="10" rx="2.5" stroke="#0f172a" stroke-opacity=".45"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="#0f172a"/><path d="M20 3.5v4a2 2 0 000-4z" fill="#0f172a" opacity=".4"/></svg></div></div>
+        <div class="screen lg-screen" style="padding:0;overflow:hidden;">
+          <!-- Faint Day Entry context behind the sheet -->
+          <div style="opacity:0.38;pointer-events:none;">
+            <div class="jl-toolbar"><div class="jl-toolbar-x"></div><div class="jl-toolbar-date"><div class="jl-toolbar-date-txt"><div class="d1">Friday, 10 July</div></div></div><div class="jl-toolbar-done">Done</div></div>
+            <div class="jl2-row" style="padding:12px;">
+              <div class="jl2-status-chip mood-great"><span class="series">Mood</span><span class="dot"></span>Great</div>
+            </div>
+          </div>
+
+          <div class="hs-overlay"></div>
+          <div class="hs-sheet" style="max-height:88%;">
+            <div class="hs-handle"></div>
+            <div class="hs-title">Edit Mood Options</div>
+            <div class="jl-edit-list">
+              <div class="jl-edit-row">
+                <div class="jl-edit-swatch" style="--pc:#10b981;"></div>
+                <div class="jl-edit-label">Great</div>
+                <svg class="jl-edit-drag" viewBox="0 0 24 24"><use href="#ic-drag"/></svg>
+                <div class="jl-edit-del"><svg width="13" height="13" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+              <div class="jl-edit-row">
+                <div class="jl-edit-swatch" style="--pc:#f59e0b;box-shadow:0 0 0 2px var(--lg-card-bg),0 0 0 3.5px var(--pc);"></div>
+                <div class="jl-edit-label">Okay</div>
+                <svg class="jl-edit-drag" viewBox="0 0 24 24"><use href="#ic-drag"/></svg>
+                <div class="jl-edit-del"><svg width="13" height="13" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+              <!-- Expanded row: swatch tapped, colour grid shown inline -->
+              <div class="jl-swatch-grid">
+                <div class="jl-swatch-dot" style="--pc:#f43f5e;"></div>
+                <div class="jl-swatch-dot" style="--pc:#f97316;"></div>
+                <div class="jl-swatch-dot sel" style="--pc:#f59e0b;"></div>
+                <div class="jl-swatch-dot" style="--pc:#84cc16;"></div>
+                <div class="jl-swatch-dot" style="--pc:#10b981;"></div>
+                <div class="jl-swatch-dot" style="--pc:#06b6d4;"></div>
+                <div class="jl-swatch-dot" style="--pc:#3b82f6;"></div>
+                <div class="jl-swatch-dot" style="--pc:#6366f1;"></div>
+                <div class="jl-swatch-dot" style="--pc:#8b5cf6;"></div>
+                <div class="jl-swatch-dot" style="--pc:#d946ef;"></div>
+                <div class="jl-swatch-dot" style="--pc:#ec4899;"></div>
+                <div class="jl-swatch-dot" style="--pc:#78716c;"></div>
+                <div class="jl-swatch-dot" style="--pc:#64748b;"></div>
+                <div class="jl-swatch-dot" style="--pc:#14b8a6;"></div>
+                <div class="jl-swatch-dot" style="--pc:#a3e635;"></div>
+              </div>
+              <div class="jl-edit-row">
+                <div class="jl-edit-swatch" style="--pc:#f43f5e;"></div>
+                <div class="jl-edit-label">Challenging</div>
+                <svg class="jl-edit-drag" viewBox="0 0 24 24"><use href="#ic-drag"/></svg>
+                <div class="jl-edit-del"><svg width="13" height="13" viewBox="0 0 10 10" fill="none"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+              </div>
+              <div class="jl-edit-add">
+                <div class="jl-edit-add-ic"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+                Add option
+              </div>
+            </div>
+            <div class="hs-primary">Done</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.mockup-grid -->
+
+</body>
+</html>

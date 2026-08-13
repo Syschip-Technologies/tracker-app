@@ -2,7 +2,8 @@
 import type { EditorToolbarItem } from '@nuxt/ui';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
-import type { MediaKind } from '~~/lib/domain/media';
+import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
+import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind } from '~~/lib/domain/media';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
   JOURNAL_STATUS_MAX_OPTIONS,
@@ -16,11 +17,9 @@ import {
   resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalModalSelectedStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
-import { formatMediaDuration } from '~~/lib/domain/media';
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const PHONE_POLL_INTERVAL_MS = 2500;
-const MAX_FILES_PER_BATCH = 12;
 const MAX_UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_BASE_DELAY_MS = 450;
 const UPLOAD_DONE_AUTO_CLEAR_DELAY_MS = 1200;
@@ -33,11 +32,14 @@ const props = defineProps<{
   isOpen: boolean;
   dateKey: string;
   entry?: DayEntry;
+  example?: boolean;
+  exampleMedia?: ExampleMedia[];
 }>();
 
 const emit = defineEmits<{
   'update:isOpen': [value: boolean];
   close: [];
+  clearExample: [];
   save: [patch: Partial<DayEntry>];
   'media-count-change': [payload: {
     count: number;
@@ -51,7 +53,7 @@ const summary = ref('');
 const journalEntry = ref('');
 const statusSelections = ref<JournalStatusSelections>({});
 const tagIds = ref<string[]>([]);
-const DEFAULT_WORKSPACE_PANEL = 'journal' as const;
+const DEFAULT_WORKSPACE_PANEL = 'memories' as const;
 const activePanel = ref<'journal' | 'memories' | null>(null);
 const lastPanel = ref<'journal' | 'memories'>(DEFAULT_WORKSPACE_PANEL);
 const tagPickerOpen = ref(false);
@@ -123,7 +125,25 @@ const authUserId = computed<string | null>(() => {
   return typeof id === 'string' && id.length > 0 ? id : null;
 });
 
-const canUpload = computed(() => !!authUserId.value);
+const isReadonlyExample = computed(() => props.example === true);
+const canUpload = computed(() => !isReadonlyExample.value && !!authUserId.value && expectedMediaCount.value < MAX_DAY_MEDIA_ITEMS);
+
+const exampleMediaItems = computed<DayMediaItem[]>(() => (
+  (props.exampleMedia ?? []).map((item) => ({
+    id: item.id,
+    mediaKind: item.mediaKind,
+    source: 'desktop',
+    createdAt: props.entry?.createdAt ?? '2024-01-01T00:00:00.000Z',
+    originalContentType: item.contentType ?? 'image/jpeg',
+    originalUrl: item.originalUrl,
+    thumbUrl: item.thumbUrl,
+    width: item.width,
+    height: item.height,
+    aspectRatio: item.aspectRatio,
+    durationMs: item.durationMs,
+    posterTimeMs: null
+  }))
+));
 
 const mediaItems = ref<DayMediaItem[]>([]);
 const mediaLoading = ref(false);
@@ -581,6 +601,7 @@ const hasChanges = () => {
 };
 
 const emitSaveIfChanged = () => {
+  if (isReadonlyExample.value) return;
   if (!hasChanges()) return;
   const signature = draftSignature();
   if (signature === lastEmittedSignature.value) return;
@@ -604,7 +625,7 @@ const clearAutosaveTimer = () => {
 };
 
 const scheduleAutosave = () => {
-  if (!props.isOpen || syncingFromEntry) return;
+  if (!props.isOpen || syncingFromEntry || isReadonlyExample.value) return;
   clearAutosaveTimer();
   autosaveTimer = setTimeout(() => {
     autosaveTimer = null;
@@ -638,6 +659,7 @@ const syncDraftFromEntry = (entry?: DayEntry, opts: { resetPanelShell?: boolean 
 };
 
 const selectStatus = (seriesId: string, rawValue: unknown) => {
+  if (isReadonlyExample.value) return;
   const optionId = typeof rawValue === 'string'
     ? rawValue
     : rawValue && typeof rawValue === 'object' && 'value' in rawValue
@@ -685,7 +707,7 @@ const selectInitialPanel = () => {
 
   if (!hasExtendedJournal && !hasExtendedMemories) return;
 
-  const targetPanel = hasExtendedJournal ? 'journal' : 'memories';
+  const targetPanel = hasExtendedMemories ? 'memories' : 'journal';
   if (
     initialPanelSelectionDateKey.value === props.dateKey
     && panelShellOpen.value
@@ -790,6 +812,7 @@ const resetInlineTagEdit = () => {
 };
 
 const setStatusPickerOpen = (seriesId: string, value: boolean) => {
+  if (isReadonlyExample.value) return;
   statusPickerOpenSeriesId.value = value ? seriesId : null;
   if (!value && statusEditSeriesId.value === seriesId) {
     resetInlineStatusEdit();
@@ -797,6 +820,7 @@ const setStatusPickerOpen = (seriesId: string, value: boolean) => {
 };
 
 const setTagPickerOpen = (value: boolean) => {
+  if (isReadonlyExample.value) return;
   tagPickerOpen.value = value;
   if (!value) {
     resetInlineTagEdit();
@@ -1065,6 +1089,7 @@ const saveTagEditor = async () => {
 };
 
 const toggleTagSelection = (tagId: string) => {
+  if (isReadonlyExample.value) return;
   if (tagIds.value.includes(tagId)) {
     tagIds.value = tagIds.value.filter((value) => value !== tagId);
     return;
@@ -1152,6 +1177,7 @@ function mediaCacheMatchesEntry(entry: CachedDayMedia | null, summary = expected
 }
 
 function shouldRefreshMediaOnOpen() {
+  if (isReadonlyExample.value) return false;
   const cached = mediaCacheEntry(props.dateKey);
   const summary = expectedMediaSummary();
   if (!cached) {
@@ -1206,6 +1232,12 @@ function primeMediaStateForOpen() {
   if (!props.isOpen) return;
 
   mediaError.value = null;
+  if (isReadonlyExample.value) {
+    mediaItems.value = exampleMediaItems.value;
+    mediaLoading.value = false;
+    primeMemoryOriginalPreload(mediaItems.value);
+    return;
+  }
   const cached = mediaCacheEntry(props.dateKey);
   if (cached) {
     mediaItems.value = cached.items;
@@ -1243,6 +1275,7 @@ function uploadStatusColor(item: UploadItem) {
 
 async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
   if (!props.isOpen) return;
+  if (isReadonlyExample.value) return;
   const silent = !!opts.silent;
   const force = !!opts.force;
   const requestDateKey = props.dateKey;
@@ -1331,10 +1364,8 @@ function openDesktopPicker() {
 }
 
 function enqueueDesktopFiles(files: File[]) {
-  const picked = files.slice(0, MAX_FILES_PER_BATCH);
-  if (files.length > picked.length) {
-    toast.add({ title: `Only the first ${MAX_FILES_PER_BATCH} media items were queued` });
-  }
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - expectedMediaCount.value - uploadItems.value.filter(item => item.status !== 'failed' && item.status !== 'done').length);
+  const picked = files.slice(0, remaining);
 
   for (const file of picked) {
     uploadItems.value.push({
@@ -2270,6 +2301,7 @@ onBeforeUnmount(() => {
                       placeholder="How was your day?"
                       :rows="2"
                       autoresize
+                      :disabled="isReadonlyExample"
                       autofocus
                       class="w-full"
                       :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
@@ -2576,31 +2608,31 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('journal')"
+                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    @click="togglePanel('memories')"
                   >
-                    <span>Journal</span>
+                    <span>Media</span>
 	                    <span
-	                      v-if="hasJournalContent"
-	                      class="inline-flex items-center justify-center"
+	                      v-if="expectedMediaCount > 0"
+	                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
+                        :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
 	                    >
-	                      <UIcon name="hugeicons:content-writing"/>
+	                      {{ expectedMediaCount }}
 	                    </span>
                   </button>
 
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
-                    @click="togglePanel('memories')"
+                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    @click="togglePanel('journal')"
                   >
-                    <span>Media</span>
+                    <span>Journal</span>
                     <span
-                      v-if="expectedMediaCount > 0"
-                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
-                      :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                      v-if="hasJournalContent"
+                      class="inline-flex items-center justify-center"
                     >
-                      {{ expectedMediaCount }}
+                      <UIcon name="hugeicons:content-writing"/>
                     </span>
                   </button>
                     </div>
@@ -2647,7 +2679,8 @@ onBeforeUnmount(() => {
                       v-slot="{ editor }"
                       v-model="journalEntry"
                       content-type="markdown"
-                      :placeholder="{ placeholder: 'Write more...', mode: 'firstLine' }"
+                      :editable="!isReadonlyExample"
+                    :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
                       class="flex min-h-0 flex-1 flex-col"
                       :ui="{
                         root: 'flex min-h-0 flex-1 flex-col',
@@ -2733,7 +2766,9 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <div class="flex min-h-0 flex-1 flex-col space-y-4 p-4 sm:p-5">
-                <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
+                <div v-if="!canUpload" class="text-xs text-muted">
+                  {{ isReadonlyExample ? 'Example media is read-only.' : 'Uploads are disabled in demo mode.' }}
+                </div>
 
                 <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3">
                   <div class="flex items-center justify-between gap-3">
@@ -2817,7 +2852,7 @@ onBeforeUnmount(() => {
                       <div
                         v-for="{ item: m, index } in columnItems"
                         :key="m.id"
-                        draggable="true"
+                        :draggable="!isReadonlyExample"
                         class="group relative cursor-grab active:cursor-grabbing"
                         :class="mediaDragState?.id === m.id ? 'opacity-55' : ''"
                         @dragstart="startMediaDrag(m, $event)"
@@ -2873,6 +2908,7 @@ onBeforeUnmount(() => {
                         </button>
 
                         <div
+                          v-if="!isReadonlyExample"
                           aria-hidden="true"
                           class="pointer-events-none absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
                         >
@@ -2880,6 +2916,7 @@ onBeforeUnmount(() => {
                         </div>
 
                         <button
+                          v-if="!isReadonlyExample"
                           type="button"
                           draggable="false"
                           class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-black focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary group-hover:opacity-100"
