@@ -44,8 +44,6 @@ const renderedProgress = computed(() => terminalProgress.value ? 100 : boundedPr
         <UIcon name="i-lucide-check" class="size-3.5" />
       </span>
     </span>
-    <span v-if="props.resolution" class="mobile-habit-resolution" aria-hidden="true">
-      <UIcon :name="props.resolution === 'completed' ? 'i-lucide-check' : 'i-lucide-alert-circle'" class="size-4" />
-    </span>
+    <span v-if="props.resolution" class="mobile-habit-resolution" aria-hidden="true" />
   </button>
 </template>
