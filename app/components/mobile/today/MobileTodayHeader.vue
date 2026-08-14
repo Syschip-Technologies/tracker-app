@@ -11,6 +11,7 @@ const storyDestination = computed(() => route.query.mobileShell === '1'
   ? { path: '/app/story', query: { mobileShell: '1' } }
   : '/app/story')
 const compactDate = computed(() => props.date.replace(/\s+\d{4}$/, ''))
+const dateLayout = computed(() => props.phases.length <= 1 ? 'inline' : 'stacked')
 const isLongPhase = (title: string) => title.trim().length > 15
 const phaseGridMode = computed(() => {
   const longPhaseCount = props.phases.filter((phase) => isLongPhase(phase.title)).length
@@ -37,7 +38,7 @@ const phaseColor = (colorKey: string) => {
 
 <template>
   <header class="mobile-today-header" :data-has-phases="props.phases.length > 0">
-    <h1 class="mobile-today-date-block" :aria-label="`${props.weekday}, ${props.date}`">
+    <h1 class="mobile-today-date-block" :data-layout="dateLayout" :aria-label="`${props.weekday}, ${props.date}`">
       <span>{{ props.weekday }}</span>
       <time>{{ compactDate }}</time>
     </h1>

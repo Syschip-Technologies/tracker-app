@@ -6,6 +6,7 @@ export default defineNuxtPlugin(async () => {
   }
 
   const native = useNativeCapabilities()
+  const colorMode = useColorMode()
   const router = useRouter()
   const supabase = useSupabaseClient()
   const toast = useToast()
@@ -70,6 +71,11 @@ export default defineNuxtPlugin(async () => {
 
   native.attachSafeAreaClass()
   await native.configureStatusBar()
+  const stopStatusBarThemeWatch = watch(
+    () => colorMode.value,
+    () => void native.syncStatusBarStyle(),
+    { flush: 'post' }
+  )
   listenerHandles.push(...await native.setupKeyboard())
   const networkHandle = await native.setupNetwork()
   if (networkHandle) {
@@ -88,6 +94,7 @@ export default defineNuxtPlugin(async () => {
     }
 
     void preferences.refresh()
+    void native.syncStatusBarStyle()
     if (router.currentRoute.value.path === '/app') {
       scheduleResumeRefresh()
     }
@@ -97,6 +104,7 @@ export default defineNuxtPlugin(async () => {
   const nuxtApp = useNuxtApp()
   nuxtApp.hook('app:beforeMount', () => {
     window.addEventListener('beforeunload', () => {
+      stopStatusBarThemeWatch()
       for (const handle of listenerHandles) {
         void handle.remove()
       }

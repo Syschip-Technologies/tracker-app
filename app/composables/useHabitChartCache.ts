@@ -10,7 +10,7 @@ const CHART_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 export function useHabitChartCache() {
   const nuxtApp = useNuxtApp();
-  const requestFetch = useRequestFetch();
+  const appApi = useAppApi();
   const metaByHabitId = useState<Record<string, ChartMeta>>('habits.chart.meta', () => ({}));
   const configsByHabitId = useState<Record<string, HabitConfigVersion[]>>('habits.chart.configs', () => ({}));
 
@@ -68,8 +68,8 @@ export function useHabitChartCache() {
     const p = (async () => {
       try {
         const [metaRes, cfgRes] = await Promise.all([
-          requestFetch<ChartMeta>(`/api/habits/${habitId}/chart-meta`),
-          requestFetch<HabitConfigVersion[]>(`/api/habits/${habitId}/configs`)
+          appApi.fetchApi<ChartMeta>(`/api/habits/${habitId}/chart-meta`),
+          appApi.fetchApi<HabitConfigVersion[]>(`/api/habits/${habitId}/configs`)
         ]);
 
         metaByHabitId.value = { ...metaByHabitId.value, [habitId]: metaRes };

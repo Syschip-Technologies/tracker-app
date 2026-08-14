@@ -501,7 +501,13 @@ export async function listHabitEntriesBulk(
       )
     )
     // Ensure newest entry wins if duplicates exist for the same day.
-    .orderBy(asc(habitEntries.habitId), desc(habitEntries.entryDate), desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
+    .orderBy(
+      asc(habitEntries.habitId),
+      desc(habitEntries.entryDate),
+      desc(habitEntries.updatedAt),
+      desc(habitEntries.createdAt),
+      desc(habitEntries.id)
+    )
     .all() as HabitEntryRow[];
 
   // Deduplicate by (habitId, entryDate). The app treats a day as having a
@@ -544,7 +550,12 @@ export async function listHabitEntries(userId: string, habitId: string, opts?: {
     .from(habitEntries)
     .where(and(...conditions))
     // Ensure newest entry wins if duplicates exist for the same day.
-    .orderBy(desc(habitEntries.entryDate), desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
+    .orderBy(
+      desc(habitEntries.entryDate),
+      desc(habitEntries.updatedAt),
+      desc(habitEntries.createdAt),
+      desc(habitEntries.id)
+    )
     .all() as HabitEntryRow[];
 
   const seenDates = new Set<string>();
@@ -601,32 +612,35 @@ async function getHabitEntry(userId: string, habitId: string, entryId: string) {
   return mapEntry(typedRow);
 }
 
-export async function createHabitEntry(userId: string, habitId: string, payload: HabitEntryInput) {
-  const parsed = habitEntryInputSchema.parse(payload);
-  const now = nowIso();
-  const entryId = parsed.id ?? crypto.randomUUID();
-
-  // Defensive upsert: there should be at most one aggregated entry per day.
-  // If a duplicate exists (from older clients/bugs), update the newest one
-  // instead of inserting a new row.
+export async function getHabitEntryForDate(userId: string, habitId: string, entryDate: string) {
   const db = getDb();
-  const existing = await db
-    .select({ id: habitEntries.id })
+  const result = await db
+    .select()
     .from(habitEntries)
-    .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.entryDate, parsed.entryDate)))
-    .orderBy(desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
+    .where(and(
+      eq(habitEntries.userId, userId),
+      eq(habitEntries.habitId, habitId),
+      eq(habitEntries.entryDate, entryDate)
+    ))
+    .orderBy(desc(habitEntries.updatedAt), desc(habitEntries.createdAt), desc(habitEntries.id))
     .get();
-  const existingRow = unwrapFirstRow<{ id: string }>(existing);
+  const typedRow = unwrapFirstRow<HabitEntryRow>(result);
+  return typedRow ? mapEntry(typedRow) : null;
+}
 
-  if (existingRow?.id) {
-    return await updateHabitEntry(userId, habitId, existingRow.id, parsed);
-  }
-
+export async function upsertHabitEntryForDate(
+  userId: string,
+  habitId: string,
+  entryDate: string,
+  payload: HabitEntryInput
+) {
+  const parsed = habitEntryInputSchema.parse({ ...payload, entryDate });
+  const now = nowIso();
   const insertRow: HabitEntryInsert = {
-    id: entryId,
+    id: parsed.id ?? crypto.randomUUID(),
     userId,
     habitId,
-    entryDate: parsed.entryDate,
+    entryDate,
     valueNumber: parsed.valueNumber ?? null,
     valueCount: parsed.valueCount ?? null,
     valueParts: parsed.valueParts ? serializeParts(parsed.valueParts) : null,
@@ -634,8 +648,29 @@ export async function createHabitEntry(userId: string, habitId: string, payload:
     createdAt: now,
     updatedAt: now
   };
-  await db.insert(habitEntries).values(insertRow).run();
-  return await getHabitEntry(userId, habitId, entryId);
+
+  const db = getDb();
+  await db.insert(habitEntries)
+    .values(insertRow)
+    .onConflictDoUpdate({
+      target: [habitEntries.userId, habitEntries.habitId, habitEntries.entryDate],
+      set: {
+        valueNumber: insertRow.valueNumber,
+        valueCount: insertRow.valueCount,
+        valueParts: insertRow.valueParts,
+        note: insertRow.note,
+        updatedAt: now
+      }
+    })
+    .run();
+
+  invalidateAppDataCache(userId);
+  return await getHabitEntryForDate(userId, habitId, entryDate);
+}
+
+export async function createHabitEntry(userId: string, habitId: string, payload: HabitEntryInput) {
+  const parsed = habitEntryInputSchema.parse(payload);
+  return await upsertHabitEntryForDate(userId, habitId, parsed.entryDate, parsed);
 }
 
 export async function updateHabitEntry(
@@ -661,7 +696,20 @@ export async function updateHabitEntry(
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
     .run();
 
+  invalidateAppDataCache(userId);
   return await getHabitEntry(userId, habitId, entryId);
+}
+
+export async function deleteHabitEntryForDate(userId: string, habitId: string, entryDate: string) {
+  const db = getDb();
+  await db.delete(habitEntries)
+    .where(and(
+      eq(habitEntries.userId, userId),
+      eq(habitEntries.habitId, habitId),
+      eq(habitEntries.entryDate, entryDate)
+    ))
+    .run();
+  invalidateAppDataCache(userId);
 }
 
 export async function deleteHabitEntry(userId: string, habitId: string, entryId: string) {
@@ -669,6 +717,7 @@ export async function deleteHabitEntry(userId: string, habitId: string, entryId:
   await db.delete(habitEntries)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
     .run();
+  invalidateAppDataCache(userId);
 }
 
 export async function deleteHabit(userId: string, habitId: string) {

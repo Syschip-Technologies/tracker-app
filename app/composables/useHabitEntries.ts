@@ -1,5 +1,6 @@
 import { computed } from 'vue';
-import type { HabitEntry } from '~~/lib/domain/habits';
+import { z } from 'zod';
+import { habitEntrySchema, type HabitEntry } from '~~/lib/domain/habits';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 import { readJsonFromStorage, removeStorageKey, writeJsonToStorage } from '~~/lib/utils/browserStorage';
 
@@ -16,17 +17,24 @@ type HabitEntriesSnapshot = {
   loadedRanges: Record<string, LoadedRange[]>;
   fullyLoaded: Record<string, boolean>;
   lastFetchedAt: number | null;
+  lastFetchedAtByHabit?: Record<string, number>;
 };
 
-const mergeEntries = (existing: HabitEntry[] | undefined, incoming: HabitEntry[] | undefined): HabitEntry[] => {
+const habitEntriesResponseSchema = z.record(z.string(), z.array(habitEntrySchema));
+
+const reconcileHabitEntries = (
+  existing: HabitEntry[] | undefined,
+  incoming: HabitEntry[] | undefined,
+  range?: LoadedRange
+): HabitEntry[] => {
   const base = Array.isArray(existing) ? existing : [];
   const next = Array.isArray(incoming) ? incoming : [];
-
-  if (!base.length) return next.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate));
-  if (!next.length) return base.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+  const retained = range
+    ? base.filter((entry) => entry.entryDate < range.from || entry.entryDate > range.to)
+    : [];
 
   const map = new Map<string, HabitEntry>();
-  for (const e of base) map.set(e.entryDate, e);
+  for (const e of retained) map.set(e.entryDate, e);
   for (const e of next) map.set(e.entryDate, e);
 
   return Array.from(map.values()).sort((a, b) => a.entryDate.localeCompare(b.entryDate));
@@ -34,6 +42,7 @@ const mergeEntries = (existing: HabitEntry[] | undefined, incoming: HabitEntry[]
 
 export function useHabitEntries() {
   const nuxtApp = useNuxtApp();
+  const appApi = useAppApi();
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
   // Persist entries in Nuxt app state so they survive view switches.
@@ -42,6 +51,8 @@ export function useHabitEntries() {
   const loading = computed(() => pendingRequests.value > 0);
   const error = useState<string | null>('habits.entries.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.entries.lastFetched', () => null);
+  const lastFetchedAtByHabit = useState<Record<string, number>>('habits.entries.lastFetchedByHabit', () => ({}));
+  const lastLocalMutationAtByHabit = useState<Record<string, number>>('habits.entries.lastLocalMutationByHabit', () => ({}));
   const lastAuthUid = useState<string | null>('habits.entries.lastAuthUid', () => null);
   const hydratedForUid = useState<string | null>('habits.entries.hydratedForUid', () => null);
   const loadedRanges = useState<Record<string, LoadedRange[]>>('habits.entries.loadedRanges', () => ({}));
@@ -135,10 +146,10 @@ export function useHabitEntries() {
     requests.every((request) => request.ids.every((habitId) => isRangeLoaded(habitId, { from: request.from, to: request.to })))
   );
 
-  const isStale = (now = Date.now()) => {
-    const ts = lastFetchedAt.value ?? 0;
+  const isStale = (habitIds: string[], now = Date.now()) => habitIds.some((habitId) => {
+    const ts = lastFetchedAtByHabit.value[habitId] ?? lastFetchedAt.value ?? 0;
     return now - ts > HABIT_ENTRIES_CACHE_TTL_MS;
-  };
+  });
 
   const persist = () => {
     if (!import.meta.client || isDemoMode.value) return;
@@ -148,7 +159,8 @@ export function useHabitEntries() {
       map: map.value,
       loadedRanges: loadedRanges.value,
       fullyLoaded: fullyLoaded.value,
-      lastFetchedAt: lastFetchedAt.value
+      lastFetchedAt: lastFetchedAt.value,
+      lastFetchedAtByHabit: lastFetchedAtByHabit.value
     } satisfies HabitEntriesSnapshot);
   };
 
@@ -170,12 +182,15 @@ export function useHabitEntries() {
     loadedRanges.value = snapshot.loadedRanges ?? {};
     fullyLoaded.value = snapshot.fullyLoaded ?? {};
     lastFetchedAt.value = Number.isFinite(snapshot.lastFetchedAt) ? snapshot.lastFetchedAt : null;
+    lastFetchedAtByHabit.value = snapshot.lastFetchedAtByHabit ?? {};
     error.value = null;
   };
 
   const resetLocal = () => {
     map.value = {};
     lastFetchedAt.value = null;
+    lastFetchedAtByHabit.value = {};
+    lastLocalMutationAtByHabit.value = {};
     loadedRanges.value = {};
     fullyLoaded.value = {};
     error.value = null;
@@ -206,7 +221,7 @@ export function useHabitEntries() {
     const mustFetch =
       !!opts.force ||
       habitIds.some((habitId) => !isRangeLoaded(habitId, normalizedParams)) ||
-      isStale();
+      isStale(habitIds);
 
     if (!mustFetch) {
       return Promise.resolve();
@@ -215,31 +230,40 @@ export function useHabitEntries() {
     pendingRequests.value += 1;
     error.value = null;
 
+    const requestStartedAt = Date.now();
     const p = (async () => {
       try {
-        const res = await $fetch<Record<string, HabitEntry[]>>('/api/habits/entries', {
+        const response = await appApi.fetchApi('/api/habits/entries', {
           method: 'POST',
           body: { habitIds, ...normalizedParams }
         });
-        // Merge response into existing map to avoid wiping entries outside the
-        // requested window (e.g. charting an older year) or for habits that were
-        // not part of this request.
+        const res = habitEntriesResponseSchema.parse(response);
+        const fetchedAt = Date.now();
         const next = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
+        const nextFetchedAt = { ...lastFetchedAtByHabit.value };
+        const appliedHabitIds: string[] = [];
         for (const habitId of habitIds) {
-          next[habitId] = mergeEntries(next[habitId], res[habitId]);
+          if ((lastLocalMutationAtByHabit.value[habitId] ?? 0) > requestStartedAt) continue;
+          const range = normalizedParams.from && normalizedParams.to
+            ? { from: normalizedParams.from, to: normalizedParams.to }
+            : undefined;
+          next[habitId] = reconcileHabitEntries(next[habitId], res[habitId] ?? [], range);
+          nextFetchedAt[habitId] = fetchedAt;
+          appliedHabitIds.push(habitId);
         }
         map.value = next;
-        lastFetchedAt.value = Date.now();
+        lastFetchedAt.value = fetchedAt;
+        lastFetchedAtByHabit.value = nextFetchedAt;
         if (normalizedParams.from && normalizedParams.to) {
           const nextRanges = { ...loadedRanges.value };
-          for (const habitId of habitIds) {
+          for (const habitId of appliedHabitIds) {
             nextRanges[habitId] = mergeLoadedRanges(nextRanges[habitId], { from: normalizedParams.from, to: normalizedParams.to });
           }
           loadedRanges.value = nextRanges;
         } else {
           fullyLoaded.value = {
             ...fullyLoaded.value,
-            ...Object.fromEntries(habitIds.map((habitId) => [habitId, true]))
+            ...Object.fromEntries(appliedHabitIds.map((habitId) => [habitId, true]))
           };
         }
         persist();
@@ -253,22 +277,7 @@ export function useHabitEntries() {
         }
         const msg = (e?.data as any)?.message || e?.message || 'Failed to load entries';
         error.value = msg;
-        // Even on failure, mark the requested habits as present so UI can
-        // render deterministically (unreported/empty) rather than hanging on
-        // a skeleton forever.
-        const next = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
-        for (const habitId of habitIds) {
-          if (!(habitId in next)) next[habitId] = [];
-        }
-        map.value = next;
-        if (params.from && params.to) {
-          const nextRanges = { ...loadedRanges.value };
-          for (const habitId of habitIds) {
-            nextRanges[habitId] = mergeLoadedRanges(nextRanges[habitId], { from: params.from, to: params.to });
-          }
-          loadedRanges.value = nextRanges;
-        }
-        persist();
+        throw e;
       } finally {
         pendingRequests.value = Math.max(0, pendingRequests.value - 1);
         setInFlight(requestKey, null);
@@ -286,7 +295,9 @@ export function useHabitEntries() {
     if (idx === -1) list.push(entry);
     else list.splice(idx, 1, entry);
     map.value = { ...map.value, [entry.habitId]: list.sort((a, b) => a.entryDate.localeCompare(b.entryDate)) };
-    lastFetchedAt.value = Date.now();
+    const mutatedAt = Date.now();
+    lastFetchedAt.value = mutatedAt;
+    lastLocalMutationAtByHabit.value = { ...lastLocalMutationAtByHabit.value, [entry.habitId]: mutatedAt };
     persist();
   };
 
@@ -295,7 +306,9 @@ export function useHabitEntries() {
     const list = [...existing];
     const next = list.filter((e) => e.entryDate !== entryDate);
     map.value = { ...map.value, [habitId]: next };
-    lastFetchedAt.value = Date.now();
+    const mutatedAt = Date.now();
+    lastFetchedAt.value = mutatedAt;
+    lastLocalMutationAtByHabit.value = { ...lastLocalMutationAtByHabit.value, [habitId]: mutatedAt };
     persist();
   };
 
@@ -303,32 +316,67 @@ export function useHabitEntries() {
     const { [habitId]: _removedEntries, ...nextMap } = map.value;
     const { [habitId]: _removedRanges, ...nextLoadedRanges } = loadedRanges.value;
     const { [habitId]: _removedFullyLoaded, ...nextFullyLoaded } = fullyLoaded.value;
+    const { [habitId]: _removedFetchedAt, ...nextFetchedAt } = lastFetchedAtByHabit.value;
+    const { [habitId]: _removedMutationAt, ...nextMutationAt } = lastLocalMutationAtByHabit.value;
 
     map.value = nextMap;
     loadedRanges.value = nextLoadedRanges;
     fullyLoaded.value = nextFullyLoaded;
+    lastFetchedAtByHabit.value = nextFetchedAt;
+    lastLocalMutationAtByHabit.value = nextMutationAt;
     lastFetchedAt.value = Date.now();
     persist();
   };
 
   const setEntries = (
     nextEntries: Record<string, HabitEntry[]>,
-    options: { requests?: Array<{ ids: string[]; from: string; to: string }>; fetchedAt?: number } = {}
+    options: {
+      requests?: Array<{ ids: string[]; from: string; to: string }>;
+      fetchedAt?: number;
+      requestStartedAt?: number;
+    } = {}
   ) => {
-    const mergedMap = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
+    const reconciledMap = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
+    const fetchedAt = options.fetchedAt ?? Date.now();
+    const requestStartedAt = options.requestStartedAt;
+    const nextFetchedAt = { ...lastFetchedAtByHabit.value };
+    const requestedHabitIds = new Set<string>();
+    const appliedRequestRanges = new Set<string>();
+    const requestRangeKey = (habitId: string, request: { from: string; to: string }) => (
+      `${habitId}:${request.from}:${request.to}`
+    );
 
-    for (const [habitId, entries] of Object.entries(nextEntries)) {
-      mergedMap[habitId] = mergeEntries(mergedMap[habitId], entries);
+    for (const request of options.requests ?? []) {
+      for (const habitId of request.ids) {
+        requestedHabitIds.add(habitId);
+        if (requestStartedAt != null && (lastLocalMutationAtByHabit.value[habitId] ?? 0) > requestStartedAt) continue;
+        reconciledMap[habitId] = reconcileHabitEntries(
+          reconciledMap[habitId],
+          nextEntries[habitId] ?? [],
+          { from: request.from, to: request.to }
+        );
+        nextFetchedAt[habitId] = fetchedAt;
+        appliedRequestRanges.add(requestRangeKey(habitId, request));
+      }
     }
 
-    map.value = mergedMap;
+    for (const [habitId, entries] of Object.entries(nextEntries)) {
+      if (requestedHabitIds.has(habitId)) continue;
+      if (requestStartedAt != null && (lastLocalMutationAtByHabit.value[habitId] ?? 0) > requestStartedAt) continue;
+      reconciledMap[habitId] = reconcileHabitEntries(reconciledMap[habitId], entries);
+      nextFetchedAt[habitId] = fetchedAt;
+    }
+
+    map.value = reconciledMap;
     error.value = null;
-    lastFetchedAt.value = options.fetchedAt ?? Date.now();
+    lastFetchedAt.value = fetchedAt;
+    lastFetchedAtByHabit.value = nextFetchedAt;
 
     if (options.requests?.length) {
       const nextRanges = { ...loadedRanges.value };
       for (const request of options.requests) {
         for (const habitId of request.ids) {
+          if (!appliedRequestRanges.has(requestRangeKey(habitId, request))) continue;
           nextRanges[habitId] = mergeLoadedRanges(nextRanges[habitId], {
             from: request.from,
             to: request.to
@@ -357,7 +405,7 @@ export function useHabitEntries() {
     if (!(nuxtApp as any)[authListenerKey]) {
       (nuxtApp as any)[authListenerKey] = true;
 
-      supabase.auth.onAuthStateChange(async (event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
         const evt = String(event || '').toUpperCase();
         const uid =
           (session as any)?.user?.id ??

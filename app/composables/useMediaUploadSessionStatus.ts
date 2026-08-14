@@ -41,8 +41,9 @@ export type StoryUploadSessionStatus = {
 export type MediaUploadSessionStatus = JournalUploadSessionStatus | StoryUploadSessionStatus;
 
 export function useMediaUploadSessionStatus() {
+  const appApi = useAppApi();
   const fetchMediaUploadSessionStatus = (token: string) => (
-    $fetch<MediaUploadSessionStatus>(`/api/media/upload-session/${encodeURIComponent(token)}`)
+    appApi.fetchApi<MediaUploadSessionStatus>(`/api/media/upload-session/${encodeURIComponent(token)}`)
   );
 
   return { fetchMediaUploadSessionStatus };

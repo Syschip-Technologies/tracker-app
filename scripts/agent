@@ -1284,8 +1284,14 @@ mobile_android_status() {
   fi
 
   local dev_state="not reachable"
+  local dev_api_state="not inspected"
   if dev_server_running "$port" "$base_url"; then
     dev_state="reachable"
+    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url"; then
+      dev_api_state="configured for $phone_base_url"
+    else
+      dev_api_state="stale or unverifiable"
+    fi
   fi
 
   if [[ "$mode" == "live" && "$server_url" == "$phone_base_url"* ]]; then
@@ -1302,6 +1308,7 @@ mobile_android_status() {
   echo "  APK config: ${server_url:-bundled assets (no server.url)}"
   echo "  ADB reverse: $reverse_state"
   echo "  Dev server: $dev_state at $base_url"
+  echo "  Mobile API env: $dev_api_state"
   echo "  Dev log: $dev_log_file"
 
   if [[ "$mode" == "live" && "$reverse_state" != "active for tcp:$port" ]]; then
@@ -1309,6 +1316,9 @@ mobile_android_status() {
   fi
   if [[ "$mode" == "live" && "$dev_state" != "reachable" ]]; then
     echo "  Warning: live APK is installed but the slot dev server is not reachable."
+  fi
+  if [[ "$mode" == "live" && "$dev_state" == "reachable" && "$dev_api_state" == "stale or unverifiable" ]]; then
+    echo "  Warning: the slot dev server is not confirmed to have the expected mobile API origin."
   fi
   if [[ "$mode" == "bundled" && "$reverse_state" == "active for tcp:$port" ]]; then
     echo "  Note: bundled APK is installed, but adb reverse is still active from an earlier live session."
@@ -1369,13 +1379,13 @@ mobile_android_connect() {
 mobile_dev_server_matches_api_origin() {
   local port="$1"
   local expected_api_origin="$2"
-  local pid env
+  local pid
 
   command -v fuser >/dev/null 2>&1 || return 1
   for pid in $(fuser -n tcp "$port" 2>/dev/null || true); do
     [[ -r "/proc/$pid/environ" ]] || continue
-    env="$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null || true)"
-    if grep -Fxq "NUXT_PUBLIC_MOBILE_API_ORIGIN=$expected_api_origin" <<< "$env"; then
+    if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null \
+      | grep -Fxq "NUXT_PUBLIC_MOBILE_API_ORIGIN=$expected_api_origin"; then
       return 0
     fi
   done
@@ -1385,6 +1395,7 @@ mobile_dev_server_matches_api_origin() {
 
 mobile_stop_dev_server_on_port() {
   local port="$1"
+  local base_url="$2"
   local waited=0
   local pids
 
@@ -1393,7 +1404,7 @@ mobile_stop_dev_server_on_port() {
   [[ -n "$pids" ]] || return 0
 
   kill $pids >/dev/null 2>&1 || true
-  while ss -ltnH "sport = :$port" 2>/dev/null | grep -q .; do
+  while dev_server_running "$port" "$base_url"; do
     if [[ "$waited" -ge 10 ]]; then
       die "Could not stop the incompatible dev server on port $port."
     fi
@@ -1418,7 +1429,7 @@ mobile_start_or_reuse_dev_server() {
     fi
 
     echo "Replacing the dev server on $base_url because its mobile environment is missing or stale."
-    mobile_stop_dev_server_on_port "$port"
+    mobile_stop_dev_server_on_port "$port" "$base_url"
   fi
 
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true

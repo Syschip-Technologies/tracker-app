@@ -38,7 +38,6 @@ const isDateKey = (value: unknown): value is string =>
 
 export function useJournalData() {
   const nuxtApp = useNuxtApp();
-  const requestFetch = useRequestFetch();
   const appApi = useAppApi();
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
@@ -297,7 +296,7 @@ export function useJournalData() {
     }
 
     try {
-      const payload = await requestFetch<JournalMeta>('/api/journal/meta');
+      const payload = await appApi.fetchApi<JournalMeta>('/api/journal/meta');
       if (payload && Array.isArray(payload.yearsWithEntries)) {
         meta.value = {
           earliestDate: typeof payload.earliestDate === 'string' ? payload.earliestDate : null,
@@ -406,7 +405,7 @@ export function useJournalData() {
       try {
         await loadMeta();
         const response = await retryWithBackoff(
-          () => requestFetch('/api/app-data', {
+          () => appApi.fetchApi('/api/app-data', {
             query: {
               from: nextRange?.from,
               to: nextRange?.to
@@ -482,7 +481,7 @@ export function useJournalData() {
     if (!(nuxtApp as any)[authListenerKey]) {
       (nuxtApp as any)[authListenerKey] = true;
 
-      supabase.auth.onAuthStateChange(async (event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
         const evt = String(event || '').toUpperCase();
         const uid =
           (session as any)?.user?.id ??
@@ -512,12 +511,13 @@ export function useJournalData() {
           if (nextUid) {
             hydrateFromStorage(nextUid);
           }
-          try {
+          // Supabase runs auth callbacks while holding its session lock.
+          setTimeout(() => {
             // On sign-in, always ensure we have a fresh snapshot for this user.
-            await loadData({ silent: true, force: true });
-          } catch (err) {
-            console.warn('[useJournalData] Auth-triggered refresh failed', err);
-          }
+            void loadData({ silent: true, force: true }).catch((err) => {
+              console.warn('[useJournalData] Auth-triggered refresh failed', err);
+            });
+          }, 0);
         }
       });
     }

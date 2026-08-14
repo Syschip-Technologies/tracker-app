@@ -5,6 +5,7 @@ const props = defineProps<{
   title?: string;
   contentType?: string | null;
   autoplay?: boolean;
+  playbackEnabled?: boolean;
   preload?: 'none' | 'metadata' | 'auto';
 }>();
 
@@ -13,18 +14,44 @@ const emit = defineEmits<{
   pause: [];
   ended: [];
   'controls-change': [visible: boolean];
+  'pending-change': [pending: boolean];
 }>();
 
 const player = ref<HTMLElement & {
   src?: unknown;
   poster?: string;
   autoplay?: boolean;
+  muted?: boolean;
+  paused?: boolean;
   play?: () => Promise<void>;
+  pause?: () => Promise<void> | void;
 } | null>(null);
 const sourceType = computed(() => props.contentType || 'video/mp4');
 const preloadMode = computed(() => props.preload || 'metadata');
 const isMediaPending = ref(true);
+const showPendingOverlay = ref(true);
+const hasBeenPlayable = ref(false);
 let controlsObserver: MutationObserver | null = null;
+let pendingOverlayTimer: ReturnType<typeof setTimeout> | null = null;
+let appliedSourceKey = '';
+let componentDisposed = false;
+let mutedBeforeDisable: boolean | null = null;
+let playbackEnabledOverride: boolean | null = null;
+
+const playbackIsEnabled = () => playbackEnabledOverride ?? props.playbackEnabled !== false;
+
+function clearPendingOverlayTimer() {
+  if (!pendingOverlayTimer) return;
+  clearTimeout(pendingOverlayTimer);
+  pendingOverlayTimer = null;
+}
+
+function resetMediaPending() {
+  clearPendingOverlayTimer();
+  hasBeenPlayable.value = false;
+  isMediaPending.value = true;
+  showPendingOverlay.value = true;
+}
 
 function readControlsVisible() {
   const el = player.value;
@@ -53,7 +80,10 @@ function setupControlsObserver() {
 function syncPlayerSource() {
   const el = player.value;
   if (!el) return;
-  isMediaPending.value = true;
+  const sourceKey = `${props.src}\u0000${sourceType.value}\u0000${props.poster || ''}`;
+  if (sourceKey === appliedSourceKey) return;
+  appliedSourceKey = sourceKey;
+  resetMediaPending();
   el.src = { src: props.src, type: sourceType.value };
   el.poster = props.poster || '';
   el.autoplay = props.autoplay === true;
@@ -62,26 +92,121 @@ function syncPlayerSource() {
 
 function markMediaPending() {
   isMediaPending.value = true;
+  if (!hasBeenPlayable.value) {
+    showPendingOverlay.value = true;
+    return;
+  }
+
+  clearPendingOverlayTimer();
+  pendingOverlayTimer = setTimeout(() => {
+    pendingOverlayTimer = null;
+    if (isMediaPending.value) showPendingOverlay.value = true;
+  }, 1000);
 }
 
 function markMediaPlayable() {
+  clearPendingOverlayTimer();
   isMediaPending.value = false;
+  hasBeenPlayable.value = true;
+  showPendingOverlay.value = false;
 }
 
-async function playIfRequested() {
-  if (!props.autoplay) return;
+async function playIfRequested(force = false) {
   const el = player.value;
-  if (!el?.play) return;
+  if (
+    (!force && !props.autoplay)
+    || !playbackIsEnabled()
+    || el?.autoplay === false
+    || !el?.play
+  ) return;
   try {
     await el.play();
   } catch {
     // Browser autoplay policies can still reject if no user activation is available.
+  } finally {
+    if (
+      componentDisposed
+      || (!force && !props.autoplay)
+      || !playbackIsEnabled()
+      || !el.hasAttribute('autoplay')
+    ) {
+      await Promise.resolve(el.pause?.()).catch(() => undefined);
+    }
   }
 }
 
+function pausePlayer() {
+  const el = player.value;
+  if (!el) return;
+  el.autoplay = false;
+  el.toggleAttribute('autoplay', false);
+  // Pause the native provider immediately so inactive retained players cannot leak audio.
+  el.querySelector<HTMLVideoElement>('video')?.pause();
+  const pauseResult = el.pause?.();
+  if (pauseResult instanceof Promise) void pauseResult.catch(() => undefined);
+}
+
+function setPlaybackEnabled(enabled: boolean) {
+  playbackEnabledOverride = enabled;
+  const el = player.value;
+  if (!el) return;
+  el.dataset.playbackEnabled = enabled ? 'true' : 'false';
+  const video = el.querySelector<HTMLVideoElement>('video');
+
+  if (!enabled) {
+    if (mutedBeforeDisable === null) mutedBeforeDisable = el.muted ?? video?.muted ?? false;
+    el.muted = true;
+    if (video) video.muted = true;
+    pausePlayer();
+    return;
+  }
+
+  if (mutedBeforeDisable !== null) {
+    el.muted = mutedBeforeDisable;
+    if (video) video.muted = mutedBeforeDisable;
+    mutedBeforeDisable = null;
+  }
+}
+
+function handlePlay() {
+  if (!playbackIsEnabled()) {
+    setPlaybackEnabled(false);
+    return;
+  }
+  emit('play');
+}
+
+function handlePlaying() {
+  if (!playbackIsEnabled()) {
+    setPlaybackEnabled(false);
+    return;
+  }
+  markMediaPlayable();
+}
+
+function deactivatePlayback() {
+  setPlaybackEnabled(false);
+}
+
+function activatePlayback(shouldPlay = props.autoplay === true) {
+  setPlaybackEnabled(true);
+  const el = player.value;
+  if (el) {
+    el.autoplay = shouldPlay;
+    el.toggleAttribute('autoplay', shouldPlay);
+  }
+  if (shouldPlay) void playIfRequested(true);
+}
+
+defineExpose({
+  activatePlayback,
+  deactivatePlayback
+});
+
 onMounted(() => {
-  syncPlayerSource();
+  componentDisposed = false;
   void customElements.whenDefined('media-player').then(() => {
+    if (componentDisposed) return;
     syncPlayerSource();
     setupControlsObserver();
     void playIfRequested();
@@ -89,17 +214,42 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  componentDisposed = true;
+  pausePlayer();
+  clearPendingOverlayTimer();
   controlsObserver?.disconnect();
   controlsObserver = null;
 });
 
 watch(
-  () => [props.src, props.poster, sourceType.value, props.autoplay, preloadMode.value],
+  () => [props.src, props.poster, sourceType.value],
   () => nextTick(() => {
     syncPlayerSource();
     void playIfRequested();
   }),
   { flush: 'post' }
+);
+
+watch(
+  () => [props.autoplay, props.playbackEnabled] as const,
+  ([autoplay, enabled]) => {
+    playbackEnabledOverride = null;
+    const shouldPlay = autoplay === true && enabled !== false;
+    const el = player.value;
+    if (el) {
+      el.autoplay = shouldPlay;
+      el.toggleAttribute('autoplay', shouldPlay);
+    }
+    setPlaybackEnabled(shouldPlay);
+    if (shouldPlay) void playIfRequested(true);
+  },
+  { immediate: true, flush: 'sync' }
+);
+
+watch(
+  isMediaPending,
+  (pending) => emit('pending-change', pending),
+  { immediate: true }
 );
 </script>
 
@@ -119,8 +269,9 @@ watch(
       @seeking="markMediaPending"
       @can-play="() => { markMediaPlayable(); void playIfRequested(); }"
       @loaded-data="markMediaPlayable"
-      @playing="markMediaPlayable"
-      @play="emit('play')"
+      @seeked="markMediaPlayable"
+      @playing="handlePlaying"
+      @play="handlePlay"
       @pause="emit('pause')"
       @ended="emit('ended')"
     >
@@ -128,13 +279,11 @@ watch(
       <media-plyr-layout click-to-play />
 
       <div
-        v-if="isMediaPending"
-        class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/10"
+        v-if="showPendingOverlay"
+        class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#020203]"
         aria-hidden="true"
       >
-        <div class="flex h-14 w-14 items-center justify-center rounded-full bg-black/45 shadow-[0_10px_30px_rgb(0_0_0_/_0.35)]">
-          <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-[color:var(--ui-primary)]" />
-        </div>
+        <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-[color:var(--ui-primary)]" />
       </div>
     </media-player>
 

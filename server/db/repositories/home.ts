@@ -23,6 +23,7 @@ import {
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
+import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { fetchUserPreferences, upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
@@ -41,8 +42,8 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-07-15-phase-start-only-v1';
-const HOME_RESURFACING_STORY_PRESENTATION_VERSION = 2;
+const HOME_RESURFACING_CACHE_VERSION = '2026-07-17-story-source-copy-v2';
+const HOME_RESURFACING_STORY_PRESENTATION_VERSION = 3;
 
 const parseJsonColumn = (value: string | null | undefined): unknown => {
   if (!value) return undefined;
@@ -104,6 +105,7 @@ type EventSource = {
   date: string;
   title: string;
   description: string | null;
+  colorKey: string;
   media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
@@ -111,10 +113,12 @@ type EventSource = {
 type PhaseStartSource = {
   sourceId: string;
   date: string;
-  title: string;
   startDate: string;
   endDate: string | null;
+  title: string;
   description: string | null;
+  kind: 'phase-start';
+  colorKey: string;
   media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
@@ -333,8 +337,7 @@ function stripMarkdownToText(value: string | null | undefined): string {
 
 function cleanSnippet(value: string, maxLength = 160): string {
   const text = trimText(value).replace(/\s+/g, ' ');
-  if (text.length <= maxLength) return text;
-  return `${text.slice(0, maxLength - 1).trimEnd()}…`;
+  return truncateTextAtWordBoundary(text, maxLength);
 }
 
 function excerptFromJournalEntry(journalEntry: string | null, maxLength = 280): string {
@@ -476,15 +479,27 @@ function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaIt
   };
 }
 
-function mapStoryMediaItems(items: StoryEventMediaItem[]): ResurfacingCardPayload['media'] {
-  return items.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map((item) => buildResurfacingMediaItem({
+function buildResurfacingStoryMediaItem(item: StoryEventMediaItem): ResurfacingMediaItem {
+  const width = normalizeMediaDimension(item.width);
+  const height = normalizeMediaDimension(item.height);
+  return {
     mediaId: item.id,
     mediaKind: item.mediaKind,
-    originalContentType: item.originalContentType,
-    originalWidth: item.width,
-    originalHeight: item.height,
-    durationMs: item.durationMs
-  }));
+    contentType: item.originalContentType,
+    originalUrl: item.originalUrl,
+    thumbUrl: item.thumbUrl,
+    aspect: classifyMediaAspect(width, height),
+    width,
+    height,
+    aspectRatio: width && height ? width / height : item.aspectRatio,
+    durationMs: typeof item.durationMs === 'number' && Number.isFinite(item.durationMs)
+      ? Math.max(0, Math.round(item.durationMs))
+      : null
+  };
+}
+
+function mapStoryMediaItems(items: StoryEventMediaItem[]): ResurfacingCardPayload['media'] {
+  return items.slice(0, HOME_RESURFACING_MAX_SOURCE_MEDIA).map(buildResurfacingStoryMediaItem);
 }
 
 function appendMediaItem(
@@ -938,9 +953,10 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     headline: source.title,
     snippet: null,
     longText: null,
-    supportingText: narrative ? cleanSnippet(narrative, 280) : null,
+    supportingText: narrative || null,
     layout,
     media: source.media,
+    accentColorKey: source.colorKey,
     storyDetails: {
       kind: 'event',
       eventDate: source.date
@@ -976,14 +992,14 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
     headline: source.title,
     snippet: null,
     longText: null,
-    supportingText: narrative ? cleanSnippet(narrative, 280) : null,
+    supportingText: narrative ? cleanSnippet(narrative, 120) : null,
     layout: chooseMilestoneLayout(source.media),
     media: source.media,
+    accentColorKey: source.colorKey,
     storyDetails: {
       kind: 'phase',
       startDate: source.startDate,
-      endDate: source.endDate,
-      boundary: 'start'
+      endDate: source.endDate
     },
     presentationVersion: HOME_RESURFACING_STORY_PRESENTATION_VERSION
   });
@@ -1336,18 +1352,12 @@ function parseCachedResurfacingPayload(payloadJson: string | null): ResurfacingC
 
 function isStoryResurfacingPayload(payload: ResurfacingCardPayload): boolean {
   return payload.sourceKind === 'story-event'
-    || payload.sourceKind === 'phase-start'
-    || payload.sourceKind === 'phase-end';
+    || payload.sourceKind === 'phase-start';
 }
 
 function isLegacyStoryPresentation(payload: ResurfacingCardPayload): boolean {
   return isStoryResurfacingPayload(payload)
     && payload.presentationVersion < HOME_RESURFACING_STORY_PRESENTATION_VERSION;
-}
-
-function isRetiredResurfacingPayload(payload: ResurfacingCardPayload): boolean {
-  // Keep legacy payloads parseable for history/analytics, but never select them again.
-  return payload.sourceKind === 'phase-end';
 }
 
 function buildCarryForwardCandidate(
@@ -1356,7 +1366,6 @@ function buildCarryForwardCandidate(
   forDate: string
 ): InternalCandidate | null {
   if (payload.sourceKind === 'habit-milestone') return null;
-  if (isRetiredResurfacingPayload(payload)) return null;
   if (isLegacyStoryPresentation(payload)) return null;
 
   const daysSinceShown = dayDistance(shownDate, forDate);
@@ -1466,11 +1475,15 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
   // instead of reselecting from mutable history for the rest of the day.
   const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
   if (!cachedPayload) return undefined;
-  if (isRetiredResurfacingPayload(cachedPayload)) return undefined;
+  if (
+    (cachedPayload.sourceKind === 'story-event' || cachedPayload.sourceKind === 'phase-start')
+    && !cachedPayload.accentColorKey
+  ) return undefined;
+  if (
+    cachedPayload.sourceKind === 'phase-start'
+    && cachedPayload.storyDetails?.kind !== 'phase'
+  ) return undefined;
   if (isLegacyStoryPresentation(cachedPayload)) return undefined;
-  // Carry-forward cards are derived from recent daily cache and must remain
-  // eligible for re-evaluation so stale carried cards cannot stay frozen.
-  if (cachedPayload.candidateKey.includes(':carry:')) return undefined;
   if (cachedPayload.media.some((item) => !item.width || !item.height)) return undefined;
 
   return cachedPayload;
@@ -1575,7 +1588,11 @@ async function readResurfacingHistory(userId: string, sinceDate: string): Promis
     .all() as HistoryRow[];
 }
 
-async function readSeenResurfacingKeys(userId: string, resurfacingKeys: string[]): Promise<Set<string>> {
+async function readPreviouslySeenResurfacingKeys(
+  userId: string,
+  resurfacingKeys: string[],
+  forDate: string
+): Promise<Set<string>> {
   if (!resurfacingKeys.length) return new Set();
 
   try {
@@ -1586,7 +1603,8 @@ async function readSeenResurfacingKeys(userId: string, resurfacingKeys: string[]
       .where(
         and(
           eq(homeResurfacingSeen.userId, userId),
-          inArray(homeResurfacingSeen.resurfacingKey, resurfacingKeys)
+          inArray(homeResurfacingSeen.resurfacingKey, resurfacingKeys),
+          lt(homeResurfacingSeen.firstSeenDate, forDate)
         )
       )
       .all() as Array<{ resurfacingKey: string }>;
@@ -1599,6 +1617,8 @@ async function readSeenResurfacingKeys(userId: string, resurfacingKeys: string[]
 }
 
 export async function markResurfacingSeen(userId: string, marker: SeenMarker, forDate: string) {
+  if (marker.resurfacingKey.startsWith('example-resurfacing:') || marker.sourceId === 'example-resurfacing') return;
+
   try {
     const db = getDb();
     const existing = await db
@@ -1723,12 +1743,14 @@ async function selectResurfacingCard(
         date: event.eventDate,
         title: event.title,
         description: event.description ?? null,
+        colorKey: event.colorKey,
         media: eventMedia,
         sourceHash: hashValue([
           event.id,
           event.eventDate,
           event.title,
           event.description,
+          event.colorKey,
           event.updatedAt,
           eventMedia.map((item) => item.mediaId)
         ])
@@ -1746,6 +1768,8 @@ async function selectResurfacingCard(
         startDate: phase.startDate,
         endDate: phase.endDate,
         description: phase.description ?? null,
+        kind: 'phase-start' as const,
+        colorKey: phase.colorKey,
         media: phaseMedia,
         sourceHash: hashValue([
           phase.id,
@@ -1754,6 +1778,7 @@ async function selectResurfacingCard(
           phase.endDate,
           phase.title,
           phase.description,
+          phase.colorKey,
           phase.updatedAt,
           phaseMedia.map((item) => item.mediaId)
         ])
@@ -1768,9 +1793,10 @@ async function selectResurfacingCard(
     .map((row) => parseCachedResurfacingPayload(row.payloadJson))
     .filter((payload): payload is ResurfacingCardPayload => Boolean(payload?.resurfacingKey))
     .map((payload) => payload.resurfacingKey);
-  const seenResurfacingKeys = await readSeenResurfacingKeys(
+  const seenResurfacingKeys = await readPreviouslySeenResurfacingKeys(
     userId,
-    Array.from(new Set([...recentHabitSeenKeys, ...carryForwardSeenKeys]))
+    Array.from(new Set([...recentHabitSeenKeys, ...carryForwardSeenKeys])),
+    forDate
   );
 
   const reservationSourceIds = new Set<string>();

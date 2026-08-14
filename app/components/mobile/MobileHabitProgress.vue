@@ -2,9 +2,11 @@
 const props = withDefaults(defineProps<{
   title: string
   meta?: string
+  value?: string
   progress?: number
   state?: 'unlogged' | 'progress' | 'done' | 'behind'
   tone?: 'success' | 'warning' | 'error' | 'neutral'
+  resolution?: 'completed' | 'behind'
 }>(), {
   progress: 0,
   state: 'unlogged',
@@ -12,17 +14,36 @@ const props = withDefaults(defineProps<{
 })
 
 const boundedProgress = computed(() => Math.min(100, Math.max(0, props.progress)))
+const terminalProgress = computed(() => (
+  props.state === 'done' || props.state === 'behind' || Boolean(props.resolution)
+))
+const renderedProgress = computed(() => terminalProgress.value ? 100 : boundedProgress.value)
 </script>
 
 <template>
-  <button type="button" class="mobile-habit-progress" :data-state="props.state" :data-tone="props.tone">
-    <span class="mobile-habit-progress-fill" :style="{ width: `${boundedProgress}%` }" aria-hidden="true" />
-    <span class="mobile-habit-check" aria-hidden="true">
-      <UIcon v-if="props.state === 'done'" name="i-lucide-check" class="size-3.5" />
-    </span>
+  <button
+    type="button"
+    class="mobile-habit-progress"
+    :data-state="props.state"
+    :data-tone="props.tone"
+    :data-resolution="props.resolution"
+  >
+    <span
+      v-if="renderedProgress > 0"
+      class="mobile-habit-progress-fill"
+      :style="{ width: `max(14px, ${renderedProgress}%)` }"
+      aria-hidden="true"
+    />
     <span class="mobile-habit-copy">
       <span class="mobile-habit-title">{{ props.title }}</span>
       <span v-if="props.meta" class="mobile-habit-meta">{{ props.meta }}</span>
     </span>
+    <span class="mobile-habit-trailing">
+      <span v-if="props.value" class="mobile-habit-value">{{ props.value }}</span>
+      <span v-if="props.state === 'done'" class="mobile-habit-check" aria-hidden="true">
+        <UIcon name="i-lucide-check" class="size-3.5" />
+      </span>
+    </span>
+    <span v-if="props.resolution" class="mobile-habit-resolution" aria-hidden="true" />
   </button>
 </template>

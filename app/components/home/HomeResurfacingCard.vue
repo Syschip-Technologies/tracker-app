@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
+import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { chooseHomeResurfacingPhotoPresentation, getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay';
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent';
+import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme';
+import { downloadImageBlob, renderElementToPngBlob } from '~/utils/exportElementImage';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
@@ -21,10 +24,7 @@ const cardBody = ref<HTMLElement | null>(null);
 const mediaFrame = ref<HTMLElement | null>(null);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
-const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
-let exportFontEmbedCss: string | null = null;
-const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
 const mediaItems = computed(() => props.card.media ?? []);
@@ -35,7 +35,6 @@ const isHabitMetric = computed(() => props.card.layout === 'habit-metric');
 const isStorySource = computed(() => (
   props.card.sourceKind === 'story-event'
   || props.card.sourceKind === 'phase-start'
-  || props.card.sourceKind === 'phase-end'
 ));
 const storyDateRangeLabel = computed(() => {
   const details = props.card.storyDetails;
@@ -43,24 +42,18 @@ const storyDateRangeLabel = computed(() => {
   return formatStoryResurfacingRangeLabel(details.startDate, details.endDate);
 });
 
-const resurfacingVisibilityStorageKey = computed(() => {
-  const user = supabaseUser.value as { id?: string | null; sub?: string | null } | null;
-  const userId = String(user?.id || user?.sub || '').trim() || 'anon';
-  return `tracker.home.resurfacing.visibility.${userId}`;
-});
-
-const contentBlurClass = computed(() => (
-  resurfacingContentHidden.value
-    ? 'pointer-events-none select-none blur-md'
-    : 'blur-0'
-));
-
 const bodyText = computed(() => {
   const text = props.card.snippet || props.card.longText || '';
   const normalised = text.trim().toLowerCase();
   if (!normalised || normalised === props.card.headline.trim().toLowerCase()) return '';
   return text;
 });
+
+const journalExcerpt = computed(() => (
+  isTextFeature.value
+    ? truncateTextAtWordBoundary(bodyText.value, 270, ' ...')
+    : ''
+));
 
 const supportingText = computed(() => {
   const value = props.card.supportingText || '';
@@ -81,65 +74,13 @@ const shortDateLabel = computed(() => {
   }).format(date);
 });
 
-type ResurfacingTheme = {
-  label: string;
-  detailLabel: string;
-  icon: string;
-  supportingLabel: string;
-};
-
-const sourceTheme = computed<ResurfacingTheme>(() => {
-  switch (props.card.sourceKind) {
-    case 'journal-day':
-      return {
-        label: 'Journal Entry',
-        detailLabel: 'From your journal',
-        icon: 'i-lucide-notebook-pen',
-        supportingLabel: 'Journal memory'
-      };
-    case 'media-day':
-      return {
-        label: 'Journal Memory',
-        detailLabel: 'Captured that day',
-        icon: 'i-lucide-image',
-        supportingLabel: 'Saved memory'
-      };
-    case 'story-event':
-      return {
-        label: 'Story Event',
-        detailLabel: 'Saved in My Story',
-        icon: 'i-lucide-flag',
-        supportingLabel: 'Story event'
-      };
-    case 'phase-start':
-      return {
-        label: 'Phase Began',
-        detailLabel: 'A new phase began',
-        icon: 'i-lucide-signpost',
-        supportingLabel: 'Story marker'
-      };
-    case 'phase-end':
-      return {
-        label: 'Phase Ended',
-        detailLabel: 'A phase came to a close',
-        icon: 'i-lucide-signpost',
-        supportingLabel: 'Story marker'
-      };
-    case 'habit-milestone':
-      return {
-        label: 'Habit Achievement',
-        detailLabel: 'A consistency achievement',
-        icon: 'i-lucide-sparkles',
-        supportingLabel: 'Achievement'
-      };
-    default:
-      return {
-        label: 'Memory',
-        detailLabel: 'From your history',
-        icon: 'i-lucide-history',
-        supportingLabel: 'Saved memory'
-      };
-  }
+const sourceTheme = computed(() => resolveHomeResurfacingTheme(props.card.sourceKind));
+const sourceActionLabel = computed(() => {
+  if (props.card.sourceKind === 'journal-day' || props.card.sourceKind === 'media-day') return 'Open journal entry';
+  if (props.card.sourceKind === 'story-event') return 'Open story event';
+  if (props.card.sourceKind === 'phase-start') return 'Open phase';
+  if (props.card.sourceKind === 'habit-milestone') return 'Open habits';
+  return 'Open source';
 });
 
 const resurfacingToneClass = computed(() => (
@@ -159,19 +100,13 @@ const captionHeadline = computed(() => {
   return headline;
 });
 
-const photoCaptionKicker = computed(() => {
-  if (isStorySource.value) return '';
-  if (!hasMedia.value || !captionHeadline.value || captionHeadline.value === bodyText.value) return '';
-  return captionHeadline.value;
-});
-
 const photoCaptionText = computed(() => {
   if (!hasMedia.value) return '';
   return bodyText.value || captionHeadline.value;
 });
 
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
-const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
+const bodySectionLabelClass = 'whitespace-nowrap text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
 const bodySectionLabelOrnamentClass = 'home-resurfacing-section-ornament inline-flex items-center';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
@@ -199,6 +134,19 @@ const renderedMediaItems = computed(() => {
   if (isRenderedPhotoGrid.value) return activePhotoPresentation.value.items;
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
+const videoPreloader = useVideoPreloadPool(4);
+const isVideoMediaItem = (item: ResurfacingMedia) => item.mediaKind === 'video';
+const renderedVideoUrls = computed(() => renderedMediaItems.value
+  .filter(isVideoMediaItem)
+  .map((item) => item.originalUrl));
+
+function scheduleVideoWarmup() {
+  videoPreloader.schedule(renderedVideoUrls.value, renderedVideoUrls.value[0]);
+}
+
+function warmVideo(item: ResurfacingMedia) {
+  if (isVideoMediaItem(item)) videoPreloader.preloadAuto(item.originalUrl);
+}
 
 const slideshowItems = computed(() => renderedMediaItems.value.map((item) => ({
   id: item.mediaId,
@@ -234,7 +182,13 @@ const habitAchievementDisplayLabel = computed(() => {
   return sentenceCaseLabel(label);
 });
 const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
-const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
+const habitName = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
+const habitMetricValueClass = computed(() => {
+  const length = props.card.headline.replace(/\s+/g, '').length;
+  if (length <= 5) return 'text-[3.25rem] sm:text-[3.75rem]';
+  if (length <= 8) return 'text-[2.75rem] sm:text-[3.25rem]';
+  return 'text-[2.25rem] sm:text-[2.75rem]';
+});
 const exportFileName = computed(() => {
   const datePart = props.card.sourceDate || 'on-this-day';
   const sourcePart = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
@@ -295,58 +249,12 @@ watch(renderedMediaItems, (items) => {
   }
 });
 
-type ResurfacingVisibilityPreference = {
-  candidateKey: string;
-  hidden: boolean;
-};
+watch(() => props.card.candidateKey, () => {
+  videoPreloader.dispose();
+  nextTick(scheduleVideoWarmup);
+});
 
-function readResurfacingVisibilityPreference(): ResurfacingVisibilityPreference | null {
-  if (!import.meta.client) return null;
-  try {
-    const raw = localStorage.getItem(resurfacingVisibilityStorageKey.value);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ResurfacingVisibilityPreference>;
-    if (typeof parsed.candidateKey !== 'string' || typeof parsed.hidden !== 'boolean') return null;
-    return {
-      candidateKey: parsed.candidateKey,
-      hidden: parsed.hidden
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeResurfacingVisibilityPreference(hidden: boolean) {
-  if (!import.meta.client) return;
-  try {
-    localStorage.setItem(
-      resurfacingVisibilityStorageKey.value,
-      JSON.stringify({
-        candidateKey: props.card.candidateKey,
-        hidden
-      } satisfies ResurfacingVisibilityPreference)
-    );
-  } catch {
-    // ignore local storage failures
-  }
-}
-
-function syncResurfacingVisibilityPreference() {
-  const persisted = readResurfacingVisibilityPreference();
-  if (persisted?.candidateKey === props.card.candidateKey) {
-    resurfacingContentHidden.value = persisted.hidden;
-    return;
-  }
-  resurfacingContentHidden.value = false;
-  writeResurfacingVisibilityPreference(false);
-}
-
-function toggleResurfacingContentVisibility() {
-  resurfacingContentHidden.value = !resurfacingContentHidden.value;
-  writeResurfacingVisibilityPreference(resurfacingContentHidden.value);
-  if (props.example) return;
-  emit('seen', props.card);
-}
+onMounted(scheduleVideoWarmup);
 
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
@@ -360,37 +268,9 @@ async function downloadCardImage() {
   exportingCard.value = true;
 
   try {
-    await document.fonts?.ready;
-    const { getFontEmbedCSS, toBlob } = await import('html-to-image');
-    const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
-    const rect = exportRoot.getBoundingClientRect();
-    if (!exportFontEmbedCss) {
-      exportFontEmbedCss = await getFontEmbedCSS(exportRoot);
-    }
-    const blob = await toBlob(exportRoot, {
-      cacheBust: true,
-      pixelRatio,
-      width: Math.ceil(rect.width),
-      height: Math.ceil(rect.height),
-      canvasWidth: Math.ceil(rect.width * pixelRatio),
-      canvasHeight: Math.ceil(rect.height * pixelRatio),
-      skipFonts: false,
-      preferredFontFormat: 'woff2',
-      fontEmbedCSS: exportFontEmbedCss,
-      fetchRequestInit: { credentials: 'include' },
-      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
-    });
-
+    const blob = await renderElementToPngBlob(exportRoot);
     if (!blob) throw new Error('Failed to render card image');
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = exportFileName.value;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadImageBlob(blob, exportFileName.value);
   } catch (error) {
     toast.add({
       title: 'Download failed',
@@ -402,13 +282,6 @@ async function downloadCardImage() {
   }
 }
 
-watch(
-  [() => props.card.candidateKey, () => resurfacingVisibilityStorageKey.value],
-  () => {
-    syncResurfacingVisibilityPreference();
-  },
-  { immediate: true }
-);
 </script>
 
 <template>
@@ -446,63 +319,58 @@ watch(
     >
       <template #header>
         <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5">
-          <button
-            type="button"
-            class="relative z-0 col-start-1 row-start-1 -m-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-            aria-label="Open resurfacing source"
-            :disabled="example"
-            @click="!example && emit('openSource', card)"
-          >
-            <span class="sr-only">Open resurfacing source</span>
-          </button>
           <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
-            <UIcon name="game-icons:journey" class="pointer-events-none size-5 shrink-0 text-default" />
+            <UIcon name="i-ion-footsteps" class="pointer-events-none size-5 shrink-0 text-default" />
             <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
               From Your Journey
             </h2>
             <div class="flex shrink-0 items-center gap-0.5">
-              <UButton
-                v-if="!example"
-                :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full"
-                :aria-label="resurfacingContentHidden ? 'Show resurfacing content' : 'Hide resurfacing content'"
-                @click="toggleResurfacingContentVisibility"
-              />
-              <UButton
-                v-if="!example"
-                :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full"
-                :class="exportingCard ? 'animate-spin' : ''"
-                :disabled="exportingCard"
-                aria-label="Download resurfacing card"
-                data-export-ignore="true"
-                @click="downloadCardImage"
-              />
+              <UTooltip text="Download card" :content="{ side: 'bottom' }">
+                <UButton
+                  v-if="!example"
+                  :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full"
+                  :class="exportingCard ? 'animate-spin' : ''"
+                  :disabled="exportingCard"
+                  aria-label="Download From Your Journey card"
+                  data-export-ignore="true"
+                  @click="downloadCardImage"
+                />
+              </UTooltip>
             </div>
           </div>
-          <div class="col-start-2 row-start-1 grid grid-rows-2 items-center justify-items-end gap-1 text-right">
-            <span class="self-center text-sm italic leading-none tracking-[0.03em] text-toned">{{ card.badge }}</span>
-            <span class="self-center text-base font-semibold leading-none text-highlighted text-md">{{ shortDateLabel }}</span>
+          <div class="col-start-2 row-start-1 flex items-center justify-end gap-2">
+            <div class="grid grid-rows-2 items-center justify-items-end gap-0 text-right">
+              <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
+              <span class="self-center text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
+            </div>
+            <UTooltip :text="sourceActionLabel" :content="{ side: 'bottom' }">
+              <UButton
+                v-if="!example"
+                icon="i-lucide-arrow-up-right"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="rounded-full"
+                :aria-label="sourceActionLabel"
+                data-export-ignore="true"
+                @click="emit('openSource', card)"
+              />
+            </UTooltip>
           </div>
         </div>
       </template>
 
-      <article ref="cardBody" class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
+      <article ref="cardBody" class="space-y-4">
         <div v-if="hasMedia" class="space-y-1.5 text-center">
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
             <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
           </div>
-          <p v-if="photoCaptionKicker" class="text-[0.74rem] font-semibold uppercase tracking-[0.18em] text-muted">
-            {{ photoCaptionKicker }}
-          </p>
         </div>
 
         <div
@@ -522,36 +390,76 @@ watch(
               :key="item.mediaId"
               :class="photoCellClass(index)"
             >
-              <HomeResurfacingMediaButton
-                :item="item"
-                :loading="mediaLoading(index)"
-                :fetch-priority="mediaFetchPriority(index)"
-                :ariaLabel="`Open media ${index + 1}`"
-                @open="openSlideshow(index)"
-              />
+              <button
+                type="button"
+                class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
+                :class="isVideoMediaItem(item) ? 'cursor-pointer' : 'cursor-zoom-in'"
+                :aria-label="`Open media ${index + 1}`"
+                @pointerenter="warmVideo(item)"
+                @pointerdown="warmVideo(item)"
+                @focus="warmVideo(item)"
+                @click="openSlideshow(index)"
+              >
+                <img
+                  :src="displayMediaSrc(item)"
+                  :data-resurfacing-media-id="item.mediaId"
+                  alt=""
+                  class="app-image-cover-bleed"
+                  :loading="mediaLoading(index)"
+                  decoding="async"
+                  :fetchpriority="mediaFetchPriority(index)"
+                >
+                <div
+                  v-if="isVideoMediaItem(item)"
+                  class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8"
+                >
+                  <div class="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-white shadow-lg">
+                    <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
 
-          <HomeResurfacingMediaButton
+          <button
             v-else-if="primaryMediaItem"
-            :item="primaryMediaItem"
-            loading="eager"
-            fetch-priority="high"
-            large-play-button
-            ariaLabel="Open media viewer"
-            @open="openSlideshow(0)"
-          />
+            type="button"
+            class="home-resurfacing-photo-button relative block h-full w-full overflow-hidden"
+            :class="isVideoMediaItem(primaryMediaItem) ? 'cursor-pointer' : 'cursor-zoom-in'"
+            aria-label="Open media viewer"
+            @pointerenter="warmVideo(primaryMediaItem)"
+            @pointerdown="warmVideo(primaryMediaItem)"
+            @focus="warmVideo(primaryMediaItem)"
+            @click="openSlideshow(0)"
+          >
+            <img
+              :src="displayMediaSrc(primaryMediaItem)"
+              :data-resurfacing-media-id="primaryMediaItem.mediaId"
+              alt=""
+              class="app-image-cover-bleed"
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
+            >
+            <div
+              v-if="isVideoMediaItem(primaryMediaItem)"
+              class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8"
+            >
+              <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg">
+                <UIcon name="i-lucide-play" class="ml-0.5 h-5 w-5" />
+              </div>
+            </div>
+          </button>
         </div>
 
         <div
           v-if="isHabitMetric"
-          class="relative pt-1"
+          class="home-resurfacing-habit pt-1"
         >
-          <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:var(--resurface-accent-glow)] blur-3xl" />
-          <div class="relative mx-auto max-w-full space-y-3 text-center">
+          <div class="mx-auto max-w-full space-y-4 text-center">
             <div class="space-y-2 text-center">
               <div class="flex justify-center">
-                <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-yellow-500"/>
+                <UIcon name="i-noto:glowing-star" class="size-6" />
               </div>
               <div :class="bodySectionLabelRowClass">
                 <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
@@ -561,33 +469,33 @@ watch(
             </div>
 
             <div class="space-y-3 pt-1">
-              <div class="flex justify-center">
-                <div class="inline-grid aspect-square max-w-full place-items-center rounded-full bg-[color:var(--resurface-habit-surface)] p-7 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="grid max-w-[10rem] place-items-center overflow-hidden text-center">
-                    <div class="max-w-full break-words font-display text-[clamp(1.65rem,3.3vw,2.25rem)] leading-none tracking-[-0.045em] text-highlighted">
-                      {{ card.headline }}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <h3
+                v-if="habitName"
+                class="mx-auto max-w-[30rem] break-words font-display text-xl font-semibold leading-tight text-highlighted sm:text-2xl"
+              >
+                {{ habitName }}
+              </h3>
 
-              <div class="mx-auto max-w-[24rem] space-y-1 text-center">
-                <p v-if="habitAchievementDisplayLabel" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-highlighted [text-wrap:balance]">
+              <div class="home-resurfacing-habit-metric isolate mx-auto grid max-w-full justify-items-center px-4 py-1">
+                <strong
+                  class="home-resurfacing-habit-metric-value max-w-full whitespace-nowrap font-display font-semibold leading-none text-highlighted"
+                  :class="habitMetricValueClass"
+                  :data-echo="card.headline"
+                >
+                  {{ card.headline }}
+                </strong>
+                <p
+                  v-if="habitAchievementDisplayLabel"
+                  class="mt-2 text-xs font-semibold uppercase leading-snug tracking-[0.08em] text-[color:var(--resurface-habit-metric-label)]"
+                >
                   {{ habitAchievementDisplayLabel }}
-                </p>
-                <p v-if="habitAchievementContext" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-toned [text-wrap:balance]">
-                  in your
-                  <span class="home-resurfacing-habit-context font-semibold text-highlighted underline underline-offset-4 decoration-dotted">
-                    {{ habitAchievementContext }}
-                  </span>
-                  habit!
                 </p>
               </div>
             </div>
 
-            <div v-if="habitAchievementMessage" class="-mx-5 w-auto pb-2 pt-3 sm:-mx-6">
-              <div class="home-resurfacing-habit-message w-full px-5 py-3 sm:px-6">
-                <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
+            <div v-if="habitAchievementMessage" class="-mx-5 w-auto pt-2 sm:-mx-6">
+              <div class="home-resurfacing-habit-message w-full px-5 py-3.5 sm:px-6">
+                <p class="text-center text-base italic leading-relaxed text-toned [text-wrap:pretty]">
                   {{ habitAchievementMessage }}
                 </p>
               </div>
@@ -607,8 +515,12 @@ watch(
               <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">
                 {{ captionHeadline }}
               </h3>
-              <p v-if="storyDateRangeLabel" class="text-sm italic leading-snug text-muted">
-                {{ storyDateRangeLabel }}
+              <p
+                v-if="storyDateRangeLabel"
+                class="inline-flex items-center justify-center gap-1.5 text-sm font-medium italic leading-snug text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]"
+              >
+                <UIcon name="i-lucide-calendar-range" class="size-3.5" />
+                <span>{{ storyDateRangeLabel }}</span>
               </p>
               <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
             </div>
@@ -630,8 +542,12 @@ watch(
           </div>
           <div :class="resurfacingTextSectionClass">
             <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
-            <p v-if="storyDateRangeLabel" class="text-sm italic leading-snug text-muted">
-              {{ storyDateRangeLabel }}
+            <p
+              v-if="storyDateRangeLabel"
+              class="inline-flex items-center justify-center gap-1.5 text-sm font-medium italic leading-snug text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]"
+            >
+              <UIcon name="i-lucide-calendar-range" class="size-3.5" />
+              <span>{{ storyDateRangeLabel }}</span>
             </p>
             <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
             <p v-if="supportingText" :class="storyDescriptionClass">{{ supportingText }}</p>
@@ -652,11 +568,11 @@ watch(
                 <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">“</span>
               </div>
               <div
-                v-if="bodyText"
-                class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
+                v-if="journalExcerpt"
+                class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-normal text-highlighted"
               >
-                <p class="line-clamp-6 hyphens-auto text-justify  [text-justify:inter-word] [text-wrap:pretty]">
-                  {{ bodyText }}
+                <p class="hyphens-none break-normal [overflow-wrap:normal] [text-align:justify] [text-align-last:auto] [text-justify:inter-word]">
+                  {{ journalExcerpt }}
                 </p>
               </div>
               <h3
@@ -706,6 +622,27 @@ watch(
   max-width: var(--resurface-card-max-width, 100%);
   min-width: var(--resurface-card-min-width, 0);
   margin-inline: auto;
+}
+
+.home-resurfacing-habit {
+  --resurface-habit-metric-label: color-mix(in srgb, var(--resurface-accent) 72%, var(--ui-text));
+}
+
+.home-resurfacing-habit-metric-value {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+}
+
+.home-resurfacing-habit-metric-value::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  color: color-mix(in srgb, var(--resurface-accent) 54%, transparent);
+  content: attr(data-echo);
+  transform: translate(calc(-50% + 4px), 4px);
+  white-space: nowrap;
 }
 
 .home-resurfacing-media-frame {

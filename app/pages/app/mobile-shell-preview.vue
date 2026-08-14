@@ -112,7 +112,7 @@ const statusOptions = [
         />
       </MobileLedgerCard>
 
-      <MobileLedgerCard label="Journal" icon="i-lucide-notebook-pen">
+      <MobileLedgerCard label="Journal" icon="i-lucide-book-marked">
         <template #action>
           <button type="button" class="min-h-11 px-1" @click="modalOpen = true">9 July</button>
         </template>
@@ -127,7 +127,7 @@ const statusOptions = [
         </p>
       </MobileLedgerCard>
 
-      <MobileLedgerCard label="From your journey" icon="i-lucide-signpost" tone="resurfacing">
+      <MobileLedgerCard label="From your journey" icon="i-ion-footsteps" tone="resurfacing">
         <template #action>
           <button type="button" class="mobile-flat-icon-button" aria-label="Dismiss resurfaced memory">
             <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
@@ -163,7 +163,7 @@ const statusOptions = [
       </MobileLedgerCard>
 
       <MobileLedgerCard>
-        <MobileEmptyState title="No entries yet" description="Tap below to log your first day." icon="i-lucide-notebook-pen">
+        <MobileEmptyState title="No entries yet" description="Tap below to log your first day." icon="i-lucide-book-marked">
           <UButton icon="i-lucide-plus" size="lg" @click="modalOpen = true">Log today</UButton>
         </MobileEmptyState>
       </MobileLedgerCard>

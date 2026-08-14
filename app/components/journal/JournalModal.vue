@@ -26,6 +26,7 @@ const UPLOAD_DONE_AUTO_CLEAR_DELAY_MS = 1200;
 const MEDIA_STORAGE_KEY_PREFIX = 'tracker.media.v1';
 const SLIDESHOW_PRELOAD_LIMIT = 48;
 const SLIDESHOW_VIDEO_PRELOAD_LIMIT = 4;
+const appApi = useAppApi();
 
 const props = defineProps<{
   isOpen: boolean;
@@ -901,7 +902,7 @@ const hasConfirmedMetadataUsage = async (target: InlineDeleteTarget) => {
     const query = target.kind === 'status'
       ? { kind: target.kind, seriesId: target.seriesId, optionId: target.optionId }
       : { kind: target.kind, tagId: target.tagId };
-    const result = await $fetch<{ usedDays: number }>('/api/journal/metadata-usage', { query });
+    const result = await appApi.fetchApi<{ usedDays: number }>('/api/journal/metadata-usage', { query });
     return Number(result.usedDays) > 0;
   } catch {
     return hasLoadedMetadataUsage(target);
@@ -1043,7 +1044,7 @@ const cleanupDeletedMetadata = async (payload: {
   const tags = payload.tagIds ?? [];
   if (statusOptions.length === 0 && tags.length === 0) return;
 
-  await $fetch('/api/journal/metadata-cleanup', {
+  await appApi.fetchApi('/api/journal/metadata-cleanup', {
     method: 'POST',
     body: { statusOptions, tagIds: tags }
   });
@@ -1290,7 +1291,7 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
       return;
     }
 
-    const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${requestDateKey}/media`);
+    const res = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${requestDateKey}/media`);
     if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
     const items = res.items ?? [];
     applyMediaItemsForDate(requestDateKey, items);
@@ -1430,7 +1431,7 @@ async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>)
   await Promise.all(unique.map(async (pathname) => {
     const encoded = encodePathForApi(pathname);
     try {
-      await $fetch(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' });
+      await appApi.fetchApi(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' });
     } catch {
       // Best-effort cleanup only.
     }
@@ -1513,7 +1514,7 @@ async function uploadPreparedOnce(item: UploadItem) {
     item.thumbPathname = thumbPathname;
 
     item.status = 'attaching';
-    const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, {
+    const res = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, {
       method: 'POST',
       body: {
         mediaId: item.mediaId,
@@ -1638,7 +1639,7 @@ async function removeMedia(id: string) {
   mediaError.value = null;
 
   try {
-    await $fetch(`/api/day/${props.dateKey}/media/${id}`, { method: 'DELETE' });
+    await appApi.fetchApi(`/api/day/${props.dateKey}/media/${id}`, { method: 'DELETE' });
   } catch (err: any) {
     mediaItems.value = previous;
     upsertMediaCache(props.dateKey, previous);
@@ -1672,7 +1673,7 @@ async function reorderMediaItems(ids: string[]) {
   mediaError.value = null;
 
   try {
-    const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
+    const res = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
       method: 'PUT',
       body: { mediaIds: ids }
     });
@@ -1819,7 +1820,7 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
       String(localNow.getDate()).padStart(2, '0')
     ].join('-');
 
-    const res = await $fetch<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
+    const res = await appApi.fetchApi<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
       method: 'POST',
       body: {
         scope: 'journal',
