@@ -1571,6 +1571,10 @@ cmd_mobile() {
         export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
         export CAPACITOR_DEV_SERVER_URL="$phone_base_url"
         export NUXT_PUBLIC_MOBILE_API_ORIGIN="$phone_base_url"
+        if [[ ! -f .output/public/index.html ]]; then
+          echo "Generating the missing Capacitor web shell for this clean worktree..."
+          pnpm mobile:generate
+        fi
         pnpm exec cap sync android
         node scripts/normalize-capacitor-android.mjs android
       )
