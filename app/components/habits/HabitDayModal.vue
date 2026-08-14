@@ -4,6 +4,8 @@
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+		import { getHabitDayTileState, getHabitPeriodStackState, type HabitPeriodStackState } from '~~/lib/domain/habitProgress';
+		import { formatHomeHabitProgressLabel } from '~~/lib/domain/homeHabits';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
 
@@ -17,11 +19,12 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
   (e: 'update:date', value: string | null): void
-  (e: 'optimistic' | 'saved'): void
+  (e: 'optimistic' | 'saved' | 'closed'): void
 }>();
 
 const saving = ref(false);
 const toast = useToast();
+const appApi = useAppApi();
 const saveTokens = new Map<string, string>();
 const MAX_ENTRIES_PER_DAY = 10;
 const entries = ref<number[]>([0]);
@@ -29,12 +32,15 @@ const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh
 const showAnimation = ref(false);
 const today = useTodayKeyState();
 const haptics = useNativeHaptics();
+const { weekStartsOn } = useUserPreferences();
 const mobileSheetElement = ref<HTMLElement | null>(null);
 let mobileSheetPreviousFocus: HTMLElement | null = null;
 const mobileSheetDragY = ref(0);
 let mobileSheetDragStartY: number | null = null;
 let mobileStepDelay: ReturnType<typeof setTimeout> | null = null;
 let mobileStepInterval: ReturnType<typeof setInterval> | null = null;
+let mobileAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let activeSaveCount = 0;
 
 function handleCloseAutoFocus(event: Event) {
   event.preventDefault();
@@ -94,17 +100,9 @@ const mobileDateLabel = computed(() => {
   if (!props.date) return '';
   const [year, month, day] = props.date.split('-').map((value) => Number.parseInt(value, 10));
   const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(date);
-});
-
-const mobileRelativeDateLabel = computed(() => {
-  if (!props.date) return '';
-  if (props.date === today.value) return 'Today';
-  const [year, month, day] = today.value.split('-').map((value) => Number.parseInt(value, 10));
-  const yesterday = new Date(year || 1970, (month || 1) - 1, day || 1);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayKey = [yesterday.getFullYear(), String(yesterday.getMonth() + 1).padStart(2, '0'), String(yesterday.getDate()).padStart(2, '0')].join('-');
-  return props.date === yesterdayKey ? 'Yesterday' : mobileDateLabel.value;
+  const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(date);
+  const calendarDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(date);
+  return `${weekday}, ${calendarDate}`;
 });
 
 const canMoveForward = computed(() => Boolean(props.date && props.date < today.value));
@@ -116,8 +114,14 @@ function moveDate(days: number) {
   date.setDate(date.getDate() + days);
   const next = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   if (next > today.value) return;
+  flushMobileAutosave();
   emit('update:date', next);
   void haptics.selection();
+}
+
+function closeMobileSheet() {
+  flushMobileAutosave();
+  emit('update:open', false);
 }
 
 function startMobileSheetDrag(event: PointerEvent) {
@@ -131,7 +135,7 @@ function moveMobileSheetDrag(event: PointerEvent) {
 }
 
 function finishMobileSheetDrag() {
-  if (mobileSheetDragY.value > 90) emit('update:open', false);
+  if (mobileSheetDragY.value > 90) closeMobileSheet();
   mobileSheetDragStartY = null;
   mobileSheetDragY.value = 0;
 }
@@ -169,6 +173,7 @@ const { map: entriesMap, upsertLocal, removeLocal } = useHabitEntries();
 const { noteEntry: noteChartEntry } = useHabitChartCache();
 
 const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
+const oncePerDaySelectionTouched = ref(false);
 const oncePerDayDone = computed<boolean>({
   get: () => oncePerDayStatus.value === 'done',
   set: (v) => {
@@ -368,6 +373,7 @@ watch(() => [props.open, props.date] as const, ([open]) => {
 
 function initDefaults() {
   showAnimation.value = false;
+  oncePerDaySelectionTouched.value = false;
   if (!props.habit || !props.date) {
     entries.value = [0];
     entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
@@ -443,33 +449,170 @@ const mobileMeasuredGoal = computed(() => {
   return Number(measured.goalValue ?? 0);
 });
 
-const mobileProgress = computed(() => {
-  const goal = mobileMeasuredGoal.value;
-  if (goal <= 0) return 0;
-  return Math.min(100, Math.max(0, (total.value / goal) * 100));
+const mobilePreviewEntries = computed<HabitEntry[]>(() => {
+  const habit = props.habit;
+  const date = props.date;
+  if (!habit || !date) return [];
+
+  const existingEntries = entriesMap.value[habit.id] || [];
+  const otherEntries = existingEntries.filter((entry) => entry.entryDate !== date);
+  const draftValue = isOncePerDay.value
+    ? (oncePerDayStatus.value === 'done' ? 1 : 0)
+    : total.value;
+  const hasDraftEntry = Boolean(currentEntry.value)
+    || (isOncePerDay.value ? oncePerDaySelectionTouched.value : draftValue > 0);
+  if (!hasDraftEntry) return otherEntries;
+
+  const existing = currentEntry.value;
+  const preview: HabitEntry = {
+    id: existing?.id ?? `${habit.id}:${date}:preview`,
+    habitId: habit.id,
+    entryDate: date,
+    valueNumber: null,
+    valueCount: null,
+    valueParts: null,
+    note: existing?.note ?? null,
+    createdAt: existing?.createdAt ?? '1970-01-01T00:00:00.000Z',
+    updatedAt: existing?.updatedAt ?? '1970-01-01T00:00:00.000Z'
+  };
+
+  if (trackingMode.value === 'boolean' || measuredCategory.value === 'count') {
+    preview.valueCount = Math.max(0, Math.round(draftValue));
+  } else {
+    preview.valueNumber = draftValue;
+    if (measuredCategory.value === 'time' && isTimePartsFormat.value) {
+      preview.valueParts = secondsToParts(draftValue, measuredFormat.value);
+    }
+  }
+
+  return [...otherEntries, preview];
 });
 
-const mobileValueLabel = computed(() => {
-  const measured = props.habit?.currentConfig?.measured;
-  if (!measured) return String(Math.max(0, Math.round(total.value)));
-  if (measured.category === 'time') {
-    if (isTimePartsFormat.value) return formatTimeSecondsSmart(total.value, measured.timeFormat);
-    const unit = (measured.goalUnit || measured.unit || '').toLowerCase();
-    if (['min', 'mins', 'minute', 'minutes', 'm'].includes(unit)) return formatTimeSecondsSmart(total.value * 60, 'hh:mm');
-    if (['hr', 'hrs', 'hour', 'hours', 'h'].includes(unit)) return formatTimeSecondsSmart(total.value * 3600, 'hh:mm');
+const mobileProgressState = computed<HabitPeriodStackState>(() => {
+  if (!props.habit || !props.date) {
+    const date = props.date || today.value;
+    return { start: date, end: date, fill: 0, actual: 0, required: null, color: 'neutral' };
   }
-  return `${formatNumberTrim(total.value, 2)}${measuredUnit.value ? ` ${measuredUnit.value}` : ''}`;
+  return getHabitPeriodStackState(
+    props.habit,
+    mobilePreviewEntries.value,
+    props.date,
+    today.value,
+    { weekStartsOn: weekStartsOn.value }
+  );
 });
+
+const mobileProgress = computed(() => Math.round(mobileProgressState.value.fill * 100));
+const mobileProgressLabel = computed(() => {
+  if (!props.habit) return '';
+  return formatHomeHabitProgressLabel(
+    props.habit,
+    mobileProgressState.value.actual,
+    mobileProgressState.value.required
+  );
+});
+const mobileProgressTitle = computed(() => goalDirection.value === 'at-most' ? 'Limit Goal' : 'Goal progress');
 
 const mobileGoalLabel = computed(() => {
   if (!mobileMeasuredGoal.value) return goalSummary.value;
   if (trackingMode.value === 'boolean') return `${mobileMeasuredGoal.value} ${mobileMeasuredGoal.value === 1 ? 'time' : 'times'}`;
   const measured = props.habit?.currentConfig?.measured;
+  if (measured?.category === 'count') {
+    return `${formatNumberTrim(mobileMeasuredGoal.value, 0)} ${countLabelFor(mobileMeasuredGoal.value)}`;
+  }
   if (measured?.category === 'time' && isTimePartsFormat.value) {
     return formatTimeSecondsSmart(mobileMeasuredGoal.value, measured.timeFormat);
   }
   return formatTimeValueShort(mobileMeasuredGoal.value, measuredUnit.value);
 });
+
+const mobileGoalSummary = computed(() => {
+  const config = props.habit?.currentConfig;
+  if (!config) return '';
+  const cadenceUnit = config.trackingMode === 'boolean'
+    ? config.boolean?.unit
+    : config.measured?.cadenceUnit;
+  const cadenceInterval = config.trackingMode === 'boolean'
+    ? config.boolean?.interval
+    : config.measured?.cadenceInterval;
+  const cadence = cadenceInterval === 1
+    ? cadenceUnit === 'week' ? 'Weekly' : cadenceUnit === 'month' ? 'Monthly' : 'Daily'
+    : cadenceInterval === 2 && cadenceUnit === 'week' ? 'Biweekly'
+    : `Every ${cadenceInterval || 1} ${cadenceUnit || 'day'}s`;
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    const count = Number(config.boolean.count ?? 1);
+    if (config.boolean.oncePerDay) {
+      if (goalDirection.value === 'at-most') {
+        return cadence === 'Daily' && count === 1
+          ? 'Daily goal · Avoid'
+          : `${cadence} limit · Up to ${count} ${count === 1 ? 'day' : 'days'}`;
+      }
+      return cadence === 'Daily' && count === 1
+        ? 'Daily goal · Mark done'
+        : `${cadence} goal · ${count} ${count === 1 ? 'day' : 'days'}`;
+    }
+    return `${cadence} ${goalDirection.value === 'at-most' ? 'limit' : 'goal'} · ${goalDirection.value === 'at-most' ? 'Up to ' : ''}${count} ${count === 1 ? 'time' : 'times'}`;
+  }
+  return `${cadence} goal · ${mobileGoalLabel.value}`;
+});
+
+type MobileCadenceDayState = 'empty' | 'success' | 'warning' | 'error';
+
+const mobileCadenceDays = computed<Array<{ date: string; state: MobileCadenceDayState }>>(() => {
+  const habit = props.habit;
+  if (!habit || !props.date || !isOncePerDay.value) return [];
+
+  const [startYear, startMonth, startDay] = mobileProgressState.value.start.split('-').map(Number);
+  const [endYear, endMonth, endDay] = mobileProgressState.value.end.split('-').map(Number);
+  const start = new Date(Date.UTC(startYear || 1970, (startMonth || 1) - 1, startDay || 1));
+  const end = new Date(Date.UTC(endYear || 1970, (endMonth || 1) - 1, endDay || 1));
+  const span = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  if (span < 1 || span > 14) return [];
+
+  const entriesByDate = new Map(mobilePreviewEntries.value.map((entry) => [entry.entryDate, entry]));
+  return Array.from({ length: span }, (_, index) => {
+    const date = new Date(start.getTime() + index * 86_400_000);
+    const dateKey = [
+      date.getUTCFullYear(),
+      String(date.getUTCMonth() + 1).padStart(2, '0'),
+      String(date.getUTCDate()).padStart(2, '0')
+    ].join('-');
+    const color = getHabitDayTileState(habit, entriesByDate.get(dateKey), dateKey, today.value).color;
+    return { date: dateKey, state: color === 'neutral' ? 'empty' : color };
+  });
+});
+
+const mobileCadenceSummary = computed(() => {
+  if (!mobileCadenceDays.value.length) return '';
+  const actual = Math.max(0, Math.round(mobileProgressState.value.actual));
+  const required = Math.max(0, Math.round(mobileProgressState.value.required ?? 0));
+  if (mobileCadenceDays.value.length === 1) {
+    const hasReport = mobilePreviewEntries.value.some((entry) => (
+      entry.entryDate === props.date
+      && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null)
+    ));
+    if (!hasReport) return 'Not logged';
+    if (isAvoidOncePerDay.value) return actual > 0 ? 'Did it' : 'Avoided';
+    return actual > 0 ? 'Done' : 'Not done';
+  }
+  if (goalDirection.value === 'at-most') {
+    return `${actual}/${required} used`;
+  }
+  return `${actual}/${required} done`;
+});
+
+const mobileBooleanChoices = computed(() => (
+  isAvoidOncePerDay.value
+    ? [
+        { value: 'not-done' as const, label: 'Avoided', icon: 'i-lucide-shield-check', tone: 'success' },
+        { value: 'done' as const, label: 'Did it', icon: 'i-lucide-circle-x', tone: 'error' }
+      ]
+    : [
+        { value: 'not-done' as const, label: 'Not done', icon: 'i-lucide-circle-x', tone: 'error' },
+        { value: 'done' as const, label: 'Done', icon: 'i-lucide-circle-check', tone: 'success' }
+      ]
+));
 
 const mobileStepAmount = computed(() => {
   const measured = props.habit?.currentConfig?.measured;
@@ -516,46 +659,23 @@ function startMobileStep(direction: -1 | 1) {
   }, 420);
 }
 
-function quickAddMobile(minutes: number) {
-  const measured = props.habit?.currentConfig?.measured;
-  if (!measured || measured.category !== 'time') return;
-  if (isTimePartsFormat.value) setMobileTotal(total.value + (minutes * 60));
-  else {
-    const unit = (measured.goalUnit || measured.unit || '').toLowerCase();
-    setMobileTotal(total.value + (['hr', 'hrs', 'hour', 'hours', 'h'].includes(unit) ? minutes / 60 : minutes));
-  }
-  void haptics.selection();
-}
-
-function addMobileSession() {
-  if (entryCount.value >= MAX_ENTRIES_PER_DAY) return;
-  if (isTimePartsFormat.value) entriesParts.value = [...entriesParts.value, { hh: 0, mm: 0, ss: 0 }];
-  else entries.value = [...entries.value, 0];
-  void haptics.selection();
-}
-
-async function markMobileBooleanDone() {
-  oncePerDayStatus.value = isAvoidOncePerDay.value ? 'not-done' : 'done';
-  showAnimation.value = true;
+async function selectMobileBooleanState(status: 'done' | 'not-done') {
+  oncePerDayStatus.value = status;
+  oncePerDaySelectionTouched.value = true;
+  showAnimation.value = isAvoidOncePerDay.value ? status === 'not-done' : status === 'done';
+  void persistDraft();
   await haptics.impact('medium');
-  await new Promise((resolve) => setTimeout(resolve, 170));
-  await confirm();
 }
 
-async function logMobileMiss() {
-  oncePerDayStatus.value = 'not-done';
-  await haptics.impact('light');
-  await confirm();
-}
-
-async function skipMobileDay() {
+async function clearMobileDay() {
+  cancelMobileAutosave();
   await haptics.impact('light');
   await resetDayToDefaults();
-  emit('update:open', false);
 }
 
-watch(() => [props.open, props.mobile] as const, ([open, mobile]) => {
+watch(() => [props.open, props.mobile] as const, ([open, mobile], [wasOpen]) => {
   if (!import.meta.client || !mobile) return;
+  if (wasOpen && !open) flushMobileAutosave();
   document.body.style.overflow = open ? 'hidden' : '';
   if (open) {
     mobileSheetPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -568,11 +688,12 @@ watch(() => [props.open, props.mobile] as const, ([open, mobile]) => {
 
 onBeforeUnmount(() => {
   stopMobileStep();
+  flushMobileAutosave();
   if (import.meta.client) document.body.style.overflow = '';
 });
 
 function handleMobileEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape' && props.mobile && props.open) emit('update:open', false);
+  if (event.key === 'Escape' && props.mobile && props.open) closeMobileSheet();
 }
 
 onMounted(() => {
@@ -628,19 +749,18 @@ async function resetDayToDefaults() {
   }
 
   const beforeEntries = (entriesMap.value[habitId] || []).slice();
-  const nextList = beforeEntries.filter((e) => e.entryDate !== dateKey);
 
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}:reset`;
   saveTokens.set(key, token);
 
   // Optimistic remove + reset UI.
-  entriesMap.value = { ...entriesMap.value, [habitId]: nextList };
+  removeLocal(habitId, dateKey);
   initDefaults();
   emit('optimistic');
 
   try {
-    await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
+    await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
     if (saveTokens.get(key) !== token) return;
     emit('saved');
   } catch (err) {
@@ -655,23 +775,11 @@ async function resetDayToDefaults() {
   }
 }
 
-async function confirm() {
-  if (!props.habit || !props.date) return;
-  if (saving.value) return;
-
-  const habit = props.habit;
-  const dateKey = props.date;
-  const config = habit.currentConfig;
-  if (!config) return;
-
-  saving.value = true;
-
-  const habitId = habit.id;
-  const beforeEntries = (entriesMap.value[habitId] || []).slice();
-  const existing = currentEntry.value;
-
+function buildDraftPayload(): { payload: HabitEntryInput; shouldClearEntry: boolean } | null {
+  const config = props.habit?.currentConfig;
+  if (!config || !props.date) return null;
   const basePayload: HabitEntryInput = {
-    entryDate: dateKey,
+    entryDate: props.date,
     valueNumber: undefined,
     valueCount: undefined,
     valueParts: undefined,
@@ -731,11 +839,72 @@ async function confirm() {
       )
     );
 
-  const optimisticEntryId = `${habitId}:${dateKey}`;
-  const hasPersistedExisting = Boolean(existing?.id && existing.id !== optimisticEntryId);
+  return { payload: basePayload, shouldClearEntry };
+}
+
+function draftMatchesCurrentEntry(): boolean {
+  const draft = buildDraftPayload();
+  const existing = currentEntry.value;
+  if (!draft) return true;
+  if (draft.shouldClearEntry) return !existing;
+  if (!existing) return false;
+
+  return (draft.payload.valueCount ?? null) === (existing.valueCount ?? null)
+    && (draft.payload.valueNumber ?? null) === (existing.valueNumber ?? null)
+    && JSON.stringify(draft.payload.valueParts ?? null) === JSON.stringify(existing.valueParts ?? null);
+}
+
+function cancelMobileAutosave() {
+  if (mobileAutosaveTimer) clearTimeout(mobileAutosaveTimer);
+  mobileAutosaveTimer = null;
+}
+
+function scheduleMobileAutosave(delay = 500) {
+  if (!props.mobile) return;
+  cancelMobileAutosave();
+  mobileAutosaveTimer = setTimeout(() => {
+    mobileAutosaveTimer = null;
+    void persistDraft();
+  }, delay);
+}
+
+function flushMobileAutosave() {
+  if (!mobileAutosaveTimer) return;
+  cancelMobileAutosave();
+  void persistDraft();
+}
+
+function updateSaving(delta: 1 | -1) {
+  activeSaveCount = Math.max(0, activeSaveCount + delta);
+  saving.value = activeSaveCount > 0;
+}
+
+async function persistDraft(options: { closeDrawer?: boolean } = {}) {
+  const habit = props.habit;
+  const dateKey = props.date;
+  const draft = buildDraftPayload();
+  if (!habit || !dateKey || !draft) return;
+
+  cancelMobileAutosave();
+  if (draftMatchesCurrentEntry()) {
+    if (options.closeDrawer) emit('update:open', false);
+    return;
+  }
+  if (props.mobile && saving.value) {
+    scheduleMobileAutosave(150);
+    if (options.closeDrawer) emit('update:open', false);
+    return;
+  }
+
+  const habitId = habit.id;
+  const beforeEntries = (entriesMap.value[habitId] || []).slice();
+  const existing = currentEntry.value;
+  const { payload: basePayload, shouldClearEntry } = draft;
+
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}`;
   saveTokens.set(key, token);
+  updateSaving(1);
 
   if (shouldClearEntry) {
     if (existing) {
@@ -745,28 +914,24 @@ async function confirm() {
     }
 
     showAnimation.value = false;
-    emit('update:open', false);
-    saving.value = false;
+    if (options.closeDrawer) emit('update:open', false);
 
-    void (async () => {
-      try {
-        if (hasPersistedExisting && existing) {
-          await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
-        }
-        if (saveTokens.get(key) !== token) return;
-        emit('saved');
-      } catch (err) {
-        if (saveTokens.get(key) !== token) return;
-        if (existing) {
-          upsertLocal(existing);
-          emit('optimistic');
-        }
-        console.error('[HabitDayModal] failed to clear empty entry', err);
-        toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
-      } finally {
-        if (saveTokens.get(key) === token) saveTokens.delete(key);
+    try {
+      await appApi.fetchApi(`/api/habits/${habitId}/entries/by-date/${dateKey}`, { method: 'DELETE' });
+      if (saveTokens.get(key) !== token) return;
+      emit('saved');
+    } catch (err) {
+      if (saveTokens.get(key) !== token) return;
+      if (existing) {
+        upsertLocal(existing);
+        emit('optimistic');
       }
-    })();
+      console.error('[HabitDayModal] failed to clear empty entry', err);
+      toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
+    } finally {
+      if (saveTokens.get(key) === token) saveTokens.delete(key);
+      updateSaving(-1);
+    }
     return;
   }
 
@@ -789,53 +954,52 @@ async function confirm() {
   noteChartEntry(habitId, dateKey);
   emit('optimistic');
 
-  // Close immediately; persistence continues in background.
   showAnimation.value = false;
-  emit('update:open', false);
-  saving.value = false;
+  if (options.closeDrawer) emit('update:open', false);
 
-  void (async () => {
-    try {
-      let saved: HabitEntry | null = null;
-      if (hasPersistedExisting && existing) {
-        saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries/${existing.id}`, {
-          method: 'PUT',
-          body: basePayload
-        });
-      } else {
-        saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries`, {
-          method: 'POST',
-          body: basePayload
-        });
-      }
+  try {
+    const saved = await appApi.fetchApi<HabitEntry>(`/api/habits/${habitId}/entries/by-date/${dateKey}`, {
+      method: 'PUT',
+      body: basePayload
+    });
 
-      if (saveTokens.get(key) !== token) return;
+    if (saveTokens.get(key) !== token) return;
 
-      if (saved) {
-        upsertLocal(saved);
-      } else {
-        upsertLocal(optimistic);
-      }
-
-      emit('saved');
-    } catch (err) {
-      if (saveTokens.get(key) !== token) return;
-
-      entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
-      emit('optimistic');
-      console.error('[HabitDayModal] failed to save entry', err);
-      toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
-    } finally {
-      if (saveTokens.get(key) === token) saveTokens.delete(key);
+    if (saved) {
+      upsertLocal(saved);
+    } else {
+      upsertLocal(optimistic);
     }
-  })();
+
+    emit('saved');
+  } catch (err) {
+    if (saveTokens.get(key) !== token) return;
+
+    entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
+    initDefaults();
+    emit('optimistic');
+    console.error('[HabitDayModal] failed to save entry', err);
+    toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
+  } finally {
+    if (saveTokens.get(key) === token) saveTokens.delete(key);
+    updateSaving(-1);
+  }
 }
+
+function confirm() {
+  void persistDraft({ closeDrawer: true });
+}
+
+watch(total, (value, previous) => {
+  if (value === previous || isOncePerDay.value) return;
+  scheduleMobileAutosave();
+});
 </script>
 
 <template>
   <Teleport v-if="props.mobile" to="body">
-    <Transition name="mobile-habit-sheet">
-      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self="emit('update:open', false)">
+    <Transition name="mobile-habit-sheet" @after-leave="emit('closed')">
+      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self="closeMobileSheet">
         <section
           ref="mobileSheetElement"
           class="mobile-habit-sheet"
@@ -855,42 +1019,64 @@ async function confirm() {
           />
           <div class="mobile-habit-date-stepper">
             <button type="button" aria-label="Previous day" @click="moveDate(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button>
-            <div><strong>{{ mobileRelativeDateLabel }}</strong><span v-if="mobileRelativeDateLabel !== mobileDateLabel"> · {{ mobileDateLabel }}</span></div>
+            <div><strong>{{ mobileDateLabel }}</strong></div>
             <button type="button" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)"><UIcon name="i-lucide-chevron-right" class="size-4" /></button>
           </div>
 
           <div class="mobile-habit-sheet-heading">
             <h2>{{ habitTitle }}</h2>
-            <p>{{ goalSummary }}</p>
+            <p>{{ mobileGoalSummary }}</p>
+            <button
+              type="button"
+              class="mobile-habit-clear-entry"
+              :disabled="saving || !currentEntry"
+              aria-label="Clear entry"
+              title="Clear entry"
+              @click="clearMobileDay"
+            ><UIcon name="i-lucide-circle-x" class="size-6" /></button>
           </div>
 
           <template v-if="trackingMode === 'boolean' && isOncePerDay">
-            <div v-if="props.habit?.currentConfig?.boolean?.count" class="mobile-habit-cadence">
-              <span
-                v-for="index in Math.min(7, Math.max(1, props.habit.currentConfig.boolean.count))"
-                :key="index"
-                :data-filled="oncePerDayDone && index === 1"
-              />
-              <p>{{ oncePerDayDone ? 1 : 0 }} of {{ props.habit.currentConfig.boolean.count }} done this {{ props.habit.currentConfig.boolean.unit }}</p>
-            </div>
-            <button
-              type="button"
-              class="mobile-habit-boolean-target"
-              :data-complete="showAnimation"
-              :disabled="saving"
-              @click="markMobileBooleanDone"
+            <div
+              v-if="mobileCadenceDays.length"
+              class="mobile-habit-cadence"
+              :data-days="mobileCadenceDays.length"
+              :aria-label="mobileCadenceSummary"
             >
-              <span><UIcon name="i-lucide-check" class="size-7" /></span>
-              <strong>{{ showAnimation ? (isAvoidOncePerDay ? 'Avoided' : 'Done') : (isAvoidOncePerDay ? 'Tap to mark avoided' : 'Tap to mark done') }}</strong>
-            </button>
-            <div class="mobile-habit-exceptions">
-              <button type="button" @click="skipMobileDay"><UIcon name="i-lucide-skip-forward" class="size-4" /> Skip today</button>
-              <button type="button" @click="logMobileMiss">Log a miss</button>
+              <div aria-hidden="true">
+                <span
+                  v-for="day in mobileCadenceDays"
+                  :key="day.date"
+                  :data-state="day.state"
+                  :data-current="day.date === props.date"
+                />
+              </div>
+              <p>{{ mobileCadenceSummary }}</p>
             </div>
+
+            <div class="mobile-habit-boolean-options" role="group" aria-label="Habit status">
+              <button
+                v-for="choice in mobileBooleanChoices"
+                :key="choice.value"
+                type="button"
+                :data-selected="(Boolean(currentEntry) || oncePerDaySelectionTouched) && oncePerDayStatus === choice.value"
+                :data-tone="choice.tone"
+                @click="selectMobileBooleanState(choice.value)"
+              >
+                <UIcon :name="choice.icon" class="size-5" />
+                <span>{{ choice.label }}</span>
+              </button>
+            </div>
+
+            <div v-if="!mobileCadenceDays.length" class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
+              <p><span>{{ mobileProgressTitle }}</span><strong>{{ mobileProgressLabel }}</strong></p>
+              <div><span :style="{ width: `${mobileProgress}%` }" /></div>
+            </div>
+
           </template>
 
           <template v-else>
-            <div class="mobile-habit-measured-control">
+            <div class="mobile-habit-entry-control">
               <button
                 type="button"
                 aria-label="Decrease value"
@@ -898,8 +1084,25 @@ async function confirm() {
                 @pointerup="stopMobileStep"
                 @pointercancel="stopMobileStep"
                 @pointerleave="stopMobileStep"
-              ><UIcon name="i-lucide-minus" class="size-5" /></button>
-              <div><strong>{{ mobileValueLabel }}</strong><span>{{ props.date === today ? 'logged today' : 'logged this day' }}</span></div>
+              ><UIcon name="i-lucide-minus" class="size-4" /></button>
+              <label class="mobile-habit-value-field">
+                <TimePartsInput
+                  v-if="isTimePartsFormat"
+                  v-model="entriesParts[0]"
+                  :format="measuredFormatLower"
+                  align="center"
+                />
+                <UInput
+                  v-else
+                  v-model.number="entries[0]"
+                  type="number"
+                  :inputmode="trackingMode === 'boolean' || isCountCategory ? 'numeric' : 'decimal'"
+                  :step="mobileStepAmount"
+                  :min="0"
+                  :max="1_000_000"
+                  :ui="{ base: 'text-center tabular-nums' }"
+                />
+              </label>
               <button
                 type="button"
                 aria-label="Increase value"
@@ -907,25 +1110,16 @@ async function confirm() {
                 @pointerup="stopMobileStep"
                 @pointercancel="stopMobileStep"
                 @pointerleave="stopMobileStep"
-              ><UIcon name="i-lucide-plus" class="size-5" /></button>
+              ><UIcon name="i-lucide-plus" class="size-4" /></button>
             </div>
 
-            <div class="mobile-habit-goal-progress">
-              <div><span :style="{ width: `${mobileProgress}%` }" :data-complete="mobileProgress >= 100" /></div>
-              <p><span>{{ mobileValueLabel }} of {{ mobileGoalLabel }} goal</span><strong>{{ Math.round(mobileProgress) }}%</strong></p>
+            <div class="mobile-habit-goal-progress" :data-tone="mobileProgressState.color">
+              <p><span>{{ mobileProgressTitle }}</span><strong>{{ mobileProgressLabel }}</strong></p>
+              <div><span :style="{ width: `${mobileProgress}%` }" /></div>
             </div>
 
-            <div v-if="measuredCategory === 'time'" class="mobile-habit-quick-add">
-              <button type="button" @click="quickAddMobile(15)">+15m</button>
-              <button type="button" @click="quickAddMobile(30)">+30m</button>
-              <button type="button" @click="quickAddMobile(60)">+1h</button>
-            </div>
-            <button type="button" class="mobile-habit-add-session" :disabled="entryCount >= MAX_ENTRIES_PER_DAY" @click="addMobileSession">+ Add another session</button>
-            <button type="button" class="mobile-habit-save" :disabled="saving" @click="confirm">
-              <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-check'" :class="['size-5', { 'animate-spin': saving }]" />
-              Save
-            </button>
           </template>
+
         </section>
       </div>
     </Transition>
@@ -1142,7 +1336,7 @@ async function confirm() {
 	          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" :disabled="saving" @click="reset">
 	            Reset
 	          </UButton>
-	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="confirm">
+	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" :disabled="saving" @click="confirm">
 	            Confirm
 	          </UButton>
 	        </div>

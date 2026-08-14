@@ -6,13 +6,18 @@ import type { JournalStatusSelections } from '~~/lib/domain/journal';
 import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
+import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
+import { resolveHomeJournalAccent } from '~/utils/homeAccent';
 
 definePageMeta({ appView: 'home' });
 
 const todayKey = useTodayKeyState().value;
 const { isPreview, useMobileShell } = useMobileShellRuntime();
 const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
+const nativeLifecycle = useNativeLifecycle();
+const nativeNetwork = useNativeNetworkState();
+const appApi = useAppApi();
 
 const supabaseUser = useSupabaseUser();
 const {
@@ -25,7 +30,8 @@ const {
 } = useHomeData();
 const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
-const { map: habitEntriesMap } = useHabitEntries();
+const { map: habitEntriesMap, fetchEntries: fetchHabitEntries } = useHabitEntries();
+const toast = useToast();
 const { upsertDay, getDay } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
@@ -33,6 +39,8 @@ const {
   displayName,
   journalCardTintStatusSeriesId,
   journalStatusSeries,
+  homeHabitsShowStatusFilters,
+  weekStartsOn,
   examplesDismissed,
   dismissExample
 } = useUserPreferences();
@@ -56,10 +64,43 @@ const statusSelectionsDraft = ref<JournalStatusSelections>(initialHomeJournalDra
 const journalDraftInitialized = ref(initialHomeJournalDraft.initialized);
 const journalDraftTouched = ref(false);
 let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let removeNativeResumeListener: (() => void) | null = null;
+let homePageUnmounted = false;
 const habitDayModalOpen = ref(false);
+const habitDayOpeningId = ref<string | null>(null);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
+const pendingMobileHabitReconciliations = new Set<string>();
+const habitDayModalClosing = ref(false);
+const closingHabitDayId = ref<string | null>(null);
+const HABIT_DAY_OPEN_TIMEOUT_MS = 8_000;
+
+watch(habitDayModalOpen, (open, wasOpen) => {
+  if (!useMobileShell.value) return;
+  if (wasOpen && !open) {
+    habitDayModalClosing.value = true;
+    closingHabitDayId.value = habitDayModalHabit.value?.id ?? null;
+  } else if (open) {
+    habitDayModalClosing.value = false;
+    closingHabitDayId.value = null;
+  }
+});
+
+const withHabitDayOpenTimeout = async <T,>(operation: Promise<T>): Promise<T> => {
+  let timeout: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('habit-day-open-timeout')), HABIT_DAY_OPEN_TIMEOUT_MS);
+      })
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+};
+
 const homeStoryColumnCookie = useCookie<string | null>('tracker-home-story-column', {
   default: () => null,
   watch: false,
@@ -156,6 +197,16 @@ const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(jou
 const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
 const mobileHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 5));
 const hiddenHomeStatusSeriesCount = computed(() => Math.max(0, enabledHomeStatusSeries.value.length - visibleHomeStatusSeries.value.length));
+const todayJournalAccent = computed(() => {
+  const journal = homePayload.value?.journal;
+  if (!journal) return null;
+  return resolveHomeJournalAccent({
+    color: journal.color,
+    statusSeries: enabledHomeStatusSeries.value,
+    statusSelections: statusSelectionsDraft.value,
+    preferredSeriesId: journalCardTintStatusSeriesId.value
+  });
+});
 const activePhases = computed(() => homePayload.value?.activePhases ?? []);
 const persistedJournalSummary = computed(() => {
   const day = journalDayEntry.value;
@@ -228,11 +279,20 @@ watch(
   }
 );
 
+const canToggleResurfacing = import.meta.dev;
+const hideResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
 const visibleResurfacingExample = computed(() => {
   const examples = homePayload.value?.examples;
   return examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
 });
-const visibleResurfacingCard = computed(() => homePayload.value?.resurfacing ?? visibleResurfacingExample.value ?? null);
+const visibleRealResurfacingCard = computed(() => {
+  if (canToggleResurfacing && hideResurfacing.value) return null;
+  return homePayload.value?.resurfacing ?? null;
+});
+const visibleResurfacingCard = computed(() => {
+  if (canToggleResurfacing && hideResurfacing.value) return null;
+  return visibleRealResurfacingCard.value ?? visibleResurfacingExample.value ?? null;
+});
 const hasResurfacing = computed(() => Boolean(visibleResurfacingCard.value));
 const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
 const zeroHabitsPromptDismissed = computed(() => !hasHabits.value && homeZeroHabitsDismissedCookie.value === '1');
@@ -371,10 +431,11 @@ const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: H
     ...previousSummary.completed,
     ...previousSummary.behind
   ].find((item) => item.habitId === habitId);
-  const nextItem = nextSummary.completed.find((item) => item.habitId === habitId);
+  const nextItem = [...nextSummary.completed, ...nextSummary.behind]
+    .find((item) => item.habitId === habitId);
 
   if (!previousItem || !nextItem) return;
-  if (previousItem.bucket === 'completed') return;
+  if (previousItem.bucket === nextItem.bucket) return;
 
   homeHabitCompletionAnimationTokens.value = {
     ...homeHabitCompletionAnimationTokens.value,
@@ -501,6 +562,7 @@ const openJournalDetails = async () => {
 
 async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undefined) {
   if (!card?.resurfacingKey) return;
+  if (card.resurfacingKey !== homePayload.value?.resurfacing?.resurfacingKey) return;
   if (markedSeenResurfacingCandidateKeys.has(card.resurfacingKey)) return;
   markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
 
@@ -514,7 +576,7 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
   }
 
   try {
-    await $fetch('/api/home/resurfacing/seen', {
+    await appApi.fetchApi('/api/home/resurfacing/seen', {
       method: 'POST',
       body: {
         resurfacingKey: card.resurfacingKey,
@@ -536,20 +598,53 @@ function clearResurfacingSeenTimer() {
 }
 
 watch(
-  () => homePayload.value?.resurfacing?.resurfacingKey ?? null,
+  () => visibleRealResurfacingCard.value?.resurfacingKey ?? null,
   (resurfacingKey) => {
     clearResurfacingSeenTimer();
     if (!import.meta.client || !resurfacingKey) return;
 
     resurfacingSeenTimer = setTimeout(() => {
       resurfacingSeenTimer = null;
-      void handleResurfacingSeen(homePayload.value?.resurfacing);
+      void handleResurfacingSeen(visibleRealResurfacingCard.value);
     }, HOME_RESURFACING_SEEN_DELAY_MS);
   },
   { immediate: true }
 );
 
+const refreshTodayAcrossDevices = async () => {
+  if (!useMobileShell.value) return;
+  await habitsApi.refresh({ force: true, silent: true });
+  const habitIds = activeHabits.value.map((habit) => habit.id);
+  await Promise.allSettled([
+    refreshHome({ force: true, silent: true, forDate: todayKey }),
+    habitIds.length
+      ? fetchHabitEntries(habitIds, { from: todayKey, to: todayKey }, { force: true })
+      : Promise.resolve()
+  ]);
+};
+
+onMounted(() => {
+  void nativeLifecycle.onResume(refreshTodayAcrossDevices).then((removeListener) => {
+    if (homePageUnmounted) {
+      removeListener();
+      return;
+    }
+    removeNativeResumeListener = removeListener;
+  });
+});
+
+watch(
+  () => nativeNetwork.reconnectTick.value,
+  (tick, previousTick) => {
+    if (!useMobileShell.value || tick <= (previousTick ?? 0)) return;
+    void refreshTodayAcrossDevices();
+  }
+);
+
 onBeforeUnmount(() => {
+  homePageUnmounted = true;
+  removeNativeResumeListener?.();
+  removeNativeResumeListener = null;
   clearResurfacingSeenTimer();
   resetQuickJournalAutosave();
 });
@@ -593,6 +688,16 @@ const dismissZeroHabitsPrompt = () => {
   homeZeroHabitsDismissedCookie.value = '1';
 };
 
+const resurfacingStoryRecordId = (card: ResurfacingCardPayload) => {
+  if (card.sourceKind === 'story-event' && card.sourceId.startsWith('event:')) {
+    return card.sourceId.slice('event:'.length);
+  }
+  if (card.sourceKind === 'phase-start' && card.sourceId.startsWith('phase:') && card.sourceId.endsWith(':start')) {
+    return card.sourceId.slice('phase:'.length, -':start'.length);
+  }
+  return null;
+};
+
 const openResurfacingSource = async (card: ResurfacingCardPayload) => {
   await handleResurfacingSeen(card);
   captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
@@ -601,10 +706,24 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
     await navigateTo({ path: '/app/habits', query: mobilePreviewQuery() });
     return;
   }
-  if (card.sourceKind === 'story-event' || card.sourceKind === 'phase-start' || card.sourceKind === 'phase-end') {
-    await navigateTo({ path: '/app/story', query: mobilePreviewQuery() });
+
+  if (card.sourceKind === 'story-event' || card.sourceKind === 'phase-start') {
+    const sourceId = resurfacingStoryRecordId(card);
+    await navigateTo({
+      path: '/app/story',
+      query: {
+        ...mobilePreviewQuery(),
+        ...(sourceId
+          ? {
+              source: card.sourceKind === 'story-event' ? 'event' : 'phase',
+              sourceId
+            }
+          : {})
+      }
+    });
     return;
   }
+
   await navigateTo({
     path: '/app/journal',
     query: {
@@ -618,39 +737,115 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
 
 const openHabitDayForToday = async (habitId: string) => {
   if (!habitId) return;
+  if (habitDayOpeningId.value) return;
 
+  habitDayOpeningId.value = habitId;
   let habit = activeHabitsById.value[habitId] ?? null;
-  if (!habit) {
-    await habitsApi.refresh({ force: true, silent: true });
-    habit = activeHabitsById.value[habitId] ?? null;
-  }
-  if (!habit) return;
+  try {
+    if (!habit) {
+      await withHabitDayOpenTimeout(habitsApi.refresh({ force: true, silent: true }));
+      habit = activeHabitsById.value[habitId] ?? null;
+    }
+    if (!habit) return;
 
-  habitDayModalHabit.value = habit;
-  habitDayModalDate.value = todayKey;
-  habitDayModalOpen.value = true;
+    const period = getHabitPeriodBounds(habit, todayKey, { weekStartsOn: weekStartsOn.value });
+    await withHabitDayOpenTimeout(
+      fetchHabitEntries([habitId], { from: period.start, to: period.end }, { force: true })
+    );
+    habitDayModalHabit.value = habit;
+    habitDayModalDate.value = todayKey;
+    habitDayModalOpen.value = true;
+  } catch (error) {
+    console.error('[home] failed to refresh habit entry before opening', error);
+    toast.add({
+      title: 'Could not load this entry',
+      description: 'Check your connection and try again.',
+      color: 'error'
+    });
+  } finally {
+    if (habitDayOpeningId.value === habitId) habitDayOpeningId.value = null;
+  }
+};
+
+let habitDayDateRequest = 0;
+const handleHabitDayDateUpdate = async (date: string | null) => {
+  if (!date) {
+    habitDayModalDate.value = null;
+    return;
+  }
+
+  const habit = habitDayModalHabit.value;
+  if (!habit) return;
+  const request = ++habitDayDateRequest;
+  const period = getHabitPeriodBounds(habit, date, { weekStartsOn: weekStartsOn.value });
+  try {
+    await fetchHabitEntries([habit.id], { from: period.start, to: period.end }, { force: true });
+    if (request === habitDayDateRequest) habitDayModalDate.value = date;
+  } catch (error) {
+    if (request !== habitDayDateRequest) return;
+    console.error('[home] failed to load habit cadence before changing day', error);
+    toast.add({
+      title: 'Could not load this day',
+      description: 'Check your connection and try again.',
+      color: 'error'
+    });
+  }
+};
+
+const reconcileHomeHabitFromEntries = (habitId: string, animate = false) => {
+  const summary = homePayload.value?.habits;
+  if (!summary || !habitId) return;
+  const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
+  if (animate) triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
+  patchHomeHabits(nextSummary);
+};
+
+const refreshAndReconcileHomeHabit = async (habitId: string) => {
+  try {
+    await refreshHome({ force: true, silent: true, forDate: todayKey });
+  } catch (error) {
+    console.error('[home] failed to refresh after habit save', error);
+  } finally {
+    // A deduplicated refresh may have started before the latest autosave.
+    // The shared entry cache is mutation-aware, so it must win the final paint.
+    reconcileHomeHabitFromEntries(habitId);
+  }
 };
 
 const handleHabitDaySaved = () => {
-  const summary = homePayload.value?.habits;
   const habitId = habitDayModalHabit.value?.id;
-  if (summary && habitId) {
-    const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
-    triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
-    patchHomeHabits(nextSummary);
+  if (!habitId) return;
+
+  if (useMobileShell.value) {
+    if (habitDayModalOpen.value || habitDayModalClosing.value || pendingMobileHabitReconciliations.has(habitId)) return;
+    void refreshAndReconcileHomeHabit(habitId);
+    return;
   }
 
-  void refreshHome({ force: true, silent: true, forDate: todayKey });
+  reconcileHomeHabitFromEntries(habitId, true);
+  void refreshAndReconcileHomeHabit(habitId);
 };
 
 const handleHabitDayOptimistic = () => {
-  const summary = homePayload.value?.habits;
   const habitId = habitDayModalHabit.value?.id;
-  if (summary && habitId) {
-    const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
-    triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
-    patchHomeHabits(nextSummary);
+  if (!habitId) return;
+
+  if (useMobileShell.value && (habitDayModalOpen.value || habitDayModalClosing.value)) {
+    pendingMobileHabitReconciliations.add(habitId);
+    return;
   }
+
+  reconcileHomeHabitFromEntries(habitId, true);
+};
+
+const handleHabitDayClosed = () => {
+  const habitId = closingHabitDayId.value;
+  habitDayModalClosing.value = false;
+  closingHabitDayId.value = null;
+  if (!habitId || !pendingMobileHabitReconciliations.delete(habitId)) return;
+
+  reconcileHomeHabitFromEntries(habitId, true);
+  void refreshAndReconcileHomeHabit(habitId);
 };
 </script>
 
@@ -687,7 +882,7 @@ const handleHabitDayOptimistic = () => {
       </template>
     </div>
 
-    <div v-else :class="useMobileShell ? 'w-full' : 'w-full space-y-1.5'">
+    <div v-else :class="useMobileShell ? 'w-full' : 'home-dashboard-layout w-full space-y-1.5'">
       <MobileTodayHeader
         v-if="useMobileShell"
         :weekday="headerWeekdayLabel"
@@ -735,19 +930,19 @@ const handleHabitDayOptimistic = () => {
 
       <div v-if="useMobileShell" class="mobile-today-flow">
         <MobileTodayResurfacing
-          v-if="homePayload.resurfacing"
-          :card="homePayload.resurfacing"
+          v-if="visibleResurfacingCard"
+          :card="visibleResurfacingCard"
+          :example="!homePayload.resurfacing"
+          @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
+          @hide-example="hideExample('resurfacing')"
         />
 
         <MobileTodayJournal
-          :journal-color="homePayload.journal.color"
           :summary="summaryDraft"
           :selections="statusSelectionsDraft"
           :series="mobileHomeStatusSeries"
-          :tint-series="enabledHomeStatusSeries"
-          :preferred-tint-series-id="journalCardTintStatusSeriesId"
-          :saving="quickJournalPending"
+          :accent="todayJournalAccent"
           @update:summary="handleSummaryDraftUpdate"
           @select-status="handleStatusSelect"
           @open-details="openJournalDetails"
@@ -758,6 +953,7 @@ const handleHabitDayOptimistic = () => {
           :summary="homePayload.habits"
           :empty-dismissed="zeroHabitsPromptDismissed"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :show-status-filters="homeHabitsShowStatusFilters"
           @open-habit="openHabitDayForToday"
           @add-habit="openHabitComposer"
           @dismiss-empty="dismissZeroHabitsPrompt"
@@ -769,7 +965,7 @@ const handleHabitDayOptimistic = () => {
         />
       </div>
 
-      <div v-else class="space-y-5 lg:hidden">
+      <div v-else class="home-dashboard-single-column space-y-5 lg:hidden">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
@@ -787,18 +983,6 @@ const handleHabitDayOptimistic = () => {
           @open-details="openJournalDetails"
         />
 
-        <HomeHabitsCard
-          v-if="hasResurfacing && showHomeHabitsCard"
-          :summary="homePayload.habits"
-          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
-          :empty-dismissed="zeroHabitsPromptDismissed"
-          page-to="/app/habits"
-          wide
-          @open-habit-day="openHabitDayForToday"
-          @add-habit="openHabitComposer"
-          @dismiss-empty="dismissZeroHabitsPrompt"
-        />
-
         <HomeResurfacingCard
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
@@ -809,10 +993,23 @@ const handleHabitDayOptimistic = () => {
         />
 
         <HomeHabitsCard
+          v-if="hasResurfacing && showHomeHabitsCard"
+          :summary="homePayload.habits"
+          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :empty-dismissed="zeroHabitsPromptDismissed"
+          :show-status-filters="homeHabitsShowStatusFilters"
+          page-to="/app/habits"
+          wide
+          @open-habit-day="openHabitDayForToday"
+          @add-habit="openHabitComposer"
+          @dismiss-empty="dismissZeroHabitsPrompt"
+        />
+        <HomeHabitsCard
           v-if="!hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           :empty-dismissed="zeroHabitsPromptDismissed"
+          :show-status-filters="homeHabitsShowStatusFilters"
           page-to="/app/habits"
           @open-habit-day="openHabitDayForToday"
           @add-habit="openHabitComposer"
@@ -832,9 +1029,10 @@ const handleHabitDayOptimistic = () => {
         :class="desktopHomeGridClass"
         :style="resurfacingColumnStyle"
       >
-        <div class="space-y-5">
-          <div class="space-y-5">
+        <div class="home-dashboard-left-column space-y-5">
+          <div class="home-dashboard-left-primary space-y-5">
             <HomeJournalCard
+              class="home-dashboard-order-journal"
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
               :draft-status-selections="statusSelectionsDraft"
@@ -853,9 +1051,11 @@ const handleHabitDayOptimistic = () => {
 
             <HomeHabitsCard
               v-if="hasResurfacing && showHomeHabitsCard"
+              class="home-dashboard-order-habits"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
+              :show-status-filters="homeHabitsShowStatusFilters"
               page-to="/app/habits"
               wide
               @open-habit-day="openHabitDayForToday"
@@ -866,6 +1066,7 @@ const handleHabitDayOptimistic = () => {
 
           <HomeAddMemoryCard
             v-if="myStoryDesktopColumn === 'left'"
+            class="home-dashboard-order-story"
             page-to="/app/story"
             @create-phase="openStoryPhaseComposer"
             @create-event="openStoryEventComposer"
@@ -873,17 +1074,18 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div
-          class="space-y-5"
+          class="home-dashboard-right-column space-y-5"
           :class="hasResurfacing ? 'home-dashboard-resurfacing-column' : ''"
           :style="resurfacingColumnStyle"
         >
           <div
             v-if="visibleResurfacingCard || (!hasResurfacing && showHomeHabitsCard)"
-            class="space-y-5"
+            class="home-dashboard-right-primary space-y-5"
             :class="hasResurfacing ? 'w-full' : ''"
           >
             <HomeResurfacingCard
               v-if="visibleResurfacingCard"
+              class="home-dashboard-order-resurfacing"
               :card="visibleResurfacingCard"
               :example="!homePayload.resurfacing"
               @open-source="openResurfacingSource"
@@ -893,9 +1095,11 @@ const handleHabitDayOptimistic = () => {
 
             <HomeHabitsCard
               v-else-if="showHomeHabitsCard"
+              class="home-dashboard-order-habits"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               :empty-dismissed="zeroHabitsPromptDismissed"
+              :show-status-filters="homeHabitsShowStatusFilters"
               page-to="/app/habits"
               @open-habit-day="openHabitDayForToday"
               @add-habit="openHabitComposer"
@@ -905,6 +1109,7 @@ const handleHabitDayOptimistic = () => {
 
           <HomeAddMemoryCard
             v-if="myStoryDesktopColumn === 'right'"
+            class="home-dashboard-order-story"
             page-to="/app/story"
             @create-phase="openStoryPhaseComposer"
             @create-event="openStoryEventComposer"
@@ -915,11 +1120,13 @@ const handleHabitDayOptimistic = () => {
       <ClientOnly>
   <HabitDayModal
     v-model:open="habitDayModalOpen"
-    v-model:date="habitDayModalDate"
+    :date="habitDayModalDate"
     :habit="habitDayModalHabit"
     :mobile="useMobileShell"
+          @update:date="handleHabitDayDateUpdate"
           @optimistic="handleHabitDayOptimistic"
           @saved="handleHabitDaySaved"
+          @closed="handleHabitDayClosed"
         />
       </ClientOnly>
     </div>
@@ -927,16 +1134,64 @@ const handleHabitDayOptimistic = () => {
 </template>
 
 <style scoped>
+.home-dashboard-layout {
+  container: home-dashboard / inline-size;
+}
+
 .home-dashboard-grid--resurfacing {
-  grid-template-columns: var(
-    --home-resurfacing-grid-template,
-    minmax(0, 1fr) minmax(0, 1fr)
-  );
+  grid-template-columns:
+    minmax(max(24rem, 33cqi), 1fr)
+    fit-content(var(--resurface-card-max-width, 100%));
 }
 
 .home-dashboard-resurfacing-column {
   width: 100%;
+  min-width: 22rem;
   max-width: var(--resurface-card-max-width, 100%);
-  margin-inline: 0 auto;
+  margin-inline: auto 0;
+}
+
+.home-dashboard-single-column :deep(.home-resurfacing-card-shell) {
+  min-width: 0;
+  max-width: none;
+  margin-inline: 0;
+}
+
+@container home-dashboard (max-width: 47.99rem) {
+  .home-dashboard-grid--resurfacing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-dashboard-resurfacing-column {
+    min-width: 0;
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  .home-dashboard-grid--resurfacing > .home-dashboard-left-column,
+  .home-dashboard-grid--resurfacing > .home-dashboard-left-column > .home-dashboard-left-primary,
+  .home-dashboard-grid--resurfacing > .home-dashboard-right-column,
+  .home-dashboard-grid--resurfacing > .home-dashboard-right-column > .home-dashboard-right-primary {
+    display: contents;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-journal {
+    order: 1;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-resurfacing {
+    order: 2;
+    min-width: 0;
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-habits {
+    order: 3;
+  }
+
+  .home-dashboard-grid--resurfacing .home-dashboard-order-story {
+    order: 4;
+  }
 }
 </style>

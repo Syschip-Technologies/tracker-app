@@ -67,7 +67,6 @@ export const resurfacingSourceKindSchema = z.preprocess(
     'media-day',
     'story-event',
     'phase-start',
-    'phase-end',
     'habit-milestone'
   ])
 );
@@ -131,8 +130,7 @@ export const resurfacingStoryDetailsSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('phase'),
     startDate: dateKeySchema,
-    endDate: dateKeySchema.nullable(),
-    boundary: z.enum(['start', 'end'])
+    endDate: dateKeySchema.nullable()
   })
 ]);
 
@@ -151,6 +149,7 @@ export const resurfacingCardPayloadSchema = z.object({
   supportingText: z.string().nullable(),
   layout: resurfacingLayoutKindSchema,
   media: resurfacingMediaListSchema.default([]),
+  accentColorKey: z.string().min(1).nullable().default(null),
   storyDetails: resurfacingStoryDetailsSchema.nullable().default(null),
   presentationVersion: z.number().int().positive().default(1)
 });

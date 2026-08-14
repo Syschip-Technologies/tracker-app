@@ -28,10 +28,6 @@ const onOpenOptionsModal = () => {
   isOptionsModalOpen.value = true;
 };
 
-const openOptionsModal = () => {
-  isOptionsModalOpen.value = true;
-};
-
 onMounted(() => {
   if (!import.meta.client) return;
   window.addEventListener('open-options-modal', onOpenOptionsModal);

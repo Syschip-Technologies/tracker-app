@@ -246,6 +246,7 @@ export default defineNuxtConfig({
     clientBundle: {
       scan: false,
       icons: [
+        'ion:footsteps',
         'lucide:arrow-right',
         'lucide:calendar',
         'lucide:calendar-fold',

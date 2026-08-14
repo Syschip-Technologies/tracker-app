@@ -140,6 +140,7 @@ watch(
     <img
       :src="posterSrc"
       :data-resurfacing-media-id="item.mediaId"
+      data-resurfacing-export-poster="true"
       alt=""
       class="app-image-cover-bleed transition-opacity duration-150"
       :class="previewActive ? 'opacity-0' : 'opacity-100'"
@@ -150,6 +151,7 @@ watch(
     <video
       v-if="isVideo"
       ref="videoEl"
+      data-resurfacing-export-video="true"
       class="absolute inset-0 block h-full w-full object-cover opacity-0 transition-opacity duration-150"
       :class="previewActive ? 'opacity-100' : 'opacity-0'"
       :poster="item.thumbUrl"
@@ -165,6 +167,7 @@ watch(
     </video>
     <div
       v-if="isVideo"
+      data-resurfacing-export-video-overlay="true"
       class="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/24 via-transparent to-black/8 transition-opacity duration-150"
       :class="previewActive ? 'opacity-0' : 'opacity-100'"
     >
