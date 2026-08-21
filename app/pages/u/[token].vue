@@ -89,7 +89,7 @@ const banner = ref<string | null>(null);
 const bannerTone = ref<NoticeTone>('neutral');
 const uploadsAnchor = ref<HTMLElement | null>(null);
 const selectedDayDate = ref('');
-let syncingSelectedDay = false;
+const syncingSelectedDay = ref(false);
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
 
 function formatLongDate(dateKey: string) {
@@ -338,6 +338,7 @@ function onPicked(e: Event) {
     if (!files.length) return;
     if (processingUpload.value) return;
 
+    if (syncingSelectedDay.value) return;
     if (isJournalSession.value && files.length > journalRemainingItems.value) {
       setBannerMessage(`Only ${journalRemainingItems.value} media slot${journalRemainingItems.value === 1 ? '' : 's'} remaining for this day.`, { persistent: true, tone: 'warning' });
       return;
@@ -869,15 +870,15 @@ watch(
   (value) => {
     if (!value) return;
     if (value.scope === 'journal') {
-      if (!selectedDayDate.value || syncingSelectedDay) selectedDayDate.value = value.dayDate;
+      if (!selectedDayDate.value || syncingSelectedDay.value) selectedDayDate.value = value.dayDate;
     }
   },
   { immediate: true }
 );
 
 watch(selectedDayDate, async (dayDate, previousDayDate) => {
-  if (!isJournalSession.value || !dayDate || !previousDayDate || dayDate === previousDayDate || syncingSelectedDay || processingUpload.value) return;
-  syncingSelectedDay = true;
+  if (!isJournalSession.value || !dayDate || !previousDayDate || dayDate === previousDayDate || syncingSelectedDay.value || processingUpload.value) return;
+  syncingSelectedDay.value = true;
   try {
     session.value = await $fetch<JournalSessionInfo>(`/api/media/upload-session/${encodeURIComponent(token.value)}`, {
       query: { dayDate }
@@ -887,7 +888,7 @@ watch(selectedDayDate, async (dayDate, previousDayDate) => {
     setBannerMessage('Could not load media for that day. Try again.', { persistent: true, tone: 'error' });
     selectedDayDate.value = session.value?.scope === 'journal' ? session.value.dayDate : previousDayDate;
   } finally {
-    syncingSelectedDay = false;
+    syncingSelectedDay.value = false;
   }
 });
 
@@ -932,7 +933,7 @@ onBeforeUnmount(() => {
               size="md"
               trigger-class="w-full"
               :max="journalMaxDayDate"
-              :disabled="processingUpload"
+              :disabled="processingUpload || syncingSelectedDay"
               aria-label="Select upload date"
             />
           </div>
@@ -949,7 +950,7 @@ onBeforeUnmount(() => {
             <button
               class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-inverted text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
-              :disabled="!!sessionError || sessionPending || processingUpload"
+              :disabled="!!sessionError || sessionPending || processingUpload || syncingSelectedDay"
               @click="openPicker"
             >
               <UIcon

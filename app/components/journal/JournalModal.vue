@@ -1369,6 +1369,16 @@ function enqueueDesktopFiles(files: File[]) {
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - expectedMediaCount.value - uploadItems.value.filter(item => item.status !== 'failed' && item.status !== 'done').length);
   const picked = files.slice(0, remaining);
 
+  if (files.length > picked.length) {
+    toast.add({
+      title: 'Some files were not added',
+      description: remaining > 0
+        ? `Only ${remaining} media slot${remaining === 1 ? '' : 's'} remaining for this day.`
+        : 'This day has reached its media limit.',
+      color: 'warning'
+    });
+  }
+
   for (const file of picked) {
     uploadItems.value.push({
       localId: crypto.randomUUID(),
@@ -1521,6 +1531,7 @@ async function uploadPreparedOnce(item: UploadItem) {
       body: {
         mediaId: item.mediaId,
         mediaKind: item.mediaKind,
+        originalFilename: item.originalName || null,
         originalPathname,
         thumbPathname,
         originalWidth: item.originalWidth,
@@ -2970,10 +2981,10 @@ onBeforeUnmount(() => {
             <div class="flex-1 space-y-2">
               <UInput :model-value="phoneSession.absoluteUrl" readonly size="sm" />
               <div class="flex flex-wrap gap-2">
-                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-copy" @click="copyPhoneLink">
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-copy" :disabled="phoneSessionExpired" @click="copyPhoneLink">
                   Copy
                 </UButton>
-                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-external-link" :to="phoneSession.absoluteUrl" target="_blank">
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-external-link" :to="phoneSessionExpired ? undefined : phoneSession.absoluteUrl" :disabled="phoneSessionExpired" target="_blank">
                   Open
                 </UButton>
                 <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
