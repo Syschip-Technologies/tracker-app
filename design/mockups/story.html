@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Story – All My Days Mockups</title>
+  <link rel="stylesheet" href="shared.css" />
+  <script src="init.js"></script><script src="theme.js"></script><script src="controls.js"></script>
+  <style>
+    body { background: var(--home-panel-bg); }
+
+    /* ── Design tokens (mirrors app story CSS vars) ── */
+    :root {
+      --s-bg: color-mix(in srgb, var(--color-slate-100) 78%, white);
+      --s-paper: white;
+      --s-ink: var(--color-slate-900);
+      --s-text: var(--color-slate-700);
+      --s-muted: var(--color-slate-500);
+      --s-faint: var(--color-slate-400);
+      --s-line: color-mix(in srgb, var(--color-slate-300) 44%, transparent);
+      --s-divider: color-mix(in srgb, var(--color-slate-200) 80%, transparent);
+      --s-soft: color-mix(in srgb, var(--color-slate-100) 60%, white);
+      --s-shadow: 0 1px 4px rgb(15 23 42/.06), 0 6px 16px -12px rgb(15 23 42/.25);
+      --s-header: linear-gradient(157deg, #1a2942 0%, #0f1b30 100%);
+      --s-header-solid: #1a2942;
+      --s-header-text: #f4f7fb;
+      --s-header-muted: rgb(226 232 240 / .62);
+      --s-primary: var(--ui-primary);
+      --s-primary-soft: color-mix(in srgb, var(--ui-primary) 11%, var(--s-paper));
+      /* phase/event color families (same as app) */
+      --phase-blue: var(--color-blue-500);
+      --phase-rose: #f43f5e;
+      --phase-emerald: #10b981;
+      --phase-amber: #f59e0b;
+      --phase-violet: #8b5cf6;
+      --phase-cyan: #06b6d4;
+      --phase-neutral: var(--color-slate-400);
+    }
+    [data-theme=dark] {
+      --s-bg: color-mix(in srgb, var(--ui-color-neutral-900) 82%, black);
+      --s-paper: var(--ui-color-neutral-800);
+      --s-ink: var(--color-neutral-50);
+      --s-text: var(--ui-color-neutral-200);
+      --s-muted: var(--ui-color-neutral-400);
+      --s-faint: var(--ui-color-neutral-500);
+      --s-line: color-mix(in srgb, var(--ui-color-neutral-600) 40%, transparent);
+      --s-divider: color-mix(in srgb, var(--ui-color-neutral-600) 34%, transparent);
+      --s-soft: color-mix(in srgb, var(--ui-bg) 70%, black);
+      --s-shadow: 0 1px 4px rgb(0 0 0/.4), 0 8px 20px -14px rgb(0 0 0/.7);
+      --s-header: linear-gradient(157deg, #0e1626 0%, #060b14 100%);
+      --s-header-solid: #0e1626;
+      --s-primary: var(--ui-primary);
+      --s-primary-soft: color-mix(in srgb, var(--ui-primary) 18%, var(--s-bg));
+      --phase-emerald: #34d399;
+      --phase-amber: #fbbf24;
+      --phase-violet: #a78bfa;
+    }
+
+    /* ── Screen shell ── */
+    .s-screen { background:var(--s-bg);color:var(--s-ink);display:flex;flex-direction:column;overflow:hidden;position:relative; }
+    .s-scroll { flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:80px; }
+    .s-scroll::-webkit-scrollbar { display:none; }
+
+    /* ── Headers ── */
+    .s-nav { flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 14px 9px;background:var(--s-header-solid);color:var(--s-header-text);border-bottom:1px solid rgb(255 255 255/.06); }
+    .s-nav-back { width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgb(255 255 255/.08);color:var(--s-header-text); }
+    .s-nav-back svg,.s-nav-action svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+    .s-nav-title { flex:1;font:750 15px/1 var(--ff-display);color:var(--s-header-text); }
+    .s-nav-action { width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgb(255 255 255/.1);color:var(--s-header-text); }
+
+    .s-hero { flex:0 0 auto;padding:14px 14px 12px;background:var(--s-header);color:var(--s-header-text); }
+    .s-hero-top { display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px; }
+    .s-hero-actions { display:flex;gap:6px; }
+    .s-hero-btn { height:28px;padding:0 10px;border:1px solid rgb(255 255 255/.18);border-radius:8px;display:flex;align-items:center;gap:5px;background:rgb(255 255 255/.08);font:700 9px/1 var(--ff-body);color:rgb(255 255 255/.88); }
+    .s-hero-btn svg { width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+    .s-hero-btn.primary { background:var(--s-primary);border-color:transparent;color:white; }
+
+    .s-active-phase { --pc:var(--phase-violet);padding:9px 11px;border-radius:10px;background:color-mix(in srgb,var(--pc) 20%,rgb(255 255 255/.04));border:1px solid color-mix(in srgb,var(--pc) 40%,rgb(255 255 255/.08)); }
+    .s-active-phase-eyebrow { font:700 8.5px/1 var(--ff-body);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--pc) 80%,rgb(255 255 255/.6));margin-bottom:4px; }
+    .s-active-phase-title { font:750 14px/1.15 var(--ff-display);color:var(--s-header-text);margin-bottom:3px; }
+    .s-active-phase-meta { font:500 9.5px/1.2 var(--ff-body);color:var(--s-header-muted); }
+
+    /* ── Year Lens bar ── */
+    .s-lens-bar { flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:7px 14px 8px;background:var(--s-paper);border-bottom:1px solid var(--s-divider); }
+    .s-lens-year { display:flex;align-items:center;gap:3px;font:750 16px/1 var(--ff-display);color:var(--s-ink); }
+    .s-lens-year svg { width:13px;height:13px;color:var(--s-muted);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+    .s-lens-progress-track { flex:1;height:4px;border-radius:999px;background:var(--s-line);position:relative; }
+    .s-lens-progress-fill { position:absolute;left:0;top:0;bottom:0;width:62%;border-radius:999px;background:var(--s-primary); }
+    .s-lens-progress-pin { position:absolute;top:50%;left:62%;transform:translate(-50%,-50%);width:8px;height:8px;border-radius:50%;background:white;border:2px solid var(--s-primary);box-shadow:0 1px 4px rgb(0 0 0/.2); }
+    .s-lens-pct { font:700 10px/1 var(--ff-body);color:var(--s-primary);min-width:28px;text-align:right; }
+
+    /* ── Timeline ── */
+    .s-timeline { padding:14px 14px 0;position:relative; }
+    .s-tl-axis { position:absolute;left:27px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--color-slate-300) 60%,transparent); }
+    [data-theme=dark] .s-tl-axis { background:color-mix(in srgb,var(--ui-color-neutral-600) 55%,transparent); }
+    .s-tl-section { margin-bottom:6px; }
+    .s-tl-section-label { display:flex;align-items:center;gap:8px;padding-left:32px;margin-bottom:8px; }
+    .s-tl-section-label span { font:700 9px/1 var(--ff-body);letter-spacing:.14em;text-transform:uppercase;color:var(--s-muted); }
+    .s-tl-section-label:after { content:'';flex:1;height:1px;background:var(--s-line); }
+
+    .s-tl-phase { --pc:var(--phase-violet);display:flex;align-items:flex-start;gap:0;margin-bottom:10px;position:relative; }
+    .s-tl-phase-dot { flex:0 0 28px;display:flex;align-items:center;justify-content:center;padding-top:3px;z-index:1; }
+    .s-tl-phase-dot-inner { width:16px;height:16px;border-radius:50%;border:2px solid var(--pc);background:color-mix(in srgb,var(--pc) 22%,var(--s-bg));display:flex;align-items:center;justify-content:center; }
+    .s-tl-phase-dot-inner svg { width:8px;height:8px;fill:none;stroke:var(--pc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+    .s-tl-phase-card { flex:1;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--pc) 12%,var(--s-paper));border:1px solid color-mix(in srgb,var(--pc) 24%,var(--s-line)); }
+    .s-tl-phase-name { font:750 12px/1.2 var(--ff-display);color:var(--s-ink); }
+    .s-tl-phase-range { margin-top:2px;font:500 9px/1.3 var(--ff-body);color:var(--s-muted); }
+    .s-tl-phase-tag { display:inline-flex;align-items:center;gap:3px;margin-top:4px;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--pc) 16%,transparent);font:700 8px/1 var(--ff-body);color:color-mix(in srgb,var(--pc) 85%,var(--s-ink)); }
+
+    .s-tl-event { display:flex;align-items:flex-start;gap:0;margin-bottom:8px;position:relative; }
+    .s-tl-event-dot { flex:0 0 28px;display:flex;align-items:center;justify-content:center;padding-top:5px;z-index:1; }
+    .s-tl-event-dot-inner { --ec:var(--phase-blue);width:10px;height:10px;border-radius:50%;border:2px solid var(--ec);background:var(--s-paper); }
+    .s-tl-event-body { flex:1;padding:5px 10px 6px;border-radius:9px;background:var(--s-paper);border:1px solid var(--s-line); }
+    .s-tl-event-name { font:700 11.5px/1.2 var(--ff-body);color:var(--s-ink); }
+    .s-tl-event-meta { margin-top:1px;font:500 9px/1.2 var(--ff-body);color:var(--s-muted);font-style:italic; }
+    .s-tl-event-thumb { width:38px;height:30px;border-radius:6px;background:var(--s-soft);flex-shrink:0;margin-top:5px; }
+
+    /* ── FAB ── */
+    .s-fab-group { position:absolute;right:14px;bottom:80px;display:flex;flex-direction:column;align-items:flex-end;gap:8px; }
+    .s-fab-mini { display:flex;align-items:center;gap:7px; }
+    .s-fab-mini-label { padding:4px 9px;border-radius:7px;background:var(--s-paper);box-shadow:0 2px 8px rgb(0 0 0/.14);font:700 9px/1 var(--ff-body);color:var(--s-text); }
+    .s-fab-circle { width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--s-paper);border:1.5px solid var(--s-line);box-shadow:0 2px 8px rgb(0 0 0/.12);color:var(--s-primary); }
+    .s-fab-circle svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+    .s-fab-main { width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--s-primary);box-shadow:0 4px 16px color-mix(in srgb,var(--s-primary) 35%,transparent);color:white; }
+    .s-fab-main svg { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round; }
+
+    /* ── Tab bar ── */
+    .s-tabs { height:62px;flex:0 0 62px;display:flex;align-items:center;background:var(--s-paper);border-top:1px solid var(--s-line);position:absolute;bottom:0;left:0;right:0; }
+    .s-tab { flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:600 8px var(--ff-body);color:var(--s-faint); }
+    .s-tab svg { width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+    .s-tab.active { color:var(--s-primary); }
+    .s-tab.active .s-tab-icon { width:38px;height:28px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--s-primary-soft); }
+    .s-home-indicator { position:absolute;bottom:0;left:0;right:0;height:20px;display:flex;align-items:center;justify-content:center; }
+    .s-home-indicator:after { content:'';width:110px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--s-ink) 18%,transparent); }
+
+    /* ── Bottom sheet ── */
+    .s-sheet-shade { position:absolute;inset:0;background:rgb(15 23 42/.44);backdrop-filter:blur(2px); }
+    .s-sheet { position:absolute;z-index:3;left:0;right:0;bottom:0;padding:8px 16px 28px;border-radius:24px 24px 0 0;background:var(--s-paper);color:var(--s-ink);box-shadow:0 -18px 52px rgb(15 23 42/.2); }
+    .s-handle { width:40px;height:5px;border-radius:999px;background:var(--s-line);margin:0 auto 10px; }
+    .s-sheet-title { font:800 17px/1 var(--ff-display);margin-bottom:14px; }
+
+    /* ── Life bar ── */
+    .s-life-track { height:6px;border-radius:999px;background:var(--s-line);position:relative;overflow:hidden; }
+    .s-life-fill { position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,var(--s-primary) 0%,var(--phase-emerald) 100%); }
+
+    /* ── Stats grid ── */
+    .s-stats { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0; }
+    .s-stat { padding:10px 12px;border-radius:10px;background:var(--s-soft);border:1px solid var(--s-line); }
+    .s-stat-label { font:700 8px/1 var(--ff-body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-muted);margin-bottom:4px; }
+    .s-stat-value { font:700 22px/1 var(--ff-display);color:var(--s-ink); }
+
+    /* ── Year timeline list ── */
+    .s-year-list { margin-top:8px; }
+    .s-year-item { display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--s-divider); }
+    .s-year-item:last-child { border-bottom:0; }
+    .s-year-dot { --yc:var(--phase-blue);width:10px;height:10px;border-radius:50%;border:2px solid var(--yc);background:var(--s-paper);flex-shrink:0; }
+    .s-year-phase-icon { --yc:var(--phase-violet);width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--yc) 20%,var(--s-paper));display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+    .s-year-phase-icon svg { width:9px;height:9px;fill:none;stroke:var(--yc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+    .s-year-item-title { flex:1;font:600 12px/1.2 var(--ff-body);color:var(--s-ink); }
+    .s-year-item-meta { font:500 10px var(--ff-body);color:var(--s-muted);font-style:italic; }
+
+    /* ── Form elements ── */
+    .s-form-field { margin-bottom:12px; }
+    .s-form-label { font:700 9px/1 var(--ff-body);letter-spacing:.1em;text-transform:uppercase;color:var(--s-muted);margin-bottom:5px; }
+    .s-form-input { width:100%;height:40px;padding:0 11px;border:1.5px solid var(--s-line);border-radius:10px;background:var(--s-soft);font:500 13px var(--ff-body);color:var(--s-ink);box-sizing:border-box; }
+    .s-form-input.focus { border-color:color-mix(in srgb,var(--s-primary) 60%,var(--s-line));background:var(--s-paper); }
+    .s-form-textarea { width:100%;height:68px;padding:9px 11px;border:1.5px solid var(--s-line);border-radius:10px;background:var(--s-soft);font:500 12px/1.45 var(--ff-body);color:var(--s-ink);box-sizing:border-box;resize:none; }
+    .s-color-row { display:flex;gap:7px;flex-wrap:wrap; }
+    .s-color-dot { width:24px;height:24px;border-radius:50%; }
+    .s-color-dot.sel { outline:2.5px solid var(--s-ink);outline-offset:2px; }
+    .s-date-row { display:flex;align-items:center;gap:6px; }
+    .s-date-chip { flex:1;height:38px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--s-line);border-radius:10px;background:var(--s-soft);font:600 12px var(--ff-body);color:var(--s-ink); }
+    .s-date-sep { font:500 10px var(--ff-body);color:var(--s-muted); }
+    .s-btn-primary { width:100%;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--s-primary);color:white;font:700 13px var(--ff-body);box-shadow:0 6px 18px color-mix(in srgb,var(--s-primary) 28%,transparent);margin-top:8px; }
+    .s-btn-soft { width:100%;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--s-soft);border:1px solid var(--s-line);color:var(--s-text);font:700 13px var(--ff-body);margin-top:8px; }
+    .s-btn-danger { width:100%;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--color-red-500) 10%,var(--s-paper));border:1px solid color-mix(in srgb,var(--color-red-500) 24%,var(--s-line));color:var(--color-red-500);font:700 13px var(--ff-body);margin-top:6px; }
+
+    /* ── Memory detail ── */
+    .s-detail-hero { background:var(--s-header);color:var(--s-header-text);padding:10px 14px 14px; }
+    .s-detail-date { font:600 10px/1 var(--ff-body);color:var(--s-header-muted);margin-bottom:6px; }
+    .s-detail-title { font:800 20px/1.15 var(--ff-display);color:var(--s-header-text); }
+    .s-detail-desc { margin-top:6px;font:400 12px/1.5 var(--ff-body);color:var(--s-header-muted); }
+    .s-detail-cat { display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:3px 9px;border-radius:20px;background:rgb(255 255 255/.1);border:1px solid rgb(255 255 255/.18);font:700 9px/1 var(--ff-body);color:rgb(255 255 255/.8); }
+    .s-media-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:10px 14px; }
+    .s-media-tile { aspect-ratio:1;border-radius:6px;background:var(--s-soft); }
+    .s-media-tile.large { grid-column:span 2;grid-row:span 2;border-radius:8px; }
+    .s-detail-section { margin:0 14px 10px;padding:11px 12px;border-radius:10px;background:var(--s-paper);border:1px solid var(--s-line); }
+    .s-detail-section-label { font:700 8.5px/1 var(--ff-body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-muted);margin-bottom:6px; }
+
+    /* ── Empty state ── */
+    .s-empty { flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 24px; }
+    .s-empty-icon { width:56px;height:56px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--s-primary) 10%,var(--s-paper));border:1.5px solid color-mix(in srgb,var(--s-primary) 20%,var(--s-line));margin:0 auto 16px; }
+    .s-empty-icon svg { width:26px;height:26px;fill:none;stroke:var(--s-primary);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+    .s-empty-title { font:750 18px/1.2 var(--ff-display);color:var(--s-ink);margin-bottom:7px; }
+    .s-empty-sub { font:400 12px/1.5 var(--ff-body);color:var(--s-muted);max-width:220px;margin:0 auto 22px; }
+
+    /* ── Variant B ── */
+    .s-b-hero { padding:10px 14px 12px;background:var(--s-header);color:var(--s-header-text); }
+    .s-b-hero-row { display:flex;align-items:center;justify-content:space-between;gap:8px; }
+    .s-b-life-bar-wrap { margin-top:10px; }
+    .s-b-life-label { display:flex;justify-content:space-between;font:600 9px/1 var(--ff-body);color:var(--s-header-muted);margin-bottom:5px; }
+    .s-b-life-track { height:5px;border-radius:999px;background:rgb(255 255 255/.12);position:relative; }
+    .s-b-life-fill { position:absolute;left:0;top:0;bottom:0;width:34%;border-radius:999px;background:linear-gradient(90deg,var(--s-primary) 0%,#5ddcb8 100%); }
+    .s-b-life-pin { position:absolute;left:34%;top:50%;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:white;border:1.5px solid var(--s-primary); }
+
+    .s-toggle-bar { display:flex;align-items:center;gap:2px;padding:6px 14px 7px;background:var(--s-paper);border-bottom:1px solid var(--s-divider); }
+    .s-toggle-chip { flex:1;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font:700 10px/1 var(--ff-body);color:var(--s-muted);background:transparent; }
+    .s-toggle-chip.active { background:var(--s-primary-soft);color:var(--s-primary); }
+
+    .s-nav-card { --nc:var(--phase-violet);display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--s-divider);position:relative; }
+    .s-nav-card-accent { position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:0 2px 2px 0;background:var(--nc); }
+    .s-nav-card-icon { width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--nc) 14%,var(--s-paper));border:1px solid color-mix(in srgb,var(--nc) 20%,var(--s-line));flex-shrink:0; }
+    .s-nav-card-icon svg { width:16px;height:16px;fill:none;stroke:var(--nc);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+    .s-nav-card-body { flex:1;min-width:0; }
+    .s-nav-card-title { font:700 13px/1.2 var(--ff-body);color:var(--s-ink); }
+    .s-nav-card-meta { font:500 10px/1.3 var(--ff-body);color:var(--s-muted);margin-top:1px; }
+    .s-nav-card-badge { font:700 9px/1 var(--ff-body);padding:3px 7px;border-radius:5px;background:color-mix(in srgb,var(--nc) 14%,var(--s-paper));color:color-mix(in srgb,var(--nc) 80%,var(--s-ink)); }
+    .s-nav-card-chevron { color:var(--s-faint); }
+    .s-nav-card-chevron svg { width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+
+    .s-mem-row { display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--s-divider); }
+    .s-mem-dot { --mc:var(--phase-cyan);width:10px;height:10px;border-radius:50%;border:2px solid var(--mc);background:var(--s-paper);flex-shrink:0; }
+    .s-mem-body { flex:1;min-width:0; }
+    .s-mem-title { font:600 12px/1.2 var(--ff-body);color:var(--s-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .s-mem-meta { font:500 9.5px/1.2 var(--ff-body);color:var(--s-muted);font-style:italic; }
+    .s-mem-thumb { width:36px;height:30px;border-radius:6px;background:var(--s-soft);flex-shrink:0; }
+
+    .s-list-year-head { padding:6px 14px 4px;background:var(--s-bg);border-bottom:1px solid var(--s-divider);position:sticky;top:0;z-index:2; }
+    .s-list-year-head span { font:700 10px/1 var(--ff-body);letter-spacing:.14em;text-transform:uppercase;color:var(--s-muted); }
+
+    /* setup */
+    .s-setup { flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 20px;text-align:center; }
+    .s-setup-timeline { width:180px;height:90px;position:relative;margin:0 auto 24px; }
+    .s-setup-axis { position:absolute;left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%);background:linear-gradient(to bottom,transparent,var(--s-line) 20%,var(--s-line) 80%,transparent); }
+    .s-setup-node { position:absolute;left:50%;transform:translateX(-50%);width:12px;height:12px;border-radius:50%;border:2px solid var(--s-primary);background:var(--s-paper); }
+    .s-setup-card { position:absolute;top:10px;left:calc(50% + 14px);width:88px;padding:6px 8px;border-radius:7px;background:color-mix(in srgb,var(--phase-violet) 14%,var(--s-paper));border:1px solid color-mix(in srgb,var(--phase-violet) 24%,var(--s-line)); }
+    .s-setup-card-title { font:700 8px/1 var(--ff-body);color:var(--s-ink); }
+    .s-setup-card-sub { margin-top:2px;font:500 7px/1 var(--ff-body);color:var(--s-muted); }
+    .s-setup-card.right { left:auto;right:calc(50% + 14px); }
+    .s-setup-bd-input { display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 18px;border:1.5px solid var(--s-line);border-radius:10px;background:var(--s-soft);font:600 13px var(--ff-body);color:var(--s-muted);margin-bottom:18px; }
+    .s-setup-bd-input svg { width:14px;height:14px;fill:none;stroke:var(--s-primary);stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+
+    /* phase detail drill (B) */
+    .s-phase-detail-hero { --pc:var(--phase-violet);padding:12px 14px 14px;background:color-mix(in srgb,var(--pc) 18%,var(--s-header-solid));color:var(--s-header-text); }
+    .s-phase-detail-eyebrow { font:700 9px/1 var(--ff-body);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--pc) 72%,var(--s-header-muted));margin-bottom:5px; }
+    .s-phase-detail-title { font:800 20px/1.1 var(--ff-display);color:var(--s-header-text);margin-bottom:4px; }
+    .s-phase-detail-range { font:500 11px var(--ff-body);color:var(--s-header-muted); }
+    .s-phase-detail-dur { display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 10px;border-radius:20px;background:color-mix(in srgb,var(--pc) 24%,rgb(255 255 255/.06));border:1px solid color-mix(in srgb,var(--pc) 40%,rgb(255 255 255/.1));font:700 10px/1 var(--ff-body);color:rgb(255 255 255/.88); }
+    .s-phase-detail-dur svg { width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+  </style>
+</head>
+<body>
+  <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>
+    <symbol id="ic-book" viewBox="0 0 24 24"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A3.5 3.5 0 0 1 7.5 15H20"/></symbol>
+    <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="ic-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="ic-chevron-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="ic-chevron-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="ic-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
+    <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="ic-intersect" viewBox="0 0 24 24"><circle cx="8" cy="12" r="6"/><circle cx="16" cy="12" r="6"/></symbol>
+    <symbol id="ic-star" viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></symbol>
+    <symbol id="ic-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="ic-journal" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4M2 10h4M2 14h4M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
+    <symbol id="ic-habits" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="ic-settings" viewBox="0 0 24 24"><path d="M20 7H4M20 17H4"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
+    <symbol id="ic-pen" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+  </defs></svg>
+
+  <div class="page-header">
+    <a href="index.html" class="back-link">← All Mockups</a>
+    <span class="divider">/</span>
+    <h1>My Story</h1>
+    <div class="header-tools">
+      <div id="phone-size-controls"></div>
+      <button class="theme-toggle-btn">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <span class="toggle-icon">🌙</span>
+        <span class="toggle-label">Dark</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═════════════════════════════════════════════════
+       VARIANT A — TIMELINE FOCUS
+  ═════════════════════════════════════════════════ -->
+  <div style="padding:0 28px 8px;max-width:1120px;margin:0 auto;">
+    <div style="font-family:var(--ff-body);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--ui-text-muted);margin-bottom:6px;padding-top:24px;">Variant A — Timeline Focus</div>
+    <div style="font-family:var(--ff-body);font-size:11px;color:var(--ui-text-muted);margin-bottom:18px;line-height:1.6;">Story-first layout. Vertical chronological timeline is the full canvas. Active phase + quick actions in a dark hero header. Year Lens and life stats in a bottom sheet. FAB expands to Phase / Memory.</div>
+  </div>
+
+  <div class="mockup-grid" style="max-width:1120px;">
+
+    <!-- A1: Setup -->
+    <div class="mockup-cell">
+      <div class="mockup-label">A1 — Set Up My Story</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-hero" style="text-align:center;padding:18px 14px 20px;">
+            <div style="font:800 11px/1 var(--ff-body);letter-spacing:.14em;text-transform:uppercase;color:var(--s-header-muted);margin-bottom:8px;">My Story</div>
+            <div style="font:800 22px/1.15 var(--ff-display);color:var(--s-header-text);margin-bottom:6px;">Your Life Timeline</div>
+            <div style="font:400 11px/1.5 var(--ff-body);color:var(--s-header-muted);">Phases, memories, and the story of who you are.</div>
+          </div>
+          <div class="s-setup">
+            <div class="s-setup-timeline">
+              <div class="s-setup-axis"></div>
+              <div class="s-setup-node" style="top:12px;"></div>
+              <div class="s-setup-node" style="top:44px;background:color-mix(in srgb,var(--phase-violet)14%,var(--s-paper));border-color:var(--phase-violet);"></div>
+              <div class="s-setup-node" style="bottom:8px;"></div>
+              <div class="s-setup-card">
+                <div class="s-setup-card-title">College Years</div>
+                <div class="s-setup-card-sub">2018 – 2022</div>
+              </div>
+              <div class="s-setup-card right" style="top:50px;background:color-mix(in srgb,var(--phase-emerald)14%,var(--s-paper));border-color:color-mix(in srgb,var(--phase-emerald)24%,var(--s-line));">
+                <div class="s-setup-card-title">Graduation Day</div>
+                <div class="s-setup-card-sub">May 2022</div>
+              </div>
+            </div>
+            <div style="font:750 17px/1.2 var(--ff-display);color:var(--s-ink);margin-bottom:7px;">Start your story</div>
+            <div style="font:400 11px/1.5 var(--ff-body);color:var(--s-muted);max-width:200px;margin:0 auto 20px;">Enter your birth date to anchor your timeline.</div>
+            <div style="font:500 10px/1 var(--ff-body);color:var(--s-muted);margin-bottom:8px;">Date of birth</div>
+            <div class="s-setup-bd-input"><svg><use href="#ic-calendar"/></svg>Select date</div>
+            <div class="s-btn-primary" style="width:180px;">Begin My Story</div>
+          </div>
+          <div class="s-tabs">
+            <div class="s-tab"><svg><use href="#ic-journal"/></svg><span>Journal</span></div>
+            <div class="s-tab"><svg><use href="#ic-habits"/></svg><span>Habits</span></div>
+            <div class="s-tab"><svg><use href="#ic-sun"/></svg><span>Today</span></div>
+            <div class="s-tab active"><div class="s-tab-icon"><svg><use href="#ic-book"/></svg></div><span>Story</span></div>
+            <div class="s-tab"><svg><use href="#ic-settings"/></svg><span>Settings</span></div>
+          </div>
+          <div class="s-home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A2: Main timeline populated -->
+    <div class="mockup-cell">
+      <div class="mockup-label">A2 — Timeline (Populated)</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-hero">
+            <div class="s-hero-top">
+              <div style="font:800 14px/1 var(--ff-display);color:var(--s-header-text);">My Story</div>
+              <div class="s-hero-actions">
+                <div class="s-nav-action" style="background:rgb(255 255 255/.08);"><svg><use href="#ic-eye"/></svg></div>
+                <div class="s-nav-action" style="background:rgb(255 255 255/.08);"><svg><use href="#ic-dots"/></svg></div>
+              </div>
+            </div>
+            <div class="s-active-phase">
+              <div class="s-active-phase-eyebrow">Active Phase</div>
+              <div class="s-active-phase-title">Building Career</div>
+              <div class="s-active-phase-meta">Jan 2023 – Present · 2 yr 7 mo</div>
+            </div>
+          </div>
+          <div class="s-lens-bar">
+            <div class="s-lens-year"><span>2025</span><svg><use href="#ic-chevron-d"/></svg></div>
+            <div class="s-lens-progress-track"><div class="s-lens-progress-fill"></div><div class="s-lens-progress-pin"></div></div>
+            <div class="s-lens-pct">62%</div>
+          </div>
+          <div class="s-scroll">
+            <div class="s-timeline">
+              <div class="s-tl-axis"></div>
+              <div class="s-tl-section">
+                <div class="s-tl-section-label"><span>2025</span></div>
+                <div class="s-tl-phase">
+                  <div class="s-tl-phase-dot"><div class="s-tl-phase-dot-inner"><svg><use href="#ic-intersect"/></svg></div></div>
+                  <div class="s-tl-phase-card">
+                    <div class="s-tl-phase-name">Building Career</div>
+                    <div class="s-tl-phase-range">Jan 2023 – Present</div>
+                    <div class="s-tl-phase-tag">● Currently Active</div>
+                  </div>
+                </div>
+                <div class="s-tl-event">
+                  <div class="s-tl-event-dot"><div class="s-tl-event-dot-inner" style="--ec:var(--phase-emerald)"></div></div>
+                  <div class="s-tl-event-body">
+                    <div class="s-tl-event-name">Promoted to Senior</div>
+                    <div class="s-tl-event-meta">14 Mar 2025</div>
+                  </div>
+                </div>
+                <div class="s-tl-event">
+                  <div class="s-tl-event-dot"><div class="s-tl-event-dot-inner" style="--ec:var(--phase-amber)"></div></div>
+                  <div class="s-tl-event-body" style="display:flex;gap:8px;align-items:flex-start;">
+                    <div style="flex:1;"><div class="s-tl-event-name">Trip to Kyoto</div><div class="s-tl-event-meta">2 Jan 2025</div></div>
+                    <div class="s-tl-event-thumb" style="background:color-mix(in srgb,var(--phase-amber)18%,var(--s-soft));"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="s-tl-section">
+                <div class="s-tl-section-label"><span>2024</span></div>
+                <div class="s-tl-event">
+                  <div class="s-tl-event-dot"><div class="s-tl-event-dot-inner" style="--ec:var(--phase-rose)"></div></div>
+                  <div class="s-tl-event-body"><div class="s-tl-event-name">Moved to new apartment</div><div class="s-tl-event-meta">15 Aug 2024</div></div>
+                </div>
+                <div class="s-tl-phase" style="--pc:var(--phase-cyan)">
+                  <div class="s-tl-phase-dot"><div class="s-tl-phase-dot-inner" style="--pc:var(--phase-cyan)"><svg><use href="#ic-intersect"/></svg></div></div>
+                  <div class="s-tl-phase-card" style="--pc:var(--phase-cyan)">
+                    <div class="s-tl-phase-name">Solo Travel Chapter</div>
+                    <div class="s-tl-phase-range">Mar – Aug 2024 · 6 mo</div>
+                    <div class="s-tl-phase-tag" style="--pc:var(--phase-cyan)">● Ended</div>
+                  </div>
+                </div>
+                <div class="s-tl-event">
+                  <div class="s-tl-event-dot"><div class="s-tl-event-dot-inner" style="--ec:var(--phase-blue)"></div></div>
+                  <div class="s-tl-event-body"><div class="s-tl-event-name">First marathon</div><div class="s-tl-event-meta">7 Apr 2024</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="s-fab-group"><div class="s-fab-main"><svg><use href="#ic-plus"/></svg></div></div>
+          <div class="s-tabs">
+            <div class="s-tab"><svg><use href="#ic-journal"/></svg><span>Journal</span></div>
+            <div class="s-tab"><svg><use href="#ic-habits"/></svg><span>Habits</span></div>
+            <div class="s-tab"><svg><use href="#ic-sun"/></svg><span>Today</span></div>
+            <div class="s-tab active"><div class="s-tab-icon"><svg><use href="#ic-book"/></svg></div><span>Story</span></div>
+            <div class="s-tab"><svg><use href="#ic-settings"/></svg><span>Settings</span></div>
+          </div>
+          <div class="s-home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A3: FAB expanded -->
+    <div class="mockup-cell">
+      <div class="mockup-label">A3 — FAB Expanded</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-hero">
+            <div class="s-hero-top">
+              <div style="font:800 14px/1 var(--ff-display);color:var(--s-header-text);">My Story</div>
+              <div class="s-hero-actions"><div class="s-nav-action" style="background:rgb(255 255 255/.08);"><svg><use href="#ic-eye"/></svg></div></div>
+            </div>
+            <div class="s-active-phase"><div class="s-active-phase-eyebrow">Active Phase</div><div class="s-active-phase-title">Building Career</div><div class="s-active-phase-meta">Jan 2023 – Present</div></div>
+          </div>
+          <div class="s-lens-bar" style="opacity:.5;">
+            <div class="s-lens-year"><span>2025</span><svg><use href="#ic-chevron-d"/></svg></div>
+            <div class="s-lens-progress-track"><div class="s-lens-progress-fill"></div><div class="s-lens-progress-pin"></div></div>
+            <div class="s-lens-pct">62%</div>
+          </div>
+          <div class="s-scroll" style="opacity:.35;filter:blur(1px);">
+            <div class="s-timeline"><div class="s-tl-axis"></div><div class="s-tl-section"><div class="s-tl-section-label"><span>2025</span></div><div class="s-tl-phase"><div class="s-tl-phase-dot"><div class="s-tl-phase-dot-inner"><svg><use href="#ic-intersect"/></svg></div></div><div class="s-tl-phase-card"><div class="s-tl-phase-name">Building Career</div></div></div></div></div>
+          </div>
+          <!-- overlay scrim -->
+          <div style="position:absolute;inset:0;background:rgb(0 0 0/.18);pointer-events:none;"></div>
+          <div class="s-fab-group" style="gap:10px;">
+            <div class="s-fab-mini">
+              <div class="s-fab-mini-label">New Phase</div>
+              <div class="s-fab-circle" style="background:color-mix(in srgb,var(--phase-violet)14%,var(--s-paper));border-color:color-mix(in srgb,var(--phase-violet)28%,var(--s-line));color:var(--phase-violet);"><svg><use href="#ic-intersect"/></svg></div>
+            </div>
+            <div class="s-fab-mini">
+              <div class="s-fab-mini-label">Add Memory</div>
+              <div class="s-fab-circle" style="background:color-mix(in srgb,var(--phase-blue)14%,var(--s-paper));border-color:color-mix(in srgb,var(--phase-blue)28%,var(--s-line));color:var(--phase-blue);"><svg><use href="#ic-star"/></svg></div>
+            </div>
+            <div class="s-fab-main" style="background:var(--s-faint);">
+              <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:white;stroke-width:2.5;stroke-linecap:round;"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </div>
+          </div>
+          <div class="s-tabs">
+            <div class="s-tab"><svg><use href="#ic-journal"/></svg><span>Journal</span></div>
+            <div class="s-tab"><svg><use href="#ic-habits"/></svg><span>Habits</span></div>
+            <div class="s-tab"><svg><use href="#ic-sun"/></svg><span>Today</span></div>
+            <div class="s-tab active"><div class="s-tab-icon"><svg><use href="#ic-book"/></svg></div><span>Story</span></div>
+            <div class="s-tab"><svg><use href="#ic-settings"/></svg><span>Settings</span></div>
+          </div>
+          <div class="s-home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A4: Year Lens sheet -->
+    <div class="mockup-cell">
+      <div class="mockup-label">A4 — Year Lens Sheet</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-hero" style="opacity:.4;">
+            <div class="s-hero-top"><div style="font:800 14px/1 var(--ff-display);color:var(--s-header-text);">My Story</div></div>
+            <div class="s-active-phase"><div class="s-active-phase-eyebrow">Active Phase</div><div class="s-active-phase-title">Building Career</div><div class="s-active-phase-meta">Jan 2023 – Present</div></div>
+          </div>
+          <div class="s-sheet-shade"></div>
+          <div class="s-sheet">
+            <div class="s-handle"></div>
+            <div style="margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;font:700 9px/1 var(--ff-body);text-transform:uppercase;letter-spacing:.12em;color:var(--s-muted);margin-bottom:8px;"><span>Life So Far</span><span style="color:var(--s-primary);">34%</span></div>
+              <div class="s-life-track"><div class="s-life-fill" style="width:34%;"></div></div>
+              <div style="display:flex;justify-content:space-between;margin-top:5px;font:500 9px/1 var(--ff-body);color:var(--s-muted);"><span>28 yrs lived</span><span>~52 yrs ahead</span></div>
+            </div>
+            <div class="s-stats">
+              <div class="s-stat"><div class="s-stat-label">Phases</div><div class="s-stat-value">4</div></div>
+              <div class="s-stat"><div class="s-stat-label">Memories</div><div class="s-stat-value">12</div></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;margin-top:4px;">
+              <div style="font:700 9px/1 var(--ff-body);text-transform:uppercase;letter-spacing:.12em;color:var(--s-muted);">Year Lens · 2025</div>
+              <div style="font:600 10px/1 var(--ff-body);color:var(--s-primary);">62% through</div>
+            </div>
+            <div class="s-year-list">
+              <div class="s-year-item"><div class="s-year-dot" style="--yc:var(--phase-emerald)"></div><div class="s-year-item-title">Promoted to Senior</div><div class="s-year-item-meta">14 Mar</div></div>
+              <div class="s-year-item"><div class="s-year-phase-icon"><svg><use href="#ic-intersect"/></svg></div><div class="s-year-item-title">Building Career</div><div class="s-year-item-meta">All Year</div></div>
+              <div class="s-year-item"><div class="s-year-dot" style="--yc:var(--phase-amber)"></div><div class="s-year-item-title">Trip to Kyoto</div><div class="s-year-item-meta">2 Jan</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A5: Memory detail -->
+    <div class="mockup-cell">
+      <div class="mockup-label">A5 — Memory Detail</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-nav">
+            <div class="s-nav-back"><svg><use href="#ic-back"/></svg></div>
+            <div class="s-nav-title">Memory</div>
+            <div class="s-nav-action"><svg><use href="#ic-pen"/></svg></div>
+          </div>
+          <div class="s-detail-hero">
+            <div class="s-detail-date">2 January 2025</div>
+            <div class="s-detail-title">Trip to Kyoto</div>
+            <div class="s-detail-desc">One of the most peaceful weeks of my life. Cherry blossoms and temple walks.</div>
+            <div class="s-detail-cat"><span style="width:6px;height:6px;border-radius:50%;background:var(--phase-amber);flex-shrink:0;"></span>Travel</div>
+          </div>
+          <div class="s-scroll" style="padding-bottom:20px;">
+            <div class="s-media-grid">
+              <div class="s-media-tile large" style="background:color-mix(in srgb,var(--phase-amber)16%,var(--s-soft))"></div>
+              <div class="s-media-tile" style="background:color-mix(in srgb,var(--phase-cyan)16%,var(--s-soft))"></div>
+              <div class="s-media-tile" style="background:color-mix(in srgb,var(--phase-blue)16%,var(--s-soft))"></div>
+            </div>
+            <div class="s-detail-section" style="margin-top:10px;">
+              <div class="s-detail-section-label">During Phase</div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div style="width:4px;height:28px;border-radius:2px;background:var(--phase-violet);flex-shrink:0;"></div>
+                <div><div style="font:700 12px/1.2 var(--ff-body);color:var(--s-ink);">Building Career</div><div style="font:500 10px/1.2 var(--ff-body);color:var(--s-muted);">Jan 2023 – Present</div></div>
+              </div>
+            </div>
+            <div style="padding:0 14px;margin-top:12px;display:flex;gap:8px;">
+              <div class="s-btn-soft" style="flex:1;width:auto;margin:0;height:40px;font-size:12px;"><svg style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:5px;"><use href="#ic-pen"/></svg>Edit</div>
+              <div class="s-btn-danger" style="flex:1;width:auto;margin:0;height:40px;font-size:12px;"><svg style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:5px;"><use href="#ic-trash"/></svg>Delete</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A6: Add Memory sheet -->
+    <div class="mockup-cell">
+      <div class="mockup-label">A6 — Add Memory Sheet</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div style="flex:1;background:var(--s-bg);opacity:.35;"></div>
+          <div class="s-sheet" style="padding-bottom:34px;">
+            <div class="s-handle"></div>
+            <div class="s-sheet-title">Add Memory</div>
+            <div class="s-form-field">
+              <div class="s-form-label">Title</div>
+              <div class="s-form-input focus" style="display:flex;align-items:center;">First marathon finish</div>
+            </div>
+            <div class="s-form-field">
+              <div class="s-form-label">Date</div>
+              <div class="s-date-chip" style="background:color-mix(in srgb,var(--s-primary)9%,var(--s-soft));border-color:color-mix(in srgb,var(--s-primary)30%,var(--s-line));">7 April 2024</div>
+            </div>
+            <div class="s-form-field">
+              <div class="s-form-label">Description</div>
+              <div class="s-form-textarea" style="display:flex;align-items:flex-start;padding:9px 11px;color:var(--s-muted);">Add a note… (optional)</div>
+            </div>
+            <div class="s-form-field">
+              <div class="s-form-label">Color</div>
+              <div class="s-color-row">
+                <div class="s-color-dot" style="background:var(--phase-blue)"></div>
+                <div class="s-color-dot sel" style="background:var(--phase-emerald)"></div>
+                <div class="s-color-dot" style="background:var(--phase-violet)"></div>
+                <div class="s-color-dot" style="background:var(--phase-amber)"></div>
+                <div class="s-color-dot" style="background:var(--phase-rose)"></div>
+                <div class="s-color-dot" style="background:var(--phase-cyan)"></div>
+                <div class="s-color-dot" style="background:var(--phase-neutral)"></div>
+              </div>
+            </div>
+            <div class="s-btn-primary">Save Memory</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═════════════════════════════════════════════════
+       VARIANT B — NAVIGATOR SHELL
+  ═════════════════════════════════════════════════ -->
+  <div style="padding:0 28px 8px;max-width:1120px;margin:0 auto;">
+    <div style="font-family:var(--ff-body);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--ui-text-muted);margin-bottom:6px;padding-top:36px;">Variant B — Navigator Shell</div>
+    <div style="font-family:var(--ff-body);font-size:11px;color:var(--ui-text-muted);margin-bottom:18px;line-height:1.6;">List-first layout. Main screen is a tabbed, section-grouped list of Phases and Memories. Tapping a phase drills into phase detail. Life bar and stats always visible in condensed header. Toggle switches between Phases / Memories / All view.</div>
+  </div>
+
+  <div class="mockup-grid" style="max-width:1120px;">
+
+    <!-- B1: Navigator main (phases) -->
+    <div class="mockup-cell">
+      <div class="mockup-label">B1 — Navigator Main (Phases)</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-b-hero">
+            <div class="s-b-hero-row">
+              <div style="font:800 16px/1 var(--ff-display);color:var(--s-header-text);">My Story</div>
+              <div style="display:flex;gap:6px;">
+                <div class="s-hero-btn"><svg><use href="#ic-intersect"/></svg>Phase</div>
+                <div class="s-hero-btn primary"><svg><use href="#ic-plus"/></svg>Memory</div>
+              </div>
+            </div>
+            <div class="s-b-life-bar-wrap">
+              <div class="s-b-life-label"><span>Life · 34% lived</span><span>4 phases · 12 memories</span></div>
+              <div class="s-b-life-track"><div class="s-b-life-fill"></div><div class="s-b-life-pin"></div></div>
+            </div>
+          </div>
+          <div class="s-toggle-bar">
+            <div class="s-toggle-chip active">Phases</div>
+            <div class="s-toggle-chip">Memories</div>
+            <div class="s-toggle-chip">All</div>
+          </div>
+          <div class="s-scroll">
+            <div class="s-list-year-head" style="background:color-mix(in srgb,var(--phase-emerald)8%,var(--s-bg));"><span style="color:var(--phase-emerald);">● Active</span></div>
+            <div class="s-nav-card" style="--nc:var(--phase-violet);">
+              <div class="s-nav-card-accent"></div>
+              <div class="s-nav-card-icon"><svg><use href="#ic-intersect"/></svg></div>
+              <div class="s-nav-card-body"><div class="s-nav-card-title">Building Career</div><div class="s-nav-card-meta">Jan 2023 – Present · 2 yr 7 mo</div></div>
+              <div class="s-nav-card-badge">Active</div>
+              <div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div>
+            </div>
+            <div class="s-list-year-head"><span>2024</span></div>
+            <div class="s-nav-card" style="--nc:var(--phase-cyan);">
+              <div class="s-nav-card-accent"></div>
+              <div class="s-nav-card-icon"><svg><use href="#ic-intersect"/></svg></div>
+              <div class="s-nav-card-body"><div class="s-nav-card-title">Solo Travel Chapter</div><div class="s-nav-card-meta">Mar – Aug 2024 · 6 mo</div></div>
+              <div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div>
+            </div>
+            <div class="s-list-year-head"><span>2022</span></div>
+            <div class="s-nav-card" style="--nc:var(--phase-amber);">
+              <div class="s-nav-card-accent"></div>
+              <div class="s-nav-card-icon"><svg><use href="#ic-intersect"/></svg></div>
+              <div class="s-nav-card-body"><div class="s-nav-card-title">First Job Era</div><div class="s-nav-card-meta">Jul – Dec 2022 · 6 mo</div></div>
+              <div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div>
+            </div>
+            <div class="s-list-year-head"><span>2018</span></div>
+            <div class="s-nav-card" style="--nc:var(--phase-blue);">
+              <div class="s-nav-card-accent"></div>
+              <div class="s-nav-card-icon"><svg><use href="#ic-intersect"/></svg></div>
+              <div class="s-nav-card-body"><div class="s-nav-card-title">College Years</div><div class="s-nav-card-meta">Aug 2018 – May 2022 · 3 yr 9 mo</div></div>
+              <div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div>
+            </div>
+          </div>
+          <div class="s-tabs">
+            <div class="s-tab"><svg><use href="#ic-journal"/></svg><span>Journal</span></div>
+            <div class="s-tab"><svg><use href="#ic-habits"/></svg><span>Habits</span></div>
+            <div class="s-tab"><svg><use href="#ic-sun"/></svg><span>Today</span></div>
+            <div class="s-tab active"><div class="s-tab-icon"><svg><use href="#ic-book"/></svg></div><span>Story</span></div>
+            <div class="s-tab"><svg><use href="#ic-settings"/></svg><span>Settings</span></div>
+          </div>
+          <div class="s-home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B2: Memories tab -->
+    <div class="mockup-cell">
+      <div class="mockup-label">B2 — Memories List</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-b-hero">
+            <div class="s-b-hero-row">
+              <div style="font:800 16px/1 var(--ff-display);color:var(--s-header-text);">My Story</div>
+              <div class="s-hero-btn primary"><svg><use href="#ic-plus"/></svg>Memory</div>
+            </div>
+            <div class="s-b-life-bar-wrap">
+              <div class="s-b-life-label"><span>Life · 34%</span><span>12 memories</span></div>
+              <div class="s-b-life-track"><div class="s-b-life-fill"></div><div class="s-b-life-pin"></div></div>
+            </div>
+          </div>
+          <div class="s-toggle-bar">
+            <div class="s-toggle-chip">Phases</div>
+            <div class="s-toggle-chip active">Memories</div>
+            <div class="s-toggle-chip">All</div>
+          </div>
+          <div class="s-scroll">
+            <div class="s-list-year-head"><span>2025</span></div>
+            <div class="s-mem-row"><div class="s-mem-dot" style="--mc:var(--phase-emerald)"></div><div class="s-mem-body"><div class="s-mem-title">Promoted to Senior</div><div class="s-mem-meta">14 Mar 2025 · Work</div></div><div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div></div>
+            <div class="s-mem-row"><div class="s-mem-dot" style="--mc:var(--phase-amber)"></div><div class="s-mem-body"><div class="s-mem-title">Trip to Kyoto</div><div class="s-mem-meta">2 Jan 2025 · Travel</div></div><div class="s-mem-thumb" style="background:color-mix(in srgb,var(--phase-amber)18%,var(--s-soft))"></div><div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div></div>
+            <div class="s-list-year-head"><span>2024</span></div>
+            <div class="s-mem-row"><div class="s-mem-dot" style="--mc:var(--phase-rose)"></div><div class="s-mem-body"><div class="s-mem-title">Moved to new apartment</div><div class="s-mem-meta">15 Aug 2024 · Life</div></div><div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div></div>
+            <div class="s-mem-row"><div class="s-mem-dot" style="--mc:var(--phase-blue)"></div><div class="s-mem-body"><div class="s-mem-title">First marathon</div><div class="s-mem-meta">7 Apr 2024 · Fitness</div></div><div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div></div>
+            <div class="s-mem-row"><div class="s-mem-dot" style="--mc:var(--phase-cyan)"></div><div class="s-mem-body"><div class="s-mem-title">Bangkok weekend</div><div class="s-mem-meta">12 Mar 2024 · Travel</div></div><div class="s-mem-thumb" style="background:color-mix(in srgb,var(--phase-cyan)18%,var(--s-soft))"></div><div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div></div>
+            <div class="s-list-year-head"><span>2022</span></div>
+            <div class="s-mem-row"><div class="s-mem-dot" style="--mc:var(--phase-violet)"></div><div class="s-mem-body"><div class="s-mem-title">Graduation day</div><div class="s-mem-meta">14 May 2022 · Milestone</div></div><div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div></div>
+          </div>
+          <div class="s-tabs">
+            <div class="s-tab"><svg><use href="#ic-journal"/></svg><span>Journal</span></div>
+            <div class="s-tab"><svg><use href="#ic-habits"/></svg><span>Habits</span></div>
+            <div class="s-tab"><svg><use href="#ic-sun"/></svg><span>Today</span></div>
+            <div class="s-tab active"><div class="s-tab-icon"><svg><use href="#ic-book"/></svg></div><span>Story</span></div>
+            <div class="s-tab"><svg><use href="#ic-settings"/></svg><span>Settings</span></div>
+          </div>
+          <div class="s-home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B3: Phase detail drill-down -->
+    <div class="mockup-cell">
+      <div class="mockup-label">B3 — Phase Detail</div>
+      <div class="phone">
+        <div class="status-bar" style="background:color-mix(in srgb,var(--phase-violet)25%,var(--s-header-solid));color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-nav" style="background:color-mix(in srgb,var(--phase-violet)18%,var(--s-header-solid));">
+            <div class="s-nav-back"><svg><use href="#ic-back"/></svg></div>
+            <div class="s-nav-title">Phase</div>
+            <div class="s-nav-action"><svg><use href="#ic-pen"/></svg></div>
+            <div class="s-nav-action"><svg><use href="#ic-trash"/></svg></div>
+          </div>
+          <div class="s-phase-detail-hero">
+            <div class="s-phase-detail-eyebrow">Active Phase</div>
+            <div class="s-phase-detail-title">Building Career</div>
+            <div class="s-phase-detail-range">Jan 2023 – Present</div>
+            <div class="s-phase-detail-dur"><svg><use href="#ic-clock"/></svg>2 Years 7 months</div>
+          </div>
+          <div class="s-scroll" style="padding-bottom:20px;">
+            <div class="s-detail-section" style="margin-top:10px;">
+              <div class="s-detail-section-label">Notes</div>
+              <div style="font:400 12px/1.55 var(--ff-body);color:var(--s-text);">Focused on building professional skills and carving a path in product design.</div>
+            </div>
+            <div style="margin:10px 14px 4px;display:flex;align-items:center;justify-content:space-between;">
+              <div style="font:700 9px/1 var(--ff-body);text-transform:uppercase;letter-spacing:.12em;color:var(--s-muted);">Memories in this phase</div>
+              <div style="font:700 9px/1 var(--ff-body);color:var(--s-primary);">2</div>
+            </div>
+            <div class="s-mem-row"><div class="s-mem-dot" style="--mc:var(--phase-emerald)"></div><div class="s-mem-body"><div class="s-mem-title">Promoted to Senior</div><div class="s-mem-meta">14 Mar 2025</div></div><div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div></div>
+            <div class="s-mem-row" style="border-bottom:0;"><div class="s-mem-dot" style="--mc:var(--phase-amber)"></div><div class="s-mem-body"><div class="s-mem-title">Trip to Kyoto</div><div class="s-mem-meta">2 Jan 2025</div></div><div class="s-mem-thumb" style="background:color-mix(in srgb,var(--phase-amber)18%,var(--s-soft))"></div><div class="s-nav-card-chevron"><svg><use href="#ic-chevron-r"/></svg></div></div>
+            <div style="padding:10px 14px 0;">
+              <div class="s-btn-soft" style="height:40px;font-size:12px;"><svg style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:5px;"><use href="#ic-plus"/></svg>Add Memory to this Phase</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B4: Add Phase sheet -->
+    <div class="mockup-cell">
+      <div class="mockup-label">B4 — Add Phase Sheet</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div style="flex:1;background:var(--s-bg);opacity:.35;"></div>
+          <div class="s-sheet" style="padding-bottom:34px;">
+            <div class="s-handle"></div>
+            <div class="s-sheet-title">New Phase</div>
+            <div class="s-form-field">
+              <div class="s-form-label">Phase name</div>
+              <div class="s-form-input focus" style="display:flex;align-items:center;">My Next Chapter</div>
+            </div>
+            <div class="s-form-field">
+              <div class="s-form-label">Date range</div>
+              <div class="s-date-row">
+                <div class="s-date-chip" style="background:color-mix(in srgb,var(--s-primary)9%,var(--s-soft));border-color:color-mix(in srgb,var(--s-primary)30%,var(--s-line));">Aug 2025</div>
+                <div class="s-date-sep">→</div>
+                <div class="s-date-chip" style="color:var(--s-muted);">Ongoing</div>
+              </div>
+            </div>
+            <div class="s-form-field">
+              <div class="s-form-label">Color</div>
+              <div class="s-color-row">
+                <div class="s-color-dot sel" style="background:var(--phase-violet)"></div>
+                <div class="s-color-dot" style="background:var(--phase-blue)"></div>
+                <div class="s-color-dot" style="background:var(--phase-emerald)"></div>
+                <div class="s-color-dot" style="background:var(--phase-amber)"></div>
+                <div class="s-color-dot" style="background:var(--phase-rose)"></div>
+                <div class="s-color-dot" style="background:var(--phase-cyan)"></div>
+                <div class="s-color-dot" style="background:var(--phase-neutral)"></div>
+              </div>
+            </div>
+            <div class="s-form-field">
+              <div class="s-form-label">Description (optional)</div>
+              <div class="s-form-textarea" style="display:flex;align-items:flex-start;padding:9px 11px;color:var(--s-muted);">What is this chapter about?</div>
+            </div>
+            <div class="s-btn-primary">Create Phase</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B5: Delete confirm -->
+    <div class="mockup-cell">
+      <div class="mockup-label">B5 — Delete Confirm</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div style="flex:1;background:var(--s-bg);opacity:.35;"></div>
+          <div class="s-sheet" style="padding-bottom:34px;text-align:center;">
+            <div class="s-handle"></div>
+            <div style="width:44px;height:44px;border-radius:14px;background:color-mix(in srgb,var(--color-red-500)12%,var(--s-paper));border:1.5px solid color-mix(in srgb,var(--color-red-500)22%,var(--s-line));display:flex;align-items:center;justify-content:center;margin:4px auto 12px;">
+              <svg style="width:20px;height:20px;fill:none;stroke:var(--color-red-500);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-trash"/></svg>
+            </div>
+            <div style="font:750 16px/1.2 var(--ff-display);color:var(--s-ink);margin-bottom:7px;">Delete Phase?</div>
+            <div style="font:400 12px/1.5 var(--ff-body);color:var(--s-muted);max-width:200px;margin:0 auto 18px;">"Building Career" will be removed. Your memories are kept.</div>
+            <div class="s-btn-danger">Delete Phase</div>
+            <div class="s-btn-soft">Cancel</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B6: Empty state -->
+    <div class="mockup-cell">
+      <div class="mockup-label">B6 — Empty State</div>
+      <div class="phone">
+        <div class="status-bar" style="background:var(--s-header-solid);color:var(--s-header-text);"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-b-hero">
+            <div class="s-b-hero-row">
+              <div style="font:800 16px/1 var(--ff-display);color:var(--s-header-text);">My Story</div>
+            </div>
+            <div class="s-b-life-bar-wrap">
+              <div class="s-b-life-label"><span>Life · 34% lived</span><span>0 phases · 0 memories</span></div>
+              <div class="s-b-life-track"><div class="s-b-life-fill"></div><div class="s-b-life-pin"></div></div>
+            </div>
+          </div>
+          <div class="s-toggle-bar">
+            <div class="s-toggle-chip active">Phases</div>
+            <div class="s-toggle-chip">Memories</div>
+            <div class="s-toggle-chip">All</div>
+          </div>
+          <div class="s-empty" style="padding-bottom:80px;">
+            <div class="s-empty-icon"><svg><use href="#ic-book"/></svg></div>
+            <div class="s-empty-title">Your story begins here</div>
+            <div class="s-empty-sub">Add your first phase — a chapter that defined a season of your life.</div>
+            <div class="s-btn-primary" style="width:auto;padding:0 24px;"><svg style="width:14px;height:14px;fill:none;stroke:white;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:6px;"><use href="#ic-plus"/></svg>Add First Phase</div>
+            <div style="margin-top:10px;font:500 11px/1.4 var(--ff-body);color:var(--s-muted);">or</div>
+            <div style="margin-top:8px;font:700 11px/1 var(--ff-body);color:var(--s-primary);">Add a memory instead</div>
+          </div>
+          <div class="s-tabs">
+            <div class="s-tab"><svg><use href="#ic-journal"/></svg><span>Journal</span></div>
+            <div class="s-tab"><svg><use href="#ic-habits"/></svg><span>Habits</span></div>
+            <div class="s-tab"><svg><use href="#ic-sun"/></svg><span>Today</span></div>
+            <div class="s-tab active"><div class="s-tab-icon"><svg><use href="#ic-book"/></svg></div><span>Story</span></div>
+            <div class="s-tab"><svg><use href="#ic-settings"/></svg><span>Settings</span></div>
+          </div>
+          <div class="s-home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>
