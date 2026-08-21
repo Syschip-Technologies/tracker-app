@@ -1334,6 +1334,10 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
   }
 }
 
+function openMobileHabitLog(payload: { habitId: string; dateKey: string }) {
+  void openTodayModal(payload.habitId, payload.dateKey)
+}
+
 function openChart(habitId: string) {
   const habit = activeHabitsById.value[habitId];
   if (!habit) return;
@@ -1385,7 +1389,7 @@ function handleSaved() {
         :show-streak-pill="habitsShowStreakPill"
         @add="openCreate"
         @manage="openHabitsManager"
-        @log="openTodayModal"
+        @log="openMobileHabitLog"
         @edit="editHabit"
         @delete="queueDelete"
       />

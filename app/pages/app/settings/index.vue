@@ -8,6 +8,7 @@ const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 const { signOut, signingOut } = useSignOut()
 const { isNative, isPreview } = useMobileShellRuntime()
 const signOutConfirmOpen = ref(false)
+useMobileOverlayBack(signOutConfirmOpen, () => { signOutConfirmOpen.value = false })
 
 const destination = (path: string) => route.query.mobileShell === '1'
   ? { path, query: { mobileShell: '1' } }

@@ -17,6 +17,8 @@ type JournalSessionInfo = {
   maxDayDate: string;
   expiresAt: number;
   uploadPrefix: string;
+  maxItems: number;
+  remainingItems: number;
 };
 
 type StorySessionInfo = {
@@ -87,6 +89,7 @@ const banner = ref<string | null>(null);
 const bannerTone = ref<NoticeTone>('neutral');
 const uploadsAnchor = ref<HTMLElement | null>(null);
 const selectedDayDate = ref('');
+let syncingSelectedDay = false;
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
 
 function formatLongDate(dateKey: string) {
@@ -189,6 +192,10 @@ const activeBatchItems = computed(() => {
 const processingUpload = computed(() => queueRunning.value || rollbackRunning.value);
 const completedBatchCount = computed(() => activeBatchItems.value.filter((item) => item.status === 'done').length);
 const totalBatchCount = computed(() => activeBatchItems.value.length);
+const journalRemainingItems = computed(() => {
+  const current = session.value;
+  return current?.scope === 'journal' ? current.remainingItems : Number.POSITIVE_INFINITY;
+});
 
 const uploadPillClass = computed(() => {
   if (bannerTone.value === 'error') return 'border-red-500/35 bg-red-500/10';
@@ -330,6 +337,11 @@ function onPicked(e: Event) {
     input.value = '';
     if (!files.length) return;
     if (processingUpload.value) return;
+
+    if (isJournalSession.value && files.length > journalRemainingItems.value) {
+      setBannerMessage(`Only ${journalRemainingItems.value} media slot${journalRemainingItems.value === 1 ? '' : 's'} remaining for this day.`, { persistent: true, tone: 'warning' });
+      return;
+    }
 
     const validationMessage = validatePickedFiles(files);
     if (validationMessage) {
@@ -857,11 +869,27 @@ watch(
   (value) => {
     if (!value) return;
     if (value.scope === 'journal') {
-      selectedDayDate.value = value.dayDate;
+      if (!selectedDayDate.value || syncingSelectedDay) selectedDayDate.value = value.dayDate;
     }
   },
   { immediate: true }
 );
+
+watch(selectedDayDate, async (dayDate, previousDayDate) => {
+  if (!isJournalSession.value || !dayDate || !previousDayDate || dayDate === previousDayDate || syncingSelectedDay || processingUpload.value) return;
+  syncingSelectedDay = true;
+  try {
+    session.value = await $fetch<JournalSessionInfo>(`/api/media/upload-session/${encodeURIComponent(token.value)}`, {
+      query: { dayDate }
+    });
+    setBannerMessage(null);
+  } catch {
+    setBannerMessage('Could not load media for that day. Try again.', { persistent: true, tone: 'error' });
+    selectedDayDate.value = session.value?.scope === 'journal' ? session.value.dayDate : previousDayDate;
+  } finally {
+    syncingSelectedDay = false;
+  }
+});
 
 onBeforeUnmount(() => {
   clearBannerTimer();
@@ -904,6 +932,7 @@ onBeforeUnmount(() => {
               size="md"
               trigger-class="w-full"
               :max="journalMaxDayDate"
+              :disabled="processingUpload"
               aria-label="Select upload date"
             />
           </div>

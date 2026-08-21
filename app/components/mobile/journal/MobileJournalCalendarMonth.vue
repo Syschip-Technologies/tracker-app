@@ -75,7 +75,7 @@ const cellStyle = (dateKey: string) => {
   }
 }
 
-const hasLongJournal = (entry: DayEntry | undefined) => entry?.journalEntry != null
+const hasLongJournal = (entry: DayEntry | undefined) => Boolean(entry?.journalEntry?.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim())
 
 const hasDayIndicators = (entry: DayEntry | undefined) => (
   (entry?.mediaCount ?? 0) > 0 || hasLongJournal(entry)

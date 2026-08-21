@@ -195,6 +195,8 @@ const deleteConfirmOpen = computed({
   get: () => !!statusSettings.pendingDelete.value,
   set: value => { if (!value) statusSettings.pendingDelete.value = null }
 })
+useMobileOverlayBack(resetConfirmOpen, () => { resetConfirmOpen.value = false })
+useMobileOverlayBack(deleteConfirmOpen, () => { deleteConfirmOpen.value = false })
 
 const moveStatus = async (index: number, direction: -1 | 1) => {
   const target = index + direction

@@ -35,7 +35,6 @@ onMounted(async () => {
         <div aria-hidden="true" class="auth-loading-dots">
           <span /><span /><span />
         </div>
-        <span>Loading your day…</span>
       </div>
 
       <div v-else class="auth-splash-actions">

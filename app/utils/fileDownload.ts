@@ -10,6 +10,17 @@ export type ShareableFile = {
   uri: string
 }
 
+export function safeDownloadFileName(value: string | null | undefined, fallback = 'all-my-days-media') {
+  const raw = String(value ?? '').trim()
+  const safe = raw
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 160)
+    .trim()
+  return safe || fallback
+}
+
 const blobToBase64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader()
   reader.onerror = () => reject(reader.error ?? new Error('Could not read the generated file.'))

@@ -13,6 +13,7 @@ const props = withDefaults(defineProps<{
 
 const accessibleTitle = computed(() => props.title || 'Mobile dialog')
 const accessibleDescription = computed(() => props.description || 'Full screen mobile dialog')
+useMobileOverlayBack(open, () => { open.value = false })
 </script>
 
 <template>

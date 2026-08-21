@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const route = useRoute()
+const router = useRouter()
 
 const activeTab = computed(() => {
   if (route.path === '/app') return 'today'
@@ -12,6 +13,22 @@ const activeTab = computed(() => {
 })
 
 const showBottomTabs = computed(() => route.path === '/app/settings' || !route.path.startsWith('/app/settings/'))
+const overlayBackStack = useMobileOverlayBackStack()
+let nativeBackHandle: { remove: () => Promise<void> } | null = null
+
+onMounted(async () => {
+  if (!isCapacitorNativeRuntime()) return
+  const { App } = await import('@capacitor/app')
+  nativeBackHandle = await App.addListener('backButton', ({ canGoBack }) => {
+    const entry = overlayBackStack.value.at(-1)
+    if (entry) {
+      entry.close()
+      return
+    }
+    if (canGoBack) void router.back()
+  })
+})
+onBeforeUnmount(() => { void nativeBackHandle?.remove() })
 </script>
 
 <template>

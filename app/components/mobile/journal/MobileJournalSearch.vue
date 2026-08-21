@@ -3,6 +3,8 @@ import { countJournalSnippetMatches, parseJournalSnippetSegments } from '~/utils
 import { JOURNAL_SEARCH_MIN_CHARS } from '~~/lib/constants/search'
 
 const emit = defineEmits<{ close: []; select: [dateKey: string] }>()
+const searchOpen = ref(true)
+useMobileOverlayBack(searchOpen, () => { searchOpen.value = false; emit('close') })
 const searchField = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
 const { results, search, loading, error, reset } = useJournalSearch()
@@ -50,8 +52,9 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
         <input
           ref="searchInput"
           v-model="searchField"
-          type="search"
-          class="min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-[color:var(--mobile-ledger-faint)]"
+          type="text"
+          autocomplete="off"
+          class="min-w-0 flex-1 appearance-none bg-transparent text-[15px] font-medium outline-none placeholder:text-[color:var(--mobile-ledger-faint)]"
           placeholder="Search your journal"
         />
         <UButton

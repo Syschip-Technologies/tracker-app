@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { MediaKind } from '~~/lib/domain/media';
+import { extForMediaContentType, type MediaKind } from '~~/lib/domain/media';
+import { downloadBlob, safeDownloadFileName } from '~/utils/fileDownload';
 
 export type AppPhotoSlideshowItem = {
   id: string;
@@ -7,6 +8,7 @@ export type AppPhotoSlideshowItem = {
   posterUrl?: string;
   kind?: MediaKind;
   contentType?: string | null;
+  downloadName?: string | null;
   durationMs?: number | null;
   alt?: string;
 };
@@ -41,6 +43,10 @@ const modalOpen = computed({
   get: () => props.open,
   set: (value: boolean) => emit('update:open', value)
 });
+
+const appApi = useAppApi();
+const toast = useToast();
+const downloadBusy = ref(false);
 
 useFullscreenViewportLock(modalOpen);
 
@@ -88,6 +94,31 @@ const viewerChromeIconButtonClass = 'flex items-center justify-center rounded-[4
 function closeSlideshow() {
   pauseActiveVideo();
   modalOpen.value = false;
+}
+
+async function downloadActiveMedia() {
+  const item = activeItem.value;
+  if (!item || downloadBusy.value) return;
+
+  downloadBusy.value = true;
+  try {
+    const response = item.url.startsWith('/api/')
+      ? await appApi.fetchApi<Blob>(item.url, { responseType: 'blob' })
+      : await fetch(item.url, { credentials: 'include' }).then(async (result) => {
+          if (!result.ok) throw new Error('Could not download this media.')
+          return await result.blob()
+        });
+    const extension = extForMediaContentType(item.contentType || response.type || (item.kind === 'video' ? 'video/mp4' : 'image/jpeg'));
+    const fallback = `all-my-days-media-${item.id.slice(0, 8)}.${extension}`;
+    const baseName = safeDownloadFileName(item.downloadName, fallback.replace(/\.[^.]+$/, ''));
+    const fileName = /\.[a-z0-9]{2,5}$/i.test(baseName) ? baseName : `${baseName}.${extension}`;
+    const result = await downloadBlob(response, fileName);
+    toast.add({ title: 'Download ready', description: result.destination === 'documents' ? `Saved to ${result.displayPath}` : fileName, color: 'success' });
+  } catch (error) {
+    toast.add({ title: 'Download failed', description: error instanceof Error ? error.message : 'Could not download this media.', color: 'error' });
+  } finally {
+    downloadBusy.value = false;
+  }
 }
 
 function handleVideoControlsChange(visible: boolean) {
@@ -310,6 +341,7 @@ watch(
 watch(
   [modalOpen, activeIndex, activeItemKind],
   () => {
+    downloadBusy.value = false;
     activeVideoControlsVisible.value = true;
     retainActiveVideo();
     mobileChromeVisible.value = true;
@@ -383,15 +415,30 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <button
-            type="button"
-            class="pointer-events-auto h-8.5 w-8.5"
-            :class="viewerChromeIconButtonClass"
-            aria-label="Close viewer"
-            @click="closeSlideshow"
-          >
-            <UIcon name="i-solar-close-circle-bold" class="h-6 w-6" />
-          </button>
+          <div class="pointer-events-auto flex items-center gap-2">
+            <UButton
+              icon="i-lucide-download"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              class="h-9 w-9 justify-center rounded-full text-zinc-300 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              :loading="downloadBusy"
+              :disabled="downloadBusy"
+              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-4 shrink-0' }"
+              aria-label="Download media"
+              @click="downloadActiveMedia"
+            />
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              class="h-9 w-9 justify-center rounded-full text-zinc-300 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-4 shrink-0' }"
+              aria-label="Close viewer"
+              @click="closeSlideshow"
+            />
+          </div>
         </div>
 
         <div

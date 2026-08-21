@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{
   overlayTextClass?: string
   weekStartsOn?: number
   invalid?: boolean
+  disabled?: boolean
   ariaLabel?: string
 }>(), {
   modelValue: '',
@@ -37,6 +38,7 @@ const props = withDefaults(defineProps<{
   overlayTextClass: 'text-sm',
   weekStartsOn: 1,
   invalid: false,
+  disabled: false,
   ariaLabel: 'Select date'
 })
 
@@ -272,6 +274,7 @@ const focusInput = async () => {
         :placeholder="isEditing ? placeholder : ''"
         :aria-label="ariaLabel"
         :readonly="!isEditing"
+        :disabled="props.disabled"
         :class="[props.fitContent ? 'w-fit tabular-nums font-normal' : 'w-full tabular-nums font-normal', props.inputClass]"
         :ui="{
           base: [
@@ -325,6 +328,7 @@ const focusInput = async () => {
             overlayTextClass,
             !displayLabel ? 'text-muted' : undefined
           ]"
+          :disabled="props.disabled"
           @click="
             () => {
               isEditing = true
@@ -349,6 +353,7 @@ const focusInput = async () => {
             icon="i-lucide-calendar"
             color="neutral"
             variant="ghost"
+            :disabled="props.disabled"
             :size="calendarButtonSize"
             class="-my-0.5 rounded-full"
             :aria-label="ariaLabel"

@@ -42,6 +42,7 @@ const deleteConfirmOpen = computed({
   get: () => status.pendingDelete.value?.kind === 'option',
   set: value => { if (!value && status.pendingDelete.value?.kind === 'option') status.pendingDelete.value = null }
 })
+useMobileOverlayBack(deleteConfirmOpen, () => { deleteConfirmOpen.value = false })
 
 const moveOption = (index: number, direction: -1 | 1) => {
   const next = index + direction

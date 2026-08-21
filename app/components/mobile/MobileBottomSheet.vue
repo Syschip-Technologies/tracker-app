@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
 
 const accessibleTitle = computed(() => props.title || 'Mobile sheet')
 const accessibleDescription = computed(() => props.description || 'Bottom sheet dialog')
+useMobileOverlayBack(open, () => { open.value = false })
 </script>
 
 <template>

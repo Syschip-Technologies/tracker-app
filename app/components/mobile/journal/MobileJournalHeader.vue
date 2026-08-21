@@ -24,7 +24,7 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
 </script>
 
 <template>
-  <header class="-mt-[var(--mobile-shell-content-top-safe,0px)] px-[var(--mobile-page-x)] pb-4 pt-[max(14px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
+  <header class="-mt-[var(--native-safe-area-top)] px-[var(--mobile-page-x)] pb-3 pt-[max(8px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
     <div class="flex items-center gap-2">
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <UButton

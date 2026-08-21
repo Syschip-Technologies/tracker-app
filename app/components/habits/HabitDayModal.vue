@@ -36,6 +36,7 @@ const { weekStartsOn } = useUserPreferences();
 const mobileSheetElement = ref<HTMLElement | null>(null);
 let mobileSheetPreviousFocus: HTMLElement | null = null;
 const mobileSheetDragY = ref(0);
+const mobileOverlayOpen = computed(() => Boolean(props.mobile && props.open));
 let mobileSheetDragStartY: number | null = null;
 let mobileStepDelay: ReturnType<typeof setTimeout> | null = null;
 let mobileStepInterval: ReturnType<typeof setInterval> | null = null;
@@ -104,6 +105,8 @@ const mobileDateLabel = computed(() => {
   const calendarDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(date);
   return `${weekday}, ${calendarDate}`;
 });
+const mobileWeekdayLabel = computed(() => mobileDateLabel.value.split(',')[0] || '');
+const mobileCalendarDateLabel = computed(() => mobileDateLabel.value.split(',').slice(1).join(',').trim());
 
 const canMoveForward = computed(() => Boolean(props.date && props.date < today.value));
 
@@ -123,6 +126,7 @@ function closeMobileSheet() {
   flushMobileAutosave();
   emit('update:open', false);
 }
+useMobileOverlayBack(mobileOverlayOpen, closeMobileSheet);
 
 function startMobileSheetDrag(event: PointerEvent) {
   mobileSheetDragStartY = event.clientY;
@@ -999,7 +1003,7 @@ watch(total, (value, previous) => {
 <template>
   <Teleport v-if="props.mobile" to="body">
     <Transition name="mobile-habit-sheet" @after-leave="emit('closed')">
-      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self="closeMobileSheet">
+      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @pointerdown.self="closeMobileSheet" @click.self="closeMobileSheet">
         <section
           ref="mobileSheetElement"
           class="mobile-habit-sheet"
@@ -1019,7 +1023,10 @@ watch(total, (value, previous) => {
           />
           <div class="mobile-habit-date-stepper">
             <button type="button" aria-label="Previous day" @click="moveDate(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button>
-            <div><strong>{{ mobileDateLabel }}</strong></div>
+            <div>
+              <span>{{ mobileWeekdayLabel }}</span>
+              <strong>{{ mobileCalendarDateLabel }}</strong>
+            </div>
             <button type="button" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)"><UIcon name="i-lucide-chevron-right" class="size-4" /></button>
           </div>
 

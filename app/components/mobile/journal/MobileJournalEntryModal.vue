@@ -14,6 +14,7 @@ type DayMediaItem = {
   source: 'desktop' | 'phone'
   createdAt: string
   originalContentType: string
+  originalFilename?: string | null
   originalUrl: string
   thumbUrl: string
   width: number | null
@@ -51,9 +52,18 @@ const mediaItems = ref<DayMediaItem[]>([])
 const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
+const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
+const failedUploadFiles = ref<File[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
+const summaryInput = ref<HTMLTextAreaElement | null>(null)
+const summaryHeight = ref(40)
+const lastWorkspace = ref<'journal' | 'media'>('journal')
+const mediaDragId = ref<string | null>(null)
+const mediaDragOverId = ref<string | null>(null)
 const overviewPanel = ref<HTMLElement | null>(null)
 const workspaceNav = ref<HTMLElement | null>(null)
+const toolbarScrollActive = ref(false)
+let toolbarScrollTimer: ReturnType<typeof setTimeout> | null = null
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
@@ -76,8 +86,12 @@ const weekdayLabel = computed(() => new Intl.DateTimeFormat(undefined, { weekday
 const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(dateValue.value))
 const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.value}`)
 const canMoveNext = computed(() => props.dateKey < useTodayKeyState().value)
-const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
+const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
 const composerExpanded = computed(() => activeWorkspace.value !== null)
+const summaryDrawerHeight = computed(() => {
+  const growth = Math.max(0, summaryHeight.value - 40)
+  return `min(calc(24rem + ${growth}px),calc(100dvh - var(--native-safe-area-top)))`
+})
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
   { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
@@ -168,6 +182,7 @@ const syncFromEntry = async (resetWorkspace: boolean) => {
   draftRevision = 0
   savedRevision = 0
   await nextTick()
+  resizeSummary()
   syncDraft = false
 }
 const loadMedia = async () => {
@@ -224,7 +239,7 @@ const uploadFile = async (file: File) => {
     throw new Error('Media upload failed.')
   }
   try {
-    mediaItems.value = (await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, { method: 'POST', body: { mediaId, mediaKind: prepared.mediaKind, originalPathname, thumbPathname, originalWidth: prepared.originalWidth, originalHeight: prepared.originalHeight, thumbWidth: prepared.previewWidth, thumbHeight: prepared.previewHeight, durationMs: prepared.durationMs, posterTimeMs: prepared.posterTimeMs } })).items ?? []
+    mediaItems.value = (await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, { method: 'POST', body: { mediaId, mediaKind: prepared.mediaKind, originalFilename: file.name || null, originalPathname, thumbPathname, originalWidth: prepared.originalWidth, originalHeight: prepared.originalHeight, thumbWidth: prepared.previewWidth, thumbHeight: prepared.previewHeight, durationMs: prepared.durationMs, posterTimeMs: prepared.posterTimeMs } })).items ?? []
     emitMediaSummary()
   } catch (cause) { await Promise.all([cleanupBlob(originalPathname), cleanupBlob(thumbPathname)]); throw cause }
 }
@@ -234,16 +249,124 @@ const handleFiles = async (event: Event) => {
   const files = Array.from(input.files ?? []).slice(0, remaining)
   input.value = ''
   if (!remaining) return
-  uploading.value = true; mediaError.value = ''
-  try { for (const file of files) await uploadFile(file) }
-  catch (cause) { mediaError.value = cause instanceof Error ? cause.message : 'Could not upload this media.' }
-  finally { uploading.value = false }
+  uploading.value = true
+  mediaError.value = ''
+  failedUploadFiles.value = []
+  uploadProgress.value = { current: 0, total: files.length, completed: 0, failed: 0 }
+  for (const [index, file] of files.entries()) {
+    uploadProgress.value.current = index + 1
+    try {
+      await uploadFile(file)
+      uploadProgress.value.completed += 1
+    } catch (cause) {
+      uploadProgress.value.failed += 1
+      failedUploadFiles.value.push(file)
+      mediaError.value = cause instanceof Error ? cause.message : 'Could not upload this media.'
+    }
+  }
+  uploading.value = false
+  uploadProgress.value.current = 0
+}
+
+const retryFailedUploads = async () => {
+  const files = [...failedUploadFiles.value]
+  if (!files.length || uploading.value) return
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
+  const retryFiles = files.slice(0, remaining)
+  failedUploadFiles.value = []
+  mediaError.value = ''
+  uploading.value = true
+  uploadProgress.value = { current: 0, total: retryFiles.length, completed: 0, failed: 0 }
+  for (const [index, file] of retryFiles.entries()) {
+    uploadProgress.value.current = index + 1
+    try {
+      await uploadFile(file)
+      uploadProgress.value.completed += 1
+    } catch (cause) {
+      uploadProgress.value.failed += 1
+      failedUploadFiles.value.push(file)
+      mediaError.value = cause instanceof Error ? cause.message : 'Could not upload this media.'
+    }
+  }
+  uploading.value = false
+  uploadProgress.value.current = 0
 }
 const removeMedia = async (item: DayMediaItem) => {
   const previous = mediaItems.value
   mediaItems.value = previous.filter(candidate => candidate.id !== item.id); emitMediaSummary()
   try { await $fetch(`/api/day/${props.dateKey}/media/${item.id}`, { method: 'DELETE' }) }
   catch (cause) { mediaItems.value = previous; emitMediaSummary(); mediaError.value = cause instanceof Error ? cause.message : 'Could not remove this media.' }
+}
+
+const reorderMedia = async (fromId: string, toId: string) => {
+  if (fromId === toId) return
+  const fromIndex = mediaItems.value.findIndex(item => item.id === fromId)
+  const toIndex = mediaItems.value.findIndex(item => item.id === toId)
+  if (fromIndex < 0 || toIndex < 0) return
+  const previous = [...mediaItems.value]
+  const next = [...mediaItems.value]
+  const [moved] = next.splice(fromIndex, 1)
+  if (!moved) return
+  next.splice(toIndex, 0, moved)
+  mediaItems.value = next
+  emitMediaSummary()
+  try {
+    await $fetch(`/api/day/${props.dateKey}/media/order`, { method: 'PUT', body: { mediaIds: next.map(item => item.id) } })
+  } catch (cause) {
+    mediaItems.value = previous
+    emitMediaSummary()
+    mediaError.value = cause instanceof Error ? cause.message : 'Could not save media order.'
+  }
+}
+
+const updateMediaDragOver = (event: PointerEvent) => {
+  if (!mediaDragId.value) return
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-media-id]')
+  const targetId = target?.dataset.mediaId ?? null
+  mediaDragOverId.value = targetId && targetId !== mediaDragId.value ? targetId : null
+}
+
+const finishMediaDrag = () => {
+  const fromId = mediaDragId.value
+  const toId = mediaDragOverId.value
+  mediaDragId.value = null
+  mediaDragOverId.value = null
+  if (fromId && toId) void reorderMedia(fromId, toId)
+  window.removeEventListener('pointermove', updateMediaDragOver)
+  window.removeEventListener('pointerup', finishMediaDrag)
+  window.removeEventListener('pointercancel', finishMediaDrag)
+}
+
+const startMediaDrag = (event: PointerEvent, id: string) => {
+  if (uploading.value || mediaItems.value.length < 2) return
+  mediaDragId.value = id
+  mediaDragOverId.value = null
+  ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
+  window.addEventListener('pointermove', updateMediaDragOver)
+  window.addEventListener('pointerup', finishMediaDrag)
+  window.addEventListener('pointercancel', finishMediaDrag)
+}
+
+const keyboardReorderMedia = (event: KeyboardEvent, id: string) => {
+  if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) return
+  event.preventDefault()
+  const index = mediaItems.value.findIndex(item => item.id === id)
+  const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1
+  const target = mediaItems.value[index + delta]
+  if (target) void reorderMedia(id, target.id)
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', updateMediaDragOver)
+  window.removeEventListener('pointerup', finishMediaDrag)
+  window.removeEventListener('pointercancel', finishMediaDrag)
+  if (toolbarScrollTimer) clearTimeout(toolbarScrollTimer)
+})
+
+const revealToolbarScrollbar = () => {
+  toolbarScrollActive.value = true
+  if (toolbarScrollTimer) clearTimeout(toolbarScrollTimer)
+  toolbarScrollTimer = setTimeout(() => { toolbarScrollActive.value = false }, 1100)
 }
 const openViewer = (index: number) => { slideshowIndex.value = index; slideshowOpen.value = true }
 const selectedOption = (seriesId: string) => findJournalStatusOption(
@@ -259,18 +382,38 @@ const openWorkspace = async (tab: 'journal' | 'media') => {
 }
 const selectContentTab = (tab: 'journal' | 'media') => {
   activeWorkspace.value = tab
+  lastWorkspace.value = tab
+}
+const expandLastWorkspace = () => {
+  activeWorkspace.value = lastWorkspace.value
 }
 const returnToOverview = async () => {
   activeWorkspace.value = null
   await nextTick()
   overviewPanel.value?.focus()
 }
+
+function resizeSummary() {
+  const input = summaryInput.value
+  if (!input) return
+  input.style.height = 'auto'
+  const lineHeight = 20
+  const padding = 16
+  const maxHeight = lineHeight * 5 + padding
+  const nextHeight = Math.min(Math.max(lineHeight + padding, input.scrollHeight), maxHeight)
+  input.style.height = `${nextHeight}px`
+  input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden'
+  summaryHeight.value = nextHeight
+}
+
+watch(summary, () => nextTick(resizeSummary))
 </script>
 
 <template>
   <MobileAdaptiveModal
     :open="props.open"
     :expanded="composerExpanded"
+    :collapsed-height="summaryDrawerHeight"
     :title="dateLabel"
     description="Edit this day."
     @update:open="value => { if (!value) close() }"
@@ -281,7 +424,7 @@ const returnToOverview = async () => {
       :class="composerExpanded ? 'pt-[var(--native-safe-area-top)]' : ''"
       style="background: var(--mobile-ledger-header)"
     >
-      <div class="grid h-16 grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center px-2">
+      <div class="grid h-16 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center px-2">
         <UButton
           v-if="composerExpanded"
           icon="i-lucide-chevron-down"
@@ -292,8 +435,17 @@ const returnToOverview = async () => {
           aria-label="Back to day overview"
           @click="returnToOverview"
         />
-        <span v-else aria-hidden="true" />
-        <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-1">
+        <UButton
+          v-else
+          icon="i-lucide-chevron-up"
+          size="xs"
+          color="neutral"
+          variant="soft"
+          :class="[headerButtonClass, 'justify-self-start rounded-lg']"
+          aria-label="Open journal workspace"
+          @click="expandLastWorkspace"
+        />
+        <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-2">
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
@@ -405,9 +557,11 @@ const returnToOverview = async () => {
           <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Day summary</h3>
         </div>
         <textarea
+          ref="summaryInput"
           v-model="summary"
+          rows="1"
           maxlength="500"
-          class="mobile-journal-summary h-14 w-full resize-none bg-transparent px-[var(--mobile-page-x)] py-2 text-base font-medium leading-6 text-[color:var(--mobile-ledger-heading)] outline-none"
+          class="mobile-journal-summary w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
           placeholder="How was your day?"
         />
       </section>
@@ -514,30 +668,49 @@ const returnToOverview = async () => {
             base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none'
           }"
         >
-          <UEditorToolbar
-            :editor="editor"
-            :items="editorToolbarItems"
-            size="sm"
-            variant="ghost"
-            class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-2"
-            :ui="{ base: 'flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain touch-pan-x' }"
-          />
+          <div
+            class="mobile-editor-toolbar-scroll shrink-0 overflow-x-auto border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
+            :data-scroll-active="toolbarScrollActive"
+            @pointerdown="revealToolbarScrollbar"
+            @focusin="revealToolbarScrollbar"
+            @scroll="revealToolbarScrollbar"
+          >
+            <UEditorToolbar
+              :editor="editor"
+              :items="editorToolbarItems"
+              size="sm"
+              variant="ghost"
+              class="min-w-max px-2 py-2"
+              :ui="{ base: 'w-max min-w-full flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
+            />
+          </div>
         </UEditor>
       </ClientOnly>
 
       <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
         <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
-        <div v-if="uploading" class="mb-3 flex justify-center">
-          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-primary" aria-live="polite">
-            <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-            Uploading
+        <div v-if="uploading || uploadProgress.failed" class="mb-3 flex justify-center">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary" aria-live="polite">
+            <UIcon v-if="uploading" name="i-lucide-loader-circle" class="size-4 animate-spin" />
+            <UIcon v-else name="i-lucide-alert-circle" class="size-4 text-error" />
+            <span v-if="uploading">Uploading {{ uploadProgress.current }}/{{ uploadProgress.total }}</span>
+            <span v-else>{{ uploadProgress.completed }}/{{ uploadProgress.total }} uploaded</span>
           </span>
+          <UButton
+            v-if="!uploading && failedUploadFiles.length"
+            label="Retry"
+            size="xs"
+            color="primary"
+            variant="ghost"
+            class="ml-1 font-extrabold"
+            @click="retryFailedUploads"
+          />
         </div>
         <div v-if="mediaLoading" class="grid grid-cols-2 gap-2.5">
           <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
         </div>
         <div v-else class="grid grid-cols-2 gap-2.5">
-          <div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
+          <div v-for="(item, index) in mediaItems" :key="item.id" :data-media-id="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]" :class="mediaDragOverId === item.id ? 'ring-2 ring-primary' : ''">
             <button
               type="button"
               class="h-full w-full"
@@ -558,15 +731,25 @@ const returnToOverview = async () => {
               color="neutral"
               variant="ghost"
               class="absolute right-1 top-1 size-6 rounded-full bg-black/65 p-0 text-white hover:bg-black/75 active:bg-black/80"
-              :ui="{ leadingIcon: 'size-3.5' }"
+              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3.5 shrink-0' }"
               :aria-label="`Remove media ${index + 1}`"
               @click.stop="removeMedia(item)"
             />
+            <button
+              type="button"
+              class="absolute left-1 top-1 flex size-7 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              :aria-label="`Reorder media ${index + 1}`"
+              :aria-grabbed="mediaDragId === item.id"
+              @pointerdown.prevent.stop="startMediaDrag($event, item.id)"
+              @keydown="keyboardReorderMedia($event, item.id)"
+            >
+              <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
+            </button>
           </div>
           <button
             type="button"
             class="group flex aspect-square items-center justify-center rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:bg-primary/15 disabled:opacity-40"
-            :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
+              :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
             aria-label="Add media"
             @click="fileInput?.click()"
           >
