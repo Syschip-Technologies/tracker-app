@@ -5,6 +5,7 @@ type AppApiOptions = {
   headers?: HeadersInit
   credentials?: RequestCredentials
   signal?: AbortSignal
+  responseType?: 'json' | 'blob' | 'text' | 'arrayBuffer'
 }
 
 const API_PATH_RE = /^\/api(\/|$)/

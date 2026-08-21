@@ -670,7 +670,28 @@ const bars = computed<ChartBar[]>(() => {
 const mobileBars = computed(() => bars.value.slice(-180));
 const mobileChartDense = computed(() => mobileBars.value.length > 31);
 const mobileLabelStride = computed(() => Math.max(1, Math.ceil(mobileBars.value.length / 7)));
-const showMobileBarLabel = (index: number) => index === mobileBars.value.length - 1 || index % mobileLabelStride.value === 0;
+const mobileLabelIndices = computed(() => {
+  const selected: number[] = [];
+  const minGap = Math.max(2, Math.ceil(mobileBars.value.length / 8));
+  for (let index = 0; index < mobileBars.value.length; index += mobileLabelStride.value) {
+    if (!selected.length || index - selected[selected.length - 1]! >= minGap) selected.push(index);
+  }
+  const last = mobileBars.value.length - 1;
+  if (last >= 0 && (selected.length === 0 || last - selected[selected.length - 1]! >= minGap)) selected.push(last);
+  const currentIndex = mobileBars.value.findIndex((bar) => bar.start <= today.value && bar.end >= today.value);
+  if (currentIndex >= 0 && !selected.includes(currentIndex)) {
+    const nearest = selected.reduce<number | null>((best, index) => (
+      best == null || Math.abs(index - currentIndex) < Math.abs(best - currentIndex) ? index : best
+    ), null);
+    if (nearest != null && Math.abs(nearest - currentIndex) < minGap) {
+      selected.splice(selected.indexOf(nearest), 1);
+    }
+    selected.push(currentIndex);
+    selected.sort((a, b) => a - b);
+  }
+  return new Set(selected);
+});
+const showMobileBarLabel = (index: number) => mobileLabelIndices.value.has(index);
 const mobileChartMaximum = computed(() => {
   const values = mobileBars.value.flatMap((bar) => [bar.actual, bar.required ?? 0]);
   return Math.max(1, ...values.filter((value) => Number.isFinite(value)));
@@ -679,6 +700,10 @@ const mobileBarHeight = (bar: ChartBar) => `${Math.max(bar.actual > 0 ? 4 : 1, (
 const mobileGoalHeight = computed(() => {
   const goal = [...mobileBars.value].reverse().find((bar) => bar.required != null)?.required ?? null;
   return goal == null ? null : `${Math.min(100, Math.max(0, (goal / mobileChartMaximum.value) * 100))}%`;
+});
+const mobileAxisTicks = computed(() => {
+  const max = mobileChartMaximum.value;
+  return [max, max / 2, 0].map(value => formatNumberTrim(value, value % 1 ? 1 : 0));
 });
 
 const chartHeight = ref(320);
@@ -2435,16 +2460,27 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       />
     </div>
 
-    <div class="mobile-embedded-chart-presets" aria-label="Chart range">
-      <UButton
-        v-for="preset in (['1w', '1m', '3m', '6m'] as const)"
-        :key="preset"
-        color="neutral"
+    <div class="flex items-center justify-between gap-2">
+      <UFieldGroup size="xs">
+        <UButton label="Rolling" :color="rangeMode === 'recent' ? 'primary' : 'neutral'" :variant="rangeMode === 'recent' ? 'subtle' : 'soft'" @click="rangeMode = 'recent'" />
+        <UButton label="Year" :color="rangeMode === 'calendar' ? 'primary' : 'neutral'" :variant="rangeMode === 'calendar' ? 'subtle' : 'soft'" @click="rangeMode = 'calendar'" />
+      </UFieldGroup>
+      <USelectMenu
+        v-if="rangeMode === 'calendar'"
+        :model-value="range.kind === 'calendar' ? range.year : undefined"
+        :items="yearListDesc"
         size="xs"
-        :variant="range.kind === 'recent' && range.preset === preset ? 'solid' : 'soft'"
-        :disabled="isRecentPresetDisabled(preset)"
-        @click="selectRecentPreset(preset)"
-      >{{ preset.toUpperCase() }}</UButton>
+        class="min-w-20"
+        aria-label="Chart year"
+        @update:model-value="value => selectCalendarYear(Number(value))"
+      />
+      <div v-else class="flex items-center gap-1">
+        <UButton v-for="preset in (['1w', '1m', '3m', '6m', '1y', 'all'] as const)" :key="preset" :label="preset === 'all' ? 'All' : preset.toUpperCase()" color="neutral" size="xs" :variant="range.kind === 'recent' && range.preset === preset ? 'solid' : 'soft'" :disabled="preset !== 'all' && isRecentPresetDisabled(preset)" @click="selectRecentPreset(preset)" />
+      </div>
+    </div>
+    <div class="flex items-center justify-end gap-1.5">
+      <UButton size="xs" color="neutral" :variant="showGoalLine ? 'subtle' : 'ghost'" icon="i-lucide-target" :aria-pressed="showGoalLine" aria-label="Toggle goal line" @click="showGoalLine = !showGoalLine">Goal</UButton>
+      <UButton size="xs" color="neutral" :variant="showBarColors ? 'subtle' : 'ghost'" icon="i-lucide-palette" :aria-pressed="showBarColors" aria-label="Toggle bar colors" @click="showBarColors = !showBarColors">Colors</UButton>
     </div>
 
     <div v-if="error" class="mobile-embedded-chart-error">{{ error }}</div>
@@ -2453,17 +2489,17 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
         <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin motion-reduce:animate-none" />
         <span>Loading chart</span>
       </div>
-      <div class="mobile-embedded-chart-plot" :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }">
-        <span v-if="mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }"><small>Goal</small></span>
-        <div v-for="(bar, index) in mobileBars" :key="`${bar.start}:${bar.end}`" class="mobile-embedded-chart-column">
-          <span class="mobile-embedded-chart-bar" :data-tone="bar.color" :style="{ height: mobileBarHeight(bar) }" />
-          <small v-if="showMobileBarLabel(index)">{{ formatDateCompact(bar.start) }}</small>
+      <div class="flex min-w-0 gap-2">
+        <div class="flex w-7 shrink-0 flex-col justify-between pb-7 pt-1 text-right text-[8px] tabular-nums text-[color:var(--mobile-ledger-faint)]" aria-hidden="true">
+          <span v-for="tick in mobileAxisTicks" :key="tick">{{ tick }}</span>
         </div>
-      </div>
-      <div class="mobile-embedded-chart-legend">
-        <span><i data-tone="success" />Met</span>
-        <span><i data-tone="warning" />Below</span>
-        <span><i class="goal" />Goal</span>
+        <div class="mobile-embedded-chart-plot min-w-0 flex-1" :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }">
+          <span v-if="showGoalLine && mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }"><small>Goal</small></span>
+          <div v-for="(bar, index) in mobileBars" :key="`${bar.start}:${bar.end}`" class="mobile-embedded-chart-column">
+            <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: mobileBarHeight(bar) }" />
+            <small v-if="showMobileBarLabel(index)">{{ formatDateCompact(bar.start) }}</small>
+          </div>
+        </div>
       </div>
     </div>
 

@@ -70,6 +70,7 @@ type DayMediaItem = {
   source: 'desktop' | 'phone';
   createdAt: string;
   originalContentType: string;
+  originalFilename?: string | null;
   originalUrl: string;
   thumbUrl: string;
   width: number | null;
@@ -218,6 +219,7 @@ const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   posterUrl: withCacheVersion(item.thumbUrl, item.createdAt),
   kind: item.mediaKind,
   contentType: item.originalContentType,
+  downloadName: item.originalFilename,
   durationMs: item.durationMs,
   alt: ''
 })));

@@ -120,7 +120,7 @@ const visibleTags = computed(() => {
               {{ tag.label }}
             </span>
             <span v-if="(props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
-              <UIcon name="i-lucide-images" class="size-3" />{{ props.entry?.mediaCount }}
+              <UIcon name="i-lucide-camera" class="size-3" />{{ props.entry?.mediaCount }}
             </span>
           </div>
         </div>

@@ -6,8 +6,10 @@ const props = withDefaults(defineProps<{
   summary: HabitCardSummary
   showStreak?: boolean
   metricCharacterCount?: number
+  selected?: boolean
 }>(), {
-  showStreak: true
+  showStreak: true,
+  selected: false
 })
 
 const presentation = computed(() => presentMobileHabitRow(props.summary))
@@ -22,6 +24,7 @@ const rowStyle = computed(() => ({
     type="button"
     class="mobile-habits-row"
     :data-tone="summary.progress.ring.tone"
+    :data-selected="props.selected ? 'true' : undefined"
     :data-emphasized="summary.hasCurrentPeriodEntries || presentation.isComplete || summary.progress.ring.tone === 'error' ? 'true' : undefined"
     :style="rowStyle"
     :aria-label="`${summary.title}. ${summary.statusLabel}. ${summary.progress.summaryLabel}. ${summary.cadenceLabel}`"
