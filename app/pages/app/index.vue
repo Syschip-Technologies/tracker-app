@@ -431,11 +431,17 @@ const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: H
     ...previousSummary.completed,
     ...previousSummary.behind
   ].find((item) => item.habitId === habitId);
-  const nextItem = [...nextSummary.completed, ...nextSummary.behind]
+  const nextItem = [
+    ...nextSummary.dueToday,
+    ...nextSummary.inProgress,
+    ...nextSummary.completed,
+    ...nextSummary.behind
+  ]
     .find((item) => item.habitId === habitId);
 
   if (!previousItem || !nextItem) return;
-  if (previousItem.bucket === nextItem.bucket) return;
+  const progressChanged = Math.abs(previousItem.progressFill - nextItem.progressFill) > 0.001;
+  if (previousItem.bucket === nextItem.bucket && (!useMobileShell.value || !progressChanged)) return;
 
   homeHabitCompletionAnimationTokens.value = {
     ...homeHabitCompletionAnimationTokens.value,

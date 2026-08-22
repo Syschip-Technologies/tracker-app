@@ -40,6 +40,8 @@ const emit = defineEmits<{
 
 const { journalStatusSeries, journalTags } = useUserPreferences()
 const supabaseUser = useSupabaseUser()
+const { visible: keyboardVisible } = useNativeKeyboardState()
+const haptics = useNativeHaptics()
 const summary = ref('')
 const journalEntry = ref('')
 const statusSelections = ref<JournalStatusSelections>({})
@@ -59,7 +61,9 @@ const summaryInput = ref<HTMLTextAreaElement | null>(null)
 const summaryHeight = ref(40)
 const lastWorkspace = ref<'journal' | 'media'>('journal')
 const mediaDragId = ref<string | null>(null)
-const mediaDragOverId = ref<string | null>(null)
+const mediaDragPreview = ref<{ item: DayMediaItem; x: number; y: number } | null>(null)
+const mediaDragSnapshot = ref<DayMediaItem[] | null>(null)
+const uploadFailureDismissed = ref(false)
 const overviewPanel = ref<HTMLElement | null>(null)
 const workspaceNav = ref<HTMLElement | null>(null)
 const toolbarScrollActive = ref(false)
@@ -72,6 +76,10 @@ let draftRevision = 0
 let savedRevision = 0
 let savePromise: Promise<void> | null = null
 let mediaLoadRevision = 0
+let mediaLongPressTimer: ReturnType<typeof setTimeout> | null = null
+let mediaPointerStart: { x: number; y: number; id: number } | null = null
+let suppressMediaClick = false
+let suppressMediaClickTimer: ReturnType<typeof setTimeout> | null = null
 
 const authUserId = computed(() => {
   const user = supabaseUser.value as { sub?: string; id?: string } | null
@@ -111,6 +119,10 @@ const mediaLauncherDescription = computed(() => {
   return labels.join(' · ')
 })
 const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
+const uploadFailureSummary = computed(() => {
+  const count = failedUploadFiles.value.length
+  return count === 1 ? 'One upload could not be added.' : `${count} uploads could not be added.`
+})
 const tagControlLabel = computed(() => {
   if (!selectedTags.value.length) {
     return journalTags.value.some(tag => tag.enabled) ? 'Add tags' : 'Create tags'
@@ -177,12 +189,13 @@ const syncFromEntry = async (resetWorkspace: boolean) => {
   picker.value = null
   if (props.example) mediaItems.value = []
   mediaError.value = ''
+  uploadFailureDismissed.value = false
   saveState.value = null
   saveError.value = ''
   draftRevision = 0
   savedRevision = 0
   await nextTick()
-  resizeSummary()
+  scheduleSummaryResize()
   syncDraft = false
 }
 const loadMedia = async () => {
@@ -252,16 +265,16 @@ const handleFiles = async (event: Event) => {
   uploading.value = true
   mediaError.value = ''
   failedUploadFiles.value = []
+  uploadFailureDismissed.value = false
   uploadProgress.value = { current: 0, total: files.length, completed: 0, failed: 0 }
   for (const [index, file] of files.entries()) {
     uploadProgress.value.current = index + 1
     try {
       await uploadFile(file)
       uploadProgress.value.completed += 1
-    } catch (cause) {
+    } catch {
       uploadProgress.value.failed += 1
       failedUploadFiles.value.push(file)
-      mediaError.value = cause instanceof Error ? cause.message : 'Could not upload this media.'
     }
   }
   uploading.value = false
@@ -273,8 +286,10 @@ const retryFailedUploads = async () => {
   if (!files.length || uploading.value) return
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
   const retryFiles = files.slice(0, remaining)
+  if (!retryFiles.length) return
   failedUploadFiles.value = []
   mediaError.value = ''
+  uploadFailureDismissed.value = false
   uploading.value = true
   uploadProgress.value = { current: 0, total: retryFiles.length, completed: 0, failed: 0 }
   for (const [index, file] of retryFiles.entries()) {
@@ -282,10 +297,9 @@ const retryFailedUploads = async () => {
     try {
       await uploadFile(file)
       uploadProgress.value.completed += 1
-    } catch (cause) {
+    } catch {
       uploadProgress.value.failed += 1
       failedUploadFiles.value.push(file)
-      mediaError.value = cause instanceof Error ? cause.message : 'Could not upload this media.'
     }
   }
   uploading.value = false
@@ -296,6 +310,19 @@ const removeMedia = async (item: DayMediaItem) => {
   mediaItems.value = previous.filter(candidate => candidate.id !== item.id); emitMediaSummary()
   try { await $fetch(`/api/day/${props.dateKey}/media/${item.id}`, { method: 'DELETE' }) }
   catch (cause) { mediaItems.value = previous; emitMediaSummary(); mediaError.value = cause instanceof Error ? cause.message : 'Could not remove this media.' }
+}
+
+const persistMediaOrder = async (previous: DayMediaItem[]) => {
+  const next = [...mediaItems.value]
+  if (next.every((item, index) => item.id === previous[index]?.id)) return
+  emitMediaSummary()
+  try {
+    await $fetch(`/api/day/${props.dateKey}/media/order`, { method: 'PUT', body: { mediaIds: next.map(item => item.id) } })
+  } catch (cause) {
+    mediaItems.value = previous
+    emitMediaSummary()
+    mediaError.value = cause instanceof Error ? cause.message : 'Could not save media order. Your previous order was restored.'
+  }
 }
 
 const reorderMedia = async (fromId: string, toId: string) => {
@@ -309,42 +336,94 @@ const reorderMedia = async (fromId: string, toId: string) => {
   if (!moved) return
   next.splice(toIndex, 0, moved)
   mediaItems.value = next
-  emitMediaSummary()
-  try {
-    await $fetch(`/api/day/${props.dateKey}/media/order`, { method: 'PUT', body: { mediaIds: next.map(item => item.id) } })
-  } catch (cause) {
-    mediaItems.value = previous
-    emitMediaSummary()
-    mediaError.value = cause instanceof Error ? cause.message : 'Could not save media order.'
-  }
+  await persistMediaOrder(previous)
+}
+
+const moveDraggedMediaTo = (targetId: string | null) => {
+  const fromId = mediaDragId.value
+  if (!fromId || !targetId || targetId === fromId) return
+  const fromIndex = mediaItems.value.findIndex(item => item.id === fromId)
+  const toIndex = mediaItems.value.findIndex(item => item.id === targetId)
+  if (fromIndex < 0 || toIndex < 0) return
+  const next = [...mediaItems.value]
+  const [moved] = next.splice(fromIndex, 1)
+  if (moved) next.splice(toIndex, 0, moved)
+  mediaItems.value = next
 }
 
 const updateMediaDragOver = (event: PointerEvent) => {
   if (!mediaDragId.value) return
+  event.preventDefault()
+  mediaDragPreview.value = mediaDragPreview.value ? { ...mediaDragPreview.value, x: event.clientX, y: event.clientY } : null
   const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-media-id]')
-  const targetId = target?.dataset.mediaId ?? null
-  mediaDragOverId.value = targetId && targetId !== mediaDragId.value ? targetId : null
+  moveDraggedMediaTo(target?.dataset.mediaId ?? null)
 }
 
-const finishMediaDrag = () => {
-  const fromId = mediaDragId.value
-  const toId = mediaDragOverId.value
+const finishMediaDrag = (event?: PointerEvent) => {
+  const previous = mediaDragSnapshot.value
   mediaDragId.value = null
-  mediaDragOverId.value = null
-  if (fromId && toId) void reorderMedia(fromId, toId)
+  mediaDragPreview.value = null
+  mediaDragSnapshot.value = null
+  mediaPointerStart = null
+  if (suppressMediaClickTimer) clearTimeout(suppressMediaClickTimer)
+  suppressMediaClick = event?.type !== 'pointercancel'
+  if (suppressMediaClick) {
+    suppressMediaClickTimer = setTimeout(() => { suppressMediaClick = false }, 0)
+  }
+  if (previous) void persistMediaOrder(previous)
   window.removeEventListener('pointermove', updateMediaDragOver)
   window.removeEventListener('pointerup', finishMediaDrag)
   window.removeEventListener('pointercancel', finishMediaDrag)
 }
 
-const startMediaDrag = (event: PointerEvent, id: string) => {
-  if (uploading.value || mediaItems.value.length < 2) return
+const activateMediaDrag = (event: PointerEvent, id: string, trigger: HTMLElement) => {
+  const item = mediaItems.value.find(candidate => candidate.id === id)
+  if (!item) return
   mediaDragId.value = id
-  mediaDragOverId.value = null
-  ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
+  mediaDragSnapshot.value = [...mediaItems.value]
+  mediaDragPreview.value = { item, x: event.clientX, y: event.clientY }
+  void haptics.impact('light')
+  event.preventDefault()
+  try {
+    trigger.setPointerCapture?.(event.pointerId)
+  } catch {
+    // A long press may finish before pointer capture becomes available.
+  }
   window.addEventListener('pointermove', updateMediaDragOver)
   window.addEventListener('pointerup', finishMediaDrag)
   window.addEventListener('pointercancel', finishMediaDrag)
+}
+
+const startMediaPress = (event: PointerEvent, id: string) => {
+  if (uploading.value || mediaItems.value.length < 2 || event.button > 0) return
+  const trigger = event.currentTarget as HTMLElement
+  mediaPointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
+  mediaLongPressTimer = setTimeout(() => activateMediaDrag(event, id, trigger), 360)
+}
+
+const moveMediaPress = (event: PointerEvent) => {
+  if (mediaDragId.value) return updateMediaDragOver(event)
+  const start = mediaPointerStart
+  if (!start || start.id !== event.pointerId) return
+  if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 9 && mediaLongPressTimer) {
+    clearTimeout(mediaLongPressTimer)
+    mediaLongPressTimer = null
+  }
+}
+
+const endMediaPress = (event: PointerEvent) => {
+  if (mediaLongPressTimer) clearTimeout(mediaLongPressTimer)
+  mediaLongPressTimer = null
+  if (!mediaDragId.value) mediaPointerStart = null
+  if (mediaDragId.value && mediaPointerStart?.id === event.pointerId) finishMediaDrag(event)
+}
+
+const openMediaFromTile = (index: number) => {
+  if (suppressMediaClick) {
+    suppressMediaClick = false
+    return
+  }
+  openViewer(index)
 }
 
 const keyboardReorderMedia = (event: KeyboardEvent, id: string) => {
@@ -357,10 +436,12 @@ const keyboardReorderMedia = (event: KeyboardEvent, id: string) => {
 }
 
 onBeforeUnmount(() => {
+  if (mediaLongPressTimer) clearTimeout(mediaLongPressTimer)
   window.removeEventListener('pointermove', updateMediaDragOver)
   window.removeEventListener('pointerup', finishMediaDrag)
   window.removeEventListener('pointercancel', finishMediaDrag)
   if (toolbarScrollTimer) clearTimeout(toolbarScrollTimer)
+  if (suppressMediaClickTimer) clearTimeout(suppressMediaClickTimer)
 })
 
 const revealToolbarScrollbar = () => {
@@ -397,13 +478,19 @@ function resizeSummary() {
   const input = summaryInput.value
   if (!input) return
   input.style.height = 'auto'
-  const lineHeight = 20
-  const padding = 16
+  const styles = window.getComputedStyle(input)
+  const lineHeight = Number.parseFloat(styles.lineHeight) || 20
+  const padding = (Number.parseFloat(styles.paddingTop) || 0) + (Number.parseFloat(styles.paddingBottom) || 0)
   const maxHeight = lineHeight * 5 + padding
-  const nextHeight = Math.min(Math.max(lineHeight + padding, input.scrollHeight), maxHeight)
+  const contentHeight = Math.max(lineHeight, input.scrollHeight - padding)
+  const nextHeight = Math.min(Math.max(lineHeight + padding, Math.ceil(contentHeight / lineHeight) * lineHeight + padding), maxHeight)
   input.style.height = `${nextHeight}px`
   input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden'
   summaryHeight.value = nextHeight
+}
+
+function scheduleSummaryResize() {
+  requestAnimationFrame(() => requestAnimationFrame(resizeSummary))
 }
 
 watch(summary, () => nextTick(resizeSummary))
@@ -418,13 +505,14 @@ watch(summary, () => nextTick(resizeSummary))
     description="Edit this day."
     @update:open="value => { if (!value) close() }"
     @close:prevent="composerExpanded ? returnToOverview() : close()"
+    @after:enter="scheduleSummaryResize"
   >
     <header
       class="shrink-0 border-b border-white/10 text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]"
-      :class="composerExpanded ? 'pt-[var(--native-safe-area-top)]' : ''"
+      :class="composerExpanded || keyboardVisible ? 'pt-[var(--native-safe-area-top)]' : ''"
       style="background: var(--mobile-ledger-header)"
     >
-      <div class="grid h-16 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center px-2">
+      <div class="grid h-16 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center px-3.5">
         <UButton
           v-if="composerExpanded"
           icon="i-lucide-chevron-down"
@@ -445,13 +533,13 @@ watch(summary, () => nextTick(resizeSummary))
           aria-label="Open journal workspace"
           @click="expandLastWorkspace"
         />
-        <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-2">
+        <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-3">
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
-            variant="soft"
-            :class="[headerButtonClass, 'shrink-0 justify-center rounded-lg']"
+            variant="ghost"
+            class="shrink-0 justify-center rounded-lg !bg-transparent !text-white hover:!bg-white/10 active:!bg-white/15 disabled:!bg-transparent disabled:!text-white/30"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
@@ -464,8 +552,8 @@ watch(summary, () => nextTick(resizeSummary))
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
-            variant="soft"
-            :class="[headerButtonClass, 'shrink-0 justify-center rounded-lg']"
+            variant="ghost"
+            class="shrink-0 justify-center rounded-lg !bg-transparent !text-white hover:!bg-white/10 active:!bg-white/15 disabled:!bg-transparent disabled:!text-white/30"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -485,9 +573,8 @@ watch(summary, () => nextTick(resizeSummary))
       <div
         v-if="composerExpanded"
         ref="workspaceNav"
-        class="px-[var(--mobile-page-x)] py-3 outline-none"
+        class="px-[var(--mobile-page-x)] py-1.5 outline-none"
         tabindex="-1"
-        aria-label="Journal entry workspace"
       >
         <div
           class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 p-1 ring-1 ring-inset ring-primary/25"
@@ -561,7 +648,7 @@ watch(summary, () => nextTick(resizeSummary))
           v-model="summary"
           rows="1"
           maxlength="500"
-          class="mobile-journal-summary w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+          class="mobile-journal-summary w-full resize-none overflow-hidden bg-[color:var(--mobile-ledger-field)] px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
           placeholder="How was your day?"
         />
       </section>
@@ -689,33 +776,34 @@ watch(summary, () => nextTick(resizeSummary))
 
       <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
         <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
-        <div v-if="uploading || uploadProgress.failed" class="mb-3 flex justify-center">
+        <div v-if="uploading" class="mb-3 flex justify-center">
           <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary" aria-live="polite">
-            <UIcon v-if="uploading" name="i-lucide-loader-circle" class="size-4 animate-spin" />
-            <UIcon v-else name="i-lucide-alert-circle" class="size-4 text-error" />
-            <span v-if="uploading">Uploading {{ uploadProgress.current }}/{{ uploadProgress.total }}</span>
-            <span v-else>{{ uploadProgress.completed }}/{{ uploadProgress.total }} uploaded</span>
+            <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+            <span>Uploading {{ uploadProgress.current }}/{{ uploadProgress.total }}</span>
           </span>
-          <UButton
-            v-if="!uploading && failedUploadFiles.length"
-            label="Retry"
-            size="xs"
-            color="primary"
-            variant="ghost"
-            class="ml-1 font-extrabold"
-            @click="retryFailedUploads"
-          />
+        </div>
+        <div v-if="failedUploadFiles.length && !uploadFailureDismissed" class="mb-3 flex items-center gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="status">
+          <UIcon name="i-lucide-alert-circle" class="size-4 shrink-0" />
+          <span class="min-w-0 flex-1">{{ uploadFailureSummary }}</span>
+          <UButton label="Retry" size="xs" color="error" variant="ghost" class="font-extrabold" @click="retryFailedUploads" />
+          <UButton icon="i-lucide-x" size="xs" color="error" variant="ghost" class="size-7" aria-label="Dismiss upload failure" @click="uploadFailureDismissed = true" />
         </div>
         <div v-if="mediaLoading" class="grid grid-cols-2 gap-2.5">
           <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
         </div>
-        <div v-else class="grid grid-cols-2 gap-2.5">
-          <div v-for="(item, index) in mediaItems" :key="item.id" :data-media-id="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]" :class="mediaDragOverId === item.id ? 'ring-2 ring-primary' : ''">
+        <TransitionGroup v-else tag="div" name="media-grid" class="grid grid-cols-2 gap-2.5">
+          <div v-for="(item, index) in mediaItems" :key="item.id" :data-media-id="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)] transition-transform duration-150 motion-reduce:transition-none" :class="mediaDragId === item.id ? 'scale-[0.96] opacity-35 ring-2 ring-primary' : ''">
             <button
               type="button"
-              class="h-full w-full"
-              :aria-label="`Open media ${index + 1}`"
-              @click="openViewer(index)"
+              class="h-full w-full touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+              :aria-label="`Open media ${index + 1}. Long press to reorder.`"
+              :aria-describedby="mediaItems.length > 1 ? 'media-reorder-instructions' : undefined"
+              @pointerdown="startMediaPress($event, item.id)"
+              @pointermove="moveMediaPress"
+              @pointerup="endMediaPress"
+              @pointercancel="endMediaPress"
+              @keydown="keyboardReorderMedia($event, item.id)"
+              @click="openMediaFromTile(index)"
             >
               <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
               <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
@@ -735,18 +823,9 @@ watch(summary, () => nextTick(resizeSummary))
               :aria-label="`Remove media ${index + 1}`"
               @click.stop="removeMedia(item)"
             />
-            <button
-              type="button"
-              class="absolute left-1 top-1 flex size-7 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-              :aria-label="`Reorder media ${index + 1}`"
-              :aria-grabbed="mediaDragId === item.id"
-              @pointerdown.prevent.stop="startMediaDrag($event, item.id)"
-              @keydown="keyboardReorderMedia($event, item.id)"
-            >
-              <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
-            </button>
           </div>
           <button
+            key="add-media"
             type="button"
             class="group flex aspect-square items-center justify-center rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:bg-primary/15 disabled:opacity-40"
               :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
@@ -758,8 +837,16 @@ watch(summary, () => nextTick(resizeSummary))
               <span>Add</span>
             </span>
           </button>
+        </TransitionGroup>
+        <p v-if="mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
+        <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-md border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
+          <img :src="mediaDragPreview.item.thumbUrl" alt="" class="h-full w-full object-cover">
         </div>
-        <p v-if="mediaError" class="mt-3 text-sm font-semibold text-error" role="alert">{{ mediaError }}</p>
+        <div v-if="mediaError" class="mt-3 flex items-center gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="alert">
+          <UIcon name="i-lucide-alert-circle" class="size-4 shrink-0" />
+          <span class="min-w-0 flex-1">{{ mediaError }}</span>
+          <UButton icon="i-lucide-x" size="xs" color="error" variant="ghost" class="size-7" aria-label="Dismiss media error" @click="mediaError = ''" />
+        </div>
       </section>
     </div>
   </MobileAdaptiveModal>

@@ -47,7 +47,7 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
         aria-label="Back to journal"
         @click="emit('close')"
       />
-      <div class="flex min-h-11 flex-1 items-center gap-2 rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
+      <div class="flex min-h-11 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
         <UIcon name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
         <input
           ref="searchInput"
@@ -63,7 +63,7 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
           size="xs"
           color="neutral"
           variant="ghost"
-          class="size-7 rounded-full text-[color:var(--mobile-ledger-muted)]"
+          class="size-7 shrink-0 rounded-full text-[color:var(--mobile-ledger-muted)]"
           aria-label="Clear search"
           @click="searchField = ''"
         />
