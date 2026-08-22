@@ -214,6 +214,8 @@ const saveTags = async () => {
 <template>
   <MobileBottomSheet
     :open="props.picker !== null && manager === null"
+    :layer="110"
+    journal-toned
     :title="props.picker?.type === 'tags' ? 'Tags' : activeSeries?.label"
     :description="props.picker?.type === 'tags' ? 'Choose any tags that fit this day.' : 'Choose the option that feels closest.'"
     @update:open="value => { if (!value) emit('close') }"
@@ -225,7 +227,7 @@ const saveTags = async () => {
         size="xs"
         color="neutral"
         variant="ghost"
-        class="min-h-8 px-2.5 font-bold text-[color:var(--mobile-ledger-text)]"
+        class="min-h-8 px-2.5 font-bold text-[color:var(--mobile-ledger-header-text)]"
         :aria-label="`Edit ${activeSeries.label} options`"
         @click="openStatusManager(activeSeries)"
       />
@@ -235,13 +237,13 @@ const saveTags = async () => {
         size="xs"
         color="neutral"
         variant="ghost"
-        class="min-h-8 px-2.5 font-bold text-[color:var(--mobile-ledger-text)]"
+        class="min-h-8 px-2.5 font-bold text-[color:var(--mobile-ledger-header-text)]"
         aria-label="Edit tags"
         @click="openTagManager"
       />
     </template>
 
-    <div v-if="activeSeries" class="grid grid-cols-2 gap-2 pt-3">
+    <div v-if="activeSeries" class="grid grid-cols-2 gap-2 pt-2">
       <button
         v-for="option in activeSeries.options"
         :key="option.id"
@@ -265,7 +267,7 @@ const saveTags = async () => {
       </button>
     </div>
 
-    <div v-else-if="props.picker?.type === 'tags'" class="pt-3">
+    <div v-else-if="props.picker?.type === 'tags'" class="pt-2">
       <div v-if="enabledTags.length" class="grid grid-cols-2 gap-2">
         <button
           v-for="tag in enabledTags"
@@ -300,6 +302,8 @@ const saveTags = async () => {
 
   <MobileBottomSheet
     :open="manager !== null"
+    :layer="120"
+    journal-toned
     :title="manager === 'tags' ? 'Edit tags' : `Edit ${statusDraft?.label || 'mood'}`"
     description="Rename, recolor, or reorder your choices."
     :dismissible="!saving"

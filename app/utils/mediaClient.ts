@@ -390,29 +390,44 @@ export async function normalizeOriginalImage(file: File) {
 
 export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; quality?: number } = {}) {
   const { maxDim = 512, quality = 0.82 } = opts;
-
-  let bitmap: ImageBitmap;
+  let bitmap: ImageBitmap | null = null;
+  let objectUrl: string | null = null;
+  let imageEl: HTMLImageElement | null = null;
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
-  } catch {
-    bitmap = await createImageBitmap(file);
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
+    } catch {
+      try {
+        bitmap = await createImageBitmap(file);
+      } catch {
+        objectUrl = URL.createObjectURL(file);
+        imageEl = await loadImageElement(objectUrl);
+      }
+    }
+
+    const sourceWidth = bitmap?.width ?? imageEl?.naturalWidth ?? 0;
+    const sourceHeight = bitmap?.height ?? imageEl?.naturalHeight ?? 0;
+    if (!sourceWidth || !sourceHeight) throw new Error('Image decode failed');
+    const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable');
+    if (bitmap) ctx.drawImage(bitmap, 0, 0, width, height);
+    else if (imageEl) ctx.drawImage(imageEl, 0, 0, width, height);
+    else throw new Error('Image decode failed');
+
+    const thumbBlob = await blobFromCanvas(canvas, quality);
+    return new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' });
+  } finally {
+    bitmap?.close();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
-
-  const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
-
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas unavailable');
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-
-  const thumbBlob = await blobFromCanvas(canvas, quality);
-  return new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' });
 }
 
 export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFile> {

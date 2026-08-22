@@ -1022,12 +1022,12 @@ watch(total, (value, previous) => {
             @pointercancel="finishMobileSheetDrag"
           />
           <div class="mobile-habit-date-stepper">
-            <button type="button" aria-label="Previous day" @click="moveDate(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button>
+            <UButton icon="i-lucide-chevron-left" size="xs" color="neutral" variant="ghost" class="!bg-transparent" aria-label="Previous day" @click="moveDate(-1)" />
             <div>
               <span>{{ mobileWeekdayLabel }}</span>
               <strong>{{ mobileCalendarDateLabel }}</strong>
             </div>
-            <button type="button" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)"><UIcon name="i-lucide-chevron-right" class="size-4" /></button>
+            <UButton icon="i-lucide-chevron-right" size="xs" color="neutral" variant="ghost" class="!bg-transparent" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)" />
           </div>
 
           <div class="mobile-habit-sheet-heading">

@@ -7,6 +7,8 @@ const props = withDefaults(defineProps<{
   state?: 'unlogged' | 'progress' | 'done' | 'behind'
   tone?: 'success' | 'warning' | 'error' | 'neutral'
   resolution?: 'completed' | 'behind'
+  previousProgress?: number
+  animationToken?: number
 }>(), {
   progress: 0,
   state: 'unlogged',
@@ -17,7 +19,26 @@ const boundedProgress = computed(() => Math.min(100, Math.max(0, props.progress)
 const terminalProgress = computed(() => (
   props.state === 'done' || props.state === 'behind' || Boolean(props.resolution)
 ))
-const renderedProgress = computed(() => terminalProgress.value ? 100 : boundedProgress.value)
+const targetProgress = computed(() => terminalProgress.value ? 100 : boundedProgress.value)
+const renderedProgress = ref(targetProgress.value)
+
+watch(
+  () => [props.animationToken, props.resolution, props.previousProgress, targetProgress.value] as const,
+  async ([animationToken, _resolution, previousProgress, target]) => {
+    if (!import.meta.client || !animationToken || previousProgress === undefined) {
+      renderedProgress.value = target
+      return
+    }
+    renderedProgress.value = Math.min(100, Math.max(0, previousProgress))
+    await nextTick()
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      renderedProgress.value = target
+      return
+    }
+    requestAnimationFrame(() => { renderedProgress.value = target })
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

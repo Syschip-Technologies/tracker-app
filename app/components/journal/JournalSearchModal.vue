@@ -135,7 +135,8 @@ const handleSelect = (date: string) => {
             ref="journal-search-input"
             v-model="searchField"
             placeholder="Search Entries..."
-            class="w-full"
+            class="min-w-0 flex-1"
+            :ui="{ root: 'min-w-0 flex-1', base: 'min-w-0' }"
             autofocus
           />
           <UButton

@@ -28,7 +28,13 @@ type Filter = {
 
 type DisplayHabitItem = HomeHabitSummaryItem & {
   transientResolution?: {
-    targetBucket: 'completed' | 'behind'
+    targetBucket: HomeHabitBucket
+    fromProgress: number
+    animationToken: number
+  }
+  transientFill?: {
+    fromProgress: number
+    animationToken: number
   }
 }
 
@@ -36,7 +42,9 @@ type ResolutionTransition = {
   item: HomeHabitSummaryItem
   sourceBucket: HomeHabitBucket
   sourceIndex: number
-  targetBucket: 'completed' | 'behind'
+  targetBucket: HomeHabitBucket
+  fromProgress: number
+  animationToken: number
 }
 
 const RESOLUTION_HANDOFF_MS = 1680
@@ -56,11 +64,14 @@ const activeConfig = computed(() => filters.find((filter) => filter.key === acti
 const previousItemsById = ref<Record<string, { bucket: HomeHabitBucket; index: number; item: HomeHabitSummaryItem }>>({})
 const resolutionTransitions = ref<Record<string, ResolutionTransition>>({})
 const resolutionTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const inlineFillTransitions = ref<Record<string, { fromProgress: number; animationToken: number }>>({})
+const inlineFillTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const usedCompletionTokens = new Map<string, number>()
 
 const displaySections = computed<Record<HomeHabitBucket, DisplayHabitItem[]>>(() => {
   const sections: Record<HomeHabitBucket, DisplayHabitItem[]> = {
-    'due-today': [...props.summary.dueToday],
-    'in-progress': [...props.summary.inProgress],
+    'due-today': props.summary.dueToday.filter((item) => resolutionTransitions.value[item.habitId]?.targetBucket !== 'due-today'),
+    'in-progress': props.summary.inProgress.filter((item) => resolutionTransitions.value[item.habitId]?.targetBucket !== 'in-progress'),
     completed: props.summary.completed.filter((item) => resolutionTransitions.value[item.habitId]?.targetBucket !== 'completed'),
     behind: props.summary.behind.filter((item) => resolutionTransitions.value[item.habitId]?.targetBucket !== 'behind')
   }
@@ -72,7 +83,18 @@ const displaySections = computed<Record<HomeHabitBucket, DisplayHabitItem[]>>(()
     sourceItems.splice(insertionIndex, 0, {
       ...transition.item,
       bucket: transition.sourceBucket,
-      transientResolution: { targetBucket: transition.targetBucket }
+      transientResolution: {
+        targetBucket: transition.targetBucket,
+        fromProgress: transition.fromProgress,
+        animationToken: transition.animationToken
+      }
+    })
+  }
+
+  for (const bucket of filters.map(filter => filter.key)) {
+    sections[bucket] = sections[bucket].map((item) => {
+      const transientFill = inlineFillTransitions.value[item.habitId]
+      return transientFill ? { ...item, transientFill } : item
     })
   }
 
@@ -91,7 +113,12 @@ const stateFor = (item: HomeHabitSummaryItem) => {
   if (item.bucket === 'in-progress') return 'progress'
   return 'unlogged'
 }
-const resolutionFor = (item: DisplayHabitItem) => item.transientResolution?.targetBucket
+const resolutionFor = (item: DisplayHabitItem) => {
+  const targetBucket = item.transientResolution?.targetBucket
+  return targetBucket === 'completed' || targetBucket === 'behind' ? targetBucket : undefined
+}
+const previousProgressFor = (item: DisplayHabitItem) => item.transientResolution?.fromProgress ?? item.transientFill?.fromProgress
+const animationTokenFor = (item: DisplayHabitItem) => item.transientResolution?.animationToken ?? item.transientFill?.animationToken
 
 const clearResolutionTransition = (habitId: string) => {
   const timer = resolutionTimers.get(habitId)
@@ -102,6 +129,17 @@ const clearResolutionTransition = (habitId: string) => {
   if (!resolutionTransitions.value[habitId]) return
   const { [habitId]: _removed, ...next } = resolutionTransitions.value
   resolutionTransitions.value = next
+}
+
+const clearInlineFillTransition = (habitId: string) => {
+  const timer = inlineFillTimers.get(habitId)
+  if (timer) {
+    clearTimeout(timer)
+    inlineFillTimers.delete(habitId)
+  }
+  if (!inlineFillTransitions.value[habitId]) return
+  const { [habitId]: _removed, ...next } = inlineFillTransitions.value
+  inlineFillTransitions.value = next
 }
 
 const chooseFilter = async (filter: Filter) => {
@@ -115,7 +153,7 @@ const chooseFilter = async (filter: Filter) => {
 
 watch(
   () => [props.summary, props.completionAnimationTokens] as const,
-  ([summary]) => {
+  ([summary, completionAnimationTokens]) => {
     const nextItemsById: Record<string, { bucket: HomeHabitBucket; index: number; item: HomeHabitSummaryItem }> = {}
     const sectionEntries = filters.map((filter) => ({ key: filter.key, items: summary[filter.items] }))
 
@@ -126,10 +164,11 @@ watch(
     }
 
     const previousMap = previousItemsById.value
-    for (const targetBucket of ['completed', 'behind'] as const) {
-      for (const item of summary[targetBucket]) {
+    for (const section of sectionEntries) {
+      for (const item of section.items) {
         const previous = previousMap[item.habitId]
-        if (!previous || previous.bucket === targetBucket || resolutionTransitions.value[item.habitId]) continue
+        const animationToken = completionAnimationTokens[item.habitId] ?? 0
+        if (!previous || previous.bucket === section.key || resolutionTransitions.value[item.habitId] || !animationToken || animationToken <= (usedCompletionTokens.get(item.habitId) ?? 0)) continue
 
         resolutionTransitions.value = {
           ...resolutionTransitions.value,
@@ -137,13 +176,30 @@ watch(
             item,
             sourceBucket: previous.bucket,
             sourceIndex: previous.index,
-            targetBucket
+            targetBucket: section.key,
+            fromProgress: previous.item.progressFill * 100,
+            animationToken
           }
         }
+        usedCompletionTokens.set(item.habitId, animationToken)
         resolutionTimers.set(item.habitId, setTimeout(() => {
           clearResolutionTransition(item.habitId)
         }, RESOLUTION_HANDOFF_MS))
       }
+    }
+
+    for (const [habitId, latest] of Object.entries(nextItemsById)) {
+      const previous = previousMap[habitId]
+      const animationToken = completionAnimationTokens[habitId] ?? 0
+      const progressChanged = previous && Math.abs(previous.item.progressFill - latest.item.progressFill) > 0.001
+      if (!previous || previous.bucket !== latest.bucket || !progressChanged || !animationToken || animationToken <= (usedCompletionTokens.get(habitId) ?? 0)) continue
+      clearInlineFillTransition(habitId)
+      inlineFillTransitions.value = {
+        ...inlineFillTransitions.value,
+        [habitId]: { fromProgress: previous.item.progressFill * 100, animationToken }
+      }
+      usedCompletionTokens.set(habitId, animationToken)
+      inlineFillTimers.set(habitId, setTimeout(() => clearInlineFillTransition(habitId), 720))
     }
 
     for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
@@ -165,6 +221,8 @@ watch(
 onBeforeUnmount(() => {
   for (const timer of resolutionTimers.values()) clearTimeout(timer)
   resolutionTimers.clear()
+  for (const timer of inlineFillTimers.values()) clearTimeout(timer)
+  inlineFillTimers.clear()
 })
 
 const openHabit = (habitId: string) => {
@@ -228,6 +286,8 @@ const openHabit = (habitId: string) => {
             :state="stateFor(item)"
             :tone="item.progressTone"
             :resolution="resolutionFor(item)"
+            :previous-progress="previousProgressFor(item)"
+            :animation-token="animationTokenFor(item)"
             @click="openHabit(item.habitId)"
           />
         </TransitionGroup>
