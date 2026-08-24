@@ -47,7 +47,7 @@ const activeSeries = computed(() => {
   if (picker?.type !== 'status') return null
   return enabledSeries.value.find(series => series.id === picker.seriesId) ?? null
 })
-const pickerOptionClass = 'flex min-h-10 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]'
+const pickerOptionClass = 'flex min-h-11 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]'
 const pickerOptionStateClass = (selected: boolean) => selected
   ? 'text-[color:var(--mobile-ledger-heading)]'
   : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'
@@ -227,7 +227,7 @@ const saveTags = async () => {
         size="xs"
         color="neutral"
         variant="ghost"
-        class="min-h-8 px-2.5 font-bold text-[color:var(--mobile-ledger-header-text)]"
+        class="min-h-11 min-w-11 px-2.5 font-bold text-[color:var(--mobile-ledger-header-text)]"
         :aria-label="`Edit ${activeSeries.label} options`"
         @click="openStatusManager(activeSeries)"
       />
@@ -237,7 +237,7 @@ const saveTags = async () => {
         size="xs"
         color="neutral"
         variant="ghost"
-        class="min-h-8 px-2.5 font-bold text-[color:var(--mobile-ledger-header-text)]"
+        class="min-h-11 min-w-11 px-2.5 font-bold text-[color:var(--mobile-ledger-header-text)]"
         aria-label="Edit tags"
         @click="openTagManager"
       />
@@ -258,7 +258,8 @@ const saveTags = async () => {
       </button>
       <button
         type="button"
-        class="col-span-2 mt-1 flex min-h-10 items-center justify-center gap-2 rounded-md text-xs font-bold text-[color:var(--mobile-ledger-text)] transition-colors hover:bg-[color:var(--mobile-ledger-field)]"
+        :class="[pickerOptionClass, 'col-span-2 mt-1 justify-center', pickerOptionStateClass(!props.statusSelections[activeSeries.id])]"
+        :style="!props.statusSelections[activeSeries.id] ? journalSelectedStyle('blue') : undefined"
         :aria-pressed="!props.statusSelections[activeSeries.id]"
         @click="clearStatus(activeSeries.id)"
       >
@@ -295,7 +296,7 @@ const saveTags = async () => {
 
     <template v-if="props.picker?.type === 'tags' && enabledTags.length" #footer>
       <div class="flex justify-center">
-        <UButton size="lg" label="Done" class="min-w-32 justify-center" @click="emit('close')" />
+        <UButton size="lg" label="Done" class="min-h-11 min-w-32 justify-center" @click="emit('close')" />
       </div>
     </template>
   </MobileBottomSheet>
@@ -317,7 +318,7 @@ const saveTags = async () => {
       >
         <button
           type="button"
-          class="size-8 shrink-0 rounded-full border border-black/5 shadow-sm"
+          class="size-11 shrink-0 rounded-full border border-black/5 shadow-sm"
           :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }"
           :aria-label="`Change ${option.label || 'option'} color`"
           @click="option.swatch = cycleSwatch(option.swatch)"
@@ -329,10 +330,10 @@ const saveTags = async () => {
           :aria-label="`${statusDraft.label} option ${index + 1}`"
         />
         <div class="flex">
-          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="ghost" class="size-8 text-[color:var(--mobile-ledger-text)]" :disabled="index === 0" :aria-label="`Move ${option.label || 'option'} up`" @click="statusDraft.options = move(statusDraft.options, index, -1)" />
-          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="ghost" class="size-8 text-[color:var(--mobile-ledger-text)]" :disabled="index === statusDraft.options.length - 1" :aria-label="`Move ${option.label || 'option'} down`" @click="statusDraft.options = move(statusDraft.options, index, 1)" />
+          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="ghost" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="index === 0" :aria-label="`Move ${option.label || 'option'} up`" @click="statusDraft.options = move(statusDraft.options, index, -1)" />
+          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="ghost" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="index === statusDraft.options.length - 1" :aria-label="`Move ${option.label || 'option'} down`" @click="statusDraft.options = move(statusDraft.options, index, 1)" />
         </div>
-        <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" class="size-8" :disabled="statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
+        <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" class="size-11" :ui="{ leadingIcon: 'size-3.5' }" :disabled="statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
       </div>
       <div v-if="statusDraft.options.length < JOURNAL_STATUS_MAX_OPTIONS" class="flex justify-center pt-1">
         <UButton icon="i-lucide-plus" label="Add option" size="lg" color="primary" variant="soft" class="min-h-11 min-w-36 justify-center font-bold" @click="addStatusOption" />
@@ -345,13 +346,13 @@ const saveTags = async () => {
         :key="tag.id"
         class="flex items-center gap-2 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2.5"
       >
-        <button type="button" class="size-8 shrink-0 rounded-full border border-black/5 shadow-sm" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" :aria-label="`Change ${tag.label || 'tag'} color`" @click="tag.swatch = cycleSwatch(tag.swatch)" />
+        <button type="button" class="size-11 shrink-0 rounded-full border border-black/5 shadow-sm" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" :aria-label="`Change ${tag.label || 'tag'} color`" @click="tag.swatch = cycleSwatch(tag.swatch)" />
         <input v-model="tag.label" maxlength="40" class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[color:var(--mobile-ledger-heading)] outline-none" :aria-label="`Tag ${index + 1}`" />
         <div class="flex">
-          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="ghost" class="size-8 text-[color:var(--mobile-ledger-text)]" :disabled="index === 0" :aria-label="`Move ${tag.label || 'tag'} up`" @click="tagDraft = move(tagDraft, index, -1)" />
-          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="ghost" class="size-8 text-[color:var(--mobile-ledger-text)]" :disabled="index === tagDraft.length - 1" :aria-label="`Move ${tag.label || 'tag'} down`" @click="tagDraft = move(tagDraft, index, 1)" />
+          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="ghost" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="index === 0" :aria-label="`Move ${tag.label || 'tag'} up`" @click="tagDraft = move(tagDraft, index, -1)" />
+          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="ghost" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="index === tagDraft.length - 1" :aria-label="`Move ${tag.label || 'tag'} down`" @click="tagDraft = move(tagDraft, index, 1)" />
         </div>
-        <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" class="size-8" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
+        <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" class="size-11" :ui="{ leadingIcon: 'size-3.5' }" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
       </div>
       <div class="flex justify-center pt-1">
         <UButton icon="i-lucide-plus" label="Add tag" size="lg" color="primary" variant="soft" class="min-h-11 min-w-36 justify-center font-bold" @click="addTag" />
@@ -361,7 +362,7 @@ const saveTags = async () => {
     <p v-if="error" class="mt-3 text-sm font-semibold text-error">{{ error }}</p>
     <template #footer>
       <div class="flex justify-center">
-        <UButton size="lg" label="Done" class="min-w-32 justify-center" :loading="saving" @click="manager === 'tags' ? saveTags() : saveStatus()" />
+        <UButton size="lg" label="Done" class="min-h-11 min-w-32 justify-center" :loading="saving" @click="manager === 'tags' ? saveTags() : saveStatus()" />
       </div>
     </template>
   </MobileBottomSheet>

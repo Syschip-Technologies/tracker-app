@@ -15,6 +15,24 @@ const HEIC_LIBHEIF_CONVERSION_TIMEOUT_MS = 25000;
 const HEIC_LIBRARY_CONVERSION_TIMEOUT_MS = 12000;
 const VIDEO_DECODE_TIMEOUT_MS = 12000;
 
+let imageDecoderGate: Promise<void> = Promise.resolve();
+
+async function withImageDecoderGate<T>(work: () => Promise<T>) {
+  const previous = imageDecoderGate;
+  let release: () => void;
+  imageDecoderGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await previous;
+  try {
+    return await work();
+  } finally {
+    release!();
+  }
+}
+
+
 export type AllowedImageType = typeof ALLOWED_TYPES[number];
 export const IMAGE_UPLOAD_ACCEPT = 'image/*,.heic,.heif,image/heic,image/heif,image/heic-sequence,image/heif-sequence';
 export const MEDIA_UPLOAD_ACCEPT = `${IMAGE_UPLOAD_ACCEPT},video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov`;
@@ -125,6 +143,7 @@ async function convertToJpegViaCanvas(file: File, opts: { quality?: number } = {
   let bitmap: ImageBitmap | null = null;
   let objectUrl: string | null = null;
   let imageEl: HTMLImageElement | null = null;
+  let canvas: HTMLCanvasElement | null = null;
   try {
     try {
       bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
@@ -137,13 +156,14 @@ async function convertToJpegViaCanvas(file: File, opts: { quality?: number } = {
       }
     }
 
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
+    const conversionCanvas = canvas;
     const width = Math.max(1, bitmap?.width ?? imageEl?.naturalWidth ?? 0);
     const height = Math.max(1, bitmap?.height ?? imageEl?.naturalHeight ?? 0);
-    canvas.width = width;
-    canvas.height = height;
+    conversionCanvas.width = width;
+    conversionCanvas.height = height;
 
-    const ctx = canvas.getContext('2d');
+    const ctx = conversionCanvas.getContext('2d');
     if (!ctx) throw new Error('Canvas unavailable');
     if (bitmap) {
       ctx.drawImage(bitmap, 0, 0);
@@ -154,7 +174,7 @@ async function convertToJpegViaCanvas(file: File, opts: { quality?: number } = {
     }
 
     const jpegBlob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
+      conversionCanvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error('JPEG encode failed'))),
         'image/jpeg',
         quality
@@ -166,6 +186,10 @@ async function convertToJpegViaCanvas(file: File, opts: { quality?: number } = {
   } finally {
     bitmap?.close();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 }
 
@@ -362,24 +386,24 @@ export async function convertHeicToJpegViaLibheif(file: File) {
   );
 }
 
-export async function normalizeOriginalImage(file: File) {
+async function normalizeOriginalImageInternal(file: File) {
   const normalizedFile = normalizeImageFileType(file);
   if (isLikelyHeic(normalizedFile)) {
     const failures: string[] = [];
     try {
       return await withTimeout(convertToJpegViaCanvas(normalizedFile), HEIC_NATIVE_CONVERSION_TIMEOUT_MS, 'HEIC native decode');
-    } catch (err: any) {
-      failures.push(err?.message ?? 'native decode failed');
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : 'native decode failed');
     }
     try {
       return await convertHeicToJpegViaLibheif(normalizedFile);
-    } catch (err: any) {
-      failures.push(err?.message ?? 'libheif conversion failed');
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : 'libheif conversion failed');
     }
     try {
       return await convertHeicToJpeg(normalizedFile);
-    } catch (err: any) {
-      failures.push(err?.message ?? 'library conversion failed');
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : 'library conversion failed');
     }
     throw new Error(`Unsupported HEIC/HEIF image on this device (${failures.join('; ')})`);
   }
@@ -388,11 +412,22 @@ export async function normalizeOriginalImage(file: File) {
   throw new Error('Unsupported image type (JPEG/PNG/WebP/HEIC/HEIF only)');
 }
 
-export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; quality?: number } = {}) {
+export async function normalizeOriginalImage(file: File) {
+  return await withImageDecoderGate(() => normalizeOriginalImageInternal(file));
+}
+
+type JpegThumbnailDetails = {
+  file: File;
+  sourceDimensions: ImageDimensions;
+  previewDimensions: ImageDimensions;
+};
+
+async function makeJpegThumbnailDetails(file: Blob, opts: { maxDim?: number; quality?: number } = {}): Promise<JpegThumbnailDetails> {
   const { maxDim = 512, quality = 0.82 } = opts;
   let bitmap: ImageBitmap | null = null;
   let objectUrl: string | null = null;
   let imageEl: HTMLImageElement | null = null;
+  let canvas: HTMLCanvasElement | null = null;
   try {
     try {
       bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
@@ -405,29 +440,72 @@ export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; qua
       }
     }
 
-    const sourceWidth = bitmap?.width ?? imageEl?.naturalWidth ?? 0;
-    const sourceHeight = bitmap?.height ?? imageEl?.naturalHeight ?? 0;
-    if (!sourceWidth || !sourceHeight) throw new Error('Image decode failed');
+    const decodedSourceWidth = bitmap?.width ?? imageEl?.naturalWidth ?? 0;
+    const decodedSourceHeight = bitmap?.height ?? imageEl?.naturalHeight ?? 0;
+    if (!decodedSourceWidth || !decodedSourceHeight) throw new Error('Image decode failed');
+    const sourceWidth = Math.max(1, Math.round(decodedSourceWidth));
+    const sourceHeight = Math.max(1, Math.round(decodedSourceHeight));
     const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
     const width = Math.max(1, Math.round(sourceWidth * scale));
     const height = Math.max(1, Math.round(sourceHeight * scale));
 
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    canvas = document.createElement('canvas');
+    const thumbnailCanvas = canvas;
+    thumbnailCanvas.width = width;
+    thumbnailCanvas.height = height;
 
-    const ctx = canvas.getContext('2d');
+    const ctx = thumbnailCanvas.getContext('2d');
     if (!ctx) throw new Error('Canvas unavailable');
     if (bitmap) ctx.drawImage(bitmap, 0, 0, width, height);
     else if (imageEl) ctx.drawImage(imageEl, 0, 0, width, height);
     else throw new Error('Image decode failed');
 
-    const thumbBlob = await blobFromCanvas(canvas, quality);
-    return new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' });
+    const thumbBlob = await blobFromCanvas(thumbnailCanvas, quality);
+    return {
+      file: new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' }),
+      sourceDimensions: { width: sourceWidth, height: sourceHeight },
+      previewDimensions: { width, height }
+    };
   } finally {
     bitmap?.close();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
+}
+
+export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; quality?: number } = {}) {
+  const thumbnail = await withImageDecoderGate(() => makeJpegThumbnailDetails(file, opts));
+  return thumbnail.file;
+}
+
+async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile> {
+  const originalFile = await normalizeOriginalImageInternal(file);
+  if (originalFile.size > maxOriginalBytesForMediaKind('image')) {
+    throw new Error('Original image is larger than 8MB');
+  }
+
+  const thumbnail = await makeJpegThumbnailDetails(originalFile);
+  if (thumbnail.file.size > MEDIA_PREVIEW_MAX_BYTES) {
+    throw new Error('Preview image is larger than 2MB');
+  }
+
+  return {
+    mediaKind: 'image',
+    originalFile: originalFile.type ? originalFile : new File([originalFile], originalFile.name || 'original.jpg', {
+      type: 'image/jpeg',
+      lastModified: originalFile.lastModified || file.lastModified
+    }),
+    previewFile: thumbnail.file,
+    originalWidth: thumbnail.sourceDimensions.width,
+    originalHeight: thumbnail.sourceDimensions.height,
+    previewWidth: thumbnail.previewDimensions.width,
+    previewHeight: thumbnail.previewDimensions.height,
+    durationMs: null,
+    posterTimeMs: null
+  };
 }
 
 export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFile> {
@@ -439,35 +517,20 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
   }
 
   if (isLikelyImageFile(file)) {
-    const originalFile = await normalizeOriginalImage(file);
-    if (originalFile.size > maxOriginalBytesForMediaKind('image')) {
-      throw new Error('Original image is larger than 8MB');
-    }
+    return await withImageDecoderGate(async () => {
+      try {
+        return await normalizeImageMediaFile(file);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const shouldRetry = !isLikelyHeic(file)
+          && /source image could not be decoded|image decode failed/i.test(message)
+          && !/empty|unsupported|larger than|heic|heif/i.test(message);
+        if (!shouldRetry) throw error;
 
-    const previewFile = await makeJpegThumbnail(originalFile);
-    if (previewFile.size > MEDIA_PREVIEW_MAX_BYTES) {
-      throw new Error('Preview image is larger than 2MB');
-    }
-
-    const [originalDimensions, previewDimensions] = await Promise.all([
-      measureImageDimensions(originalFile),
-      measureImageDimensions(previewFile)
-    ]);
-
-    return {
-      mediaKind: 'image',
-      originalFile: originalFile.type ? originalFile : new File([originalFile], originalFile.name || 'original.jpg', {
-        type: 'image/jpeg',
-        lastModified: originalFile.lastModified || file.lastModified
-      }),
-      previewFile,
-      originalWidth: originalDimensions.width,
-      originalHeight: originalDimensions.height,
-      previewWidth: previewDimensions.width,
-      previewHeight: previewDimensions.height,
-      durationMs: null,
-      posterTimeMs: null
-    };
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        return await normalizeImageMediaFile(file);
+      }
+    });
   }
 
   const normalizedVideo = normalizeVideoFileType(file);

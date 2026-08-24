@@ -35,8 +35,8 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
 </script>
 
 <template>
-  <section class="fixed inset-0 z-[90] flex min-h-dvh flex-col bg-[color:var(--mobile-ledger-page)] pt-[var(--native-safe-area-top)] text-[color:var(--mobile-ledger-text)]">
-    <header class="flex min-h-[60px] items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-3.5">
+  <section class="fixed inset-0 z-[90] flex min-h-dvh w-full min-w-0 max-w-none flex-col bg-[color:var(--mobile-ledger-page)] pt-[var(--native-safe-area-top)] text-[color:var(--mobile-ledger-text)]">
+    <header class="flex min-h-[60px] w-full min-w-0 max-w-none items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] pl-[max(0.875rem,var(--native-safe-area-left))] pr-[max(0.875rem,var(--native-safe-area-right))]">
       <UButton
         icon="i-lucide-arrow-left"
         size="sm"
@@ -47,7 +47,7 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
         aria-label="Back to journal"
         @click="emit('close')"
       />
-      <div class="flex min-h-11 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
+      <div class="flex min-h-11 w-full min-w-0 max-w-none flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
         <UIcon name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
         <input
           ref="searchInput"
@@ -70,7 +70,7 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
       </div>
     </header>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-[var(--mobile-page-x)] py-4">
+    <div class="min-h-0 w-full min-w-0 max-w-none flex-1 overflow-y-auto px-[var(--mobile-page-x)] py-4">
       <div v-if="searchField.trim().length < JOURNAL_SEARCH_MIN_CHARS" class="flex min-h-[45vh] flex-col items-center justify-center text-center">
         <div class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><UIcon name="i-lucide-search" class="size-5" /></div>
         <p class="mt-3 text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Find a moment</p>
@@ -81,14 +81,14 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
       </div>
       <MobileErrorState v-else-if="error" title="Search unavailable" :message="error" />
       <MobileEmptyState v-else-if="!decoratedResults.length" icon="i-lucide-search-x" title="No matches" description="Try another word or a tag name." />
-      <div v-else>
+      <div v-else class="w-full min-w-0 max-w-none">
         <p class="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-muted)]">{{ decoratedResults.length }} results</p>
-        <div class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <div class="w-full min-w-0 max-w-none overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
           <button
             v-for="result in decoratedResults"
             :key="`${result.date}-${result.snippet}`"
             type="button"
-            class="block w-full border-b border-[color:var(--mobile-ledger-divider)] px-3.5 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)]"
+            class="block w-full min-w-0 max-w-none border-b border-[color:var(--mobile-ledger-divider)] px-3.5 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)]"
             @click="emit('select', result.date)"
           >
             <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>

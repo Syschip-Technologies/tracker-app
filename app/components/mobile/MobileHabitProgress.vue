@@ -21,6 +21,16 @@ const terminalProgress = computed(() => (
 ))
 const targetProgress = computed(() => terminalProgress.value ? 100 : boundedProgress.value)
 const renderedProgress = ref(targetProgress.value)
+const hasPositiveTargetAnimation = computed(() => (
+  targetProgress.value > 0
+  && props.previousProgress !== undefined
+  && Boolean(props.animationToken)
+))
+const shouldRenderFill = computed(() => renderedProgress.value > 0 || hasPositiveTargetAnimation.value)
+const fillWidth = computed(() => renderedProgress.value > 0
+  ? `max(14px, ${renderedProgress.value}%)`
+  : '0px')
+
 
 watch(
   () => [props.animationToken, props.resolution, props.previousProgress, targetProgress.value] as const,
@@ -29,12 +39,12 @@ watch(
       renderedProgress.value = target
       return
     }
-    renderedProgress.value = Math.min(100, Math.max(0, previousProgress))
-    await nextTick()
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       renderedProgress.value = target
       return
     }
+    renderedProgress.value = Math.min(100, Math.max(0, previousProgress))
+    await nextTick()
     requestAnimationFrame(() => { renderedProgress.value = target })
   },
   { immediate: true }
@@ -50,9 +60,9 @@ watch(
     :data-resolution="props.resolution"
   >
     <span
-      v-if="renderedProgress > 0"
+      v-if="shouldRenderFill"
       class="mobile-habit-progress-fill"
-      :style="{ width: `max(14px, ${renderedProgress}%)` }"
+      :style="{ width: fillWidth }"
       aria-hidden="true"
     />
     <span class="mobile-habit-copy">

@@ -1022,12 +1022,12 @@ watch(total, (value, previous) => {
             @pointercancel="finishMobileSheetDrag"
           />
           <div class="mobile-habit-date-stepper">
-            <UButton icon="i-lucide-chevron-left" size="xs" color="neutral" variant="ghost" class="!bg-transparent" aria-label="Previous day" @click="moveDate(-1)" />
+            <UButton icon="i-lucide-chevron-left" size="xs" color="neutral" variant="link" class="size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-primary" aria-label="Previous day" @click="moveDate(-1)" />
             <div>
               <span>{{ mobileWeekdayLabel }}</span>
               <strong>{{ mobileCalendarDateLabel }}</strong>
             </div>
-            <UButton icon="i-lucide-chevron-right" size="xs" color="neutral" variant="ghost" class="!bg-transparent" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)" />
+            <UButton icon="i-lucide-chevron-right" size="xs" color="neutral" variant="link" class="size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-primary" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)" />
           </div>
 
           <div class="mobile-habit-sheet-heading">
@@ -1035,7 +1035,7 @@ watch(total, (value, previous) => {
             <p>{{ mobileGoalSummary }}</p>
             <button
               type="button"
-              class="mobile-habit-clear-entry"
+              class="mobile-habit-clear-entry min-h-11 min-w-11"
               :disabled="saving || !currentEntry"
               aria-label="Clear entry"
               title="Clear entry"
