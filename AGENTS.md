@@ -97,3 +97,27 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - For one-off component adjustments, set the `ui` prop directly or extend a slot class rather than adding new CSS.
 - Layouts/components should expose props for state (e.g., save indicator, active tab) and rely on Nuxt UI + tokens for appearance.
 - Keep `main.css` for tokens and shell/layout utilities: sticky header container, grid scaffolding, reusable utility classes. Add CSS there only when Nuxt UI props and inline Tailwind classes are not viable.
+
+## Agent delegation policy
+
+The root agent is responsible for understanding requirements, architecture,
+planning, and final review.
+
+For substantial implementation work that is sufficiently specified:
+- Delegate implementation to a Terra High subagent.
+- Spawn the worker with fresh context (`fork_turns="none"`).
+- Give it a self-contained work package: objective, relevant paths,
+  constraints, implementation plan, and acceptance criteria.
+- The worker owns implementation, testing, debugging, and correction until
+  complete or genuinely blocked.
+- Do not poll workers or request progress updates.
+- Do not ingest intermediate worker reasoning or command history.
+- The worker should return only a concise completion report: files changed,
+  tests run/results, important decisions, and unresolved risks.
+- After completion, independently inspect the resulting diff before reporting a task as complete.
+- Minor corrections may be made directly. Substantial corrections should be
+  delegated back to Terra as another bounded work package.
+
+Do not delegate trivial tasks where delegation overhead exceeds the work.
+Do not delegate architectural decisions or ambiguous requirements merely to
+save tokens.
