@@ -31,18 +31,18 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
           icon="i-lucide-chevron-left"
           size="xs"
           color="neutral"
-          variant="soft"
-          :class="[headerButtonClass, 'justify-center rounded-lg']"
+          variant="link"
+          class="size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
           aria-label="Previous period"
           @click="emit('previous')"
         />
-        <h1 class="min-w-0 px-1 font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
+        <h1 class="min-w-0 truncate px-1 font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
         <UButton
           icon="i-lucide-chevron-right"
           size="xs"
           color="neutral"
-          variant="soft"
-          :class="[headerButtonClass, 'justify-center rounded-lg']"
+          variant="link"
+          class="size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"
@@ -54,7 +54,7 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
         size="sm"
         color="neutral"
         variant="soft"
-        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+        :class="[headerButtonClass, 'size-11 justify-center rounded-xl']"
         aria-label="Search journal"
         @click="emit('search')"
       />
@@ -63,7 +63,7 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
         size="sm"
         color="neutral"
         variant="soft"
-        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+        :class="[headerButtonClass, 'size-11 justify-center rounded-xl']"
         :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
         @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
       />
@@ -72,7 +72,7 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
         size="sm"
         color="neutral"
         variant="soft"
-        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+        :class="[headerButtonClass, 'size-11 justify-center rounded-xl']"
         :aria-label="`Switch to ${alternateView.label} view`"
         @click="emit('update:view', alternateView.value)"
       />

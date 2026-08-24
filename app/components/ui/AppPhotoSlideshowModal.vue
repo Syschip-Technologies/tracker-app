@@ -117,7 +117,10 @@ async function downloadActiveMedia() {
     await downloadBlob(response, fileName);
     downloadComplete.value = true;
     if (downloadCompleteTimer) clearTimeout(downloadCompleteTimer);
-    downloadCompleteTimer = setTimeout(() => { downloadComplete.value = false; }, 1400);
+    downloadCompleteTimer = setTimeout(() => {
+      downloadComplete.value = false;
+      downloadCompleteTimer = null;
+    }, 1400);
   } catch (error) {
     toast.add({ title: 'Download failed', description: error instanceof Error ? error.message : 'Could not download this media.', color: 'error' });
   } finally {
@@ -411,19 +414,6 @@ onBeforeUnmount(() => {
       >
         <div class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
-        <Transition
-          enter-active-class="transition duration-150 ease-out motion-reduce:transition-none"
-          enter-from-class="scale-95 opacity-0"
-          leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
-          leave-to-class="scale-95 opacity-0"
-        >
-          <div v-if="downloadComplete" class="pointer-events-none absolute inset-0 z-30 flex items-center justify-center" role="status" aria-live="polite">
-            <div class="flex items-center gap-2 rounded-full bg-black/72 px-4 py-2.5 text-sm font-bold text-white shadow-lg">
-              <UIcon name="i-lucide-check" class="size-4 text-emerald-300" />
-              <span>Download complete</span>
-            </div>
-          </div>
-        </Transition>
 
         <div
           class="pointer-events-none absolute left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] top-[var(--slideshow-safe-y)] z-20 flex items-start justify-between gap-3 transition-[opacity,transform] duration-200 ease-out"
@@ -540,6 +530,18 @@ onBeforeUnmount(() => {
       </div>
     </template>
   </UModal>
+  <Teleport to="body">
+    <Transition name="mobile-download-confirmation">
+      <div v-if="downloadComplete" class="mobile-download-confirmation-layer" role="status" aria-live="polite">
+        <div class="mobile-download-confirmation-pill">
+          <span class="mobile-download-confirmation-icon" aria-hidden="true">
+            <UIcon name="i-lucide-check" />
+          </span>
+          <span class="mobile-download-confirmation-label">Download complete</span>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>

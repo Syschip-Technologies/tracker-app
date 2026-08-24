@@ -31,7 +31,7 @@ const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 const exportingCard = ref(false)
 const sharing = ref(false)
-const downloadConfirmation = ref<string | null>(null)
+const downloadConfirmation = ref(false)
 const journalQuoteElement = ref<HTMLElement | null>(null)
 const displayedJournalQuote = ref('')
 const toast = useToast()
@@ -146,13 +146,13 @@ const openSlideshow = (index: number) => {
   if (!props.example) emit('seen', props.card)
 }
 
-const showDownloadConfirmation = (displayPath: string) => {
+const showDownloadConfirmation = () => {
   if (downloadConfirmationTimer) clearTimeout(downloadConfirmationTimer)
-  downloadConfirmation.value = displayPath
+  downloadConfirmation.value = true
   downloadConfirmationTimer = setTimeout(() => {
-    downloadConfirmation.value = null
+    downloadConfirmation.value = false
     downloadConfirmationTimer = null
-  }, 2600)
+  }, 1400)
 }
 
 const renderBrandedCardImage = async () => {
@@ -211,8 +211,8 @@ const downloadCardImage = async () => {
 
   try {
     const blob = await renderBrandedCardImage()
-    const download = await downloadBlob(blob, exportFileName.value)
-    if (download.destination === 'documents') showDownloadConfirmation(download.displayPath)
+    await downloadBlob(blob, exportFileName.value)
+    showDownloadConfirmation()
   } catch (error) {
     toast.add({
       title: 'Download failed',
@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
       </article>
     </MobileLedgerCard>
 
-    <Transition name="mobile-download-confirmation">
+    <Transition name="mobile-download-preparing">
       <div v-if="cardImageBusy" class="mobile-resurfacing-export-cover" role="status" aria-live="polite">
         <div class="mobile-download-preparing-card">
           <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />
@@ -535,14 +535,11 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <Transition name="mobile-download-confirmation">
       <div v-if="downloadConfirmation" class="mobile-download-confirmation-layer" role="status" aria-live="polite">
-        <div class="mobile-download-confirmation-card">
+        <div class="mobile-download-confirmation-pill">
           <span class="mobile-download-confirmation-icon" aria-hidden="true">
             <UIcon name="i-lucide-check" />
           </span>
-          <span class="mobile-download-confirmation-copy">
-            <strong>Downloaded</strong>
-            <span>Saved in Documents / All My Days</span>
-          </span>
+          <span class="mobile-download-confirmation-label">Download complete</span>
         </div>
       </div>
     </Transition>

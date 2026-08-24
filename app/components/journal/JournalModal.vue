@@ -86,6 +86,7 @@ type CachedDayMedia = {
 };
 
 type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'attaching' | 'done' | 'failed';
+type UploadFailureStage = 'preparation' | 'transfer';
 
 type UploadItem = {
   localId: string;
@@ -96,6 +97,7 @@ type UploadItem = {
   mediaKind: MediaKind | null;
   status: UploadStatus;
   error: string | null;
+  failureStage: UploadFailureStage | null;
   progressOriginal: number;
   progressThumb: number;
   originalPathname: string | null;
@@ -1260,12 +1262,13 @@ function withCacheVersion(url: string, version: string) {
 
 function uploadStatusLabel(item: UploadItem) {
   if (item.status === 'queued') return 'Queued';
-  if (item.status === 'preparing') return 'Preparing';
-  if (item.status === 'ready') return 'Ready';
+  if (item.status === 'preparing') return 'Preparing media';
+  if (item.status === 'ready') return 'Ready to upload';
   if (item.status === 'uploading') return `Uploading (attempt ${item.attemptCount}/${item.maxAttempts})`;
-  if (item.status === 'attaching') return 'Saving';
-  if (item.status === 'done') return 'Done';
-  return `Failed (${item.attemptCount}/${item.maxAttempts})`;
+  if (item.status === 'attaching') return 'Saving to journal';
+  if (item.status === 'done') return 'Uploaded';
+  if (item.failureStage === 'preparation') return 'Preparation failed';
+  return `Transfer failed after ${item.attemptCount} ${item.attemptCount === 1 ? 'attempt' : 'attempts'}`;
 }
 
 function uploadStatusColor(item: UploadItem) {
@@ -1389,6 +1392,7 @@ function enqueueDesktopFiles(files: File[]) {
       mediaKind: null,
       status: 'queued',
       error: null,
+      failureStage: null,
       progressOriginal: 0,
       progressThumb: 0,
       originalPathname: null,
@@ -1428,6 +1432,14 @@ function uploadRetryDelay(attempt: number) {
   return Math.min(2800, exponential + jitter);
 }
 
+function isTransientUploadError(err: unknown) {
+  const detail = err as { status?: unknown; statusCode?: unknown; response?: { status?: unknown }; message?: unknown };
+  const status = Number(detail?.status ?? detail?.statusCode ?? detail?.response?.status);
+  if (Number.isFinite(status)) return status === 0 || status === 408 || status === 429 || status >= 500;
+  const message = String(detail?.message ?? err ?? '').toLowerCase();
+  return /network|timed out|timeout|failed to fetch|connection/.test(message);
+}
+
 function encodePathForApi(pathname: string) {
   return pathname
     .split('/')
@@ -1452,12 +1464,14 @@ async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>)
 
 async function prepareUploadItem(item: UploadItem): Promise<boolean> {
   if (item.preparedOriginal && item.preparedThumb) {
+    item.failureStage = null;
     item.status = 'ready';
     return true;
   }
 
   item.status = 'preparing';
   item.error = null;
+  item.failureStage = null;
   item.progressOriginal = 0;
   item.progressThumb = 0;
 
@@ -1483,6 +1497,7 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
     return true;
   } catch (err: any) {
     item.status = 'failed';
+    item.failureStage = 'preparation';
     item.error = err?.statusMessage ?? err?.message ?? 'Failed to prepare media';
     return false;
   }
@@ -1500,7 +1515,7 @@ async function uploadPreparedOnce(item: UploadItem) {
   const prefix = `users/${userId}/media/${item.mediaId}`;
   const uploader = useMultipartUpload('/api/media/blob', {
     concurrent: item.mediaKind === 'video' ? 1 : 2,
-    maxRetry: 3,
+    maxRetry: 0,
     prefix
   });
 
@@ -1551,6 +1566,7 @@ async function uploadPreparedOnce(item: UploadItem) {
     item.progressThumb = 100;
     item.status = 'done';
     item.error = null;
+    item.failureStage = null;
     scheduleUploadItemClear(item.localId);
     return true;
   } catch (err) {
@@ -1571,8 +1587,9 @@ async function uploadWithRetry(item: UploadItem) {
       await uploadPreparedOnce(item);
       return true;
     } catch (err: any) {
+      item.failureStage = 'transfer';
       item.error = err?.statusMessage ?? err?.message ?? 'Upload failed';
-      if (attempt >= item.maxAttempts) {
+      if (attempt >= item.maxAttempts || !isTransientUploadError(err)) {
         item.status = 'failed';
         return false;
       }
@@ -1616,13 +1633,9 @@ async function runUploadQueue() {
 function retryUpload(item: UploadItem) {
   if (item.status !== 'failed') return;
   item.error = null;
-  if (!item.preparedOriginal || !item.preparedThumb) {
-    item.status = 'queued';
-    item.attemptCount = 0;
-  } else {
-    item.status = 'ready';
-    item.attemptCount = 0;
-  }
+  item.failureStage = null;
+  item.attemptCount = 0;
+  item.status = item.preparedOriginal && item.preparedThumb ? 'ready' : 'queued';
   void runUploadQueue();
 }
 
@@ -1632,14 +1645,24 @@ function retryFailedUploads() {
     if (item.status !== 'failed') continue;
     any = true;
     item.error = null;
+    item.failureStage = null;
     item.attemptCount = 0;
     item.status = item.preparedOriginal && item.preparedThumb ? 'ready' : 'queued';
   }
   if (any) void runUploadQueue();
 }
 
+function removeUploadItem(localId: string) {
+  const timer = clearUploadTimers.get(localId);
+  if (timer) clearTimeout(timer);
+  clearUploadTimers.delete(localId);
+  uploadItems.value = uploadItems.value.filter((item) => item.localId !== localId);
+}
+
 function dismissCompletedUploads() {
-  uploadItems.value = uploadItems.value.filter((item) => item.status !== 'done');
+  for (const item of uploadItems.value) {
+    if (item.status === 'done') removeUploadItem(item.localId);
+  }
 }
 
 async function removeMedia(id: string) {
@@ -2783,7 +2806,7 @@ onBeforeUnmount(() => {
                   {{ isReadonlyExample ? 'Example media is read-only.' : 'Uploads are disabled in demo mode.' }}
                 </div>
 
-                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3">
+                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3" role="status" aria-live="polite">
                   <div class="flex items-center justify-between gap-3">
                     <div class="text-sm font-medium text-default">{{ uploadSummaryText }}</div>
                     <div class="flex items-center gap-2">
@@ -2793,9 +2816,10 @@ onBeforeUnmount(() => {
                         color="neutral"
                         variant="soft"
                         icon="i-lucide-rotate-cw"
+                        class="min-h-11"
                         @click="retryFailedUploads"
                       >
-                        Retry
+                        Retry all
                       </UButton>
                       <UButton
                         v-if="uploadCounters.done > 0"
@@ -2803,6 +2827,7 @@ onBeforeUnmount(() => {
                         color="neutral"
                         variant="ghost"
                         icon="i-lucide-check-check"
+                        class="min-h-11"
                         @click="dismissCompletedUploads"
                       >
                         Clear
@@ -2826,10 +2851,13 @@ onBeforeUnmount(() => {
                         <UProgress :value="Math.round((u.progressOriginal + u.progressThumb) / 2)" />
                       </div>
 
-                      <div v-if="u.error" class="mt-2 text-xs text-red-500">{{ u.error }}</div>
-                      <div v-if="u.status === 'failed'" class="mt-2">
-                        <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" @click="retryUpload(u)">
+                      <div v-if="u.error" class="mt-2 break-words text-xs text-red-500">{{ u.error }}</div>
+                      <div v-if="u.status === 'failed'" class="mt-2 flex flex-wrap gap-2">
+                        <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" class="min-h-11" @click="retryUpload(u)">
                           Retry
+                        </UButton>
+                        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" class="min-h-11" @click="removeUploadItem(u.localId)">
+                          Remove
                         </UButton>
                       </div>
                     </div>
