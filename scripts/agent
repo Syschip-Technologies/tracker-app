@@ -34,8 +34,8 @@ GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 # Example model values: "gpt-5.3-codex", "gpt-5.2"
 # Example reasoning effort values: "low", "medium", "high"
 AGENT_PLANNER_MODEL_DEFAULT="gpt-5.6-sol"
-AGENT_WORKER_MODEL_DEFAULT="gpt-5.6-sol"
-AGENT_PLANNER_REASONING_EFFORT_DEFAULT="medium"
+AGENT_WORKER_MODEL_DEFAULT="gpt-5.6-terra"
+AGENT_PLANNER_REASONING_EFFORT_DEFAULT="high"
 AGENT_WORKER_REASONING_EFFORT_DEFAULT="high"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -675,6 +675,7 @@ cmd_sync_config() {
 cmd_init() {
   need git
   need ln
+  need pnpm
   mkdir -p "$SLOT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$OPS_DIR/dev_logs" "$CODEX_HOME_ROOT"
   mkdir -p "$TICKETS_DIR"
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
@@ -699,13 +700,18 @@ cmd_init() {
       git worktree add -b "$slot_branch" "$path" "$base" >/dev/null
     fi
 
-    # Share node_modules from integration checkout to avoid repeated installs per slot.
-    # This keeps UI tooling usable immediately in every slot.
+    # Each slot needs its own dependency tree. pnpm shares package contents through
+    # its configured external store, while local node_modules keeps slot resolution isolated.
     ensure_slot_env_files "$path"
 
-    if [[ -d "$REPO_ROOT/node_modules" && ! -e "$path/node_modules" ]]; then
-      ln -s "$REPO_ROOT/node_modules" "$path/node_modules"
-      echo "Linked node_modules for $s"
+    if [[ -L "$path/node_modules" ]]; then
+      rm -f "$path/node_modules"
+      echo "Removed shared node_modules link for $s"
+    fi
+
+    if [[ ! -d "$path/node_modules" ]]; then
+      echo "Installing dependencies for $s"
+      (cd "$path" && pnpm install --frozen-lockfile)
     fi
 
     if slot_tid="$(resolve_slot_ticket "$s" 2>/dev/null || true)" && [[ -n "$slot_tid" ]]; then
@@ -900,7 +906,7 @@ cmd_start() {
   echo "Launching Codex Worker..."
 
   # Ensure Codex (and any commands it runs) inherit worktree-safe cache settings.
-  # This avoids jiti trying to write into shared/symlinked node_modules caches (EACCES).
+  # Keep Jiti cache writes local to the slot so worker processes stay isolated.
   local cache_xdg
   cache_xdg="$wt_path/.cache/xdg"
   mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
