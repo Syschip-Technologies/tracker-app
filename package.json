@@ -80,6 +80,7 @@
     "@iconify-json/solar": "^1.2.5",
     "@nuxt/eslint-config": "^1.9.0",
     "@playwright/test": "^1.57.0",
+    "@vue/language-server": "^3.3.11",
     "drizzle-kit": "^0.31.5",
     "eslint": "^9.38.0",
     "nuxt": "4.2.2",
