@@ -850,23 +850,6 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          v-if="mobileStillImage && zoomed"
-          class="absolute bottom-[max(64px,calc(var(--native-safe-area-bottom)+44px))] left-1/2 z-30 -translate-x-1/2"
-        >
-          <UButton
-            type="button"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            class="h-11 min-w-11 rounded-full bg-black/55 px-4 text-white shadow-sm ring-1 ring-white/20 hover:bg-black/75"
-            aria-label="Reset zoom"
-            @click="resetZoom()"
-          >
-            Reset zoom
-          </UButton>
-        </div>
-
-        <div
           v-if="props.mobile && itemCount > 1"
           class="pointer-events-none absolute bottom-[max(18px,var(--native-safe-area-bottom))] left-0 right-0 z-20 flex justify-center gap-1.5 transition-opacity duration-200"
           :class="mobileChromeVisible ? 'opacity-100' : 'opacity-0'"
