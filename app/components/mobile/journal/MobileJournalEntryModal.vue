@@ -1080,7 +1080,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       </section>
 
       <section
-        class="shrink-0 px-[var(--mobile-page-x)] pb-[max(0.5rem,var(--native-safe-area-bottom))] pt-0"
+        class="flex shrink-0 items-center justify-center px-[var(--mobile-page-x)] py-1.5"
       >
         <div
           class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
