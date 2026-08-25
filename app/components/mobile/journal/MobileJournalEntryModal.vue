@@ -1080,56 +1080,49 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       </section>
 
       <section
-        class="mt-auto shrink-0 px-[var(--mobile-page-x)] transition-[padding] duration-200 motion-reduce:transition-none"
-        :class="keyboardVisible
-          ? 'pb-[max(0.25rem,var(--native-safe-area-bottom))] pt-0'
-          : 'pb-[max(0.5rem,var(--native-safe-area-bottom))] pt-0.5'"
+        class="mt-auto shrink-0 px-[var(--mobile-page-x)] pb-[max(0.5rem,var(--native-safe-area-bottom))] pt-0"
       >
         <div
-          class="grid w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm transition-[height] duration-200 motion-reduce:transition-none"
-          :class="keyboardVisible ? 'h-10' : 'h-[4.5rem]'"
+          class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
         >
           <button
             type="button"
-            class="flex min-h-0 min-w-0 items-center justify-center transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-            :class="keyboardVisible ? 'flex-row gap-1 px-2 py-0.5' : 'flex-col gap-0.5 px-2 py-1'"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
             @click="openWorkspace('journal')"
           >
-            <span class="flex min-w-0 items-center justify-center gap-1.5 text-center" :class="keyboardVisible ? 'w-auto' : 'w-full'">
-              <span class="relative flex shrink-0 items-center justify-center text-primary" :class="keyboardVisible ? 'size-4' : 'size-5'">
-                <UIcon name="hugeicons:content-writing" :class="keyboardVisible ? 'size-3.5' : 'size-4'" aria-hidden="true" />
+            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+              <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
+                <UIcon name="hugeicons:content-writing" class="size-4" aria-hidden="true" />
                 <span
                   v-if="hasJournalContent"
                   class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
                   aria-hidden="true"
                 />
               </span>
-              <span class="truncate font-bold text-[color:var(--mobile-ledger-heading)]" :class="keyboardVisible ? 'text-xs' : 'text-sm'">Journal</span>
+              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
             </span>
-            <span v-if="!keyboardVisible" class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
 
           <button
             type="button"
-            class="flex min-h-0 min-w-0 items-center justify-center transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-            :class="keyboardVisible ? 'flex-row gap-1 px-2 py-0.5' : 'flex-col gap-0.5 px-2 py-1'"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
-            <span class="flex min-w-0 items-center justify-center gap-1.5 text-center" :class="keyboardVisible ? 'w-auto' : 'w-full'">
+            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
               <span
                 v-if="mediaItems.length"
-                class="flex shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
-                :class="keyboardVisible ? 'h-4 min-w-4' : 'h-5 min-w-5'"
+                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
                 aria-hidden="true"
               >
                 {{ mediaItems.length }}
               </span>
-              <UIcon v-else name="i-lucide-images" :class="keyboardVisible ? 'size-3.5' : 'size-4'" class="shrink-0 text-primary" aria-hidden="true" />
-              <span class="truncate font-bold text-[color:var(--mobile-ledger-heading)]" :class="keyboardVisible ? 'text-xs' : 'text-sm'">Media</span>
+              <UIcon v-else name="i-lucide-images" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
-            <span v-if="!keyboardVisible" class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
         </div>
       </section>
