@@ -94,26 +94,21 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Layouts/components should expose props for state (e.g., save indicator, active tab) and rely on Nuxt UI + tokens for appearance.
 - Keep `main.css` for tokens and shell/layout utilities: sticky header container, grid scaffolding, reusable utility classes. Add CSS there only when Nuxt UI props and inline Tailwind classes are not viable.
 
-## Agent delegation policy
+## Operating modes
 
-The root agent is responsible for understanding requirements, architecture,
-planning, and final review.
+The user can select an operating mode by including one of these tokens in a
+request. A token applies only to that request. If no token is given, infer
+`-mi` for a direct change and `-mp` for a question or planning request; never
+infer `-ms`. Ask when the choice would materially change the work.
 
-For substantial implementation work that is sufficiently specified:
-- Delegate implementation to a Terra High subagent.
-- Spawn the worker with fresh context (`fork_turns="none"`).
-- Give it a self-contained work package: objective, relevant paths,
-  constraints, implementation plan, and acceptance criteria.
-- The worker owns implementation, testing, debugging, and correction until
-  complete or genuinely blocked.
-- Do not poll workers or request progress updates.
-- Do not ingest intermediate worker reasoning or command history.
-- The worker should return only a concise completion report: files changed,
-  tests run/results, important decisions, and unresolved risks.
-- After completion, independently inspect the resulting diff before reporting a task as complete.
-- Minor corrections may be made directly. Substantial corrections should be
-  delegated back to Terra as another bounded work package.
-
-Do not delegate trivial tasks where delegation overhead exceeds the work.
-Do not delegate architectural decisions or ambiguous requirements merely to
-save tokens.
+- `-mi` (implement): investigate enough to make accurate, systematic,
+  production-ready changes. Own the implementation, focused verification, and
+  correction to completion. Do not spawn subagents.
+- `-mp` (plan): analyze the problem, make and explain the necessary product,
+  architecture, design, and software decisions, and produce an executable
+  plan. Do not implement changes or spawn subagents unless the user explicitly
+  changes mode.
+- `-ms` (spawn): take full ownership of the goal and choose the right mix of
+  planning and implementation. This is the only mode that may spawn
+  subagents. Delegate only bounded, independent work with clear ownership and
+  acceptance criteria; retain integration, verification, and final review.
