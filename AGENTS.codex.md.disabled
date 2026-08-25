@@ -94,12 +94,18 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Layouts/components should expose props for state (e.g., save indicator, active tab) and rely on Nuxt UI + tokens for appearance.
 - Keep `main.css` for tokens and shell/layout utilities: sticky header container, grid scaffolding, reusable utility classes. Add CSS there only when Nuxt UI props and inline Tailwind classes are not viable.
 
-## OMP agent orchestration
+## Operating modes
 
-- The root agent owns requirements, architecture, decomposition, cross-slice contracts, final review, and delivery.
-- Delegate only substantial, well-specified implementation slices. Keep trivial work, ambiguous decisions, and shared integration boundaries with the root agent.
-- Launch independent slices together in one `task` batch. Omit `agent` for general implementation; select a specialist only when its role matches the slice.
-- Give each worker a self-contained target, change plan, constraints, acceptance criteria, and instruction to skip formatters, linters, and project-wide tests.
-- Avoid overlapping file ownership. Define shared interfaces before launch; workers may coordinate through `hub` when a small dependency remains.
-- Do not poll. Let workers implement, run focused verification, correct failures, and return a concise completion report.
-- The root agent inspects all resulting changes, resolves integration issues, runs final applicable verification once, and creates the atomic commit.
+The user can select an operating mode by appending one of these modes.
+
+- `-mi` (implement): investigate enough to make accurate, systematic,
+  production-ready changes. Own the implementation, focused verification, and
+  correction to completion. Do not spawn subagents.
+- `-mp` (plan): analyze the problem, make and explain the necessary product,
+  architecture, design, and software decisions, and produce an executable
+  plan. Do not implement changes or spawn subagents unless the user explicitly
+  changes mode.
+- `-ms` (spawn): take full ownership of the goal and choose the right mix of
+  planning and implementation. This is the only mode that may spawn
+  subagents. Delegate only bounded, independent work with clear ownership and
+  acceptance criteria; retain integration, verification, and final review.
