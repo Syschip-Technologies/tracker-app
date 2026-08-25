@@ -23,8 +23,9 @@ type MetadataReorderDrag = {
   scrollContainer: HTMLElement | null
   initialScrollTop: number
   slotCenters: number[]
+  sourceIndex: number
+  targetIndex: number
   lastReorderDirection: -1 | 0 | 1
-  lastReorderAt: number
   lastReorderY: number
 }
 
@@ -34,7 +35,6 @@ const REORDER_SCROLL_DIVISOR = 5
 const REORDER_MAX_SCROLL_STEP = 14
 const REORDER_MIDPOINT_HYSTERESIS_PX = 6
 const REORDER_REVERSAL_DISTANCE_PX = 14
-const REORDER_MIN_INTERVAL_MS = 90
 
 const props = defineProps<{
   picker: JournalPicker | null
@@ -175,8 +175,7 @@ const captureReorderSlotCenters = (kind: MetadataDraftKind) => {
 const moveDraggedItem = () => {
   const drag = reorderDrag.value
   if (!drag) return
-  const currentIndex = draftItemIndex(drag.kind, drag.itemId)
-  if (currentIndex < 0) return
+  const currentIndex = drag.targetIndex
   const draggedCenterY = drag.y - drag.pointerOffsetY + (drag.height / 2)
   const midpointHysteresis = Math.min(REORDER_MIDPOINT_HYSTERESIS_PX, drag.height * 0.1)
   const scrollDelta = (drag.scrollContainer?.scrollTop ?? 0) - drag.initialScrollTop
@@ -201,20 +200,13 @@ const moveDraggedItem = () => {
     && direction !== drag.lastReorderDirection
     && Math.abs(drag.y - drag.lastReorderY) < REORDER_REVERSAL_DISTANCE_PX
   if (isQuickReversal) return
-  const now = performance.now()
-  if (now - drag.lastReorderAt < REORDER_MIN_INTERVAL_MS) {
-    scheduleReorderMove()
-    return
-  }
-  reorderDraftItems(drag.kind, currentIndex, targetIndex)
   reorderDrag.value = {
     ...drag,
+    targetIndex,
     lastReorderDirection: direction,
-    lastReorderAt: now,
     lastReorderY: drag.y
   }
   void haptics.selection()
-  void nextTick(scheduleReorderMove)
 }
 
 const scheduleReorderMove = () => {
@@ -278,7 +270,7 @@ const removeReorderListeners = () => {
   if (!import.meta.client) return
   window.removeEventListener('pointermove', continueMetadataReorder)
   window.removeEventListener('pointerup', finishMetadataReorder)
-  window.removeEventListener('pointercancel', finishMetadataReorder)
+  window.removeEventListener('pointercancel', cancelMetadataReorder)
 }
 
 function continueMetadataReorder(event: PointerEvent) {
@@ -290,13 +282,27 @@ function continueMetadataReorder(event: PointerEvent) {
   scheduleReorderAutoScroll()
 }
 
-function finishMetadataReorder(event?: PointerEvent) {
+const completeMetadataReorder = (commit: boolean) => {
   const drag = reorderDrag.value
-  if (event && drag && drag.pointerId !== event.pointerId) return
   stopReorderAutoScroll()
   stopScheduledReorderMove()
   removeReorderListeners()
+  if (commit && drag && drag.sourceIndex !== drag.targetIndex) {
+    reorderDraftItems(drag.kind, drag.sourceIndex, drag.targetIndex)
+  }
   reorderDrag.value = null
+}
+
+function finishMetadataReorder(event?: PointerEvent) {
+  const drag = reorderDrag.value
+  if (event && drag && drag.pointerId !== event.pointerId) return
+  completeMetadataReorder(true)
+}
+
+function cancelMetadataReorder(event?: PointerEvent) {
+  const drag = reorderDrag.value
+  if (event && drag && drag.pointerId !== event.pointerId) return
+  completeMetadataReorder(false)
 }
 
 const beginMetadataReorder = (kind: MetadataDraftKind, itemId: string, event: PointerEvent) => {
@@ -307,7 +313,8 @@ const beginMetadataReorder = (kind: MetadataDraftKind, itemId: string, event: Po
   const bounds = row.getBoundingClientRect()
   const scrollContainer = findReorderScrollContainer(row)
   const slotCenters = captureReorderSlotCenters(kind)
-  if (!slotCenters?.length) return
+  const sourceIndex = draftItemIndex(kind, itemId)
+  if (!slotCenters?.length || sourceIndex < 0) return
   reorderDrag.value = {
     kind,
     itemId,
@@ -320,14 +327,30 @@ const beginMetadataReorder = (kind: MetadataDraftKind, itemId: string, event: Po
     scrollContainer,
     initialScrollTop: scrollContainer?.scrollTop ?? 0,
     slotCenters,
+    sourceIndex,
+    targetIndex: sourceIndex,
     lastReorderDirection: 0,
-    lastReorderAt: Number.NEGATIVE_INFINITY,
     lastReorderY: event.clientY
   }
   window.addEventListener('pointermove', continueMetadataReorder, { passive: false })
   window.addEventListener('pointerup', finishMetadataReorder)
-  window.addEventListener('pointercancel', finishMetadataReorder)
+  window.addEventListener('pointercancel', cancelMetadataReorder)
   void haptics.impact('light')
+}
+
+const reorderRowStyle = (kind: MetadataDraftKind, itemId: string, index: number) => {
+  const drag = reorderDrag.value
+  if (!drag || drag.kind !== kind || drag.itemId === itemId) return undefined
+  const { sourceIndex, targetIndex, slotCenters } = drag
+  if (sourceIndex < targetIndex && index > sourceIndex && index <= targetIndex) {
+    const distance = (slotCenters[index - 1] ?? 0) - (slotCenters[index] ?? 0)
+    return { transform: `translate3d(0, ${distance}px, 0)` }
+  }
+  if (targetIndex < sourceIndex && index >= targetIndex && index < sourceIndex) {
+    const distance = (slotCenters[index + 1] ?? 0) - (slotCenters[index] ?? 0)
+    return { transform: `translate3d(0, ${distance}px, 0)` }
+  }
+  return undefined
 }
 
 const handleReorderKeydown = (kind: MetadataDraftKind, itemId: string, event: KeyboardEvent) => {
@@ -444,10 +467,10 @@ const saveTags = async () => {
 }
 
 watch(manager, (value) => {
-  if (!value) finishMetadataReorder()
+  if (!value) cancelMetadataReorder()
 })
 
-onBeforeUnmount(() => finishMetadataReorder())
+onBeforeUnmount(() => cancelMetadataReorder())
 </script>
 
 <template>
@@ -538,7 +561,7 @@ onBeforeUnmount(() => finishMetadataReorder())
     :dismissible="!saving"
     @update:open="value => { if (!value && !saving) manager = null }"
   >
-    <TransitionGroup v-if="manager === 'status' && statusDraft" name="metadata-reorder" tag="div" class="relative space-y-2 pt-2">
+    <div v-if="manager === 'status' && statusDraft" class="relative space-y-2 pt-2">
       <div
         v-for="(option, index) in statusDraft.options"
         :key="option.id"
@@ -547,13 +570,14 @@ onBeforeUnmount(() => finishMetadataReorder())
         :data-metadata-id="option.id"
         :data-metadata-index="index"
         :data-dragging="reorderDrag?.kind === 'status' && reorderDrag.itemId === option.id"
+        :style="reorderRowStyle('status', option.id, index)"
       >
         <UButton
           square
           icon="i-lucide-grip-vertical"
           size="xs"
           color="neutral"
-          variant="outline"
+          variant="ghost"
           class="size-9 touch-none cursor-grab justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)] active:cursor-grabbing"
           :ui="{ leadingIcon: 'size-4 shrink-0' }"
           data-reorder-handle
@@ -589,9 +613,9 @@ onBeforeUnmount(() => finishMetadataReorder())
         />
         <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
       </div>
-    </TransitionGroup>
+    </div>
 
-    <TransitionGroup v-else-if="manager === 'tags'" name="metadata-reorder" tag="div" class="relative space-y-2 pt-2">
+    <div v-else-if="manager === 'tags'" class="relative space-y-2 pt-2">
       <div
         v-for="(tag, index) in tagDraft"
         :key="tag.id"
@@ -600,13 +624,14 @@ onBeforeUnmount(() => finishMetadataReorder())
         :data-metadata-id="tag.id"
         :data-metadata-index="index"
         :data-dragging="reorderDrag?.kind === 'tags' && reorderDrag.itemId === tag.id"
+        :style="reorderRowStyle('tags', tag.id, index)"
       >
         <UButton
           square
           icon="i-lucide-grip-vertical"
           size="xs"
           color="neutral"
-          variant="outline"
+          variant="ghost"
           class="size-9 touch-none cursor-grab justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)] active:cursor-grabbing"
           :ui="{ leadingIcon: 'size-4 shrink-0' }"
           data-reorder-handle
@@ -642,7 +667,7 @@ onBeforeUnmount(() => finishMetadataReorder())
         />
         <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
       </div>
-    </TransitionGroup>
+    </div>
 
     <p id="metadata-reorder-instructions" class="sr-only">Drag the reorder handle to move an item. When the handle is focused, use the up and down arrow keys.</p>
 
@@ -682,7 +707,7 @@ onBeforeUnmount(() => finishMetadataReorder())
       :style="reorderPreviewStyle"
       aria-hidden="true"
     >
-      <span class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-text)]">
+      <span class="grid size-9 shrink-0 place-items-center rounded-full text-[color:var(--mobile-ledger-text)]">
         <UIcon name="i-lucide-grip-vertical" class="size-4" />
       </span>
       <span class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)]">
@@ -701,7 +726,7 @@ onBeforeUnmount(() => finishMetadataReorder())
 <style scoped>
 .metadata-reorder-row {
   position: relative;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  transition: transform 130ms cubic-bezier(.2, .8, .2, 1), border-color 140ms ease, background-color 140ms ease, opacity 100ms ease;
 }
 
 .metadata-reorder-row[data-dragging="true"] {
@@ -726,13 +751,8 @@ onBeforeUnmount(() => finishMetadataReorder())
   will-change: transform;
 }
 
-.metadata-reorder-move:not([data-dragging="true"]) {
-  will-change: transform;
-  transition: transform 120ms cubic-bezier(.2, .8, .2, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .metadata-reorder-move:not([data-dragging="true"]) {
+  .metadata-reorder-row {
     transition: none;
   }
 }
