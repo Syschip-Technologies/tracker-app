@@ -134,6 +134,7 @@ let headerSwipeLocked = false
 let suppressHeaderClick = false
 let suppressHeaderClickTimer: ReturnType<typeof setTimeout> | null = null
 let headerSwipeCaptureTarget: HTMLElement | null = null
+const headerSwipeDragging = ref(false)
 const headerSwipeDirection = ref<HeaderSwipeDirection | null>(null)
 const headerSwipeOffset = ref(0)
 
@@ -154,7 +155,10 @@ const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.i
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const summaryDrawerHeight = computed(() => {
   const growth = Math.max(0, summaryHeight.value - 40)
-  return `min(calc(24rem + ${growth}px),calc(100dvh - var(--native-safe-area-top)))`
+  if (keyboardVisible.value) {
+    return `min(calc(12.5rem + ${growth}px),calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height,0px)))`
+  }
+  return `min(calc(15.5rem + ${growth}px),calc(100dvh - var(--native-safe-area-top)))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
@@ -515,6 +519,7 @@ const moveDraggedMediaTo = (targetId: string | null) => {
   const [moved] = next.splice(fromIndex, 1)
   if (moved) next.splice(toIndex, 0, moved)
   mediaItems.value = next
+  void haptics.impact('light')
 }
 
 const queueMediaDragHitTest = (point: MediaDragPoint) => {
@@ -525,8 +530,13 @@ const queueMediaDragHitTest = (point: MediaDragPoint) => {
     const currentPoint = mediaDragPoint
     mediaDragPoint = null
     if (!currentPoint || !mediaDragId.value) return
-    const target = document.elementFromPoint(currentPoint.x, currentPoint.y)?.closest<HTMLElement>('[data-media-id]')
-    moveDraggedMediaTo(target?.dataset.mediaId ?? null)
+    const elements = document.elementsFromPoint(currentPoint.x, currentPoint.y)
+    const target = elements
+      .map(el => el.closest<HTMLElement>('[data-media-id]'))
+      .find(el => el && el.dataset.mediaId && el.dataset.mediaId !== mediaDragId.value)
+    if (target?.dataset.mediaId) {
+      moveDraggedMediaTo(target.dataset.mediaId)
+    }
   })
 }
 
@@ -721,6 +731,7 @@ const resetHeaderSwipe = () => {
   headerSwipeCaptureTarget = null
   headerSwipeStart = null
   headerSwipeLocked = false
+  headerSwipeDragging.value = false
   headerSwipeDirection.value = null
   headerSwipeOffset.value = 0
   if (captureTarget && pointerId !== undefined && captureTarget.hasPointerCapture(pointerId)) {
@@ -737,6 +748,7 @@ const cancelHeaderSwipe = () => {
 const startHeaderSwipe = (event: PointerEvent) => {
   if (!event.isPrimary || event.button !== 0 || !canSwipeEntryHeader()) return
   headerSwipeStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
+  headerSwipeDragging.value = false
   const captureTarget = event.currentTarget
   if (captureTarget instanceof HTMLElement) {
     try {
@@ -757,8 +769,8 @@ const moveHeaderSwipe = (event: PointerEvent) => {
   const x = event.clientX - start.x
   const y = event.clientY - start.y
   if (!headerSwipeLocked) {
-    if (Math.hypot(x, y) < 10) return
-    if (Math.abs(y) <= Math.abs(x) * 1.25) {
+    if (Math.hypot(x, y) < 8) return
+    if (Math.abs(y) <= Math.abs(x) * 1.2) {
       resetHeaderSwipe()
       return
     }
@@ -768,6 +780,7 @@ const moveHeaderSwipe = (event: PointerEvent) => {
       return
     }
     headerSwipeLocked = true
+    headerSwipeDragging.value = true
     headerSwipeDirection.value = direction
   }
   if ((headerSwipeDirection.value === 'up' && y >= 0) || (headerSwipeDirection.value === 'down' && y <= 0)) {
@@ -775,9 +788,13 @@ const moveHeaderSwipe = (event: PointerEvent) => {
     return
   }
   event.preventDefault()
-  headerSwipeOffset.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ? 0
-    : Math.max(-8, Math.min(8, y * 0.16))
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    headerSwipeOffset.value = 0
+  } else if (headerSwipeDirection.value === 'down') {
+    headerSwipeOffset.value = Math.max(0, Math.min(180, y * 0.65))
+  } else {
+    headerSwipeOffset.value = Math.min(0, Math.max(-60, y * 0.35))
+  }
 }
 const endHeaderSwipe = (event: PointerEvent) => {
   const start = headerSwipeStart
@@ -789,14 +806,16 @@ const endHeaderSwipe = (event: PointerEvent) => {
   const direction = headerSwipeDirection.value
   const distance = event.clientY - start.y
   const shouldChangeWorkspace = headerSwipeLocked && direction
-    && Math.abs(distance) >= 48
+    && Math.abs(distance) >= 40
     && ((direction === 'up' && !composerExpanded.value) || (direction === 'down' && composerExpanded.value))
+  const targetDirection = direction
   resetHeaderSwipe()
   if (!shouldChangeWorkspace) return
   if (suppressHeaderClickTimer) clearTimeout(suppressHeaderClickTimer)
   suppressHeaderClick = true
   suppressHeaderClickTimer = setTimeout(() => { suppressHeaderClick = false }, 250)
-  if (direction === 'up') expandLastWorkspace()
+  void haptics.impact('light')
+  if (targetDirection === 'up') expandLastWorkspace()
   else void returnToOverview()
 }
 const suppressHeaderClickAfterSwipe = (event: MouseEvent) => {
@@ -854,6 +873,8 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     :open="props.open"
     :expanded="composerExpanded"
     :collapsed-height="summaryDrawerHeight"
+    :drag-offset="headerSwipeOffset"
+    :dragging="headerSwipeDragging"
     :dismissible="false"
     :title="dateLabel"
     description="Edit this day."
@@ -877,38 +898,42 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     >
       <div class="grid h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]">
         <UButton
-          :icon="headerSwipeDirection === 'up' ? 'i-lucide-chevron-up' : headerSwipeDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
+          :icon="composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'justify-self-start rounded-lg transition-transform duration-150 motion-reduce:transition-none', headerSwipeDirection ? 'scale-105' : '']"
+          :class="[
+            headerButtonClass,
+            'justify-self-start rounded-lg transition-transform duration-200 ease-out motion-reduce:transition-none',
+            headerSwipeDirection === 'up' ? '-translate-y-0.5 scale-110' : '',
+            headerSwipeDirection === 'down' ? 'translate-y-0.5 scale-110' : ''
+          ]"
           :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
         <div
-          class="grid min-w-0 touch-pan-x grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] items-center transition-transform duration-150 motion-reduce:transition-none"
-          :style="headerSwipeOffset ? { transform: `translateY(${headerSwipeOffset}px)` } : undefined"
+          class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-1 touch-pan-x"
         >
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
             variant="link"
-            class="-mx-2 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="size-8 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
-          <div class="min-w-0 px-0.5 text-center">
+          <div class="min-w-0 px-1 text-center">
             <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
-            <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
+            <h2 class="whitespace-nowrap font-display text-[13.5px] font-extrabold leading-tight text-white min-[360px]:text-[15px]">{{ calendarDateLabel }}</h2>
           </div>
           <UButton
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
             variant="link"
-            class="-mx-2 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="size-8 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -1022,22 +1047,26 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
         />
       </section>
 
-      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
-        <div class="flex flex-wrap items-center justify-center gap-2">
+      <section
+        class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] transition-[padding] duration-200"
+        :class="keyboardVisible ? 'py-1.5' : 'py-2.5'"
+      >
+        <div class="flex flex-wrap items-center justify-center" :class="keyboardVisible ? 'gap-1.5' : 'gap-2'">
           <UButton
             v-for="series in enabledSeries"
             :key="series.id"
-            size="sm"
+            :size="keyboardVisible ? 'xs' : 'sm'"
             color="neutral"
             variant="soft"
-            class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
+            class="rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
+            :class="keyboardVisible ? 'min-h-7 py-0.5' : 'min-h-8 py-1'"
             :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
             :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
             @click="picker = { type: 'status', seriesId: series.id }"
           >
             <span
               v-if="selectedOption(series.id)"
-              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
+              class="size-2.5 shrink-0 rounded-full border border-black/10 dark:border-white/15"
               :style="journalDotStyle(selectedOption(series.id)!.swatch)"
             />
             <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
@@ -1045,16 +1074,17 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
           </UButton>
           <UButton
-            size="sm"
+            :size="keyboardVisible ? 'xs' : 'sm'"
             color="neutral"
             variant="soft"
-            class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
+            class="max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
+            :class="keyboardVisible ? 'min-h-7 py-0.5' : 'min-h-8 py-1'"
             :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
             @click="picker = { type: 'tags' }"
           >
             <span
               v-if="primarySelectedTag"
-              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
+              class="size-2.5 shrink-0 rounded-full border border-black/10 dark:border-white/15"
               :style="journalDotStyle(primarySelectedTag.swatch)"
             />
             <UIcon v-else name="i-lucide-tags" class="size-3.5 shrink-0 text-primary" />
@@ -1064,46 +1094,63 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
         </div>
       </section>
 
-      <section class="flex min-h-[4.5rem] flex-1 items-end px-[var(--mobile-page-x)] pb-[max(0.5rem,var(--native-safe-area-bottom))] pt-2">
-        <div class="grid h-[4.5rem] shrink-0 w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
+      <section
+        class="flex shrink-0 items-end px-[var(--mobile-page-x)] transition-all duration-200"
+        :class="keyboardVisible
+          ? 'py-1 pb-[max(0.25rem,var(--native-safe-area-bottom))]'
+          : 'pt-2 pb-[max(0.5rem,var(--native-safe-area-bottom))]'"
+      >
+        <div
+          class="grid w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm transition-[height] duration-200"
+          :class="keyboardVisible ? 'h-9' : 'h-[3.25rem]'"
+        >
           <button
             type="button"
-            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 items-center justify-center transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            :class="keyboardVisible ? 'flex-row gap-1 px-2 py-0.5' : 'flex-col gap-0.5 px-2 py-1'"
             :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
             @click="openWorkspace('journal')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
-              <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
-                <UIcon name="hugeicons:content-writing" class="size-4" aria-hidden="true" />
+            <span class="flex min-w-0 items-center justify-center gap-1.5 text-center" :class="keyboardVisible ? 'w-auto' : 'w-full'">
+              <span class="relative flex shrink-0 items-center justify-center text-primary" :class="keyboardVisible ? 'size-4' : 'size-5'">
+                <UIcon name="hugeicons:content-writing" :class="keyboardVisible ? 'size-3.5' : 'size-4'" aria-hidden="true" />
                 <span
                   v-if="hasJournalContent"
-                  class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
+                  class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-primary ring-1 ring-[color:var(--mobile-ledger-card)]"
                   aria-hidden="true"
                 />
               </span>
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
+              <span class="truncate font-bold text-[color:var(--mobile-ledger-heading)]" :class="keyboardVisible ? 'text-xs' : 'text-sm'">Journal</span>
             </span>
-            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span
+              v-if="!keyboardVisible"
+              class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]"
+            >{{ journalLauncherDescription }}</span>
           </button>
 
           <button
             type="button"
-            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 items-center justify-center transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            :class="keyboardVisible ? 'flex-row gap-1 px-2 py-0.5' : 'flex-col gap-0.5 px-2 py-1'"
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+            <span class="flex min-w-0 items-center justify-center gap-1.5 text-center" :class="keyboardVisible ? 'w-auto' : 'w-full'">
               <span
                 v-if="mediaItems.length"
-                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
+                class="flex shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
+                :class="keyboardVisible ? 'h-4 min-w-4' : 'h-5 min-w-5'"
                 aria-hidden="true"
               >
                 {{ mediaItems.length }}
               </span>
-              <UIcon v-else name="i-lucide-images" class="size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
+              <UIcon v-else name="i-lucide-images" :class="keyboardVisible ? 'size-3.5' : 'size-4'" class="shrink-0 text-primary" aria-hidden="true" />
+              <span class="truncate font-bold text-[color:var(--mobile-ledger-heading)]" :class="keyboardVisible ? 'text-xs' : 'text-sm'">Media</span>
             </span>
-            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span
+              v-if="!keyboardVisible"
+              class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]"
+            >{{ mediaLauncherDescription }}</span>
           </button>
         </div>
       </section>
@@ -1170,7 +1217,13 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
         </div>
         <TransitionGroup v-else tag="div" name="media-grid" class="grid grid-cols-2 gap-2.5">
-          <div v-for="(item, index) in mediaItems" :key="item.id" :data-media-id="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)] transition-transform duration-150 motion-reduce:transition-none" :class="mediaDragId === item.id ? 'scale-[0.96] opacity-35 ring-2 ring-primary' : ''">
+          <div
+            v-for="(item, index) in mediaItems"
+            :key="item.id"
+            :data-media-id="item.id"
+            class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]"
+            :class="mediaDragId === item.id ? 'scale-[0.96] opacity-35 ring-2 ring-primary transition-[opacity,box-shadow,transform] duration-150' : ''"
+          >
             <button
               type="button"
               class="h-full w-full touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
@@ -1184,7 +1237,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
               @keydown="keyboardReorderMedia($event, item.id)"
               @click="openMediaFromTile(index)"
             >
-              <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+              <img :src="item.thumbUrl" alt="" class="pointer-events-none h-full w-full select-none object-cover" loading="lazy" decoding="async" draggable="false">
               <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
                 <UIcon name="i-lucide-play" class="size-6 fill-white text-white" />
               </span>
