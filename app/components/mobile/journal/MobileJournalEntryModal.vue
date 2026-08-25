@@ -1069,6 +1069,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       class="mobile-journal-overview flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
       tabindex="-1"
       aria-label="Day overview"
+      data-drawer-gesture-stationary
     >
       <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
         <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
@@ -1084,10 +1085,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
         />
       </section>
 
-      <section
-        class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3"
-        data-drawer-gesture-stationary
-      >
+      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
         <div class="flex flex-wrap items-center justify-center gap-2">
           <UButton
             v-for="series in enabledSeries"
