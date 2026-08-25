@@ -155,7 +155,7 @@ const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.i
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const summaryDrawerHeight = computed(() => {
   const growth = Math.max(0, summaryHeight.value - 40)
-  return `min(calc(21.5rem + ${growth}px + var(--native-safe-area-bottom,0px)),calc(100dvh - var(--native-safe-area-top)))`
+  return `min(calc(17.5rem + ${growth}px),calc(100dvh - var(--native-safe-area-top)))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
@@ -969,7 +969,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             size="xs"
             color="neutral"
             variant="ghost"
-            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
+            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
             :class="[
               keyboardVisible ? 'relative before:absolute before:-inset-y-1.5 before:content-[\'\']' : '',
               activeWorkspace === option.value
@@ -1080,19 +1080,19 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       </section>
 
       <section
-        class="shrink-0 px-[var(--mobile-page-x)] pt-2.5 pb-[max(0.75rem,var(--native-safe-area-bottom))]"
+        class="shrink-0 px-[var(--mobile-page-x)] pt-2 pb-[max(0.5rem,var(--native-safe-area-bottom))]"
       >
         <div
           class="grid w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
         >
           <button
             type="button"
-            class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-4 py-3 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
             @click="openWorkspace('journal')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-2 text-center">
-              <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
+            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+              <span class="relative flex size-4 shrink-0 items-center justify-center text-primary">
                 <UIcon name="hugeicons:content-writing" class="size-4" aria-hidden="true" />
                 <span
                   v-if="hasJournalContent"
@@ -1102,26 +1102,26 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
               </span>
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
             </span>
-            <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
 
           <button
             type="button"
-            class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-4 py-3 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-2 text-center">
+            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
               <span
                 v-if="mediaItems.length"
-                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
+                class="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
               >
                 {{ mediaItems.length }}
               </span>
               <UIcon v-else name="i-lucide-images" class="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
-            <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
         </div>
       </section>
