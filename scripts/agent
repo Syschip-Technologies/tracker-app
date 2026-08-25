@@ -34,9 +34,9 @@ GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 # Example model values: "gpt-5.3-codex", "gpt-5.2"
 # Example reasoning effort values: "low", "medium", "high"
 AGENT_PLANNER_MODEL_DEFAULT="gpt-5.5"
-AGENT_WORKER_MODEL_DEFAULT="gpt-5.5"
+AGENT_WORKER_MODEL_DEFAULT="gpt-5.6-terra"
 AGENT_PLANNER_REASONING_EFFORT_DEFAULT="medium"
-AGENT_WORKER_REASONING_EFFORT_DEFAULT="medium"
+AGENT_WORKER_REASONING_EFFORT_DEFAULT="high"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
