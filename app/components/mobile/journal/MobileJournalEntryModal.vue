@@ -155,7 +155,7 @@ const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.i
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const summaryDrawerHeight = computed(() => {
   const growth = Math.max(0, summaryHeight.value - 40)
-  return `min(calc(18rem + ${growth}px),calc(100dvh - var(--native-safe-area-top)))`
+  return `min(calc(18rem + ${growth}px + var(--native-safe-area-bottom)),calc(100dvh - var(--native-safe-area-top)))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
@@ -1080,7 +1080,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       </section>
 
       <section
-        class="flex h-[5.5rem] shrink-0 items-center justify-center px-[var(--mobile-page-x)] py-2"
+        class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2"
       >
         <div
           class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
