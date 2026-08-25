@@ -715,8 +715,6 @@ const returnToOverview = async () => {
 }
 
 const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
-const isHeaderInteractive = (target: EventTarget | null) => target instanceof Element
-  && Boolean(target.closest('button, a, input, select, textarea, [role="button"], [role="tab"]'))
 const resetHeaderSwipe = () => {
   const captureTarget = headerSwipeCaptureTarget
   const pointerId = headerSwipeStart?.id
@@ -737,7 +735,7 @@ const cancelHeaderSwipe = () => {
   resetHeaderSwipe()
 }
 const startHeaderSwipe = (event: PointerEvent) => {
-  if (!event.isPrimary || event.button !== 0 || !canSwipeEntryHeader() || isHeaderInteractive(event.target)) return
+  if (!event.isPrimary || event.button !== 0 || !canSwipeEntryHeader()) return
   headerSwipeStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
   const captureTarget = event.currentTarget
   if (captureTarget instanceof HTMLElement) {
@@ -870,11 +868,11 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
         composerExpanded ? '' : 'border-b border-white/10 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
       ]"
       style="background: var(--mobile-ledger-header)"
-      @pointerdown="startHeaderSwipe"
-      @pointermove="moveHeaderSwipe"
-      @pointerup="endHeaderSwipe"
-      @pointercancel="cancelHeaderSwipe"
-      @lostpointercapture="cancelHeaderSwipe"
+      @pointerdown.capture="startHeaderSwipe"
+      @pointermove.capture="moveHeaderSwipe"
+      @pointerup.capture="endHeaderSwipe"
+      @pointercancel.capture="cancelHeaderSwipe"
+      @lostpointercapture.capture="cancelHeaderSwipe"
       @click.capture="suppressHeaderClickAfterSwipe"
     >
       <div class="grid h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]">
@@ -937,11 +935,11 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
         : 'border-b border-white/10 py-3 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'"
       style="background: var(--mobile-ledger-header)"
       tabindex="-1"
-      @pointerdown="startHeaderSwipe"
-      @pointermove="moveHeaderSwipe"
-      @pointerup="endHeaderSwipe"
-      @pointercancel="cancelHeaderSwipe"
-      @lostpointercapture="cancelHeaderSwipe"
+      @pointerdown.capture="startHeaderSwipe"
+      @pointermove.capture="moveHeaderSwipe"
+      @pointerup.capture="endHeaderSwipe"
+      @pointercancel.capture="cancelHeaderSwipe"
+      @lostpointercapture.capture="cancelHeaderSwipe"
       @click.capture="suppressHeaderClickAfterSwipe"
     >
         <div
@@ -1059,18 +1057,18 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
               class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
               :style="journalDotStyle(primarySelectedTag.swatch)"
             />
-            <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
+            <UIcon v-else name="i-lucide-tags" class="size-3.5 shrink-0 text-primary" />
             <span>Tags</span>
             <span v-if="selectedTags.length" class="min-w-0 truncate font-extrabold">· {{ tagControlLabel }}</span>
           </UButton>
         </div>
       </section>
 
-      <section class="flex min-h-[5rem] flex-1 px-[var(--mobile-page-x)] pb-[max(0.75rem,var(--native-safe-area-bottom))] pt-3">
-        <div class="grid min-h-0 w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
+      <section class="flex min-h-[4.5rem] flex-1 items-end px-[var(--mobile-page-x)] pb-[max(0.5rem,var(--native-safe-area-bottom))] pt-2">
+        <div class="grid h-[4.5rem] shrink-0 w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
           <button
             type="button"
-            class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
             @click="openWorkspace('journal')"
           >
@@ -1085,12 +1083,12 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
               </span>
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
             </span>
-            <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
 
           <button
             type="button"
-            class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
@@ -1105,7 +1103,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
               <UIcon v-else name="i-lucide-images" class="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
-            <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
         </div>
       </section>
