@@ -864,8 +864,11 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     @after:enter="scheduleSummaryResize"
   >
     <header
-      class="shrink-0 border-b border-white/10 text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]"
-      :class="composerExpanded && !keyboardVisible ? 'pt-[var(--native-safe-area-top)]' : ''"
+      class="shrink-0 text-[color:var(--mobile-ledger-header-text)]"
+      :class="[
+        composerExpanded && !keyboardVisible ? 'pt-[var(--native-safe-area-top)]' : '',
+        composerExpanded ? '' : 'border-b border-white/10 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
+      ]"
       style="background: var(--mobile-ledger-header)"
       @pointerdown="startHeaderSwipe"
       @pointermove="moveHeaderSwipe"
@@ -874,18 +877,18 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       @lostpointercapture="cancelHeaderSwipe"
       @click.capture="suppressHeaderClickAfterSwipe"
     >
-      <div class="grid min-h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)] py-1">
+      <div class="grid h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]">
         <UButton
           :icon="headerSwipeDirection === 'up' ? 'i-lucide-chevron-up' : headerSwipeDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'size-11 justify-self-start rounded-lg transition-transform duration-150 motion-reduce:transition-none', headerSwipeDirection ? 'scale-105' : '']"
+          :class="[headerButtonClass, 'justify-self-start rounded-lg transition-transform duration-150 motion-reduce:transition-none', headerSwipeDirection ? 'scale-105' : '']"
           :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
         <div
-          class="grid min-w-0 touch-pan-x grid-cols-[2rem_minmax(0,1fr)_2rem] items-center transition-transform duration-150 motion-reduce:transition-none"
+          class="grid min-w-0 touch-pan-x grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] items-center transition-transform duration-150 motion-reduce:transition-none"
           :style="headerSwipeOffset ? { transform: `translateY(${headerSwipeOffset}px)` } : undefined"
         >
           <UButton
@@ -893,21 +896,21 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             size="xs"
             color="neutral"
             variant="link"
-            class="-mx-1.5 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="-mx-2 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
           <div class="min-w-0 px-0.5 text-center">
             <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
-            <h2 class="whitespace-nowrap font-display text-[11px] font-extrabold leading-tight text-white min-[360px]:text-[13px]">{{ calendarDateLabel }}</h2>
+            <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
           </div>
           <UButton
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
             variant="link"
-            class="-mx-1.5 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="-mx-2 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -918,20 +921,32 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'size-11 justify-self-end rounded-lg']"
+          :class="[headerButtonClass, 'justify-self-end rounded-lg']"
           :loading="uploading"
           aria-label="Close journal entry"
           @click="close"
         />
       </div>
-      <div
-        v-if="composerExpanded"
-        ref="workspaceNav"
-        class="px-[var(--mobile-page-x)] py-1 outline-none"
-        tabindex="-1"
-      >
+    </header>
+    <div
+      v-if="composerExpanded"
+      ref="workspaceNav"
+      class="shrink-0 px-[var(--mobile-page-x)] outline-none"
+      :class="keyboardVisible
+        ? 'order-last border-t border-white/10 py-0.5'
+        : 'border-b border-white/10 py-3 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'"
+      style="background: var(--mobile-ledger-header)"
+      tabindex="-1"
+      @pointerdown="startHeaderSwipe"
+      @pointermove="moveHeaderSwipe"
+      @pointerup="endHeaderSwipe"
+      @pointercancel="cancelHeaderSwipe"
+      @lostpointercapture="cancelHeaderSwipe"
+      @click.capture="suppressHeaderClickAfterSwipe"
+    >
         <div
-          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 p-1 ring-1 ring-inset ring-primary/25"
+          class="mx-auto grid w-full grid-cols-2 gap-1 rounded-full bg-primary/15 ring-1 ring-inset ring-primary/25"
+          :class="keyboardVisible ? 'max-w-[15rem] p-0.5' : 'max-w-[17rem] p-1'"
           role="group"
           aria-label="Choose entry workspace"
         >
@@ -942,9 +957,12 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             color="neutral"
             variant="ghost"
             class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
-            :class="activeWorkspace === option.value
-              ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
-              : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
+            :class="[
+              keyboardVisible ? 'relative before:absolute before:-inset-y-1.5 before:content-[\'\']' : '',
+              activeWorkspace === option.value
+                ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
+                : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'
+            ]"
             :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
             :aria-pressed="activeWorkspace === option.value"
             @click="selectContentTab(option.value)"
@@ -972,7 +990,6 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           </UButton>
         </div>
       </div>
-    </header>
 
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
