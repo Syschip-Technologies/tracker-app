@@ -299,29 +299,32 @@ const saveTags = async () => {
       <div
         v-for="(option, index) in statusDraft.options"
         :key="option.id"
-        class="flex items-center gap-2 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2.5"
+        class="flex items-center gap-2 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2"
       >
         <button
           type="button"
-          class="size-11 shrink-0 rounded-full border border-black/5 shadow-sm"
-          :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }"
+          class="grid size-11 shrink-0 place-items-center rounded-md outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+          :disabled="saving"
           :aria-label="`Change ${option.label || 'option'} color`"
           @click="option.swatch = cycleSwatch(option.swatch)"
-        />
+        >
+          <span
+            class="size-6 rounded-full border border-black/10 shadow-sm dark:border-white/15"
+            :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }"
+          />
+        </button>
         <input
           v-model="option.label"
           maxlength="40"
+          :disabled="saving"
           class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[color:var(--mobile-ledger-heading)] outline-none"
           :aria-label="`${statusDraft.label} option ${index + 1}`"
         />
-        <div class="flex">
-          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="ghost" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="index === 0" :aria-label="`Move ${option.label || 'option'} up`" @click="statusDraft.options = move(statusDraft.options, index, -1)" />
-          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="ghost" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="index === statusDraft.options.length - 1" :aria-label="`Move ${option.label || 'option'} down`" @click="statusDraft.options = move(statusDraft.options, index, 1)" />
+        <div class="flex gap-1">
+          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="outline" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || index === 0" :aria-label="`Move ${option.label || 'option'} up`" @click="statusDraft.options = move(statusDraft.options, index, -1)" />
+          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="outline" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || index === statusDraft.options.length - 1" :aria-label="`Move ${option.label || 'option'} down`" @click="statusDraft.options = move(statusDraft.options, index, 1)" />
         </div>
-        <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" class="size-11" :ui="{ leadingIcon: 'size-3.5' }" :disabled="statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
-      </div>
-      <div v-if="statusDraft.options.length < JOURNAL_STATUS_MAX_OPTIONS" class="flex justify-center pt-1">
-        <UButton icon="i-lucide-plus" label="Add option" size="lg" color="primary" variant="soft" class="min-h-11 min-w-36 justify-center font-bold" @click="addStatusOption" />
+        <UButton icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-11 !text-error" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
       </div>
     </div>
 
@@ -329,25 +332,51 @@ const saveTags = async () => {
       <div
         v-for="(tag, index) in tagDraft"
         :key="tag.id"
-        class="flex items-center gap-2 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2.5"
+        class="flex items-center gap-2 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-2"
       >
-        <button type="button" class="size-11 shrink-0 rounded-full border border-black/5 shadow-sm" :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }" :aria-label="`Change ${tag.label || 'tag'} color`" @click="tag.swatch = cycleSwatch(tag.swatch)" />
-        <input v-model="tag.label" maxlength="40" class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[color:var(--mobile-ledger-heading)] outline-none" :aria-label="`Tag ${index + 1}`" />
-        <div class="flex">
-          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="ghost" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="index === 0" :aria-label="`Move ${tag.label || 'tag'} up`" @click="tagDraft = move(tagDraft, index, -1)" />
-          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="ghost" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="index === tagDraft.length - 1" :aria-label="`Move ${tag.label || 'tag'} down`" @click="tagDraft = move(tagDraft, index, 1)" />
+        <button
+          type="button"
+          class="grid size-11 shrink-0 place-items-center rounded-md outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+          :disabled="saving"
+          :aria-label="`Change ${tag.label || 'tag'} color`"
+          @click="tag.swatch = cycleSwatch(tag.swatch)"
+        >
+          <span
+            class="size-6 rounded-full border border-black/10 shadow-sm dark:border-white/15"
+            :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }"
+          />
+        </button>
+        <input v-model="tag.label" maxlength="40" :disabled="saving" class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[color:var(--mobile-ledger-heading)] outline-none" :aria-label="`Tag ${index + 1}`" />
+        <div class="flex gap-1">
+          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="outline" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || index === 0" :aria-label="`Move ${tag.label || 'tag'} up`" @click="tagDraft = move(tagDraft, index, -1)" />
+          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="outline" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || index === tagDraft.length - 1" :aria-label="`Move ${tag.label || 'tag'} down`" @click="tagDraft = move(tagDraft, index, 1)" />
         </div>
-        <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" class="size-11" :ui="{ leadingIcon: 'size-3.5' }" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
-      </div>
-      <div class="flex justify-center pt-1">
-        <UButton icon="i-lucide-plus" label="Add tag" size="lg" color="primary" variant="soft" class="min-h-11 min-w-36 justify-center font-bold" @click="addTag" />
+        <UButton icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-11 !text-error" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
       </div>
     </div>
 
     <p v-if="error" class="mt-3 text-sm font-semibold text-error">{{ error }}</p>
     <template #footer>
-      <div class="flex justify-center">
-        <UButton size="lg" label="Done" class="min-h-11 min-w-32 justify-center" :loading="saving" @click="manager === 'tags' ? saveTags() : saveStatus()" />
+      <div class="grid w-full grid-cols-2 gap-2">
+        <UButton
+          icon="i-lucide-plus"
+          :label="manager === 'tags' ? 'Add tag' : 'Add option'"
+          size="lg"
+          color="neutral"
+          variant="outline"
+          class="min-h-11 justify-center font-bold"
+          :disabled="saving || (manager === 'status' && (!statusDraft || statusDraft.options.length >= JOURNAL_STATUS_MAX_OPTIONS))"
+          @click="manager === 'tags' ? addTag() : addStatusOption()"
+        />
+        <UButton
+          size="lg"
+          label="Done"
+          color="primary"
+          variant="outline"
+          class="min-h-11 justify-center font-bold"
+          :loading="saving"
+          @click="manager === 'tags' ? saveTags() : saveStatus()"
+        />
       </div>
     </template>
   </MobileBottomSheet>
