@@ -12,14 +12,10 @@ const props = withDefaults(defineProps<{
   description?: string
   dismissible?: boolean
   collapsedHeight?: string
-  dragOffset?: number
-  dragging?: boolean
 }>(), {
   expanded: false,
   dismissible: true,
-  collapsedHeight: 'min(56dvh,20.5rem)',
-  dragOffset: 0,
-  dragging: false
+  collapsedHeight: 'min(56dvh,20.5rem)'
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
@@ -35,27 +31,22 @@ const requestDismiss = () => {
 }
 useMobileOverlayBack(open, requestDismiss)
 
+const surfaceExpanded = computed(() => props.expanded || keyboardVisible.value)
 const keyboardHeight = computed(() => nativePlatform === 'ios'
   ? 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height))'
   : 'calc(100dvh - var(--native-safe-area-top))')
 const contentClass = computed(() => [
   '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
-  props.dragging ? '' : 'transition-[height,border-radius,transform] duration-300 cubic-bezier(0.32, 0.72, 0, 1) motion-reduce:transition-none',
-  keyboardVisible.value && props.expanded
+  'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
+  keyboardVisible.value
     ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none rounded-none'
-    : props.expanded
+    : surfaceExpanded.value
       ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
-      : '!bottom-[var(--native-keyboard-height,0px)] !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top)-var(--native-keyboard-height,0px))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+      : '!bottom-0 !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
 ].join(' '))
 const contentStyle = computed(() => {
-  const transform = props.dragOffset ? `translateY(${props.dragOffset}px)` : undefined
-  if (keyboardVisible.value && props.expanded) {
-    return { height: keyboardHeight.value, transform }
-  }
-  if (props.expanded) {
-    return transform ? { transform } : undefined
-  }
-  return { height: props.collapsedHeight, transform }
+  if (keyboardVisible.value) return { height: keyboardHeight.value }
+  return surfaceExpanded.value ? undefined : { height: props.collapsedHeight }
 })
 </script>
 
