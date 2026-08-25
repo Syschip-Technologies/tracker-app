@@ -11,10 +11,14 @@ const props = withDefaults(defineProps<{
   dismissible?: boolean
   layer?: number
   avoidTabBar?: boolean
+  headerTone?: 'surface' | 'ledger'
+  roomyBottom?: boolean
 }>(), {
   dismissible: true,
   layer: 100,
-  avoidTabBar: true
+  avoidTabBar: true,
+  headerTone: 'surface',
+  roomyBottom: false
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile sheet')
@@ -123,32 +127,56 @@ const sheetUi = computed(() => {
   >
     <template #content>
       <div class="flex h-full w-full min-h-0 flex-col" :class="keyboardVisible ? '' : sheetMaxHeightClass" :style="contentStyle">
-        <div class="shrink-0 pt-2">
-          <div class="mx-auto h-1 w-10 rounded-full bg-[color:var(--mobile-ledger-border)]" aria-hidden="true" />
-        </div>
         <div
-          v-if="props.title || props.description || $slots.actions"
-          class="relative shrink-0 px-[var(--mobile-page-x)] pt-3"
+          class="shrink-0"
+          :class="props.headerTone === 'ledger' ? 'border-b border-white/10 text-white shadow-[0_8px_22px_rgba(15,23,42,0.14)]' : ''"
+          :style="props.headerTone === 'ledger' ? { background: 'var(--mobile-ledger-header)' } : undefined"
         >
-          <div class="flex min-h-11 items-start gap-3">
-            <div class="min-w-0 flex-1">
-              <h2 v-if="props.title" class="font-display text-lg font-extrabold text-[color:var(--mobile-ledger-heading)]">
-                {{ props.title }}
-              </h2>
-              <p v-if="props.description" class="mt-1 text-sm text-[color:var(--mobile-ledger-text)]">
-                {{ props.description }}
-              </p>
+          <div class="pt-2">
+            <div
+              class="mx-auto h-1 w-10 rounded-full"
+              :class="props.headerTone === 'ledger' ? 'bg-white/30' : 'bg-[color:var(--mobile-ledger-border)]'"
+              aria-hidden="true"
+            />
+          </div>
+          <div
+            v-if="props.title || props.description || $slots.actions"
+            class="relative px-[var(--mobile-page-x)] pb-3 pt-2"
+          >
+            <div class="flex min-h-9 items-center gap-3">
+              <div class="min-w-0 flex-1">
+                <h2
+                  v-if="props.title"
+                  class="font-display text-base font-extrabold"
+                  :class="props.headerTone === 'ledger' ? 'text-white' : 'text-[color:var(--mobile-ledger-heading)]'"
+                >
+                  {{ props.title }}
+                </h2>
+                <p
+                  v-if="props.description"
+                  class="mt-1 text-sm"
+                  :class="props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-muted)]' : 'text-[color:var(--mobile-ledger-text)]'"
+                >
+                  {{ props.description }}
+                </p>
+              </div>
+              <div v-if="$slots.actions" class="shrink-0"><slot name="actions" /></div>
             </div>
-            <div v-if="$slots.actions"><slot name="actions" /></div>
           </div>
         </div>
         <div
           class="min-h-0 flex-1 overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
-          :class="$slots.footer ? 'pb-4' : 'pb-[max(1rem,var(--native-safe-area-bottom))]'"
+          :class="$slots.footer
+            ? (props.roomyBottom ? 'pb-3' : 'pb-4')
+            : (props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]' : 'pb-[max(1rem,var(--native-safe-area-bottom))]')"
         >
           <slot />
         </div>
-        <div v-if="$slots.footer" class="shrink-0 px-[var(--mobile-page-x)] pb-[max(1rem,var(--native-safe-area-bottom))] text-[color:var(--mobile-ledger-text)]">
+        <div
+          v-if="$slots.footer"
+          class="shrink-0 px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
+          :class="props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]' : 'pb-[max(1rem,var(--native-safe-area-bottom))]'"
+        >
           <slot name="footer" />
         </div>
       </div>

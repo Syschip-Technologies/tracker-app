@@ -48,6 +48,7 @@ const activeSeries = computed(() => {
   return enabledSeries.value.find(series => series.id === picker.seriesId) ?? null
 })
 const pickerOptionClass = 'flex min-h-11 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]'
+const pickerEditButtonClass = 'h-8 min-h-0 justify-center rounded-lg !border !border-white/15 !bg-white/10 px-3 py-1 text-xs font-bold !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20'
 const pickerOptionStateClass = (selected: boolean) => selected
   ? 'text-[color:var(--mobile-ledger-heading)]'
   : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'
@@ -211,6 +212,8 @@ const saveTags = async () => {
     :open="props.picker !== null && manager === null"
     :layer="110"
     :avoid-tab-bar="false"
+    header-tone="ledger"
+    roomy-bottom
     :title="props.picker?.type === 'tags' ? 'Tags' : activeSeries?.label"
     @update:open="value => { if (!value) emit('close') }"
   >
@@ -219,10 +222,10 @@ const saveTags = async () => {
         v-if="activeSeries"
         type="button"
         label="Edit"
-        size="sm"
-        color="primary"
+        size="xs"
+        color="neutral"
         variant="soft"
-        class="min-h-11 min-w-11 justify-center px-3 font-bold"
+        :class="pickerEditButtonClass"
         :aria-label="`Edit ${activeSeries.label} options`"
         @click="openStatusManager(activeSeries)"
       />
@@ -230,10 +233,10 @@ const saveTags = async () => {
         v-else-if="props.picker?.type === 'tags'"
         type="button"
         label="Edit"
-        size="sm"
-        color="primary"
+        size="xs"
+        color="neutral"
         variant="soft"
-        class="min-h-11 min-w-11 justify-center px-3 font-bold"
+        :class="pickerEditButtonClass"
         aria-label="Edit tags"
         @click="openTagManager"
       />
@@ -291,6 +294,8 @@ const saveTags = async () => {
     :open="manager !== null"
     :layer="120"
     :avoid-tab-bar="false"
+    header-tone="ledger"
+    roomy-bottom
     :title="manager === 'tags' ? 'Edit tags' : `Edit ${statusDraft?.label || 'mood'}`"
     :dismissible="!saving"
     @update:open="value => { if (!value && !saving) manager = null }"
