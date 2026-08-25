@@ -26,23 +26,23 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
 <template>
   <header class="-mt-[var(--native-safe-area-top)] px-[var(--mobile-page-x)] pb-3 pt-[max(8px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
     <div class="flex items-center gap-2">
-      <div class="flex min-w-0 flex-1 items-center gap-1.5">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
         <UButton
           icon="i-lucide-chevron-left"
           size="xs"
           color="neutral"
-          variant="link"
-          class="size-8 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+          variant="soft"
+          :class="[headerButtonClass, 'justify-center rounded-lg']"
           aria-label="Previous period"
           @click="emit('previous')"
         />
-        <h1 class="min-w-0 px-0.5 font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
+        <h1 class="min-w-0 px-1 font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
         <UButton
           icon="i-lucide-chevron-right"
           size="xs"
           color="neutral"
-          variant="link"
-          class="size-8 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+          variant="soft"
+          :class="[headerButtonClass, 'justify-center rounded-lg']"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"

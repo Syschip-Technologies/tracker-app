@@ -31,35 +31,22 @@ const requestDismiss = () => {
 }
 useMobileOverlayBack(open, requestDismiss)
 
+const surfaceExpanded = computed(() => props.expanded || keyboardVisible.value)
 const keyboardHeight = computed(() => nativePlatform === 'ios'
   ? 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height))'
   : 'calc(100dvh - var(--native-safe-area-top))')
-
-const contentClass = computed(() => {
-  if (props.expanded) {
-    return [
-      '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none rounded-none',
-      'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
-      keyboardVisible.value
-        ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none'
-        : '!bottom-0 !top-auto h-dvh max-h-dvh'
-    ].join(' ')
-  }
-  return [
-    '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none rounded-b-none rounded-t-[var(--mobile-sheet-radius)]',
-    'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
-    keyboardVisible.value
-      ? '!bottom-[var(--native-keyboard-height,0px)] !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top)-var(--native-keyboard-height,0px))]'
-      : '!bottom-0 !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top))]'
-  ].join(' ')
-})
-
+const contentClass = computed(() => [
+  '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
+  'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
+  keyboardVisible.value
+    ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none rounded-none'
+    : surfaceExpanded.value
+      ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
+      : '!bottom-0 !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+].join(' '))
 const contentStyle = computed(() => {
-  if (props.expanded) {
-    if (keyboardVisible.value) return { height: keyboardHeight.value }
-    return undefined
-  }
-  return { height: props.collapsedHeight }
+  if (keyboardVisible.value) return { height: keyboardHeight.value }
+  return surfaceExpanded.value ? undefined : { height: props.collapsedHeight }
 })
 </script>
 

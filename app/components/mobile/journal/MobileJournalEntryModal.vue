@@ -155,7 +155,7 @@ const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.i
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const summaryDrawerHeight = computed(() => {
   const growth = Math.max(0, summaryHeight.value - 40)
-  return `min(calc(17.5rem + ${growth}px),calc(100dvh - var(--native-safe-area-top)))`
+  return `min(calc(24rem + ${growth}px),calc(100dvh - var(--native-safe-area-top)))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
@@ -898,28 +898,28 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
         <div
-          class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-1 touch-pan-x"
+          class="grid min-w-0 touch-pan-x grid-cols-[1rem_minmax(0,1fr)_1rem] items-center"
         >
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
             variant="link"
-            class="size-8 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="-mx-3.5 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
-          <div class="min-w-0 px-1 text-center">
+          <div class="min-w-0 px-0.5 text-center">
             <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
-            <h2 class="whitespace-nowrap font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
+            <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
           </div>
           <UButton
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
             variant="link"
-            class="size-8 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="-mx-3.5 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -1080,48 +1080,56 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       </section>
 
       <section
-        class="shrink-0 px-[var(--mobile-page-x)] pt-2 pb-[max(0.5rem,var(--native-safe-area-bottom))]"
+        class="mt-auto shrink-0 px-[var(--mobile-page-x)] transition-[padding] duration-200 motion-reduce:transition-none"
+        :class="keyboardVisible
+          ? 'pb-[max(0.25rem,var(--native-safe-area-bottom))] pt-1'
+          : 'pb-[max(0.5rem,var(--native-safe-area-bottom))] pt-2'"
       >
         <div
-          class="grid w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
+          class="grid w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm transition-[height] duration-200 motion-reduce:transition-none"
+          :class="keyboardVisible ? 'h-10' : 'h-[4.5rem]'"
         >
           <button
             type="button"
-            class="flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 items-center justify-center transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            :class="keyboardVisible ? 'flex-row gap-1 px-2 py-0.5' : 'flex-col gap-0.5 px-2 py-1'"
             :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
             @click="openWorkspace('journal')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
-              <span class="relative flex size-4 shrink-0 items-center justify-center text-primary">
-                <UIcon name="hugeicons:content-writing" class="size-4" aria-hidden="true" />
+            <span class="flex min-w-0 items-center justify-center gap-1.5 text-center" :class="keyboardVisible ? 'w-auto' : 'w-full'">
+              <span class="relative flex shrink-0 items-center justify-center text-primary" :class="keyboardVisible ? 'size-4' : 'size-5'">
+                <UIcon name="hugeicons:content-writing" :class="keyboardVisible ? 'size-3.5' : 'size-4'" aria-hidden="true" />
                 <span
                   v-if="hasJournalContent"
                   class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-[color:var(--mobile-ledger-card)]"
                   aria-hidden="true"
                 />
               </span>
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
+              <span class="truncate font-bold text-[color:var(--mobile-ledger-heading)]" :class="keyboardVisible ? 'text-xs' : 'text-sm'">Journal</span>
             </span>
-            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span v-if="!keyboardVisible" class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
 
           <button
             type="button"
-            class="flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 items-center justify-center transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            :class="keyboardVisible ? 'flex-row gap-1 px-2 py-0.5' : 'flex-col gap-0.5 px-2 py-1'"
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
-            <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+            <span class="flex min-w-0 items-center justify-center gap-1.5 text-center" :class="keyboardVisible ? 'w-auto' : 'w-full'">
               <span
                 v-if="mediaItems.length"
-                class="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
+                class="flex shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 px-1 text-[9px] font-extrabold leading-none text-primary"
+                :class="keyboardVisible ? 'h-4 min-w-4' : 'h-5 min-w-5'"
+                aria-hidden="true"
               >
                 {{ mediaItems.length }}
               </span>
-              <UIcon v-else name="i-lucide-images" class="size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
+              <UIcon v-else name="i-lucide-images" :class="keyboardVisible ? 'size-3.5' : 'size-4'" class="shrink-0 text-primary" aria-hidden="true" />
+              <span class="truncate font-bold text-[color:var(--mobile-ledger-heading)]" :class="keyboardVisible ? 'text-xs' : 'text-sm'">Media</span>
             </span>
-            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span v-if="!keyboardVisible" class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
         </div>
       </section>
