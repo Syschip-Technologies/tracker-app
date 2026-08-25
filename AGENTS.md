@@ -94,13 +94,18 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Layouts/components should expose props for state (e.g., save indicator, active tab) and rely on Nuxt UI + tokens for appearance.
 - Keep `main.css` for tokens and shell/layout utilities: sticky header container, grid scaffolding, reusable utility classes. Add CSS there only when Nuxt UI props and inline Tailwind classes are not viable.
 
-## OMP agent orchestration
+## Operating modes
 
-- The root owns requirements, architecture, integration, and final review. Optimize for speed and root-token efficiency without compromising correctness.
-- Delegate early. Do only enough reconnaissance to identify a safe, well-scoped slice; do not fully analyze or plan the whole issue first.
-- Workers own implementation, focused testing, debugging, and correction of their slice. Skip project-wide formatters, linters, and tests unless necessary.
-- Use rolling asynchronous delegation: launch workers as soon as their scope is clear, then continue useful root work or identify the next slice. Do not wait to form batches.
-- Give workers only the context they need: objective, relevant paths/context, constraints/interfaces and acceptance criteria. Let workers determine implementation details. 
-- Review/integrate worker results as they arrive. Run final cross-cutting review and applicable project-level verification once in a token efficient manner.
-- Keep ambiguous decisions and shared integration boundaries with the root. Avoid overlapping file ownership where practical.
-- Do not poll or wait while useful root work remains. Reuse an existing worker via `hub` when follow-up belongs to its context.
+The user can select an operating mode by appending one of these modes.
+
+- `-mi` (implement): investigate enough to make accurate, systematic,
+  production-ready changes. Own the implementation, focused verification, and
+  correction to completion. Do not spawn subagents.
+- `-mp` (plan): analyze the problem, make and explain the necessary product,
+  architecture, design, and software decisions, and produce an executable
+  plan. Do not implement changes or spawn subagents unless the user explicitly
+  changes mode.
+- `-ms` (spawn): take full ownership of the goal and choose the right mix of
+  planning and implementation. This is the only mode that may spawn
+  subagents. Delegate only bounded, independent work with clear ownership and
+  acceptance criteria; retain integration, verification, and final review.
