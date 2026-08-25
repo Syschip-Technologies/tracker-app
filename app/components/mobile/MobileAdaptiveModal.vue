@@ -39,7 +39,7 @@ const contentClass = computed(() => [
     ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none rounded-none'
     : surfaceExpanded.value
       ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
-      : '!bottom-0 !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+      : '!bottom-[calc(var(--mobile-tabbar-height)+var(--mobile-tabbar-overhang)+var(--mobile-home-indicator-height)+var(--native-safe-area-bottom))] !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top)-var(--mobile-tabbar-height)-var(--mobile-tabbar-overhang)-var(--mobile-home-indicator-height)-var(--native-safe-area-bottom))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
 ].join(' '))
 const contentStyle = computed(() => {
   if (keyboardVisible.value) return { height: keyboardHeight.value }
