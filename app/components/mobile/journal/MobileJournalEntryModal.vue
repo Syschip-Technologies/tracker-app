@@ -726,7 +726,7 @@ const returnToOverview = async () => {
 }
 
 const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
-const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id]'
+const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id], [data-drawer-gesture-ignore]'
 const findGestureScrollContainer = (target: EventTarget | null) => {
   const boundary = gestureSurface.value
   let element = target instanceof HTMLElement ? target : null
@@ -1080,7 +1080,10 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
         />
       </section>
 
-      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
+      <section
+        class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3"
+        data-drawer-gesture-ignore
+      >
         <div class="flex flex-wrap items-center justify-center gap-2">
           <UButton
             v-for="series in enabledSeries"
