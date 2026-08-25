@@ -25,6 +25,7 @@ const accessibleTitle = computed(() => props.title || 'Mobile sheet')
 const accessibleDescription = computed(() => props.description || 'Bottom sheet dialog')
 const { visible: keyboardVisible } = useNativeKeyboardState()
 const nativePlatform = getCapacitorNativePlatform()
+const gestureSurface = ref<HTMLElement | null>(null)
 let pendingOutsideDismissal = false
 let outsideDismissTimer: ReturnType<typeof window.setTimeout> | undefined
 let outsideClickListener: ((event: MouseEvent) => void) | undefined
@@ -86,6 +87,13 @@ watch(open, (isOpen) => {
 onBeforeUnmount(clearOutsideDismissal)
 
 useMobileOverlayBack(open, requestDismiss)
+const { direction: gestureDirection, offset: gestureOffset } = useVerticalSheetGesture({
+  surface: gestureSurface,
+  enabled: computed(() => open.value && props.dismissible && !keyboardVisible.value),
+  allowedDirections: ['down'],
+  exclude: 'input, textarea, select, video, [contenteditable="true"], [role="slider"]',
+  onCommit: requestDismiss
+})
 
 const keyboardHeight = computed(() => nativePlatform === 'ios'
   ? 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height))'
@@ -126,7 +134,18 @@ const sheetUi = computed(() => {
     @close:prevent="onClosePrevent"
   >
     <template #content>
-      <div class="flex h-full w-full min-h-0 flex-col" :class="keyboardVisible ? '' : sheetMaxHeightClass" :style="contentStyle">
+      <div
+        ref="gestureSurface"
+        class="flex h-full w-full min-h-0 flex-col"
+        :class="[
+          keyboardVisible ? '' : sheetMaxHeightClass,
+          gestureDirection ? 'transition-none' : 'transition-transform duration-200 ease-out motion-reduce:transition-none'
+        ]"
+        :style="[
+          contentStyle,
+          gestureOffset ? { transform: `translateY(${gestureOffset}px)` } : undefined
+        ]"
+      >
         <div
           class="shrink-0"
           :class="props.headerTone === 'ledger' ? 'border-b border-white/10 text-white shadow-[0_8px_22px_rgba(15,23,42,0.14)]' : ''"
