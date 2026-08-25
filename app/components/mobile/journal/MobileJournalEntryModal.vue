@@ -103,7 +103,8 @@ const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
 const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
 const summaryInput = ref<HTMLTextAreaElement | null>(null)
-const summaryHeight = ref(40)
+const SUMMARY_BASE_HEIGHT_PX = 36
+const summaryHeight = ref(SUMMARY_BASE_HEIGHT_PX)
 const lastWorkspace = ref<'journal' | 'media'>('journal')
 const mediaDragId = ref<string | null>(null)
 const mediaDragPreview = ref<{ item: DayMediaItem; x: number; y: number } | null>(null)
@@ -156,7 +157,7 @@ const canMoveNext = computed(() => props.dateKey < useTodayKeyState().value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const summaryDrawerHeight = computed(() => {
-  const growth = Math.max(0, summaryHeight.value - 40)
+  const growth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
   return `min(calc(18rem + ${growth}px + var(--native-safe-area-bottom)),calc(100dvh - var(--native-safe-area-top)))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
@@ -756,7 +757,7 @@ const cancelHeaderSwipe = () => {
   resetHeaderSwipe()
 }
 const startHeaderSwipe = (event: PointerEvent) => {
-  if (!event.isPrimary || event.button !== 0 || !canSwipeEntryHeader()) return
+  if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || !canSwipeEntryHeader()) return
   if (event.target instanceof Element && event.target.closest(gestureControlSelector)) return
   headerSwipeStart = {
     x: event.clientX,
@@ -842,6 +843,23 @@ const suppressHeaderClickAfterSwipe = (event: MouseEvent) => {
   event.stopPropagation()
   suppressHeaderClick = false
 }
+const commitTouchEntryGesture = (direction: HeaderSwipeDirection) => {
+  if (direction === 'up') {
+    expandLastWorkspace()
+    return
+  }
+  if (composerExpanded.value) void returnToOverview()
+  else void close()
+}
+const { direction: touchSwipeDirection, offset: touchSwipeOffset } = useVerticalSheetGesture({
+  surface: gestureSurface,
+  enabled: computed(canSwipeEntryHeader),
+  allowedDirections: computed<HeaderSwipeDirection[]>(() => composerExpanded.value ? ['down'] : ['up', 'down']),
+  exclude: gestureControlSelector,
+  onCommit: commitTouchEntryGesture
+})
+const entryGestureDirection = computed(() => touchSwipeDirection.value ?? headerSwipeDirection.value)
+const entryGestureOffset = computed(() => touchSwipeDirection.value ? touchSwipeOffset.value : headerSwipeOffset.value)
 
 const handleClosePrevent = () => {
   if (picker.value) {
@@ -901,8 +919,8 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     <div
       ref="gestureSurface"
       class="flex h-full min-h-0 w-full flex-col touch-pan-y"
-      :class="headerSwipeDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'"
-      :style="headerSwipeOffset ? { transform: `translateY(${headerSwipeOffset}px)`, opacity: `${1 - Math.abs(headerSwipeOffset) / 220}` } : undefined"
+      :class="entryGestureDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'"
+      :style="entryGestureOffset ? { transform: `translateY(${entryGestureOffset}px)`, opacity: `${1 - Math.abs(entryGestureOffset) / 220}` } : undefined"
       @pointerdown.capture="startHeaderSwipe"
       @pointermove.capture="moveHeaderSwipe"
       @pointerup.capture="endHeaderSwipe"
@@ -922,11 +940,11 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
         class="grid h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
       >
         <UButton
-          :icon="headerSwipeDirection === 'up' ? 'i-lucide-chevron-up' : headerSwipeDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
+          :icon="entryGestureDirection === 'up' ? 'i-lucide-chevron-up' : entryGestureDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'justify-self-start rounded-lg transition-transform duration-150 motion-reduce:transition-none', headerSwipeDirection ? 'scale-105' : '']"
+          :class="[headerButtonClass, 'justify-self-start rounded-lg transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
           :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
@@ -1044,7 +1062,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     <div
       v-if="!composerExpanded"
       ref="overviewPanel"
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
+      class="mobile-journal-overview flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
       tabindex="-1"
       aria-label="Day overview"
     >

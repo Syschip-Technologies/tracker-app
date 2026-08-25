@@ -73,7 +73,7 @@
   --mobile-ledger-behind-text: var(--journal-red-text);
   --mobile-ledger-habit-track: color-mix(in srgb, var(--color-slate-200) 60%, var(--mobile-ledger-card));
   --mobile-habit-progress-fill: color-mix(in srgb, var(--ui-primary) 68%, var(--mobile-ledger-card));
-  --mobile-today-journal-field: color-mix(in srgb, var(--mobile-today-field) 88%, var(--mobile-today-copy));
+  --mobile-today-journal-field: var(--mobile-ledger-field);
   --mobile-today-journal-accent: transparent;
   --home-resurfacing-accent-journal: var(--ui-primary);
   --home-resurfacing-accent-story: var(--journal-amber-bg);
@@ -795,6 +795,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   --mobile-today-card: #fbfdff;
   --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 20%, var(--mobile-today-card));
   --mobile-today-field: #e4eefb;
+  --mobile-today-journal-field: color-mix(in srgb, var(--light-palette-200) 82%, var(--light-palette-300) 18%);
   --mobile-today-border: #c5d6ee;
   --mobile-today-ink: #142746;
   --mobile-today-copy: #2b466f;
@@ -1079,6 +1080,14 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   font-weight: 400;
   line-height: 1.5rem;
   opacity: 1;
+}
+
+.mobile-journal-overview {
+  scrollbar-width: none;
+}
+
+.mobile-journal-overview::-webkit-scrollbar {
+  display: none;
 }
 
 .media-grid-move {
@@ -3659,6 +3668,7 @@ button.mobile-ledger-card:active,
   --mobile-today-card: #151d29;
   --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 21%, var(--mobile-today-card));
   --mobile-today-field: #0e1622;
+  --mobile-today-journal-field: color-mix(in srgb, var(--ui-bg-muted) 88%, white 12%);
   --mobile-today-border: #2a374a;
   --mobile-today-ink: #f2f5fa;
   --mobile-today-copy: #c4cede;
