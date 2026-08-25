@@ -1080,7 +1080,8 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       </section>
 
       <section
-        class="flex shrink-0 items-center justify-center px-[var(--mobile-page-x)] py-1.5"
+        class="flex items-center justify-center px-[var(--mobile-page-x)]"
+        :class="keyboardVisible ? 'shrink-0 py-2' : 'min-h-[5.5rem] flex-1 py-2'"
       >
         <div
           class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
