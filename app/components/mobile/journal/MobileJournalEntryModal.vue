@@ -67,6 +67,7 @@ type HeaderSwipeStart = {
   y: number
   id: number
   scrollContainer: HTMLElement | null
+  previewMovement: boolean
 }
 
 const props = defineProps<{
@@ -726,7 +727,8 @@ const returnToOverview = async () => {
 }
 
 const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
-const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id], [data-drawer-gesture-ignore]'
+const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id]'
+const stationaryGestureSelector = '[data-drawer-gesture-stationary]'
 const findGestureScrollContainer = (target: EventTarget | null) => {
   const boundary = gestureSurface.value
   let element = target instanceof HTMLElement ? target : null
@@ -763,7 +765,8 @@ const startHeaderSwipe = (event: PointerEvent) => {
     x: event.clientX,
     y: event.clientY,
     id: event.pointerId,
-    scrollContainer: findGestureScrollContainer(event.target)
+    scrollContainer: findGestureScrollContainer(event.target),
+    previewMovement: !(event.target instanceof Element && event.target.closest(stationaryGestureSelector))
   }
   const captureTarget = event.currentTarget
   if (captureTarget instanceof HTMLElement) {
@@ -811,7 +814,7 @@ const moveHeaderSwipe = (event: PointerEvent) => {
     return
   }
   event.preventDefault()
-  headerSwipeOffset.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  headerSwipeOffset.value = !start.previewMovement || window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ? 0
     : Math.max(-18, Math.min(18, y * 0.22))
 }
@@ -856,6 +859,7 @@ const { direction: touchSwipeDirection, offset: touchSwipeOffset } = useVertical
   enabled: computed(canSwipeEntryHeader),
   allowedDirections: computed<HeaderSwipeDirection[]>(() => composerExpanded.value ? ['down'] : ['up', 'down']),
   exclude: gestureControlSelector,
+  stationary: stationaryGestureSelector,
   onCommit: commitTouchEntryGesture
 })
 const entryGestureDirection = computed(() => touchSwipeDirection.value ?? headerSwipeDirection.value)
@@ -1082,7 +1086,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
 
       <section
         class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3"
-        data-drawer-gesture-ignore
+        data-drawer-gesture-stationary
       >
         <div class="flex flex-wrap items-center justify-center gap-2">
           <UButton

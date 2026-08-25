@@ -8,6 +8,7 @@ type VerticalSheetGestureOptions = {
   allowedDirections: MaybeRefOrGetter<VerticalSheetGestureDirection[]>
   onCommit: (direction: VerticalSheetGestureDirection) => void
   exclude?: string
+  stationary?: string
   threshold?: number
 }
 
@@ -16,6 +17,7 @@ type GestureStart = {
   x: number
   y: number
   scrollContainer: HTMLElement | null
+  previewMovement: boolean
 }
 
 export function useVerticalSheetGesture(options: VerticalSheetGestureOptions) {
@@ -63,7 +65,8 @@ export function useVerticalSheetGesture(options: VerticalSheetGestureOptions) {
       identifier: touch.identifier,
       x: touch.clientX,
       y: touch.clientY,
-      scrollContainer: findScrollContainer(event.target)
+      scrollContainer: findScrollContainer(event.target),
+      previewMovement: !(options.stationary && event.target instanceof Element && event.target.closest(options.stationary))
     }
   }
 
@@ -96,7 +99,7 @@ export function useVerticalSheetGesture(options: VerticalSheetGestureOptions) {
       return
     }
     event.preventDefault()
-    offset.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    offset.value = !activeStart.previewMovement || window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ? 0
       : Math.max(-24, Math.min(24, y * 0.24))
   }
