@@ -849,18 +849,6 @@ onBeforeUnmount(() => {
           >
         </div>
 
-        <div
-          v-if="props.mobile && itemCount > 1"
-          class="pointer-events-none absolute bottom-[max(18px,var(--native-safe-area-bottom))] left-0 right-0 z-20 flex justify-center gap-1.5 transition-opacity duration-200"
-          :class="mobileChromeVisible ? 'opacity-100' : 'opacity-0'"
-        >
-          <span
-            v-for="index in itemCount"
-            :key="index"
-            class="h-1.5 rounded-full bg-white/45 transition-[width,background-color]"
-            :class="index - 1 === activeIndex ? 'w-4 bg-white' : 'w-1.5'"
-          />
-        </div>
       </div>
     </template>
   </UModal>

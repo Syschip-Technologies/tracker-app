@@ -69,11 +69,6 @@ const selectStatus = (seriesId: string, optionId: string) => {
   emit('close')
 }
 
-const clearStatus = (seriesId: string) => {
-  emit('update:statusSelections', withoutStatusSelection(props.statusSelections, seriesId))
-  emit('close')
-}
-
 const toggleTag = (tagId: string) => {
   emit('update:tagIds', props.tagIds.includes(tagId)
     ? props.tagIds.filter(id => id !== tagId)
@@ -215,6 +210,7 @@ const saveTags = async () => {
   <MobileBottomSheet
     :open="props.picker !== null && manager === null"
     :layer="110"
+    :avoid-tab-bar="false"
     :title="props.picker?.type === 'tags' ? 'Tags' : activeSeries?.label"
     @update:open="value => { if (!value) emit('close') }"
   >
@@ -256,16 +252,6 @@ const saveTags = async () => {
         <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :style="journalDotStyle(option.swatch)" />
         <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
       </button>
-      <button
-        type="button"
-        :class="[pickerOptionClass, 'col-span-2 mt-1 justify-center', pickerOptionStateClass(!props.statusSelections[activeSeries.id])]"
-        :style="!props.statusSelections[activeSeries.id] ? journalSelectedStyle('blue') : undefined"
-        :aria-pressed="!props.statusSelections[activeSeries.id]"
-        @click="clearStatus(activeSeries.id)"
-      >
-        <UIcon name="i-lucide-circle-off" class="size-3.5" />
-        No selection
-      </button>
     </div>
 
     <div v-else-if="props.picker?.type === 'tags'" class="pt-2">
@@ -304,6 +290,7 @@ const saveTags = async () => {
   <MobileBottomSheet
     :open="manager !== null"
     :layer="120"
+    :avoid-tab-bar="false"
     :title="manager === 'tags' ? 'Edit tags' : `Edit ${statusDraft?.label || 'mood'}`"
     :dismissible="!saving"
     @update:open="value => { if (!value && !saving) manager = null }"
