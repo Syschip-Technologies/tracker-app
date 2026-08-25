@@ -16,18 +16,25 @@ type MetadataReorderDrag = {
   itemId: string
   pointerId: number
   pointerOffsetY: number
-  x: number
   y: number
   left: number
   width: number
   height: number
   scrollContainer: HTMLElement | null
+  initialScrollTop: number
+  slotCenters: number[]
+  lastReorderDirection: -1 | 0 | 1
+  lastReorderAt: number
+  lastReorderY: number
 }
 
 const REORDER_EDGE_MAX_PX = 56
 const REORDER_EDGE_HEIGHT_RATIO = 0.18
 const REORDER_SCROLL_DIVISOR = 5
 const REORDER_MAX_SCROLL_STEP = 14
+const REORDER_MIDPOINT_HYSTERESIS_PX = 6
+const REORDER_REVERSAL_DISTANCE_PX = 14
+const REORDER_MIN_INTERVAL_MS = 90
 
 const props = defineProps<{
   picker: JournalPicker | null
@@ -58,6 +65,7 @@ const error = ref<string | null>(null)
 const haptics = useNativeHaptics()
 const reorderDrag = shallowRef<MetadataReorderDrag | null>(null)
 let reorderAutoScrollFrame: number | null = null
+let reorderMoveFrame: number | null = null
 
 const enabledSeries = computed(() => journalStatusSeries.value.filter(series => series.enabled))
 const enabledTags = computed(() => journalTags.value
@@ -154,21 +162,73 @@ const reorderPreviewStyle = computed(() => {
   }
 })
 
-const rowUnderPointer = (drag: MetadataReorderDrag) => {
+const captureReorderSlotCenters = (kind: MetadataDraftKind) => {
   if (!import.meta.client) return null
-  return document.elementsFromPoint(drag.x, drag.y)
-    .map(element => element.closest<HTMLElement>('[data-metadata-kind][data-metadata-index]'))
-    .find(row => row?.dataset.metadataKind === drag.kind && row.dataset.metadataId !== drag.itemId) ?? null
+  return Array.from(document.querySelectorAll<HTMLElement>(`[data-metadata-kind="${kind}"][data-metadata-index]`))
+    .sort((left, right) => Number(left.dataset.metadataIndex) - Number(right.dataset.metadataIndex))
+    .map((row) => {
+      const bounds = row.getBoundingClientRect()
+      return bounds.top + (bounds.height / 2)
+    })
 }
 
 const moveDraggedItem = () => {
   const drag = reorderDrag.value
   if (!drag) return
-  const targetIndex = Number(rowUnderPointer(drag)?.dataset.metadataIndex)
   const currentIndex = draftItemIndex(drag.kind, drag.itemId)
-  if (!Number.isInteger(targetIndex) || currentIndex < 0 || targetIndex === currentIndex) return
+  if (currentIndex < 0) return
+  const draggedCenterY = drag.y - drag.pointerOffsetY + (drag.height / 2)
+  const midpointHysteresis = Math.min(REORDER_MIDPOINT_HYSTERESIS_PX, drag.height * 0.1)
+  const scrollDelta = (drag.scrollContainer?.scrollTop ?? 0) - drag.initialScrollTop
+  const slotCenters = drag.slotCenters.map(center => center - scrollDelta)
+  let targetIndex = currentIndex
+  if (draggedCenterY > (slotCenters[currentIndex] ?? draggedCenterY)) {
+    for (let index = currentIndex + 1; index < slotCenters.length; index += 1) {
+      const boundary = ((slotCenters[index - 1] ?? 0) + (slotCenters[index] ?? 0)) / 2
+      if (draggedCenterY < boundary + midpointHysteresis) break
+      targetIndex = index
+    }
+  } else {
+    for (let index = currentIndex - 1; index >= 0; index -= 1) {
+      const boundary = ((slotCenters[index] ?? 0) + (slotCenters[index + 1] ?? 0)) / 2
+      if (draggedCenterY > boundary - midpointHysteresis) break
+      targetIndex = index
+    }
+  }
+  const direction: -1 | 0 | 1 = targetIndex < currentIndex ? -1 : targetIndex > currentIndex ? 1 : 0
+  if (!direction) return
+  const isQuickReversal = drag.lastReorderDirection !== 0
+    && direction !== drag.lastReorderDirection
+    && Math.abs(drag.y - drag.lastReorderY) < REORDER_REVERSAL_DISTANCE_PX
+  if (isQuickReversal) return
+  const now = performance.now()
+  if (now - drag.lastReorderAt < REORDER_MIN_INTERVAL_MS) {
+    scheduleReorderMove()
+    return
+  }
   reorderDraftItems(drag.kind, currentIndex, targetIndex)
+  reorderDrag.value = {
+    ...drag,
+    lastReorderDirection: direction,
+    lastReorderAt: now,
+    lastReorderY: drag.y
+  }
   void haptics.selection()
+  void nextTick(scheduleReorderMove)
+}
+
+const scheduleReorderMove = () => {
+  if (reorderMoveFrame !== null) return
+  reorderMoveFrame = requestAnimationFrame(() => {
+    reorderMoveFrame = null
+    moveDraggedItem()
+  })
+}
+
+const stopScheduledReorderMove = () => {
+  if (reorderMoveFrame === null) return
+  cancelAnimationFrame(reorderMoveFrame)
+  reorderMoveFrame = null
 }
 
 const findReorderScrollContainer = (row: HTMLElement) => {
@@ -205,7 +265,7 @@ const continueReorderAutoScroll = () => {
   const previousScrollTop = container.scrollTop
   container.scrollTop += velocity
   if (container.scrollTop === previousScrollTop) return
-  moveDraggedItem()
+  scheduleReorderMove()
   reorderAutoScrollFrame = requestAnimationFrame(continueReorderAutoScroll)
 }
 
@@ -225,8 +285,8 @@ function continueMetadataReorder(event: PointerEvent) {
   const drag = reorderDrag.value
   if (!drag || drag.pointerId !== event.pointerId) return
   event.preventDefault()
-  reorderDrag.value = { ...drag, x: event.clientX, y: event.clientY }
-  moveDraggedItem()
+  reorderDrag.value = { ...drag, y: event.clientY }
+  scheduleReorderMove()
   scheduleReorderAutoScroll()
 }
 
@@ -234,6 +294,7 @@ function finishMetadataReorder(event?: PointerEvent) {
   const drag = reorderDrag.value
   if (event && drag && drag.pointerId !== event.pointerId) return
   stopReorderAutoScroll()
+  stopScheduledReorderMove()
   removeReorderListeners()
   reorderDrag.value = null
 }
@@ -244,17 +305,24 @@ const beginMetadataReorder = (kind: MetadataDraftKind, itemId: string, event: Po
   if (!row) return
   event.preventDefault()
   const bounds = row.getBoundingClientRect()
+  const scrollContainer = findReorderScrollContainer(row)
+  const slotCenters = captureReorderSlotCenters(kind)
+  if (!slotCenters?.length) return
   reorderDrag.value = {
     kind,
     itemId,
     pointerId: event.pointerId,
     pointerOffsetY: event.clientY - bounds.top,
-    x: event.clientX,
     y: event.clientY,
     left: bounds.left,
     width: bounds.width,
     height: bounds.height,
-    scrollContainer: findReorderScrollContainer(row)
+    scrollContainer,
+    initialScrollTop: scrollContainer?.scrollTop ?? 0,
+    slotCenters,
+    lastReorderDirection: 0,
+    lastReorderAt: Number.NEGATIVE_INFINITY,
+    lastReorderY: event.clientY
   }
   window.addEventListener('pointermove', continueMetadataReorder, { passive: false })
   window.addEventListener('pointerup', finishMetadataReorder)
@@ -486,7 +554,7 @@ onBeforeUnmount(() => finishMetadataReorder())
           size="xs"
           color="neutral"
           variant="outline"
-          class="size-11 touch-none cursor-grab justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)] active:cursor-grabbing"
+          class="size-9 touch-none cursor-grab justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)] active:cursor-grabbing"
           :ui="{ leadingIcon: 'size-4 shrink-0' }"
           data-reorder-handle
           :disabled="saving"
@@ -497,13 +565,13 @@ onBeforeUnmount(() => finishMetadataReorder())
         />
         <button
           type="button"
-          class="grid size-11 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-transparent outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-transparent outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
           :disabled="saving"
           :aria-label="`Change ${option.label || 'option'} color`"
           @click="option.swatch = cycleSwatch(option.swatch)"
         >
           <span
-            class="size-5 rounded-full border border-black/10 shadow-sm dark:border-white/15"
+            class="size-4 rounded-full border border-black/10 shadow-sm dark:border-white/15"
             :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }"
           />
         </button>
@@ -519,7 +587,7 @@ onBeforeUnmount(() => finishMetadataReorder())
           :ui="{ base: 'h-11 rounded-md bg-[color:var(--mobile-ledger-card)] text-sm font-semibold text-[color:var(--mobile-ledger-heading)]' }"
           :aria-label="`${statusDraft.label} option ${index + 1}`"
         />
-        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-11 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
+        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
       </div>
     </TransitionGroup>
 
@@ -539,7 +607,7 @@ onBeforeUnmount(() => finishMetadataReorder())
           size="xs"
           color="neutral"
           variant="outline"
-          class="size-11 touch-none cursor-grab justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)] active:cursor-grabbing"
+          class="size-9 touch-none cursor-grab justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)] active:cursor-grabbing"
           :ui="{ leadingIcon: 'size-4 shrink-0' }"
           data-reorder-handle
           :disabled="saving"
@@ -550,13 +618,13 @@ onBeforeUnmount(() => finishMetadataReorder())
         />
         <button
           type="button"
-          class="grid size-11 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-transparent outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-transparent outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
           :disabled="saving"
           :aria-label="`Change ${tag.label || 'tag'} color`"
           @click="tag.swatch = cycleSwatch(tag.swatch)"
         >
           <span
-            class="size-5 rounded-full border border-black/10 shadow-sm dark:border-white/15"
+            class="size-4 rounded-full border border-black/10 shadow-sm dark:border-white/15"
             :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }"
           />
         </button>
@@ -572,7 +640,7 @@ onBeforeUnmount(() => finishMetadataReorder())
           :ui="{ base: 'h-11 rounded-md bg-[color:var(--mobile-ledger-card)] text-sm font-semibold text-[color:var(--mobile-ledger-heading)]' }"
           :aria-label="`Tag ${index + 1}`"
         />
-        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-11 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
+        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
       </div>
     </TransitionGroup>
 
@@ -614,16 +682,16 @@ onBeforeUnmount(() => finishMetadataReorder())
       :style="reorderPreviewStyle"
       aria-hidden="true"
     >
-      <span class="grid size-11 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-text)]">
+      <span class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] text-[color:var(--mobile-ledger-text)]">
         <UIcon name="i-lucide-grip-vertical" class="size-4" />
       </span>
-      <span class="grid size-11 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)]">
-        <span class="size-5 rounded-full border border-black/10 shadow-sm dark:border-white/15" :style="{ backgroundColor: journalSwatchColorValue(draggedDraftItem.swatch) }" />
+      <span class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)]">
+        <span class="size-4 rounded-full border border-black/10 shadow-sm dark:border-white/15" :style="{ backgroundColor: journalSwatchColorValue(draggedDraftItem.swatch) }" />
       </span>
       <span class="flex h-11 min-w-0 flex-1 items-center rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] px-3 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">
         <span class="truncate">{{ draggedDraftItem.label }}</span>
       </span>
-      <span class="grid size-11 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] text-error">
+      <span class="grid size-9 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] text-error">
         <UIcon name="i-lucide-trash-2" class="size-3.5" />
       </span>
     </div>
@@ -659,7 +727,8 @@ onBeforeUnmount(() => finishMetadataReorder())
 }
 
 .metadata-reorder-move:not([data-dragging="true"]) {
-  transition: transform 170ms cubic-bezier(.2, .8, .2, 1);
+  will-change: transform;
+  transition: transform 120ms cubic-bezier(.2, .8, .2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
