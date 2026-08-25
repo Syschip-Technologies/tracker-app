@@ -96,10 +96,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 
 ## Operating modes
 
-The user can select an operating mode by including one of these tokens in a
-request. A token applies only to that request. If no token is given, infer
-`-mi` for a direct change and `-mp` for a question or planning request; never
-infer `-ms`. Ask when the choice would materially change the work.
+The user can select an operating mode by appending one of these modes.
 
 - `-mi` (implement): investigate enough to make accurate, systematic,
   production-ready changes. Own the implementation, focused verification, and
