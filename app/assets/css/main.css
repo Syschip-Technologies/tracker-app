@@ -73,7 +73,7 @@
   --mobile-ledger-behind-text: var(--journal-red-text);
   --mobile-ledger-habit-track: color-mix(in srgb, var(--color-slate-200) 60%, var(--mobile-ledger-card));
   --mobile-habit-progress-fill: color-mix(in srgb, var(--ui-primary) 68%, var(--mobile-ledger-card));
-  --mobile-today-journal-field: color-mix(in srgb, var(--mobile-ledger-field) 86%, var(--mobile-ledger-heading));
+  --mobile-today-journal-field: color-mix(in srgb, var(--mobile-today-field) 88%, var(--mobile-today-card));
   --mobile-today-journal-accent: transparent;
   --home-resurfacing-accent-journal: var(--ui-primary);
   --home-resurfacing-accent-story: var(--journal-amber-bg);
@@ -1056,7 +1056,7 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
 .mobile-today-summary:focus { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-primary) 32%, transparent); }
 .mobile-today-journal .mobile-today-summary {
   background: var(--mobile-today-journal-field);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mobile-ledger-border) 72%, transparent), inset 0 1px 4px color-mix(in srgb, var(--mobile-today-ink) 7%, transparent);
+  box-shadow: inset 0 1px 4px color-mix(in srgb, var(--mobile-today-ink) 7%, transparent);
 }
 .mobile-today-journal .mobile-today-summary:focus {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-primary) 48%, var(--mobile-ledger-border));

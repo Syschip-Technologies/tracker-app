@@ -10,9 +10,11 @@ const props = withDefaults(defineProps<{
   description?: string
   dismissible?: boolean
   layer?: number
+  avoidTabBar?: boolean
 }>(), {
   dismissible: true,
-  layer: 100
+  layer: 100,
+  avoidTabBar: true
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile sheet')
@@ -43,22 +45,16 @@ const requestDismiss = () => {
   emit('close:prevent')
 }
 
-const dismissOutsideInNextTask = () => {
-  if (outsideDismissTimer !== undefined) return
-  outsideDismissTimer = window.setTimeout(() => {
-    outsideDismissTimer = undefined
-    pendingOutsideDismissal = false
-    if (open.value) requestDismiss()
-  }, 0)
+const completeOutsideDismissal = () => {
+  clearOutsideDismissal()
+  if (open.value) requestDismiss()
 }
 
 const consumeOutsideClick = () => {
   outsideClickListener = (event) => {
     event.preventDefault()
     event.stopImmediatePropagation()
-    document.removeEventListener('click', outsideClickListener!, true)
-    outsideClickListener = undefined
-    dismissOutsideInNextTask()
+    completeOutsideDismissal()
   }
   document.addEventListener('click', outsideClickListener, { capture: true, once: true })
 }
@@ -66,12 +62,13 @@ const consumeOutsideClick = () => {
 const onPointerDownOutside = (event: CustomEvent<{ originalEvent: PointerEvent }>) => {
   event.preventDefault()
   if (pendingOutsideDismissal) return
+  const originalEvent = event.detail.originalEvent
+  originalEvent.preventDefault()
+  originalEvent.stopPropagation()
+  originalEvent.stopImmediatePropagation()
   pendingOutsideDismissal = true
-  if (event.detail.originalEvent.pointerType === 'touch') {
-    dismissOutsideInNextTask()
-    return
-  }
   consumeOutsideClick()
+  outsideDismissTimer = window.setTimeout(completeOutsideDismissal, 350)
 }
 
 const onClosePrevent = () => {
@@ -92,7 +89,9 @@ const keyboardHeight = computed(() => nativePlatform === 'ios'
 const contentStyle = computed(() => keyboardVisible.value
   ? { height: keyboardHeight.value }
   : undefined)
-const sheetMaxHeightClass = '!max-h-[calc(100dvh-var(--mobile-tabbar-height)-var(--mobile-tabbar-overhang)-var(--mobile-home-indicator-height)-var(--native-safe-area-bottom))]'
+const sheetMaxHeightClass = computed(() => props.avoidTabBar
+  ? '!max-h-[calc(100dvh-var(--mobile-tabbar-height)-var(--mobile-tabbar-overhang)-var(--mobile-home-indicator-height)-var(--native-safe-area-bottom))]'
+  : '!max-h-[calc(100dvh-var(--native-safe-area-top))]')
 const sheetUi = computed(() => {
   const zIndex = props.layer >= 120
     ? { overlay: 'z-[120]', content: 'z-[121]' }
@@ -101,10 +100,12 @@ const sheetUi = computed(() => {
       : { overlay: 'z-[100]', content: 'z-[101]' }
   const position = keyboardVisible.value
     ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none rounded-none'
-    : '!bottom-[calc(var(--mobile-tabbar-height)+var(--mobile-tabbar-overhang)+var(--mobile-home-indicator-height)+var(--native-safe-area-bottom))] !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+    : props.avoidTabBar
+      ? '!bottom-[calc(var(--mobile-tabbar-height)+var(--mobile-tabbar-overhang)+var(--mobile-home-indicator-height)+var(--native-safe-area-bottom))] !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+      : '!bottom-0 !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
   return {
     overlay: `bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px] ${zIndex.overlay}`,
-    content: `!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-0 sm:max-w-none ${position} ${keyboardVisible.value ? '' : sheetMaxHeightClass} ${zIndex.content}`
+    content: `!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-0 sm:max-w-none ${position} ${keyboardVisible.value ? '' : sheetMaxHeightClass.value} ${zIndex.content}`
   }
 })
 </script>
@@ -141,7 +142,10 @@ const sheetUi = computed(() => {
             <div v-if="$slots.actions"><slot name="actions" /></div>
           </div>
         </div>
-        <div class="min-h-0 flex-1 overflow-y-auto px-[var(--mobile-page-x)] pb-4 text-[color:var(--mobile-ledger-text)]">
+        <div
+          class="min-h-0 flex-1 overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
+          :class="$slots.footer ? 'pb-4' : 'pb-[max(1rem,var(--native-safe-area-bottom))]'"
+        >
           <slot />
         </div>
         <div v-if="$slots.footer" class="shrink-0 px-[var(--mobile-page-x)] pb-[max(1rem,var(--native-safe-area-bottom))] text-[color:var(--mobile-ledger-text)]">

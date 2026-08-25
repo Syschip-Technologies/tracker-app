@@ -66,6 +66,7 @@ type HeaderSwipeStart = {
   x: number
   y: number
   id: number
+  scrollContainer: HTMLElement | null
 }
 
 const props = defineProps<{
@@ -109,6 +110,7 @@ const mediaDragPreview = ref<{ item: DayMediaItem; x: number; y: number } | null
 const mediaDragSnapshot = ref<DayMediaItem[] | null>(null)
 const overviewPanel = ref<HTMLElement | null>(null)
 const workspaceNav = ref<HTMLElement | null>(null)
+const gestureSurface = ref<HTMLElement | null>(null)
 const toolbarScrollActive = ref(false)
 let toolbarScrollTimer: ReturnType<typeof setTimeout> | null = null
 const slideshowOpen = ref(false)
@@ -723,6 +725,17 @@ const returnToOverview = async () => {
 }
 
 const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
+const gestureControlSelector = 'input, textarea, select, video, [contenteditable="true"], [role="slider"], [data-media-id]'
+const findGestureScrollContainer = (target: EventTarget | null) => {
+  const boundary = gestureSurface.value
+  let element = target instanceof HTMLElement ? target : null
+  while (element && element !== boundary) {
+    const overflowY = window.getComputedStyle(element).overflowY
+    if ((overflowY === 'auto' || overflowY === 'scroll') && element.scrollHeight > element.clientHeight + 1) return element
+    element = element.parentElement
+  }
+  return null
+}
 const resetHeaderSwipe = () => {
   const captureTarget = headerSwipeCaptureTarget
   const pointerId = headerSwipeStart?.id
@@ -744,7 +757,13 @@ const cancelHeaderSwipe = () => {
 }
 const startHeaderSwipe = (event: PointerEvent) => {
   if (!event.isPrimary || event.button !== 0 || !canSwipeEntryHeader()) return
-  headerSwipeStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
+  if (event.target instanceof Element && event.target.closest(gestureControlSelector)) return
+  headerSwipeStart = {
+    x: event.clientX,
+    y: event.clientY,
+    id: event.pointerId,
+    scrollContainer: findGestureScrollContainer(event.target)
+  }
   const captureTarget = event.currentTarget
   if (captureTarget instanceof HTMLElement) {
     try {
@@ -771,7 +790,15 @@ const moveHeaderSwipe = (event: PointerEvent) => {
       return
     }
     const direction: HeaderSwipeDirection = y < 0 ? 'up' : 'down'
-    if ((direction === 'up' && composerExpanded.value) || (direction === 'down' && !composerExpanded.value)) {
+    if (direction === 'up' && composerExpanded.value) {
+      resetHeaderSwipe()
+      return
+    }
+    const scrollContainer = start.scrollContainer
+    const scrollCanConsumeGesture = scrollContainer && (direction === 'down'
+      ? scrollContainer.scrollTop > 1
+      : scrollContainer.scrollTop + scrollContainer.clientHeight < scrollContainer.scrollHeight - 1)
+    if (scrollCanConsumeGesture) {
       resetHeaderSwipe()
       return
     }
@@ -798,14 +825,16 @@ const endHeaderSwipe = (event: PointerEvent) => {
   const distance = event.clientY - start.y
   const shouldChangeWorkspace = headerSwipeLocked && direction
     && Math.abs(distance) >= 48
-    && ((direction === 'up' && !composerExpanded.value) || (direction === 'down' && composerExpanded.value))
+    && (direction === 'down' || !composerExpanded.value)
+  const wasExpanded = composerExpanded.value
   resetHeaderSwipe()
   if (!shouldChangeWorkspace) return
   if (suppressHeaderClickTimer) clearTimeout(suppressHeaderClickTimer)
   suppressHeaderClick = true
   suppressHeaderClickTimer = setTimeout(() => { suppressHeaderClick = false }, 250)
   if (direction === 'up') expandLastWorkspace()
-  else void returnToOverview()
+  else if (wasExpanded) void returnToOverview()
+  else void close()
 }
 const suppressHeaderClickAfterSwipe = (event: MouseEvent) => {
   if (!suppressHeaderClick) return
@@ -869,13 +898,11 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     @close:prevent="handleClosePrevent"
     @after:enter="scheduleSummaryResize"
   >
-    <header
-      class="shrink-0 text-[color:var(--mobile-ledger-header-text)]"
-      :class="[
-        composerExpanded && !keyboardVisible ? 'pt-[var(--native-safe-area-top)]' : '',
-        composerExpanded ? '' : 'border-b border-white/10 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
-      ]"
-      style="background: var(--mobile-ledger-header)"
+    <div
+      ref="gestureSurface"
+      class="flex h-full min-h-0 w-full flex-col touch-pan-y"
+      :class="headerSwipeDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'"
+      :style="headerSwipeOffset ? { transform: `translateY(${headerSwipeOffset}px)`, opacity: `${1 - Math.abs(headerSwipeOffset) / 220}` } : undefined"
       @pointerdown.capture="startHeaderSwipe"
       @pointermove.capture="moveHeaderSwipe"
       @pointerup.capture="endHeaderSwipe"
@@ -883,10 +910,16 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       @lostpointercapture.capture="cancelHeaderSwipe"
       @click.capture="suppressHeaderClickAfterSwipe"
     >
+    <header
+      class="shrink-0 text-[color:var(--mobile-ledger-header-text)]"
+      :class="[
+        composerExpanded && !keyboardVisible ? 'pt-[var(--native-safe-area-top)]' : '',
+        composerExpanded ? '' : 'border-b border-white/10 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
+      ]"
+      style="background: var(--mobile-ledger-header)"
+    >
       <div
         class="grid h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
-        :class="headerSwipeDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'"
-        :style="headerSwipeOffset ? { transform: `translateY(${headerSwipeOffset}px)`, opacity: `${1 - Math.abs(headerSwipeOffset) / 220}` } : undefined"
       >
         <UButton
           :icon="headerSwipeDirection === 'up' ? 'i-lucide-chevron-up' : headerSwipeDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
@@ -944,18 +977,10 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       :class="[
         keyboardVisible
           ? 'order-last border-t border-white/10 py-0.5'
-          : 'border-b border-white/10 py-3 shadow-[0_8px_22px_rgba(15,23,42,0.14)]',
-        headerSwipeDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'
+          : 'border-b border-white/10 py-3 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
       ]"
-      :style="headerSwipeOffset ? { background: 'var(--mobile-ledger-header)', transform: `translateY(${headerSwipeOffset}px)`, opacity: `${1 - Math.abs(headerSwipeOffset) / 220}` } : { background: 'var(--mobile-ledger-header)' }"
       style="background: var(--mobile-ledger-header)"
       tabindex="-1"
-      @pointerdown.capture="startHeaderSwipe"
-      @pointermove.capture="moveHeaderSwipe"
-      @pointerup.capture="endHeaderSwipe"
-      @pointercancel.capture="cancelHeaderSwipe"
-      @lostpointercapture.capture="cancelHeaderSwipe"
-      @click.capture="suppressHeaderClickAfterSwipe"
     >
         <div
           class="mx-auto grid w-full grid-cols-2 gap-1 rounded-full bg-primary/15 ring-1 ring-inset ring-primary/25"
@@ -1249,6 +1274,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           <UButton icon="i-lucide-x" size="xs" color="error" variant="ghost" class="size-11" aria-label="Dismiss media error" @click="mediaError = ''" />
         </div>
       </section>
+    </div>
     </div>
   </MobileAdaptiveModal>
   <MobileJournalPickerSheets :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
