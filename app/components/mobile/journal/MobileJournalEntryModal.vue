@@ -725,7 +725,7 @@ const returnToOverview = async () => {
 }
 
 const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
-const gestureControlSelector = 'input, textarea, select, video, [contenteditable="true"], [role="slider"], [data-media-id]'
+const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id]'
 const findGestureScrollContainer = (target: EventTarget | null) => {
   const boundary = gestureSurface.value
   let element = target instanceof HTMLElement ? target : null
