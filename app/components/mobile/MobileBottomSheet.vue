@@ -91,7 +91,7 @@ const { direction: gestureDirection, offset: gestureOffset } = useVerticalSheetG
   surface: gestureSurface,
   enabled: computed(() => open.value && props.dismissible && !keyboardVisible.value),
   allowedDirections: ['down'],
-  exclude: 'input, textarea, select, video, [contenteditable="true"], [role="slider"]',
+  exclude: 'input, textarea, select, video, [contenteditable="true"], [role="slider"], [data-reorder-handle]',
   onCommit: requestDismiss
 })
 
