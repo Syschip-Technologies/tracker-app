@@ -215,29 +215,29 @@ const saveTags = async () => {
   <MobileBottomSheet
     :open="props.picker !== null && manager === null"
     :layer="110"
-    journal-toned
     :title="props.picker?.type === 'tags' ? 'Tags' : activeSeries?.label"
-    :description="props.picker?.type === 'tags' ? 'Choose any tags that fit this day.' : 'Choose the option that feels closest.'"
     @update:open="value => { if (!value) emit('close') }"
   >
     <template #actions>
       <UButton
         v-if="activeSeries"
+        type="button"
         label="Edit"
-        size="xs"
-        color="neutral"
-        variant="ghost"
-        class="min-h-11 min-w-11 px-2.5 font-bold text-[color:var(--mobile-ledger-header-text)]"
+        size="sm"
+        color="primary"
+        variant="soft"
+        class="min-h-11 min-w-11 justify-center px-3 font-bold"
         :aria-label="`Edit ${activeSeries.label} options`"
         @click="openStatusManager(activeSeries)"
       />
       <UButton
         v-else-if="props.picker?.type === 'tags'"
+        type="button"
         label="Edit"
-        size="xs"
-        color="neutral"
-        variant="ghost"
-        class="min-h-11 min-w-11 px-2.5 font-bold text-[color:var(--mobile-ledger-header-text)]"
+        size="sm"
+        color="primary"
+        variant="soft"
+        class="min-h-11 min-w-11 justify-center px-3 font-bold"
         aria-label="Edit tags"
         @click="openTagManager"
       />
@@ -304,9 +304,7 @@ const saveTags = async () => {
   <MobileBottomSheet
     :open="manager !== null"
     :layer="120"
-    journal-toned
     :title="manager === 'tags' ? 'Edit tags' : `Edit ${statusDraft?.label || 'mood'}`"
-    description="Rename, recolor, or reorder your choices."
     :dismissible="!saving"
     @update:open="value => { if (!value && !saving) manager = null }"
   >

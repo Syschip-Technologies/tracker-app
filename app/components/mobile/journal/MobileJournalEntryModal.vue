@@ -60,6 +60,14 @@ type MediaDragPoint = {
   y: number
 }
 
+type HeaderSwipeDirection = 'up' | 'down'
+
+type HeaderSwipeStart = {
+  x: number
+  y: number
+  id: number
+}
+
 const props = defineProps<{
   open: boolean
   dateKey: string
@@ -119,6 +127,15 @@ let mediaDragPoint: MediaDragPoint | null = null
 let summaryResizeFrame: number | null = null
 let suppressMediaClick = false
 let suppressMediaClickTimer: ReturnType<typeof setTimeout> | null = null
+let mediaDragUsesTouchFallback = false
+let mediaDragTouchId: number | null = null
+let headerSwipeStart: HeaderSwipeStart | null = null
+let headerSwipeLocked = false
+let suppressHeaderClick = false
+let suppressHeaderClickTimer: ReturnType<typeof setTimeout> | null = null
+let headerSwipeCaptureTarget: HTMLElement | null = null
+const headerSwipeDirection = ref<HeaderSwipeDirection | null>(null)
+const headerSwipeOffset = ref(0)
 
 const authUserId = computed(() => {
   const user = supabaseUser.value as { sub?: string; id?: string } | null
@@ -461,7 +478,12 @@ const persistMediaOrder = async (previous: DayMediaItem[]) => {
   if (next.every((item, index) => item.id === previous[index]?.id)) return
   emitMediaSummary()
   try {
-    await $fetch(`/api/day/${props.dateKey}/media/order`, { method: 'PUT', body: { mediaIds: next.map(item => item.id) } })
+    const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
+      method: 'PUT',
+      body: { mediaIds: next.map(item => item.id) }
+    })
+    mediaItems.value = response.items ?? next
+    emitMediaSummary()
   } catch (cause) {
     mediaItems.value = previous
     emitMediaSummary()
@@ -495,10 +517,6 @@ const moveDraggedMediaTo = (targetId: string | null) => {
   mediaItems.value = next
 }
 
-const preventMediaDragScroll = (event: TouchEvent) => {
-  if (mediaDragId.value) event.preventDefault()
-}
-
 const queueMediaDragHitTest = (point: MediaDragPoint) => {
   mediaDragPoint = point
   if (mediaDragHitTestFrame !== null) return
@@ -512,11 +530,46 @@ const queueMediaDragHitTest = (point: MediaDragPoint) => {
   })
 }
 
+const updateMediaDragAt = (x: number, y: number) => {
+  mediaDragPreview.value = mediaDragPreview.value ? { ...mediaDragPreview.value, x, y } : null
+  queueMediaDragHitTest({ x, y })
+}
+
+const touchForMediaDrag = (event: TouchEvent, includeChanged = false) => {
+  const touches = [...Array.from(event.touches), ...(includeChanged ? Array.from(event.changedTouches) : [])]
+  return mediaDragTouchId === null
+    ? touches[0] ?? null
+    : touches.find(touch => touch.identifier === mediaDragTouchId) ?? null
+}
+
 const updateMediaDragOver = (event: PointerEvent) => {
   if (!mediaDragId.value || event.pointerId !== mediaDragPointerId) return
   event.preventDefault()
-  mediaDragPreview.value = mediaDragPreview.value ? { ...mediaDragPreview.value, x: event.clientX, y: event.clientY } : null
-  queueMediaDragHitTest({ x: event.clientX, y: event.clientY })
+  updateMediaDragAt(event.clientX, event.clientY)
+}
+
+const updateMediaDragTouch = (event: TouchEvent) => {
+  if (!mediaDragId.value || !mediaDragUsesTouchFallback) return
+  const touch = touchForMediaDrag(event)
+  if (!touch) return
+  mediaDragTouchId ??= touch.identifier
+  event.preventDefault()
+  updateMediaDragAt(touch.clientX, touch.clientY)
+}
+
+const endMediaDragTouch = (event: TouchEvent) => {
+  if (!mediaDragId.value || !mediaDragUsesTouchFallback) return
+  const touch = touchForMediaDrag(event, true)
+  if (mediaDragTouchId !== null && touch?.identifier !== mediaDragTouchId) return
+  event.preventDefault()
+  clearMediaDrag(true)
+}
+
+const cancelMediaDragTouch = (event: TouchEvent) => {
+  if (!mediaDragId.value || !mediaDragUsesTouchFallback) return
+  const touch = touchForMediaDrag(event, true)
+  if (mediaDragTouchId !== null && touch?.identifier !== mediaDragTouchId) return
+  clearMediaDrag(false)
 }
 
 const clearMediaDrag = (commit: boolean) => {
@@ -524,12 +577,16 @@ const clearMediaDrag = (commit: boolean) => {
   if (mediaDragHitTestFrame !== null) cancelAnimationFrame(mediaDragHitTestFrame)
   mediaDragHitTestFrame = null
   mediaDragPoint = null
-  window.removeEventListener('touchmove', preventMediaDragScroll)
+  window.removeEventListener('touchmove', updateMediaDragTouch)
+  window.removeEventListener('touchend', endMediaDragTouch)
+  window.removeEventListener('touchcancel', cancelMediaDragTouch)
   mediaDragId.value = null
   mediaDragPreview.value = null
   mediaDragSnapshot.value = null
   mediaPointerStart = null
   mediaDragPointerId = null
+  mediaDragUsesTouchFallback = false
+  mediaDragTouchId = null
   if (!commit && previous) mediaItems.value = previous
   if (commit && previous) {
     if (suppressMediaClickTimer) clearTimeout(suppressMediaClickTimer)
@@ -546,20 +603,19 @@ const activateMediaDrag = (event: PointerEvent, id: string) => {
   mediaDragId.value = id
   mediaDragSnapshot.value = [...mediaItems.value]
   mediaDragPreview.value = { item, x: event.clientX, y: event.clientY }
-  window.addEventListener('touchmove', preventMediaDragScroll, { passive: false })
+  mediaDragUsesTouchFallback = event.pointerType === 'touch'
+  if (mediaDragUsesTouchFallback) {
+    window.addEventListener('touchmove', updateMediaDragTouch, { passive: false })
+    window.addEventListener('touchend', endMediaDragTouch, { passive: false })
+    window.addEventListener('touchcancel', cancelMediaDragTouch, { passive: false })
+  }
   void haptics.impact('light')
 }
 
 const startMediaPress = (event: PointerEvent, id: string) => {
   if (mediaPointerStart || uploading.value || mediaItems.value.length < 2 || event.button > 0) return
-  const trigger = event.currentTarget as HTMLElement
   mediaPointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
   mediaDragPointerId = event.pointerId
-  try {
-    trigger.setPointerCapture(event.pointerId)
-  } catch {
-    // Pointer capture is unavailable in some embedded WebViews; pointer handlers still clean up.
-  }
   mediaLongPressTimer = setTimeout(() => activateMediaDrag(event, id), 360)
 }
 
@@ -589,8 +645,9 @@ const endMediaPress = (event: PointerEvent) => {
 const cancelMediaPress = (event: PointerEvent) => {
   if (mediaLongPressTimer) clearTimeout(mediaLongPressTimer)
   mediaLongPressTimer = null
-  if (mediaDragId.value && event.pointerId === mediaDragPointerId) clearMediaDrag(false)
-  else if (mediaPointerStart?.id === event.pointerId) {
+  if (mediaDragId.value && event.pointerId === mediaDragPointerId) {
+    if (!mediaDragUsesTouchFallback) clearMediaDrag(false)
+  } else if (mediaPointerStart?.id === event.pointerId) {
     mediaPointerStart = null
     mediaDragPointerId = null
   }
@@ -618,9 +675,12 @@ onBeforeUnmount(() => {
   if (mediaDragId.value) clearMediaDrag(false)
   if (mediaDragHitTestFrame !== null) cancelAnimationFrame(mediaDragHitTestFrame)
   if (summaryResizeFrame !== null) cancelAnimationFrame(summaryResizeFrame)
-  window.removeEventListener('touchmove', preventMediaDragScroll)
+  window.removeEventListener('touchmove', updateMediaDragTouch)
+  window.removeEventListener('touchend', endMediaDragTouch)
+  window.removeEventListener('touchcancel', cancelMediaDragTouch)
   if (toolbarScrollTimer) clearTimeout(toolbarScrollTimer)
   if (suppressMediaClickTimer) clearTimeout(suppressMediaClickTimer)
+  if (suppressHeaderClickTimer) clearTimeout(suppressHeaderClickTimer)
 })
 
 const revealToolbarScrollbar = () => {
@@ -652,6 +712,100 @@ const returnToOverview = async () => {
   await nextTick()
   scheduleSummaryResize()
   overviewPanel.value?.focus()
+}
+
+const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
+const isHeaderInteractive = (target: EventTarget | null) => target instanceof Element
+  && Boolean(target.closest('button, a, input, select, textarea, [role="button"], [role="tab"]'))
+const resetHeaderSwipe = () => {
+  const captureTarget = headerSwipeCaptureTarget
+  const pointerId = headerSwipeStart?.id
+  headerSwipeCaptureTarget = null
+  headerSwipeStart = null
+  headerSwipeLocked = false
+  headerSwipeDirection.value = null
+  headerSwipeOffset.value = 0
+  if (captureTarget && pointerId !== undefined && captureTarget.hasPointerCapture(pointerId)) {
+    try {
+      captureTarget.releasePointerCapture(pointerId)
+    } catch {
+      // The browser already released the captured pointer.
+    }
+  }
+}
+const cancelHeaderSwipe = () => {
+  resetHeaderSwipe()
+}
+const startHeaderSwipe = (event: PointerEvent) => {
+  if (!event.isPrimary || event.button !== 0 || !canSwipeEntryHeader() || isHeaderInteractive(event.target)) return
+  headerSwipeStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
+  const captureTarget = event.currentTarget
+  if (captureTarget instanceof HTMLElement) {
+    try {
+      captureTarget.setPointerCapture(event.pointerId)
+      headerSwipeCaptureTarget = captureTarget
+    } catch {
+      headerSwipeCaptureTarget = null
+    }
+  }
+}
+const moveHeaderSwipe = (event: PointerEvent) => {
+  const start = headerSwipeStart
+  if (!start || start.id !== event.pointerId) return
+  if (!canSwipeEntryHeader()) {
+    resetHeaderSwipe()
+    return
+  }
+  const x = event.clientX - start.x
+  const y = event.clientY - start.y
+  if (!headerSwipeLocked) {
+    if (Math.hypot(x, y) < 10) return
+    if (Math.abs(y) <= Math.abs(x) * 1.25) {
+      resetHeaderSwipe()
+      return
+    }
+    const direction: HeaderSwipeDirection = y < 0 ? 'up' : 'down'
+    if ((direction === 'up' && composerExpanded.value) || (direction === 'down' && !composerExpanded.value)) {
+      resetHeaderSwipe()
+      return
+    }
+    headerSwipeLocked = true
+    headerSwipeDirection.value = direction
+  }
+  if ((headerSwipeDirection.value === 'up' && y >= 0) || (headerSwipeDirection.value === 'down' && y <= 0)) {
+    resetHeaderSwipe()
+    return
+  }
+  event.preventDefault()
+  headerSwipeOffset.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 0
+    : Math.max(-8, Math.min(8, y * 0.16))
+}
+const endHeaderSwipe = (event: PointerEvent) => {
+  const start = headerSwipeStart
+  if (!start || start.id !== event.pointerId) return
+  if (!canSwipeEntryHeader()) {
+    resetHeaderSwipe()
+    return
+  }
+  const direction = headerSwipeDirection.value
+  const distance = event.clientY - start.y
+  const shouldChangeWorkspace = headerSwipeLocked && direction
+    && Math.abs(distance) >= 48
+    && ((direction === 'up' && !composerExpanded.value) || (direction === 'down' && composerExpanded.value))
+  resetHeaderSwipe()
+  if (!shouldChangeWorkspace) return
+  if (suppressHeaderClickTimer) clearTimeout(suppressHeaderClickTimer)
+  suppressHeaderClick = true
+  suppressHeaderClickTimer = setTimeout(() => { suppressHeaderClick = false }, 250)
+  if (direction === 'up') expandLastWorkspace()
+  else void returnToOverview()
+}
+const suppressHeaderClickAfterSwipe = (event: MouseEvent) => {
+  if (!suppressHeaderClick) return
+  event.preventDefault()
+  event.stopPropagation()
+  suppressHeaderClick = false
 }
 
 const handleClosePrevent = () => {
@@ -711,51 +865,49 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
   >
     <header
       class="shrink-0 border-b border-white/10 text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]"
-      :class="composerExpanded || keyboardVisible ? 'pt-[var(--native-safe-area-top)]' : ''"
+      :class="composerExpanded && !keyboardVisible ? 'pt-[var(--native-safe-area-top)]' : ''"
       style="background: var(--mobile-ledger-header)"
+      @pointerdown="startHeaderSwipe"
+      @pointermove="moveHeaderSwipe"
+      @pointerup="endHeaderSwipe"
+      @pointercancel="cancelHeaderSwipe"
+      @lostpointercapture="cancelHeaderSwipe"
+      @click.capture="suppressHeaderClickAfterSwipe"
     >
-      <div class="grid h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]">
+      <div class="grid min-h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)] py-1">
         <UButton
-          v-if="composerExpanded"
-          icon="i-lucide-chevron-down"
+          :icon="headerSwipeDirection === 'up' ? 'i-lucide-chevron-up' : headerSwipeDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'size-11 justify-self-start rounded-lg']"
-          aria-label="Back to day overview"
-          @click="returnToOverview"
+          :class="[headerButtonClass, 'size-11 justify-self-start rounded-lg transition-transform duration-150 motion-reduce:transition-none', headerSwipeDirection ? 'scale-105' : '']"
+          :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
+          @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
-        <UButton
-          v-else
-          icon="i-lucide-chevron-up"
-          size="xs"
-          color="neutral"
-          variant="soft"
-          :class="[headerButtonClass, 'size-11 justify-self-start rounded-lg']"
-          aria-label="Open journal workspace"
-          @click="expandLastWorkspace"
-        />
-        <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-3">
+        <div
+          class="grid min-w-0 touch-pan-x grid-cols-[2rem_minmax(0,1fr)_2rem] items-center transition-transform duration-150 motion-reduce:transition-none"
+          :style="headerSwipeOffset ? { transform: `translateY(${headerSwipeOffset}px)` } : undefined"
+        >
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
             variant="link"
-            class="size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="-mx-1.5 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
-          <div class="w-[clamp(7rem,34vw,8.5rem)] min-w-0 text-center">
-            <p class="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
-            <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
+          <div class="min-w-0 px-0.5 text-center">
+            <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
+            <h2 class="whitespace-nowrap font-display text-[11px] font-extrabold leading-tight text-white min-[360px]:text-[13px]">{{ calendarDateLabel }}</h2>
           </div>
           <UButton
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
             variant="link"
-            class="size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="-mx-1.5 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -775,11 +927,11 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       <div
         v-if="composerExpanded"
         ref="workspaceNav"
-        class="px-[var(--mobile-page-x)] py-0.5 outline-none"
+        class="px-[var(--mobile-page-x)] py-1 outline-none"
         tabindex="-1"
       >
         <div
-          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 p-0.5 ring-1 ring-inset ring-primary/25"
+          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 p-1 ring-1 ring-inset ring-primary/25"
           role="group"
           aria-label="Choose entry workspace"
         >
@@ -789,7 +941,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             size="xs"
             color="neutral"
             variant="ghost"
-            class="min-h-11 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
+            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
             :class="activeWorkspace === option.value
               ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
               : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
@@ -850,7 +1002,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           v-model="summary"
           rows="1"
           maxlength="500"
-          class="mobile-journal-summary w-full resize-none overflow-hidden bg-[color:var(--mobile-ledger-field)] px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+          class="mobile-journal-summary w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
           placeholder="How was your day?"
         />
       </section>
@@ -1030,7 +1182,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
               size="xs"
               color="neutral"
               variant="ghost"
-              class="absolute right-1 top-1 size-11 rounded-full bg-black/65 p-0 text-white hover:bg-black/75 active:bg-black/80"
+              class="absolute right-1 top-1 size-6 rounded-full bg-black/65 p-0 text-white hover:bg-black/75 active:bg-black/80"
               :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3.5 shrink-0' }"
               :aria-label="`Remove media ${index + 1}`"
               @click.stop="removeMedia(item)"

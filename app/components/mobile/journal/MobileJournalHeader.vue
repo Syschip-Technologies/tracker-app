@@ -25,8 +25,8 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
 
 <template>
   <header class="-mt-[var(--native-safe-area-top)] px-[var(--mobile-page-x)] pb-3 pt-[max(8px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
-    <div class="flex items-center gap-2">
-      <div class="flex min-w-0 flex-1 items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="grid min-w-0 flex-1 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center">
         <UButton
           icon="i-lucide-chevron-left"
           size="xs"
@@ -36,7 +36,7 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
           aria-label="Previous period"
           @click="emit('previous')"
         />
-        <h1 class="min-w-0 truncate px-1 font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
+        <h1 class="min-w-0 px-1 font-display text-xl font-black leading-tight tracking-tight">{{ props.label }}</h1>
         <UButton
           icon="i-lucide-chevron-right"
           size="xs"
@@ -49,33 +49,35 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
         />
       </div>
 
-      <UButton
-        icon="i-lucide-search"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        :class="[headerButtonClass, 'size-11 justify-center rounded-xl']"
-        aria-label="Search journal"
-        @click="emit('search')"
-      />
-      <UButton
-        :icon="props.sortOrder === 'desc' ? 'i-lucide-arrow-down-wide-narrow' : 'i-lucide-arrow-up-narrow-wide'"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        :class="[headerButtonClass, 'size-11 justify-center rounded-xl']"
-        :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
-        @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
-      />
-      <UButton
-        :icon="alternateView.icon"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        :class="[headerButtonClass, 'size-11 justify-center rounded-xl']"
-        :aria-label="`Switch to ${alternateView.label} view`"
-        @click="emit('update:view', alternateView.value)"
-      />
+      <div class="flex shrink-0 items-center gap-2 max-[359px]:w-full max-[359px]:justify-end">
+        <UButton
+          icon="i-lucide-search"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+          aria-label="Search journal"
+          @click="emit('search')"
+        />
+        <UButton
+          :icon="props.sortOrder === 'desc' ? 'i-lucide-arrow-down-wide-narrow' : 'i-lucide-arrow-up-narrow-wide'"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+          :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
+          @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
+        />
+        <UButton
+          :icon="alternateView.icon"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+          :aria-label="`Switch to ${alternateView.label} view`"
+          @click="emit('update:view', alternateView.value)"
+        />
+      </div>
     </div>
   </header>
 </template>
