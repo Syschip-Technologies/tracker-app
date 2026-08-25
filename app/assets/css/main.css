@@ -47,7 +47,7 @@
   --mobile-ledger-muted: var(--color-slate-600);
   --mobile-ledger-faint: var(--color-slate-500);
   --mobile-ledger-placeholder: color-mix(in srgb, var(--mobile-ledger-faint) 58%, var(--mobile-ledger-card));
-  --mobile-ledger-field: color-mix(in srgb, var(--color-slate-200) 58%, white);
+  --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: color-mix(in srgb, var(--ui-primary) 24%, var(--color-slate-100));
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
@@ -3161,7 +3161,7 @@ button.mobile-ledger-card:active,
   --mobile-ledger-text: var(--ui-color-neutral-200);
   --mobile-ledger-muted: var(--ui-color-neutral-300);
   --mobile-ledger-faint: var(--ui-color-neutral-400);
-  --mobile-ledger-field: color-mix(in srgb, var(--ui-bg) 78%, black);
+  --mobile-ledger-field: color-mix(in srgb, var(--ui-bg) 70%, black);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-color-neutral-900));
   --mobile-ledger-header: var(--mobile-ledger-header-solid);

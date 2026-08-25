@@ -96,11 +96,11 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 
 ## OMP agent orchestration
 
-- The root agent owns requirements, architecture, decomposition, cross-slice contracts, final review, and delivery.
-- The root agent needs to have the best balance of being highly token efficient without compromising code quality, accuracy and completeness.
-- Assume always in orchestrate mode. Delegate only substantial, well-specified implementation slices. Keep trivial work, ambiguous decisions, and shared integration boundaries with the root agent.
-- Launch independent slices together in one `task` batch. Omit `agent` for general implementation; select a specialist only when its role matches the slice.
-- Give each worker a self-contained target, change plan, constraints, acceptance criteria, and instruction to skip formatters, linters, and project-wide tests.
-- Avoid overlapping file ownership. Define shared interfaces before launch; workers may coordinate through `hub` when a small dependency remains.
-- Do not poll. Let workers implement, run focused verification, correct failures, and return a concise completion report.
-- The root agent inspects all resulting changes, resolves integration issues, runs final applicable verification once, and creates the atomic commit.
+- The root owns requirements, architecture, integration, and final review. Optimize for speed and root-token efficiency without compromising correctness.
+- Delegate early. Do only enough reconnaissance to identify a safe, well-scoped slice; do not fully analyze or plan the whole issue first.
+- Workers own implementation, focused testing, debugging, and correction of their slice. Skip project-wide formatters, linters, and tests unless necessary.
+- Use rolling asynchronous delegation: launch workers as soon as their scope is clear, then continue useful root work or identify the next slice. Do not wait to form batches.
+- Give workers only the context they need: objective, relevant paths/context, constraints/interfaces and acceptance criteria. Let workers determine implementation details. 
+- Review/integrate worker results as they arrive. Run final cross-cutting review and applicable project-level verification once in a token efficient manner.
+- Keep ambiguous decisions and shared integration boundaries with the root. Avoid overlapping file ownership where practical.
+- Do not poll or wait while useful root work remains. Reuse an existing worker via `hub` when follow-up belongs to its context.
