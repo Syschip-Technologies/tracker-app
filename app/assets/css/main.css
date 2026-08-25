@@ -1081,7 +1081,8 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
 }
 
 .media-grid-move {
-  transition: transform 150ms cubic-bezier(.2,.8,.2,1);
+  will-change: transform;
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1);
 }
 
 @media (prefers-reduced-motion: reduce) {
