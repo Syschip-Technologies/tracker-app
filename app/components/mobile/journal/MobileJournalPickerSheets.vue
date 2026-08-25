@@ -303,13 +303,13 @@ const saveTags = async () => {
       >
         <button
           type="button"
-          class="grid size-11 shrink-0 place-items-center rounded-md outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="grid size-11 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-transparent outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
           :disabled="saving"
           :aria-label="`Change ${option.label || 'option'} color`"
           @click="option.swatch = cycleSwatch(option.swatch)"
         >
           <span
-            class="size-6 rounded-full border border-black/10 shadow-sm dark:border-white/15"
+            class="size-5 rounded-full border border-black/10 shadow-sm dark:border-white/15"
             :style="{ backgroundColor: journalSwatchColorValue(option.swatch) }"
           />
         </button>
@@ -321,10 +321,10 @@ const saveTags = async () => {
           :aria-label="`${statusDraft.label} option ${index + 1}`"
         />
         <div class="flex gap-1">
-          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="outline" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || index === 0" :aria-label="`Move ${option.label || 'option'} up`" @click="statusDraft.options = move(statusDraft.options, index, -1)" />
-          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="outline" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || index === statusDraft.options.length - 1" :aria-label="`Move ${option.label || 'option'} down`" @click="statusDraft.options = move(statusDraft.options, index, 1)" />
+          <UButton square icon="i-lucide-chevron-up" size="xs" color="neutral" variant="outline" class="size-11 justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || index === 0" :aria-label="`Move ${option.label || 'option'} up`" @click="statusDraft.options = move(statusDraft.options, index, -1)" />
+          <UButton square icon="i-lucide-chevron-down" size="xs" color="neutral" variant="outline" class="size-11 justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || index === statusDraft.options.length - 1" :aria-label="`Move ${option.label || 'option'} down`" @click="statusDraft.options = move(statusDraft.options, index, 1)" />
         </div>
-        <UButton icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-11 !text-error" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
+        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-11 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
       </div>
     </div>
 
@@ -336,22 +336,22 @@ const saveTags = async () => {
       >
         <button
           type="button"
-          class="grid size-11 shrink-0 place-items-center rounded-md outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="grid size-11 shrink-0 place-items-center rounded-full border border-[color:var(--mobile-ledger-border)] bg-transparent outline-none transition-colors hover:bg-[color:var(--mobile-ledger-card)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
           :disabled="saving"
           :aria-label="`Change ${tag.label || 'tag'} color`"
           @click="tag.swatch = cycleSwatch(tag.swatch)"
         >
           <span
-            class="size-6 rounded-full border border-black/10 shadow-sm dark:border-white/15"
+            class="size-5 rounded-full border border-black/10 shadow-sm dark:border-white/15"
             :style="{ backgroundColor: journalSwatchColorValue(tag.swatch) }"
           />
         </button>
         <input v-model="tag.label" maxlength="40" :disabled="saving" class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[color:var(--mobile-ledger-heading)] outline-none" :aria-label="`Tag ${index + 1}`" />
         <div class="flex gap-1">
-          <UButton icon="i-lucide-chevron-up" size="xs" color="neutral" variant="outline" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || index === 0" :aria-label="`Move ${tag.label || 'tag'} up`" @click="tagDraft = move(tagDraft, index, -1)" />
-          <UButton icon="i-lucide-chevron-down" size="xs" color="neutral" variant="outline" class="size-11 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving || index === tagDraft.length - 1" :aria-label="`Move ${tag.label || 'tag'} down`" @click="tagDraft = move(tagDraft, index, 1)" />
+          <UButton square icon="i-lucide-chevron-up" size="xs" color="neutral" variant="outline" class="size-11 justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || index === 0" :aria-label="`Move ${tag.label || 'tag'} up`" @click="tagDraft = move(tagDraft, index, -1)" />
+          <UButton square icon="i-lucide-chevron-down" size="xs" color="neutral" variant="outline" class="size-11 justify-center rounded-full p-0 text-[color:var(--mobile-ledger-text)]" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || index === tagDraft.length - 1" :aria-label="`Move ${tag.label || 'tag'} down`" @click="tagDraft = move(tagDraft, index, 1)" />
         </div>
-        <UButton icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-11 !text-error" :ui="{ leadingIcon: 'size-3.5' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
+        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-11 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
       </div>
     </div>
 
@@ -364,7 +364,8 @@ const saveTags = async () => {
           size="lg"
           color="neutral"
           variant="outline"
-          class="min-h-11 justify-center font-bold"
+          block
+          class="min-h-11 justify-center rounded-full font-bold"
           :disabled="saving || (manager === 'status' && (!statusDraft || statusDraft.options.length >= JOURNAL_STATUS_MAX_OPTIONS))"
           @click="manager === 'tags' ? addTag() : addStatusOption()"
         />
@@ -373,7 +374,8 @@ const saveTags = async () => {
           label="Done"
           color="primary"
           variant="outline"
-          class="min-h-11 justify-center font-bold"
+          block
+          class="min-h-11 justify-center rounded-full font-bold"
           :loading="saving"
           @click="manager === 'tags' ? saveTags() : saveStatus()"
         />
