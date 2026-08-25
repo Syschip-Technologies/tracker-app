@@ -898,14 +898,14 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
         <div
-          class="grid min-w-0 touch-pan-x grid-cols-[1rem_minmax(0,1fr)_1rem] items-center"
+          class="flex min-w-0 touch-pan-x items-center justify-center"
         >
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
             variant="link"
-            class="-mx-3.5 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="-mr-4 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
@@ -919,7 +919,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             size="xs"
             color="neutral"
             variant="link"
-            class="-mx-3.5 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            class="-ml-4 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -1082,8 +1082,8 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       <section
         class="mt-auto shrink-0 px-[var(--mobile-page-x)] transition-[padding] duration-200 motion-reduce:transition-none"
         :class="keyboardVisible
-          ? 'pb-[max(0.25rem,var(--native-safe-area-bottom))] pt-1'
-          : 'pb-[max(0.5rem,var(--native-safe-area-bottom))] pt-2'"
+          ? 'pb-[max(0.25rem,var(--native-safe-area-bottom))] pt-0'
+          : 'pb-[max(0.5rem,var(--native-safe-area-bottom))] pt-0.5'"
       >
         <div
           class="grid w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm transition-[height] duration-200 motion-reduce:transition-none"

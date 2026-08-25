@@ -21,7 +21,6 @@ const props = withDefaults(defineProps<{
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
 const accessibleDescription = computed(() => props.description || 'Edit content')
 const { visible: keyboardVisible } = useNativeKeyboardState()
-const nativePlatform = getCapacitorNativePlatform()
 const requestDismiss = () => {
   if (props.dismissible) {
     open.value = false
@@ -32,9 +31,7 @@ const requestDismiss = () => {
 useMobileOverlayBack(open, requestDismiss)
 
 const surfaceExpanded = computed(() => props.expanded || keyboardVisible.value)
-const keyboardHeight = computed(() => nativePlatform === 'ios'
-  ? 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height))'
-  : 'calc(100dvh - var(--native-safe-area-top))')
+const keyboardHeight = computed(() => 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height))')
 const contentClass = computed(() => [
   '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
   'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
