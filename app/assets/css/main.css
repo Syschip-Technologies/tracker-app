@@ -1082,14 +1082,6 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   opacity: 1;
 }
 
-.mobile-journal-overview {
-  scrollbar-width: none;
-}
-
-.mobile-journal-overview::-webkit-scrollbar {
-  display: none;
-}
-
 .media-grid-move {
   will-change: transform;
   transition: transform 180ms cubic-bezier(.2,.8,.2,1);
