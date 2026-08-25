@@ -1066,7 +1066,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     <div
       v-if="!composerExpanded"
       ref="overviewPanel"
-      class="mobile-journal-overview flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
+      class="mobile-journal-overview flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none outline-none"
       tabindex="-1"
       aria-label="Day overview"
       data-drawer-gesture-stationary

@@ -80,6 +80,9 @@ export function useVerticalSheetGesture(options: VerticalSheetGestureOptions) {
     if (!touch) return
     const x = touch.clientX - activeStart.x
     const y = touch.clientY - activeStart.y
+    if (!activeStart.previewMovement && Math.abs(y) > 1 && Math.abs(y) > Math.abs(x)) {
+      event.preventDefault()
+    }
     if (!locked) {
       if (Math.hypot(x, y) < 10) return
       if (Math.abs(y) <= Math.abs(x) * 1.25) {
