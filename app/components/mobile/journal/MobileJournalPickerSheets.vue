@@ -283,11 +283,6 @@ const saveTags = async () => {
       </button>
     </div>
 
-    <template v-if="props.picker?.type === 'tags' && enabledTags.length" #footer>
-      <div class="flex justify-center">
-        <UButton size="lg" label="Done" class="min-h-11 min-w-32 justify-center" @click="emit('close')" />
-      </div>
-    </template>
   </MobileBottomSheet>
 
   <MobileBottomSheet

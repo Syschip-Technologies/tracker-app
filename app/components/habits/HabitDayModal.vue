@@ -97,25 +97,22 @@ const modalDescription = computed(() => {
   return `Update ${habitTitle.value} for ${label}.`;
 });
 
-const mobileDateLabel = computed(() => {
-  if (!props.date) return '';
-  const [year, month, day] = props.date.split('-').map((value) => Number.parseInt(value, 10));
-  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(date);
-  const calendarDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(date);
-  return `${weekday}, ${calendarDate}`;
-});
-const mobileWeekdayLabel = computed(() => mobileDateLabel.value.split(',')[0] || '');
-const mobileCalendarDateLabel = computed(() => mobileDateLabel.value.split(',').slice(1).join(',').trim());
+const mobileDateValue = computed(() => props.date ? new Date(`${props.date}T12:00:00Z`) : null);
+const mobileWeekdayLabel = computed(() => mobileDateValue.value
+  ? new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(mobileDateValue.value)
+  : '');
+const mobileCalendarDateLabel = computed(() => mobileDateValue.value
+  ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(mobileDateValue.value)
+  : '');
 
+const canMoveBackward = computed(() => Boolean(props.date));
 const canMoveForward = computed(() => Boolean(props.date && props.date < today.value));
 
 function moveDate(days: number) {
   if (!props.date || (days > 0 && !canMoveForward.value)) return;
-  const [year, month, day] = props.date.split('-').map((value) => Number.parseInt(value, 10));
-  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  date.setDate(date.getDate() + days);
-  const next = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const date = new Date(`${props.date}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  const next = date.toISOString().slice(0, 10);
   if (next > today.value) return;
   flushMobileAutosave();
   emit('update:date', next);
@@ -1013,22 +1010,44 @@ watch(total, (value, previous) => {
           tabindex="-1"
           :style="{ '--mobile-sheet-drag-y': `${mobileSheetDragY}px` }"
         >
-          <div
-            class="mobile-habit-sheet-handle"
-            aria-hidden="true"
-            @pointerdown="startMobileSheetDrag"
-            @pointermove="moveMobileSheetDrag"
-            @pointerup="finishMobileSheetDrag"
-            @pointercancel="finishMobileSheetDrag"
-          />
-          <div class="mobile-habit-date-stepper">
-            <UButton icon="i-lucide-chevron-left" size="xs" color="neutral" variant="link" class="size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-primary" aria-label="Previous day" @click="moveDate(-1)" />
-            <div>
-              <span>{{ mobileWeekdayLabel }}</span>
-              <strong>{{ mobileCalendarDateLabel }}</strong>
+          <header class="mobile-habit-sheet-header">
+            <div
+              class="mobile-habit-sheet-handle"
+              aria-hidden="true"
+              @pointerdown="startMobileSheetDrag"
+              @pointermove="moveMobileSheetDrag"
+              @pointerup="finishMobileSheetDrag"
+              @pointercancel="finishMobileSheetDrag"
+            />
+            <div class="flex min-h-14 items-center justify-center">
+              <div class="flex min-w-0 touch-pan-x items-center justify-center">
+                <UButton
+                  icon="i-lucide-chevron-left"
+                  size="xs"
+                  color="neutral"
+                  variant="link"
+                  class="-mr-1 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+                  aria-label="Previous day"
+                  :disabled="!canMoveBackward"
+                  @click="moveDate(-1)"
+                />
+                <div class="min-w-0 px-0.5 text-center">
+                  <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ mobileWeekdayLabel }}</p>
+                  <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ mobileCalendarDateLabel }}</h2>
+                </div>
+                <UButton
+                  icon="i-lucide-chevron-right"
+                  size="xs"
+                  color="neutral"
+                  variant="link"
+                  class="-ml-1 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+                  aria-label="Next day"
+                  :disabled="!canMoveForward"
+                  @click="moveDate(1)"
+                />
+              </div>
             </div>
-            <UButton icon="i-lucide-chevron-right" size="xs" color="neutral" variant="link" class="size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-primary" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)" />
-          </div>
+          </header>
 
           <div class="mobile-habit-sheet-heading">
             <h2>{{ habitTitle }}</h2>
