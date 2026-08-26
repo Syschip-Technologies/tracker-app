@@ -37,6 +37,8 @@ const selectedActualLabel = computed(() => selectedItem.value?.actualLabel ?? 'â
 const selectedGoalLabel = computed(() => selectedItem.value?.goalLabel ?? null)
 const selectedPercent = computed(() => Math.min(100, Math.max(0, (selectedProgress.value?.ring.ratio ?? 0) * 100)))
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
+const progressSegments = Array.from({ length: 10 }, (_, index) => index)
+const selectedPeriodCaption = computed(() => selectedIsCurrent.value ? 'Current period' : 'Selected period')
 const selectedDateKey = computed(() => {
   if (selectedIsCurrent.value) return useTodayKeyState().value
   const key = selectedItem.value?.key
@@ -62,6 +64,11 @@ function selectPeriod(item: HabitHistoryItem | null) {
 function movePeriod(direction: -1 | 1) {
   const item = historyItems.value[selectedIndex.value + direction]
   if (item) selectedKey.value = item.key
+}
+
+function segmentFill(index: number) {
+  const segmentStart = index * 10
+  return Math.min(100, Math.max(0, (selectedPercent.value - segmentStart) * 10))
 }
 
 function logSelected() {
@@ -98,6 +105,7 @@ watch(open, value => {
     v-if="summary"
     v-model:open="open"
     :title="summary.title"
+    :description="goalText"
     :footer-visible="activeTab === 'progress'"
   >
     <template #close>
@@ -115,39 +123,27 @@ watch(open, value => {
     </template>
 
     <div v-if="activeTab === 'progress'" class="mobile-habit-detail-scroll">
+      <MobileHabitPeriodNavigator
+        :caption="selectedPeriodCaption"
+        :label="selectedProgress?.rangeLabel ?? ''"
+        :previous-disabled="!canMoveOlder"
+        :next-disabled="!canMoveNewer"
+        @previous="movePeriod(-1)"
+        @next="movePeriod(1)"
+      />
       <section v-if="selectedProgress" class="mobile-habit-detail-overview">
-        <div class="mobile-habit-detail-period-nav">
-          <UButton
-            icon="i-lucide-chevron-left"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            square
-            class="size-9 justify-center p-0"
-            :disabled="!canMoveOlder"
-            aria-label="Previous period"
-            @click="movePeriod(-1)"
-          />
-          <p>{{ selectedProgress.rangeLabel }}</p>
-          <UButton
-            icon="i-lucide-chevron-right"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            square
-            class="size-9 justify-center p-0"
-            :disabled="!canMoveNewer"
-            aria-label="Next period"
-            @click="movePeriod(1)"
-          />
-        </div>
-        <p v-if="goalText" class="mobile-habit-detail-goal">{{ goalText }}</p>
-        <div class="mobile-habit-detail-metric">
-          <strong>{{ selectedActualLabel }}</strong>
-          <span v-if="selectedGoalLabel">/ {{ selectedGoalLabel }}</span>
+        <div class="mobile-habit-detail-measure">
+          <div class="mobile-habit-detail-metric">
+            <strong>{{ selectedActualLabel }}</strong>
+            <span v-if="selectedGoalLabel">/ {{ selectedGoalLabel }}</span>
+          </div>
+          <span v-if="selectedIsCurrent && summary.streak > 0" class="mobile-habit-detail-streak">
+            <UIcon name="i-lucide-flame" class="size-3.5" />
+            {{ summary.streak }} {{ summary.streak === 1 ? 'day' : 'days' }}
+          </span>
         </div>
         <div
-          class="mobile-habit-detail-progress"
+          class="mobile-habit-detail-segments"
           :data-tone="selectedProgress.ring.tone"
           role="progressbar"
           :aria-valuenow="selectedPercent"
@@ -155,28 +151,26 @@ watch(open, value => {
           aria-valuemax="100"
           :aria-label="`${selectedActualLabel}${selectedGoalLabel ? ` of ${selectedGoalLabel}` : ''} progress`"
         >
-          <span :style="{ width: `${selectedPercent}%` }" />
+          <span v-for="segment in progressSegments" :key="segment"><i :style="{ width: `${segmentFill(segment)}%` }" /></span>
         </div>
-        <span v-if="selectedIsCurrent && summary.streak > 0" class="mobile-habit-detail-streak">
-          <UIcon name="i-lucide-flame" class="size-3.5" />
-          {{ summary.streak }} {{ summary.streak === 1 ? 'day' : 'days' }}
-        </span>
       </section>
 
       <section class="mobile-habit-detail-section">
         <h3>This period</h3>
-        <MobileHabitPeriodRow
-          v-if="currentItem"
-          :item="currentItem"
-          :metric-character-count="periodMetricCharacterCount"
-          :selected="selectedIsCurrent"
-          @click="selectPeriod(currentItem)"
-        />
+        <div class="mobile-habit-period-list">
+          <MobileHabitPeriodRow
+            v-if="currentItem"
+            :item="currentItem"
+            :metric-character-count="periodMetricCharacterCount"
+            :selected="selectedIsCurrent"
+            @click="selectPeriod(currentItem)"
+          />
+        </div>
       </section>
 
       <section class="mobile-habit-detail-section">
         <h3>Recent periods</h3>
-        <div v-if="recentItems.length" class="mobile-habit-recent-list">
+        <div v-if="recentItems.length" class="mobile-habit-period-list">
           <MobileHabitPeriodRow
             v-for="item in recentItems"
             :key="item.key"

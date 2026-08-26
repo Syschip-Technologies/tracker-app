@@ -11,7 +11,7 @@ const props = withDefaults(defineProps<{
 
 const progressPercent = computed(() => Math.min(100, Math.max(0, props.item.progress.ring.ratio * 100)))
 const rowStyle = computed(() => ({
-  '--mobile-habit-period-metric-width': `${props.metricCharacterCount ?? Math.min(12, Math.max(3, props.item.tooltipDetail.length))}ch`
+  '--mobile-habit-metric-content-width': `${props.metricCharacterCount ?? Math.min(12, Math.max(3, props.item.tooltipDetail.length))}ch`
 }))
 </script>
 
@@ -25,10 +25,10 @@ const rowStyle = computed(() => ({
     :style="rowStyle"
     :aria-label="`${item.label}. ${item.tooltipDetail}`"
   >
-    <span class="mobile-habit-period-row-main">
+    <span class="mobile-habit-period-row-content">
       <span class="mobile-habit-period-row-label">{{ item.label }}</span>
       <span
-        class="mobile-habit-period-row-progress"
+        class="mobile-habits-row-progress"
         role="progressbar"
         :aria-valuenow="progressPercent"
         aria-valuemin="0"
@@ -37,9 +37,9 @@ const rowStyle = computed(() => ({
       >
         <span :style="{ width: `${progressPercent}%` }" />
       </span>
-    </span>
-    <span class="mobile-habit-period-row-metric" :data-tone="item.progress.ring.tone">
-      {{ item.tooltipDetail }}
+      <span class="mobile-habits-row-metric">
+        <span class="mobile-habits-row-value" :data-tone="item.progress.ring.tone">{{ item.tooltipDetail }}</span>
+      </span>
     </span>
   </button>
 </template>
