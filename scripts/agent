@@ -1378,7 +1378,6 @@ mobile_start_or_reuse_dev_server() {
   local base_url="$4"
   local phone_base_url="$5"
   local dev_log_file="$6"
-  local adb="$7"
 
   if dev_server_running "$port" "$base_url"; then
     echo "Dev server already running for $slot at $base_url."
@@ -1407,35 +1406,6 @@ fi; \
 echo \"== mobile dev ($slot) ==\"; echo \"Browser URL: $base_url\"; echo \"Phone URL: $phone_base_url\"; echo \"LOG: $dev_log_file\"; echo; \
 pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
 
-  if [[ "$adb" != *.exe ]]; then
-    echo "Launching mobile dev server in WSL background: $slot ($base_url)"
-    if command -v setsid >/dev/null 2>&1; then
-      nohup setsid bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
-    else
-      nohup bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
-    fi
-    local dev_pid=$!
-    disown "$dev_pid" 2>/dev/null || true
-
-    local waited=0
-    while ! dev_server_running "$port" "$base_url"; do
-      if ! kill -0 "$dev_pid" >/dev/null 2>&1; then
-        echo "Mobile dev server exited before becoming reachable." >&2
-        echo "Dev log: $dev_log_file" >&2
-        tail -n 40 "$dev_log_file" >&2 2>/dev/null || true
-        return 1
-      fi
-      if [[ "$waited" -ge 30 ]]; then
-        break
-      fi
-      sleep 2
-      waited=$((waited + 2))
-    done
-
-    mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
-    return 0
-  fi
-
   echo "Launching mobile dev server in new terminal: $slot ($base_url)"
   if ! open_in_new_terminal "${slot}-mobile-dev" "$cmd"; then
     echo ""
@@ -1444,6 +1414,12 @@ pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
     echo "  $cmd"
     return 1
   fi
+
+  local waited=0
+  while ! dev_server_running "$port" "$base_url" && [[ "$waited" -lt 30 ]]; do
+    sleep 2
+    waited=$((waited + 2))
+  done
 
   mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
 }
@@ -1484,7 +1460,7 @@ cmd_mobile() {
   adb="$(android_adb_path)"
 
   if [[ "$mode" == "android-live" ]]; then
-    mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file" "$adb"
+    mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
   fi
 
   echo "Using adb: $adb"
