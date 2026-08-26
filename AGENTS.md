@@ -1,21 +1,12 @@
-# Life Tracker App
+# All My Days
 
 -----
-
-## First-read project map
-
-- Read `STRUCTURE.md` **once at the start of a new slot session** (or when you feel lost). Don’t reread every turn.
-
-## Planner / branch scope
-
-- Planner-style work should default to planning, strategy, and ticket files under `tickets/`.
-- That planning focus does **not** prohibit work on the main dev/root checkout when the user explicitly asks for a direct code or docs change there.
 
 ## Overview
 
 ### Product
 
-- {Tracker App} (placeholder name) is a beautiful, easy to use daily tracker and habit building app designed to be successful and popular as a web and mobile app.
+- All My Days is a beautiful, easy to use daily tracker and habit building app designed to be successful and popular as a web and mobile app.
 - Build a fast, joyful daily : record mood, tick habits, and jot a one‑liner in under 20 seconds.
 - Maximize canvas and focus, without sacrificing learnability or speed.
 
@@ -30,50 +21,55 @@
 
 You are expected to use these MCP tools liberally and as an when needed to get the relevant information for any changes or information.
 
+- Use codebase-memory-mcp first for structural code discovery and impact analysis: `search_graph`, `search_code`, `trace_path`, `get_code_snippet`, `query_graph`, then `get_architecture`.
+- Use Serena after a target file/symbol is known: symbol overview, references, and symbolic edits for shared code or refactors.
+- Use desktop_commander for partial file reads, directory listings, local commands/processes, logs, generated files, and structured local-file analysis.
+- Use `rg`/shell first for string literals, routes by filename, Vue template text, CSS classes, config/env values, error messages, docs, and non-code files; also use it when MCP results are insufficient.
 - nuxt/nuxt_ui mcp for general nuxt and nuxt UI relevant documentation.
-- deepcon mcp or context7 mcp to look up relevant documentation. Its a tool that allows you to look up docs, details and info for the project.
-- serena MCP for semantic code search (symbols/references) to avoid missed renames and reduce unnecessary file reads.
-- desktop_commander MCP for fast partial reads, directory listings, and safe file operations.
+- Context7 mcp or web search to look up relevant documentation. Its a tool that allows you to look up docs, details and info for the project.
 
 - Playwright CLI (UI verification):
-  - Always launch **headed** at **1536×768** via `./scripts/agent pw-open <root|wN>`.
-  - Each target keeps its own persistent profile. For parallel authenticated slot browsers, log in once per slot with `./scripts/agent pw-login <root|wN>`.
+  - ONLY trigger when the user requests UI checks.
+  - Always launch via `./scripts/agent pw-open <root|wN>`.
   - Prefer keeping one slot-named session open while iterating, and use the short wrappers for control:
     - `./scripts/agent pw <target> snapshot`
-    - `./scripts/agent pw <target> console warning`
-    - `./scripts/agent pw <target> screenshot --filename=<artifact>.png`
 
 - To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
 
-- For parallel agent work, use **worktree slots** and **gates**:
-  - `./scripts/agent init` (one-time): creates `_slots/w1..w5`
-  - `./scripts/agent start w2 T0123` then `pnpm -s gate` (optional UI quick-check: `pnpm -s gate T0123 --ui-check --base-url http://127.0.0.1:31XX`)
-  - Resume later: `./scripts/agent resume w2`
-
 
 ### CRITICAL LAST STEPS
 
-1. During verification, run checks in parallel where feasible: keep the active dev log visible, run Playwright CLI console/UI checks, and run `pnpm -s gate` concurrently.
-2. At the end of every turn, review the active dev log for new errors, warnings, or unexpected output. Repeatedly iterate on root cause and check until resolved, unless the remaining fix requires out-of-codebase or user action.
-3. After completing edits, create an atomic commit:
+1. After completing edits, create an atomic commit:
    `./agent-commit.sh "<concise descriptive summary>"`
-4. Never merge directly to `dev`. When the user asks to land a ticket, sync the current worktree, rerun gates until green, and open a PR. Follow any slot-specific override instructions exactly.
+   Avoid diff checks and final line refs unless truly necessary.
+2. Never merge directly to `dev`. When the user asks to land a ticket, sync the current worktree, rerun gates until green, and open a PR. Follow any slot-specific override instructions exactly.
 
 -----
 
-## Principles and Working Method
+## Principles
 
+- Use relevant skills for important judgment calls, but keep selection focused: pick the 1-3 skills that best match the task rather than loading broad overlapping frameworks.
+- DO NOT repeatedly reread skills if they're already in your context.
+- Skill selection guide:
+  - Landing pages, conversion, onboarding, pricing pages: `cro-methodology`, `storybrand-messaging`, `obviously-awesome`; add `frontend-skill` / `refactoring-ui` for visual execution.
+  - Product discovery, feature priority, retention, habits, activation: `jobs-to-be-done`, `improve-retention`, `hooked-ux`; add `lean-analytics` when metrics are involved.
+  - Messaging and content: `storybrand-messaging` for structure, `made-to-stick` for memorable wording.
+  - UI/UX fundamentals and polish: `ux-heuristics`, `refactoring-ui`, `microinteractions`; add `ios-hig-design` for native iOS decisions.
+  - Business, pricing, and monetization: `monetizing-innovation`, `saas-economics-efficiency-metrics`, `lean-startup`.
+  - Architecture, backend design, and reliability: `clean-architecture`, `system-design`, `release-it`; add `ddia-systems` only for data consistency/storage tradeoffs.
+  - Code quality and refactoring: `clean-code`, `pragmatic-programmer`, `refactoring-patterns`.
+  - Web performance and browser behavior: `high-perf-browser`, plus `web-typography` when font loading or type hierarchy is central.
 - Propose and implement the most suitable approach - the one that optimally balances low code complexity and simplicity with meeting user requirements and goals optimally in production (even unstated ones). If the choice is non-obvious, discuss with the user before making a choice.
 - Build up a thorough and clear understanding of the repo before making any changes. Read files extensively whenever needed.
 - Always write precise, concise, efficient code that effectively fulfills requirements.
 - Use libraries/imports where useful over extensive custom code.
 - Modularize code into manageable parts with separation of responsibilities. One clear purpose for each function.
-- Keep in mind project functionality in both local and cloud (deployed environments). Allow easy switching where possible.
+
+## Working Method
 
 - DO NOT run pnpm dev yourself to run the local server, its already running with hmr. Only instruct me when the dev server needs to be restarted.
-- In the dev/root checkout, do not run `pnpm -s typecheck` unless the user explicitly asks for it.
-- DO NOT correct linting errors or even check for them. Will be handled separately.
+- DO NOT run type or lint check unless the user explicitly asks for it.
 - DO NOT git add files or check git status at the end of the turn, our ./agent-commit.sh handles atomic commits.
 - STRICTLY use the built in File edit tool to make changes.
 
