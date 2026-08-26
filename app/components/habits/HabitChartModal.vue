@@ -2440,9 +2440,10 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       <UButton
         icon="i-lucide-chevron-left"
         color="neutral"
-        variant="soft"
-        size="xs"
+        variant="link"
+        size="sm"
         square
+        class="size-9 justify-center p-0"
         :disabled="!canStepBack"
         aria-label="Previous chart range"
         @click="stepBack"
@@ -2451,9 +2452,10 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       <UButton
         icon="i-lucide-chevron-right"
         color="neutral"
-        variant="soft"
-        size="xs"
+        variant="link"
+        size="sm"
         square
+        class="size-9 justify-center p-0"
         :disabled="!canStepForward"
         aria-label="Next chart range"
         @click="stepForward"
