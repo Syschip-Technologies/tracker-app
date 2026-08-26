@@ -6,10 +6,8 @@ const props = withDefaults(defineProps<{
   description?: string
   dismissible?: boolean
   saveState?: 'saving' | 'saved' | 'failed' | null
-  footerVisible?: boolean
 }>(), {
   dismissible: true,
-  footerVisible: true,
   saveState: null
 })
 
@@ -58,7 +56,7 @@ useMobileOverlayBack(open, () => { open.value = false })
         <div class="min-h-0 flex-1 overflow-y-auto">
           <slot />
         </div>
-        <div v-if="$slots.footer && props.footerVisible" class="shrink-0 border-t border-[color:var(--ui-border)] px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
+        <div v-if="$slots.footer" class="shrink-0 border-t border-[color:var(--ui-border)] px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
           <slot name="footer" />
         </div>
       </div>
