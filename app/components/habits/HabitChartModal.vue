@@ -9,6 +9,7 @@ import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { useHabitEntries } from '~/composables/useHabitEntries';
 import { useHabitChartCache } from '~/composables/useHabitChartCache';
+import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 
 type ChartMeta = {
   minEntryDate: DateKey | null;
@@ -33,6 +34,10 @@ type ChartBar = {
   hasReports: boolean;
   exceeded?: boolean;
   clipped?: boolean;
+};
+
+type MobileChartBar = ChartBar & {
+  sourceCount: number;
 };
 
 const props = defineProps<{
@@ -158,9 +163,20 @@ const clampToHabitWindow = (habit: Habit, from: DateKey, to: DateKey): { from: D
 };
 
 const yearListDesc = computed(() => {
-  const years = (meta.value?.years ?? []).slice().filter((y) => Number.isFinite(y));
-  years.sort((a, b) => b - a);
-  return years;
+  const habit = activeHabit.value;
+  const currentYear = yearFromDateKey(today.value);
+  const years = new Set((meta.value?.years ?? []).filter((year) => Number.isFinite(year)));
+
+  if (habit) {
+    const startYear = yearFromDateKey(habit.startDate as DateKey);
+    const configuredEndYear = habit.endDate ? yearFromDateKey(habit.endDate as DateKey) : currentYear;
+    const endYear = Math.max(startYear, Math.min(currentYear, configuredEndYear));
+    for (let year = startYear; year <= endYear; year += 1) years.add(year);
+  } else {
+    years.add(currentYear);
+  }
+
+  return [...years].sort((a, b) => b - a);
 });
 
 const userTouchedRange = ref(false);
@@ -320,6 +336,31 @@ const selectCalendarYear = (year: number) => {
   offset.value = 0;
 };
 
+const mobileRecentRangeItems = computed(() => ([
+  { label: '1 week', value: '1w', disabled: isRecentPresetDisabled('1w') },
+  { label: '1 month', value: '1m', disabled: isRecentPresetDisabled('1m') },
+  { label: '3 months', value: '3m', disabled: isRecentPresetDisabled('3m') },
+  { label: '6 months', value: '6m', disabled: isRecentPresetDisabled('6m') },
+  { label: '1 year', value: '1y', disabled: isRecentPresetDisabled('1y') },
+  { label: 'All time', value: 'all', disabled: false }
+]));
+
+const mobileCalendarYearItems = computed(() => yearListDesc.value.map(year => ({
+  label: String(year),
+  value: year
+})));
+
+function selectMobileRecentRange(value: unknown) {
+  if (typeof value !== 'string') return;
+  if (!['1w', '1m', '3m', '6m', '1y', 'all'].includes(value)) return;
+  selectRecentPreset(value as RecentPreset);
+}
+
+function selectMobileCalendarYear(value: unknown) {
+  const year = Number(value);
+  if (Number.isFinite(year)) selectCalendarYear(year);
+}
+
 const recentPresetStep = (preset: RecentPreset): { months: number; days: number } => {
   if (preset === '1w') return { months: 0, days: 7 };
   if (preset === '1m') return { months: 1, days: 0 };
@@ -441,10 +482,7 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
   const t = today.value;
   const r = range.value;
 
-  const fmtRangeLabel = (from: DateKey, to: DateKey) => {
-    if (from === to) return formatDateCompact(from);
-    return `${formatDateCompact(from)} – ${formatDateCompact(to)}`;
-  };
+  const fmtRangeLabel = (from: DateKey, to: DateKey) => formatHabitPeriodLabel(from, to);
 
   if (r.kind === 'recent') {
     if (r.preset === 'all') {
@@ -667,7 +705,61 @@ const bars = computed<ChartBar[]>(() => {
   return out;
 });
 
-const mobileBars = computed(() => bars.value.slice(-180));
+const MOBILE_MAX_CHART_COLUMNS = 56;
+
+const mobileBars = computed<MobileChartBar[]>(() => {
+  const source = bars.value;
+  if (source.length <= MOBILE_MAX_CHART_COLUMNS) {
+    return source.map(bar => ({ ...bar, sourceCount: 1 }));
+  }
+
+  const bucketSize = Math.ceil(source.length / MOBILE_MAX_CHART_COLUMNS);
+  const grouped: MobileChartBar[] = [];
+  for (let index = 0; index < source.length; index += bucketSize) {
+    const bucket = source.slice(index, index + bucketSize);
+    const first = bucket[0];
+    const last = bucket.at(-1);
+    if (!first || !last) continue;
+
+    const goalValues = bucket
+      .map(bar => bar.required)
+      .filter((value): value is number => value != null && Number.isFinite(value));
+    const resolvedTones = bucket
+      .filter(bar => bar.hasReports || bar.end < today.value)
+      .map(bar => bar.color)
+      .filter(tone => tone !== 'neutral');
+    const color: HabitTileColor = !resolvedTones.length
+      ? 'neutral'
+      : resolvedTones.every(tone => tone === 'success')
+        ? 'success'
+        : resolvedTones.every(tone => tone === 'error')
+          ? 'error'
+          : 'warning';
+
+    grouped.push({
+      index: grouped.length,
+      start: first.start,
+      end: last.end,
+      color,
+      actual: bucket.reduce((total, bar) => total + bar.actual, 0) / bucket.length,
+      required: goalValues.length
+        ? goalValues.reduce((total, value) => total + value, 0) / goalValues.length
+        : null,
+      satisfied: null,
+      hasReports: bucket.some(bar => bar.hasReports),
+      exceeded: bucket.some(bar => bar.exceeded),
+      sourceCount: bucket.length
+    });
+  }
+  return grouped;
+});
+const mobileAggregationLabel = computed(() => {
+  const largestBucket = Math.max(1, ...mobileBars.value.map(bar => bar.sourceCount));
+  if (largestBucket <= 1) return null;
+  const cadence = cadenceUnitForToday.value;
+  const unit = cadence.interval === 1 ? cadence.unit : 'period';
+  return `Each bar averages up to ${largestBucket} ${unit}${largestBucket === 1 ? '' : 's'}`;
+});
 const mobileChartDense = computed(() => mobileBars.value.length > 31);
 const mobileLabelStride = computed(() => Math.max(1, Math.ceil(mobileBars.value.length / 7)));
 const mobileLabelIndices = computed(() => {
@@ -680,11 +772,8 @@ const mobileLabelIndices = computed(() => {
   if (last >= 0 && (selected.length === 0 || last - selected[selected.length - 1]! >= minGap)) selected.push(last);
   const currentIndex = mobileBars.value.findIndex((bar) => bar.start <= today.value && bar.end >= today.value);
   if (currentIndex >= 0 && !selected.includes(currentIndex)) {
-    const nearest = selected.reduce<number | null>((best, index) => (
-      best == null || Math.abs(index - currentIndex) < Math.abs(best - currentIndex) ? index : best
-    ), null);
-    if (nearest != null && Math.abs(nearest - currentIndex) < minGap) {
-      selected.splice(selected.indexOf(nearest), 1);
+    for (let index = selected.length - 1; index >= 0; index -= 1) {
+      if (Math.abs(selected[index]! - currentIndex) < minGap) selected.splice(index, 1);
     }
     selected.push(currentIndex);
     selected.sort((a, b) => a - b);
@@ -692,18 +781,21 @@ const mobileLabelIndices = computed(() => {
   return new Set(selected);
 });
 const showMobileBarLabel = (index: number) => mobileLabelIndices.value.has(index);
-const mobileChartMaximum = computed(() => {
-  const values = mobileBars.value.flatMap((bar) => [bar.actual, bar.required ?? 0]);
-  return Math.max(1, ...values.filter((value) => Number.isFinite(value)));
-});
+const mobileChartMaximum = computed(() => Math.max(1, yMax.value));
 const mobileBarHeight = (bar: ChartBar) => `${Math.max(bar.actual > 0 ? 4 : 1, (bar.actual / mobileChartMaximum.value) * 100)}%`;
 const mobileGoalHeight = computed(() => {
-  const goal = [...mobileBars.value].reverse().find((bar) => bar.required != null)?.required ?? null;
+  const goal = goalValue.value;
   return goal == null ? null : `${Math.min(100, Math.max(0, (goal / mobileChartMaximum.value) * 100))}%`;
 });
 const mobileAxisTicks = computed(() => {
-  const max = mobileChartMaximum.value;
-  return [max, max / 2, 0].map(value => formatNumberTrim(value, value % 1 ? 1 : 0));
+  const ticks = yTicks.value;
+  if (!ticks.length) return [];
+  const top = ticks.at(-1) ?? 0;
+  const middle = ticks[Math.floor((ticks.length - 1) / 2)] ?? 0;
+  return [...new Set([top, middle, ticks[0] ?? 0])].map(value => ({
+    value,
+    label: formatAxisValue(value)
+  }));
 });
 
 const chartHeight = ref(320);
@@ -2436,53 +2528,80 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
 <template>
   <div v-if="props.embedded" class="mobile-embedded-habit-chart">
-    <div class="mobile-embedded-chart-controls">
-      <UButton
-        icon="i-lucide-chevron-left"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        square
-        class="size-9 justify-center p-0"
-        :disabled="!canStepBack"
-        aria-label="Previous chart range"
-        @click="stepBack"
-      />
-      <strong>{{ windowFromTo?.label ?? '' }}</strong>
-      <UButton
-        icon="i-lucide-chevron-right"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        square
-        class="size-9 justify-center p-0"
-        :disabled="!canStepForward"
-        aria-label="Next chart range"
-        @click="stepForward"
-      />
-    </div>
-
-    <div class="flex items-center justify-between gap-2">
-      <UFieldGroup size="xs">
-        <UButton label="Rolling" :color="rangeMode === 'recent' ? 'primary' : 'neutral'" :variant="rangeMode === 'recent' ? 'subtle' : 'soft'" @click="rangeMode = 'recent'" />
-        <UButton label="Year" :color="rangeMode === 'calendar' ? 'primary' : 'neutral'" :variant="rangeMode === 'calendar' ? 'subtle' : 'soft'" @click="rangeMode = 'calendar'" />
-      </UFieldGroup>
-      <USelectMenu
-        v-if="rangeMode === 'calendar'"
-        :model-value="range.kind === 'calendar' ? range.year : undefined"
-        :items="yearListDesc"
-        size="xs"
-        class="min-w-20"
-        aria-label="Chart year"
-        @update:model-value="value => selectCalendarYear(Number(value))"
-      />
-      <div v-else class="flex items-center gap-1">
-        <UButton v-for="preset in (['1w', '1m', '3m', '6m', '1y', 'all'] as const)" :key="preset" :label="preset === 'all' ? 'All' : preset.toUpperCase()" color="neutral" size="xs" :variant="range.kind === 'recent' && range.preset === preset ? 'solid' : 'soft'" :disabled="preset !== 'all' && isRecentPresetDisabled(preset)" @click="selectRecentPreset(preset)" />
+    <div class="mobile-embedded-chart-toolbar">
+      <div class="mobile-embedded-chart-filter-row">
+        <UFieldGroup size="xs">
+          <UButton label="Rolling" :color="rangeMode === 'recent' ? 'primary' : 'neutral'" :variant="rangeMode === 'recent' ? 'subtle' : 'soft'" @click="rangeMode = 'recent'" />
+          <UButton label="Year" :color="rangeMode === 'calendar' ? 'primary' : 'neutral'" :variant="rangeMode === 'calendar' ? 'subtle' : 'soft'" @click="rangeMode = 'calendar'" />
+        </UFieldGroup>
+        <USelectMenu
+          v-if="rangeMode === 'recent'"
+          :model-value="range.kind === 'recent' ? range.preset : defaultPreset"
+          :items="mobileRecentRangeItems"
+          value-key="value"
+          label-key="label"
+          :search-input="false"
+          size="xs"
+          class="w-full min-w-0"
+          :ui="{ value: 'truncate' }"
+          aria-label="Chart rolling range"
+          @update:model-value="selectMobileRecentRange"
+        />
+        <USelectMenu
+          v-else
+          :model-value="range.kind === 'calendar' ? range.year : yearFromDateKey(today)"
+          :items="mobileCalendarYearItems"
+          value-key="value"
+          label-key="label"
+          :search-input="false"
+          size="xs"
+          class="w-full min-w-0"
+          :ui="{ value: 'truncate' }"
+          aria-label="Chart year"
+          @update:model-value="selectMobileCalendarYear"
+        />
+        <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6, collisionPadding: 12 }">
+          <UButton label="Display" icon="i-lucide-sliders-horizontal" color="neutral" variant="soft" size="xs" />
+          <template #content>
+            <div class="mobile-embedded-chart-display-menu">
+              <label>
+                <span><UIcon name="i-lucide-target" class="size-4" />Goal line</span>
+                <USwitch v-model="showGoalLine" size="sm" />
+              </label>
+              <label>
+                <span><UIcon name="i-lucide-palette" class="size-4" />Status colors</span>
+                <USwitch v-model="showBarColors" size="sm" />
+              </label>
+            </div>
+          </template>
+        </UPopover>
       </div>
-    </div>
-    <div class="flex items-center justify-end gap-1.5">
-      <UButton size="xs" color="neutral" :variant="showGoalLine ? 'subtle' : 'ghost'" icon="i-lucide-target" :aria-pressed="showGoalLine" aria-label="Toggle goal line" @click="showGoalLine = !showGoalLine">Goal</UButton>
-      <UButton size="xs" color="neutral" :variant="showBarColors ? 'subtle' : 'ghost'" icon="i-lucide-palette" :aria-pressed="showBarColors" aria-label="Toggle bar colors" @click="showBarColors = !showBarColors">Colors</UButton>
+
+      <div class="mobile-embedded-chart-controls">
+        <UButton
+          icon="i-lucide-chevron-left"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          square
+          class="size-9 justify-center p-0"
+          :disabled="!canStepBack"
+          aria-label="Previous chart range"
+          @click="stepBack"
+        />
+        <strong>{{ windowFromTo?.label ?? '' }}</strong>
+        <UButton
+          icon="i-lucide-chevron-right"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          square
+          class="size-9 justify-center p-0"
+          :disabled="!canStepForward"
+          aria-label="Next chart range"
+          @click="stepForward"
+        />
+      </div>
     </div>
 
     <div v-if="error" class="mobile-embedded-chart-error">{{ error }}</div>
@@ -2493,20 +2612,21 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       </div>
       <div class="flex min-w-0 gap-2">
         <div class="flex w-7 shrink-0 flex-col justify-between pb-7 pt-1 text-right text-[8px] tabular-nums text-[color:var(--mobile-ledger-faint)]" aria-hidden="true">
-          <span v-for="tick in mobileAxisTicks" :key="tick">{{ tick }}</span>
+          <span v-for="tick in mobileAxisTicks" :key="tick.value">{{ tick.label }}</span>
         </div>
-        <div class="mobile-embedded-chart-plot min-w-0 flex-1" :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }">
-          <span v-if="showGoalLine && mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }"><small>Goal</small></span>
+        <div class="mobile-embedded-chart-plot min-w-0 flex-1" :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }" :style="{ '--mobile-chart-columns': mobileBars.length }">
+          <span v-if="showGoalLine && mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }"><small>{{ goalValue == null ? 'Goal' : formatAxisValue(goalValue) }}</small></span>
           <div v-for="(bar, index) in mobileBars" :key="`${bar.start}:${bar.end}`" class="mobile-embedded-chart-column">
             <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: mobileBarHeight(bar) }" />
             <small v-if="showMobileBarLabel(index)">{{ formatDateCompact(bar.start) }}</small>
           </div>
         </div>
       </div>
+      <p v-if="mobileAggregationLabel" class="mobile-embedded-chart-aggregation">{{ mobileAggregationLabel }}</p>
     </div>
 
-    <div v-if="mobileStatItems.length" class="mobile-embedded-chart-stats">
-      <div v-for="item in mobileStatItems" :key="item.key"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div>
+    <div v-if="mobileStatItems.length" class="mobile-embedded-chart-stats" aria-label="Chart summary">
+      <div v-for="item in mobileStatItems" :key="item.key"><strong>{{ item.value }}</strong><span>{{ item.label }}</span></div>
     </div>
   </div>
 

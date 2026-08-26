@@ -18,6 +18,7 @@ import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
 import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
+import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 
 definePageMeta({ appView: 'habits' });
 
@@ -69,7 +70,6 @@ const completedExpanded = useState('habits.section.completed.expanded', () => tr
 const behindExpanded = useState('habits.section.behind.expanded', () => true);
 
 const dayFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-const shortMonthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
@@ -276,23 +276,6 @@ function markerFillForUi(value: number): number {
   return habitsUsePartialFill.value ? clamped : 1;
 }
 
-function formatShortDate(dateKey: string, includeMonth = true): string {
-  const date = parseDateKey(dateKey);
-  const day = String(date.getDate());
-  if (!includeMonth) return day;
-  return `${day} ${shortMonthFormatter.format(date)}`;
-}
-
-function formatRangeLabel(startKey: string, endKey: string): string {
-  const start = parseDateKey(startKey);
-  const end = parseDateKey(endKey);
-  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
-  if (sameMonth) {
-    return `${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)} ${shortMonthFormatter.format(end)}`;
-  }
-  return `${formatShortDate(startKey, false)} ${shortMonthFormatter.format(start)} - ${formatShortDate(endKey, false)} ${shortMonthFormatter.format(end)}`;
-}
-
 function formatNumberCompact(value: number): string {
   return compactNumberFormatter.format(Number.isFinite(value) ? value : 0);
 }
@@ -450,21 +433,6 @@ function formatProgressSummary(habit: Habit, actual: number, required: number | 
   return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} to go`;
 }
 
-function formatCurrentPeriodStatus(habit: Habit, actual: number, required: number | null): string | null {
-  if (required == null) return actual > 0 ? formatScalarForHabit(habit, actual) : null;
-
-  const direction = normalizeDirection(habit.currentConfig?.direction);
-  if (direction === 'at-most') {
-    return actual > required
-      ? `${formatScalarForHabit(habit, actual - required)} over limit`
-      : 'Within limit';
-  }
-
-  if (actual < required) return `${formatScalarForHabit(habit, required - actual)} to go`;
-  if (actual === required) return 'Goal met';
-  return `${formatScalarForHabit(habit, actual - required)} over goal`;
-}
-
 function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null): { actual: number; required: number | null } {
   const config = habit.currentConfig;
   if (!config) return { actual: 0, required: null };
@@ -531,29 +499,37 @@ function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null
   return { actual: 0, required: null };
 }
 
-function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
+function compactProgressTokensForHabit(habit: Habit, actual: number, required: number | null): { actualLabel: string; goalLabel: string | null } {
   const actualToken = compactValueTokenForHabit(habit, actual);
   const actualLabel = `${actualToken.text}${required == null && actualToken.hint ? actualToken.hint : ''}`;
-  if (required == null) return actualLabel;
+  if (required == null) return { actualLabel, goalLabel: null };
 
   const requiredToken = compactValueTokenForHabit(habit, required);
-  const requiredLabel = `${requiredToken.text}${requiredToken.hint ?? ''}`;
-  if (!requiredLabel) return actualLabel;
-  return `${actualToken.text}/${requiredLabel}`;
+  const goalLabel = `${requiredToken.text}${requiredToken.hint ?? ''}`;
+  return { actualLabel: actualToken.text, goalLabel: goalLabel || null };
 }
 
-function historySummaryForDay(habit: Habit, dateKey: string, entry: HabitEntry | undefined | null): { title: string; detail: string } {
+function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
+  const tokens = compactProgressTokensForHabit(habit, actual, required);
+  return tokens.goalLabel ? `${tokens.actualLabel}/${tokens.goalLabel}` : tokens.actualLabel;
+}
+
+function historySummaryForDay(habit: Habit, dateKey: string, entry: HabitEntry | undefined | null) {
   const { actual, required } = dayActualAndRequired(habit, entry);
+  const tokens = compactProgressTokensForHabit(habit, actual, required);
   return {
     title: dayFormatter.format(parseDateKey(dateKey)),
-    detail: compactProgressSummaryForHabit(habit, actual, required)
+    detail: compactProgressSummaryForHabit(habit, actual, required),
+    ...tokens
   };
 }
 
-function historySummaryForPeriod(habit: Habit, start: string, end: string, actual: number, required: number | null): { title: string; detail: string } {
+function historySummaryForPeriod(habit: Habit, start: string, end: string, actual: number, required: number | null) {
+  const tokens = compactProgressTokensForHabit(habit, actual, required);
   return {
-    title: formatRangeLabel(start, end),
-    detail: compactProgressSummaryForHabit(habit, actual, required)
+    title: formatHabitPeriodLabel(start, end),
+    detail: compactProgressSummaryForHabit(habit, actual, required),
+    ...tokens
   };
 }
 
@@ -914,7 +890,11 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     const isCurrent = marker.isToday;
     const tone = marker.tone;
     const tooltip = marker.isInactive
-      ? { title: dayFormatter.format(parseDateKey(dateKey)), detail: 'Outside schedule' }
+      ? {
+          title: dayFormatter.format(parseDateKey(dateKey)),
+          detail: 'Outside schedule',
+          ...compactProgressTokensForHabit(habit, status.actual, status.required)
+        }
       : historySummaryForDay(habit, dateKey, entryForHabitDate(habit, dateKey));
 
     items.push({
@@ -922,6 +902,8 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
       label: dayFormatter.format(parseDateKey(dateKey)),
       tooltipTitle: tooltip.title,
       tooltipDetail: tooltip.detail,
+      actualLabel: tooltip.actualLabel,
+      goalLabel: tooltip.goalLabel,
       tone,
       actualValue: status.actual,
       progress,
@@ -978,9 +960,11 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
 
     items.push({
       key: `${bounds.start}:${bounds.end}`,
-      label: formatRangeLabel(bounds.start, bounds.end),
+      label: formatHabitPeriodLabel(bounds.start, bounds.end),
       tooltipTitle: tooltip.title,
       tooltipDetail: tooltip.detail,
+      actualLabel: tooltip.actualLabel,
+      goalLabel: tooltip.goalLabel,
       tone,
       actualValue: status.actual,
       progress,
@@ -997,9 +981,11 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
 
   items.push({
     key: `current:${currentBounds.start}:${currentBounds.end}`,
-    label: formatRangeLabel(currentBounds.start, currentBounds.end),
+    label: formatHabitPeriodLabel(currentBounds.start, currentBounds.end),
     tooltipTitle: currentTooltip.title,
     tooltipDetail: currentTooltip.detail,
+    actualLabel: currentTooltip.actualLabel,
+    goalLabel: currentTooltip.goalLabel,
     tone: currentVisualTone,
     actualValue: currentStatus.actual,
     progress: progressDisplayForPeriod(
@@ -1107,7 +1093,7 @@ function progressDisplayForPeriod(
 
   return {
     layout,
-    rangeLabel: formatRangeLabel(start, end),
+    rangeLabel: formatHabitPeriodLabel(start, end),
     summaryLabel: formatProgressSummary(habit, actual, required),
     ring: {
       centerText: ringDisplay.centerText,
@@ -1166,7 +1152,6 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     surfaceTone: classification.surfaceTone,
     isBinaryGoal: classification.isBinaryGoal,
     hasCurrentPeriodEntries: currentStatus.hasReports,
-    currentPeriodStatusLabel: formatCurrentPeriodStatus(habit, currentStatus.actual, currentStatus.required),
     progress,
     historyLabel: toCapitalCaseLabel('History'),
     historyCountLabel: historyEmpty ? 'No History' : `${historySuccessCount}/${historyVisibleCount}`,
