@@ -30,6 +30,8 @@ export type HabitHistoryItem = {
   label: string;
   tooltipTitle: string;
   tooltipDetail: string;
+  actualLabel: string;
+  goalLabel: string | null;
   tone: HabitCardTone;
   actualValue: number;
   progress: HabitProgressDisplay;
@@ -83,7 +85,6 @@ export type HabitCardSummary = {
   surfaceTone: HabitCardTone;
   isBinaryGoal: boolean;
   hasCurrentPeriodEntries: boolean;
-  currentPeriodStatusLabel: string | null;
   progress: HabitProgressDisplay;
   historyLabel: string;
   historyCountLabel: string;

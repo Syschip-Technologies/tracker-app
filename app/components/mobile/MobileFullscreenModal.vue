@@ -55,8 +55,13 @@ useMobileOverlayBack(open, () => { open.value = false })
         <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-3.5">
           <MobileSavingState :state="props.saveState" inline />
         </div>
-        <div class="min-h-0 flex-1 overflow-y-auto">
-          <slot />
+        <div class="flex min-h-0 flex-1 flex-col">
+          <div v-if="$slots['content-header']" class="shrink-0">
+            <slot name="content-header" />
+          </div>
+          <div class="min-h-0 flex-1 overflow-y-auto">
+            <slot />
+          </div>
         </div>
         <div v-if="$slots.footer && props.footerVisible" class="shrink-0 border-t border-[color:var(--ui-border)] px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
           <slot name="footer" />

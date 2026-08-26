@@ -33,16 +33,10 @@ const selectedProgress = computed(() => {
   if (!item || item.isCurrent) return props.summary?.progress ?? null
   return { ...item.progress, summaryLabel: item.tooltipDetail }
 })
-const selectedMetric = computed(() => {
-  if (selectedItem.value?.tooltipDetail) return selectedItem.value.tooltipDetail
-  const ring = selectedProgress.value?.ring
-  return [ring?.centerText, ring?.centerHint].filter(Boolean).join('') || selectedProgress.value?.summaryLabel || ''
-})
-const selectedStatusCopy = computed(() => selectedIsCurrent.value
-  ? props.summary?.currentPeriodStatusLabel ?? ''
-  : '')
+const selectedActualLabel = computed(() => selectedItem.value?.actualLabel ?? '—')
+const selectedGoalLabel = computed(() => selectedItem.value?.goalLabel ?? null)
 const selectedPercent = computed(() => Math.min(100, Math.max(0, (selectedProgress.value?.ring.ratio ?? 0) * 100)))
-const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal)
+const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
 const selectedDateKey = computed(() => {
   if (selectedIsCurrent.value) return useTodayKeyState().value
   const key = selectedItem.value?.key
@@ -52,41 +46,14 @@ const selectedDateKey = computed(() => {
 const selectedLogLabel = computed(() => selectedIsCurrent.value
   ? 'Log today'
   : `Log ${selectedItem.value?.label ?? 'period'}`)
-const currentSummary = computed(() => summaryForItem(currentItem.value))
-const recentRows = computed(() => historyItems.value
+const recentItems = computed(() => historyItems.value
   .filter(item => !item.isCurrent)
   .slice()
   .reverse()
-  .slice(0, 6)
-  .map(item => ({ item, summary: summaryForItem(item) }))
-  .filter((row): row is { item: HabitHistoryItem, summary: HabitCardSummary } => row.summary !== null))
-
-function itemHasReports(item: HabitHistoryItem | null) {
-  return Boolean(item && (item.actualValue > 0 || item.progress.ring.ratio > 0 || item.isPassed))
-}
-
-function summaryForItem(item: HabitHistoryItem | null): HabitCardSummary | null {
-  const summary = props.summary
-  if (!summary || !item) return null
-  if (item.isCurrent) return summary
-
-  const statusKey: HabitCardSummary['statusKey'] = item.tone === 'success'
-    ? 'completed'
-    : item.tone === 'error'
-      ? 'behind-goal'
-      : item.tone === 'warning'
-        ? 'at-risk'
-        : 'open-period'
-
-  return {
-    ...summary,
-    statusKey,
-    statusLabel: item.tooltipDetail,
-    statusTone: item.tone,
-    hasCurrentPeriodEntries: itemHasReports(item),
-    progress: { ...item.progress, summaryLabel: item.tooltipDetail }
-  }
-}
+  .slice(0, 6))
+const periodMetricCharacterCount = computed(() => [currentItem.value, ...recentItems.value]
+  .filter(Boolean)
+  .reduce((widest, item) => Math.max(widest, item?.tooltipDetail.length ?? 0), 3))
 
 function selectPeriod(item: HabitHistoryItem | null) {
   if (item) selectedKey.value = item.key
@@ -141,13 +108,14 @@ watch(open, value => {
         <UButton class="size-11 justify-center" color="neutral" variant="ghost" size="sm" square icon="i-lucide-ellipsis-vertical" aria-label="Habit actions" />
       </UDropdownMenu>
     </template>
-
-    <div class="mobile-habit-detail-head">
-      <UTabs v-model="activeTab" :items="tabs" value-key="value" size="sm" :content="false" class="w-full" :ui="{ list: 'mobile-habit-detail-tabs', trigger: 'min-h-10' }" />
-    </div>
+    <template #content-header>
+      <div class="mobile-habit-detail-head">
+        <UTabs v-model="activeTab" :items="tabs" value-key="value" size="sm" :content="false" class="w-full" :ui="{ list: 'mobile-habit-detail-tabs', trigger: 'min-h-10' }" />
+      </div>
+    </template>
 
     <div v-if="activeTab === 'progress'" class="mobile-habit-detail-scroll">
-      <section v-if="selectedProgress" class="mobile-habit-detail-hero">
+      <section v-if="selectedProgress" class="mobile-habit-detail-overview">
         <div class="mobile-habit-detail-period-nav">
           <UButton
             icon="i-lucide-chevron-left"
@@ -174,7 +142,10 @@ watch(open, value => {
           />
         </div>
         <p v-if="goalText" class="mobile-habit-detail-goal">{{ goalText }}</p>
-        <div class="mobile-habit-detail-metric"><strong>{{ selectedMetric }}</strong></div>
+        <div class="mobile-habit-detail-metric">
+          <strong>{{ selectedActualLabel }}</strong>
+          <span v-if="selectedGoalLabel">/ {{ selectedGoalLabel }}</span>
+        </div>
         <div
           class="mobile-habit-detail-progress"
           :data-tone="selectedProgress.ring.tone"
@@ -182,29 +153,22 @@ watch(open, value => {
           :aria-valuenow="selectedPercent"
           aria-valuemin="0"
           aria-valuemax="100"
-          :aria-label="`${selectedMetric} progress`"
+          :aria-label="`${selectedActualLabel}${selectedGoalLabel ? ` of ${selectedGoalLabel}` : ''} progress`"
         >
           <span :style="{ width: `${selectedPercent}%` }" />
         </div>
-        <div v-if="selectedIsCurrent && (selectedStatusCopy || summary.streak > 0)" class="mobile-habit-detail-context">
-          <p v-if="selectedStatusCopy" class="mobile-habit-detail-status">{{ selectedStatusCopy }}</p>
-          <span v-if="summary.streak > 0" class="mobile-habit-detail-streak">
-            <UIcon name="i-lucide-flame" class="size-3.5" />
-            {{ summary.streak }} {{ summary.streak === 1 ? 'day' : 'days' }}
-          </span>
-        </div>
+        <span v-if="selectedIsCurrent && summary.streak > 0" class="mobile-habit-detail-streak">
+          <UIcon name="i-lucide-flame" class="size-3.5" />
+          {{ summary.streak }} {{ summary.streak === 1 ? 'day' : 'days' }}
+        </span>
       </section>
 
       <section class="mobile-habit-detail-section">
         <h3>This period</h3>
-        <MobileHabitRow
-          v-if="currentSummary && currentItem"
-          :summary="currentSummary"
-          :title="currentItem.label"
-          :value="currentItem.tooltipDetail"
-          :show-streak="false"
-          :show-cadence="false"
-          :show-completion-icon="false"
+        <MobileHabitPeriodRow
+          v-if="currentItem"
+          :item="currentItem"
+          :metric-character-count="periodMetricCharacterCount"
           :selected="selectedIsCurrent"
           @click="selectPeriod(currentItem)"
         />
@@ -212,18 +176,14 @@ watch(open, value => {
 
       <section class="mobile-habit-detail-section">
         <h3>Recent periods</h3>
-        <div v-if="recentRows.length" class="mobile-habit-recent-list">
-          <MobileHabitRow
-            v-for="row in recentRows"
-            :key="row.item.key"
-            :summary="row.summary"
-            :title="row.item.label"
-            :value="row.item.tooltipDetail"
-            :show-streak="false"
-            :show-cadence="false"
-            :show-completion-icon="false"
-            :selected="row.item.key === selectedItem?.key"
-            @click="selectPeriod(row.item)"
+        <div v-if="recentItems.length" class="mobile-habit-recent-list">
+          <MobileHabitPeriodRow
+            v-for="item in recentItems"
+            :key="item.key"
+            :item="item"
+            :metric-character-count="periodMetricCharacterCount"
+            :selected="item.key === selectedItem?.key"
+            @click="selectPeriod(item)"
           />
         </div>
         <MobileEmptyState v-else icon="i-lucide-calendar-days" title="No recent periods" description="Logged periods will appear here." />

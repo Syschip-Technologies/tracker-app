@@ -3,6 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
+import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -258,17 +259,7 @@ const currentRangeShort = computed(() => {
   const endKey = markers[markers.length - 1]?.key;
   if (!startKey || !endKey) return '';
 
-  const start = parseDateKey(startKey);
-  const end = parseDateKey(endKey);
-  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
-  const endMonth = formatUpperMonthShort(end);
-  const startDay = start.getDate();
-  const endDay = end.getDate();
-
-  if (sameMonth) return `${startDay}-${endDay} ${endMonth}`;
-
-  const startMonth = formatUpperMonthShort(start);
-  return `${startDay} ${startMonth} -\n${endDay} ${endMonth}`;
+  return formatHabitPeriodLabel(startKey, endKey, { uppercaseMonth: true, multiline: true });
 });
 
 const centerDisplay = computed(() => {
