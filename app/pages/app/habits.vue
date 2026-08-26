@@ -450,6 +450,21 @@ function formatProgressSummary(habit: Habit, actual: number, required: number | 
   return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} to go`;
 }
 
+function formatCurrentPeriodStatus(habit: Habit, actual: number, required: number | null): string | null {
+  if (required == null) return actual > 0 ? formatScalarForHabit(habit, actual) : null;
+
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  if (direction === 'at-most') {
+    return actual > required
+      ? `${formatScalarForHabit(habit, actual - required)} over limit`
+      : 'Within limit';
+  }
+
+  if (actual < required) return `${formatScalarForHabit(habit, required - actual)} to go`;
+  if (actual === required) return 'Goal met';
+  return `${formatScalarForHabit(habit, actual - required)} over goal`;
+}
+
 function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null): { actual: number; required: number | null } {
   const config = habit.currentConfig;
   if (!config) return { actual: 0, required: null };
@@ -1151,6 +1166,7 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     surfaceTone: classification.surfaceTone,
     isBinaryGoal: classification.isBinaryGoal,
     hasCurrentPeriodEntries: currentStatus.hasReports,
+    currentPeriodStatusLabel: formatCurrentPeriodStatus(habit, currentStatus.actual, currentStatus.required),
     progress,
     historyLabel: toCapitalCaseLabel('History'),
     historyCountLabel: historyEmpty ? 'No History' : `${historySuccessCount}/${historyVisibleCount}`,

@@ -1000,7 +1000,7 @@ watch(total, (value, previous) => {
 <template>
   <Teleport v-if="props.mobile" to="body">
     <Transition name="mobile-habit-sheet" @after-leave="emit('closed')">
-      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @pointerdown.self="closeMobileSheet" @click.self="closeMobileSheet">
+      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self.stop.prevent="closeMobileSheet">
         <section
           ref="mobileSheetElement"
           class="mobile-habit-sheet"
