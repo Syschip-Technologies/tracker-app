@@ -34,6 +34,7 @@ export type HabitHistoryItem = {
   goalLabel: string | null;
   tone: HabitCardTone;
   actualValue: number;
+  hasReports: boolean;
   progress: HabitProgressDisplay;
   isCurrent: boolean;
   isUndecided?: boolean;
