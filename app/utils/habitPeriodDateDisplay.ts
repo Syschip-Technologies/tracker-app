@@ -14,9 +14,13 @@ function monthLabel(date: Date, uppercase: boolean): string {
   return uppercase ? label.toUpperCase() : label
 }
 
+function yearLabel(date: Date): string {
+  return `’${String(date.getUTCFullYear()).slice(-2)}`
+}
+
 function dateLabel(date: Date, uppercase: boolean, includeYear: boolean): string {
   const label = `${date.getUTCDate()} ${monthLabel(date, uppercase)}`
-  return includeYear ? `${label} ${date.getUTCFullYear()}` : label
+  return includeYear ? `${label} ${yearLabel(date)}` : label
 }
 
 export function formatHabitPeriodLabel(
