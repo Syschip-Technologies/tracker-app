@@ -791,15 +791,16 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-today-page {
-  --mobile-today-canvas: #f5f6f8;
-  --mobile-today-card: #fbfdff;
-  --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 20%, var(--mobile-today-card));
-  --mobile-today-field: #e4eefb;
-  --mobile-today-journal-field: color-mix(in srgb, var(--light-palette-200) 82%, var(--light-palette-300) 18%);
-  --mobile-today-border: #c5d6ee;
-  --mobile-today-ink: #142746;
-  --mobile-today-copy: #2b466f;
-  --mobile-today-muted: #607ba6;
+  --mobile-today-canvas: color-mix(in srgb, var(--ui-bg-muted) 82%, var(--ui-bg));
+  --mobile-today-card: color-mix(in srgb, white 42%, var(--ui-bg-elevated) 58%);
+  --mobile-today-card-header: var(--mobile-ledger-header);
+  --mobile-today-field: color-mix(in srgb, var(--ui-bg-muted) 72%, var(--ui-bg-elevated));
+  --mobile-today-journal-field: var(--mobile-today-card);
+  --mobile-today-border: color-mix(in srgb, var(--light-palette-300) 72%, var(--ui-border));
+  --mobile-today-ink: var(--ui-text-highlighted);
+  --mobile-today-copy: var(--ui-text-toned);
+  --mobile-today-muted: var(--ui-text-muted);
+  --mobile-today-journal-field-border: color-mix(in srgb, var(--mobile-today-muted) 26%, var(--mobile-today-border));
   --mobile-today-accent: var(--ui-primary);
   --mobile-today-card-shadow: 0 2px 8px rgb(33 72 131 / 0.09), 0 8px 22px -14px rgb(30 65 120 / 0.28);
   min-height: calc(100% + var(--native-safe-area-top));
@@ -986,6 +987,8 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
 }
 
 .mobile-ledger-card.mobile-today-journal.home-dashboard-card > .mobile-ledger-card-header {
+  min-height: 48px;
+  padding: 4px 6px;
   background-color: color-mix(
     in srgb,
     var(--mobile-today-journal-header-accent) var(--journal-card-tint-strength),
@@ -1063,12 +1066,13 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
 .mobile-today-summary::placeholder { color: var(--mobile-ledger-faint); }
 .mobile-today-summary:focus { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-primary) 32%, transparent); }
 .mobile-today-journal .mobile-today-summary {
-  border: 0 !important;
-  background: var(--mobile-today-journal-field);
+  border: 1px solid var(--mobile-today-journal-field-border);
+  background: var(--mobile-today-card);
   box-shadow: none;
 }
 .mobile-today-journal .mobile-today-summary:focus {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-primary) 34%, transparent);
+  border-color: color-mix(in srgb, var(--ui-primary) 58%, var(--mobile-today-journal-field-border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-primary) 28%, transparent);
 }
 
 .mobile-today-journal .mobile-ledger-card-body,
@@ -3709,15 +3713,16 @@ button.mobile-ledger-card:active,
 }
 
 .dark .mobile-today-page {
-  --mobile-today-canvas: #0b111b;
-  --mobile-today-card: #151d29;
-  --mobile-today-card-header: color-mix(in srgb, var(--ui-primary) 21%, var(--mobile-today-card));
-  --mobile-today-field: #0e1622;
-  --mobile-today-journal-field: color-mix(in srgb, var(--ui-bg-muted) 88%, white 12%);
-  --mobile-today-border: #2a374a;
-  --mobile-today-ink: #f2f5fa;
-  --mobile-today-copy: #c4cede;
-  --mobile-today-muted: #7f8da3;
+  --mobile-today-canvas: var(--mobile-ledger-page);
+  --mobile-today-card: color-mix(in srgb, var(--mobile-ledger-card) 92%, var(--ui-bg));
+  --mobile-today-card-header: var(--mobile-ledger-header);
+  --mobile-today-field: var(--mobile-ledger-field);
+  --mobile-today-journal-field: var(--mobile-today-card);
+  --mobile-today-border: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-border));
+  --mobile-today-ink: var(--ui-text-highlighted);
+  --mobile-today-copy: var(--ui-text);
+  --mobile-today-muted: var(--ui-text-muted);
+  --mobile-today-journal-field-border: color-mix(in srgb, var(--ui-text-muted) 30%, var(--ui-border));
   --mobile-today-accent: color-mix(in srgb, var(--ui-primary) 82%, white);
   --mobile-today-card-shadow: 0 2px 8px rgb(0 0 0 / 0.48), 0 12px 28px -16px rgb(0 0 0 / 0.8);
 }
