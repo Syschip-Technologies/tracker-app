@@ -41,13 +41,15 @@ const selectedPercent = computed(() => {
   const percentage = (selectedProgress.value?.ring.ratio ?? 0) * 100
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
+const selectedGoalMet = computed(() => selectedProgress.value?.ring.tone === 'success')
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
 const ringRadius = 64
 const ringCircumference = 2 * Math.PI * ringRadius
 const ringOffset = computed(() => ringCircumference * (1 - (selectedPercent.value / 100)))
 const ringLabelSize = computed(() => {
   const longestLabel = Math.max(selectedActualLabel.value.length, selectedGoalLabel.value?.length ?? 0)
-  return Math.max(11, Math.min(31, Math.floor(102 / (Math.max(1, longestLabel) * 0.6))))
+  const availableWidth = selectedGoalLabel.value ? 70 : 102
+  return Math.max(11, Math.min(31, Math.floor(availableWidth / (Math.max(1, longestLabel) * 0.6))))
 })
 const ringLabelStyle = computed(() => ({ '--mobile-habit-ring-label-size': `${ringLabelSize.value}px` }))
 const selectedDateKey = computed(() => {
@@ -186,7 +188,7 @@ watch(open, value => {
             size="xs"
             color="neutral"
             variant="ghost"
-            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
+            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 !py-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
             :class="activeTab === tab.value
               ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
               : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
@@ -207,7 +209,11 @@ watch(open, value => {
         @next="movePeriod(1)"
       />
       <section v-if="selectedProgress" class="mobile-habit-detail-overview">
-        <div class="mobile-habit-detail-ring" :data-tone="selectedProgress.ring.tone">
+        <div
+          class="mobile-habit-detail-ring"
+          :data-tone="selectedProgress.ring.tone"
+          :data-goal-met="selectedGoalMet ? 'true' : undefined"
+        >
           <svg
             viewBox="0 0 150 150"
             role="progressbar"
@@ -233,11 +239,13 @@ watch(open, value => {
             type="button"
             class="mobile-habit-detail-ring-label"
             :style="ringLabelStyle"
+            :data-split="selectedGoalLabel ? 'true' : undefined"
             :aria-label="selectedLogLabel"
             @click="logSelected"
           >
-            <strong>{{ selectedActualLabel }}</strong>
-            <span v-if="selectedGoalLabel">/ {{ selectedGoalLabel }}</span>
+            <strong class="mobile-habit-detail-ring-actual">{{ selectedActualLabel }}</strong>
+            <i v-if="selectedGoalLabel" class="mobile-habit-detail-ring-divider" aria-hidden="true">/</i>
+            <span v-if="selectedGoalLabel" class="mobile-habit-detail-ring-goal">{{ selectedGoalLabel }}</span>
           </button>
         </div>
         <span v-if="summary.streak > 0" class="mobile-habit-detail-streak">

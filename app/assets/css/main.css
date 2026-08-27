@@ -2277,19 +2277,40 @@ button.mobile-ledger-card:active,
 .mobile-habit-period-navigation-date { width: clamp(9rem, 48vw, 12.5rem); padding: 0 5px; text-align: center; }
 .mobile-habit-period-navigation-date strong { display: block; overflow: hidden; font-family: var(--font-display); font-size: 14.5px; font-weight: 850; line-height: 1.2; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; }
 .mobile-habit-detail-overview { --mobile-habit-overview-accent: var(--mobile-habit-progress-fill); display: grid; justify-items: center; gap: 10px; padding: 16px 14px 14px; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); }
-.mobile-habit-detail-ring { position: relative; width: 164px; height: 164px; color: var(--mobile-habit-overview-accent); }
+.mobile-habit-detail-ring { position: relative; width: 164px; height: 164px; isolation: isolate; color: var(--mobile-habit-overview-accent); }
 .mobile-habit-detail-ring[data-tone="success"] { --mobile-habit-overview-accent: var(--home-habit-accent-done); }
 .mobile-habit-detail-ring[data-tone="warning"] { --mobile-habit-overview-accent: var(--home-habit-accent-progress); }
 .mobile-habit-detail-ring[data-tone="error"] { --mobile-habit-overview-accent: var(--home-habit-accent-behind); }
-.mobile-habit-detail-ring > svg { width: 100%; height: 100%; overflow: visible; }
+.mobile-habit-detail-ring::before { content: ""; position: absolute; inset: 22px; z-index: 0; border-radius: 999px; background: color-mix(in srgb, var(--mobile-habit-overview-accent) 11%, var(--mobile-ledger-card)); }
+.dark .mobile-habit-detail-ring::before { background: color-mix(in srgb, var(--mobile-habit-overview-accent) 16%, var(--mobile-ledger-card)); }
+.mobile-habit-detail-ring > svg { position: relative; z-index: 1; width: 100%; height: 100%; overflow: visible; }
 .mobile-habit-detail-ring circle { fill: none; }
 .mobile-habit-detail-ring-track { stroke: color-mix(in srgb, var(--mobile-ledger-faint) 18%, var(--mobile-ledger-card)); stroke-width: 10; }
 .mobile-habit-detail-ring-value { stroke: var(--mobile-habit-overview-accent); stroke-width: 10; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 220ms ease-out, opacity 120ms ease; }
-.mobile-habit-detail-ring-label { position: absolute; inset: 29px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; text-align: center; cursor: pointer; transition: transform 120ms ease, opacity 120ms ease; -webkit-tap-highlight-color: transparent; }
+.mobile-habit-detail-ring[data-goal-met="true"]::before { animation: mobile-habit-goal-fill 480ms ease-out both; }
+.mobile-habit-detail-ring[data-goal-met="true"] .mobile-habit-detail-ring-value { animation: mobile-habit-goal-ring 480ms ease-out both; }
+.mobile-habit-detail-ring-label { position: absolute; inset: 29px; z-index: 2; min-width: 0; overflow: hidden; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; text-align: center; cursor: pointer; transition: transform 120ms ease, opacity 120ms ease; -webkit-tap-highlight-color: transparent; }
 .mobile-habit-detail-ring-label:active { transform: scale(.97); opacity: .82; }
 .mobile-habit-detail-ring-label:focus-visible { outline: 2px solid color-mix(in srgb, var(--ui-primary) 64%, transparent); outline-offset: 3px; }
-.mobile-habit-detail-ring-label strong { display: block; max-width: 100%; overflow: hidden; font-family: var(--font-display); font-size: var(--mobile-habit-ring-label-size, 24px); font-weight: 850; font-variant-numeric: tabular-nums; line-height: 1; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; }
-.mobile-habit-detail-ring-label span { display: block; max-width: 100%; overflow: hidden; margin-top: 5px; font-family: var(--font-display); font-size: clamp(10px, calc(var(--mobile-habit-ring-label-size, 24px) * .56), 14px); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; color: var(--mobile-ledger-muted); text-overflow: ellipsis; white-space: nowrap; }
+.mobile-habit-detail-ring-actual,
+.mobile-habit-detail-ring-goal { position: absolute; display: block; max-width: 74%; overflow: hidden; font-family: var(--font-display); font-size: var(--mobile-habit-ring-label-size, 24px); font-weight: 850; font-variant-numeric: tabular-nums; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-habit-detail-ring-actual { left: 9px; top: 19px; color: var(--mobile-ledger-heading); }
+.mobile-habit-detail-ring-goal { right: 9px; bottom: 19px; color: var(--mobile-ledger-muted); }
+.mobile-habit-detail-ring-divider { position: absolute; left: 50%; top: 50%; display: block; transform: translate(-50%, -50%); font-family: var(--font-display); font-size: 18px; font-style: normal; font-weight: 650; line-height: 1; color: color-mix(in srgb, var(--mobile-ledger-muted) 76%, transparent); }
+.mobile-habit-detail-ring-label:not([data-split="true"]) .mobile-habit-detail-ring-actual { left: 50%; top: 50%; max-width: 90%; transform: translate(-50%, -50%); }
+@keyframes mobile-habit-goal-fill {
+  0% { opacity: .55; transform: scale(.88); }
+  58% { opacity: 1; transform: scale(1.055); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes mobile-habit-goal-ring {
+  0%, 100% { transform: rotate(-90deg) scale(1); }
+  58% { transform: rotate(-90deg) scale(1.035); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-habit-detail-ring[data-goal-met="true"]::before,
+  .mobile-habit-detail-ring[data-goal-met="true"] .mobile-habit-detail-ring-value { animation: none; }
+}
 .mobile-habit-detail-streak { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 4px; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--habit-mark-warning) 46%, var(--mobile-ledger-border)); border-radius: 999px; background: color-mix(in srgb, var(--habit-mark-warning) 12%, var(--mobile-ledger-card)); font-size: 10.5px; font-weight: 800; color: var(--habit-mark-warning); }
 .mobile-habit-detail-section { margin-top: 15px; }
 .mobile-habit-detail-section > h3,
@@ -3723,13 +3744,20 @@ button.mobile-ledger-card:active,
 }
 
 *::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  border: var(--app-scrollbar-padding) solid transparent;
+  background-clip: content-box;
+}
+
+*[data-app-scrolling="true"]::-webkit-scrollbar-thumb {
   background: var(--app-scrollbar-thumb);
   border-radius: 999px;
   border: var(--app-scrollbar-padding) solid transparent;
   background-clip: content-box;
 }
 
-*::-webkit-scrollbar-thumb:hover {
+*[data-app-scrolling="true"]::-webkit-scrollbar-thumb:hover {
   background: var(--app-scrollbar-thumb-hover);
   border-radius: 999px;
   border: var(--app-scrollbar-padding) solid transparent;
@@ -3739,7 +3767,10 @@ button.mobile-ledger-card:active,
 @supports (-moz-appearance: none) {
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--app-scrollbar-thumb) var(--app-scrollbar-track);
+    scrollbar-color: transparent transparent;
+  }
+  *[data-app-scrolling="true"] {
+    scrollbar-color: var(--app-scrollbar-thumb) transparent;
   }
 }
 
