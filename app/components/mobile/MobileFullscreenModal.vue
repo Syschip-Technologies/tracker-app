@@ -7,11 +7,9 @@ const props = withDefaults(defineProps<{
   dismissible?: boolean
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
-  roomyHeader?: boolean
 }>(), {
   dismissible: true,
   footerVisible: true,
-  roomyHeader: false,
   saveState: null
 })
 
@@ -37,10 +35,7 @@ useMobileOverlayBack(open, () => { open.value = false })
     <template #content>
       <div class="flex min-h-dvh flex-col bg-[color:var(--mobile-ledger-page)] text-default">
         <slot name="header">
-          <div
-            class="flex min-h-[58px] shrink-0 items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-3.5 pt-[var(--native-safe-area-top)]"
-            :class="props.roomyHeader ? 'min-h-[66px] pb-2' : ''"
-          >
+          <div class="flex min-h-[58px] shrink-0 items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-3.5 pt-[var(--native-safe-area-top)]">
             <slot name="close">
               <button type="button" class="mobile-flat-icon-button" aria-label="Close" @click="open = false">
                 <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
