@@ -41,26 +41,83 @@ const selectedProgress = computed(() => {
 const currentSummary = computed(() => summaryForItem(currentItem.value))
 const selectedActualLabel = computed(() => selectedItem.value?.actualLabel ?? '—')
 const selectedGoalLabel = computed(() => selectedItem.value?.goalLabel ?? null)
+const selectedHasReports = computed(() => selectedItem.value?.hasReports ?? false)
 const selectedPercent = computed(() => {
   const percentage = (selectedProgress.value?.ring.ratio ?? 0) * 100
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
-const selectedGoalMet = computed(() => selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
+const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
 const ringRadius = 64
 const ringCircumference = 2 * Math.PI * ringRadius
 const ringOffset = computed(() => ringCircumference * (1 - (selectedPercent.value / 100)))
-const ringLabelSize = computed(() => {
-  const actualLength = Math.max(1, selectedActualLabel.value.length)
-  const goalLength = selectedGoalLabel.value?.length ?? 0
-  if (!goalLength) {
-    return Math.max(11, Math.min(31, Math.floor(96 / (actualLength * 0.58))))
-  }
+const ringActualElement = ref<HTMLElement | null>(null)
+const ringGoalElement = ref<HTMLElement | null>(null)
+const ringActualFontSize = ref(28)
+const ringGoalFontSize = ref(20)
+const ringLabelStyle = computed(() => ({
+  '--mobile-habit-ring-actual-size': `${ringActualFontSize.value}px`,
+  '--mobile-habit-ring-goal-size': `${ringGoalFontSize.value}px`
+}))
 
-  const estimatedWidth = ((actualLength + goalLength) * 0.58) + 0.55
-  return Math.max(11, Math.min(29, Math.floor(88 / estimatedWidth)))
+function fittedMetricFontSize(
+  context: CanvasRenderingContext2D,
+  element: HTMLElement,
+  text: string,
+  availableWidth: number,
+  maximumSize: number,
+  minimumSize: number
+) {
+  const style = getComputedStyle(element)
+  context.font = `${style.fontStyle} ${style.fontWeight} ${maximumSize}px ${style.fontFamily}`
+  const measuredWidth = context.measureText(text).width
+  if (!Number.isFinite(measuredWidth) || measuredWidth <= 0) return maximumSize
+
+  const safeScale = Math.min(1, availableWidth / measuredWidth)
+  return Math.max(minimumSize, Math.floor(maximumSize * safeScale * 10) / 10)
+}
+
+async function fitRingMetric() {
+  if (!import.meta.client) return
+  await nextTick()
+
+  const actualElement = ringActualElement.value
+  if (!actualElement) return
+  const context = document.createElement('canvas').getContext('2d')
+  if (!context) return
+
+  const hasGoal = Boolean(selectedGoalLabel.value)
+  ringActualFontSize.value = fittedMetricFontSize(
+    context,
+    actualElement,
+    selectedActualLabel.value,
+    hasGoal ? 40 : 88,
+    36,
+    hasGoal ? 8 : 10
+  )
+
+  const goalElement = ringGoalElement.value
+  if (hasGoal && goalElement && selectedGoalLabel.value) {
+    const goalMaximumSize = Math.min(24, Math.max(7, ringActualFontSize.value * 0.78))
+    ringGoalFontSize.value = fittedMetricFontSize(
+      context,
+      goalElement,
+      selectedGoalLabel.value,
+      28,
+      goalMaximumSize,
+      7
+    )
+  }
+}
+
+watch([selectedActualLabel, selectedGoalLabel], () => {
+  void fitRingMetric()
+}, { flush: 'post' })
+
+onMounted(() => {
+  void fitRingMetric()
+  void document.fonts?.ready.then(() => fitRingMetric())
 })
-const ringLabelStyle = computed(() => ({ '--mobile-habit-ring-label-size': `${ringLabelSize.value}px` }))
 const selectedDateKey = computed(() => {
   if (selectedIsCurrent.value) return useTodayKeyState().value
   const key = selectedItem.value?.key
@@ -82,7 +139,7 @@ const recentMetricCharacterCount = computed(() => recentItems.value
   .reduce((widest, item) => Math.max(widest, item.tooltipDetail.length), 3))
 
 function itemHasReports(item: HabitHistoryItem | null) {
-  return Boolean(item && (item.actualValue > 0 || item.progress.ring.ratio > 0 || item.isPassed))
+  return item?.hasReports ?? false
 }
 
 function summaryForItem(item: HabitHistoryItem | null): HabitCardSummary | null {
@@ -223,6 +280,7 @@ watch(open, value => {
         <div
           class="mobile-habit-detail-ring"
           :data-tone="selectedProgress.ring.tone"
+          :data-has-entry="selectedHasReports ? 'true' : undefined"
           :data-goal-met="selectedGoalMet ? 'true' : undefined"
         >
           <svg
@@ -254,9 +312,9 @@ watch(open, value => {
             :aria-label="selectedLogLabel"
             @click="logSelected"
           >
-            <strong class="mobile-habit-detail-ring-actual">{{ selectedActualLabel }}</strong>
+            <strong ref="ringActualElement" class="mobile-habit-detail-ring-actual">{{ selectedActualLabel }}</strong>
             <i v-if="selectedGoalLabel" class="mobile-habit-detail-ring-divider" aria-hidden="true">/</i>
-            <span v-if="selectedGoalLabel" class="mobile-habit-detail-ring-goal">{{ selectedGoalLabel }}</span>
+            <span v-if="selectedGoalLabel" ref="ringGoalElement" class="mobile-habit-detail-ring-goal">{{ selectedGoalLabel }}</span>
           </button>
         </div>
         <span v-if="summary.streak > 0" class="mobile-habit-detail-streak">

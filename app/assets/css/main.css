@@ -2281,8 +2281,9 @@ button.mobile-ledger-card:active,
 .mobile-habit-detail-ring[data-tone="success"] { --mobile-habit-overview-accent: var(--home-habit-accent-done); }
 .mobile-habit-detail-ring[data-tone="warning"] { --mobile-habit-overview-accent: var(--home-habit-accent-progress); }
 .mobile-habit-detail-ring[data-tone="error"] { --mobile-habit-overview-accent: var(--home-habit-accent-behind); }
-.mobile-habit-detail-ring::before { content: ""; position: absolute; inset: 17px; z-index: 0; border-radius: 999px; background: color-mix(in srgb, var(--mobile-habit-overview-accent) 11%, var(--mobile-ledger-card)); }
-.dark .mobile-habit-detail-ring::before { background: color-mix(in srgb, var(--mobile-habit-overview-accent) 16%, var(--mobile-ledger-card)); }
+.mobile-habit-detail-ring::before { content: ""; position: absolute; inset: 17px; z-index: 0; border-radius: 999px; background: transparent; }
+.mobile-habit-detail-ring[data-has-entry="true"]::before { background: color-mix(in srgb, var(--mobile-habit-overview-accent) 11%, var(--mobile-ledger-card)); }
+.dark .mobile-habit-detail-ring[data-has-entry="true"]::before { background: color-mix(in srgb, var(--mobile-habit-overview-accent) 16%, var(--mobile-ledger-card)); }
 .mobile-habit-detail-ring > svg { position: relative; z-index: 1; width: 100%; height: 100%; overflow: visible; }
 .mobile-habit-detail-ring circle { fill: none; }
 .mobile-habit-detail-ring-track { stroke: color-mix(in srgb, var(--mobile-ledger-faint) 18%, var(--mobile-ledger-card)); stroke-width: 10; }
@@ -2290,13 +2291,14 @@ button.mobile-ledger-card:active,
 .mobile-habit-detail-ring[data-goal-met="true"]::before { animation: mobile-habit-goal-fill 480ms ease-out both; }
 .mobile-habit-detail-ring[data-goal-met="true"] .mobile-habit-detail-ring-value { animation: mobile-habit-goal-ring 480ms ease-out both; }
 .mobile-habit-detail-ring-label { position: absolute; inset: 29px; z-index: 2; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: inherit; text-align: center; cursor: pointer; transition: transform 120ms ease, opacity 120ms ease; -webkit-tap-highlight-color: transparent; }
+.mobile-habit-detail-ring-label[data-split="true"] { display: grid; grid-template-columns: 42px 10px 30px; column-gap: 4px; }
 .mobile-habit-detail-ring-label:active { transform: scale(.97); opacity: .82; }
 .mobile-habit-detail-ring-label:focus-visible { outline: 2px solid color-mix(in srgb, var(--ui-primary) 64%, transparent); outline-offset: 3px; }
 .mobile-habit-detail-ring-actual,
-.mobile-habit-detail-ring-goal { min-width: 0; max-width: 43%; flex: 0 1 auto; overflow: hidden; font-family: var(--font-display); font-size: var(--mobile-habit-ring-label-size, 24px); font-weight: 850; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
-.mobile-habit-detail-ring-actual { color: var(--mobile-ledger-heading); transform: translateY(-6px); }
-.mobile-habit-detail-ring-goal { color: var(--mobile-ledger-muted); transform: translateY(6px); }
-.mobile-habit-detail-ring-divider { flex: 0 0 auto; font-family: var(--font-display); font-size: 18px; font-style: normal; font-weight: 650; line-height: 1; color: color-mix(in srgb, var(--mobile-ledger-muted) 76%, transparent); }
+.mobile-habit-detail-ring-goal { min-width: 0; max-width: 100%; overflow: hidden; font-family: var(--font-display); font-weight: 850; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.mobile-habit-detail-ring-actual { justify-self: end; font-size: var(--mobile-habit-ring-actual-size, 28px); color: var(--mobile-ledger-heading); text-align: right; transform: translateY(-6px); }
+.mobile-habit-detail-ring-goal { justify-self: start; font-size: var(--mobile-habit-ring-goal-size, 20px); color: var(--mobile-ledger-muted); text-align: left; transform: translateY(6px); }
+.mobile-habit-detail-ring-divider { justify-self: center; font-family: var(--font-display); font-size: 18px; font-style: normal; font-weight: 650; line-height: 1; color: color-mix(in srgb, var(--mobile-ledger-muted) 76%, transparent); }
 .mobile-habit-detail-ring-label:not([data-split="true"]) .mobile-habit-detail-ring-actual { max-width: 90%; transform: none; }
 @keyframes mobile-habit-goal-fill {
   0% { opacity: .55; transform: scale(.88); }

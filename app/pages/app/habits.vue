@@ -906,6 +906,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
       goalLabel: tooltip.goalLabel,
       tone,
       actualValue: status.actual,
+      hasReports: status.hasReports,
       progress,
       isCurrent,
       isUndecided: isCurrent && currentDecision.undecided,
@@ -967,6 +968,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       goalLabel: tooltip.goalLabel,
       tone,
       actualValue: status.actual,
+      hasReports: status.hasReports,
       progress,
       isCurrent: false,
       isPassed: tone === 'success',
@@ -988,6 +990,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     goalLabel: currentTooltip.goalLabel,
     tone: currentVisualTone,
     actualValue: currentStatus.actual,
+    hasReports: currentStatus.hasReports,
     progress: progressDisplayForPeriod(
       habit,
       currentStatus.actual,
