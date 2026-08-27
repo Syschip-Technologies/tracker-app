@@ -81,7 +81,6 @@ const error = ref<string | null>(null);
 
 const range = ref<ChartRange>({ kind: 'recent', preset: '3m' });
 const offset = ref(0);
-const mobileSettingsOpen = ref(false);
 
 const scrollEl = ref<HTMLElement | null>(null);
 const xAxisTrackGridEl = ref<HTMLElement | null>(null);
@@ -338,12 +337,12 @@ const selectCalendarYear = (year: number) => {
 };
 
 const mobileRecentRangeItems = computed(() => ([
-  { label: '1 week', value: '1w', disabled: isRecentPresetDisabled('1w') },
-  { label: '1 month', value: '1m', disabled: isRecentPresetDisabled('1m') },
-  { label: '3 months', value: '3m', disabled: isRecentPresetDisabled('3m') },
-  { label: '6 months', value: '6m', disabled: isRecentPresetDisabled('6m') },
-  { label: '1 year', value: '1y', disabled: isRecentPresetDisabled('1y') },
-  { label: 'All time', value: 'all', disabled: false }
+  { label: '1W', value: '1w', disabled: isRecentPresetDisabled('1w') },
+  { label: '1M', value: '1m', disabled: isRecentPresetDisabled('1m') },
+  { label: '3M', value: '3m', disabled: isRecentPresetDisabled('3m') },
+  { label: '6M', value: '6m', disabled: isRecentPresetDisabled('6m') },
+  { label: '1Y', value: '1y', disabled: isRecentPresetDisabled('1y') },
+  { label: 'All', value: 'all', disabled: false }
 ]));
 
 const mobileCalendarYearItems = computed(() => yearListDesc.value.map(year => ({
@@ -352,12 +351,38 @@ const mobileCalendarYearItems = computed(() => yearListDesc.value.map(year => ({
   disabled: false
 })));
 
-const mobileRangeSelectionLabel = computed(() => {
-  if (range.value.kind === 'calendar') return String(range.value.year);
-  return mobileRecentRangeItems.value.find(item => item.value === range.value.preset)?.label ?? 'Recent';
-});
-const mobileRangeControlLabel = computed(() => `${range.value.kind === 'recent' ? 'Rolling' : 'Year'} · ${mobileRangeSelectionLabel.value}`);
-const mobilePeriodCaption = computed(() => range.value.kind === 'recent' ? 'Rolling window' : 'Calendar year');
+const mobileRangeModeLabel = computed(() => range.value.kind === 'recent' ? 'Rolling' : 'Year');
+const mobileRangeMenuItems = computed<DropdownMenuItem[]>(() => [
+  {
+    label: 'Rolling',
+    icon: 'i-lucide-history',
+    trailingIcon: rangeMode.value === 'recent' ? 'i-lucide-check' : undefined,
+    onSelect: () => { rangeMode.value = 'recent'; }
+  },
+  {
+    label: 'Year',
+    icon: 'i-lucide-calendar-days',
+    trailingIcon: rangeMode.value === 'calendar' ? 'i-lucide-check' : undefined,
+    onSelect: () => { rangeMode.value = 'calendar'; }
+  },
+  { type: 'separator' as const },
+  {
+    label: 'Goal line',
+    icon: 'i-lucide-target',
+    type: 'checkbox' as const,
+    checked: showGoalLine.value,
+    onUpdateChecked: (checked: boolean) => { showGoalLine.value = checked; },
+    onSelect: (event: Event) => { event.preventDefault(); }
+  },
+  {
+    label: 'Status colors',
+    icon: 'i-lucide-palette',
+    type: 'checkbox' as const,
+    checked: showBarColors.value,
+    onUpdateChecked: (checked: boolean) => { showBarColors.value = checked; },
+    onSelect: (event: Event) => { event.preventDefault(); }
+  }
+]);
 
 function selectMobileRecentRange(value: unknown) {
   if (typeof value !== 'string') return;
@@ -2538,24 +2563,40 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 <template>
   <div v-if="props.embedded" class="mobile-embedded-habit-chart">
     <MobileHabitPeriodNavigator
-      :caption="mobilePeriodCaption"
       :label="windowFromTo?.label ?? ''"
       :previous-disabled="!canStepBack"
       :next-disabled="!canStepForward"
       @previous="stepBack"
       @next="stepForward"
     />
-    <div class="mobile-embedded-chart-toolbar">
-      <UButton
-        block
-        :label="mobileRangeControlLabel"
-        icon="i-lucide-calendar-range"
-        trailing-icon="i-lucide-chevron-down"
-        color="neutral"
-        variant="soft"
-        class="mobile-chart-settings-trigger"
-        @click="mobileSettingsOpen = true"
-      />
+    <div class="mobile-chart-range-controls">
+      <UDropdownMenu
+        :items="mobileRangeMenuItems"
+        :content="{ align: 'start' }"
+        :ui="{ content: 'w-52' }"
+      >
+        <UButton
+          :label="mobileRangeModeLabel"
+          trailing-icon="i-lucide-chevron-down"
+          color="neutral"
+          variant="outline"
+          size="xs"
+          class="mobile-chart-range-menu-trigger"
+        />
+      </UDropdownMenu>
+      <div class="mobile-chart-window-pills" :aria-label="rangeMode === 'recent' ? 'Rolling period' : 'Calendar year'">
+        <UButton
+          v-for="item in rangeMode === 'recent' ? mobileRecentRangeItems : mobileCalendarYearItems"
+          :key="item.value"
+          :label="item.label"
+          :disabled="item.disabled"
+          :color="(range.kind === 'recent' ? range.preset : range.year) === item.value ? 'primary' : 'neutral'"
+          :variant="(range.kind === 'recent' ? range.preset : range.year) === item.value ? 'solid' : 'soft'"
+          size="xs"
+          class="mobile-chart-window-pill"
+          @click="rangeMode === 'recent' ? selectMobileRecentRange(item.value) : selectMobileCalendarYear(item.value)"
+        />
+      </div>
     </div>
 
     <div v-if="error" class="mobile-embedded-chart-error">{{ error }}</div>
@@ -2583,55 +2624,6 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       <div v-for="item in mobileStatItems" :key="item.key"><strong>{{ item.value }}</strong><span>{{ item.label }}</span></div>
     </div>
 
-    <MobileBottomSheet
-      v-model:open="mobileSettingsOpen"
-      title="Chart view"
-      :avoid-tab-bar="false"
-      :layer="110"
-      roomy-bottom
-    >
-      <div class="mobile-chart-settings">
-        <section>
-          <h3>Window</h3>
-          <div class="mobile-chart-settings-modes">
-            <button type="button" :data-selected="rangeMode === 'recent'" @click="rangeMode = 'recent'">
-              <UIcon name="i-lucide-history" class="size-4" />
-              <span><strong>Rolling</strong><small>Recent activity</small></span>
-              <UIcon v-if="rangeMode === 'recent'" name="i-lucide-check" class="size-4" />
-            </button>
-            <button type="button" :data-selected="rangeMode === 'calendar'" @click="rangeMode = 'calendar'">
-              <UIcon name="i-lucide-calendar-days" class="size-4" />
-              <span><strong>Year</strong><small>Calendar view</small></span>
-              <UIcon v-if="rangeMode === 'calendar'" name="i-lucide-check" class="size-4" />
-            </button>
-          </div>
-        </section>
-
-        <section>
-          <h3>{{ rangeMode === 'recent' ? 'Period' : 'Year' }}</h3>
-          <div class="mobile-chart-settings-options">
-            <UButton
-              v-for="item in rangeMode === 'recent' ? mobileRecentRangeItems : mobileCalendarYearItems"
-              :key="item.value"
-              :label="item.label"
-              :disabled="item.disabled"
-              :color="mobileRangeSelectionLabel === item.label ? 'primary' : 'neutral'"
-              :variant="mobileRangeSelectionLabel === item.label ? 'solid' : 'outline'"
-              class="justify-center"
-              @click="rangeMode === 'recent' ? selectMobileRecentRange(item.value) : selectMobileCalendarYear(item.value)"
-            />
-          </div>
-        </section>
-
-        <section>
-          <h3>Display</h3>
-          <div class="mobile-chart-settings-display">
-            <label><span><UIcon name="i-lucide-target" class="size-4" />Goal line</span><USwitch v-model="showGoalLine" size="sm" /></label>
-            <label><span><UIcon name="i-lucide-palette" class="size-4" />Status colors</span><USwitch v-model="showBarColors" size="sm" /></label>
-          </div>
-        </section>
-      </div>
-    </MobileBottomSheet>
   </div>
 
   <UModal

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 const props = defineProps<{
-  caption: string
   label: string
   previousDisabled?: boolean
   nextDisabled?: boolean
@@ -13,7 +12,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <nav class="mobile-habit-period-navigation" :aria-label="`${props.caption}: ${props.label}`">
+  <nav class="mobile-habit-period-navigation" :aria-label="`Period: ${props.label}`">
     <UButton
       icon="i-lucide-chevron-left"
       size="xs"
@@ -25,7 +24,6 @@ const emit = defineEmits<{
       @click="emit('previous')"
     />
     <div class="mobile-habit-period-navigation-date">
-      <p>{{ props.caption }}</p>
       <strong>{{ props.label }}</strong>
     </div>
     <UButton

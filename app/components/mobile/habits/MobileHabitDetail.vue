@@ -35,10 +35,19 @@ const selectedProgress = computed(() => {
 })
 const selectedActualLabel = computed(() => selectedItem.value?.actualLabel ?? '—')
 const selectedGoalLabel = computed(() => selectedItem.value?.goalLabel ?? null)
-const selectedPercent = computed(() => Math.min(100, Math.max(0, (selectedProgress.value?.ring.ratio ?? 0) * 100)))
+const selectedPercent = computed(() => {
+  const percentage = (selectedProgress.value?.ring.ratio ?? 0) * 100
+  return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
+})
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
-const progressSegments = Array.from({ length: 10 }, (_, index) => index)
-const selectedPeriodCaption = computed(() => selectedIsCurrent.value ? 'Current period' : 'Selected period')
+const ringRadius = 58
+const ringCircumference = 2 * Math.PI * ringRadius
+const ringOffset = computed(() => ringCircumference * (1 - (selectedPercent.value / 100)))
+const ringLabelSize = computed(() => {
+  const longestLabel = Math.max(selectedActualLabel.value.length, selectedGoalLabel.value?.length ?? 0)
+  return Math.max(11, Math.min(31, Math.floor(102 / (Math.max(1, longestLabel) * 0.6))))
+})
+const ringLabelStyle = computed(() => ({ '--mobile-habit-ring-label-size': `${ringLabelSize.value}px` }))
 const selectedDateKey = computed(() => {
   if (selectedIsCurrent.value) return useTodayKeyState().value
   const key = selectedItem.value?.key
@@ -64,11 +73,6 @@ function selectPeriod(item: HabitHistoryItem | null) {
 function movePeriod(direction: -1 | 1) {
   const item = historyItems.value[selectedIndex.value + direction]
   if (item) selectedKey.value = item.key
-}
-
-function segmentFill(index: number) {
-  const segmentStart = index * 10
-  return Math.min(100, Math.max(0, (selectedPercent.value - segmentStart) * 10))
 }
 
 function logSelected() {
@@ -107,13 +111,14 @@ watch(open, value => {
     :title="summary.title"
     :description="goalText"
     :footer-visible="activeTab === 'progress'"
+    roomy-header
   >
     <template #close>
-      <UButton class="size-11 justify-center" color="neutral" variant="ghost" size="sm" square icon="i-lucide-chevron-left" aria-label="Back to habits" @click="open = false" />
+      <UButton class="mobile-habit-detail-header-button size-9 justify-center rounded-lg" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to habits" @click="open = false" />
     </template>
     <template #done>
       <UDropdownMenu :items="[ [{ label: 'Edit habit', icon: 'i-lucide-pencil', onSelect: editHabit }, { label: 'Delete habit', icon: 'i-lucide-trash-2', color: 'error', onSelect: deleteHabit }] ]">
-        <UButton class="size-11 justify-center" color="neutral" variant="ghost" size="sm" square icon="i-lucide-ellipsis-vertical" aria-label="Habit actions" />
+        <UButton class="mobile-habit-detail-header-button size-9 justify-center rounded-lg" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" aria-label="Habit actions" />
       </UDropdownMenu>
     </template>
     <template #content-header>
@@ -124,7 +129,6 @@ watch(open, value => {
 
     <div v-if="activeTab === 'progress'" class="mobile-habit-detail-scroll">
       <MobileHabitPeriodNavigator
-        :caption="selectedPeriodCaption"
         :label="selectedProgress?.rangeLabel ?? ''"
         :previous-disabled="!canMoveOlder"
         :next-disabled="!canMoveNewer"
@@ -132,18 +136,8 @@ watch(open, value => {
         @next="movePeriod(1)"
       />
       <section v-if="selectedProgress" class="mobile-habit-detail-overview">
-        <div class="mobile-habit-detail-measure">
-          <div class="mobile-habit-detail-metric">
-            <strong>{{ selectedActualLabel }}</strong>
-            <span v-if="selectedGoalLabel">/ {{ selectedGoalLabel }}</span>
-          </div>
-          <span v-if="selectedIsCurrent && summary.streak > 0" class="mobile-habit-detail-streak">
-            <UIcon name="i-lucide-flame" class="size-3.5" />
-            {{ summary.streak }} {{ summary.streak === 1 ? 'day' : 'days' }}
-          </span>
-        </div>
         <div
-          class="mobile-habit-detail-segments"
+          class="mobile-habit-detail-ring"
           :data-tone="selectedProgress.ring.tone"
           role="progressbar"
           :aria-valuenow="selectedPercent"
@@ -151,8 +145,30 @@ watch(open, value => {
           aria-valuemax="100"
           :aria-label="`${selectedActualLabel}${selectedGoalLabel ? ` of ${selectedGoalLabel}` : ''} progress`"
         >
-          <span v-for="segment in progressSegments" :key="segment"><i :style="{ width: `${segmentFill(segment)}%` }" /></span>
+          <svg viewBox="0 0 150 150" aria-hidden="true">
+            <circle class="mobile-habit-detail-ring-outline" cx="75" cy="75" r="68" />
+            <circle class="mobile-habit-detail-ring-track" cx="75" cy="75" :r="ringRadius" />
+            <circle
+              class="mobile-habit-detail-ring-value"
+              cx="75"
+              cy="75"
+              :r="ringRadius"
+              :style="{
+                strokeDasharray: ringCircumference,
+                strokeDashoffset: ringOffset,
+                opacity: selectedPercent > 0 ? 1 : 0
+              }"
+            />
+          </svg>
+          <div class="mobile-habit-detail-ring-label" :style="ringLabelStyle">
+            <strong>{{ selectedActualLabel }}</strong>
+            <span v-if="selectedGoalLabel">/ {{ selectedGoalLabel }}</span>
+          </div>
         </div>
+        <span v-if="selectedIsCurrent && summary.streak > 0" class="mobile-habit-detail-streak">
+          <UIcon name="i-lucide-flame" class="size-3.5" />
+          {{ summary.streak }} {{ summary.streak === 1 ? 'day' : 'days' }}
+        </span>
       </section>
 
       <section class="mobile-habit-detail-section">
