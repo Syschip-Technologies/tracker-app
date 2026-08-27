@@ -17,7 +17,8 @@ const selectedKey = ref<string | null>(null)
 const tabs = [
   { label: 'Progress', value: 'progress', icon: 'i-lucide-gauge' },
   { label: 'Chart', value: 'chart', icon: 'i-lucide-chart-no-axes-column-increasing' }
-]
+] as const
+const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
 
 const historyItems = computed(() => props.summary?.historyItems ?? [])
 const currentItem = computed(() => historyItems.value.find(item => item.isCurrent) ?? null)
@@ -140,19 +141,60 @@ watch(open, value => {
     :title="summary.title"
     :description="goalText"
     :footer-visible="activeTab === 'progress'"
-    roomy-header
   >
-    <template #close>
-      <UButton class="mobile-habit-detail-header-button size-9 justify-center rounded-lg" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to habits" @click="open = false" />
-    </template>
-    <template #done>
-      <UDropdownMenu :items="[ [{ label: 'Edit habit', icon: 'i-lucide-pencil', onSelect: editHabit }, { label: 'Delete habit', icon: 'i-lucide-trash-2', color: 'error', onSelect: deleteHabit }] ]">
-        <UButton class="mobile-habit-detail-header-button size-9 justify-center rounded-lg" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" aria-label="Habit actions" />
-      </UDropdownMenu>
+    <template #header>
+      <header class="mobile-habit-detail-page-header">
+        <div class="mobile-habit-detail-page-header-inner">
+          <UButton
+            class="size-9 justify-self-start rounded-lg"
+            :class="headerButtonClass"
+            color="neutral"
+            variant="soft"
+            size="xs"
+            square
+            icon="i-lucide-chevron-left"
+            aria-label="Back to habits"
+            @click="open = false"
+          />
+          <div class="min-w-0 text-center">
+            <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-white">{{ summary.title }}</h2>
+            <p v-if="goalText" class="mt-1 truncate text-[10.5px] font-semibold leading-tight text-[color:var(--mobile-ledger-header-muted)]">{{ goalText }}</p>
+          </div>
+          <UDropdownMenu :items="[ [{ label: 'Edit habit', icon: 'i-lucide-pencil', onSelect: editHabit }, { label: 'Delete habit', icon: 'i-lucide-trash-2', color: 'error', onSelect: deleteHabit }] ]">
+            <UButton
+              class="size-9 justify-self-end rounded-lg"
+              :class="headerButtonClass"
+              color="neutral"
+              variant="soft"
+              size="xs"
+              square
+              icon="i-lucide-ellipsis-vertical"
+              aria-label="Habit actions"
+            />
+          </UDropdownMenu>
+        </div>
+      </header>
     </template>
     <template #content-header>
       <div class="mobile-habit-detail-head">
-        <UTabs v-model="activeTab" :items="tabs" value-key="value" size="sm" :content="false" class="w-full" :ui="{ list: 'mobile-habit-detail-tabs', trigger: 'min-h-10' }" />
+        <div class="mobile-habit-detail-tabs" role="tablist" aria-label="Habit detail view">
+          <UButton
+            v-for="tab in tabs"
+            :key="tab.value"
+            :icon="tab.icon"
+            :label="tab.label"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
+            :class="activeTab === tab.value
+              ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
+              : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
+            role="tab"
+            :aria-selected="activeTab === tab.value"
+            @click="activeTab = tab.value"
+          />
+        </div>
       </div>
     </template>
 
@@ -165,16 +207,15 @@ watch(open, value => {
         @next="movePeriod(1)"
       />
       <section v-if="selectedProgress" class="mobile-habit-detail-overview">
-        <div
-          class="mobile-habit-detail-ring"
-          :data-tone="selectedProgress.ring.tone"
-          role="progressbar"
-          :aria-valuenow="selectedPercent"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          :aria-label="`${selectedActualLabel}${selectedGoalLabel ? ` of ${selectedGoalLabel}` : ''} progress`"
-        >
-          <svg viewBox="0 0 150 150" aria-hidden="true">
+        <div class="mobile-habit-detail-ring" :data-tone="selectedProgress.ring.tone">
+          <svg
+            viewBox="0 0 150 150"
+            role="progressbar"
+            :aria-valuenow="selectedPercent"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-label="`${selectedActualLabel}${selectedGoalLabel ? ` of ${selectedGoalLabel}` : ''} progress`"
+          >
             <circle class="mobile-habit-detail-ring-track" cx="75" cy="75" :r="ringRadius" />
             <circle
               class="mobile-habit-detail-ring-value"
@@ -188,10 +229,16 @@ watch(open, value => {
               }"
             />
           </svg>
-          <div class="mobile-habit-detail-ring-label" :style="ringLabelStyle">
+          <button
+            type="button"
+            class="mobile-habit-detail-ring-label"
+            :style="ringLabelStyle"
+            :aria-label="selectedLogLabel"
+            @click="logSelected"
+          >
             <strong>{{ selectedActualLabel }}</strong>
             <span v-if="selectedGoalLabel">/ {{ selectedGoalLabel }}</span>
-          </div>
+          </button>
         </div>
         <span v-if="summary.streak > 0" class="mobile-habit-detail-streak">
           <UIcon name="i-lucide-flame" class="size-3.5" />
