@@ -1016,7 +1016,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             size="xs"
             color="neutral"
             variant="ghost"
-            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
+            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 !py-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
             :class="[
               keyboardVisible ? 'relative before:absolute before:-inset-y-1.5 before:content-[\'\']' : '',
               activeWorkspace === option.value
