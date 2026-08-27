@@ -208,6 +208,7 @@ watch(open, value => {
     v-model:open="open"
     :title="summary.title"
     :description="goalText"
+    :dismissible="false"
     :footer-visible="activeTab === 'progress'"
   >
     <template #header>

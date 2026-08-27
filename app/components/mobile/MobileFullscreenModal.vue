@@ -22,7 +22,6 @@ useMobileOverlayBack(open, () => { open.value = false })
   <UModal
     v-model:open="open"
     fullscreen
-    scrollable
     :title="accessibleTitle"
     :description="accessibleDescription"
     :dismissible="props.dismissible"
@@ -59,7 +58,7 @@ useMobileOverlayBack(open, () => { open.value = false })
           <div v-if="$slots['content-header']" class="shrink-0">
             <slot name="content-header" />
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto">
+          <div class="mobile-fullscreen-modal-scroll min-h-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:auto]">
             <slot />
           </div>
         </div>
