@@ -19,6 +19,10 @@ const tabs = [
   { label: 'Chart', value: 'chart', icon: 'i-lucide-chart-no-axes-column-increasing' }
 ] as const
 const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
+const headerButtonUi = {
+  base: 'items-center justify-center !p-0',
+  leadingIcon: 'm-0 size-4 shrink-0'
+}
 
 const historyItems = computed(() => props.summary?.historyItems ?? [])
 const currentItem = computed(() => historyItems.value.find(item => item.isCurrent) ?? null)
@@ -41,15 +45,20 @@ const selectedPercent = computed(() => {
   const percentage = (selectedProgress.value?.ring.ratio ?? 0) * 100
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
-const selectedGoalMet = computed(() => selectedProgress.value?.ring.tone === 'success')
+const selectedGoalMet = computed(() => selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
 const ringRadius = 64
 const ringCircumference = 2 * Math.PI * ringRadius
 const ringOffset = computed(() => ringCircumference * (1 - (selectedPercent.value / 100)))
 const ringLabelSize = computed(() => {
-  const longestLabel = Math.max(selectedActualLabel.value.length, selectedGoalLabel.value?.length ?? 0)
-  const availableWidth = selectedGoalLabel.value ? 70 : 102
-  return Math.max(11, Math.min(31, Math.floor(availableWidth / (Math.max(1, longestLabel) * 0.6))))
+  const actualLength = Math.max(1, selectedActualLabel.value.length)
+  const goalLength = selectedGoalLabel.value?.length ?? 0
+  if (!goalLength) {
+    return Math.max(11, Math.min(31, Math.floor(96 / (actualLength * 0.58))))
+  }
+
+  const estimatedWidth = ((actualLength + goalLength) * 0.58) + 0.55
+  return Math.max(11, Math.min(29, Math.floor(88 / estimatedWidth)))
 })
 const ringLabelStyle = computed(() => ({ '--mobile-habit-ring-label-size': `${ringLabelSize.value}px` }))
 const selectedDateKey = computed(() => {
@@ -148,8 +157,9 @@ watch(open, value => {
       <header class="mobile-habit-detail-page-header">
         <div class="mobile-habit-detail-page-header-inner">
           <UButton
-            class="size-9 justify-self-start rounded-lg"
+            class="size-9 justify-self-start justify-center rounded-lg !p-0"
             :class="headerButtonClass"
+            :ui="headerButtonUi"
             color="neutral"
             variant="soft"
             size="xs"
@@ -164,8 +174,9 @@ watch(open, value => {
           </div>
           <UDropdownMenu :items="[ [{ label: 'Edit habit', icon: 'i-lucide-pencil', onSelect: editHabit }, { label: 'Delete habit', icon: 'i-lucide-trash-2', color: 'error', onSelect: deleteHabit }] ]">
             <UButton
-              class="size-9 justify-self-end rounded-lg"
+              class="size-9 justify-self-end justify-center rounded-lg !p-0"
               :class="headerButtonClass"
+              :ui="headerButtonUi"
               color="neutral"
               variant="soft"
               size="xs"
