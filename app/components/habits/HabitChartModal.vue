@@ -352,37 +352,10 @@ const mobileCalendarYearItems = computed(() => yearListDesc.value.map(year => ({
 })));
 
 const mobileRangeModeLabel = computed(() => range.value.kind === 'recent' ? 'Rolling' : 'Year');
-const mobileRangeMenuItems = computed<DropdownMenuItem[]>(() => [
-  {
-    label: 'Rolling',
-    icon: 'i-lucide-history',
-    trailingIcon: rangeMode.value === 'recent' ? 'i-lucide-check' : undefined,
-    onSelect: () => { rangeMode.value = 'recent'; }
-  },
-  {
-    label: 'Year',
-    icon: 'i-lucide-calendar-days',
-    trailingIcon: rangeMode.value === 'calendar' ? 'i-lucide-check' : undefined,
-    onSelect: () => { rangeMode.value = 'calendar'; }
-  },
-  { type: 'separator' as const },
-  {
-    label: 'Goal line',
-    icon: 'i-lucide-target',
-    type: 'checkbox' as const,
-    checked: showGoalLine.value,
-    onUpdateChecked: (checked: boolean) => { showGoalLine.value = checked; },
-    onSelect: (event: Event) => { event.preventDefault(); }
-  },
-  {
-    label: 'Status colors',
-    icon: 'i-lucide-palette',
-    type: 'checkbox' as const,
-    checked: showBarColors.value,
-    onUpdateChecked: (checked: boolean) => { showBarColors.value = checked; },
-    onSelect: (event: Event) => { event.preventDefault(); }
-  }
-]);
+const mobileRangeModes = [
+  { label: 'Rolling', value: 'recent' },
+  { label: 'Year', value: 'calendar' }
+] as const;
 
 function selectMobileRecentRange(value: unknown) {
   if (typeof value !== 'string') return;
@@ -2570,10 +2543,9 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       @next="stepForward"
     />
     <div class="mobile-chart-range-controls">
-      <UDropdownMenu
-        :items="mobileRangeMenuItems"
-        :content="{ align: 'start' }"
-        :ui="{ content: 'w-52' }"
+      <UPopover
+        :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
+        :ui="{ content: 'w-52 p-0' }"
       >
         <UButton
           :label="mobileRangeModeLabel"
@@ -2583,7 +2555,49 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           size="xs"
           class="mobile-chart-range-menu-trigger"
         />
-      </UDropdownMenu>
+        <template #content>
+          <div class="w-52 p-2.5">
+            <section aria-labelledby="mobile-chart-range-title">
+              <h3 id="mobile-chart-range-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Range</h3>
+              <div class="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Chart range type">
+                <UButton
+                  v-for="mode in mobileRangeModes"
+                  :key="mode.value"
+                  :label="mode.label"
+                  :color="rangeMode === mode.value ? 'primary' : 'neutral'"
+                  :variant="rangeMode === mode.value ? 'soft' : 'ghost'"
+                  size="xs"
+                  class="min-h-8 justify-center rounded-md"
+                  role="radio"
+                  :aria-checked="rangeMode === mode.value"
+                  @click="rangeMode = mode.value"
+                />
+              </div>
+            </section>
+            <section class="mt-2 border-t border-default pt-2" aria-labelledby="mobile-chart-display-title">
+              <h3 id="mobile-chart-display-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Display</h3>
+              <div class="grid gap-1 px-1 py-0.5">
+                <UCheckbox
+                  v-model="showGoalLine"
+                  label="Goal line"
+                  color="primary"
+                  variant="list"
+                  size="sm"
+                  class="min-h-7 items-center"
+                />
+                <UCheckbox
+                  v-model="showBarColors"
+                  label="Status colors"
+                  color="primary"
+                  variant="list"
+                  size="sm"
+                  class="min-h-7 items-center"
+                />
+              </div>
+            </section>
+          </div>
+        </template>
+      </UPopover>
       <div class="mobile-chart-window-pills" :aria-label="rangeMode === 'recent' ? 'Rolling period' : 'Calendar year'">
         <UButton
           v-for="item in rangeMode === 'recent' ? mobileRecentRangeItems : mobileCalendarYearItems"
