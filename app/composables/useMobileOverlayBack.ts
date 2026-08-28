@@ -3,10 +3,12 @@ type MobileOverlayBackEntry = {
   close: () => void
 }
 
-const overlayStack = useState<MobileOverlayBackEntry[]>('mobile-overlay-back-stack', () => [])
+const useMobileOverlayBackState = () =>
+  useState<MobileOverlayBackEntry[]>('mobile-overlay-back-stack', () => [])
 
 export function useMobileOverlayBack(open: Readonly<Ref<boolean>>, close: () => void) {
   const id = Symbol('mobile-overlay')
+  const overlayStack = useMobileOverlayBackState()
 
   const sync = (isOpen: boolean) => {
     const index = overlayStack.value.findIndex(entry => entry.id === id)
@@ -19,5 +21,5 @@ export function useMobileOverlayBack(open: Readonly<Ref<boolean>>, close: () => 
 }
 
 export function useMobileOverlayBackStack() {
-  return overlayStack
+  return useMobileOverlayBackState()
 }
