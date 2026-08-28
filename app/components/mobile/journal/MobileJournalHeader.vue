@@ -20,7 +20,6 @@ const alternateView = computed(() => props.view === 'list'
   ? { value: 'calendar' as const, label: 'calendar', icon: 'i-lucide-calendar-days' }
   : { value: 'list' as const, label: 'list', icon: 'i-lucide-list' })
 
-const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
 </script>
 
 <template>
@@ -32,17 +31,17 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'justify-center rounded-lg']"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
           aria-label="Previous period"
           @click="emit('previous')"
         />
-        <h1 class="min-w-0 px-1 font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
+        <h1 class="min-w-0 text-balance font-display text-xl font-black tracking-tight">{{ props.label }}</h1>
         <UButton
           icon="i-lucide-chevron-right"
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'justify-center rounded-lg']"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"
@@ -54,7 +53,7 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
         size="sm"
         color="neutral"
         variant="soft"
-        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+        class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
         aria-label="Search journal"
         @click="emit('search')"
       />
@@ -63,7 +62,7 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
         size="sm"
         color="neutral"
         variant="soft"
-        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+        class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
         :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
         @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
       />
@@ -72,7 +71,7 @@ const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hove
         size="sm"
         color="neutral"
         variant="soft"
-        :class="[headerButtonClass, 'size-9 justify-center rounded-xl']"
+        class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
         :aria-label="`Switch to ${alternateView.label} view`"
         @click="emit('update:view', alternateView.value)"
       />

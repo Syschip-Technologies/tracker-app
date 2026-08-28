@@ -8,6 +8,10 @@ export default defineNuxtPlugin((nuxtApp) => {
       ? document.documentElement
       : event.target
     if (!(target instanceof HTMLElement)) return
+    const overflowTolerance = 1
+    const hasVerticalOverflow = target.scrollHeight > target.clientHeight + overflowTolerance
+    const hasHorizontalOverflow = target.scrollWidth > target.clientWidth + overflowTolerance
+    if (!hasVerticalOverflow && !hasHorizontalOverflow) return
 
     target.dataset.appScrolling = 'true'
     const previousTimer = hideTimers.get(target)

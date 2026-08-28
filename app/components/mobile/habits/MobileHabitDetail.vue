@@ -9,6 +9,7 @@ const emit = defineEmits<{
   log: [payload: { habitId: string; dateKey: string }]
   edit: [habitId: string]
   delete: [habitId: string]
+  'after:leave': []
 }>()
 
 const activeTab = ref<'progress' | 'chart'>('progress')
@@ -18,12 +19,6 @@ const tabs = [
   { label: 'Progress', value: 'progress', icon: 'i-lucide-gauge' },
   { label: 'Chart', value: 'chart', icon: 'i-lucide-chart-no-axes-column-increasing' }
 ] as const
-const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
-const headerButtonUi = {
-  base: 'items-center justify-center !p-0',
-  leadingIcon: 'm-0 size-4 shrink-0'
-}
-
 const historyItems = computed(() => props.summary?.historyItems ?? [])
 const currentItem = computed(() => historyItems.value.find(item => item.isCurrent) ?? null)
 const selectedItem = computed(() => historyItems.value.find(item => item.key === selectedKey.value) ?? currentItem.value ?? historyItems.value.at(-1) ?? null)
@@ -217,14 +212,13 @@ watch(open, value => {
     :dismissible="false"
     :footer-visible="activeTab === 'progress'"
     hide-scrollbar
+    @after:leave="emit('after:leave')"
   >
     <template #header>
       <header class="mobile-habit-detail-page-header">
         <div class="mobile-habit-detail-page-header-inner">
           <UButton
-            class="size-9 justify-self-start justify-center rounded-lg !p-0"
-            :class="headerButtonClass"
-            :ui="headerButtonUi"
+            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header justify-self-start"
             color="neutral"
             variant="soft"
             size="xs"
@@ -239,9 +233,7 @@ watch(open, value => {
           </div>
           <UDropdownMenu :items="[ [{ label: 'Edit habit', icon: 'i-lucide-pencil', onSelect: editHabit }, { label: 'Delete habit', icon: 'i-lucide-trash-2', color: 'error', onSelect: deleteHabit }] ]">
             <UButton
-              class="size-9 justify-self-end justify-center rounded-lg !p-0"
-              :class="headerButtonClass"
-              :ui="headerButtonUi"
+              class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header justify-self-end"
               color="neutral"
               variant="soft"
               size="xs"
@@ -374,7 +366,7 @@ watch(open, value => {
     <template #footer>
       <div class="grid grid-cols-[minmax(0,1fr)_44px] gap-2">
         <UButton block color="primary" variant="solid" icon="i-lucide-plus" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
-        <UButton color="neutral" variant="outline" square icon="i-lucide-pencil" aria-label="Edit habit" class="size-11 justify-center p-0" @click="editHabit" />
+        <UButton color="neutral" variant="soft" square icon="i-lucide-pencil" aria-label="Edit habit" class="mobile-icon-button mobile-icon-button--touch" @click="editHabit" />
       </div>
     </template>
   </MobileFullscreenModal>

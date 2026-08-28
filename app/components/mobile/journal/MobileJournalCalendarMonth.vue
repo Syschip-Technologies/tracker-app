@@ -115,7 +115,7 @@ const dayAriaLabel = (dateKey: string) => {
         size="xs"
         color="primary"
         variant="soft"
-        class="size-5 justify-center rounded-full p-0"
+        class="mobile-icon-button mobile-icon-button--small mobile-icon-button--primary"
         :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3.5 shrink-0' }"
         :aria-label="summaryOpen ? `Collapse ${props.month.label} summary` : `Expand ${props.month.label} summary`"
         :aria-expanded="summaryOpen"

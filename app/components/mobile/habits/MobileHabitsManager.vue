@@ -143,7 +143,7 @@ async function restore(habit: Habit) {
               { label: 'Move down', icon: 'i-lucide-arrow-down', disabled: index === draftOrder.length - 1, onSelect: () => moveBy(index, 1) },
               { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => confirmDelete(habit) }
             ]]">
-              <UButton color="neutral" variant="ghost" size="sm" square icon="i-lucide-ellipsis-vertical" :aria-label="`Actions for ${habit.title}`" />
+              <UButton color="neutral" variant="soft" size="sm" square icon="i-lucide-ellipsis-vertical" class="mobile-icon-button mobile-icon-button--compact" :aria-label="`Actions for ${habit.title}`" />
             </UDropdownMenu>
           </div>
         </div>
@@ -160,8 +160,10 @@ async function restore(habit: Habit) {
         </div>
       </section>
 
-      <UButton block color="neutral" variant="outline" icon="i-lucide-plus" label="Add Habit" class="min-h-11 border-dashed" @click="emit('add')" />
     </div>
+    <template #footer>
+      <UButton block color="primary" variant="solid" icon="i-lucide-plus" label="Add Habit" class="min-h-11 rounded-full" @click="emit('add')" />
+    </template>
   </MobileFullscreenModal>
 
   <UModal v-model:open="deleteOpen" title="Delete habit?" :description="deleteHabit ? `Delete ${deleteHabit.title} and all of its logged history? This cannot be undone.` : 'This cannot be undone.'" :ui="{ content: 'max-w-[20rem] rounded-xl' }">

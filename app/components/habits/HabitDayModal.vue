@@ -1020,18 +1020,18 @@ watch(total, (value, previous) => {
               @pointercancel="finishMobileSheetDrag"
             />
             <div class="flex min-h-12 items-center justify-center">
-              <div class="flex min-w-0 touch-pan-x items-center justify-center">
+              <div class="flex min-w-0 touch-pan-x items-center justify-center gap-2">
                 <UButton
                   icon="i-lucide-chevron-left"
                   size="xs"
                   color="neutral"
-                  variant="link"
-                  class="-mr-1 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+                  variant="soft"
+                  class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header shrink-0"
                   aria-label="Previous day"
                   :disabled="!canMoveBackward"
                   @click="moveDate(-1)"
                 />
-                <div class="min-w-0 px-0.5 text-center">
+                <div class="min-w-0 text-center">
                   <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ mobileWeekdayLabel }}</p>
                   <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ mobileCalendarDateLabel }}</h2>
                 </div>
@@ -1039,8 +1039,8 @@ watch(total, (value, previous) => {
                   icon="i-lucide-chevron-right"
                   size="xs"
                   color="neutral"
-                  variant="link"
-                  class="-ml-1 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+                  variant="soft"
+                  class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header shrink-0"
                   aria-label="Next day"
                   :disabled="!canMoveForward"
                   @click="moveDate(1)"
