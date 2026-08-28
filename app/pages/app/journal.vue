@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
-import { appDataSchema, type DayEntry } from '~~/lib/domain/appData';
+import type { DayEntry } from '~~/lib/domain/appData';
 import { buildJournalExample, buildJournalExampleDayEntry } from '~~/lib/domain/firstLoadExamples';
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
@@ -15,8 +15,6 @@ definePageMeta({
   middleware: 'auth',
   appView: 'journal'
 });
-const appApi = useAppApi();
-
 const {
   mode,
   journalLayout,
@@ -37,7 +35,7 @@ const {
 const { useMobileShell } = useMobileShellRuntime();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
-const { data, meta, dataReady, loadData, applyFetchedData, getDay, upsertDay, setData } = useJournalData();
+const { data, meta, dataReady, loadData, prefetchRange, getDay, upsertDay, setData } = useJournalData();
 const route = useRoute();
 const router = useRouter();
 const {
@@ -442,9 +440,6 @@ const desiredRange = computed(() => {
   return { from, to };
 });
 
-const prefetchedRanges = useState<Record<string, boolean>>('journal.prefetchedRanges', () => ({}));
-const prefetchKey = (range: { from: string; to: string }) => `${range.from}:${range.to}`;
-
 const prevMonthRange = (y: number, m: number) => {
   let yy = y;
   let mm = m - 1;
@@ -457,30 +452,34 @@ const prevMonthRange = (y: number, m: number) => {
   return { from, to };
 };
 
+const earlierMobileMonthsRange = (y: number, m: number) => {
+  if (m === 1) return prevMonthRange(y, m);
+  return {
+    from: `${y}-01-01`,
+    to: endOfMonthKey(y, m - 1)
+  };
+};
+
 watch(
   desiredRange,
   async (range) => {
     await loadData({ silent: dataReady.value, range });
 
-    // Prefetch the previous month to reduce perceived lag when paging back.
-    if (!import.meta.client || (useMobileShell.value ? journalMobileView.value !== 'list' : !showMonths.value)) return;
+    // Once the visible mobile month has settled, warm all prior months in this
+    // year as one bounded range. January instead warms the adjacent December.
+    // `loadData` owns coverage, freshness, and in-flight de-duplication, so a
+    // failed prefetch is never incorrectly remembered as complete.
+    if (!import.meta.client || !useMobileShell.value || journalMobileView.value !== 'list') return;
+    if (desiredRange.value.from !== range.from || desiredRange.value.to !== range.to) return;
 
-    const prev = prevMonthRange(year.value, month.value);
-    const key = prefetchKey(prev);
-    if (prefetchedRanges.value[key]) return;
-    prefetchedRanges.value[key] = true;
+    const [rangeYear = 0, rangeMonth = 0] = range.from.split('-').map((value) => Number.parseInt(value, 10));
+    if (!Number.isFinite(rangeYear) || !Number.isFinite(rangeMonth)) return;
+    const earlierRange = earlierMobileMonthsRange(rangeYear, rangeMonth);
+    if (earlierRange.to < earlierRange.from) return;
 
-    try {
-      const payload = appDataSchema.parse(await appApi.fetchApi('/api/app-data', {
-        query: { from: prev.from, to: prev.to }
-      }));
-      applyFetchedData(payload, { range: prev });
-    } catch (err: any) {
-      const status = (err as { response?: { status?: number }; statusCode?: number })?.response?.status ?? err?.statusCode;
-      if (status !== 401) {
-        console.warn('[journal] prefetch previous month failed', err);
-      }
-    }
+    void prefetchRange(earlierRange).catch((err) => {
+      console.warn('[journal] journal history prefetch failed', err);
+    });
   },
   { immediate: true }
 );

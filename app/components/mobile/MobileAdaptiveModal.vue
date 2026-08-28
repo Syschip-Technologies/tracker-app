@@ -12,15 +12,18 @@ const props = withDefaults(defineProps<{
   description?: string
   dismissible?: boolean
   collapsedHeight?: string
+  preserveCollapsedOnKeyboard?: boolean
 }>(), {
   expanded: false,
   dismissible: true,
-  collapsedHeight: 'min(56dvh,20.5rem)'
+  collapsedHeight: 'min(56dvh,20.5rem)',
+  preserveCollapsedOnKeyboard: false
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
 const accessibleDescription = computed(() => props.description || 'Edit content')
 const { visible: keyboardVisible } = useNativeKeyboardState()
+const nativePlatform = getCapacitorNativePlatform()
 const requestDismiss = () => {
   if (props.dismissible) {
     open.value = false
@@ -30,19 +33,23 @@ const requestDismiss = () => {
 }
 useMobileOverlayBack(open, requestDismiss)
 
-const surfaceExpanded = computed(() => props.expanded || keyboardVisible.value)
+const preserveCollapsedOnKeyboard = computed(() => props.preserveCollapsedOnKeyboard && !props.expanded)
+const surfaceExpanded = computed(() => props.expanded || (keyboardVisible.value && !preserveCollapsedOnKeyboard.value))
 const keyboardHeight = computed(() => 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height))')
+const collapsedKeyboardBottom = computed(() => nativePlatform === 'ios'
+  ? '!bottom-[var(--native-keyboard-height)]'
+  : '!bottom-0')
 const contentClass = computed(() => [
   '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
   'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
-  keyboardVisible.value
+  keyboardVisible.value && !preserveCollapsedOnKeyboard.value
     ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none rounded-none'
     : surfaceExpanded.value
       ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
-      : '!bottom-0 !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+      : `${keyboardVisible.value ? collapsedKeyboardBottom.value : '!bottom-0'} !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]`
 ].join(' '))
 const contentStyle = computed(() => {
-  if (keyboardVisible.value) return { height: keyboardHeight.value }
+  if (keyboardVisible.value && !preserveCollapsedOnKeyboard.value) return { height: keyboardHeight.value }
   return surfaceExpanded.value ? undefined : { height: props.collapsedHeight }
 })
 </script>

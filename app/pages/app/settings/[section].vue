@@ -288,7 +288,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <MobileScrollSurface :padded="false">
+  <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
     <div class="mobile-settings-page">
       <MobileSettingsHeader :title="title" :back-to="backTo">
         <template #actions>
