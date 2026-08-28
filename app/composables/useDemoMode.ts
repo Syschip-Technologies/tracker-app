@@ -1,11 +1,22 @@
 import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
+import type { AppData, DayEntry } from '~~/lib/domain/appData'
+import type { Habit } from '~~/lib/domain/habits'
 import { clearDemoClientCaches } from '#imports'
 
-export const resetDemoStores = () => {
-  useState('demo:journal-base', () => null).value = null
-  useState('demo:journal-overlay', () => ({})).value = {}
-  useState('demo:habits-base', () => null).value = null
-  useState('demo:habits-overlay', () => ({ added: [], removed: [] })).value = { added: [], removed: [] }
+export function useDemoStoreState() {
+  return {
+    journalBase: useState<AppData | null>('demo:journal-base', () => null),
+    journalOverlay: useState<Record<string, DayEntry | null>>('demo:journal-overlay', () => ({})),
+    habitsBase: useState<Habit[] | null>('demo:habits-base', () => null),
+    habitsOverlay: useState<{ added: Habit[], removed: string[] }>('demo:habits-overlay', () => ({ added: [], removed: [] }))
+  }
+}
+
+export const resetDemoStores = (stores: ReturnType<typeof useDemoStoreState>) => {
+  stores.journalBase.value = null
+  stores.journalOverlay.value = {}
+  stores.habitsBase.value = null
+  stores.habitsOverlay.value = { added: [], removed: [] }
   clearDemoClientCaches()
 }
 
@@ -13,6 +24,7 @@ export function useDemoMode() {
   const flag = useCookie<string | null>(DEMO_MODE_COOKIE)
   const exitLoading = useState('demo:exit-loading', () => false)
   const user = useSupabaseUser()
+  const demoStores = useDemoStoreState()
 
   const isDemoMode = computed(() => {
     // Demo mode only applies when we are not authenticated via Supabase.
@@ -30,7 +42,7 @@ export function useDemoMode() {
     try {
       await $fetch('/api/demo/exit', { method: 'POST', credentials: 'include' })
       flag.value = null
-      resetDemoStores()
+      resetDemoStores(demoStores)
       clearDemoClientCaches()
       await navigateTo('/login', { replace: true })
     } catch (err) {

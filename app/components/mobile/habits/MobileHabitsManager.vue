@@ -121,7 +121,25 @@ async function restore(habit: Habit) {
 
 <template>
   <MobileFullscreenModal v-model:open="open" title="Manage Habits">
-    <template #done><UButton color="primary" variant="ghost" label="Done" @click="open = false" /></template>
+    <template #header>
+      <header class="mobile-fullscreen-page-header">
+        <div class="mobile-fullscreen-page-header-inner">
+          <UButton
+            color="neutral"
+            variant="soft"
+            square
+            icon="i-lucide-chevron-left"
+            class="mobile-icon-button directional-chevron-button"
+            aria-label="Back to habits"
+            @click="open = false"
+          />
+          <div class="mobile-fullscreen-page-header-copy">
+            <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">Manage habits</h2>
+          </div>
+          <span class="mobile-fullscreen-page-header-balance" aria-hidden="true" />
+        </div>
+      </header>
+    </template>
     <div class="mobile-habits-manager">
       <section>
         <h3>Active</h3>

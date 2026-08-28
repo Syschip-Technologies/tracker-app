@@ -6,6 +6,7 @@
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { getHabitDayTileState, getHabitPeriodStackState, type HabitPeriodStackState } from '~~/lib/domain/habitProgress';
 		import { formatHomeHabitProgressLabel } from '~~/lib/domain/homeHabits';
+		import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
 
@@ -440,16 +441,6 @@ const total = computed(() => {
   return entries.value.reduce((a, b) => a + (Number(b) || 0), 0);
 });
 
-const mobileMeasuredGoal = computed(() => {
-  const boolean = props.habit?.currentConfig?.boolean;
-  if (trackingMode.value === 'boolean' && boolean) return Number(boolean.count ?? 1);
-  const measured = props.habit?.currentConfig?.measured;
-  if (!measured) return 0;
-  if (measured.category === 'count') return Number(measured.everyCount ?? 0);
-  if (measured.category === 'time' && measured.goalParts) return partsToSeconds(measured.goalParts, measured.timeFormat);
-  return Number(measured.goalValue ?? 0);
-});
-
 const mobilePreviewEntries = computed<HabitEntry[]>(() => {
   const habit = props.habit;
   const date = props.date;
@@ -514,48 +505,10 @@ const mobileProgressLabel = computed(() => {
 });
 const mobileProgressTitle = computed(() => goalDirection.value === 'at-most' ? 'Limit Goal' : 'Goal progress');
 
-const mobileGoalLabel = computed(() => {
-  if (!mobileMeasuredGoal.value) return goalSummary.value;
-  if (trackingMode.value === 'boolean') return `${mobileMeasuredGoal.value} ${mobileMeasuredGoal.value === 1 ? 'time' : 'times'}`;
-  const measured = props.habit?.currentConfig?.measured;
-  if (measured?.category === 'count') {
-    return `${formatNumberTrim(mobileMeasuredGoal.value, 0)} ${countLabelFor(mobileMeasuredGoal.value)}`;
-  }
-  if (measured?.category === 'time' && isTimePartsFormat.value) {
-    return formatTimeSecondsSmart(mobileMeasuredGoal.value, measured.timeFormat);
-  }
-  return formatTimeValueShort(mobileMeasuredGoal.value, measuredUnit.value);
-});
-
 const mobileGoalSummary = computed(() => {
   const config = props.habit?.currentConfig;
   if (!config) return '';
-  const cadenceUnit = config.trackingMode === 'boolean'
-    ? config.boolean?.unit
-    : config.measured?.cadenceUnit;
-  const cadenceInterval = config.trackingMode === 'boolean'
-    ? config.boolean?.interval
-    : config.measured?.cadenceInterval;
-  const cadence = cadenceInterval === 1
-    ? cadenceUnit === 'week' ? 'Weekly' : cadenceUnit === 'month' ? 'Monthly' : 'Daily'
-    : cadenceInterval === 2 && cadenceUnit === 'week' ? 'Biweekly'
-    : `Every ${cadenceInterval || 1} ${cadenceUnit || 'day'}s`;
-
-  if (config.trackingMode === 'boolean' && config.boolean) {
-    const count = Number(config.boolean.count ?? 1);
-    if (config.boolean.oncePerDay) {
-      if (goalDirection.value === 'at-most') {
-        return cadence === 'Daily' && count === 1
-          ? 'Daily goal · Avoid'
-          : `${cadence} limit · Up to ${count} ${count === 1 ? 'day' : 'days'}`;
-      }
-      return cadence === 'Daily' && count === 1
-        ? 'Daily goal · Mark done'
-        : `${cadence} goal · ${count} ${count === 1 ? 'day' : 'days'}`;
-    }
-    return `${cadence} ${goalDirection.value === 'at-most' ? 'limit' : 'goal'} · ${goalDirection.value === 'at-most' ? 'Up to ' : ''}${count} ${count === 1 ? 'time' : 'times'}`;
-  }
-  return `${cadence} goal · ${mobileGoalLabel.value}`;
+  return formatHabitGoalTooltip(config).goal?.replace(/^Goal:\s*/, '') ?? '';
 });
 
 type MobileCadenceDayState = 'empty' | 'success' | 'warning' | 'error';

@@ -15,6 +15,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   back: []
 }>()
+const native = useNativeCapabilities()
 
 onMounted(async () => {
   if (!isCapacitorNativeRuntime()) return
@@ -24,7 +25,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (!isCapacitorNativeRuntime()) return
-  void useNativeCapabilities().configureStatusBar()
+  void native.configureStatusBar()
 })
 </script>
 

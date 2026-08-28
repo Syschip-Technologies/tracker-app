@@ -17,6 +17,7 @@ const emit = defineEmits<{
 }>()
 
 const activeSeriesId = ref('')
+const haptics = useNativeHaptics()
 const summaryTextarea = useTemplateRef<HTMLTextAreaElement>('summary-textarea')
 let summaryResizeObserver: ResizeObserver | null = null
 let summaryResizeFrame: number | null = null
@@ -114,7 +115,7 @@ onBeforeUnmount(() => {
 
 const chooseSeries = (seriesId: string) => {
   activeSeriesId.value = activeSeriesId.value === seriesId ? '' : seriesId
-  void useNativeHaptics().selection()
+  void haptics.selection()
 }
 
 const chooseOption = (optionId: string) => {
@@ -122,7 +123,7 @@ const chooseOption = (optionId: string) => {
   const nextOptionId = props.selections[activeSeries.value.id] === optionId ? null : optionId
   emit('selectStatus', activeSeries.value.id, nextOptionId)
   activeSeriesId.value = ''
-  void useNativeHaptics().selection()
+  void haptics.selection()
 }
 </script>
 

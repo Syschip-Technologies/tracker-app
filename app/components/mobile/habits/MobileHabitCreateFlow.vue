@@ -291,7 +291,7 @@ async function saveHabit() {
   >
     <template #header>
       <div class="mobile-habit-wizard-header">
-        <UButton class="mobile-icon-button mobile-icon-button--touch" color="neutral" variant="soft" size="sm" square icon="i-lucide-x" aria-label="Close" :disabled="saving" @click="requestClose" />
+        <UButton class="mobile-icon-button" color="neutral" variant="soft" size="sm" square icon="i-lucide-x" aria-label="Close" :disabled="saving" @click="requestClose" />
         <div
           class="mobile-habit-wizard-progress"
           role="progressbar"

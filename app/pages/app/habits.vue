@@ -1412,7 +1412,6 @@ function handleSaved() {
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openMobileHabitLog"
-        @edit="editHabit"
         @delete="queueDelete"
       />
       <template #fallback>

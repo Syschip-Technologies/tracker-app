@@ -27,14 +27,16 @@ const emit = defineEmits<{
   add: []
   manage: []
   log: [payload: { habitId: string; dateKey: string }]
-  edit: [habitId: string]
   delete: [habitId: string]
 }>()
 
 const selected = ref<HabitCardSummary | null>(null)
 const detailOpen = ref(false)
-type PendingDetailAction = { type: 'edit' | 'delete'; habitId: string }
+type PendingDetailAction =
+  | { type: 'edit'; habit: HabitCardSummary['habit'] }
+  | { type: 'delete'; habitId: string }
 const pendingDetailAction = ref<PendingDetailAction | null>(null)
+const { openEdit: openEditHabit } = useAddHabit()
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
   'due-today': true,
   'in-progress': true,
@@ -62,7 +64,13 @@ function openDetail(card: HabitCardSummary) {
 
 function requestDetailAction(type: PendingDetailAction['type'], habitId: string) {
   if (pendingDetailAction.value) return
-  pendingDetailAction.value = { type, habitId }
+  if (type === 'edit') {
+    const habit = selected.value?.habit
+    if (!habit || habit.id !== habitId) return
+    pendingDetailAction.value = { type, habit }
+  } else {
+    pendingDetailAction.value = { type, habitId }
+  }
   detailOpen.value = false
 }
 
@@ -70,7 +78,7 @@ function handleDetailAfterLeave() {
   const action = pendingDetailAction.value
   if (!action) return
   pendingDetailAction.value = null
-  if (action.type === 'edit') emit('edit', action.habitId)
+  if (action.type === 'edit') openEditHabit(action.habit, { hasEntries: !!action.habit.hasEntries })
   else emit('delete', action.habitId)
 }
 </script>
@@ -80,8 +88,8 @@ function handleDetailAfterLeave() {
     <header class="mobile-habits-header -mt-[var(--native-safe-area-top)] px-[var(--mobile-page-x)] pb-3 pt-[max(8px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
       <div class="flex items-center gap-2">
         <h1 class="min-w-0 flex-1 font-display text-xl font-black tracking-tight">Habits</h1>
-        <UButton class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-list-restart" aria-label="Manage habits" @click="emit('manage')" />
-        <UButton class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add habit" @click="emit('add')" />
+        <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-list-restart" aria-label="Manage habits" @click="emit('manage')" />
+        <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add habit" @click="emit('add')" />
       </div>
     </header>
 

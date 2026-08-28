@@ -78,6 +78,7 @@ const EXPIRED_LINK_BANNER = 'This upload link expired. Go back to your desktop t
 
 const route = useRoute();
 const token = computed(() => String(route.params.token || ''));
+const createMultipartUploader = useAppMultipartUpload();
 
 const { data: session, pending: sessionPending, error: sessionError, refresh: refreshSession } = await useAsyncData(
   () => `media-upload-session:${token.value}`,
@@ -659,7 +660,7 @@ async function uploadVideoDirectOnce(item: UploadItem) {
   }
 
   const uploadBase = `/api/media/upload-session/${encodeURIComponent(token.value)}/blob`;
-  const uploader = useMultipartUpload(uploadBase, {
+  const uploader = createMultipartUploader(uploadBase, {
     concurrent: 1,
     maxRetry: 0,
     prefix: `${s.uploadPrefix}/${item.mediaId}`

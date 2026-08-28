@@ -15,10 +15,10 @@ export default defineNuxtPlugin(() => {
   const { isDemoMode } = useDemoMode()
   const originalFetch = nuxtApp.$fetch as typeof $fetch
 
-  const journalBase = useState<AppData | null>('demo:journal-base', () => null)
-  const journalOverlay = useState<Record<string, DayEntry | null>>('demo:journal-overlay', loadDemoJournalOverlay)
-  const habitsBase = useState<Habit[] | null>('demo:habits-base', () => null)
-  const habitsOverlay = useState<{ added: Habit[]; removed: string[] }>('demo:habits-overlay', loadDemoHabitsOverlay)
+  const demoStores = useDemoStoreState()
+  const { journalBase, journalOverlay, habitsBase, habitsOverlay } = demoStores
+  if (Object.keys(journalOverlay.value).length === 0) journalOverlay.value = loadDemoJournalOverlay()
+  if (habitsOverlay.value.added.length === 0 && habitsOverlay.value.removed.length === 0) habitsOverlay.value = loadDemoHabitsOverlay()
   const user = useSupabaseUser()
 
   const exitDemoLocally = async () => {
@@ -27,7 +27,7 @@ export default defineNuxtPlugin(() => {
     } catch (err) {
       if (import.meta.dev) console.warn('[demo] failed to exit server-side', err)
     }
-    resetDemoStores()
+    resetDemoStores(demoStores)
     clearDemoClientCaches()
   }
 
@@ -40,7 +40,7 @@ export default defineNuxtPlugin(() => {
       }
       // If the user signs out, also clear any lingering demo overlays.
       if (!uid) {
-        resetDemoStores()
+        resetDemoStores(demoStores)
       }
     }
   )

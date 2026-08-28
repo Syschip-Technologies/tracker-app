@@ -86,6 +86,8 @@ const emit = defineEmits<{
 
 const { journalStatusSeries, journalTags } = useUserPreferences()
 const supabaseUser = useSupabaseUser()
+const todayKey = useTodayKeyState()
+const createMultipartUploader = useAppMultipartUpload()
 const { visible: keyboardVisible } = useNativeKeyboardState()
 const haptics = useNativeHaptics()
 const summary = ref('')
@@ -154,7 +156,7 @@ const dateValue = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
 const weekdayLabel = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(dateValue.value))
 const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(dateValue.value))
 const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.value}`)
-const canMoveNext = computed(() => props.dateKey < useTodayKeyState().value)
+const canMoveNext = computed(() => props.dateKey < todayKey.value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const summaryDrawerHeight = computed(() => {
@@ -326,7 +328,7 @@ const prepareMediaUpload = async (file: File, index: number): Promise<PreparedMe
 }
 
 const uploadMediaBlobs = async (prepared: PreparedMediaUpload): Promise<UploadedMediaBlobs> => {
-  const uploader = useMultipartUpload('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix: prepared.prefix })
+  const uploader = createMultipartUploader('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix: prepared.prefix })
   const [originalResult, thumbResult] = await Promise.allSettled([
     uploader(prepared.original).completed,
     uploader(prepared.preview).completed
