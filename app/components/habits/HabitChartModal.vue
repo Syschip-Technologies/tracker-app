@@ -2727,7 +2727,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               variant="ghost"
               size="sm"
               square
-              class="size-9 justify-center p-0"
+              class="directional-chevron-button justify-center"
               :disabled="!canStepBack"
               @click="stepBack"
             />
@@ -2740,7 +2740,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               variant="ghost"
               size="sm"
               square
-              class="size-9 justify-center p-0"
+              class="directional-chevron-button justify-center"
               :disabled="!canStepForward"
               @click="stepForward"
             />

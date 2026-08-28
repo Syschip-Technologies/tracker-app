@@ -369,6 +369,7 @@ const focusInput = async () => {
                     color="neutral"
                     variant="ghost"
                     size="xs"
+                    class="directional-chevron-button"
                     aria-label="Previous year"
                     @click="stepCalendarYear(-1)"
                   />
@@ -377,6 +378,7 @@ const focusInput = async () => {
                     color="neutral"
                     variant="ghost"
                     size="xs"
+                    class="directional-chevron-button"
                     aria-label="Previous month"
                     @click="stepCalendarMonth(-1)"
                   />
@@ -426,6 +428,7 @@ const focusInput = async () => {
                     color="neutral"
                     variant="ghost"
                     size="xs"
+                    class="directional-chevron-button"
                     aria-label="Next month"
                     @click="stepCalendarMonth(1)"
                   />
@@ -434,6 +437,7 @@ const focusInput = async () => {
                     color="neutral"
                     variant="ghost"
                     size="xs"
+                    class="directional-chevron-button"
                     aria-label="Next year"
                     @click="stepCalendarYear(1)"
                   />

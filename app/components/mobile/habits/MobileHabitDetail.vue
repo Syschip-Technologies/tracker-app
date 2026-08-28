@@ -218,7 +218,7 @@ watch(open, value => {
       <header class="mobile-habit-detail-page-header">
         <div class="mobile-habit-detail-page-header-inner">
           <UButton
-            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header justify-self-start"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button justify-self-start"
             color="neutral"
             variant="soft"
             size="xs"

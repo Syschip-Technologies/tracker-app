@@ -31,7 +31,7 @@ const alternateView = computed(() => props.view === 'list'
           size="xs"
           color="neutral"
           variant="soft"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
+          class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
           aria-label="Previous period"
           @click="emit('previous')"
         />
@@ -41,7 +41,7 @@ const alternateView = computed(() => props.view === 'list'
           size="xs"
           color="neutral"
           variant="soft"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
+          class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"
