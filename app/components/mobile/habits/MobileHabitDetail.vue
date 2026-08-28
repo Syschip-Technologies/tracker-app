@@ -36,7 +36,7 @@ const canMoveNewer = computed(() => selectedIndex.value >= 0 && selectedIndex.va
 const selectedProgress = computed(() => {
   const item = selectedItem.value
   if (!item || item.isCurrent) return props.summary?.progress ?? null
-  return { ...item.progress, summaryLabel: item.tooltipDetail }
+  return item.progress
 })
 const currentSummary = computed(() => summaryForItem(currentItem.value))
 const selectedActualLabel = computed(() => selectedItem.value?.actualLabel ?? '—')
@@ -47,6 +47,12 @@ const selectedPercent = computed(() => {
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
 const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
+const ringContext = computed(() => {
+  const streak = props.summary?.streak ?? 0
+  if (streak > 0) return { kind: 'streak' as const, label: `${streak} ${streak === 1 ? 'day' : 'days'}` }
+  const label = selectedProgress.value?.summaryLabel?.trim()
+  return label ? { kind: 'progress' as const, label } : null
+})
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
 const ringRadius = 64
 const ringCircumference = 2 * Math.PI * ringRadius
@@ -160,7 +166,7 @@ function summaryForItem(item: HabitHistoryItem | null): HabitCardSummary | null 
     hasCurrentPeriodEntries: itemHasReports(item),
     progress: item.isCurrent
       ? summary.progress
-      : { ...item.progress, summaryLabel: item.tooltipDetail }
+      : item.progress
   }
 }
 
@@ -210,6 +216,7 @@ watch(open, value => {
     :description="goalText"
     :dismissible="false"
     :footer-visible="activeTab === 'progress'"
+    hide-scrollbar
   >
     <template #header>
       <header class="mobile-habit-detail-page-header">
@@ -318,9 +325,9 @@ watch(open, value => {
             <span v-if="selectedGoalLabel" ref="ringGoalElement" class="mobile-habit-detail-ring-goal">{{ selectedGoalLabel }}</span>
           </button>
         </div>
-        <span v-if="summary.streak > 0" class="mobile-habit-detail-streak">
-          <UIcon name="i-lucide-flame" class="size-3.5" />
-          {{ summary.streak }} {{ summary.streak === 1 ? 'day' : 'days' }}
+        <span v-if="ringContext" class="mobile-habit-detail-streak" :data-kind="ringContext.kind">
+          <UIcon v-if="ringContext.kind === 'streak'" name="i-lucide-flame" class="size-3.5" />
+          {{ ringContext.label }}
         </span>
       </section>
 

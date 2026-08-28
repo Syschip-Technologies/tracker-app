@@ -8,7 +8,7 @@ const { useMobileShell } = useMobileShellRuntime();
 
 // Habits modals: centralize sequencing
 useHabitsManager();
-const { openCreate: openAddHabit, mode: addHabitMode } = useAddHabit();
+const { openCreate: openAddHabit } = useAddHabit();
 
 const launchAddHabitModal = async (_keepOpen?: boolean | Event) => {
   if (import.meta.client) console.debug('[Habits] Launching AddHabit modal');
@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
     <HabitsManagerModal v-if="!useMobileShell" @add-habit="() => launchAddHabitModal(true)" />
     <MobileHabitsManager v-else @add="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
-    <AddHabitModal v-if="!useMobileShell || addHabitMode === 'edit'" />
+    <AddHabitModal v-if="!useMobileShell" />
     <MobileHabitCreateFlow v-if="useMobileShell" />
   </div>
 </template>

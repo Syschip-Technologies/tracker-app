@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { ModalHabit } from '~/composables/useHabitsApi'
+import type { Habit, MeasurementConfig } from '~~/lib/domain/habits'
 
-const { isOpen, mode, close } = useAddHabit()
+const { isOpen, mode, targetHabit, hasEntries, close } = useAddHabit()
 const habitsApi = useHabitsApi()
 const today = useTodayKeyState()
 const toast = useToast()
 
-const createOpen = computed({
-  get: () => isOpen.value && mode.value === 'create',
+const flowOpen = computed({
+  get: () => isOpen.value,
   set: (value: boolean) => {
     if (!value) requestClose()
   }
@@ -33,6 +34,10 @@ const endDate = ref('')
 const saving = ref(false)
 const error = ref<string | null>(null)
 const discardOpen = ref(false)
+const applyScope = ref<'future' | 'history'>('future')
+const baseline = ref('')
+const hydrating = ref(false)
+const originalMeasured = ref<MeasurementConfig | null>(null)
 
 const steps = Array.from({ length: 5 }, (_, index) => index + 1)
 const measurementCategories = [
@@ -50,17 +55,39 @@ const cadenceUnits = [
   { label: 'month', value: 'month' }
 ]
 
-const isDirty = computed(() => title.value.trim() !== '' || description.value.trim() !== '' || step.value > 1)
+const isEditMode = computed(() => mode.value === 'edit' && Boolean(targetHabit.value))
+const isDirty = computed(() => {
+  if (!flowOpen.value) return false
+  if (isEditMode.value) return JSON.stringify(buildHabit()) !== baseline.value || applyScope.value !== 'future'
+  return title.value.trim() !== '' || description.value.trim() !== '' || step.value > 1
+})
+const preservesCompositeTime = computed(() => measurementCategory.value === 'time'
+  && originalMeasured.value?.category === 'time'
+  && ['hh:mm', 'mm:ss', 'hh:mm:ss'].includes(originalMeasured.value.timeFormat ?? ''))
+const compositeTimeGoalLabel = computed(() => {
+  const measured = originalMeasured.value
+  if (!measured?.goalParts) return 'Existing time goal'
+  const hh = measured.goalParts.hh ?? 0
+  const mm = measured.goalParts.mm ?? 0
+  const ss = measured.goalParts.ss ?? 0
+  if (measured.timeFormat === 'mm:ss') return `${mm}:${String(ss).padStart(2, '0')}`
+  if (measured.timeFormat === 'hh:mm:ss') return `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`
+  return `${hh}:${String(mm).padStart(2, '0')}`
+})
 const unitLabel = computed(() => cadenceInterval.value === 1 ? cadenceUnit.value : `${cadenceUnit.value}s`)
 const measuredGoalUnit = computed(() => goalValue.value === 1 && goalUnit.value.trim().toLowerCase() === 'times' ? 'time' : goalUnit.value)
 const trackingSummary = computed(() => {
   if (trackingMode.value === 'boolean') {
     return `${direction.value === 'at-most' ? 'Avoid' : 'Do'} ${booleanCount.value} ${booleanCount.value === 1 ? 'time' : 'times'} every ${booleanInterval.value} ${booleanInterval.value === 1 ? booleanUnit.value : `${booleanUnit.value}s`}`
   }
-  return `${direction.value === 'at-most' ? 'At most' : 'At least'} ${goalValue.value} ${measuredGoalUnit.value || measurementCategory.value} every ${cadenceInterval.value} ${unitLabel.value}`
+  const goal = preservesCompositeTime.value
+    ? compositeTimeGoalLabel.value
+    : `${goalValue.value} ${measuredGoalUnit.value || measurementCategory.value}`
+  return `${direction.value === 'at-most' ? 'At most' : 'At least'} ${goal} every ${cadenceInterval.value} ${unitLabel.value}`
 })
 
 function reset() {
+  hydrating.value = true
   step.value = 1
   title.value = ''
   description.value = ''
@@ -80,18 +107,68 @@ function reset() {
   endDate.value = ''
   error.value = null
   saving.value = false
+  applyScope.value = 'future'
+  originalMeasured.value = null
+  baseline.value = ''
+  hydrating.value = false
 }
 
-watch(() => createOpen.value, (open) => {
-  if (open) reset()
+function hydrate(habit: Habit) {
+  reset()
+  hydrating.value = true
+  const config = habit.currentConfig
+  title.value = habit.title
+  description.value = habit.description ?? ''
+  startDate.value = habit.startDate
+  endDate.value = habit.endDate ?? ''
+  missedEntryMode.value = habit.missedEntryMode
+  trackingMode.value = config?.trackingMode ?? 'boolean'
+  direction.value = config?.direction ?? 'at-least'
+
+  if (config?.trackingMode === 'boolean' && config.boolean) {
+    booleanCount.value = config.boolean.count
+    booleanInterval.value = config.boolean.interval
+    booleanUnit.value = config.boolean.unit
+    oncePerDay.value = Boolean(config.boolean.oncePerDay)
+  }
+
+  if (config?.trackingMode === 'measured' && config.measured) {
+    const measured = config.measured
+    originalMeasured.value = structuredClone(measured)
+    measurementCategory.value = measured.category
+    cadenceInterval.value = measured.cadenceInterval
+    cadenceUnit.value = measured.cadenceUnit
+    if (measured.category === 'count') {
+      goalValue.value = measured.everyCount ?? 1
+      goalUnit.value = measured.countLabelPlural || measured.countLabelSingular || 'times'
+    } else if (measured.category === 'time') {
+      goalValue.value = measured.goalValue ?? 1
+      goalUnit.value = measured.goalUnit || measured.unit || (measured.timeFormat === 'hours' ? 'hr' : 'min')
+    } else {
+      goalValue.value = measured.goalValue ?? 1
+      goalUnit.value = measured.goalUnit || measured.unit || ''
+    }
+  }
+
+  hydrating.value = false
+  baseline.value = JSON.stringify(buildHabit())
+}
+
+watch(flowOpen, (open) => {
+  if (!open) return
+  const habit = targetHabit.value as Habit | null
+  if (mode.value === 'edit' && habit) hydrate(habit)
+  else reset()
 })
 
 watch(measurementCategory, (category) => {
+  if (hydrating.value) return
+  originalMeasured.value = null
   const defaults: Record<string, string> = {
     count: 'times', time: 'min', distance: 'km', volume: 'ml', weight: 'kg', energy: 'kcal', money: '$'
   }
   goalUnit.value = defaults[category] ?? ''
-})
+}, { flush: 'sync' })
 
 function requestClose() {
   if (saving.value) return
@@ -128,7 +205,16 @@ function back() {
 }
 
 function buildHabit(): ModalHabit {
-  const measurement = measurementCategory.value === 'count'
+  const measurement = preservesCompositeTime.value
+    ? {
+        ...structuredClone(originalMeasured.value),
+        format: originalMeasured.value?.timeFormat,
+        parts: originalMeasured.value?.goalParts,
+        cadenceInterval: cadenceInterval.value,
+        cadenceUnit: cadenceUnit.value,
+        cadence: { interval: cadenceInterval.value, unit: cadenceUnit.value }
+      }
+    : measurementCategory.value === 'count'
     ? {
         category: 'count',
         count: { amount: goalValue.value, labels: { singular: goalUnit.value || 'time', plural: goalUnit.value || 'times' } },
@@ -167,13 +253,19 @@ function buildHabit(): ModalHabit {
   }
 }
 
-async function createHabit() {
+async function saveHabit() {
   if (!validateCurrentStep() || saving.value) return
   saving.value = true
   error.value = null
   try {
-    await habitsApi.createFromModal(buildHabit())
-    toast.add({ title: 'Habit created', description: `${title.value.trim()} is ready to track.`, color: 'success' })
+    const habit = targetHabit.value as Habit | null
+    if (isEditMode.value && habit) {
+      await habitsApi.updateHabitFromModal(habit.id, buildHabit(), { applyScope: applyScope.value, original: habit })
+      toast.add({ title: 'Habit updated', color: 'success' })
+    } else {
+      await habitsApi.createFromModal(buildHabit())
+      toast.add({ title: 'Habit created', description: `${title.value.trim()} is ready to track.`, color: 'success' })
+    }
     reset()
     close()
   } catch (cause) {
@@ -182,7 +274,7 @@ async function createHabit() {
       step.value = 1
       error.value = 'A habit with this name already exists.'
     } else {
-      error.value = 'Could not create this habit. Your draft is still here.'
+      error.value = `Could not ${isEditMode.value ? 'update' : 'create'} this habit. Your changes are still here.`
     }
   } finally {
     saving.value = false
@@ -191,7 +283,12 @@ async function createHabit() {
 </script>
 
 <template>
-  <MobileFullscreenModal v-model:open="createOpen" title="New Habit" description="Create a habit in five short steps" :dismissible="false">
+  <MobileFullscreenModal
+    v-model:open="flowOpen"
+    :title="isEditMode ? 'Edit Habit' : 'New Habit'"
+    :description="isEditMode ? 'Update this habit in five short steps' : 'Create a habit in five short steps'"
+    :dismissible="false"
+  >
     <template #header>
       <div class="mobile-habit-wizard-header">
         <UButton class="size-11 justify-center" color="neutral" variant="ghost" size="sm" square icon="i-lucide-x" aria-label="Close" :disabled="saving" @click="requestClose" />
@@ -254,12 +351,15 @@ async function createHabit() {
           <UFormField label="Measurement">
             <USelect v-model="measurementCategory" :items="measurementCategories" value-key="value" label-key="label" class="w-full" />
           </UFormField>
-          <div class="mobile-habit-goal-control">
+          <div v-if="!preservesCompositeTime" class="mobile-habit-goal-control">
             <UButton color="neutral" variant="soft" square icon="i-lucide-minus" aria-label="Decrease goal" @click="goalValue = Math.max(1, goalValue - 1)" />
             <UInput v-model.number="goalValue" type="number" min="0.01" inputmode="decimal" aria-label="Goal value" />
             <UButton color="neutral" variant="soft" square icon="i-lucide-plus" aria-label="Increase goal" @click="goalValue += 1" />
           </div>
-          <UFormField label="Unit"><UInput v-model="goalUnit" class="w-full" placeholder="glasses" /></UFormField>
+          <UFormField v-if="!preservesCompositeTime" label="Unit"><UInput v-model="goalUnit" class="w-full" placeholder="glasses" /></UFormField>
+          <div v-else class="mobile-habit-toggle-row">
+            <div><strong>Time goal</strong><p>{{ compositeTimeGoalLabel }} · preserved from web</p></div>
+          </div>
           <div class="mobile-habit-inline-fields"><span>Every</span><UInput v-model.number="cadenceInterval" type="number" min="1" inputmode="numeric" aria-label="Cadence interval" /><USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" aria-label="Cadence period" /></div>
         </template>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
@@ -277,11 +377,17 @@ async function createHabit() {
           <UFormField label="Start date"><UInput v-model="startDate" type="date" class="w-full" /></UFormField>
           <UFormField label="End date" hint="Optional"><UInput v-model="endDate" type="date" class="w-full" /></UFormField>
         </div>
+        <UFormField v-if="isEditMode && hasEntries" label="Apply goal changes">
+          <div class="mobile-habit-segmented">
+            <UButton block color="neutral" :variant="applyScope === 'future' ? 'solid' : 'ghost'" @click="applyScope = 'future'">From today</UButton>
+            <UButton block color="neutral" :variant="applyScope === 'history' ? 'solid' : 'ghost'" @click="applyScope = 'history'">All history</UButton>
+          </div>
+        </UFormField>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
       </section>
 
       <section v-else class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><span>Review</span><h2>Ready to go</h2><p>Check the habit before creating it.</p></div>
+        <div class="mobile-habit-wizard-copy"><span>Review</span><h2>{{ isEditMode ? 'Ready to save' : 'Ready to go' }}</h2><p>Check the habit before {{ isEditMode ? 'saving your changes' : 'creating it' }}.</p></div>
         <div class="mobile-habit-review">
           <span><UIcon :name="trackingMode === 'boolean' ? 'i-lucide-square-check-big' : 'i-lucide-ruler'" class="size-6" /></span>
           <h3>{{ title }}</h3>
@@ -296,12 +402,12 @@ async function createHabit() {
       <div class="grid grid-cols-[44px_minmax(0,1fr)] gap-2">
         <UButton color="neutral" variant="ghost" square icon="i-lucide-chevron-left" aria-label="Previous step" :disabled="step === 1 || saving" @click="back" />
         <UButton v-if="step < 5" block color="primary" variant="solid" trailing-icon="i-lucide-chevron-right" label="Continue" class="min-h-11" @click="next" />
-        <UButton v-else block color="primary" variant="solid" icon="i-lucide-check" label="Create Habit" class="min-h-11" :loading="saving" @click="createHabit" />
+        <UButton v-else block color="primary" variant="solid" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="min-h-11" :loading="saving" @click="saveHabit" />
       </div>
     </template>
   </MobileFullscreenModal>
 
-  <UModal v-model:open="discardOpen" title="Discard this habit?" description="Your unfinished habit will not be saved." :ui="{ content: 'max-w-[20rem] rounded-xl' }">
+  <UModal v-model:open="discardOpen" :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'" :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'" :ui="{ content: 'max-w-[20rem] rounded-xl' }">
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton color="neutral" variant="ghost" label="Keep editing" @click="discardOpen = false" />
