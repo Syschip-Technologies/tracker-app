@@ -791,6 +791,18 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   background: var(--mobile-ledger-page);
 }
 
+/* Settings owns its scroll viewport so the sticky header remains inside the
+   usable native window without changing scrolling for other app surfaces. */
+.mobile-app-frame[data-has-bottom-tabs="true"] .mobile-settings-scroll-viewport {
+  height: calc(100dvh - var(--native-safe-area-top) - var(--mobile-tabbar-height) - var(--mobile-tabbar-overhang) - var(--mobile-home-indicator-height) - var(--native-safe-area-bottom));
+  min-height: 0;
+}
+
+.mobile-app-frame[data-has-bottom-tabs="false"] .mobile-settings-scroll-viewport {
+  height: calc(100dvh - var(--native-safe-area-top) - var(--native-safe-area-bottom));
+  min-height: 0;
+}
+
 .mobile-page {
   min-height: 100%;
   padding: 16px var(--mobile-page-x);

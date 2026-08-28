@@ -30,7 +30,7 @@ const confirmSignOut = async () => {
 </script>
 
 <template>
-  <MobileScrollSurface :padded="false">
+  <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
     <div class="mobile-settings-page mobile-settings-root">
       <MobileSettingsHeader title="Settings" />
 

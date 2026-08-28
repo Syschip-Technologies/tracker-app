@@ -70,7 +70,7 @@ const finishPointerReorder = (event: PointerEvent) => {
 </script>
 
 <template>
-  <MobileScrollSurface :padded="false">
+  <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
     <div class="mobile-settings-page">
       <MobileSettingsHeader :title="isNew ? 'New Status Group' : 'Edit Status Group'" back-to="/app/settings/journal">
         <template #actions>
