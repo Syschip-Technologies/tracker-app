@@ -986,14 +986,18 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   border-color: transparent;
 }
 
-.mobile-ledger-card.mobile-today-journal.home-dashboard-card > .mobile-ledger-card-header {
-  min-height: 48px;
-  padding: 4px 6px;
-  background-color: color-mix(
+.mobile-today-journal {
+  --mobile-today-journal-header-bg: color-mix(
     in srgb,
     var(--mobile-today-journal-header-accent) var(--journal-card-tint-strength),
     var(--mobile-ledger-header)
   );
+}
+
+.mobile-ledger-card.mobile-today-journal.home-dashboard-card > .mobile-ledger-card-header {
+  min-height: 48px;
+  padding: 4px 6px;
+  background-color: var(--mobile-today-journal-header-bg);
   color: var(--mobile-ledger-header-text);
   transition: background-color 180ms ease;
 }
@@ -1071,7 +1075,7 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   box-shadow: none;
 }
 .mobile-today-journal .mobile-today-summary:focus {
-  border-color: color-mix(in srgb, var(--ui-primary) 58%, var(--mobile-today-journal-field-border));
+  border-color: var(--mobile-today-journal-header-bg);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-primary) 28%, transparent);
 }
 
@@ -1568,8 +1572,8 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
   box-shadow: var(--mobile-ledger-header-shadow);
 }
 
-.mobile-habit-sheet-handle { width: 72px; height: 20px; margin: -4px auto 0; border-radius: 999px; touch-action: none; cursor: grab; }
-.mobile-habit-sheet-handle::after { content: ""; display: block; width: 44px; height: 4px; margin: 7px auto 0; border-radius: 999px; background: color-mix(in srgb, var(--mobile-ledger-header-text) 26%, transparent); }
+.mobile-habit-sheet-handle { width: 64px; height: 10px; margin: -2px auto 0; border-radius: 999px; touch-action: none; cursor: grab; }
+.mobile-habit-sheet-handle::after { content: ""; display: block; width: 40px; height: 3px; margin: 3px auto 0; border-radius: 999px; background: color-mix(in srgb, var(--mobile-ledger-header-text) 26%, transparent); }
 
 .mobile-habit-sheet-heading { position: relative; min-height: 44px; margin-top: 22px; padding-inline: 44px; text-align: center; }
 .mobile-habit-sheet-heading h2 { font-family: var(--font-display); font-size: 20px; font-weight: 800; line-height: 1.15; color: var(--mobile-today-sheet-text); }
@@ -1578,8 +1582,9 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 .mobile-habit-boolean-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 34px; }
 .mobile-habit-boolean-options button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--mobile-today-sheet-border); border-radius: 12px; color: var(--mobile-today-sheet-muted); font-size: 12px; font-weight: 700; transition: transform 120ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
 .mobile-habit-boolean-options button:active { transform: scale(0.98); }
-.mobile-habit-boolean-options button[data-selected="true"][data-tone="success"] { border-color: color-mix(in srgb, var(--color-emerald-500) 58%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-emerald-500) 15%, var(--mobile-today-sheet-bg)); color: var(--color-emerald-600); }
-.mobile-habit-boolean-options button[data-selected="true"][data-tone="error"] { border-color: color-mix(in srgb, var(--color-red-500) 58%, var(--mobile-today-sheet-border)); background: color-mix(in srgb, var(--color-red-500) 13%, var(--mobile-today-sheet-bg)); color: var(--color-red-600); }
+.mobile-habit-boolean-options button[data-selected="true"] { border: 0; border-radius: 0; }
+.mobile-habit-boolean-options button[data-selected="true"][data-tone="success"] { background: var(--habit-tile-success-bg); color: var(--journal-green-text); }
+.mobile-habit-boolean-options button[data-selected="true"][data-tone="error"] { background: var(--habit-tile-error-bg); color: var(--journal-red-text); }
 .mobile-habit-clear-entry { position: absolute; top: 0; right: 0; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 10px; color: var(--mobile-today-sheet-muted); transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease; }
 .mobile-habit-clear-entry:disabled { opacity: 0.38; }
 .mobile-habit-clear-entry:active { background: color-mix(in srgb, var(--ui-primary) 8%, transparent); }

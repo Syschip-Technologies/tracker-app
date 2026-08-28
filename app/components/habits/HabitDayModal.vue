@@ -1019,7 +1019,7 @@ watch(total, (value, previous) => {
               @pointerup="finishMobileSheetDrag"
               @pointercancel="finishMobileSheetDrag"
             />
-            <div class="flex min-h-14 items-center justify-center">
+            <div class="flex min-h-12 items-center justify-center">
               <div class="flex min-w-0 touch-pan-x items-center justify-center">
                 <UButton
                   icon="i-lucide-chevron-left"
@@ -1059,7 +1059,7 @@ watch(total, (value, previous) => {
               aria-label="Clear entry"
               title="Clear entry"
               @click="clearMobileDay"
-            ><UIcon name="i-lucide-circle-x" class="size-6" /></button>
+            ><UIcon name="i-solar-backspace-linear" class="size-6" /></button>
           </div>
 
           <template v-if="trackingMode === 'boolean' && isOncePerDay">
