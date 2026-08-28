@@ -10,17 +10,16 @@ const props = withDefaults(defineProps<{
   dismissible?: boolean
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
-  hideScrollbar?: boolean
 }>(), {
   dismissible: true,
   footerVisible: true,
-  hideScrollbar: false,
   saveState: null
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile dialog')
 const accessibleDescription = computed(() => props.description || 'Full screen mobile dialog')
 useMobileOverlayBack(open, () => { open.value = false })
+useFullscreenViewportLock(open)
 </script>
 
 <template>
@@ -38,21 +37,22 @@ useMobileOverlayBack(open, () => { open.value = false })
     <slot name="trigger" />
 
     <template #content>
-      <div class="flex min-h-dvh flex-col bg-[color:var(--mobile-ledger-page)] text-default">
+      <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
         <slot name="header">
-          <div class="flex min-h-[58px] shrink-0 items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-3.5 pt-[var(--native-safe-area-top)]">
+          <header class="mobile-fullscreen-page-header">
+            <div class="mobile-fullscreen-page-header-inner">
             <slot name="close">
               <UButton
                 color="neutral"
                 variant="soft"
                 square
                 icon="i-lucide-x"
-                class="mobile-icon-button mobile-icon-button--touch"
+                class="mobile-icon-button"
                 aria-label="Close"
                 @click="open = false"
               />
             </slot>
-            <div class="min-w-0 flex-1 text-center">
+            <div class="mobile-fullscreen-page-header-copy">
               <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ accessibleTitle }}</h2>
               <p v-if="props.description" class="truncate text-[11px] text-[color:var(--mobile-ledger-muted)]">{{ props.description }}</p>
             </div>
@@ -61,7 +61,8 @@ useMobileOverlayBack(open, () => { open.value = false })
                 Done
               </button>
             </slot>
-          </div>
+            </div>
+          </header>
         </slot>
         <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-3.5">
           <MobileSavingState :state="props.saveState" inline />
@@ -70,7 +71,7 @@ useMobileOverlayBack(open, () => { open.value = false })
           <div v-if="$slots['content-header']" class="shrink-0">
             <slot name="content-header" />
           </div>
-          <div class="mobile-fullscreen-modal-scroll min-h-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:auto]" :data-hide-scrollbar="props.hideScrollbar ? 'true' : undefined">
+          <div class="mobile-fullscreen-modal-scroll min-h-0 flex-1 overflow-x-clip overflow-y-auto">
             <slot />
           </div>
         </div>

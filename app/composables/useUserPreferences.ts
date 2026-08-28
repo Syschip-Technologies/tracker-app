@@ -179,6 +179,7 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
 export function useUserPreferences() {
   const nuxtApp = useNuxtApp();
   const appApi = useAppApi();
+  const appConfig = useAppConfig() as { ui?: { colors?: Record<string, string> } };
   const normalizeThemeMode = (value: string | null | undefined): 'light' | 'dark' | null => {
     return value === 'light' || value === 'dark' ? value : null;
   };
@@ -395,13 +396,12 @@ export function useUserPreferences() {
 
   const getCurrentConfiguredNeutral = () => {
     if (!import.meta.client) return null;
-    const app = useAppConfig() as { ui?: { colors?: Record<string, string> } };
-    return typeof app.ui?.colors?.neutral === 'string' ? app.ui.colors.neutral : null;
+    return typeof appConfig.ui?.colors?.neutral === 'string' ? appConfig.ui.colors.neutral : null;
   };
 
   const applyNeutralPalette = (palette: NeutralPalette) => {
     if (!import.meta.client) return;
-    const app = useAppConfig() as any;
+    const app = appConfig;
     if (!app.ui) app.ui = {};
     const effectivePalette = resolveNeutralPalette(palette);
     const currentConfiguredNeutral = getCurrentConfiguredNeutral();

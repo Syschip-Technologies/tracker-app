@@ -53,7 +53,7 @@ const alternateView = computed(() => props.view === 'list'
         size="sm"
         color="neutral"
         variant="soft"
-        class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
+        class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
         aria-label="Search journal"
         @click="emit('search')"
       />
@@ -62,7 +62,7 @@ const alternateView = computed(() => props.view === 'list'
         size="sm"
         color="neutral"
         variant="soft"
-        class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
+        class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
         :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
         @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
       />
@@ -71,7 +71,7 @@ const alternateView = computed(() => props.view === 'list'
         size="sm"
         color="neutral"
         variant="soft"
-        class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header"
+        class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
         :aria-label="`Switch to ${alternateView.label} view`"
         @click="emit('update:view', alternateView.value)"
       />

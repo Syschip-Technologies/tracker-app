@@ -13,6 +13,7 @@ const emit = defineEmits<{
 }>()
 
 const activeTab = ref<'progress' | 'chart'>('progress')
+const todayKey = useTodayKeyState()
 const chartMounted = ref(false)
 const selectedKey = ref<string | null>(null)
 const tabs = [
@@ -120,10 +121,10 @@ onMounted(() => {
   void document.fonts?.ready.then(() => fitRingMetric())
 })
 const selectedDateKey = computed(() => {
-  if (selectedIsCurrent.value) return useTodayKeyState().value
+  if (selectedIsCurrent.value) return todayKey.value
   const key = selectedItem.value?.key
-  if (!key) return useTodayKeyState().value
-  return key.includes(':') ? key.split(':').at(-1) || useTodayKeyState().value : key
+  if (!key) return todayKey.value
+  return key.includes(':') ? key.split(':').at(-1) || todayKey.value : key
 })
 const selectedLogLabel = computed(() => selectedIsCurrent.value
   ? 'Log today'
@@ -211,12 +212,11 @@ watch(open, value => {
     :description="goalText"
     :dismissible="false"
     :footer-visible="activeTab === 'progress'"
-    hide-scrollbar
     @after:leave="emit('after:leave')"
   >
     <template #header>
-      <header class="mobile-habit-detail-page-header">
-        <div class="mobile-habit-detail-page-header-inner">
+      <header class="mobile-fullscreen-page-header mobile-habit-detail-page-header">
+        <div class="mobile-fullscreen-page-header-inner mobile-habit-detail-page-header-inner">
           <UButton
             class="mobile-icon-button mobile-icon-button--header directional-chevron-button justify-self-start"
             color="neutral"
@@ -227,13 +227,13 @@ watch(open, value => {
             aria-label="Back to habits"
             @click="open = false"
           />
-          <div class="min-w-0 text-center">
+          <div class="mobile-fullscreen-page-header-copy">
             <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-white">{{ summary.title }}</h2>
             <p v-if="goalText" class="mt-1 truncate text-[10.5px] font-semibold leading-tight text-[color:var(--mobile-ledger-header-muted)]">{{ goalText }}</p>
           </div>
           <UDropdownMenu :items="[ [{ label: 'Edit habit', icon: 'i-lucide-pencil', onSelect: editHabit }, { label: 'Delete habit', icon: 'i-lucide-trash-2', color: 'error', onSelect: deleteHabit }] ]">
             <UButton
-              class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header justify-self-end"
+              class="mobile-icon-button mobile-icon-button--header justify-self-end"
               color="neutral"
               variant="soft"
               size="xs"
@@ -366,7 +366,7 @@ watch(open, value => {
     <template #footer>
       <div class="grid grid-cols-[minmax(0,1fr)_44px] gap-2">
         <UButton block color="primary" variant="solid" icon="i-lucide-plus" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
-        <UButton color="neutral" variant="soft" square icon="i-lucide-pencil" aria-label="Edit habit" class="mobile-icon-button mobile-icon-button--touch" @click="editHabit" />
+        <UButton color="neutral" variant="soft" square icon="i-lucide-pencil" aria-label="Edit habit" class="mobile-icon-button justify-self-center" @click="editHabit" />
       </div>
     </template>
   </MobileFullscreenModal>

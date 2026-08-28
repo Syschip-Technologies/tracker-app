@@ -79,6 +79,7 @@ const {
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 const appApi = useAppApi();
+const createMultipartUploader = useAppMultipartUpload();
 
 const {
   phases,
@@ -513,7 +514,7 @@ const uploadAndAttachStoryMedia = async (args: {
   });
 
   const prefix = `users/${userId}/media/${mediaId}`;
-  const uploader = useMultipartUpload('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
+  const uploader = createMultipartUploader('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
 
   let originalPathname: string | null = null;
   let thumbPathname: string | null = null;

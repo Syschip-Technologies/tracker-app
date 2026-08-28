@@ -89,6 +89,7 @@ export function useHabitsApi() {
   const { isDemoMode } = useDemoMode();
   const { weekStartsOn } = useUserPreferences();
   const habitEntries = useHabitEntries();
+  const chartCache = useHabitChartCache();
   const user = useSupabaseUser();
   const isClient = import.meta.client;
 
@@ -529,7 +530,6 @@ export function useHabitsApi() {
       }
 
       if (shouldCreateConfig) {
-        const chartCache = useHabitChartCache();
         const createdConfig = await appApi.fetchApi<Habit['currentConfig']>(`/api/habits/${habitId}/configs`, {
           method: 'POST',
           body: nextConfig

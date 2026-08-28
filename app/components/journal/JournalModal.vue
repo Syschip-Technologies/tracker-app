@@ -27,6 +27,8 @@ const MEDIA_STORAGE_KEY_PREFIX = 'tracker.media.v1';
 const SLIDESHOW_PRELOAD_LIMIT = 48;
 const SLIDESHOW_VIDEO_PRELOAD_LIMIT = 4;
 const appApi = useAppApi();
+const runtimeConfig = useRuntimeConfig();
+const createMultipartUploader = useAppMultipartUpload();
 
 const props = defineProps<{
   isOpen: boolean;
@@ -1513,7 +1515,7 @@ async function uploadPreparedOnce(item: UploadItem) {
   }
 
   const prefix = `users/${userId}/media/${item.mediaId}`;
-  const uploader = useMultipartUpload('/api/media/blob', {
+  const uploader = createMultipartUploader('/api/media/blob', {
     concurrent: item.mediaKind === 'video' ? 1 : 2,
     maxRetry: 0,
     prefix
@@ -1865,10 +1867,9 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
       }
     });
 
-    const cfg = useRuntimeConfig();
     const configuredBase =
-      (typeof cfg.public?.phoneUploadBaseUrl === 'string' && cfg.public.phoneUploadBaseUrl.trim())
-        ? cfg.public.phoneUploadBaseUrl.trim()
+      (typeof runtimeConfig.public?.phoneUploadBaseUrl === 'string' && runtimeConfig.public.phoneUploadBaseUrl.trim())
+        ? runtimeConfig.public.phoneUploadBaseUrl.trim()
         : '';
 
     if (!configuredBase && !phoneLocalhostHintShown) {

@@ -9,6 +9,7 @@ import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 
 const appApi = useAppApi();
+const runtimeConfig = useRuntimeConfig();
 
 type DraftMediaFile = {
   id: string;
@@ -464,10 +465,9 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
       }
     });
 
-    const cfg = useRuntimeConfig();
     const configuredBase =
-      (typeof cfg.public?.phoneUploadBaseUrl === 'string' && cfg.public.phoneUploadBaseUrl.trim())
-        ? cfg.public.phoneUploadBaseUrl.trim()
+      (typeof runtimeConfig.public?.phoneUploadBaseUrl === 'string' && runtimeConfig.public.phoneUploadBaseUrl.trim())
+        ? runtimeConfig.public.phoneUploadBaseUrl.trim()
         : '';
 
     if (!configuredBase && !phoneLocalhostHintShown) {

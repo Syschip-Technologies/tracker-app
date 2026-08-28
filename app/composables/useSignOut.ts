@@ -62,13 +62,16 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T
   }
 }
 
-const cleanupNativeSignOutState = async (authorizationToken?: string | null) => {
+const cleanupNativeSignOutState = async (
+  native: ReturnType<typeof useNativeCapabilities>,
+  authorizationToken?: string | null
+) => {
   if (!isCapacitorNativeRuntime()) {
     return
   }
 
   try {
-    await withTimeout(useNativeCapabilities().revokeDeviceToken(authorizationToken), NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS)
+    await withTimeout(native.revokeDeviceToken(authorizationToken), NATIVE_SIGN_OUT_CLEANUP_TIMEOUT_MS)
   } catch (error) {
     console.warn('[native] sign-out cleanup did not finish before redirect', error)
   }
@@ -78,6 +81,7 @@ export const useSignOut = () => {
   const supabase = useSupabaseClient()
   const toast = useToast()
   const router = useRouter()
+  const native = useNativeCapabilities()
 
   const signingOut = ref(false)
 
@@ -130,12 +134,12 @@ export const useSignOut = () => {
       }
       if (!sessionResult.data.session) {
         clearClientAuthState()
-        void cleanupNativeSignOutState()
+        void cleanupNativeSignOutState(native)
         await redirectToLogin()
         return 'success'
       }
 
-      const nativeCleanup = cleanupNativeSignOutState(sessionResult.data.session.access_token)
+      const nativeCleanup = cleanupNativeSignOutState(native, sessionResult.data.session.access_token)
 
       // Fast local sign-out to avoid network hangs
       try {
