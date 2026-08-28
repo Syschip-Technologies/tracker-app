@@ -291,7 +291,7 @@ async function saveHabit() {
   >
     <template #header>
       <div class="mobile-habit-wizard-header">
-        <UButton class="size-11 justify-center" color="neutral" variant="ghost" size="sm" square icon="i-lucide-x" aria-label="Close" :disabled="saving" @click="requestClose" />
+        <UButton class="mobile-icon-button mobile-icon-button--touch" color="neutral" variant="soft" size="sm" square icon="i-lucide-x" aria-label="Close" :disabled="saving" @click="requestClose" />
         <div
           class="mobile-habit-wizard-progress"
           role="progressbar"
@@ -400,7 +400,7 @@ async function saveHabit() {
 
     <template #footer>
       <div class="grid grid-cols-[44px_minmax(0,1fr)] gap-2">
-        <UButton color="neutral" variant="ghost" square icon="i-lucide-chevron-left" aria-label="Previous step" :disabled="step === 1 || saving" @click="back" />
+        <UButton color="neutral" variant="soft" square icon="i-lucide-chevron-left" aria-label="Previous step" class="mobile-icon-button mobile-icon-button--touch" :disabled="step === 1 || saving" @click="back" />
         <UButton v-if="step < 5" block color="primary" variant="solid" trailing-icon="i-lucide-chevron-right" label="Continue" class="min-h-11" @click="next" />
         <UButton v-else block color="primary" variant="solid" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="min-h-11" :loading="saving" @click="saveHabit" />
       </div>

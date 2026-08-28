@@ -179,7 +179,6 @@ const mediaLauncherDescription = computed(() => {
   ].filter(Boolean)
   return labels.join(' · ')
 })
-const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
 const uploadFailureSummary = computed(() => {
   const count = failedUploadFiles.value.length
   return count === 1 ? 'One upload could not be added.' : `${count} uploads could not be added.`
@@ -948,24 +947,24 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'justify-self-start rounded-lg transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
+          :class="['mobile-icon-button mobile-icon-button--compact mobile-icon-button--header justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
           :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
         <div
-          class="flex min-w-0 touch-pan-x items-center justify-center"
+          class="flex min-w-0 touch-pan-x items-center justify-center gap-2"
         >
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
-            variant="link"
-            class="-mr-1 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            variant="soft"
+            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header shrink-0"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
-          <div class="min-w-0 px-0.5 text-center">
+          <div class="min-w-0 text-center">
             <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
             <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
           </div>
@@ -973,8 +972,8 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
-            variant="link"
-            class="-ml-1 size-11 shrink-0 justify-center rounded-lg !border-0 !bg-transparent !ring-0 !text-white hover:!border-0 hover:!bg-transparent hover:!ring-0 active:!border-0 active:!bg-transparent active:!ring-0 disabled:!border-0 disabled:!bg-transparent disabled:!ring-0 disabled:!text-white/30 disabled:!opacity-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white"
+            variant="soft"
+            class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header shrink-0"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -985,7 +984,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'justify-self-end rounded-lg']"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header justify-self-end"
           :loading="uploading"
           aria-label="Close journal entry"
           @click="close"

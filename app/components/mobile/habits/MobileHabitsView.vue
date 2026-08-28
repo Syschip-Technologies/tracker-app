@@ -33,6 +33,8 @@ const emit = defineEmits<{
 
 const selected = ref<HabitCardSummary | null>(null)
 const detailOpen = ref(false)
+type PendingDetailAction = { type: 'edit' | 'delete'; habitId: string }
+const pendingDetailAction = ref<PendingDetailAction | null>(null)
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
   'due-today': true,
   'in-progress': true,
@@ -53,16 +55,23 @@ const loggedTodayPercent = computed(() => todayActivity.value.length
 const zeroProgressMessage = computed(() => todayActivity.value.length
   ? 'Start with one small win!'
   : 'Nothing scheduled today')
-const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20'
-
 function openDetail(card: HabitCardSummary) {
   selected.value = card
   detailOpen.value = true
 }
 
-function emitAndClose(type: 'edit' | 'delete', habitId: string) {
+function requestDetailAction(type: PendingDetailAction['type'], habitId: string) {
+  if (pendingDetailAction.value) return
+  pendingDetailAction.value = { type, habitId }
   detailOpen.value = false
-  emit(type, habitId)
+}
+
+function handleDetailAfterLeave() {
+  const action = pendingDetailAction.value
+  if (!action) return
+  pendingDetailAction.value = null
+  if (action.type === 'edit') emit('edit', action.habitId)
+  else emit('delete', action.habitId)
 }
 </script>
 
@@ -71,8 +80,8 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
     <header class="mobile-habits-header -mt-[var(--native-safe-area-top)] px-[var(--mobile-page-x)] pb-3 pt-[max(8px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
       <div class="flex items-center gap-2">
         <h1 class="min-w-0 flex-1 font-display text-xl font-black tracking-tight">Habits</h1>
-        <UButton :class="[headerButtonClass, 'size-9 justify-center rounded-xl']" color="neutral" variant="soft" size="sm" square icon="i-lucide-list-restart" aria-label="Manage habits" @click="emit('manage')" />
-        <UButton :class="[headerButtonClass, 'size-9 justify-center rounded-xl']" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add habit" @click="emit('add')" />
+        <UButton class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-list-restart" aria-label="Manage habits" @click="emit('manage')" />
+        <UButton class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add habit" @click="emit('add')" />
       </div>
     </header>
 
@@ -140,8 +149,7 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
               size="xs"
               color="neutral"
               variant="soft"
-              class="mobile-habits-section-toggle size-6 justify-center rounded-full p-0 text-[color:var(--mobile-ledger-muted)]"
-              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3 shrink-0' }"
+              class="mobile-habits-section-toggle mobile-icon-button mobile-icon-button--small"
               :aria-label="expanded[section.key] ? `Collapse ${section.title}` : `Expand ${section.title}`"
               :aria-expanded="expanded[section.key]"
               @click="expanded[section.key] = !expanded[section.key]"
@@ -167,8 +175,9 @@ function emitAndClose(type: 'edit' | 'delete', habitId: string) {
       v-model:open="detailOpen"
       :summary="selected"
       @log="emit('log', $event)"
-      @edit="emitAndClose('edit', $event)"
-      @delete="emitAndClose('delete', $event)"
+      @edit="requestDetailAction('edit', $event)"
+      @delete="requestDetailAction('delete', $event)"
+      @after:leave="handleDetailAfterLeave"
     />
   </div>
 </template>

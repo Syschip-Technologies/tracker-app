@@ -21,10 +21,10 @@ const resolvedBackTo = computed(() => {
         v-if="resolvedBackTo"
         :to="resolvedBackTo"
         color="neutral"
-        variant="ghost"
+        variant="soft"
         icon="i-lucide-chevron-left"
         aria-label="Back"
-        class="mobile-settings-back"
+        class="mobile-settings-back mobile-icon-button mobile-icon-button--touch"
       />
     </div>
     <h1>{{ title }}</h1>

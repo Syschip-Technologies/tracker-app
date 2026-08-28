@@ -1,5 +1,8 @@
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{
+  'after:leave': []
+}>()
 
 const props = withDefaults(defineProps<{
   title?: string
@@ -27,6 +30,7 @@ useMobileOverlayBack(open, () => { open.value = false })
     :title="accessibleTitle"
     :description="accessibleDescription"
     :dismissible="props.dismissible"
+    @after:leave="emit('after:leave')"
     :ui="{
       content: '!fixed !inset-0 h-dvh max-h-dvh w-screen max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none'
     }"
@@ -38,9 +42,15 @@ useMobileOverlayBack(open, () => { open.value = false })
         <slot name="header">
           <div class="flex min-h-[58px] shrink-0 items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-3.5 pt-[var(--native-safe-area-top)]">
             <slot name="close">
-              <button type="button" class="mobile-flat-icon-button" aria-label="Close" @click="open = false">
-                <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
-              </button>
+              <UButton
+                color="neutral"
+                variant="soft"
+                square
+                icon="i-lucide-x"
+                class="mobile-icon-button mobile-icon-button--touch"
+                aria-label="Close"
+                @click="open = false"
+              />
             </slot>
             <div class="min-w-0 flex-1 text-center">
               <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ accessibleTitle }}</h2>
