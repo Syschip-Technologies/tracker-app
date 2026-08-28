@@ -426,7 +426,8 @@ function formatProgressSummary(habit: Habit, actual: number, required: number | 
   const direction = normalizeDirection(habit.currentConfig?.direction);
   if (direction === 'at-most') {
     if (actual > required) return `Over by ${formatScalarForHabit(habit, actual - required)}`;
-    return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} remaining`;
+    if (required === 0) return 'Within limit';
+    return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} left`;
   }
 
   if (actual >= required) return `${formatScalarForHabit(habit, actual)} complete`;
@@ -1322,7 +1323,8 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
   if (!habit) return;
   modalOpeningId.value = habitId;
   try {
-    await fetchEntries([habitId], { from: dateKey, to: dateKey }, { force: true });
+    const period = getHabitPeriodBounds(habit, dateKey, { weekStartsOn: weekStartsOn.value })
+    await fetchEntries([habitId], { from: period.start, to: period.end }, { force: true });
     modalHabit.value = habit;
     modalDate.value = dateKey;
     modalOpen.value = true;
@@ -1340,6 +1342,22 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
 
 function openMobileHabitLog(payload: { habitId: string; dateKey: string }) {
   void openTodayModal(payload.habitId, payload.dateKey)
+}
+
+let modalDateRequest = 0
+async function updateModalDate(dateKey: string | null) {
+  if (!dateKey || !modalHabit.value) return
+  const habit = modalHabit.value
+  const request = ++modalDateRequest
+  const period = getHabitPeriodBounds(habit, dateKey, { weekStartsOn: weekStartsOn.value })
+  try {
+    await fetchEntries([habit.id], { from: period.start, to: period.end }, { force: true })
+    if (request === modalDateRequest && modalHabit.value?.id === habit.id) modalDate.value = dateKey
+  } catch (error) {
+    if (request !== modalDateRequest) return
+    console.error('[Habits] failed to refresh the selected day', error)
+    toast.add({ title: 'Could not load this day', description: 'Check your connection and try again.', color: 'error' })
+  }
 }
 
 function openChart(habitId: string) {
@@ -1737,6 +1755,7 @@ function handleSaved() {
         :habit="modalHabit"
         :date="modalDate"
         :mobile="useMobileShell"
+        @update:date="updateModalDate"
         @saved="handleSaved"
       />
 

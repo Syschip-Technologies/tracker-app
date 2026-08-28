@@ -105,15 +105,15 @@ const mobileCalendarDateLabel = computed(() => mobileDateValue.value
   ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(mobileDateValue.value)
   : '');
 
-const canMoveBackward = computed(() => Boolean(props.date));
+const canMoveBackward = computed(() => Boolean(props.date && (!props.habit?.startDate || props.date > props.habit.startDate)));
 const canMoveForward = computed(() => Boolean(props.date && props.date < today.value));
 
 function moveDate(days: number) {
-  if (!props.date || (days > 0 && !canMoveForward.value)) return;
+  if (!props.date || (days < 0 && !canMoveBackward.value) || (days > 0 && !canMoveForward.value)) return;
   const date = new Date(`${props.date}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   const next = date.toISOString().slice(0, 10);
-  if (next > today.value) return;
+  if (next > today.value || (props.habit?.startDate && next < props.habit.startDate)) return;
   flushMobileAutosave();
   emit('update:date', next);
   void haptics.selection();

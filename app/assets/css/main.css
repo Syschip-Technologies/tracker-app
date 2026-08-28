@@ -1214,7 +1214,7 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   padding: 7px 3px;
   border: 0;
   border-radius: 7px;
-  background: transparent;
+  background: var(--mobile-today-field);
   box-shadow: none;
   outline: none;
   font-size: 10.5px;
@@ -2237,14 +2237,15 @@ button.mobile-ledger-card:active,
 .mobile-habits-row-title { overflow: hidden; font-size: 13.5px; font-weight: 700; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; }
 .mobile-habits-row-streak { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; font-size: 10px; font-weight: 800; color: var(--habit-mark-warning); }
 .mobile-habits-row-progress {
-  width: 32px;
-  height: 5px;
+  width: 20px;
+  height: 20px;
   flex: 0 0 auto;
-  overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--mobile-ledger-faint) 22%, var(--mobile-habit-row-surface));
 }
-.mobile-habits-row-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--mobile-habit-row-accent); transition: width 220ms ease-out; }
+.mobile-habits-row-progress svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mobile-habits-row-progress-track { fill: color-mix(in srgb, var(--mobile-ledger-faint) 8%, var(--mobile-habit-row-surface)); }
+.mobile-habits-row-progress-slice { fill: var(--mobile-habit-row-accent); }
+.mobile-habits-row-progress-outline { fill: none; stroke: color-mix(in srgb, var(--mobile-habit-row-accent) 56%, var(--mobile-ledger-border)); stroke-width: 1.5; }
 .mobile-habits-row-check { width: 20px; height: 20px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--home-habit-accent-done); color: white; }
 .mobile-habits-row-metric {
   width: calc(var(--mobile-habit-metric-content-width, 5ch) + 18px);
@@ -2321,26 +2322,35 @@ button.mobile-ledger-card:active,
   .mobile-habit-detail-ring[data-goal-met="true"] .mobile-habit-detail-ring-value { animation: none; }
 }
 .mobile-habit-detail-streak { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 4px; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--habit-mark-warning) 46%, var(--mobile-ledger-border)); border-radius: 999px; background: color-mix(in srgb, var(--habit-mark-warning) 12%, var(--mobile-ledger-card)); font-size: 10.5px; font-weight: 800; color: var(--habit-mark-warning); }
+.mobile-habit-detail-streak[data-kind="progress"] { border-color: color-mix(in srgb, var(--mobile-habit-overview-accent) 30%, var(--mobile-ledger-border)); background: color-mix(in srgb, var(--mobile-habit-overview-accent) 8%, var(--mobile-ledger-card)); color: color-mix(in srgb, var(--mobile-habit-overview-accent) 72%, var(--mobile-ledger-heading)); }
 .mobile-habit-detail-section { margin-top: 15px; }
 .mobile-habit-detail-section > h3,
 .mobile-habits-manager section > h3 { margin: 0 3px 7px; font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--mobile-ledger-muted); }
 .mobile-habit-detail-section > h3 { text-align: center; }
+.mobile-habits-manager section > h3 { text-align: center; }
 .mobile-habit-recent-list { display: grid; gap: 6px; }
 .mobile-habit-detail-chart { width: 100%; min-width: 0; min-height: 100%; box-sizing: border-box; overflow-x: clip; padding: 12px var(--mobile-page-x); }
+.mobile-fullscreen-modal-scroll[data-hide-scrollbar="true"] { scrollbar-width: none; }
+.mobile-fullscreen-modal-scroll[data-hide-scrollbar="true"]::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 .mobile-embedded-habit-chart { min-width: 0; display: grid; gap: 0; overflow-x: clip; }
 .mobile-chart-range-controls { min-width: 0; display: flex; align-items: center; gap: 8px; margin-bottom: 11px; }
 .mobile-chart-range-menu-trigger { min-height: 34px; flex: 0 0 auto; justify-content: center; border-radius: 9px; font-size: 11px; font-weight: 750; }
+.mobile-chart-range-tabs { width: 100%; }
 .mobile-chart-window-pills { min-width: 0; display: flex; flex: 1; gap: 5px; overflow-x: auto; overscroll-behavior-x: contain; padding: 1px 1px 3px; scrollbar-width: none; }
 .mobile-chart-window-pills::-webkit-scrollbar { display: none; }
 .mobile-chart-window-pill { min-width: 38px; min-height: 32px; flex: 0 0 auto; justify-content: center; border-radius: 999px; padding-inline: 10px; font-size: 10.5px; font-weight: 800; }
-.mobile-embedded-chart-card { position: relative; min-width: 0; overflow: hidden; margin-bottom: 11px; padding: 14px 10px 9px; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
+.mobile-embedded-chart-card { position: relative; min-width: 0; overflow: hidden; margin-bottom: 11px; padding: 14px 10px 9px; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); touch-action: pan-y; }
 .mobile-embedded-chart-loading { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: inherit; background: color-mix(in srgb, var(--mobile-ledger-card) 74%, transparent); font-size: 11px; color: var(--mobile-ledger-muted); backdrop-filter: blur(2px); }
-.mobile-embedded-chart-plot { position: relative; min-width: 0; height: 192px; display: grid; grid-template-columns: repeat(var(--mobile-chart-columns, 1), minmax(0, 1fr)); align-items: end; gap: 5px; overflow-x: clip; padding: 4px 0 29px; border-bottom: 1px solid var(--mobile-ledger-divider); }
-.mobile-embedded-chart-column { position: relative; min-width: 0; width: 100%; height: 100%; display: flex; align-items: end; }
+.mobile-embedded-chart-frame { min-width: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px; }
+.mobile-embedded-chart-y-axis { min-width: 1.5rem; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0 29px; font-family: var(--font-display); font-size: 8.5px; font-weight: 650; line-height: 1; color: var(--mobile-ledger-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.mobile-embedded-chart-plot { position: relative; min-width: 0; height: 192px; display: grid; grid-template-columns: repeat(var(--mobile-chart-columns, 1), minmax(0, 1fr)); align-items: end; gap: 5px; overflow-x: clip; padding: 4px 0 29px; border-bottom: 1px solid var(--mobile-ledger-divider); border-left: 1px solid var(--mobile-ledger-divider); }
+.mobile-embedded-chart-plot::before { content: ""; position: absolute; inset: 4px 0 29px; z-index: 0; pointer-events: none; background: linear-gradient(to bottom, var(--mobile-ledger-divider) 1px, transparent 1px), linear-gradient(to bottom, transparent calc(50% - .5px), color-mix(in srgb, var(--mobile-ledger-divider) 72%, transparent) calc(50% - .5px), color-mix(in srgb, var(--mobile-ledger-divider) 72%, transparent) calc(50% + .5px), transparent calc(50% + .5px)); }
+.mobile-embedded-chart-column { position: relative; z-index: 1; min-width: 0; width: 100%; height: 100%; display: flex; align-items: end; }
 .mobile-embedded-chart-plot.is-dense { gap: 1px; }
 .mobile-embedded-chart-plot.is-dense .mobile-embedded-chart-bar { border-radius: 1px 1px 0 0; }
-.mobile-embedded-chart-column > small { position: absolute; bottom: -22px; left: 50%; max-width: 30px; overflow: hidden; transform: translateX(-50%); font-size: 7px; color: var(--mobile-ledger-faint); white-space: nowrap; }
+.mobile-embedded-chart-column > small { position: absolute; bottom: -22px; left: 50%; max-width: 38px; overflow: hidden; transform: translateX(-50%); font-family: var(--font-display); font-size: 8.5px; font-weight: 650; color: var(--mobile-ledger-muted); white-space: nowrap; }
+.mobile-embedded-chart-plot.is-dense .mobile-embedded-chart-column > small { font-size: 7.5px; }
 .mobile-embedded-chart-bar { width: 100%; min-height: 1px; border-radius: 3px 3px 1px 1px; background: var(--mobile-ledger-faint); }
 .mobile-embedded-chart-bar[data-tone="success"] { background: var(--home-habit-accent-done); }
 .mobile-embedded-chart-bar[data-tone="warning"] { background: var(--home-habit-accent-progress); }

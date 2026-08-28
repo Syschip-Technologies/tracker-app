@@ -120,11 +120,11 @@ async function restore(habit: Habit) {
 </script>
 
 <template>
-  <MobileFullscreenModal v-model:open="open" title="Manage Habits" description="Reorder and clean up your habit list">
+  <MobileFullscreenModal v-model:open="open" title="Manage Habits">
     <template #done><UButton color="primary" variant="ghost" label="Done" @click="open = false" /></template>
     <div class="mobile-habits-manager">
       <section>
-        <h3>Active · drag to reorder</h3>
+        <h3>Active</h3>
         <div class="mobile-habits-manager-list">
           <div
             v-for="(habit, index) in draftOrder"

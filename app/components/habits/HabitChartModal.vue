@@ -351,11 +351,11 @@ const mobileCalendarYearItems = computed(() => yearListDesc.value.map(year => ({
   disabled: false
 })));
 
-const mobileRangeModeLabel = computed(() => range.value.kind === 'recent' ? 'Rolling' : 'Year');
-const mobileRangeModes = [
-  { label: 'Rolling', value: 'recent' },
+const mobileRangeModeLabel = computed(() => range.value.kind === 'recent' ? 'Range' : 'Year');
+const mobileRangeModes: Array<{ label: string; value: 'recent' | 'calendar' }> = [
+  { label: 'Range', value: 'recent' },
   { label: 'Year', value: 'calendar' }
-] as const;
+];
 
 function selectMobileRecentRange(value: unknown) {
   if (typeof value !== 'string') return;
@@ -632,6 +632,30 @@ const stepForward = () => {
   }
   offset.value = Math.max(0, offset.value - 1);
 };
+
+let mobileChartSwipeStart: { pointerId: number; x: number; y: number } | null = null;
+
+function startMobileChartSwipe(event: PointerEvent) {
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  mobileChartSwipeStart = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+}
+
+function finishMobileChartSwipe(event: PointerEvent) {
+  const start = mobileChartSwipeStart;
+  mobileChartSwipeStart = null;
+  if (!start || start.pointerId !== event.pointerId) return;
+
+  const deltaX = event.clientX - start.x;
+  const deltaY = event.clientY - start.y;
+  if (Math.abs(deltaX) < 42 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.25) return;
+
+  if (deltaX > 0 && canStepBack.value) stepBack();
+  if (deltaX < 0 && canStepForward.value) stepForward();
+}
+
+function cancelMobileChartSwipe() {
+  mobileChartSwipeStart = null;
+}
 
 const bars = computed<ChartBar[]>(() => {
   const habit = activeHabit.value;
@@ -2559,20 +2583,17 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           <div class="w-52 p-2.5">
             <section aria-labelledby="mobile-chart-range-title">
               <h3 id="mobile-chart-range-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Range</h3>
-              <div class="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Chart range type">
-                <UButton
-                  v-for="mode in mobileRangeModes"
-                  :key="mode.value"
-                  :label="mode.label"
-                  :color="rangeMode === mode.value ? 'primary' : 'neutral'"
-                  :variant="rangeMode === mode.value ? 'soft' : 'ghost'"
-                  size="xs"
-                  class="min-h-8 justify-center rounded-md"
-                  role="radio"
-                  :aria-checked="rangeMode === mode.value"
-                  @click="rangeMode = mode.value"
-                />
-              </div>
+              <UTabs
+                v-model="rangeMode"
+                :items="mobileRangeModes"
+                :content="false"
+                color="primary"
+                variant="pill"
+                size="xs"
+                class="mobile-chart-range-tabs"
+                :ui="{ list: 'w-full grid grid-cols-2', trigger: 'min-h-8 justify-center' }"
+                aria-label="Chart range type"
+              />
             </section>
             <section class="mt-2 border-t border-default pt-2" aria-labelledby="mobile-chart-display-title">
               <h3 id="mobile-chart-display-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Display</h3>
@@ -2614,13 +2635,19 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     </div>
 
     <div v-if="error" class="mobile-embedded-chart-error">{{ error }}</div>
-    <div v-else class="mobile-embedded-chart-card">
+    <div
+      v-else
+      class="mobile-embedded-chart-card"
+      @pointerdown="startMobileChartSwipe"
+      @pointerup="finishMobileChartSwipe"
+      @pointercancel="cancelMobileChartSwipe"
+    >
       <div v-if="initializing || loading" class="mobile-embedded-chart-loading">
         <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin motion-reduce:animate-none" />
         <span>Loading chart</span>
       </div>
-      <div class="flex min-w-0 gap-2">
-        <div class="flex w-7 shrink-0 flex-col justify-between pb-7 pt-1 text-right text-[8px] tabular-nums text-[color:var(--mobile-ledger-faint)]" aria-hidden="true">
+      <div class="mobile-embedded-chart-frame">
+        <div class="mobile-embedded-chart-y-axis" aria-hidden="true">
           <span v-for="tick in mobileAxisTicks" :key="tick.value">{{ tick.label }}</span>
         </div>
         <div class="mobile-embedded-chart-plot min-w-0 flex-1" :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }" :style="{ '--mobile-chart-columns': mobileBars.length }">

@@ -7,9 +7,11 @@ const props = withDefaults(defineProps<{
   dismissible?: boolean
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
+  hideScrollbar?: boolean
 }>(), {
   dismissible: true,
   footerVisible: true,
+  hideScrollbar: false,
   saveState: null
 })
 
@@ -58,7 +60,7 @@ useMobileOverlayBack(open, () => { open.value = false })
           <div v-if="$slots['content-header']" class="shrink-0">
             <slot name="content-header" />
           </div>
-          <div class="mobile-fullscreen-modal-scroll min-h-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:auto]">
+          <div class="mobile-fullscreen-modal-scroll min-h-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:auto]" :data-hide-scrollbar="props.hideScrollbar ? 'true' : undefined">
             <slot />
           </div>
         </div>
