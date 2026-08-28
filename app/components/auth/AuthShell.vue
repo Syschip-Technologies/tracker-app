@@ -36,7 +36,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         icon="i-lucide-chevron-left"
         :aria-label="`Back to ${props.backLabel}`"
-        class="auth-back-button"
+        class="auth-back-button directional-chevron-button"
         @click="emit('back')"
       />
       <span>{{ props.backLabel }}</span>

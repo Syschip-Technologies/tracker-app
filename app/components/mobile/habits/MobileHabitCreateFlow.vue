@@ -400,7 +400,7 @@ async function saveHabit() {
 
     <template #footer>
       <div class="grid grid-cols-[44px_minmax(0,1fr)] gap-2">
-        <UButton color="neutral" variant="soft" square icon="i-lucide-chevron-left" aria-label="Previous step" class="mobile-icon-button mobile-icon-button--touch" :disabled="step === 1 || saving" @click="back" />
+        <UButton color="neutral" variant="soft" square icon="i-lucide-chevron-left" aria-label="Previous step" class="mobile-icon-button directional-chevron-button justify-self-center" :disabled="step === 1 || saving" @click="back" />
         <UButton v-if="step < 5" block color="primary" variant="solid" trailing-icon="i-lucide-chevron-right" label="Continue" class="min-h-11" @click="next" />
         <UButton v-else block color="primary" variant="solid" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="min-h-11" :loading="saving" @click="saveHabit" />
       </div>

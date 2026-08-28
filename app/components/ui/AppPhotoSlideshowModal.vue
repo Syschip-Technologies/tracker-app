@@ -782,7 +782,7 @@ onBeforeUnmount(() => {
         >
           <button
             type="button"
-            class="pointer-events-auto h-8.5 w-8.5"
+            class="directional-chevron-button pointer-events-auto"
             :class="viewerChromeIconButtonClass"
             aria-label="Previous media"
             @click="showPrevious"
@@ -792,7 +792,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            class="pointer-events-auto h-8.5 w-8.5"
+            class="directional-chevron-button pointer-events-auto"
             :class="viewerChromeIconButtonClass"
             aria-label="Next media"
             @click="showNext"

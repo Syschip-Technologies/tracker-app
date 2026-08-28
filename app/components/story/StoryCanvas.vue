@@ -2409,7 +2409,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="eventMediaCanGoPrevious(layout)"
               type="button"
-              class="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="directional-chevron-button absolute left-3 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
               :style="mediaControlStyle"
               aria-label="Previous photo"
               @click.stop="scrollEventMedia(layout.entry.event.id, 'previous')"
@@ -2419,7 +2419,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="eventMediaCanGoNext(layout)"
               type="button"
-              class="absolute right-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="directional-chevron-button absolute right-3 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
               :style="mediaControlStyle"
               aria-label="Next photo"
               @click.stop="scrollEventMedia(layout.entry.event.id, 'next')"
@@ -2638,7 +2638,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="mediaStripCanGoPrevious(phaseMediaStripModel(marker))"
               type="button"
-              class="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              class="directional-chevron-button absolute left-3 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
               :style="mediaControlStyle"
               aria-label="Previous phase media"
               @click.stop="scrollMediaStrip(phaseMediaStripModel(marker), 'previous')"
@@ -2648,7 +2648,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="mediaStripCanGoNext(phaseMediaStripModel(marker))"
               type="button"
-              class="absolute right-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              class="directional-chevron-button absolute right-3 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
               :style="mediaControlStyle"
               aria-label="Next phase media"
               @click.stop="scrollMediaStrip(phaseMediaStripModel(marker), 'next')"

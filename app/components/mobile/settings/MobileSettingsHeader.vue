@@ -24,7 +24,7 @@ const resolvedBackTo = computed(() => {
         variant="soft"
         icon="i-lucide-chevron-left"
         aria-label="Back"
-        class="mobile-settings-back mobile-icon-button mobile-icon-button--touch"
+        class="mobile-settings-back mobile-icon-button directional-chevron-button"
       />
     </div>
     <h1>{{ title }}</h1>
