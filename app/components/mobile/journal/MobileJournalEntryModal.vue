@@ -915,6 +915,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     :expanded="composerExpanded"
     :collapsed-height="summaryDrawerHeight"
     keyboard-top="calc(var(--native-safe-area-top) + var(--mobile-page-header-height))"
+    preserve-page-header-on-keyboard
     :dismissible="false"
     :title="dateLabel"
     description="Edit this day."
@@ -948,7 +949,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           :icon="entryGestureDirection === 'up' ? 'i-lucide-chevron-up' : entryGestureDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
           size="xs"
           color="neutral"
-          variant="ghost"
+          variant="subtle"
           :class="['mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-journal-entry-toggle mobile-vertical-chevron-button justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
           :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"

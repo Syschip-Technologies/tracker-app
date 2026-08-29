@@ -26,7 +26,6 @@ const accessibleDescription = computed(() => props.description || 'Bottom sheet 
 const { visible: keyboardVisible } = useNativeKeyboardState()
 const nativePlatform = getCapacitorNativePlatform()
 const gestureSurface = ref<HTMLElement | null>(null)
-const sheetScrollElement = ref<HTMLElement | null>(null)
 let pendingOutsideDismissal = false
 let outsideDismissTimer: ReturnType<typeof window.setTimeout> | undefined
 let outsideClickListener: ((event: MouseEvent) => void) | undefined
@@ -186,7 +185,6 @@ const sheetUi = computed(() => {
         </div>
         <div class="relative min-h-0 flex-1">
           <div
-            ref="sheetScrollElement"
             class="mobile-bottom-sheet-scroll h-full min-h-0 overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
             :class="$slots.footer
               ? (props.roomyBottom ? 'pb-3' : 'pb-4')
@@ -194,7 +192,6 @@ const sheetUi = computed(() => {
           >
             <slot />
           </div>
-          <MobileTransientScrollbar :scroll-element="sheetScrollElement" />
         </div>
         <div
           v-if="$slots.footer"
