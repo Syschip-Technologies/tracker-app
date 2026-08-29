@@ -366,7 +366,7 @@ watch(open, value => {
     <template #footer>
       <div class="grid grid-cols-[minmax(0,1fr)_44px] gap-2">
         <UButton block color="primary" variant="solid" icon="i-lucide-plus" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
-        <UButton color="neutral" variant="soft" square icon="i-lucide-pencil" aria-label="Edit habit" class="mobile-icon-button justify-self-center" @click="editHabit" />
+        <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-pencil" aria-label="Edit habit" class="mobile-icon-button mobile-icon-button--compact justify-self-center" @click="editHabit" />
       </div>
     </template>
   </MobileFullscreenModal>

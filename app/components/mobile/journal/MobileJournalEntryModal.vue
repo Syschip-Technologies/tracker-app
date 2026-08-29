@@ -914,7 +914,6 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     :open="props.open"
     :expanded="composerExpanded"
     :collapsed-height="summaryDrawerHeight"
-    preserve-collapsed-on-keyboard
     :dismissible="false"
     :title="dateLabel"
     description="Edit this day."
@@ -937,8 +936,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     <header
       class="shrink-0 text-[color:var(--mobile-ledger-header-text)]"
       :class="[
-        composerExpanded && !keyboardVisible ? 'pt-[var(--native-safe-area-top)]' : '',
-        composerExpanded ? '' : 'border-b border-white/10 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
+        composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-white/10 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
       ]"
       style="background: var(--mobile-ledger-header)"
     >
@@ -961,8 +959,8 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
-            variant="soft"
-            class="mobile-icon-button mobile-icon-button--header directional-chevron-button shrink-0"
+            variant="ghost"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
@@ -975,8 +973,8 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
-            variant="soft"
-            class="mobile-icon-button mobile-icon-button--header directional-chevron-button shrink-0"
+            variant="ghost"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -997,18 +995,12 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     <div
       v-if="composerExpanded"
       ref="workspaceNav"
-      class="shrink-0 px-[var(--mobile-page-x)] outline-none"
-      :class="[
-        keyboardVisible
-          ? 'order-last border-t border-white/10 py-0.5'
-          : 'border-b border-white/10 py-3 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
-      ]"
+      class="shrink-0 border-b border-white/10 px-[var(--mobile-page-x)] py-3 shadow-[0_8px_22px_rgba(15,23,42,0.14)] outline-none"
       style="background: var(--mobile-ledger-header)"
       tabindex="-1"
     >
         <div
-          class="mx-auto grid w-full grid-cols-2 gap-1 rounded-full bg-primary/15 ring-1 ring-inset ring-primary/25"
-          :class="keyboardVisible ? 'max-w-[15rem] p-0.5' : 'max-w-[17rem] p-1'"
+          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 p-1 ring-1 ring-inset ring-primary/25"
           role="group"
           aria-label="Choose entry workspace"
         >
@@ -1020,7 +1012,6 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             variant="ghost"
             class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 !py-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
             :class="[
-              keyboardVisible ? 'relative before:absolute before:-inset-y-1.5 before:content-[\'\']' : '',
               activeWorkspace === option.value
                 ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
                 : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'
