@@ -389,7 +389,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         >
           <span
             v-if="section.count > 0"
-            class="flex items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
+            class="flex items-center justify-center rounded-full bg-transparent text-muted transition-colors duration-200 group-hover:bg-muted/20 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
             :class="isSectionExpanded(section.key) ? 'rotate-180' : ''"
           >
             <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />

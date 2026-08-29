@@ -1711,7 +1711,7 @@ function handleSaved() {
                   {{ section.cards?.length || 0 }}
                 </span>
                 <span
-                  class="inline-flex size-7 items-center justify-center rounded-full border border-default/60 bg-[var(--ui-bg)] text-muted transition-transform duration-200"
+                  class="inline-flex size-7 items-center justify-center rounded-full border border-transparent bg-transparent text-muted transition-colors duration-200 hover:bg-muted/20"
                   :class="isSectionExpanded(section.key) ? 'rotate-180' : ''"
                 >
                   <UIcon name="i-lucide-chevron-down" class="size-4" />
