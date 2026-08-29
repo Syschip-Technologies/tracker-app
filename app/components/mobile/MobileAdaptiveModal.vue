@@ -23,6 +23,10 @@ const props = withDefaults(defineProps<{
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
 const accessibleDescription = computed(() => props.description || 'Edit content')
 const { visible: keyboardVisible } = useNativeKeyboardState()
+// Keep the document from being auto-panned by the focused field while the
+// fixed sheet is being resized for the keyboard. The sheet owns its own
+// scrolling, so the background viewport must remain stationary.
+useFullscreenViewportLock(open)
 const requestDismiss = () => {
   if (props.dismissible) {
     open.value = false

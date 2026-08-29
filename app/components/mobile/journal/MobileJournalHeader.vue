@@ -23,15 +23,16 @@ const alternateView = computed(() => props.view === 'list'
 </script>
 
 <template>
-  <header class="mobile-root-tab-header mobile-root-tab-header--edge text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
+  <header class="mobile-root-tab-header mobile-root-tab-header--edge mobile-journal-header text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
     <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
-      <div class="flex min-w-0 flex-1 items-center gap-2">
+      <div class="flex min-w-0 flex-1 items-center gap-3">
         <UButton
           icon="i-lucide-chevron-left"
           size="xs"
           color="neutral"
-          variant="ghost"
-          class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button"
+          variant="subtle"
+          square
+          class="directional-chevron-button mobile-journal-date-chevron shrink-0"
           aria-label="Previous period"
           @click="emit('previous')"
         />
@@ -40,8 +41,9 @@ const alternateView = computed(() => props.view === 'list'
           icon="i-lucide-chevron-right"
           size="xs"
           color="neutral"
-          variant="ghost"
-          class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button"
+          variant="subtle"
+          square
+          class="directional-chevron-button mobile-journal-date-chevron shrink-0"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"
