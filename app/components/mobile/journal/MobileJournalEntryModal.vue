@@ -935,7 +935,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       @click.capture="suppressHeaderClickAfterSwipe"
     >
     <header
-      class="shrink-0 text-[color:var(--mobile-ledger-header-text)]"
+      class="mobile-journal-entry-header shrink-0 text-[color:var(--mobile-ledger-header-text)]"
       :class="[
         composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-white/10 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
       ]"
