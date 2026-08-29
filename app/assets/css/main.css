@@ -2855,6 +2855,18 @@ button.mobile-ledger-card:active,
   background: color-mix(in srgb, var(--ui-primary) 18%, var(--mobile-ledger-card)) !important;
 }
 
+/* Vertical expand/collapse controls are ghost actions. Keep the touch target,
+   but let the surrounding surface carry the visual grouping. */
+.mobile-icon-button.mobile-vertical-chevron-button,
+.mobile-icon-button.mobile-vertical-chevron-button:hover,
+.mobile-icon-button.mobile-vertical-chevron-button:active,
+.mobile-icon-button.mobile-vertical-chevron-button:disabled,
+.mobile-icon-button.mobile-vertical-chevron-button:disabled:hover {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
 .mobile-section-label {
   margin: 0 0 7px;
   font-size: 11.5px;
@@ -2965,7 +2977,7 @@ button.mobile-ledger-card:active,
 }
 
 .mobile-settings-header {
-  margin: calc(-10px - var(--native-safe-area-top)) calc(-1 * var(--mobile-page-x)) -2px;
+  margin: -10px calc(-1 * var(--mobile-page-x)) -2px;
   background: var(--mobile-ledger-header);
   box-shadow: var(--mobile-ledger-header-shadow);
 }

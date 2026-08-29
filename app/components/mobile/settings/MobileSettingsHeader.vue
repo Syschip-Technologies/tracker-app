@@ -16,7 +16,7 @@ const resolvedBackTo = computed(() => {
 
 <template>
   <header
-    class="mobile-settings-header mobile-root-tab-header mobile-root-tab-header--edge"
+    class="mobile-settings-header mobile-root-tab-header"
     :class="resolvedBackTo ? 'mobile-settings-header-with-back' : 'mobile-settings-header-root'"
   >
     <div class="mobile-root-tab-header-inner mobile-settings-header-inner">

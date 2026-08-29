@@ -949,7 +949,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           size="xs"
           color="neutral"
           variant="ghost"
-          :class="['mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-journal-entry-toggle justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
+          :class="['mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-journal-entry-toggle mobile-vertical-chevron-button justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
           :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
