@@ -15,7 +15,7 @@ const resolvedBackTo = computed(() => {
 </script>
 
 <template>
-  <header class="mobile-settings-header">
+  <header class="mobile-settings-header mobile-root-tab-header">
     <div class="mobile-settings-header-side">
       <UButton
         v-if="resolvedBackTo"

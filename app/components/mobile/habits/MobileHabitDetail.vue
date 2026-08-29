@@ -3,7 +3,12 @@ import type { HabitCardSummary, HabitHistoryItem } from '~/components/habits/hab
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText'
 
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ summary: HabitCardSummary | null }>()
+const props = withDefaults(defineProps<{
+  summary: HabitCardSummary | null
+  preserveStateOnClose?: boolean
+}>(), {
+  preserveStateOnClose: false
+})
 
 const emit = defineEmits<{
   log: [payload: { habitId: string; dateKey: string }]
@@ -197,6 +202,7 @@ watch(activeTab, tab => {
 })
 watch(open, value => {
   if (!value) {
+    if (props.preserveStateOnClose) return
     activeTab.value = 'progress'
     chartMounted.value = false
     selectedKey.value = null
@@ -364,10 +370,7 @@ watch(open, value => {
     </div>
 
     <template #footer>
-      <div class="grid grid-cols-[minmax(0,1fr)_44px] gap-2">
-        <UButton block color="primary" variant="solid" icon="i-lucide-plus" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
-        <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-pencil" aria-label="Edit habit" class="mobile-icon-button mobile-icon-button--compact justify-self-center" @click="editHabit" />
-      </div>
+      <UButton block color="primary" variant="solid" icon="i-lucide-plus" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
     </template>
   </MobileFullscreenModal>
 </template>

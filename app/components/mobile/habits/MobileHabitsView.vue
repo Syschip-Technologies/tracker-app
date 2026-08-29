@@ -30,13 +30,15 @@ const emit = defineEmits<{
   delete: [habitId: string]
 }>()
 
-const selected = ref<HabitCardSummary | null>(null)
+const selectedSnapshot = ref<HabitCardSummary | null>(null)
+const selectedHabitId = ref<string | null>(null)
 const detailOpen = ref(false)
 type PendingDetailAction =
   | { type: 'edit'; habit: HabitCardSummary['habit'] }
   | { type: 'delete'; habitId: string }
 const pendingDetailAction = ref<PendingDetailAction | null>(null)
-const { openEdit: openEditHabit } = useAddHabit()
+const editReturnPending = ref(false)
+const { isOpen: habitFlowOpen, openEdit: openEditHabit } = useAddHabit()
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
   'due-today': true,
   'in-progress': true,
@@ -49,6 +51,13 @@ const presentedSections = computed(() => props.sections.map(section => ({
   ...section,
   metricCharacterCount: getSectionMetricCharacterCount(section.cards)
 })))
+const selected = computed(() => {
+  if (!selectedHabitId.value) return selectedSnapshot.value
+  return props.sections
+    .flatMap(section => section.cards)
+    .find(card => card.habit.id === selectedHabitId.value)
+    ?? selectedSnapshot.value
+})
 const todayActivity = computed(() => props.todayActivity ?? [])
 const loggedTodayCount = computed(() => todayActivity.value.filter(Boolean).length)
 const loggedTodayPercent = computed(() => todayActivity.value.length
@@ -58,7 +67,8 @@ const zeroProgressMessage = computed(() => todayActivity.value.length
   ? 'Start with one small win!'
   : 'Nothing scheduled today')
 function openDetail(card: HabitCardSummary) {
-  selected.value = card
+  selectedSnapshot.value = card
+  selectedHabitId.value = card.habit.id
   detailOpen.value = true
 }
 
@@ -68,6 +78,7 @@ function requestDetailAction(type: PendingDetailAction['type'], habitId: string)
     const habit = selected.value?.habit
     if (!habit || habit.id !== habitId) return
     pendingDetailAction.value = { type, habit }
+    editReturnPending.value = true
   } else {
     pendingDetailAction.value = { type, habitId }
   }
@@ -77,8 +88,8 @@ function requestDetailAction(type: PendingDetailAction['type'], habitId: string)
 async function handleDetailAfterLeave() {
   const action = pendingDetailAction.value
   if (!action) return
-  pendingDetailAction.value = null
   if (action.type === 'delete') {
+    pendingDetailAction.value = null
     emit('delete', action.habitId)
     return
   }
@@ -89,12 +100,21 @@ async function handleDetailAfterLeave() {
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   openEditHabit(action.habit, { hasEntries: !!action.habit.hasEntries })
 }
+
+watch(habitFlowOpen, (isOpen, wasOpen) => {
+  if (isOpen || !wasOpen || !editReturnPending.value) return
+  editReturnPending.value = false
+  pendingDetailAction.value = null
+  void nextTick().then(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))).then(() => {
+    if (selectedHabitId.value) detailOpen.value = true
+  })
+})
 </script>
 
 <template>
   <div class="mobile-habits-page">
-    <header class="mobile-habits-header -mt-[var(--native-safe-area-top)] px-[var(--mobile-page-x)] pb-3 pt-[max(8px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
-      <div class="flex items-center gap-2">
+    <header class="mobile-root-tab-header mobile-root-tab-header--edge mobile-habits-header text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
+      <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
         <h1 class="min-w-0 flex-1 font-display text-xl font-black tracking-tight">Habits</h1>
         <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-list-restart" aria-label="Manage habits" @click="emit('manage')" />
         <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add habit" @click="emit('add')" />
@@ -190,6 +210,7 @@ async function handleDetailAfterLeave() {
     <MobileHabitDetail
       v-model:open="detailOpen"
       :summary="selected"
+      :preserve-state-on-close="editReturnPending"
       @log="emit('log', $event)"
       @edit="requestDetailAction('edit', $event)"
       @delete="requestDetailAction('delete', $event)"

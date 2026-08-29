@@ -8,6 +8,7 @@ useMobileOverlayBack(searchOpen, () => { searchOpen.value = false; emit('close')
 useFullscreenViewportLock(searchOpen)
 const searchField = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
+const searchScrollElement = ref<HTMLElement | null>(null)
 const { results, search, loading, error, reset } = useJournalSearch()
 let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -71,34 +72,37 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
       </div>
     </header>
 
-    <div class="min-h-0 w-full min-w-0 max-w-none flex-1 overscroll-contain overflow-y-auto px-[var(--mobile-page-x)] py-4">
-      <div v-if="searchField.trim().length < JOURNAL_SEARCH_MIN_CHARS" class="flex min-h-[45vh] flex-col items-center justify-center text-center">
-        <div class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><UIcon name="i-lucide-search" class="size-5" /></div>
-        <p class="mt-3 text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Find a moment</p>
-        <p class="mt-1 max-w-56 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">Search journal text, daily summaries, or tags.</p>
-      </div>
-      <div v-else-if="loading" class="space-y-2">
-        <USkeleton v-for="index in 5" :key="index" class="h-20 rounded-md" />
-      </div>
-      <MobileErrorState v-else-if="error" title="Search unavailable" :message="error" />
-      <MobileEmptyState v-else-if="!decoratedResults.length" icon="i-lucide-search-x" title="No matches" description="Try another word or a tag name." />
-      <div v-else class="w-full min-w-0 max-w-none">
-        <p class="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-muted)]">{{ decoratedResults.length }} results</p>
-        <div class="w-full min-w-0 max-w-none overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
-          <button
-            v-for="result in decoratedResults"
-            :key="`${result.date}-${result.snippet}`"
-            type="button"
-            class="block w-full min-w-0 max-w-none border-b border-[color:var(--mobile-ledger-divider)] px-3.5 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)]"
-            @click="emit('select', result.date)"
-          >
-            <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>
-            <p class="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-[color:var(--mobile-ledger-text)]">
-              <template v-for="(segment, index) in result.segments" :key="index"><mark v-if="segment.match" class="rounded bg-primary/15 px-0.5 text-inherit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
-            </p>
-          </button>
+    <div class="relative min-h-0 w-full min-w-0 max-w-none flex-1">
+      <div ref="searchScrollElement" class="mobile-journal-search-scroll h-full min-h-0 overscroll-contain overflow-y-auto px-[var(--mobile-page-x)] py-4">
+        <div v-if="searchField.trim().length < JOURNAL_SEARCH_MIN_CHARS" class="flex min-h-[45vh] flex-col items-center justify-center text-center">
+          <div class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><UIcon name="i-lucide-search" class="size-5" /></div>
+          <p class="mt-3 text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Find a moment</p>
+          <p class="mt-1 max-w-56 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">Search journal text, daily summaries, or tags.</p>
+        </div>
+        <div v-else-if="loading" class="space-y-2">
+          <USkeleton v-for="index in 5" :key="index" class="h-20 rounded-md" />
+        </div>
+        <MobileErrorState v-else-if="error" title="Search unavailable" :message="error" />
+        <MobileEmptyState v-else-if="!decoratedResults.length" icon="i-lucide-search-x" title="No matches" description="Try another word or a tag name." />
+        <div v-else class="w-full min-w-0 max-w-none">
+          <p class="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-muted)]">{{ decoratedResults.length }} results</p>
+          <div class="w-full min-w-0 max-w-none overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+            <button
+              v-for="result in decoratedResults"
+              :key="`${result.date}-${result.snippet}`"
+              type="button"
+              class="block w-full min-w-0 max-w-none border-b border-[color:var(--mobile-ledger-divider)] px-3.5 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)]"
+              @click="emit('select', result.date)"
+            >
+              <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>
+              <p class="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-[color:var(--mobile-ledger-text)]">
+                <template v-for="(segment, index) in result.segments" :key="index"><mark v-if="segment.match" class="rounded bg-primary/15 px-0.5 text-inherit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
+              </p>
+            </button>
+          </div>
         </div>
       </div>
+      <MobileTransientScrollbar :scroll-element="searchScrollElement" />
     </div>
   </section>
 </template>
