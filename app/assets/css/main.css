@@ -3582,12 +3582,11 @@ body.app-fullscreen-viewport-lock {
 }
 
 .login-auth-tabs-list [data-slot="indicator"] {
-  top: 0 !important;
-  bottom: 0 !important;
-  background: var(--login-auth-tab-selected-bg) !important;
+  display: none !important;
 }
 
 .login-auth-tabs-list [data-slot="trigger"][data-state="active"] {
+  background: var(--login-auth-tab-selected-bg) !important;
   color: var(--login-auth-tab-selected-text) !important;
 }
 
