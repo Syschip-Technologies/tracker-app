@@ -15,10 +15,12 @@ const resolvedBackTo = computed(() => {
 </script>
 
 <template>
-  <header class="mobile-settings-header mobile-root-tab-header">
-    <div class="mobile-settings-header-side">
+  <header
+    class="mobile-settings-header mobile-root-tab-header"
+    :class="resolvedBackTo ? 'mobile-settings-header-with-back' : 'mobile-settings-header-root'"
+  >
+    <div v-if="resolvedBackTo" class="mobile-settings-header-side">
       <UButton
-        v-if="resolvedBackTo"
         :to="resolvedBackTo"
         color="neutral"
         variant="soft"
