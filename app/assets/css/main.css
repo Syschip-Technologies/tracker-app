@@ -844,6 +844,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-root-tab-header {
   box-sizing: border-box;
   height: 52px;
+  border-top: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
   min-height: 52px;
   border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
 }
@@ -857,32 +858,10 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   box-sizing: border-box;
   height: 52px;
   min-height: 52px;
-  padding-top: 7px;
-  padding-bottom: 7px;
+  padding-top: 5px;
+  padding-bottom: 9px;
   padding-left: max(var(--mobile-page-x), var(--native-safe-area-left));
   padding-right: max(var(--mobile-page-x), var(--native-safe-area-right));
-}
-
-.mobile-journal-header .mobile-journal-date-chevron {
-  position: relative;
-  justify-content: center;
-  color: var(--mobile-ledger-header-text) !important;
-}
-
-.mobile-journal-header .mobile-journal-date-chevron::before {
-  position: absolute;
-  inset: -8px;
-  content: "";
-}
-
-.mobile-journal-header .mobile-journal-date-chevron:hover,
-.mobile-journal-header .mobile-journal-date-chevron:active {
-  color: var(--mobile-ledger-header-text) !important;
-}
-
-.mobile-journal-header .mobile-journal-date-chevron:disabled {
-  color: color-mix(in srgb, var(--mobile-ledger-header-text) 32%, var(--mobile-ledger-header)) !important;
-  opacity: 1 !important;
 }
 
 .mobile-today-header {
@@ -893,7 +872,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: calc(var(--native-safe-area-top) + 7px) calc(14px + var(--native-safe-area-right)) 7px calc(14px + var(--native-safe-area-left));
+  padding: calc(var(--native-safe-area-top) + 5px) calc(14px + var(--native-safe-area-right)) 9px calc(14px + var(--native-safe-area-left));
+  border-top: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
@@ -1648,7 +1628,27 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
   border-bottom: 1px solid var(--mobile-ledger-header-border);
   background: var(--mobile-ledger-header);
   color: var(--mobile-ledger-header-text);
-  box-shadow: var(--mobile-ledger-header-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--mobile-ledger-header-border),
+    var(--mobile-ledger-header-shadow);
+}
+
+.mobile-journal-entry-header {
+  position: relative;
+}
+
+.mobile-journal-entry-header::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 1px;
+  content: "";
+  background: var(--mobile-ledger-header-border);
+  pointer-events: none;
+}
+
+.mobile-journal-search-header {
+  box-shadow: inset 0 1px 0 var(--mobile-ledger-divider);
 }
 
 .mobile-habit-sheet-handle { width: 64px; height: 10px; margin: -2px auto 0; border-radius: 999px; touch-action: none; cursor: grab; }
@@ -1724,10 +1724,11 @@ html:not(.dark) .mobile-today-habit-filters button[data-bucket="behind"] {
 
 .mobile-brand-header {
   position: relative;
-  padding: 18px 18px 17px;
+  padding: 16px 18px 19px;
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
   box-shadow:
+    inset 0 1px 0 var(--mobile-ledger-header-border),
     inset 0 -1px 0 var(--mobile-ledger-header-border),
     var(--mobile-ledger-header-shadow);
 }
@@ -2353,8 +2354,8 @@ button.mobile-ledger-card:active,
 .mobile-habits-collapse-enter-active, .mobile-habits-collapse-leave-active { transition: opacity 140ms ease, transform 140ms ease; transform-origin: top; }
 .mobile-habits-collapse-enter-from, .mobile-habits-collapse-leave-to { opacity: 0; transform: scaleY(.96); }
 
-.mobile-fullscreen-page-header { flex: 0 0 auto; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); }
-.mobile-fullscreen-page-header-inner { min-height: calc(64px + var(--native-safe-area-top)); display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; column-gap: 4px; padding: calc(var(--native-safe-area-top) + 8px) var(--mobile-page-x) 8px; }
+.mobile-fullscreen-page-header { flex: 0 0 auto; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); box-shadow: inset 0 1px 0 var(--mobile-ledger-divider); }
+.mobile-fullscreen-page-header-inner { min-height: calc(64px + var(--native-safe-area-top)); display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; column-gap: 4px; padding: calc(var(--native-safe-area-top) + 6px) var(--mobile-page-x) 10px; }
 .mobile-fullscreen-page-header-copy { min-width: 0; text-align: center; }
 .mobile-fullscreen-page-header-balance { width: 28px; height: 28px; }
 .mobile-habit-detail-page-header { border-color: rgb(255 255 255 / .1); background: var(--mobile-ledger-header); color: var(--mobile-ledger-header-text); }
@@ -2471,7 +2472,7 @@ button.mobile-ledger-card:active,
 .mobile-embedded-chart-stats strong { font-family: var(--font-display); font-size: 16px; color: var(--mobile-ledger-heading); }
 .mobile-embedded-chart-error { padding: 12px; border: 1px solid var(--mobile-ledger-behind-border); border-radius: 10px; background: var(--mobile-ledger-behind-bg); font-size: 12px; color: var(--mobile-ledger-behind-text); }
 
-.mobile-habit-wizard-header { min-height: calc(55px + var(--native-safe-area-top)); display: flex; align-items: center; gap: 10px; padding: var(--native-safe-area-top) 12px 0; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); }
+.mobile-habit-wizard-header { min-height: calc(55px + var(--native-safe-area-top)); display: flex; align-items: center; gap: 10px; padding: var(--native-safe-area-top) 12px 4px; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); box-shadow: inset 0 1px 0 var(--mobile-ledger-divider); }
 .mobile-habit-wizard-count { width: 40px; flex: 0 0 auto; font-size: 10px; font-weight: 750; color: var(--mobile-ledger-muted); text-align: right; }
 .mobile-habit-wizard-progress { min-width: 0; flex: 1; display: flex; align-items: center; }
 .mobile-habit-wizard-progress-dot { width: 12px; height: 12px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--mobile-ledger-border); background: var(--mobile-ledger-habit-track); color: white; }
@@ -2598,6 +2599,7 @@ button.mobile-ledger-card:active,
   align-items: center;
   gap: 12px;
   margin-bottom: 14px;
+  box-shadow: inset 0 1px 0 var(--ui-border);
 }
 
 .mobile-page-title {
@@ -2833,6 +2835,23 @@ button.mobile-ledger-card:active,
   color: color-mix(in srgb, var(--mobile-ledger-header-text) 30%, var(--mobile-ledger-header)) !important;
 }
 
+/* Habit progress and chart periods are always ghost controls. Disabled
+   navigation only fades the icon; it never changes the control surface. */
+.mobile-icon-button.mobile-habit-period-navigation-button,
+.mobile-icon-button.mobile-habit-period-navigation-button:hover,
+.mobile-icon-button.mobile-habit-period-navigation-button:active,
+.mobile-icon-button.mobile-habit-period-navigation-button:disabled,
+.mobile-icon-button.mobile-habit-period-navigation-button:disabled:hover {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--mobile-ledger-heading) !important;
+}
+.mobile-icon-button.mobile-habit-period-navigation-button:disabled,
+.mobile-icon-button.mobile-habit-period-navigation-button:disabled:hover {
+  color: color-mix(in srgb, var(--mobile-ledger-heading) 34%, var(--mobile-ledger-card)) !important;
+  opacity: 1 !important;
+}
+
 .mobile-icon-button--primary {
   border-color: color-mix(in srgb, var(--ui-primary) 28%, var(--mobile-ledger-card)) !important;
   background: color-mix(in srgb, var(--ui-primary) 12%, var(--mobile-ledger-card)) !important;
@@ -2964,10 +2983,12 @@ button.mobile-ledger-card:active,
   align-items: center;
   column-gap: 10px;
   margin: -10px calc(-1 * var(--mobile-page-x)) -2px;
-  padding: calc(7px + var(--native-safe-area-top)) max(var(--mobile-page-x), var(--native-safe-area-right)) 7px max(var(--mobile-page-x), var(--native-safe-area-left));
+  padding: calc(5px + var(--native-safe-area-top)) max(var(--mobile-page-x), var(--native-safe-area-right)) 9px max(var(--mobile-page-x), var(--native-safe-area-left));
   border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
   background: var(--mobile-ledger-header);
-  box-shadow: var(--mobile-ledger-header-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--mobile-ledger-header-border),
+    var(--mobile-ledger-header-shadow);
 }
 
 .mobile-settings-header-with-back {
