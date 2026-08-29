@@ -19,6 +19,10 @@ export type NativeHapticImpactStyle = 'light' | 'medium' | 'heavy'
 const DEVICE_ID_KEY = 'tracker.native.device.id.v1'
 const PUSH_TOKEN_KEY = 'tracker.native.push.token.v1'
 const DEVICE_ID_FALLBACK_KEY = 'tracker.native.device.id.fallback.v1'
+const ANDROID_STATUS_BAR_SURFACE = {
+  light: '#FAFAFA',
+  dark: '#121212'
+} as const
 
 type NativeConfigCapabilities = {
   pushNotificationsConfigured: boolean
@@ -106,6 +110,11 @@ export function useNativeCapabilities() {
     // Capacitor names describe the foreground content, not the theme.
     // Dark surfaces need light status-bar icons and light surfaces need dark icons.
     await StatusBar.setStyle({ style: dark ? Style.Light : Style.Dark }).catch(() => undefined)
+    if (getCapacitorNativePlatform() === 'android') {
+      await StatusBar.setBackgroundColor({
+        color: dark ? ANDROID_STATUS_BAR_SURFACE.dark : ANDROID_STATUS_BAR_SURFACE.light
+      }).catch(() => undefined)
+    }
   }
 
   const configureStatusBar = async () => {
