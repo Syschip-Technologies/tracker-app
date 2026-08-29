@@ -103,7 +103,9 @@ export function useNativeCapabilities() {
 
     const { StatusBar, Style } = await import('@capacitor/status-bar')
     const dark = colorMode.value === 'dark'
-    await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => undefined)
+    // Capacitor names describe the foreground content, not the theme.
+    // Dark surfaces need light status-bar icons and light surfaces need dark icons.
+    await StatusBar.setStyle({ style: dark ? Style.Light : Style.Dark }).catch(() => undefined)
   }
 
   const configureStatusBar = async () => {

@@ -13,7 +13,6 @@ const activeTab = computed(() => {
 })
 
 const showBottomTabs = computed(() => route.path === '/app/settings' || !route.path.startsWith('/app/settings/'))
-const isSettingsSurface = computed(() => route.path.startsWith('/app/settings'))
 const overlayBackStack = useMobileOverlayBackStack()
 let nativeBackHandle: { remove: () => Promise<void> } | null = null
 
@@ -37,8 +36,7 @@ onBeforeUnmount(() => { void nativeBackHandle?.remove() })
     <main
       class="mobile-app-content"
       :class="{
-        'mobile-app-content-without-tabs': !showBottomTabs,
-        'mobile-app-content-settings': isSettingsSurface
+        'mobile-app-content-without-tabs': !showBottomTabs
       }"
     >
       <slot />
@@ -47,5 +45,6 @@ onBeforeUnmount(() => { void nativeBackHandle?.remove() })
       v-if="showBottomTabs"
       :active-key="activeTab"
     />
+    <MobileTransientScrollbar />
   </div>
 </template>

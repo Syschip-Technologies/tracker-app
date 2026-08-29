@@ -8,7 +8,6 @@ useMobileOverlayBack(searchOpen, () => { searchOpen.value = false; emit('close')
 useFullscreenViewportLock(searchOpen)
 const searchField = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
-const searchScrollElement = ref<HTMLElement | null>(null)
 const { results, search, loading, error, reset } = useJournalSearch()
 let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -73,7 +72,7 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
     </header>
 
     <div class="relative min-h-0 w-full min-w-0 max-w-none flex-1">
-      <div ref="searchScrollElement" class="mobile-journal-search-scroll h-full min-h-0 overscroll-contain overflow-y-auto px-[var(--mobile-page-x)] py-4">
+      <div class="mobile-journal-search-scroll h-full min-h-0 overscroll-contain overflow-y-auto px-[var(--mobile-page-x)] py-4">
         <div v-if="searchField.trim().length < JOURNAL_SEARCH_MIN_CHARS" class="flex min-h-[45vh] flex-col items-center justify-center text-center">
           <div class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><UIcon name="i-lucide-search" class="size-5" /></div>
           <p class="mt-3 text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Find a moment</p>
@@ -102,7 +101,6 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
           </div>
         </div>
       </div>
-      <MobileTransientScrollbar :scroll-element="searchScrollElement" />
     </div>
   </section>
 </template>

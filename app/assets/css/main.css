@@ -605,6 +605,20 @@ html:has(.mobile-app-frame)::-webkit-scrollbar {
   display: none;
 }
 
+/* The mobile shell renders one transient overlay thumb. Keep native
+   scrollbars hidden so they never reserve inline space or duplicate it. */
+html.is-capacitor-native *,
+html:has(.mobile-app-frame) * {
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+html.is-capacitor-native *::-webkit-scrollbar,
+html:has(.mobile-app-frame) *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 html.is-capacitor-android {
   --mobile-home-indicator-height: 0px;
 }
@@ -646,12 +660,6 @@ html.is-capacitor-android .mobile-app-frame::before {
 
 .mobile-app-content-without-tabs {
   padding-bottom: var(--native-safe-area-bottom);
-}
-
-/* Settings owns an edge-to-edge scroll viewport so its header can paint the
-   native status-bar inset with the same theme token as the other root tabs. */
-.mobile-app-content-settings {
-  padding-top: 0;
 }
 
 .mobile-bottom-tabs {
@@ -809,15 +817,14 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-bottom-sheet-scroll::-webkit-scrollbar,
 .mobile-journal-search-scroll::-webkit-scrollbar { display: none; }
 
-/* Settings owns its scroll viewport so its edge-mounted header can share the
-   same usable native window as the other root tabs. */
+/* Settings owns its scroll viewport below the shared native safe-area inset. */
 .mobile-app-frame[data-has-bottom-tabs="true"] .mobile-settings-scroll-viewport {
-  height: calc(100dvh - var(--mobile-tabbar-height) - var(--mobile-tabbar-overhang) - var(--mobile-home-indicator-height) - var(--native-safe-area-bottom));
+  height: calc(100dvh - var(--native-safe-area-top) - var(--mobile-tabbar-height) - var(--mobile-tabbar-overhang) - var(--mobile-home-indicator-height) - var(--native-safe-area-bottom));
   min-height: 0;
 }
 
 .mobile-app-frame[data-has-bottom-tabs="false"] .mobile-settings-scroll-viewport {
-  height: calc(100dvh - var(--native-safe-area-bottom));
+  height: calc(100dvh - var(--native-safe-area-top) - var(--native-safe-area-bottom));
   min-height: 0;
 }
 
@@ -2214,7 +2221,8 @@ button.mobile-ledger-card:active,
 .mobile-habits-summary-status[data-section="completed"] { --mobile-habits-summary-accent: var(--home-habit-accent-done); }
 .mobile-habits-summary-status[data-section="behind"] { --mobile-habits-summary-accent: var(--home-habit-accent-behind); }
 
-.mobile-habits-section { margin-top: 10px; padding-bottom: 4px; }
+.mobile-habits-section { margin-top: 3px; padding-bottom: 0; }
+.mobile-habits-section[data-expanded="true"] { margin-top: 9px; padding-bottom: 4px; }
 .mobile-habits-section-head {
   position: relative;
   width: 100%;
@@ -2222,8 +2230,8 @@ button.mobile-ledger-card:active,
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  margin-bottom: 4px;
-  padding: 2px 32px 7px;
+  margin-bottom: 0;
+  padding: 2px 32px 5px;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.09em;
@@ -2231,6 +2239,7 @@ button.mobile-ledger-card:active,
   color: var(--mobile-ledger-muted);
   text-align: center;
 }
+.mobile-habits-section[data-expanded="true"] .mobile-habits-section-head { margin-bottom: 4px; }
 .mobile-habits-section-label { grid-column: 2; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .mobile-habits-section-toggle { grid-column: 3; justify-self: start; margin-left: 7px; }
 .mobile-habits-section-count {
@@ -2399,23 +2408,18 @@ button.mobile-ledger-card:active,
 .mobile-fullscreen-modal-scroll::-webkit-scrollbar { display: none; }
 
 .mobile-transient-scrollbar {
-  position: absolute;
-  inset: 4px 3px 4px auto;
-  z-index: 4;
-  width: 4px;
-  pointer-events: none;
-}
-.mobile-transient-scrollbar > span {
-  display: block;
-  width: 100%;
+  position: fixed;
+  z-index: 140;
+  width: 3px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--mobile-ledger-muted) 62%, transparent);
   opacity: 0;
+  pointer-events: none;
   transition: opacity 140ms ease-out;
 }
-.mobile-transient-scrollbar[data-visible="true"] > span { opacity: 1; }
+.mobile-transient-scrollbar[data-visible="true"] { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  .mobile-transient-scrollbar > span { transition: none; }
+  .mobile-transient-scrollbar { transition: none; }
 }
 
 .mobile-embedded-habit-chart { min-width: 0; display: grid; gap: 0; overflow-x: clip; }
@@ -2818,15 +2822,6 @@ button.mobile-ledger-card:active,
   color: color-mix(in srgb, var(--mobile-ledger-header-text) 30%, var(--mobile-ledger-header)) !important;
 }
 
-.mobile-icon-button.mobile-journal-entry-toggle,
-.mobile-icon-button.mobile-journal-entry-toggle:hover,
-.mobile-icon-button.mobile-journal-entry-toggle:active,
-.mobile-icon-button.mobile-journal-entry-toggle:disabled {
-  border-color: transparent !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
 /* Habit progress and chart periods are always ghost controls. Disabled
    navigation only fades the icon; it never changes the control surface. */
 .mobile-icon-button.mobile-habit-period-navigation-button,
@@ -2855,16 +2850,18 @@ button.mobile-ledger-card:active,
   background: color-mix(in srgb, var(--ui-primary) 18%, var(--mobile-ledger-card)) !important;
 }
 
-/* Vertical expand/collapse controls are ghost actions. Keep the touch target,
-   but let the surrounding surface carry the visual grouping. */
-.mobile-icon-button.mobile-vertical-chevron-button,
-.mobile-icon-button.mobile-vertical-chevron-button:hover,
-.mobile-icon-button.mobile-vertical-chevron-button:active,
-.mobile-icon-button.mobile-vertical-chevron-button:disabled,
-.mobile-icon-button.mobile-vertical-chevron-button:disabled:hover {
-  border-color: transparent !important;
-  background: transparent !important;
-  box-shadow: none !important;
+/* Vertical disclosures use a compact subtle pill; the shared pseudo-element
+   retains the full touch target around the smaller visible control. */
+.mobile-icon-button.mobile-vertical-chevron-button {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+}
+.mobile-icon-button.mobile-vertical-chevron-button::before { inset: -9px; }
+.mobile-journal-month-toggle :is(svg, .iconify) {
+  width: 16px;
+  height: 16px;
 }
 
 .mobile-section-label {

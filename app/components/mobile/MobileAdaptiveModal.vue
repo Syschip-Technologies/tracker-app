@@ -13,11 +13,13 @@ const props = withDefaults(defineProps<{
   dismissible?: boolean
   collapsedHeight?: string
   keyboardTop?: string
+  preservePageHeaderOnKeyboard?: boolean
 }>(), {
   expanded: false,
   dismissible: true,
   collapsedHeight: 'min(56dvh,20.5rem)',
-  keyboardTop: 'var(--native-safe-area-top)'
+  keyboardTop: 'var(--native-safe-area-top)',
+  preservePageHeaderOnKeyboard: false
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
@@ -67,6 +69,12 @@ const contentProps = computed(() => {
 const contentStyle = computed(() => {
   return surfaceExpanded.value ? undefined : { height: props.collapsedHeight }
 })
+const overlayClass = computed(() => [
+  'bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
+  keyboardVisible.value && props.preservePageHeaderOnKeyboard
+    ? '!top-[calc(var(--native-safe-area-top)+var(--mobile-page-header-height))]'
+    : ''
+].join(' '))
 </script>
 
 <template>
@@ -78,7 +86,7 @@ const contentStyle = computed(() => {
     :close="false"
     :content="contentProps"
     :ui="{
-      overlay: 'bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
+      overlay: overlayClass,
       content: contentClass
     }"
     @close:prevent="emit('close:prevent')"

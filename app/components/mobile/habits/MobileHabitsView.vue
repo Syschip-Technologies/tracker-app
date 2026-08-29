@@ -174,7 +174,7 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
           </div>
         </div>
 
-        <section v-for="section in presentedSections" :key="section.key" class="mobile-habits-section">
+        <section v-for="section in presentedSections" :key="section.key" class="mobile-habits-section" :data-expanded="expanded[section.key]">
           <div class="mobile-habits-section-head">
             <span class="mobile-habits-section-label">
               <span>{{ section.title }}</span>
@@ -184,7 +184,7 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
               :icon="expanded[section.key] ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
               size="xs"
               color="neutral"
-              variant="ghost"
+              variant="subtle"
               class="mobile-habits-section-toggle mobile-icon-button mobile-icon-button--small mobile-vertical-chevron-button"
               :aria-label="expanded[section.key] ? `Collapse ${section.title}` : `Expand ${section.title}`"
               :aria-expanded="expanded[section.key]"

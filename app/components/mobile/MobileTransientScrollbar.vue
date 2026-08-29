@@ -1,109 +1,101 @@
 <script setup lang="ts">
-const props = defineProps<{
-  scrollElement: HTMLElement | null
-}>()
-
 const visible = ref(false)
-const overflowing = ref(false)
-const thumbStyle = ref({ height: '0px', transform: 'translateY(0)' })
-let hideTimer: ReturnType<typeof setTimeout> | null = null
-let resizeObserver: ResizeObserver | null = null
-let mutationObserver: MutationObserver | null = null
-let boundElement: HTMLElement | null = null
+const thumbStyle = ref<Record<string, string>>({})
+let activeElement: HTMLElement | null = null
+let hideTimer: ReturnType<typeof window.setTimeout> | null = null
 let measureFrame: number | null = null
 
-function measure() {
-  const element = boundElement
-  if (!element) {
-    overflowing.value = false
-    thumbStyle.value = { height: '0px', transform: 'translateY(0)' }
-    return
+function scrollElementFor(target: EventTarget | null) {
+  if (target === window || target instanceof Document) {
+    return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null
   }
+  return target instanceof HTMLElement ? target : null
+}
+
+function measure() {
+  measureFrame = null
+  const element = activeElement
+  if (!element) return
 
   const scrollRange = element.scrollHeight - element.clientHeight
-  overflowing.value = scrollRange > 1
-  if (!overflowing.value) {
+  if (scrollRange <= 1) {
     visible.value = false
     return
   }
 
-  const trackHeight = Math.max(0, element.clientHeight - 8)
+  const rootScroller = element === document.documentElement || element === document.body
+  const rect = rootScroller
+    ? { top: 0, right: window.innerWidth, bottom: window.innerHeight }
+    : element.getBoundingClientRect()
+  const viewport = window.visualViewport
+  const viewportTop = viewport?.offsetTop ?? 0
+  const viewportRight = (viewport?.offsetLeft ?? 0) + (viewport?.width ?? window.innerWidth)
+  const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight)
+  const trackTop = Math.max(rect.top, viewportTop) + 4
+  const trackBottom = Math.min(rect.bottom, viewportBottom) - 4
+  const trackHeight = Math.max(0, trackBottom - trackTop)
+  if (trackHeight < 24) {
+    visible.value = false
+    return
+  }
+
   const thumbHeight = Math.max(24, Math.min(trackHeight, trackHeight * element.clientHeight / element.scrollHeight))
   const travel = Math.max(0, trackHeight - thumbHeight)
-  const offset = scrollRange > 0 ? (element.scrollTop / scrollRange) * travel : 0
+  const offset = (element.scrollTop / scrollRange) * travel
   thumbStyle.value = {
-    height: `${thumbHeight}px`,
-    transform: `translateY(${offset + 4}px)`
+    top: `${trackTop + offset}px`,
+    right: `${Math.max(3, viewportRight - Math.min(rect.right, viewportRight) + 3)}px`,
+    height: `${thumbHeight}px`
   }
-}
-
-function reveal() {
-  if (!overflowing.value) return
-  visible.value = true
-  if (hideTimer) clearTimeout(hideTimer)
-  hideTimer = setTimeout(() => {
-    visible.value = false
-    hideTimer = null
-  }, 650)
-}
-
-function handleScroll() {
-  scheduleMeasure()
-  reveal()
 }
 
 function scheduleMeasure() {
   if (measureFrame !== null) return
-  measureFrame = requestAnimationFrame(() => {
-    measureFrame = null
-    measure()
-  })
+  measureFrame = window.requestAnimationFrame(measure)
 }
 
-function unbind() {
-  if (boundElement) boundElement.removeEventListener('scroll', handleScroll)
-  if (hideTimer) {
-    clearTimeout(hideTimer)
+function reveal(element: HTMLElement) {
+  activeElement = element
+  scheduleMeasure()
+  visible.value = true
+  if (hideTimer !== null) window.clearTimeout(hideTimer)
+  hideTimer = window.setTimeout(() => {
+    visible.value = false
     hideTimer = null
-  }
-  if (measureFrame !== null) {
-    cancelAnimationFrame(measureFrame)
-    measureFrame = null
-  }
-  resizeObserver?.disconnect()
-  mutationObserver?.disconnect()
-  resizeObserver = null
-  mutationObserver = null
-  boundElement = null
-  overflowing.value = false
-  visible.value = false
-  thumbStyle.value = { height: '0px', transform: 'translateY(0)' }
+  }, 700)
 }
 
-function bind() {
-  unbind()
-  boundElement = props.scrollElement
-  if (!boundElement) return
-  boundElement.addEventListener('scroll', handleScroll, { passive: true })
-  resizeObserver = new ResizeObserver(scheduleMeasure)
-  resizeObserver.observe(boundElement)
-  mutationObserver = new MutationObserver(scheduleMeasure)
-  mutationObserver.observe(boundElement, { childList: true, subtree: true, characterData: true })
-  measure()
+function handleScroll(event: Event) {
+  const element = scrollElementFor(event.target)
+  if (!element || element.scrollHeight - element.clientHeight <= 1) return
+  reveal(element)
 }
 
-watch(() => props.scrollElement, bind, { flush: 'post' })
-onMounted(bind)
-onBeforeUnmount(unbind)
+function handleViewportChange() {
+  if (visible.value) scheduleMeasure()
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
+  window.addEventListener('resize', handleViewportChange, { passive: true })
+  window.visualViewport?.addEventListener('resize', handleViewportChange, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', handleScroll, true)
+  window.removeEventListener('resize', handleViewportChange)
+  window.visualViewport?.removeEventListener('resize', handleViewportChange)
+  if (hideTimer !== null) window.clearTimeout(hideTimer)
+  if (measureFrame !== null) window.cancelAnimationFrame(measureFrame)
+})
 </script>
 
 <template>
   <div
-    v-if="overflowing"
+    v-show="visible"
     class="mobile-transient-scrollbar"
     :data-visible="visible"
+    :style="thumbStyle"
     aria-hidden="true"
-  >
-    <span :style="thumbStyle" />
-  </div>
+  />
 </template>
