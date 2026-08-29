@@ -13,6 +13,7 @@ const activeTab = computed(() => {
 })
 
 const showBottomTabs = computed(() => route.path === '/app/settings' || !route.path.startsWith('/app/settings/'))
+const isSettingsSurface = computed(() => route.path.startsWith('/app/settings'))
 const overlayBackStack = useMobileOverlayBackStack()
 let nativeBackHandle: { remove: () => Promise<void> } | null = null
 
@@ -33,7 +34,13 @@ onBeforeUnmount(() => { void nativeBackHandle?.remove() })
 
 <template>
   <div class="mobile-app-frame min-h-dvh bg-default text-default" :data-has-bottom-tabs="showBottomTabs">
-    <main class="mobile-app-content" :class="{ 'mobile-app-content-without-tabs': !showBottomTabs }">
+    <main
+      class="mobile-app-content"
+      :class="{
+        'mobile-app-content-without-tabs': !showBottomTabs,
+        'mobile-app-content-settings': isSettingsSurface
+      }"
+    >
       <slot />
     </main>
     <MobileBottomTabs
