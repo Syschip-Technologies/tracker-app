@@ -2835,6 +2835,20 @@ button.mobile-ledger-card:active,
   color: color-mix(in srgb, var(--mobile-ledger-header-text) 30%, var(--mobile-ledger-header)) !important;
 }
 
+/* Journal's forward button is disabled at the current month/year. Keep that
+   state on the same ghost surface as the enabled backward button; only the
+   icon should communicate that navigation is unavailable. */
+.mobile-root-tab-header .mobile-icon-button.mobile-date-chevron-button:is(
+  :disabled,
+  [aria-disabled="true"],
+  [data-disabled="true"]
+) {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
 /* Habit progress and chart periods are always ghost controls. Disabled
    navigation only fades the icon; it never changes the control surface. */
 .mobile-icon-button.mobile-habit-period-navigation-button,
