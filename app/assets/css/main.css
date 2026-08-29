@@ -809,8 +809,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-bottom-sheet-scroll::-webkit-scrollbar,
 .mobile-journal-search-scroll::-webkit-scrollbar { display: none; }
 
-/* Settings owns its scroll viewport so the sticky header remains inside the
-   usable native window without changing scrolling for other app surfaces. */
+/* Settings owns its scroll viewport so its edge-mounted header can share the
+   same usable native window as the other root tabs. */
 .mobile-app-frame[data-has-bottom-tabs="true"] .mobile-settings-scroll-viewport {
   height: calc(100dvh - var(--mobile-tabbar-height) - var(--mobile-tabbar-overhang) - var(--mobile-home-indicator-height) - var(--native-safe-area-bottom));
   min-height: 0;
@@ -2257,27 +2257,26 @@ button.mobile-ledger-card:active,
 }
 .mobile-habits-row {
   --mobile-habit-row-accent: var(--mobile-ledger-faint);
-  --mobile-habit-row-outline: color-mix(in srgb, var(--mobile-ledger-faint) 28%, var(--mobile-ledger-border));
   --mobile-habit-row-surface: var(--mobile-ledger-card);
   position: relative;
   width: 100%;
   min-height: 49px;
   display: block;
   overflow: hidden;
-  border: 1px solid var(--mobile-habit-row-outline);
+  border: 0;
   border-radius: var(--mobile-surface-radius);
   background: var(--mobile-habit-row-surface);
   box-shadow: var(--mobile-ledger-shadow);
   text-align: left;
-  transition: border-color 160ms ease, background-color 160ms ease, transform 120ms ease;
+  transition: background-color 160ms ease, transform 120ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 .mobile-habits-row:active { transform: scale(.992); }
 .mobile-habits-row:focus-visible { outline: 2px solid color-mix(in srgb, var(--ui-primary) 52%, transparent); outline-offset: 2px; }
-.mobile-habits-row[data-selected="true"] { border-color: color-mix(in srgb, var(--ui-primary) 64%, var(--mobile-ledger-border)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-primary) 28%, transparent), var(--mobile-ledger-shadow); }
-.mobile-habits-row[data-emphasized="true"][data-tone="success"] { --mobile-habit-row-accent: var(--home-habit-accent-done); --mobile-habit-row-outline: color-mix(in srgb, var(--home-habit-accent-done) 34%, var(--mobile-ledger-border)); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-done) 7%, var(--mobile-ledger-card)); }
-.mobile-habits-row[data-emphasized="true"][data-tone="warning"] { --mobile-habit-row-accent: var(--home-habit-accent-progress); --mobile-habit-row-outline: color-mix(in srgb, var(--home-habit-accent-progress) 34%, var(--mobile-ledger-border)); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-progress) 6%, var(--mobile-ledger-card)); }
-.mobile-habits-row[data-emphasized="true"][data-tone="error"] { --mobile-habit-row-accent: var(--home-habit-accent-behind); --mobile-habit-row-outline: color-mix(in srgb, var(--home-habit-accent-behind) 34%, var(--mobile-ledger-border)); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-behind) 6%, var(--mobile-ledger-card)); }
+.mobile-habits-row[data-selected="true"] { box-shadow: var(--mobile-ledger-shadow); }
+.mobile-habits-row[data-emphasized="true"][data-tone="success"] { --mobile-habit-row-accent: var(--home-habit-accent-done); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-done) 7%, var(--mobile-ledger-card)); }
+.mobile-habits-row[data-emphasized="true"][data-tone="warning"] { --mobile-habit-row-accent: var(--home-habit-accent-progress); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-progress) 6%, var(--mobile-ledger-card)); }
+.mobile-habits-row[data-emphasized="true"][data-tone="error"] { --mobile-habit-row-accent: var(--home-habit-accent-behind); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-behind) 6%, var(--mobile-ledger-card)); }
 .mobile-habits-row-content {
   position: relative;
   z-index: 1;
@@ -2966,9 +2965,6 @@ button.mobile-ledger-card:active,
 }
 
 .mobile-settings-header {
-  position: sticky;
-  top: 0;
-  z-index: 8;
   margin: calc(-10px - var(--native-safe-area-top)) calc(-1 * var(--mobile-page-x)) -2px;
   background: var(--mobile-ledger-header);
   box-shadow: var(--mobile-ledger-header-shadow);
@@ -3949,22 +3945,15 @@ button.mobile-ledger-card:active,
     inset 0 -1px 0 rgb(0 0 0 / 0.32);
 }
 
-.dark .mobile-habits-row {
-  --mobile-habit-row-outline: color-mix(in srgb, var(--mobile-ledger-faint) 34%, var(--mobile-ledger-border));
-}
-
 .dark .mobile-habits-row[data-emphasized="true"][data-tone="success"] {
-  --mobile-habit-row-outline: color-mix(in srgb, var(--home-habit-accent-done) 42%, var(--mobile-ledger-border));
   --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-done) 10%, var(--mobile-ledger-card));
 }
 
 .dark .mobile-habits-row[data-emphasized="true"][data-tone="warning"] {
-  --mobile-habit-row-outline: color-mix(in srgb, var(--home-habit-accent-progress) 42%, var(--mobile-ledger-border));
   --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-progress) 9%, var(--mobile-ledger-card));
 }
 
 .dark .mobile-habits-row[data-emphasized="true"][data-tone="error"] {
-  --mobile-habit-row-outline: color-mix(in srgb, var(--home-habit-accent-behind) 42%, var(--mobile-ledger-border));
   --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-behind) 10%, var(--mobile-ledger-card));
 }
 
