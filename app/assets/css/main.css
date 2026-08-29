@@ -854,8 +854,35 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding-top: var(--native-safe-area-top);
 }
 .mobile-root-tab-header-inner {
+  box-sizing: border-box;
   height: 52px;
   min-height: 52px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  padding-left: max(var(--mobile-page-x), var(--native-safe-area-left));
+  padding-right: max(var(--mobile-page-x), var(--native-safe-area-right));
+}
+
+.mobile-journal-header .mobile-journal-date-chevron {
+  position: relative;
+  justify-content: center;
+  color: var(--mobile-ledger-header-text) !important;
+}
+
+.mobile-journal-header .mobile-journal-date-chevron::before {
+  position: absolute;
+  inset: -8px;
+  content: "";
+}
+
+.mobile-journal-header .mobile-journal-date-chevron:hover,
+.mobile-journal-header .mobile-journal-date-chevron:active {
+  color: var(--mobile-ledger-header-text) !important;
+}
+
+.mobile-journal-header .mobile-journal-date-chevron:disabled {
+  color: color-mix(in srgb, var(--mobile-ledger-header-text) 32%, var(--mobile-ledger-header)) !important;
+  opacity: 1 !important;
 }
 
 .mobile-today-header {
@@ -2937,7 +2964,7 @@ button.mobile-ledger-card:active,
   align-items: center;
   column-gap: 10px;
   margin: -10px calc(-1 * var(--mobile-page-x)) -2px;
-  padding: calc(7px + var(--native-safe-area-top)) var(--mobile-page-x) 7px;
+  padding: calc(7px + var(--native-safe-area-top)) max(var(--mobile-page-x), var(--native-safe-area-right)) 7px max(var(--mobile-page-x), var(--native-safe-area-left));
   border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
   background: var(--mobile-ledger-header);
   box-shadow: var(--mobile-ledger-header-shadow);
