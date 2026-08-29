@@ -12,10 +12,12 @@ const props = withDefaults(defineProps<{
   description?: string
   dismissible?: boolean
   collapsedHeight?: string
+  keyboardTop?: string
 }>(), {
   expanded: false,
   dismissible: true,
-  collapsedHeight: 'min(56dvh,20.5rem)'
+  collapsedHeight: 'min(56dvh,20.5rem)',
+  keyboardTop: 'var(--native-safe-area-top)'
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
@@ -49,7 +51,7 @@ const contentProps = computed(() => {
   return {
     style: keyboardVisible.value
       ? {
-          top: `max(var(--native-safe-area-top), calc(100dvh - ${height}))`,
+          top: `max(${props.keyboardTop}, calc(100dvh - ${height}))`,
           bottom: 'auto'
         }
       : {

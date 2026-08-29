@@ -914,6 +914,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     :open="props.open"
     :expanded="composerExpanded"
     :collapsed-height="summaryDrawerHeight"
+    keyboard-top="calc(var(--native-safe-area-top) + 52px)"
     :dismissible="false"
     :title="dateLabel"
     description="Edit this day."

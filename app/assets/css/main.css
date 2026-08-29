@@ -845,6 +845,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   box-sizing: border-box;
   height: 52px;
   min-height: 52px;
+  border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
 }
 .mobile-root-tab-header--edge {
   height: calc(52px + var(--native-safe-area-top));
@@ -865,7 +866,8 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: var(--native-safe-area-top) calc(14px + var(--native-safe-area-right)) 0 calc(14px + var(--native-safe-area-left));
+  padding: calc(var(--native-safe-area-top) + 7px) calc(14px + var(--native-safe-area-right)) 7px calc(14px + var(--native-safe-area-left));
+  border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
   box-shadow: var(--mobile-ledger-header-shadow);
@@ -2949,8 +2951,9 @@ button.mobile-ledger-card:active,
   max-width: 190px;
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
   line-height: 1.15;
   color: var(--mobile-ledger-header-text);
   justify-self: start;
