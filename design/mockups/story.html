@@ -652,6 +652,7 @@
     <symbol id="ic-grid"    viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
   </defs></svg>
 
+
   <!-- ══════════════════════════════════════════════════════════════════
        PAGE HEADER
   ══════════════════════════════════════════════════════════════════ -->
@@ -663,18 +664,16 @@
 
 
   <!-- ══════════════════════════════════════════════════════════════════
-       VARIANT A — DUAL-COLUMN TIMELINE
-       Design rationale: Phases and events are independent entities.
-       Phases (temporal periods) occupy the LEFT column as coloured
-       duration bars — you can see their overlap and relative length at
-       a glance. Events (discrete moments) live on the RIGHT as cards
-       with their own thumbnails and description snippets.
-       A single tap on any phase bar or event card opens a bottom sheet
-       showing the full description and photo gallery for that item.
+       VARIANT A — CENTRED-AXIS TIMELINE
+       Design rationale: A single vertical axis sits at 50% of the screen.
+       Phases appear as coloured duration pipes spanning the axis; events
+       alternate left/right as cards connected to the axis with a coloured
+       circle node. Full-page detail screens replace bottom sheets for a
+       more immersive, canvas-first feel.
   ══════════════════════════════════════════════════════════════════ -->
   <div class="variant-intro" style="padding-top:48px;">
-    <div class="variant-label">Variant A — Dual-Column Timeline</div>
-    <div class="variant-desc">Left column shows phase duration bars (coloured spans for temporal periods). Right column shows event cards (discrete moments, each with description and photos). Phases and events are fully independent — either can exist without the other. A single tap opens a full detail sheet for whichever item was pressed.</div>
+    <div class="variant-label">Variant A — Centred-Axis Timeline</div>
+    <div class="variant-desc">A single vertical axis at 50% of the screen. Phases appear as coloured duration pipes that span the axis. Events alternate left/right as cards connected to the axis via a coloured dot. Tapping either opens a full-page detail view.</div>
   </div>
 
   <div class="mockup-grid">
@@ -685,7 +684,6 @@
       <div class="phone">
         <div class="status-bar sb-dark"><span class="time">9:41</span></div>
         <div class="screen s-screen">
-          <!-- Header strip -->
           <div class="sh-header">
             <div class="sh-row">
               <div class="sh-title">My Story</div>
@@ -701,141 +699,119 @@
             </div>
           </div>
 
-          <!-- Column headers -->
-          <div style="display:flex;align-items:center;padding:8px 14px 4px;background:var(--s-paper);border-bottom:1px solid var(--s-divider);">
-            <div style="flex:0 0 54px;font:600 8px/1 var(--ff-body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-faint);text-align:right;padding-right:6px;">Phases</div>
-            <div style="flex:0 0 28px;"></div>
-            <div style="flex:1;font:600 8px/1 var(--ff-body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-faint);padding-left:6px;">Events</div>
-          </div>
-
           <div class="s-body">
-            <div class="a-tl-wrap">
+            <div style="padding:12px 14px 0;position:relative;">
               <!-- Axis line -->
-              <div class="a-axis"></div>
+              <div style="position:absolute;left:50%;top:14px;bottom:0;width:1.5px;background:var(--s-line);transform:translateX(-50%);z-index:0;"></div>
 
-              <!-- 2025 year header -->
-              <div class="a-yr">
-                <div class="a-yr-dot"></div>
-                <div class="a-yr-label">2025</div>
+              <!-- Year pill 2025 -->
+              <div style="display:flex;justify-content:center;margin-bottom:10px;position:relative;z-index:2;">
+                <div style="background:var(--s-paper);border:1px solid var(--s-line);border-radius:999px;padding:3px 10px;font:700 9px/1 var(--ff-body);letter-spacing:.1em;text-transform:uppercase;color:var(--s-muted);">2025</div>
               </div>
 
-              <!-- Phase start: Building Career (violet) -->
-              <div class="a-row">
-                <div class="a-phase-col">
-                  <div class="a-phase-band">
-                    <div class="a-phase-name-label" style="color:color-mix(in srgb,var(--phase-violet) 90%,var(--s-ink));">Building Career</div>
-                    <div class="a-phase-span" style="--pc:var(--phase-violet);height:64px;"></div>
+              <!-- Phase pipe: Building Career (violet) -->
+              <div style="display:flex;align-items:center;height:26px;margin-bottom:10px;position:relative;z-index:1;">
+                <div style="flex:0 0 48px;font:600 7.5px/1 var(--ff-body);color:var(--phase-violet);text-align:right;padding-right:6px;">Jan 2023</div>
+                <div style="flex:1;height:22px;border-radius:11px;background:linear-gradient(90deg,var(--phase-violet),color-mix(in srgb,var(--phase-violet) 75%,#7c3aed));display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">
+                  <div style="font:700 8.5px/1 var(--ff-body);color:white;letter-spacing:.04em;">Building Career</div>
+                  <div style="position:absolute;right:0;top:0;bottom:0;width:28%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18));border-radius:0 11px 11px 0;"></div>
+                </div>
+                <div style="flex:0 0 36px;font:600 7.5px/1 var(--ff-body);color:var(--phase-violet);padding-left:5px;">Now ●</div>
+              </div>
+
+              <!-- Event LEFT: Promoted to Senior -->
+              <div style="display:flex;align-items:flex-start;gap:0;margin-bottom:10px;position:relative;z-index:1;">
+                <div style="flex:0 0 calc(50% - 10px);">
+                  <div style="background:var(--s-paper);border:1px solid var(--s-line);border-radius:10px;padding:7px 8px;box-shadow:var(--s-shadow);">
+                    <div style="font:700 10.5px/1.2 var(--ff-body);color:var(--s-ink);margin-bottom:2px;">Promoted to Senior</div>
+                    <div style="font:500 8.5px/1 var(--ff-body);color:var(--s-muted);margin-bottom:4px;">14 Mar 2025</div>
+                    <div style="display:flex;align-items:center;gap:3px;font:500 7.5px/1 var(--ff-body);color:var(--s-muted);">
+                      <svg style="width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-image"/></svg>3 photos
+                    </div>
                   </div>
                 </div>
-                <div class="a-node-col">
-                  <div class="a-node-phase-start" style="--pc:var(--phase-violet);"><svg><use href="#ic-isect"/></svg></div>
+                <div style="flex:0 0 20px;display:flex;justify-content:center;padding-top:8px;">
+                  <div style="width:12px;height:12px;border-radius:50%;background:var(--phase-emerald);border:2.5px solid var(--s-paper);box-shadow:0 0 0 1.5px var(--phase-emerald);flex-shrink:0;"></div>
                 </div>
-                <div class="a-event-col">
-                  <!-- Event: Promotion -->
-                  <div class="a-event-card">
-                    <div class="a-event-thumb" style="background:color-mix(in srgb,var(--phase-emerald) 28%,var(--s-soft));"></div>
-                    <div class="a-event-info">
-                      <div class="a-event-name">Promoted to Senior</div>
-                      <div class="a-event-date">14 Mar 2025</div>
-                      <div class="a-event-has-media"><svg><use href="#ic-image"/></svg>3 photos</div>
+                <div style="flex:1;"></div>
+              </div>
+
+              <!-- Event RIGHT: Trip to Kyoto -->
+              <div style="display:flex;align-items:flex-start;gap:0;margin-bottom:10px;position:relative;z-index:1;">
+                <div style="flex:1;"></div>
+                <div style="flex:0 0 20px;display:flex;justify-content:center;padding-top:8px;">
+                  <div style="width:12px;height:12px;border-radius:50%;background:var(--phase-amber);border:2.5px solid var(--s-paper);box-shadow:0 0 0 1.5px var(--phase-amber);flex-shrink:0;"></div>
+                </div>
+                <div style="flex:0 0 calc(50% - 10px);">
+                  <div style="background:var(--s-paper);border:1px solid var(--s-line);border-radius:10px;padding:7px 8px;box-shadow:var(--s-shadow);">
+                    <div style="font:700 10.5px/1.2 var(--ff-body);color:var(--s-ink);margin-bottom:2px;">Trip to Kyoto</div>
+                    <div style="font:500 8.5px/1 var(--ff-body);color:var(--s-muted);margin-bottom:4px;">2 Jan 2025</div>
+                    <div style="display:flex;align-items:center;gap:3px;font:500 7.5px/1 var(--ff-body);color:var(--s-muted);">
+                      <svg style="width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-image"/></svg>12 photos
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Phase continues; event below it -->
-              <div class="a-row" style="margin-top:4px;">
-                <div class="a-phase-col">
-                  <div style="width:8px;border-radius:2px;background:color-mix(in srgb,var(--phase-violet) 60%,transparent);align-self:stretch;min-height:56px;margin-right:6px;"></div>
+              <!-- Year pill 2024 -->
+              <div style="display:flex;justify-content:center;margin-bottom:8px;position:relative;z-index:2;">
+                <div style="background:var(--s-paper);border:1px solid var(--s-line);border-radius:999px;padding:3px 10px;font:700 9px/1 var(--ff-body);letter-spacing:.1em;text-transform:uppercase;color:var(--s-muted);">2024</div>
+              </div>
+
+              <!-- Phase pipe: Solo Travel (cyan) — narrower -->
+              <div style="display:flex;align-items:center;height:26px;margin-bottom:10px;position:relative;z-index:1;">
+                <div style="flex:0 0 48px;font:600 7.5px/1 var(--ff-body);color:var(--phase-cyan);text-align:right;padding-right:6px;">Mar '24</div>
+                <div style="width:calc(58% - 36px);height:22px;border-radius:11px;background:linear-gradient(90deg,var(--phase-cyan),color-mix(in srgb,var(--phase-cyan) 75%,#0891b2));display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                  <div style="font:700 8px/1 var(--ff-body);color:white;">Solo Travel</div>
                 </div>
-                <div class="a-node-col">
-                  <div class="a-node-event" style="--ec:var(--phase-amber);margin-top:0;"></div>
+                <div style="flex:0 0 40px;font:600 7.5px/1 var(--ff-body);color:var(--phase-cyan);padding-left:5px;">Aug '24</div>
+              </div>
+
+              <!-- Event LEFT: First marathon -->
+              <div style="display:flex;align-items:flex-start;gap:0;margin-bottom:10px;position:relative;z-index:1;">
+                <div style="flex:0 0 calc(50% - 10px);">
+                  <div style="background:var(--s-paper);border:1px solid var(--s-line);border-radius:10px;padding:7px 8px;box-shadow:var(--s-shadow);">
+                    <div style="font:700 10.5px/1.2 var(--ff-body);color:var(--s-ink);margin-bottom:2px;">First marathon</div>
+                    <div style="font:500 8.5px/1 var(--ff-body);color:var(--s-muted);margin-bottom:4px;">7 Apr 2024</div>
+                    <div style="font:500 7.5px/1 var(--ff-body);color:var(--s-faint);">No photos yet</div>
+                  </div>
                 </div>
-                <div class="a-event-col">
-                  <div class="a-event-card">
-                    <div class="a-event-thumb" style="background:color-mix(in srgb,var(--phase-amber) 30%,var(--s-soft));"></div>
-                    <div class="a-event-info">
-                      <div class="a-event-name">Trip to Kyoto</div>
-                      <div class="a-event-date">2 Jan 2025</div>
-                      <div class="a-event-has-media"><svg><use href="#ic-image"/></svg>12 photos</div>
+                <div style="flex:0 0 20px;display:flex;justify-content:center;padding-top:8px;">
+                  <div style="width:12px;height:12px;border-radius:50%;background:var(--phase-rose);border:2.5px solid var(--s-paper);box-shadow:0 0 0 1.5px var(--phase-rose);flex-shrink:0;"></div>
+                </div>
+                <div style="flex:1;"></div>
+              </div>
+
+              <!-- Year pill 2023 -->
+              <div style="display:flex;justify-content:center;margin-bottom:8px;position:relative;z-index:2;">
+                <div style="background:var(--s-paper);border:1px solid var(--s-line);border-radius:999px;padding:3px 10px;font:700 9px/1 var(--ff-body);letter-spacing:.1em;text-transform:uppercase;color:var(--s-muted);">2023</div>
+              </div>
+
+              <!-- Event RIGHT: Moved to apartment -->
+              <div style="display:flex;align-items:flex-start;gap:0;margin-bottom:10px;position:relative;z-index:1;">
+                <div style="flex:1;"></div>
+                <div style="flex:0 0 20px;display:flex;justify-content:center;padding-top:8px;">
+                  <div style="width:12px;height:12px;border-radius:50%;background:var(--phase-blue);border:2.5px solid var(--s-paper);box-shadow:0 0 0 1.5px var(--phase-blue);flex-shrink:0;"></div>
+                </div>
+                <div style="flex:0 0 calc(50% - 10px);">
+                  <div style="background:var(--s-paper);border:1px solid var(--s-line);border-radius:10px;padding:7px 8px;box-shadow:var(--s-shadow);">
+                    <div style="font:700 10.5px/1.2 var(--ff-body);color:var(--s-ink);margin-bottom:2px;">Moved to apartment</div>
+                    <div style="font:500 8.5px/1 var(--ff-body);color:var(--s-muted);margin-bottom:4px;">1 Sep 2023</div>
+                    <div style="display:flex;align-items:center;gap:3px;font:500 7.5px/1 var(--ff-body);color:var(--s-muted);">
+                      <svg style="width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-image"/></svg>5 photos
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- 2024 year header -->
-              <div class="a-yr" style="margin-top:6px;">
-                <div class="a-yr-dot"></div>
-                <div class="a-yr-label">2024</div>
+              <!-- Phase pipe: College Years (blue) -->
+              <div style="display:flex;align-items:center;height:26px;margin-bottom:6px;position:relative;z-index:1;">
+                <div style="flex:0 0 48px;font:600 7.5px/1 var(--ff-body);color:var(--phase-blue);text-align:right;padding-right:6px;">Sep 2015</div>
+                <div style="width:calc(73% - 40px);height:22px;border-radius:11px;background:linear-gradient(90deg,var(--phase-blue),color-mix(in srgb,var(--phase-blue) 75%,#1d4ed8));display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                  <div style="font:700 8px/1 var(--ff-body);color:white;">College Years</div>
+                </div>
+                <div style="flex:0 0 40px;font:600 7.5px/1 var(--ff-body);color:var(--phase-blue);padding-left:5px;">May 2019</div>
               </div>
-
-              <!-- Phase continues; Solo Travel starts; Marathon event -->
-              <div class="a-row">
-                <div class="a-phase-col" style="gap:2px;">
-                  <!-- Two phases visible simultaneously (phases are independent) -->
-                  <div style="display:flex;flex-direction:column;gap:2px;width:100%;align-items:flex-end;padding-right:6px;">
-                    <div class="a-phase-band" style="gap:2px;">
-                      <div class="a-phase-name-label" style="color:color-mix(in srgb,var(--phase-violet) 90%,var(--s-ink));font-size:6px;">Building</div>
-                      <div class="a-phase-span" style="--pc:var(--phase-violet);height:50px;width:6px;"></div>
-                    </div>
-                    <div class="a-phase-band" style="gap:2px;margin-top:-48px;margin-right:9px;">
-                      <div class="a-phase-span" style="--pc:var(--phase-cyan);height:50px;width:6px;"></div>
-                    </div>
-                  </div>
-                </div>
-                <div class="a-node-col">
-                  <div class="a-node-phase-start" style="--pc:var(--phase-cyan);"><svg><use href="#ic-isect"/></svg></div>
-                </div>
-                <div class="a-event-col">
-                  <div class="a-phase-start-card" style="--pc:var(--phase-cyan);margin-bottom:4px;">
-                    <div class="a-phase-start-name">Solo Travel Chapter</div>
-                    <div class="a-phase-start-range">Mar – Aug 2024 · 6 mo</div>
-                    <div class="a-phase-start-has-media"><svg><use href="#ic-image"/></svg>8 photos · description</div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="a-row" style="margin-top:2px;">
-                <div class="a-phase-col">
-                  <div style="width:8px;border-radius:2px;background:color-mix(in srgb,var(--phase-violet) 55%,transparent);align-self:stretch;min-height:54px;margin-right:6px;"></div>
-                </div>
-                <div class="a-node-col">
-                  <div class="a-node-event" style="--ec:var(--phase-rose);"></div>
-                </div>
-                <div class="a-event-col">
-                  <div class="a-event-card">
-                    <div class="a-event-info">
-                      <div class="a-event-name">First marathon finish</div>
-                      <div class="a-event-date">7 Apr 2024</div>
-                      <div class="a-event-has-media" style="color:var(--s-faint);">No photos yet</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 2023 -->
-              <div class="a-yr" style="margin-top:6px;">
-                <div class="a-yr-dot"></div>
-                <div class="a-yr-label">2023</div>
-              </div>
-
-              <div class="a-row">
-                <div class="a-phase-col"></div>
-                <div class="a-node-col">
-                  <div class="a-node-event" style="--ec:var(--phase-blue);"></div>
-                </div>
-                <div class="a-event-col">
-                  <div class="a-event-card">
-                    <div class="a-event-thumb" style="background:color-mix(in srgb,var(--phase-blue) 26%,var(--s-soft));"></div>
-                    <div class="a-event-info">
-                      <div class="a-event-name">Moved to new apartment</div>
-                      <div class="a-event-date">1 Sep 2023</div>
-                      <div class="a-event-has-media"><svg><use href="#ic-image"/></svg>5 photos</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
             </div>
           </div>
 
@@ -853,77 +829,12 @@
       </div>
     </div>
 
-    <!-- A2: Event detail sheet -->
-    <div class="mockup-cell">
-      <div class="mockup-label">A2 — Event Detail (Sheet)</div>
-      <div class="phone">
-        <div class="status-bar sb-dark"><span class="time">9:41</span></div>
-        <div class="screen s-screen">
-          <!-- Background: the timeline (dimmed) -->
-          <div style="flex:1;overflow:hidden;background:var(--s-bg);">
-            <div style="opacity:.35;padding:14px 14px 0;pointer-events:none;">
-              <div style="display:flex;gap:0;align-items:flex-start;margin-bottom:8px;">
-                <div style="flex:0 0 54px;"></div>
-                <div style="flex:0 0 28px;display:flex;justify-content:center;padding-top:4px;"><div style="width:10px;height:10px;border-radius:50%;border:2.5px solid var(--phase-amber);background:var(--s-paper);"></div></div>
-                <div style="flex:1;padding-left:6px;">
-                  <div style="padding:7px 9px;border-radius:10px;background:var(--s-paper);border:1px solid var(--s-line);">
-                    <div style="font:700 11.5px/1.2 var(--ff-body);color:var(--s-ink);">Trip to Kyoto</div>
-                    <div style="font:500 9px var(--ff-body);color:var(--s-muted);margin-top:2px;">2 Jan 2025</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="s-shade"></div>
-
-          <!-- Event detail sheet -->
-          <div class="s-sheet">
-            <div class="s-handle"></div>
-            <!-- Type badge + name -->
-            <div class="b-detail-header" style="--pc:var(--phase-amber);border-radius:10px;margin:0 0 12px;padding:12px 12px;">
-              <div class="b-detail-type-badge event">Event</div>
-              <div class="b-detail-name">Trip to Kyoto</div>
-              <div class="b-detail-meta">2 January 2025</div>
-            </div>
-            <!-- Photo gallery -->
-            <div class="b-detail-gallery">
-              <div class="b-detail-gallery-tile lg" style="background:color-mix(in srgb,var(--phase-amber) 30%,var(--s-soft));"></div>
-              <div class="b-detail-gallery-tile sm" style="background:color-mix(in srgb,var(--phase-cyan) 26%,var(--s-soft));"></div>
-              <div class="b-detail-gallery-tile sm" style="background:color-mix(in srgb,var(--phase-blue) 24%,var(--s-soft));"></div>
-              <div class="b-detail-gallery-tile more">+9</div>
-            </div>
-            <!-- Description -->
-            <div class="b-detail-desc">Cherry blossoms, temple walks, and the most peaceful week of my life. Wandered through Arashiyama at sunrise.</div>
-            <!-- Actions -->
-            <div class="b-detail-actions">
-              <div class="b-detail-action"><svg><use href="#ic-pen"/></svg>Edit</div>
-              <div class="b-detail-action"><svg><use href="#ic-share"/></svg>Share</div>
-              <div class="b-detail-action danger"><svg style="stroke:#ef4444;"><use href="#ic-trash"/></svg>Delete</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- A3: Phase detail sheet -->
-    <div class="mockup-cell">
-      <div class="mockup-label">A3 — Phase Detail (Sheet)</div>
-      <div class="phone">
-        <div class="status-bar sb-dark"><span class="time">9:41</span></div>
-        <div class="screen s-screen">
-          <!-- Background: the timeline (dimmed) -->
-          <div style="flex:1;overflow:hidden;background:var(--s-bg);">
-            <div style="opacity:.35;padding:14px 14px 0;pointer-events:none;">
-              <div style="display:flex;gap:0;align-items:flex-start;">
-                <div style="flex:0 0 54px;display:flex;justify-content:flex-end;padding-right:6px;">
-                  <div style="width:8px;border-radius:4px;background:var(--phase-cyan);height:72px;"></div>
-    <!-- A2: Event detail — FULL PAGE VIEW -->
+    <!-- A2: Event Detail — Full Page -->
     <div class="mockup-cell">
       <div class="mockup-label">A2 — Event Detail (Full Page)</div>
       <div class="phone">
         <div class="status-bar sb-dark"><span class="time">9:41</span></div>
         <div class="screen s-screen">
-          <!-- Full-page event detail — no sheet -->
           <div class="s-nav">
             <div class="s-nav-back"><svg><use href="#ic-back"/></svg></div>
             <div class="s-nav-title">Event</div>
@@ -931,23 +842,19 @@
             <div class="s-nav-btn"><svg><use href="#ic-dots"/></svg></div>
           </div>
           <div class="s-body s-body--no-tabs" style="padding-bottom:24px;">
-            <!-- Event header -->
             <div style="padding:16px 16px 0;">
-              <!-- Color dot + type -->
               <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;">
                 <div style="width:10px;height:10px;border-radius:50%;background:var(--phase-amber);flex-shrink:0;"></div>
                 <div style="font:600 9px/1 var(--ff-body);letter-spacing:.1em;text-transform:uppercase;color:var(--s-muted);">Event</div>
               </div>
               <div style="font:800 22px/1.1 var(--ff-display);color:var(--s-ink);margin-bottom:5px;">Trip to Kyoto</div>
               <div style="font:500 11px/1 var(--ff-body);color:var(--s-muted);margin-bottom:14px;">2 January 2025</div>
-              <!-- Category chips -->
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
                 <div style="height:22px;padding:0 10px;border-radius:999px;background:color-mix(in srgb,var(--phase-amber) 12%,var(--s-soft));border:1px solid color-mix(in srgb,var(--phase-amber) 22%,var(--s-line));font:600 8.5px/1 var(--ff-body);color:color-mix(in srgb,var(--phase-amber) 90%,var(--s-ink));display:flex;align-items:center;">Travel</div>
                 <div style="height:22px;padding:0 10px;border-radius:999px;background:var(--s-soft);border:1px solid var(--s-line);font:600 8.5px/1 var(--ff-body);color:var(--s-muted);display:flex;align-items:center;">Mindful</div>
               </div>
             </div>
 
-            <!-- Photo gallery — full width tiles -->
             <div style="padding:0 16px;margin-bottom:16px;">
               <div style="font:700 9px/1 var(--ff-body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-muted);margin-bottom:8px;">Photos · 12</div>
               <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:4px;border-radius:12px;overflow:hidden;">
@@ -959,13 +866,11 @@
               </div>
             </div>
 
-            <!-- Description -->
             <div style="padding:0 16px;margin-bottom:16px;">
               <div style="font:700 9px/1 var(--ff-body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-muted);margin-bottom:8px;">Notes</div>
               <div style="font:400 13px/1.65 var(--ff-body);color:var(--s-text);">Cherry blossoms, temple walks, and the most peaceful week of my life. Wandered through Arashiyama at sunrise with nobody else around. I want to return every year.</div>
             </div>
 
-            <!-- Actions -->
             <div style="padding:0 16px;display:flex;gap:8px;">
               <div style="flex:1;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--s-soft);border:1px solid var(--s-line);font:700 11px/1 var(--ff-body);color:var(--s-text);">
                 <svg style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-share"/></svg>Share
@@ -979,32 +884,29 @@
       </div>
     </div>
 
-    <!-- A3: Phase detail — FULL PAGE VIEW -->
+    <!-- A3: Phase Detail — Full Page -->
     <div class="mockup-cell">
       <div class="mockup-label">A3 — Phase Detail (Full Page)</div>
       <div class="phone">
         <div class="status-bar sb-dark"><span class="time">9:41</span></div>
         <div class="screen s-screen">
-          <!-- Full-page phase detail — styled header matching phase color -->
-          <div style="flex:0 0 auto;padding:14px 14px 16px;background:linear-gradient(150deg,color-mix(in srgb,var(--phase-cyan) 75%,#1a2942) 0%,color-mix(in srgb,var(--phase-cyan) 45%,#0f1b30) 100%);color:white;">
-            <!-- Back row -->
+          <!-- Gradient hero header -->
+          <div style="flex:0 0 auto;padding:12px 14px 14px;background:linear-gradient(150deg,color-mix(in srgb,var(--phase-cyan) 75%,#1a2942) 0%,color-mix(in srgb,var(--phase-cyan) 45%,#0f1b30) 100%);color:white;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-              <div style="width:32px;height:32px;border-radius:9px;background:rgb(255 255 255/.15);display:flex;align-items:center;justify-content:center;">
+              <div style="width:30px;height:30px;border-radius:8px;background:rgb(255 255 255/.15);display:flex;align-items:center;justify-content:center;">
                 <svg style="width:16px;height:16px;fill:none;stroke:white;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-back"/></svg>
               </div>
               <div style="font:600 10px/1 var(--ff-body);color:rgb(255 255 255/.65);letter-spacing:.08em;text-transform:uppercase;">Phase</div>
               <div style="flex:1;"></div>
-              <div style="width:32px;height:32px;border-radius:9px;background:rgb(255 255 255/.15);display:flex;align-items:center;justify-content:center;">
+              <div style="width:30px;height:30px;border-radius:8px;background:rgb(255 255 255/.15);display:flex;align-items:center;justify-content:center;">
                 <svg style="width:16px;height:16px;fill:none;stroke:white;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-pen"/></svg>
               </div>
             </div>
-            <!-- Phase name + dates -->
             <div style="font:800 20px/1.1 var(--ff-display);color:white;margin-bottom:4px;">Solo Travel Chapter</div>
-            <div style="font:500 11px/1 var(--ff-body);color:rgb(255 255 255/.65);margin-bottom:12px;">Mar 2024 – Aug 2024 · 6 months</div>
-            <!-- Duration bar -->
+            <div style="font:500 10.5px/1 var(--ff-body);color:rgb(255 255 255/.62);margin-bottom:12px;">Mar 2024 – Aug 2024 · 6 months</div>
             <div style="display:flex;align-items:center;gap:8px;">
               <div style="font:600 8.5px/1 var(--ff-body);color:rgb(255 255 255/.55);">Mar 2024</div>
-              <div style="flex:1;height:3px;border-radius:999px;background:rgb(255 255 255/.2);position:relative;">
+              <div style="flex:1;height:3px;border-radius:999px;background:rgb(255 255 255/.18);position:relative;">
                 <div style="position:absolute;left:0;top:0;bottom:0;width:55%;border-radius:999px;background:rgb(255 255 255/.7);"></div>
               </div>
               <div style="font:600 8.5px/1 var(--ff-body);color:rgb(255 255 255/.55);">Aug 2024</div>
@@ -1012,13 +914,11 @@
           </div>
 
           <div class="s-body s-body--no-tabs" style="padding-bottom:24px;">
-            <!-- Category -->
             <div style="padding:12px 16px 0;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
               <div style="height:22px;padding:0 10px;border-radius:999px;background:color-mix(in srgb,var(--phase-cyan) 12%,var(--s-soft));border:1px solid color-mix(in srgb,var(--phase-cyan) 22%,var(--s-line));font:600 8.5px/1 var(--ff-body);color:color-mix(in srgb,var(--phase-cyan) 90%,var(--s-ink));display:flex;align-items:center;">Travel</div>
               <div style="height:22px;padding:0 10px;border-radius:999px;background:var(--s-soft);border:1px solid var(--s-line);font:600 8.5px/1 var(--ff-body);color:var(--s-muted);display:flex;align-items:center;">Growth</div>
             </div>
 
-            <!-- Photos -->
             <div style="padding:10px 16px 0;margin-bottom:12px;">
               <div style="font:700 9px/1 var(--ff-body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-muted);margin-bottom:8px;">Photos · 8</div>
               <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;border-radius:10px;overflow:hidden;">
@@ -1030,13 +930,11 @@
               </div>
             </div>
 
-            <!-- Description -->
             <div style="padding:0 16px;margin-bottom:14px;">
               <div style="font:700 9px/1 var(--ff-body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-muted);margin-bottom:8px;">About this phase</div>
               <div style="font:400 12.5px/1.65 var(--ff-body);color:var(--s-text);">Six months of solo exploration across Southeast Asia and Europe. The first time I felt completely free to follow my own path without a plan or obligations.</div>
             </div>
 
-            <!-- Actions -->
             <div style="padding:0 16px;display:flex;gap:8px;">
               <div style="flex:1;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--s-soft);border:1px solid var(--s-line);font:700 11px/1 var(--ff-body);color:var(--s-text);">
                 <svg style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-share"/></svg>Share
@@ -1050,7 +948,7 @@
       </div>
     </div>
 
-    <!-- A4: FAB expanded -->
+    <!-- A4: FAB Expanded -->
     <div class="mockup-cell">
       <div class="mockup-label">A4 — Add (FAB Expanded)</div>
       <div class="phone">
@@ -1073,7 +971,7 @@
             </div>
           </div>
           <!-- dim overlay -->
-          <div style="position:absolute;inset:0;background:rgb(0 0 0/.24);z-index:9;pointer-events:none;"></div>
+          <div style="position:absolute;inset:0;background:rgb(0 0 0/.22);z-index:9;pointer-events:none;"></div>
           <!-- FAB options -->
           <div class="fab-expanded">
             <div class="fab-option">
@@ -1104,21 +1002,193 @@
       </div>
     </div>
 
-                <div class="color-swatch" style="background:var(--phase-blue);"></div>
-                <div class="color-swatch" style="background:var(--phase-cyan);"></div>
-                <div class="color-swatch sel" style="background:var(--phase-violet);color:var(--phase-violet);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2.5px var(--s-paper),0 0 0 5px var(--phase-violet);"><svg style="display:block;width:14px;height:14px;fill:none;stroke:white;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-check"/></svg></div>
-                <div class="color-swatch" style="background:var(--phase-amber);"></div>
-                <div class="color-swatch" style="background:var(--phase-rose);"></div>
-                <div class="color-swatch" style="background:var(--phase-emerald);"></div>
+    <!-- A5: Add Event — Full Form -->
+    <div class="mockup-cell">
+      <div class="mockup-label">A5 — Add Event (Form)</div>
+      <div class="phone">
+        <div class="status-bar sb-dark"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-nav">
+            <div class="s-nav-back"><svg><use href="#ic-x"/></svg></div>
+            <div class="s-nav-title">New Event</div>
+            <div style="margin-left:auto;height:30px;padding:0 13px;border-radius:999px;background:var(--s-primary);display:flex;align-items:center;font:700 11px/1 var(--ff-body);color:white;cursor:pointer;">Save</div>
+          </div>
+          <div class="s-body s-body--no-tabs" style="padding-bottom:20px;">
+            <div style="padding:12px 16px;">
+              <!-- Type toggle -->
+              <div class="add-type-toggle" style="margin-bottom:14px;">
+                <div class="add-type-tab">Phase</div>
+                <div class="add-type-tab active">Event</div>
+              </div>
+
+              <!-- Event Name -->
+              <div class="s-form-field">
+                <div class="s-form-label">Event Name</div>
+                <div class="s-input-mock focus">Bangkok weekend</div>
+              </div>
+
+              <!-- Date -->
+              <div class="s-form-field">
+                <div class="s-form-label">Date</div>
+                <div class="s-date-chip active" style="height:40px;">12 March 2024</div>
+              </div>
+
+              <!-- Category -->
+              <div class="s-form-field">
+                <div class="s-form-label">Category</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <div style="height:26px;padding:0 10px;border-radius:999px;background:color-mix(in srgb,var(--phase-cyan) 14%,var(--s-soft));border:1.5px solid color-mix(in srgb,var(--phase-cyan) 35%,var(--s-line));font:600 9px/1 var(--ff-body);color:color-mix(in srgb,var(--phase-cyan) 90%,var(--s-ink));display:flex;align-items:center;gap:4px;">
+                    <svg style="width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-check"/></svg>Travel
+                  </div>
+                  <div style="height:26px;padding:0 10px;border-radius:999px;background:var(--s-soft);border:1px solid var(--s-line);font:600 9px/1 var(--ff-body);color:var(--s-muted);display:flex;align-items:center;">Milestone</div>
+                  <div style="height:26px;padding:0 10px;border-radius:999px;background:var(--s-soft);border:1px solid var(--s-line);font:600 9px/1 var(--ff-body);color:var(--s-muted);display:flex;align-items:center;">Personal</div>
+                  <div style="height:26px;padding:0 10px;border-radius:999px;background:transparent;border:1px dashed var(--s-line);font:600 9px/1 var(--ff-body);color:var(--s-faint);display:flex;align-items:center;">+ Add</div>
+                </div>
+              </div>
+
+              <!-- Notes -->
+              <div class="s-form-field">
+                <div class="s-form-label">Notes</div>
+                <div class="s-textarea-mock" style="height:48px;">What happened? How did you feel?</div>
+              </div>
+
+              <!-- Color -->
+              <div class="s-form-field">
+                <div class="s-form-label">Color</div>
+                <div class="color-picker-row">
+                  <div class="color-swatch" style="background:var(--phase-blue);"></div>
+                  <div class="color-swatch sel" style="background:var(--phase-cyan);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2.5px var(--s-paper),0 0 0 5px var(--phase-cyan);">
+                    <svg style="display:block;width:14px;height:14px;fill:none;stroke:white;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-check"/></svg>
+                  </div>
+                  <div class="color-swatch" style="background:var(--phase-violet);"></div>
+                  <div class="color-swatch" style="background:var(--phase-amber);"></div>
+                  <div class="color-swatch" style="background:var(--phase-rose);"></div>
+                  <div class="color-swatch" style="background:var(--phase-emerald);"></div>
+                </div>
+              </div>
+
+              <!-- Media -->
+              <div class="s-form-field">
+                <div class="s-form-label">Photos &amp; Video</div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+                  <div style="aspect-ratio:1;border-radius:9px;background:color-mix(in srgb,var(--phase-cyan) 30%,var(--s-soft));position:relative;">
+                    <div style="position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#ef4444;display:flex;align-items:center;justify-content:center;">
+                      <svg style="width:9px;height:9px;fill:none;stroke:white;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-x"/></svg>
+                    </div>
+                  </div>
+                  <div style="aspect-ratio:1;border-radius:9px;background:color-mix(in srgb,var(--phase-amber) 28%,var(--s-soft));position:relative;">
+                    <div style="position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#ef4444;display:flex;align-items:center;justify-content:center;">
+                      <svg style="width:9px;height:9px;fill:none;stroke:white;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-x"/></svg>
+                    </div>
+                  </div>
+                  <div style="aspect-ratio:1;border-radius:9px;border:1.5px dashed var(--s-line);display:flex;align-items:center;justify-content:center;">
+                    <svg style="width:18px;height:18px;fill:none;stroke:var(--s-faint);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-image"/></svg>
+                  </div>
+                  <div style="aspect-ratio:1;border-radius:9px;border:1.5px dashed var(--s-line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+                    <svg style="width:14px;height:14px;fill:none;stroke:var(--s-faint);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-plus"/></svg>
+                    <div style="font:600 7px/1 var(--ff-body);color:var(--s-faint);">Video</div>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="s-btn-primary" style="margin-top:4px;">Create Phase</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A6: Add Phase — Full Form -->
+    <div class="mockup-cell">
+      <div class="mockup-label">A6 — Add Phase (Form)</div>
+      <div class="phone">
+        <div class="status-bar sb-dark"><span class="time">9:41</span></div>
+        <div class="screen s-screen">
+          <div class="s-nav">
+            <div class="s-nav-back"><svg><use href="#ic-x"/></svg></div>
+            <div class="s-nav-title">New Phase</div>
+            <div style="margin-left:auto;height:30px;padding:0 13px;border-radius:999px;background:var(--s-primary);display:flex;align-items:center;font:700 11px/1 var(--ff-body);color:white;cursor:pointer;">Save</div>
+          </div>
+          <div class="s-body s-body--no-tabs" style="padding-bottom:20px;">
+            <div style="padding:12px 16px;">
+              <!-- Type toggle -->
+              <div class="add-type-toggle" style="margin-bottom:14px;">
+                <div class="add-type-tab active">Phase</div>
+                <div class="add-type-tab">Event</div>
+              </div>
+
+              <!-- Phase Name -->
+              <div class="s-form-field">
+                <div class="s-form-label">Phase Name</div>
+                <div class="s-input-mock focus">My Next Chapter</div>
+              </div>
+
+              <!-- Date Range -->
+              <div class="s-form-field">
+                <div class="s-form-label">Date Range</div>
+                <div class="s-date-pair">
+                  <div class="s-date-chip active">Aug 2025</div>
+                  <div class="s-date-arrow">→</div>
+                  <div class="s-date-chip" style="color:var(--s-muted);">Ongoing</div>
+                </div>
+              </div>
+
+              <!-- Category -->
+              <div class="s-form-field">
+                <div class="s-form-label">Category</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <div style="height:26px;padding:0 10px;border-radius:999px;background:color-mix(in srgb,var(--phase-violet) 14%,var(--s-soft));border:1.5px solid color-mix(in srgb,var(--phase-violet) 35%,var(--s-line));font:600 9px/1 var(--ff-body);color:color-mix(in srgb,var(--phase-violet) 90%,var(--s-ink));display:flex;align-items:center;gap:4px;">
+                    <svg style="width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-check"/></svg>Career
+                  </div>
+                  <div style="height:26px;padding:0 10px;border-radius:999px;background:var(--s-soft);border:1px solid var(--s-line);font:600 9px/1 var(--ff-body);color:var(--s-muted);display:flex;align-items:center;">Creative</div>
+                  <div style="height:26px;padding:0 10px;border-radius:999px;background:var(--s-soft);border:1px solid var(--s-line);font:600 9px/1 var(--ff-body);color:var(--s-muted);display:flex;align-items:center;">Growth</div>
+                  <div style="height:26px;padding:0 10px;border-radius:999px;background:transparent;border:1px dashed var(--s-line);font:600 9px/1 var(--ff-body);color:var(--s-faint);display:flex;align-items:center;">+ Add</div>
+                </div>
+              </div>
+
+              <!-- Notes -->
+              <div class="s-form-field">
+                <div class="s-form-label">Notes</div>
+                <div class="s-textarea-mock" style="height:48px;">What is this chapter about?</div>
+              </div>
+
+              <!-- Color -->
+              <div class="s-form-field">
+                <div class="s-form-label">Color</div>
+                <div class="color-picker-row">
+                  <div class="color-swatch" style="background:var(--phase-blue);"></div>
+                  <div class="color-swatch" style="background:var(--phase-cyan);"></div>
+                  <div class="color-swatch sel" style="background:var(--phase-violet);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2.5px var(--s-paper),0 0 0 5px var(--phase-violet);">
+                    <svg style="display:block;width:14px;height:14px;fill:none;stroke:white;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-check"/></svg>
+                  </div>
+                  <div class="color-swatch" style="background:var(--phase-amber);"></div>
+                  <div class="color-swatch" style="background:var(--phase-rose);"></div>
+                  <div class="color-swatch" style="background:var(--phase-emerald);"></div>
+                </div>
+              </div>
+
+              <!-- Cover Photo & Media -->
+              <div class="s-form-field">
+                <div class="s-form-label">Cover Photo &amp; Media</div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+                  <div style="aspect-ratio:1;border-radius:9px;background:color-mix(in srgb,var(--phase-violet) 28%,var(--s-soft));position:relative;">
+                    <div style="position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#ef4444;display:flex;align-items:center;justify-content:center;">
+                      <svg style="width:9px;height:9px;fill:none;stroke:white;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-x"/></svg>
+                    </div>
+                  </div>
+                  <div style="aspect-ratio:1;border-radius:9px;border:1.5px dashed var(--s-line);display:flex;align-items:center;justify-content:center;">
+                    <svg style="width:18px;height:18px;fill:none;stroke:var(--s-faint);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#ic-image"/></svg>
+                  </div>
+                  <div style="aspect-ratio:1;border-radius:9px;border:1.5px dashed var(--s-line);"></div>
+                  <div style="aspect-ratio:1;border-radius:9px;border:1.5px dashed var(--s-line);"></div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
   </div><!-- /Variant A grid -->
+
 
 
   <!-- ══════════════════════════════════════════════════════════
