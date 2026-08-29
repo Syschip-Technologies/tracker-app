@@ -3084,7 +3084,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               <!-- X axis labels + scrollbar -->
               <div
                 ref="scrollEl"
-                class="shrink-0 overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable]"
+                class="shrink-0 overflow-x-auto overflow-y-hidden"
                 :style="{ height: `${X_AXIS_LABELS_PX}px` }"
               >
                 <div

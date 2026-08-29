@@ -74,12 +74,20 @@ function requestDetailAction(type: PendingDetailAction['type'], habitId: string)
   detailOpen.value = false
 }
 
-function handleDetailAfterLeave() {
+async function handleDetailAfterLeave() {
   const action = pendingDetailAction.value
   if (!action) return
   pendingDetailAction.value = null
-  if (action.type === 'edit') openEditHabit(action.habit, { hasEntries: !!action.habit.hasEntries })
-  else emit('delete', action.habitId)
+  if (action.type === 'delete') {
+    emit('delete', action.habitId)
+    return
+  }
+
+  // Let the outgoing full-screen modal release its focus trap and viewport
+  // lock before mounting the edit flow into the same portal layer.
+  await nextTick()
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  openEditHabit(action.habit, { hasEntries: !!action.habit.hasEntries })
 }
 </script>
 
