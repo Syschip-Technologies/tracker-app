@@ -10,7 +10,15 @@ const user = useSupabaseUser();
 const { capture: captureAnalytics, identifyUser } = useAnalytics();
 const { ready: authBootstrapReady } = useAuthBootstrap();
 const route = useRoute();
-const goToLogin = () => { void navigateTo('/login'); };
+const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
+const goToLogin = () => {
+  void navigateTo({
+    path: '/login',
+    query: authRedirectTarget.value === '/app'
+      ? undefined
+      : { redirect: authRedirectTarget.value }
+  });
+};
 const trackedSignupCompletionKeys = new Set<string>();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 
@@ -187,7 +195,7 @@ const verifyOtp = async () => {
 
         // Redirect after short delay
         setTimeout(() => {
-          navigateTo('/app');
+          navigateTo(authRedirectTarget.value);
         }, 1500);
       }
     }
@@ -276,7 +284,7 @@ const handleLinkVerification = async () => {
           toastSuccess('Email verified', 'Your email has been successfully verified');
           await new Promise(resolve => setTimeout(resolve, 1500));
           if (!(await notifyPopupAndClose('success'))) {
-            navigateTo('/app');
+            navigateTo(authRedirectTarget.value);
           }
         }
       }
@@ -305,7 +313,7 @@ const handleLinkVerification = async () => {
             await new Promise(resolve => setTimeout(resolve, 1500));
           }
           if (!(await notifyPopupAndClose('success'))) {
-            navigateTo('/app');
+            navigateTo(authRedirectTarget.value);
           }
         }
       } else {
@@ -338,8 +346,7 @@ watch(user, async (newUser) => {
       return;
     }
     // User authenticated via link - redirect in full window context
-    const redirectTo = (route.query.redirectTo as string) || '/app';
-    navigateTo(redirectTo);
+    navigateTo(authRedirectTarget.value);
   }
 }, { immediate: true });
 
@@ -372,7 +379,15 @@ onMounted(async () => {
   // If no email is available and from signup, redirect back to login
   if (isFromSignup.value && !email.value) {
     toastError('Session expired', 'Please sign up again');
-    navigateTo('/login?tab=signup');
+    navigateTo({
+      path: '/login',
+      query: {
+        tab: 'signup',
+        ...(authRedirectTarget.value !== '/app'
+          ? { redirect: authRedirectTarget.value }
+          : {})
+      }
+    });
   }
 
   // Listen for auth state changes - if user verifies email on another device and signs in
@@ -386,7 +401,7 @@ onMounted(async () => {
 
         // Short delay then redirect
         await new Promise(resolve => setTimeout(resolve, 1500));
-        navigateTo('/app');
+        navigateTo(authRedirectTarget.value);
       }
     });
 
