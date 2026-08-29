@@ -18,6 +18,7 @@ const props = withDefaults(defineProps<{
 
 const accessibleTitle = computed(() => props.title || 'Mobile dialog')
 const accessibleDescription = computed(() => props.description || 'Full screen mobile dialog')
+const fullscreenScrollElement = ref<HTMLElement | null>(null)
 useMobileOverlayBack(open, () => { open.value = false })
 useFullscreenViewportLock(open)
 </script>
@@ -71,8 +72,11 @@ useFullscreenViewportLock(open)
           <div v-if="$slots['content-header']" class="shrink-0">
             <slot name="content-header" />
           </div>
-          <div class="mobile-fullscreen-modal-scroll min-h-0 flex-1 overflow-x-clip overflow-y-auto">
-            <slot />
+          <div class="relative min-h-0 flex-1">
+            <div ref="fullscreenScrollElement" class="mobile-fullscreen-modal-scroll h-full min-h-0 overflow-x-clip overflow-y-auto">
+              <slot />
+            </div>
+            <MobileTransientScrollbar :scroll-element="fullscreenScrollElement" />
           </div>
         </div>
         <div v-if="$slots.footer && props.footerVisible" class="shrink-0 border-t border-[color:var(--ui-border)] px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">

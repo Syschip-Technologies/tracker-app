@@ -789,7 +789,13 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   background: var(--mobile-ledger-page);
+  scrollbar-width: none;
 }
+.mobile-scroll-surface::-webkit-scrollbar { display: none; }
+.mobile-bottom-sheet-scroll,
+.mobile-journal-search-scroll { scrollbar-width: none; }
+.mobile-bottom-sheet-scroll::-webkit-scrollbar,
+.mobile-journal-search-scroll::-webkit-scrollbar { display: none; }
 
 /* Settings owns its scroll viewport so the sticky header remains inside the
    usable native window without changing scrolling for other app surfaces. */
@@ -826,13 +832,34 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   background: var(--mobile-today-canvas);
 }
 
-.mobile-today-header {
+/* Root tab headers share one content height. Edge-mounted pages include the
+   status-bar inset in the same measured surface so the content starts at the
+   same y-position on every native device. */
+.mobile-root-tab-header {
+  box-sizing: border-box;
+  height: 52px;
+  min-height: 52px;
+}
+.mobile-root-tab-header--edge {
+  height: calc(52px + var(--native-safe-area-top));
   min-height: calc(52px + var(--native-safe-area-top));
+  margin-top: calc(-1 * var(--native-safe-area-top));
+  padding-top: var(--native-safe-area-top);
+}
+.mobile-root-tab-header-inner {
+  height: 52px;
+  min-height: 52px;
+}
+
+.mobile-today-header {
+  height: calc(52px + var(--native-safe-area-top));
+  min-height: calc(52px + var(--native-safe-area-top));
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: calc(3px + var(--native-safe-area-top)) calc(14px + var(--native-safe-area-right)) 3px calc(14px + var(--native-safe-area-left));
+  padding: var(--native-safe-area-top) calc(14px + var(--native-safe-area-right)) 0 calc(14px + var(--native-safe-area-left));
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
   box-shadow: var(--mobile-ledger-header-shadow);
@@ -2147,7 +2174,7 @@ button.mobile-ledger-card:active,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
   padding: 1px 2px;
   border-left: 1px solid var(--habit-banner-divider);
 }
@@ -2348,7 +2375,28 @@ button.mobile-ledger-card:active,
 .mobile-habits-manager section > h3 { text-align: center; }
 .mobile-habit-recent-list { display: grid; gap: 6px; }
 .mobile-habit-detail-chart { width: 100%; min-width: 0; box-sizing: border-box; overflow-x: clip; padding: 12px var(--mobile-page-x); }
-.mobile-fullscreen-modal-scroll { overscroll-behavior-y: contain; scrollbar-gutter: auto; }
+.mobile-fullscreen-modal-scroll { overscroll-behavior-y: contain; scrollbar-width: none; }
+.mobile-fullscreen-modal-scroll::-webkit-scrollbar { display: none; }
+
+.mobile-transient-scrollbar {
+  position: absolute;
+  inset: 4px 3px 4px auto;
+  z-index: 4;
+  width: 4px;
+  pointer-events: none;
+}
+.mobile-transient-scrollbar > span {
+  display: block;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mobile-ledger-muted) 62%, transparent);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+.mobile-transient-scrollbar[data-visible="true"] > span { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .mobile-transient-scrollbar > span { transition: none; }
+}
 
 .mobile-embedded-habit-chart { min-width: 0; display: grid; gap: 0; overflow-x: clip; }
 .mobile-chart-range-controls { min-width: 0; display: flex; align-items: center; gap: 8px; margin-bottom: 11px; }
@@ -2721,6 +2769,35 @@ button.mobile-ledger-card:active,
 .mobile-icon-button--header:focus-visible,
 .mobile-brand-header .mobile-icon-button:focus-visible { outline-color: color-mix(in srgb, var(--mobile-ledger-header-text) 72%, transparent); }
 
+/* Keep ghost date navigation ghost after the shared icon-button states above.
+   The date control may still show a quiet pressed/hover cue, but never gains
+   the filled header-button treatment. */
+.mobile-icon-button.mobile-date-chevron-button,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+.mobile-icon-button.mobile-date-chevron-button:hover,
+.mobile-icon-button.mobile-date-chevron-button:active {
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--mobile-ledger-heading) 8%, transparent) !important;
+}
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:hover,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:active,
+.mobile-icon-button--header.mobile-date-chevron-button:hover,
+.mobile-icon-button--header.mobile-date-chevron-button:active {
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--mobile-ledger-header-text) 8%, transparent) !important;
+}
+
+/* A disabled date navigator remains a ghost control; only its icon fades. */
+.mobile-icon-button.mobile-date-chevron-button:disabled,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:disabled {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: color-mix(in srgb, var(--mobile-ledger-header-text) 30%, var(--mobile-ledger-header)) !important;
+}
+
 .mobile-icon-button--primary {
   border-color: color-mix(in srgb, var(--ui-primary) 28%, var(--mobile-ledger-card)) !important;
   background: color-mix(in srgb, var(--ui-primary) 12%, var(--mobile-ledger-card)) !important;
@@ -2845,12 +2922,13 @@ button.mobile-ledger-card:active,
   position: sticky;
   top: 0;
   z-index: 8;
-  min-height: 58px;
+  height: 52px;
+  min-height: 52px;
   display: grid;
   grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr);
   align-items: center;
   margin: -10px calc(-1 * var(--mobile-page-x)) -2px;
-  padding: 8px var(--mobile-page-x) 10px;
+  padding: 7px var(--mobile-page-x);
   border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
   background: var(--mobile-ledger-header);
   box-shadow: var(--mobile-ledger-header-shadow);
@@ -2870,8 +2948,8 @@ button.mobile-ledger-card:active,
 }
 
 .mobile-settings-header-side {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 38px;
+  min-height: 38px;
   display: flex;
   align-items: center;
 }

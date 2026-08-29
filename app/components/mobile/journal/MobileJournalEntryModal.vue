@@ -161,7 +161,7 @@ const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.i
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const summaryDrawerHeight = computed(() => {
   const growth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
-  return `min(calc(18rem + ${growth}px + var(--native-safe-area-bottom)),calc(100dvh - var(--native-safe-area-top)))`
+  return `calc(18rem + ${growth}px + var(--native-safe-area-bottom))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [

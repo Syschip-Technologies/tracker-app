@@ -21,7 +21,6 @@ const props = withDefaults(defineProps<{
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
 const accessibleDescription = computed(() => props.description || 'Edit content')
 const { visible: keyboardVisible } = useNativeKeyboardState()
-const nativePlatform = getCapacitorNativePlatform()
 const requestDismiss = () => {
   if (props.dismissible) {
     open.value = false
@@ -32,16 +31,33 @@ const requestDismiss = () => {
 useMobileOverlayBack(open, requestDismiss)
 
 const surfaceExpanded = computed(() => props.expanded)
-const collapsedKeyboardBottom = computed(() => nativePlatform === 'ios'
-  ? '!bottom-[var(--native-keyboard-height)]'
-  : '!bottom-0')
 const contentClass = computed(() => [
   '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
   'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
   surfaceExpanded.value
       ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
-      : `${keyboardVisible.value ? collapsedKeyboardBottom.value : '!bottom-0'} !top-auto h-auto max-h-[calc(100dvh-var(--native-safe-area-top))] rounded-b-none rounded-t-[var(--mobile-sheet-radius)]`
+      : `h-auto ${keyboardVisible.value ? 'max-h-none' : 'max-h-[calc(100dvh-var(--native-safe-area-top))]'} rounded-b-none rounded-t-[var(--mobile-sheet-radius)]`
 ].join(' '))
+const contentProps = computed(() => {
+  if (surfaceExpanded.value) return undefined
+
+  // Capacitor resizes the WebView body when the keyboard opens. Keep the
+  // sheet's line-derived height stable and anchor the actual dialog surface
+  // to the resized viewport. If the sheet is taller than the remaining space,
+  // clamp its top so the header remains reachable instead of being clipped.
+  const height = props.collapsedHeight
+  return {
+    style: keyboardVisible.value
+      ? {
+          top: `max(var(--native-safe-area-top), calc(100dvh - ${height}))`,
+          bottom: 'auto'
+        }
+      : {
+          top: 'auto',
+          bottom: '0'
+        }
+  }
+})
 const contentStyle = computed(() => {
   return surfaceExpanded.value ? undefined : { height: props.collapsedHeight }
 })
@@ -54,6 +70,7 @@ const contentStyle = computed(() => {
     :description="accessibleDescription"
     :dismissible="props.dismissible"
     :close="false"
+    :content="contentProps"
     :ui="{
       overlay: 'bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
       content: contentClass

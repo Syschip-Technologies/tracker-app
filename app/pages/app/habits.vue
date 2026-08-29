@@ -1416,8 +1416,8 @@ function handleSaved() {
       />
       <template #fallback>
         <div class="mobile-habits-page" aria-hidden="true">
-          <div class="mobile-habits-header -mt-[var(--mobile-shell-content-top-safe,0px)] px-[var(--mobile-page-x)] pb-4 pt-[max(14px,var(--native-safe-area-top))] text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
-            <div class="flex items-center gap-2">
+          <div class="mobile-root-tab-header mobile-root-tab-header--edge mobile-habits-header text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
+            <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
               <div class="h-4 w-16 flex-1 rounded bg-white/15" />
               <div class="size-9 rounded-xl bg-white/10" />
               <div class="size-9 rounded-xl bg-white/10" />
