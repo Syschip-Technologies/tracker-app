@@ -2766,7 +2766,7 @@ button.mobile-ledger-card:active,
 .mobile-date-chevron-button:hover,
 .mobile-habit-sheet-header .directional-chevron-button:hover {
   border-color: transparent !important;
-  background: color-mix(in srgb, var(--mobile-ledger-header-text) 8%, transparent) !important;
+  background: transparent !important;
 }
 
 .mobile-date-chevron-button:disabled,
@@ -2806,9 +2806,9 @@ button.mobile-ledger-card:active,
 .mobile-icon-button--header:focus-visible,
 .mobile-brand-header .mobile-icon-button:focus-visible { outline-color: color-mix(in srgb, var(--mobile-ledger-header-text) 72%, transparent); }
 
-/* Keep ghost date navigation ghost after the shared icon-button states above.
-   The date control may still show a quiet pressed/hover cue, but never gains
-   the filled header-button treatment. */
+/* Keep date navigation fully ghost after shared icon-button states above.
+   Touch browsers can retain hover after a press, so its surface remains
+   transparent in every interaction state instead of reading as a soft button. */
 .mobile-icon-button.mobile-date-chevron-button,
 .mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button {
   border-color: transparent !important;
@@ -2817,14 +2817,14 @@ button.mobile-ledger-card:active,
 .mobile-icon-button.mobile-date-chevron-button:hover,
 .mobile-icon-button.mobile-date-chevron-button:active {
   border-color: transparent !important;
-  background: color-mix(in srgb, var(--mobile-ledger-heading) 8%, transparent) !important;
+  background: transparent !important;
 }
 .mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:hover,
 .mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:active,
 .mobile-icon-button--header.mobile-date-chevron-button:hover,
 .mobile-icon-button--header.mobile-date-chevron-button:active {
   border-color: transparent !important;
-  background: color-mix(in srgb, var(--mobile-ledger-header-text) 8%, transparent) !important;
+  background: transparent !important;
 }
 
 /* A disabled date navigator remains a ghost control; only its icon fades. */
