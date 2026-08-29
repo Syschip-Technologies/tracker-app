@@ -83,9 +83,10 @@ public class MainActivity extends BridgeActivity {
     @SuppressWarnings("deprecation") // System bar colors remain required on Android 14 and earlier.
     private void applySurfaceFallbacks(WebView webView) {
         int backgroundColor = getColor(R.color.app_window_background);
+        int statusBarColor = getColor(R.color.status_bar_background);
         getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            getWindow().setStatusBarColor(backgroundColor);
+            getWindow().setStatusBarColor(statusBarColor);
             getWindow().setNavigationBarColor(backgroundColor);
         }
         getWindow().getDecorView().setBackgroundColor(backgroundColor);

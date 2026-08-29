@@ -914,7 +914,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     :open="props.open"
     :expanded="composerExpanded"
     :collapsed-height="summaryDrawerHeight"
-    keyboard-top="calc(var(--native-safe-area-top) + 52px)"
+    keyboard-top="calc(var(--native-safe-area-top) + var(--mobile-page-header-height))"
     :dismissible="false"
     :title="dateLabel"
     description="Edit this day."
@@ -942,14 +942,14 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       style="background: var(--mobile-ledger-header)"
     >
       <div
-        class="grid h-16 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
+        class="grid h-[var(--mobile-page-header-height)] grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
       >
         <UButton
           :icon="entryGestureDirection === 'up' ? 'i-lucide-chevron-up' : entryGestureDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
           size="xs"
           color="neutral"
-          variant="soft"
-          :class="['mobile-icon-button mobile-icon-button--compact mobile-icon-button--header justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
+          variant="ghost"
+          :class="['mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-journal-entry-toggle justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
           :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
           @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
