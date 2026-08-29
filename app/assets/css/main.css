@@ -647,7 +647,20 @@ html.is-capacitor-native .mobile-app-frame::before {
 }
 
 html.is-capacitor-android .mobile-app-frame::before {
+  display: none;
+}
+
+/* Android's system-bar surface is owned by the native shell, not by any page
+   header. Keeping this layer above app overlays prevents edge-mounted headers
+   and drawers from repainting the status-bar inset. */
+html.is-capacitor-android:has(.mobile-app-frame) body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 200;
+  height: var(--native-safe-area-top);
   background: var(--mobile-native-status-bar-bg);
+  pointer-events: none;
 }
 
 .mobile-app-content {
