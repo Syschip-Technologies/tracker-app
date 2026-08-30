@@ -77,25 +77,3 @@ Use this ownership order; move down it only when the earlier option cannot expre
 
 Web and mobile share semantic tokens and primitives, but should use separate components or scoped feature styling when touch behavior, safe areas, drawers, keyboard handling or information density genuinely differ. Prefer CSS responsive utilities over render-time browser measurements, preserve SSR/hydration safety, include focus/disabled/reduced-motion states, and verify changes across light/dark plus the supported neutral palettes. Before adding CSS, remove obsolete ownership rather than leaving competing declarations in global, feature and inline layers.
 
-## Agent delegation policy
-
-The root agent owns requirements, architecture, consequential decisions, and final review, done in a token-efficent manner. Delegate substantial, sufficiently specified implementation to spawned workers.
-
-For delegation:
-- Spawn with fresh context (`fork_turns="none"`). You are allowed to split work amongst multiple workers in an async fashion, while ensuring they are scoped correctly to take advantage of agent context while preventing overlap.
-- Give a concise, self-contained work package:
-  1. objective and required outcome;
-  2. relevant files/symbols or starting points;
-  3. required invariants, constraints, interfaces, and patterns to preserve;
-  4. important edge cases / acceptance criteria (but no testing);
-  5. explicit non-goals or boundaries where useful.
-- Point workers to source rather than reproducing large code/context. Let them investigate implementation details within the bounded scope.
-- Tell the worker not to guess on architecture/contracts: if repo evidence conflicts with the package or a consequential decision is missing, return the blocker.
-- The worker owns implementation and in-scope bug fixing until complete or genuinely blocked.
-- Do not poll or ingest intermediate worker history. Continue useful non-overlapping root work while it runs.
-- Worker output should contain only: files changed, material decisions/deviations, and unresolved risks.
-
-After completion:
-- Review the actual worktree diff, not merely the worker report. Inspect the complete changed diff first, then open surrounding source/callers only where needed to assess correctness.
-- For backend/shared-state changes, if required, check the relevant invariants/contracts and failure paths when they lie outside the diff.
-- Make minor corrections directly; send substantial bounded corrections back to the same worker so it can reuse its implementation context.
