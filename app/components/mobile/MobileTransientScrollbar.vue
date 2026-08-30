@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     v-show="visible"
-    class="mobile-transient-scrollbar"
+    class="pointer-events-none fixed z-[140] w-[3px] rounded-full bg-[color-mix(in_srgb,var(--mobile-ledger-muted)_62%,transparent)] opacity-0 transition-opacity duration-150 data-[visible=true]:opacity-100 motion-reduce:transition-none"
     :data-visible="visible"
     :style="thumbStyle"
     aria-hidden="true"

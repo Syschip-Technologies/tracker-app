@@ -3164,3 +3164,5 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     </template>
   </UModal>
 </template>
+
+<style scoped src="./habit-chart-mobile.css"></style>

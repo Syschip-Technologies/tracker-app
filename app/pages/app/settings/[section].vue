@@ -303,21 +303,21 @@ onMounted(() => {
             <MobileSettingsSegmented :model-value="preferences.theme.value" :items="themeItems" aria-label="Theme mode" @update:model-value="updateTheme" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Base palette">
-            <USelect :model-value="preferences.neutralPalette.value" :items="paletteItems" value-key="value" label-key="label" size="sm" class="mobile-settings-select" aria-label="Base palette" @update:model-value="updatePalette" />
+            <USelect :model-value="preferences.neutralPalette.value" :items="paletteItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Base palette" @update:model-value="updatePalette" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Typography">
           <MobileSettingsControlRow title="Body font" description="Used for everyday reading">
-            <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="mobile-settings-select" aria-label="Body font" @update:model-value="updateBodyFont" />
+            <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Body font" @update:model-value="updateBodyFont" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Title font" description="Used for headings and dates">
-            <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="mobile-settings-select" aria-label="Title font" @update:model-value="updateTitleFont" />
+            <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Title font" @update:model-value="updateTitleFont" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
-        <section class="mobile-settings-type-preview" aria-label="Typography preview">
-          <span>Preview</span>
-          <strong>Keep going, {{ profileName }}</strong>
-          <p>Building All My Days, one day at a time.</p>
+        <section class="rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] p-4 shadow-[var(--mobile-ledger-shadow)]" aria-label="Typography preview">
+          <span class="mb-3 block text-[10.5px] font-bold uppercase tracking-[.08em] text-[var(--mobile-ledger-muted)]">Preview</span>
+          <strong class="block font-display text-xl leading-tight text-[var(--mobile-ledger-heading)]">Keep going, {{ profileName }}</strong>
+          <p class="mt-1 text-[12.5px] text-[var(--mobile-ledger-muted)]">Building All My Days, one day at a time.</p>
         </section>
       </template>
 
@@ -329,18 +329,18 @@ onMounted(() => {
         </MobileRowGroup>
         <MobileRowGroup label="Status colouring">
           <MobileSettingsControlRow title="Display" description="How status appears on journal cards">
-            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="mobile-settings-select" aria-label="Journal status display" @update:model-value="updateColoring" />
+            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow v-if="usesTint" title="Tint source">
-            <USelect :model-value="preferences.journalCardTintStatusSeriesId.value" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="mobile-settings-select" aria-label="Journal tint source" @update:model-value="updateTintSource" />
+            <USelect :model-value="preferences.journalCardTintStatusSeriesId.value" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal tint source" @update:model-value="updateTintSource" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
           <p class="mobile-section-label">Status groups</p>
           <div class="mobile-group">
-            <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="mobile-settings-status-row" :data-status-index="index" :data-dragging="statusDragFrom === index">
-              <div class="mobile-settings-reorder" aria-label="Reorder status group">
-                <button type="button" class="mobile-settings-drag-handle" :aria-label="`Drag ${series.label} to reorder`" @pointerdown="beginStatusPointerReorder(index, $event)" @pointerup="finishStatusPointerReorder" @pointercancel="statusDragFrom = null">
+            <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="flex min-h-[62px] items-center gap-[7px] border-b border-[var(--mobile-ledger-divider)] px-[9px] py-[7px] transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80" :data-status-index="index" :data-dragging="statusDragFrom === index">
+              <div class="grid shrink-0 grid-cols-[repeat(3,24px)] grid-rows-[40px] items-center" aria-label="Reorder status group">
+                <button type="button" class="inline-flex min-h-10 w-6 touch-none items-center justify-center rounded-[7px] text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${series.label} to reorder`" @pointerdown="beginStatusPointerReorder(index, $event)" @pointerup="finishStatusPointerReorder" @pointercancel="statusDragFrom = null">
                   <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
                 </button>
                 <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-up" size="xs" :disabled="index === 0" :aria-label="`Move ${series.label} up`" @click="moveStatus(index, -1)" />
@@ -355,7 +355,7 @@ onMounted(() => {
               </UButton>
               <UButton color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="`Delete ${series.label}`" @click="statusSettings.requestGroupDelete(series.id)" />
             </div>
-            <UButton :to="statusSettings.series.value.length < statusSettings.maxSeries ? destination('/app/settings/journal/status/new') : undefined" color="primary" variant="ghost" icon="i-lucide-plus" class="mobile-settings-add-row" :disabled="statusSettings.series.value.length >= statusSettings.maxSeries">Add status group</UButton>
+            <UButton :to="statusSettings.series.value.length < statusSettings.maxSeries ? destination('/app/settings/journal/status/new') : undefined" color="primary" variant="ghost" icon="i-lucide-plus" class="min-h-12 w-full justify-center rounded-none" :disabled="statusSettings.series.value.length >= statusSettings.maxSeries">Add status group</UButton>
           </div>
           <div class="flex justify-center pt-2">
             <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-rotate-ccw" @click="resetConfirmOpen = true">Reset defaults</UButton>
@@ -378,15 +378,15 @@ onMounted(() => {
             <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Descriptions" description="Choose which cards show a preview">
-            <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" class="mobile-settings-select" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
+            <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
           <p class="mobile-section-label">Your life at a glance</p>
-          <div v-if="lifeProgress !== null" class="mobile-settings-life-preview">
-            <div><span>Born {{ preferences.storyBirthDate.value?.slice(0, 4) }}</span><strong>{{ lifeProgress.toFixed(1) }}%</strong><span>Est. {{ Number(preferences.storyBirthDate.value?.slice(0, 4)) + preferences.storyLifeExpectancyYears.value }}</span></div>
-            <div class="mobile-settings-progress"><span :style="{ width: `${lifeProgress}%` }" /></div>
-            <p>Based on a {{ preferences.storyLifeExpectancyYears.value }} year estimate</p>
+          <div v-if="lifeProgress !== null" class="rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] p-3.5 shadow-[var(--mobile-ledger-shadow)]">
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[10.5px] text-[var(--mobile-ledger-muted)]"><span>Born {{ preferences.storyBirthDate.value?.slice(0, 4) }}</span><strong class="text-[var(--ui-primary)]">{{ lifeProgress.toFixed(1) }}%</strong><span class="text-right">Est. {{ Number(preferences.storyBirthDate.value?.slice(0, 4)) + preferences.storyLifeExpectancyYears.value }}</span></div>
+            <div class="mt-[11px] h-[7px] overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--mobile-ledger-border)_74%,transparent)]"><span class="block h-full rounded-[inherit] bg-[var(--ui-primary)]" :style="{ width: `${lifeProgress}%` }" /></div>
+            <p class="mt-[9px] text-center text-[11px] text-[var(--mobile-ledger-muted)]">Based on a {{ preferences.storyLifeExpectancyYears.value }} year estimate</p>
           </div>
           <MobileEmptyState v-else icon="i-lucide-calendar-heart" title="Add your birth date" description="Set it in Profile to preview life progress here.">
             <UButton :to="destination('/app/settings/profile')" color="primary" variant="soft">Open Profile</UButton>
@@ -395,42 +395,37 @@ onMounted(() => {
       </template>
 
       <template v-else-if="section === 'profile'">
-        <div class="mobile-settings-profile-hero">
-          <span class="mobile-settings-avatar mobile-settings-avatar-large">{{ profileInitial }}</span>
-          <p>{{ email }}</p>
+        <div class="grid place-items-center gap-[9px] px-0 pb-0.5 pt-1 text-center">
+          <span class="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-[var(--ui-primary)] font-display text-[23px] font-extrabold text-[var(--ui-primary-foreground)] shadow-[0_8px_18px_-12px_color-mix(in_srgb,var(--ui-primary)_70%,transparent)]">{{ profileInitial }}</span>
+          <p class="max-w-full truncate text-xs text-[var(--mobile-ledger-muted)]">{{ email }}</p>
         </div>
         <MobileRowGroup label="Identity">
-          <div class="mobile-settings-form-field">
-            <label for="settings-display-name">Display name</label>
+          <MobileSettingsField label="Display name" for-id="settings-display-name">
             <UInput id="settings-display-name" v-model="profileDraft.displayName" maxlength="80" autocomplete="name" size="lg" />
-          </div>
-          <div class="mobile-settings-form-field">
-            <label for="settings-birth-date">Birth date</label>
+          </MobileSettingsField>
+          <MobileSettingsField label="Birth date" for-id="settings-birth-date" description="Changing this re-anchors My Story without deleting memories.">
             <UInput id="settings-birth-date" v-model="profileDraft.birthDate" type="date" :max="todayKey" size="lg" />
-            <span>Changing this re-anchors My Story without deleting memories.</span>
-          </div>
+          </MobileSettingsField>
         </MobileRowGroup>
         <MobileRowGroup label="My Story">
-          <div class="mobile-settings-form-field">
-            <label for="settings-lifespan">Life span estimate</label>
+          <MobileSettingsField label="Life span estimate" for-id="settings-lifespan" description="Used only for the optional life progress display.">
             <div class="flex items-center gap-2">
               <UInput id="settings-lifespan" v-model.number="profileDraft.lifespan" type="number" min="40" max="130" inputmode="numeric" class="w-28" size="lg" />
               <span class="text-sm text-muted">years</span>
             </div>
-            <span>Used only for the optional life progress display.</span>
-          </div>
+          </MobileSettingsField>
         </MobileRowGroup>
         <UAlert v-if="profileError" color="error" variant="soft" :title="profileError" />
       </template>
 
       <template v-else-if="section === 'notifications'">
-        <div v-if="!isNative && !isPreview" class="mobile-settings-notification-state">
+        <div v-if="!isNative && !isPreview" class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]">
           <UIcon name="i-lucide-smartphone" class="size-8" />
           <strong>Available in the mobile app</strong>
           <p>Push notifications are registered per installed device.</p>
         </div>
         <template v-else>
-          <div class="mobile-settings-notification-state" :data-permission="pushPermission">
+          <div class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]" :data-permission="pushPermission">
             <UIcon :name="pushPermission === 'granted' ? 'i-lucide-bell-ring' : pushPermission === 'denied' ? 'i-lucide-bell-off' : 'i-lucide-bell'" class="size-8" />
             <strong>{{ pushPermission === 'granted' ? 'Notifications enabled' : pushPermission === 'denied' ? 'Permission blocked' : 'Stay connected' }}</strong>
             <p>{{ pushPermission === 'granted' ? 'This device can receive All My Days notifications.' : pushPermission === 'denied' ? 'Allow notifications in your device settings, then return here.' : 'Allow this device to receive occasional All My Days notifications.' }}</p>

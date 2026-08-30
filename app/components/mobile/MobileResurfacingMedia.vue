@@ -3,10 +3,12 @@ const props = withDefaults(defineProps<{
   count?: number
   index?: number
   dotsBelow?: boolean
+  wide?: boolean
 }>(), {
   count: 1,
   index: 0,
-  dotsBelow: false
+  dotsBelow: false,
+  wide: false
 })
 
 const emit = defineEmits<{
@@ -31,7 +33,7 @@ const handleScroll = (event: Event) => {
 </script>
 
 <template>
-  <div class="mobile-resurfacing-media" :data-dots-below="props.dotsBelow">
+  <div class="mobile-resurfacing-media" :data-dots-below="props.dotsBelow" :data-wide="props.wide">
     <div class="mobile-resurfacing-viewport">
       <div class="mobile-resurfacing-strip" @scroll.passive="handleScroll">
         <slot />
@@ -123,5 +125,46 @@ const handleScroll = (event: Event) => {
 
 .mobile-resurfacing-dot[data-active="true"] {
   background: white;
+}
+
+.mobile-resurfacing-media[data-dots-below="true"] {
+  overflow: visible;
+  border-radius: 0;
+  aspect-ratio: auto;
+  background: transparent;
+}
+.mobile-resurfacing-media[data-dots-below="true"] .mobile-resurfacing-viewport {
+  height: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  aspect-ratio: 4 / 3;
+  background: var(--mobile-ledger-card);
+}
+.mobile-resurfacing-media[data-dots-below="true"][data-wide="true"] .mobile-resurfacing-viewport {
+  border-radius: 9px;
+  aspect-ratio: 16 / 9;
+}
+.mobile-resurfacing-media[data-dots-below="true"] .mobile-resurfacing-counter {
+  right: 8px;
+  bottom: 8px;
+  min-width: 42px;
+  min-height: 27px;
+  justify-content: center;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: rgb(8 15 28 / .76);
+  font-size: 11px;
+  font-weight: 750;
+}
+.mobile-resurfacing-media[data-dots-below="true"] .mobile-resurfacing-dots {
+  position: static;
+  margin-top: 8px;
+  gap: 5px;
+}
+.mobile-resurfacing-media[data-dots-below="true"] .mobile-resurfacing-dot {
+  background: color-mix(in srgb, var(--mobile-resurface-accent) 24%, var(--mobile-ledger-border));
+}
+.mobile-resurfacing-media[data-dots-below="true"] .mobile-resurfacing-dot[data-active="true"] {
+  background: var(--mobile-resurface-accent);
 }
 </style>

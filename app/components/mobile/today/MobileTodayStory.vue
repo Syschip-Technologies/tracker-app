@@ -11,11 +11,11 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <MobileLedgerCard label="My Story" icon="ri:signpost-line" class="mobile-today-story home-dashboard-card">
+  <MobileLedgerCard label="My Story" icon="ri:signpost-line" context="today" class="home-dashboard-card">
     <template #action>
       <NuxtLink
         :to="storyDestination"
-        class="mobile-today-card-action"
+        class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
         aria-label="View My Story"
         title="View My Story"
       >
@@ -23,14 +23,14 @@ const emit = defineEmits<{
       </NuxtLink>
     </template>
 
-    <div class="mobile-today-story-actions">
-      <button type="button" @click="emit('createPhase')">
-        <UIcon name="i-lucide-signpost" class="size-4" aria-hidden="true" />
-        <strong>New phase</strong>
+    <div class="grid grid-cols-2 gap-[7px] px-2 pb-[9px] pt-[7px]">
+      <button type="button" class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[var(--mobile-ledger-text)]" @click="emit('createPhase')">
+        <UIcon name="i-lucide-signpost" class="size-4 text-[var(--mobile-today-accent)]" aria-hidden="true" />
+        <strong class="font-sans text-xs font-bold leading-tight">New phase</strong>
       </button>
-      <button type="button" @click="emit('createEvent')">
-        <UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />
-        <strong>Add event</strong>
+      <button type="button" class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[var(--mobile-ledger-text)]" @click="emit('createEvent')">
+        <UIcon name="i-lucide-sparkles" class="size-4 text-[var(--mobile-today-accent)]" aria-hidden="true" />
+        <strong class="font-sans text-xs font-bold leading-tight">Add event</strong>
       </button>
     </div>
   </MobileLedgerCard>

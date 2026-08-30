@@ -67,3 +67,5 @@ const rowStyle = computed(() => ({
     </span>
   </button>
 </template>
+
+<style scoped src="./mobile-habit-row.css"></style>

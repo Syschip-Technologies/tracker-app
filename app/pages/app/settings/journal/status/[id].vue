@@ -80,10 +80,9 @@ const finishPointerReorder = (event: PointerEvent) => {
 
       <template v-if="status.draft.value">
         <MobileRowGroup label="Group">
-          <div class="mobile-settings-form-field">
-            <label for="status-group-name">Name</label>
+          <MobileSettingsField label="Name" for-id="status-group-name">
             <UInput id="status-group-name" v-model="status.draft.value.label" maxlength="40" size="lg" autocomplete="off" />
-          </div>
+          </MobileSettingsField>
           <MobileSettingsControlRow title="Active" description="Available when recording a day">
             <USwitch v-model="status.draft.value.enabled" aria-label="Status group active" />
           </MobileSettingsControlRow>
@@ -98,13 +97,13 @@ const finishPointerReorder = (event: PointerEvent) => {
             <div
               v-for="(option, index) in status.draft.value.options"
               :key="option.id"
-              class="mobile-settings-option-row"
+              class="flex min-h-[62px] items-center gap-[7px] border-b border-[var(--mobile-ledger-divider)] px-[9px] py-[7px] transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80 max-[370px]:gap-[5px] max-[370px]:px-1.5"
               :data-option-index="index"
               :data-dragging="dragFrom === index"
             >
               <button
                 type="button"
-                class="mobile-settings-drag-handle"
+                class="inline-flex min-h-10 w-7 shrink-0 touch-none items-center justify-center rounded-[7px] text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
                 :aria-label="`Drag ${option.label} to reorder`"
                 @pointerdown="beginPointerReorder(index, $event)"
                 @pointerup="finishPointerReorder"
@@ -115,12 +114,12 @@ const finishPointerReorder = (event: PointerEvent) => {
               <JournalSwatchPicker v-model="option.swatch" />
               <UInput v-model="option.label" maxlength="40" class="min-w-0 flex-1" size="md" autocomplete="off" :aria-label="`Status option ${index + 1}`" />
               <UButton color="error" variant="ghost" icon="i-lucide-x" :disabled="status.draft.value.options.length <= 2" :aria-label="`Delete ${option.label}`" @click="status.requestOptionDelete(option.id)" />
-              <div class="mobile-settings-option-move">
+              <div class="grid shrink-0 grid-cols-[repeat(2,28px)] items-center max-[370px]:hidden [&_button]:min-h-10 [&_button]:w-6 [&_button]:justify-center [&_button]:p-0">
                 <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-up" size="xs" :disabled="index === 0" :aria-label="`Move ${option.label} up`" @click="moveOption(index, -1)" />
                 <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-down" size="xs" :disabled="index === status.draft.value.options.length - 1" :aria-label="`Move ${option.label} down`" @click="moveOption(index, 1)" />
               </div>
             </div>
-            <UButton color="primary" variant="ghost" icon="i-lucide-plus" class="mobile-settings-add-row" :disabled="status.draft.value.options.length >= status.maxOptions" @click="status.addDraftOption">Add option</UButton>
+            <UButton color="primary" variant="ghost" icon="i-lucide-plus" class="min-h-12 w-full justify-center rounded-none" :disabled="status.draft.value.options.length >= status.maxOptions" @click="status.addDraftOption">Add option</UButton>
           </div>
         </section>
 

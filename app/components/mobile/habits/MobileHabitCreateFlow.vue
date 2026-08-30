@@ -416,3 +416,5 @@ async function saveHabit() {
     </template>
   </UModal>
 </template>
+
+<style scoped src="./mobile-habit-create-flow.css"></style>
