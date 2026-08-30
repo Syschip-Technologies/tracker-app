@@ -1109,6 +1109,15 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   white-space: nowrap;
 }
 
+.mobile-day-summary-input::placeholder {
+  color: var(--mobile-ledger-placeholder);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5rem;
+  opacity: 1;
+}
+
 .mobile-row-description {
   display: block;
   margin-top: 2px;
