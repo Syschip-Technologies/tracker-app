@@ -58,7 +58,7 @@ function applyPageHeaderBoundary(active: boolean) {
     root.style.setProperty('--mobile-keyboard-viewport-top', `${keyboardViewportTop.value}px`)
     root.style.setProperty(
       '--mobile-keyboard-page-header-bottom',
-      `calc(${keyboardViewportTop.value}px + ${props.keyboardTop})`
+      `calc(${keyboardViewportTop.value}px + ${props.keyboardTop} + 1px)`
     )
     return
   }
@@ -115,7 +115,7 @@ const contentProps = computed(() => {
   return {
     style: keyboardVisible.value
       ? {
-          top: `max(calc(${keyboardViewportTop.value}px + ${props.keyboardTop}), calc(${viewportBottom}px - ${height}))`,
+          top: `max(calc(${keyboardViewportTop.value}px + ${props.keyboardTop} + 1px), calc(${viewportBottom}px - ${height}))`,
           bottom: 'auto'
         }
       : {
