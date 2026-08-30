@@ -860,7 +860,7 @@ const handleHabitDayClosed = () => {
     <div v-if="homePageError && !homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
-        <div class="mobile-today-flow">
+        <div class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]">
           <MobileErrorState title="Today could not load" :message="homePageError" />
         </div>
       </template>
@@ -870,10 +870,10 @@ const handleHabitDayClosed = () => {
     <div v-else-if="!homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
-        <div class="mobile-today-flow" aria-label="Loading Today">
-          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-36" /><div class="mobile-skeleton mt-3 h-40 w-full" /></div>
-          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-24" /><div class="mobile-skeleton mt-3 h-28 w-full" /></div>
-          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="mobile-skeleton h-14" /><div class="mobile-skeleton h-14" /></div></div>
+        <div class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]" aria-label="Loading Today">
+          <div class="overflow-hidden rounded-[14px] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="mobile-skeleton h-5 w-36" /><div class="mobile-skeleton mt-3 h-40 w-full" /></div>
+          <div class="overflow-hidden rounded-[14px] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="mobile-skeleton h-5 w-24" /><div class="mobile-skeleton mt-3 h-28 w-full" /></div>
+          <div class="overflow-hidden rounded-[14px] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="mobile-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="mobile-skeleton h-14" /><div class="mobile-skeleton h-14" /></div></div>
         </div>
       </template>
       <template v-else>
@@ -905,7 +905,7 @@ const handleHabitDayClosed = () => {
             <NuxtLink
               v-if="activePhases.length"
               to="/app/story"
-              class="home-active-phase-pill inline-flex min-h-9 items-center rounded-sm px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-colors"
+              class="inline-flex min-h-9 items-center rounded-sm border border-[color:var(--home-active-phase-pill-border)] bg-[color:var(--home-active-phase-pill-bg)] px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--home-active-phase-pill-text)] transition-colors hover:bg-[color:var(--home-active-phase-pill-hover-bg)]"
             >
               <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <template v-for="(phase, index) in activePhases" :key="phase.id">
@@ -934,7 +934,7 @@ const handleHabitDayClosed = () => {
         </div>
       </header>
 
-      <div v-if="useMobileShell" class="mobile-today-flow">
+      <div v-if="useMobileShell" class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]">
         <MobileTodayResurfacing
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"

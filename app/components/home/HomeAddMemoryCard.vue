@@ -20,7 +20,7 @@ const emit = defineEmits<{
     <template #header>
       <NuxtLink
         :to="pageTo"
-        class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="-ml-1 inline-flex min-h-6 items-center gap-1.5 rounded-full px-1 py-0.5 text-left align-middle transition-colors duration-150 hover:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus:outline-none focus-visible:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open My Story page"
       >
         <UIcon name="i-lucide-milestone" class="size-4 mr-1" />

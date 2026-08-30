@@ -95,7 +95,7 @@ const statusOptions = [
       </MobileLedgerCard>
 
       <MobileLedgerCard label="Habit rows - progress fill">
-        <div class="mobile-habit-grid">
+        <div class="grid grid-cols-2 gap-2 max-[350px]:grid-cols-1">
           <MobileHabitProgress title="Exercise" meta="2 / 4" :progress="50" state="progress" />
           <MobileHabitProgress title="Reading" meta="Done" :progress="100" state="done" />
           <MobileHabitProgress title="Water" meta="Behind" :progress="20" state="behind" />
@@ -129,7 +129,7 @@ const statusOptions = [
 
       <MobileLedgerCard label="From your journey" icon="i-ion-footsteps" tone="resurfacing">
         <template #action>
-          <button type="button" class="mobile-flat-icon-button" aria-label="Dismiss resurfaced memory">
+          <button type="button" class="flex size-11 items-center justify-center border-0 bg-transparent text-[color:var(--mobile-ledger-faint)] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary/45" aria-label="Dismiss resurfaced memory">
             <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
           </button>
         </template>
@@ -217,3 +217,5 @@ const statusOptions = [
     </MobileFullscreenModal>
   </MobileScrollSurface>
 </template>
+
+<style scoped src="./mobile-shell-preview.css"></style>

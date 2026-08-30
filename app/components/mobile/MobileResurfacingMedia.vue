@@ -43,3 +43,85 @@ const handleScroll = (event: Event) => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.mobile-resurfacing-media {
+  position: relative;
+  overflow: hidden;
+  border-radius: 11px;
+  aspect-ratio: 4 / 3;
+  background: var(--home-panel-elevated-bg);
+}
+
+.mobile-resurfacing-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: inherit;
+}
+
+.mobile-resurfacing-strip {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+
+.mobile-resurfacing-strip::-webkit-scrollbar {
+  display: none;
+}
+
+:deep(.mobile-resurfacing-slide) {
+  width: 100%;
+  height: 100%;
+  flex: 0 0 100%;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  background: color-mix(in srgb, var(--ui-primary) 15%, var(--mobile-ledger-card));
+  color: color-mix(in srgb, var(--ui-primary) 55%, transparent);
+}
+
+.mobile-resurfacing-counter {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgb(10 15 25 / 0.72);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: white;
+}
+
+.mobile-resurfacing-dots {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.mobile-resurfacing-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.5);
+}
+
+.mobile-resurfacing-dot[data-active="true"] {
+  background: white;
+}
+</style>

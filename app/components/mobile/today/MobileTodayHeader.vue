@@ -62,3 +62,6 @@ const phaseColor = (colorKey: string) => {
     </nav>
   </header>
 </template>
+
+<style src="./mobile-today-header.css"></style>
+<style src="./mobile-today.css"></style>

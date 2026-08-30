@@ -71,7 +71,7 @@ const finishPointerReorder = (event: PointerEvent) => {
 
 <template>
   <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
-    <div class="mobile-settings-page">
+    <div class="min-h-full flex flex-col px-[var(--mobile-page-x)] pb-7 pt-2.5 [&_.mobile-section-label]:text-center max-[370px]:[--mobile-page-x:14px] gap-[22px]">
       <MobileSettingsHeader :title="isNew ? 'New Status Group' : 'Edit Status Group'" back-to="/app/settings/journal">
         <template #actions>
           <UButton color="primary" variant="ghost" :loading="status.saving.value" :disabled="!dirty" @click="save">Save</UButton>

@@ -112,8 +112,8 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
 </script>
 
 <template>
-  <div class="mobile-habits-page">
-    <header class="mobile-root-tab-header mobile-root-tab-header--edge mobile-habits-header text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
+  <div class="min-h-full bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]">
+    <header class="mobile-root-tab-header mobile-root-tab-header--edge relative z-20 text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
       <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
         <h1 class="min-w-0 flex-1 font-display text-xl font-black tracking-tight">Habits</h1>
         <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-list-restart" aria-label="Manage habits" @click="emit('manage')" />
@@ -121,7 +121,7 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
       </div>
     </header>
 
-    <main class="mobile-habits-scroll">
+    <main class="min-h-[calc(100dvh-var(--mobile-page-header-height)-14px-var(--mobile-tabbar-height))] px-[10px] pb-[34px] pt-2">
       <template v-if="loading">
         <div v-for="index in 7" :key="index" class="mobile-habits-skeleton">
           <USkeleton class="size-7 rounded-md" />
@@ -218,3 +218,5 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
     />
   </div>
 </template>
+
+<style src="./mobile-habits.css"></style>

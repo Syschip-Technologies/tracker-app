@@ -1,0 +1,86 @@
+.mobile-ledger-card {
+  overflow: hidden;
+  border: 1px solid var(--mobile-ledger-border);
+  border-radius: 14px;
+  background: var(--mobile-ledger-card);
+  box-shadow: var(--mobile-ledger-shadow);
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+button.mobile-ledger-card:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+}
+
+.mobile-ledger-card-header {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 8px;
+}
+
+.mobile-ledger-card-label {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--mobile-ledger-heading);
+}
+
+.mobile-ledger-card-label svg {
+  color: var(--ui-primary);
+}
+
+.mobile-ledger-card-action {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-primary);
+}
+
+.mobile-ledger-card-start-action {
+  flex: 0 0 auto;
+}
+
+.mobile-ledger-card-body {
+  padding: 0 12px 12px;
+}
+
+.mobile-ledger-card .mobile-state {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mobile-ledger-card-status {
+  --mobile-card-accent: var(--color-green-500);
+  border-color: color-mix(in srgb, var(--mobile-card-accent) 24%, var(--mobile-ledger-border));
+  background: radial-gradient(130% 125% at 50% 42%, color-mix(in srgb, var(--mobile-card-accent) 15%, var(--mobile-ledger-card)) 0%, color-mix(in srgb, var(--mobile-card-accent) 6%, var(--mobile-ledger-card)) 58%, var(--mobile-ledger-card) 100%);
+}
+
+.mobile-ledger-card-status[data-tone="okay"] {
+  --mobile-card-accent: var(--color-amber-400);
+}
+
+.mobile-ledger-card-status[data-tone="hard"] {
+  --mobile-card-accent: var(--color-red-500);
+}
+
+.mobile-ledger-card-resurfacing {
+  border-color: color-mix(in srgb, var(--ui-primary) 24%, var(--mobile-ledger-border));
+  background: radial-gradient(135% 130% at 50% 42%, color-mix(in srgb, var(--ui-primary) 20%, var(--mobile-ledger-card)) 0%, color-mix(in srgb, var(--ui-primary) 9%, var(--mobile-ledger-card)) 55%, color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card)) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-ledger-card {
+    transition-duration: 0.01ms;
+  }
+}

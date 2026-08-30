@@ -909,3 +909,16 @@ const handleConfirm = () => {
     </ClientOnly>
   </section>
 </template>
+
+<style scoped>
+/* Sidebar-like panel slide (right) */
+.sidebar-slide-right-enter-active,
+.sidebar-slide-right-leave-active {
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.sidebar-slide-right-enter-from,
+.sidebar-slide-right-leave-to {
+  opacity: 0;
+  transform: translateX(8px);
+}
+</style>

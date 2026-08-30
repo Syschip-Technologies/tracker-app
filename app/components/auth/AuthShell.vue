@@ -55,3 +55,5 @@ onBeforeUnmount(() => {
     </main>
   </div>
 </template>
+
+<style src="./auth.css"></style>

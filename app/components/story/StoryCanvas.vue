@@ -2843,3 +2843,24 @@ watch(viewportDateKey, (dateKey) => {
     />
   </div>
 </template>
+
+<style scoped>
+.story-event-media-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.story-event-media-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.story-event-media-edge-shade {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.2),
+    transparent 18%,
+    transparent 82%,
+    rgba(0, 0, 0, 0.2)
+  );
+}
+</style>

@@ -12,7 +12,7 @@ withDefaults(defineProps<{
 
 <template>
   <div
-    class="mobile-state grid-cols-[auto_1fr] items-start"
+    class="mobile-state grid grid-cols-[auto_1fr] items-start gap-3 rounded-[var(--mobile-surface-radius)] border px-[18px] py-[17px] shadow-[var(--mobile-ledger-shadow)]"
     :class="offline ? 'border-[color:var(--mobile-ledger-behind-border)] bg-[color:var(--mobile-ledger-behind-bg)]' : 'border-[color:var(--mobile-ledger-progress-border)] bg-[color:var(--mobile-ledger-progress-bg)]'"
   >
     <span

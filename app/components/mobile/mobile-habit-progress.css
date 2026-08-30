@@ -1,0 +1,152 @@
+.mobile-habit-progress {
+  --mobile-habit-fill-color: var(--home-habit-progress-neutral-fill);
+  position: relative;
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--home-story-tile-bg);
+  box-shadow: var(--home-panel-tile-shadow), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  text-align: left;
+}
+
+.mobile-habit-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  pointer-events: none;
+  transition: width 300ms ease-out;
+}
+
+.mobile-habit-progress-fill::before,
+.mobile-habit-progress-fill::after {
+  content: "";
+  position: absolute;
+}
+
+.mobile-habit-progress-fill::before {
+  inset: 6px 0 6px 6px;
+  border-radius: 6px 0 0 6px;
+  background: var(--mobile-habit-fill-color);
+}
+
+.mobile-habit-progress-fill::after {
+  inset: 2px 0 2px 2px;
+  border: 1.5px solid var(--mobile-habit-fill-color);
+  border-right-color: transparent;
+  border-radius: 7px 0 0 7px;
+}
+
+.mobile-habit-progress:is([data-state="done"], [data-state="behind"]) .mobile-habit-progress-fill::before {
+  right: 4px;
+  border-radius: 6px;
+}
+
+.mobile-habit-progress:is([data-state="done"], [data-state="behind"]) .mobile-habit-progress-fill::after {
+  border-right-color: var(--mobile-habit-fill-color);
+  border-radius: 7px;
+}
+
+.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::before {
+  right: 6px;
+  border-radius: 6px;
+}
+
+.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill::after {
+  right: 2px;
+  border-right-color: var(--mobile-habit-fill-color);
+  border-radius: 7px;
+}
+
+.mobile-habit-progress[data-resolution] .mobile-habit-progress-fill {
+  transition-duration: 620ms;
+  transition-timing-function: cubic-bezier(.2,.8,.2,1);
+}
+
+.mobile-habit-progress[data-tone="success"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }
+.mobile-habit-progress[data-tone="warning"] { --mobile-habit-fill-color: var(--habit-tile-warning-bg); }
+.mobile-habit-progress[data-tone="error"] { --mobile-habit-fill-color: var(--habit-tile-error-bg); }
+.mobile-habit-progress[data-resolution="completed"] { --mobile-habit-fill-color: var(--habit-tile-success-bg); }
+.mobile-habit-progress[data-resolution="behind"] { --mobile-habit-fill-color: var(--habit-tile-error-bg); }
+
+.mobile-habit-check {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--mobile-ledger-faint);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--mobile-ledger-card) 72%, transparent);
+}
+
+.mobile-habit-trailing {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  transition: opacity 120ms ease;
+}
+
+.mobile-habit-progress[data-state="done"] .mobile-habit-check {
+  width: 20px;
+  height: 20px;
+  border-color: var(--home-habit-accent-done);
+  background: var(--home-habit-accent-done);
+  color: white;
+}
+
+.mobile-habit-resolution {
+  --mobile-habit-resolution-color: var(--habit-tile-success-bg);
+  position: absolute;
+  z-index: 3;
+  inset: 2px;
+  overflow: hidden;
+  border: 1.5px solid var(--mobile-habit-resolution-color);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--mobile-habit-resolution-color) 10%, transparent);
+  pointer-events: none;
+  animation: mobile-habit-resolution-ring 1680ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.mobile-habit-resolution::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 20%, rgb(255 255 255 / 0.24) 48%, transparent 72%);
+  transform: translateX(-120%);
+  animation: mobile-habit-resolution-sheen 900ms 120ms ease-out both;
+}
+
+.mobile-habit-progress[data-resolution="behind"] .mobile-habit-resolution {
+  --mobile-habit-resolution-color: var(--habit-tile-error-bg);
+}
+
+@keyframes mobile-habit-resolution-ring {
+  0% { opacity: 0; transform: scale(0.97); }
+  14%, 72% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes mobile-habit-resolution-sheen {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+
+.mobile-habit-copy { position: relative; z-index: 1; min-width: 0; padding-inline-start: 3px; }
+.mobile-habit-title { display: -webkit-box; overflow: hidden; font-size: 11.5px; font-weight: 700; line-height: 1.2; color: var(--mobile-ledger-heading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.mobile-habit-meta { display: block; margin-top: 4px; font-size: 9px; line-height: 1.1; color: var(--mobile-ledger-muted); }
+.mobile-habit-value { position: relative; z-index: 1; font-size: 10px; font-weight: 800; line-height: 1.1; color: var(--mobile-ledger-text); white-space: nowrap; }
+.mobile-habit-progress[data-tone="success"] .mobile-habit-meta { color: var(--journal-green-text); font-weight: 600; }
+.mobile-habit-progress[data-tone="warning"] .mobile-habit-meta { color: var(--journal-amber-text); font-weight: 600; }
+.mobile-habit-progress[data-tone="error"] .mobile-habit-meta { color: var(--journal-red-text); font-weight: 600; }

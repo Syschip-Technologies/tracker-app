@@ -661,3 +661,18 @@ watch(sidebarWidth, () => {
 
   <JournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
 </template>
+
+<style src="./sidebar-shell.css"></style>
+
+<style scoped>
+/* Sidebar shell slide / fade transition */
+.sidebar-fade-enter-active,
+.sidebar-fade-leave-active {
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.sidebar-fade-enter-from,
+.sidebar-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+</style>
