@@ -289,7 +289,7 @@ onMounted(() => {
 
 <template>
   <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
-    <div class="mobile-settings-page">
+    <div class="min-h-full flex flex-col px-[var(--mobile-page-x)] pb-7 pt-2.5 [&_.mobile-section-label]:text-center max-[370px]:[--mobile-page-x:14px] gap-[22px]">
       <MobileSettingsHeader :title="title" :back-to="backTo">
         <template #actions>
           <MobileSavingState v-if="saveState !== 'idle' && section !== 'profile'" :state="saveState === 'idle' ? 'saving' : saveState" inline retryable @retry="persist" />

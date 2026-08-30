@@ -978,8 +978,8 @@ watch(total, (value, previous) => {
                   icon="i-lucide-chevron-left"
                   size="xs"
                   color="neutral"
-                  variant="soft"
-                  class="mobile-icon-button mobile-icon-button--header directional-chevron-button shrink-0"
+                  variant="ghost"
+                  class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
                   aria-label="Previous day"
                   :disabled="!canMoveBackward"
                   @click="moveDate(-1)"
@@ -992,8 +992,8 @@ watch(total, (value, previous) => {
                   icon="i-lucide-chevron-right"
                   size="xs"
                   color="neutral"
-                  variant="soft"
-                  class="mobile-icon-button mobile-icon-button--header directional-chevron-button shrink-0"
+                  variant="ghost"
+                  class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
                   aria-label="Next day"
                   :disabled="!canMoveForward"
                   @click="moveDate(1)"
@@ -1323,3 +1323,5 @@ watch(total, (value, previous) => {
     </template>
   </UModal>
 </template>
+
+<style src="./mobile-habit-day-sheet.css"></style>

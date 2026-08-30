@@ -1,0 +1,39 @@
+.app-sidebar {
+  border-top-right-radius: var(--ui-radius, 0.5rem);
+  border-bottom-right-radius: var(--ui-radius, 0.5rem);
+  background-color: var(--app-sidebar-bg, var(--ui-bg-muted));
+}
+
+.sidebar-view-card {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ui-text-muted);
+  box-shadow: none;
+}
+
+.sidebar-view-card:hover {
+  border-color: var(--sidebar-view-hover-border);
+  background: var(--sidebar-view-hover-bg);
+  color: var(--sidebar-view-hover-text);
+  box-shadow: none;
+}
+
+.sidebar-view-card[data-active="true"],
+:root[data-app-view="home"] .sidebar-view-card[data-view="home"],
+:root[data-app-view="journal"] .sidebar-view-card[data-view="journal"],
+:root[data-app-view="habits"] .sidebar-view-card[data-view="habits"],
+:root[data-app-view="story"] .sidebar-view-card[data-view="story"] {
+  border-color: var(--sidebar-view-active-border);
+  background: var(--sidebar-view-active-bg);
+  color: var(--sidebar-view-active-text);
+  box-shadow: none;
+}
+
+.sidebar-view-card[data-active="true"]:hover,
+:root[data-app-view="home"] .sidebar-view-card[data-view="home"]:hover,
+:root[data-app-view="journal"] .sidebar-view-card[data-view="journal"]:hover,
+:root[data-app-view="habits"] .sidebar-view-card[data-view="habits"]:hover,
+:root[data-app-view="story"] .sidebar-view-card[data-view="story"]:hover {
+  background: color-mix(in srgb, var(--sidebar-view-active-bg) 88%, var(--ui-primary) 8%);
+  color: var(--sidebar-view-active-text);
+}

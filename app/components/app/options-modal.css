@@ -1,0 +1,89 @@
+.options-page-modal {
+  position: fixed !important;
+  inset: 0 0 calc(var(--mobile-tabbar-height) + var(--mobile-tabbar-overhang) + var(--mobile-home-indicator-height) + var(--native-safe-area-bottom)) !important;
+  z-index: 30 !important;
+  width: 100% !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--mobile-ledger-page) !important;
+  translate: none !important;
+  transform: none !important;
+  overflow: hidden !important;
+}
+
+.options-page-panel {
+  border-radius: 0;
+  background: var(--mobile-ledger-page);
+}
+
+.options-page-panel [data-slot="header"] {
+  padding: calc(6px + var(--native-safe-area-top)) 12px 6px;
+  background: var(--mobile-ledger-card);
+}
+
+.options-page-layout {
+  flex-direction: column;
+  background: var(--mobile-ledger-page);
+}
+
+.options-page-nav {
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-right: 0;
+  border-bottom: 1px solid var(--mobile-ledger-divider);
+  background: var(--mobile-ledger-card);
+  scrollbar-width: none;
+}
+
+.options-page-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.options-page-nav > div,
+.options-page-nav > div > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options-page-nav > div:nth-child(2) > div:first-child {
+  display: none;
+}
+
+.options-page-nav button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  border-radius: 7px;
+  padding: 0 10px;
+  letter-spacing: 0.04em;
+}
+
+.options-page-content {
+  width: 100%;
+  padding: 14px 14px calc(20px + var(--native-safe-area-bottom));
+  overflow-x: hidden;
+  background: var(--mobile-ledger-page);
+}
+
+.options-page-content [class*="grid-cols-[160px_1fr]"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.options-page-content [class*="grid-cols-[160px_1fr]"] > label,
+.options-page-content [class*="grid-cols-[160px_1fr]"] > div:first-child {
+  padding-top: 0;
+}

@@ -1649,3 +1649,5 @@ const sendNativePushTest = async () => {
     </template>
   </UModal>
 </template>
+
+<style src="./options-modal.css"></style>

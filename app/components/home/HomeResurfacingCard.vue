@@ -618,10 +618,63 @@ async function downloadCardImage() {
 
 <style scoped>
 .home-resurfacing-card-shell {
+  --resurface-accent: var(--home-resurfacing-accent-journal);
+  --home-card-accent: var(--resurface-accent);
+  --resurface-photo-surface: color-mix(in srgb, var(--home-card-accent) 12%, var(--home-panel-elevated-bg));
+  --home-card-accent-top-strength: var(--home-resurfacing-card-accent-top-strength);
+  --home-card-accent-bottom-strength: var(--home-resurfacing-card-accent-bottom-strength);
   container-type: inline-size;
   max-width: var(--resurface-card-max-width, 100%);
   min-width: var(--resurface-card-min-width, 0);
   margin-inline: auto;
+}
+
+.home-resurfacing-card--journal,
+.home-resurfacing-card--media,
+.home-resurfacing-card--default {
+  --resurface-accent: var(--home-resurfacing-accent-journal);
+  --home-card-accent: var(--resurface-accent);
+}
+
+.home-resurfacing-card--story {
+  --resurface-accent: var(--home-resurfacing-accent-story);
+  --home-card-accent: var(--resurface-accent);
+}
+
+.home-resurfacing-card--phase {
+  --resurface-accent: var(--home-resurfacing-accent-phase);
+  --home-card-accent: var(--resurface-accent);
+}
+
+.home-resurfacing-card--habit {
+  --resurface-accent: var(--home-resurfacing-accent-habit);
+  --home-card-accent: var(--resurface-accent);
+}
+
+.home-resurfacing-section-ornament {
+  color: color-mix(in srgb, var(--resurface-accent) 42%, var(--ui-text-muted));
+}
+
+.home-resurfacing-habit-context {
+  text-decoration-color: color-mix(in srgb, var(--resurface-accent) 46%, transparent);
+}
+
+.home-resurfacing-habit-message {
+  background: radial-gradient(
+    136% 124% at 50% 14%,
+    var(--resurface-habit-surface) 0%,
+    var(--resurface-habit-surface) 44%,
+    var(--resurface-habit-surface-soft) 100%
+  );
+}
+
+.home-resurfacing-photo-caption {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--resurface-photo-surface) 96%, var(--home-panel-elevated-bg) 4%) 0%,
+    var(--resurface-photo-surface) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
 }
 
 .home-resurfacing-habit {

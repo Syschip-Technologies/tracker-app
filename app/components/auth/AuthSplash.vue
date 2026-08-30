@@ -58,3 +58,5 @@ onMounted(async () => {
     </div>
   </Transition>
 </template>
+
+<style src="./auth.css"></style>

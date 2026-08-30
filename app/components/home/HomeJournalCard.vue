@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
     <template #header>
       <NuxtLink
         :to="pageTo"
-        class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="-ml-1 inline-flex min-h-6 items-center gap-1.5 rounded-full px-1 py-0.5 text-left align-middle transition-colors duration-150 hover:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus:outline-none focus-visible:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Journal page"
       >
         <UIcon name="i-lucide-book-marked" class="size-4 mr-1" />
@@ -251,6 +251,74 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.home-dashboard-input {
+  border-color: transparent !important;
+  background: var(--home-panel-input-bg);
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.home-journal-primary-action {
+  border: 0 !important;
+  background: var(--home-panel-secondary-action-bg) !important;
+  color: var(--home-journal-save-text) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease !important;
+}
+
+.home-journal-primary-action:hover,
+.home-journal-primary-action:focus-visible {
+  border: 0 !important;
+  background: var(--home-panel-secondary-action-hover) !important;
+  color: var(--home-journal-save-text) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.home-journal-primary-action--saving,
+.home-journal-primary-action--saving:hover,
+.home-journal-primary-action--saving:focus-visible {
+  color: var(--home-journal-saving-text) !important;
+}
+
+.home-journal-save-state-action {
+  border: 0 !important;
+  background: var(--home-panel-secondary-action-bg) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.home-journal-save-state-action--saving {
+  color: var(--home-journal-saving-text) !important;
+}
+
+.home-journal-save-state-action--saved {
+  color: var(--home-journal-saved-text) !important;
+}
+
+.home-journal-secondary-action {
+  border: 0 !important;
+  background: var(--home-panel-secondary-action-bg) !important;
+  color: var(--ui-text-muted) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease !important;
+}
+
+.home-journal-secondary-action:hover,
+.home-journal-secondary-action:focus-visible {
+  border: 0 !important;
+  background: var(--home-panel-secondary-action-hover) !important;
+  color: var(--ui-text) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
 .home-journal-status-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(16rem, 50%)), 1fr));

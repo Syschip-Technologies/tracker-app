@@ -170,3 +170,17 @@ const dayAriaLabel = (dateKey: string) => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.mobile-icon-button.mobile-journal-month-toggle {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.mobile-journal-month-toggle :deep(:is(svg, .iconify)) {
+  width: 14px;
+  height: 14px;
+}
+</style>

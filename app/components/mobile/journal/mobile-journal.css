@@ -1,0 +1,37 @@
+.mobile-journal-summary::placeholder {
+  color: var(--mobile-ledger-placeholder);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5rem;
+  opacity: 1;
+}
+
+.media-grid-move {
+  will-change: transform;
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-grid-move { transition: none; }
+}
+
+.mobile-journal-editor .is-editor-empty:first-child::before {
+  color: var(--mobile-ledger-placeholder);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.75rem;
+  opacity: 1;
+}
+
+.mobile-journal-editor .mobile-editor-toolbar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.mobile-journal-editor .mobile-editor-toolbar-scroll[data-scroll-active="true"] {
+  scrollbar-color: color-mix(in srgb, var(--mobile-ledger-muted) 65%, transparent) transparent;
+}
+.mobile-journal-editor .mobile-editor-toolbar-scroll::-webkit-scrollbar { height: 4px; }
+.mobile-journal-editor .mobile-editor-toolbar-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+.mobile-journal-editor .mobile-editor-toolbar-scroll[data-scroll-active="true"]::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--mobile-ledger-muted) 65%, transparent); }

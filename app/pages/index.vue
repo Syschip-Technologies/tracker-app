@@ -222,3 +222,16 @@ const stats = [
     </section>
   </div>
 </template>
+
+<style scoped>
+/* Landing page hero flip transition */
+.flip-vert-enter-active,
+.flip-vert-leave-active {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
+  transform-style: preserve-3d;
+}
+.flip-vert-enter-from { transform: rotateX(-90deg); opacity: 0; }
+.flip-vert-enter-to   { transform: rotateX(0deg);    opacity: 1; }
+.flip-vert-leave-from { transform: rotateX(0deg);    opacity: 1; }
+.flip-vert-leave-to   { transform: rotateX(90deg);   opacity: 0; }
+</style>

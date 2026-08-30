@@ -78,3 +78,5 @@ watch(
     <span v-if="props.resolution" class="mobile-habit-resolution" aria-hidden="true" />
   </button>
 </template>
+
+<style src="./mobile-habit-progress.css"></style>

@@ -37,3 +37,5 @@ const resolvedBackTo = computed(() => {
     </div>
   </header>
 </template>
+
+<style src="./mobile-settings.css"></style>

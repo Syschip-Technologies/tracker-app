@@ -35,3 +35,5 @@ const toneClass = computed(() => {
     </div>
   </section>
 </template>
+
+<style src="./mobile-ledger-card.css"></style>
