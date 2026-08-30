@@ -2,7 +2,7 @@
 import type { ModalHabit } from '~/composables/useHabitsApi'
 import type { Habit, MeasurementConfig } from '~~/lib/domain/habits'
 
-const { isOpen, mode, targetHabit, hasEntries, close } = useAddHabit()
+const { isOpen, mode, targetHabit, hasEntries, requestRevision, close } = useAddHabit()
 const habitsApi = useHabitsApi()
 const today = useTodayKeyState()
 const toast = useToast()
@@ -38,6 +38,13 @@ const applyScope = ref<'future' | 'history'>('future')
 const baseline = ref('')
 const hydrating = ref(false)
 const originalMeasured = ref<MeasurementConfig | null>(null)
+
+// Habit configs are persisted JSON, but values read from the shared habits
+// cache are Vue proxies. Snapshot through JSON rather than structuredClone,
+// which cannot clone reactive proxies.
+const snapshotMeasurement = (value: MeasurementConfig): MeasurementConfig => (
+  JSON.parse(JSON.stringify(value)) as MeasurementConfig
+)
 
 const steps = Array.from({ length: 5 }, (_, index) => index + 1)
 const measurementCategories = [
@@ -134,7 +141,7 @@ function hydrate(habit: Habit) {
 
   if (config?.trackingMode === 'measured' && config.measured) {
     const measured = config.measured
-    originalMeasured.value = structuredClone(measured)
+    originalMeasured.value = snapshotMeasurement(measured)
     measurementCategory.value = measured.category
     cadenceInterval.value = measured.cadenceInterval
     cadenceUnit.value = measured.cadenceUnit
@@ -154,12 +161,12 @@ function hydrate(habit: Habit) {
   baseline.value = JSON.stringify(buildHabit())
 }
 
-watch(flowOpen, (open) => {
+watch([flowOpen, requestRevision], ([open]) => {
   if (!open) return
   const habit = targetHabit.value as Habit | null
   if (mode.value === 'edit' && habit) hydrate(habit)
   else reset()
-})
+}, { immediate: true })
 
 watch(measurementCategory, (category) => {
   if (hydrating.value) return
@@ -207,7 +214,7 @@ function back() {
 function buildHabit(): ModalHabit {
   const measurement = preservesCompositeTime.value
     ? {
-        ...structuredClone(originalMeasured.value),
+        ...snapshotMeasurement(originalMeasured.value!),
         format: originalMeasured.value?.timeFormat,
         parts: originalMeasured.value?.goalParts,
         cadenceInterval: cadenceInterval.value,
