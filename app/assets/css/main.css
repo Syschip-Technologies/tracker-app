@@ -2787,7 +2787,12 @@ button.mobile-ledger-card:active,
 .mobile-icon-button.mobile-date-chevron-button:hover,
 .mobile-icon-button.mobile-date-chevron-button:active,
 .mobile-icon-button.mobile-date-chevron-button:disabled,
-.mobile-icon-button.mobile-date-chevron-button:disabled:hover {
+.mobile-icon-button.mobile-date-chevron-button:disabled:hover,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:hover,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:active,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:disabled,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:disabled:hover {
   border-color: transparent !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -2798,7 +2803,9 @@ button.mobile-ledger-card:active,
   opacity: 1 !important;
 }
 .mobile-icon-button--header.mobile-date-chevron-button:disabled,
-.mobile-icon-button--header.mobile-date-chevron-button:disabled:hover {
+.mobile-icon-button--header.mobile-date-chevron-button:disabled:hover,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:disabled,
+.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:disabled:hover {
   color: color-mix(in srgb, var(--mobile-ledger-header-text) 30%, var(--mobile-ledger-header)) !important;
 }
 
