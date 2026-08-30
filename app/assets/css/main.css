@@ -1286,7 +1286,7 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   border: 0;
   border-radius: 9px;
   overflow: hidden;
-  background: var(--mobile-today-card-header);
+  background: var(--mobile-today-field);
   box-shadow: none;
 }
 .mobile-today-habit-filters button {
@@ -1300,7 +1300,7 @@ html:not(.dark) .mobile-today-flow > .home-dashboard-card {
   padding: 7px 3px;
   border: 0;
   border-radius: 7px;
-  background: var(--mobile-today-field);
+  background: transparent;
   box-shadow: none;
   outline: none;
   font-size: 10.5px;
