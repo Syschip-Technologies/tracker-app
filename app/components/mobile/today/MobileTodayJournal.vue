@@ -150,16 +150,18 @@ const chooseOption = (optionId: string) => {
       </div>
     </template>
 
-    <textarea
-      ref="summary-textarea"
-      :value="props.summary"
-      class="mx-2 mt-[9px] block h-[60px] min-h-[60px] w-[calc(100%-16px)] resize-none rounded-md border border-[var(--mobile-today-journal-field-border)] bg-[var(--mobile-today-card)] p-3 text-[13.5px] leading-[1.45] text-[var(--mobile-ledger-heading)] outline-none placeholder:text-[var(--mobile-ledger-faint)] focus:border-[var(--mobile-today-journal-header-bg)] focus:shadow-[0_0_0_1px_color-mix(in_srgb,var(--ui-primary)_28%,transparent)]"
-      rows="2"
-      maxlength="500"
-      placeholder="What's on your mind..."
-      aria-label="Today summary"
-      @input="handleSummaryInput"
-    />
+    <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-transparent">
+      <textarea
+        ref="summary-textarea"
+        :value="props.summary"
+        class="mobile-day-summary-input block w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+        rows="1"
+        maxlength="500"
+        placeholder="How was your day?"
+        aria-label="Today summary"
+        @input="handleSummaryInput"
+      />
+    </section>
 
     <ClientOnly>
       <div v-if="props.series.length" class="px-3 pb-[11px] pt-[9px]">

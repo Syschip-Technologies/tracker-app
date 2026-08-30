@@ -1075,7 +1075,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           v-model="summary"
           rows="1"
           maxlength="500"
-          class="mobile-journal-summary w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+          class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
           placeholder="How was your day?"
         />
       </section>
