@@ -2847,7 +2847,7 @@ button.mobile-ledger-card:active,
   background: color-mix(in srgb, var(--ui-primary) 18%, var(--mobile-ledger-card)) !important;
 }
 
-/* Vertical disclosures use a compact subtle pill; the shared pseudo-element
+/* Vertical disclosures use a compact soft pill; the shared pseudo-element
    retains the full touch target around the smaller visible control. */
 .mobile-icon-button.mobile-vertical-chevron-button {
   width: 26px;
@@ -2856,6 +2856,21 @@ button.mobile-ledger-card:active,
   min-height: 26px;
 }
 .mobile-icon-button.mobile-vertical-chevron-button::before { inset: -9px; }
+
+/* Chevron pills communicate state through direction and icon tone only. Keep
+   their surface stable on hover/press so opening a section never looks like a
+   color-mode change. Date chevrons retain their dedicated ghost contract. */
+.mobile-icon-button:is(.directional-chevron-button, .mobile-vertical-chevron-button):not(.mobile-date-chevron-button):not(:disabled):is(:hover, :active) {
+  border-color: color-mix(in srgb, var(--mobile-ledger-heading) 16%, var(--mobile-ledger-card)) !important;
+  background: color-mix(in srgb, var(--mobile-ledger-heading) 7%, var(--mobile-ledger-card)) !important;
+  color: var(--mobile-ledger-heading) !important;
+}
+.mobile-icon-button--header:is(.directional-chevron-button, .mobile-vertical-chevron-button):not(.mobile-date-chevron-button):not(:disabled):is(:hover, :active),
+.mobile-brand-header .mobile-icon-button:is(.directional-chevron-button, .mobile-vertical-chevron-button):not(.mobile-date-chevron-button):not(:disabled):is(:hover, :active) {
+  border-color: color-mix(in srgb, var(--mobile-ledger-header-text) 15%, var(--mobile-ledger-header)) !important;
+  background: color-mix(in srgb, var(--mobile-ledger-header-text) 10%, var(--mobile-ledger-header)) !important;
+  color: var(--mobile-ledger-header-text) !important;
+}
 .mobile-icon-button.mobile-vertical-chevron-button.mobile-habits-section-toggle {
   width: 22px;
   height: 22px;
@@ -2865,8 +2880,10 @@ button.mobile-ledger-card:active,
   background: var(--habit-count-neutral-bg) !important;
   color: var(--habit-count-neutral-text) !important;
 }
-.mobile-icon-button.mobile-vertical-chevron-button.mobile-habits-section-toggle:hover {
-  background: color-mix(in srgb, var(--mobile-ledger-heading) 10%, var(--habit-count-neutral-bg)) !important;
+.mobile-icon-button.mobile-vertical-chevron-button.mobile-habits-section-toggle:is(:hover, :active) {
+  border-color: transparent !important;
+  background: var(--habit-count-neutral-bg) !important;
+  color: var(--habit-count-neutral-text) !important;
 }
 .mobile-icon-button.mobile-vertical-chevron-button.mobile-habits-section-toggle :is(svg, .iconify) {
   width: 11px;
