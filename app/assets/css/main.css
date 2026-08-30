@@ -4157,6 +4157,18 @@ body.app-fullscreen-viewport-lock {
   scrollbar-gutter: auto !important;
 }
 
+/* Overflow locking alone does not stop Android WebView from auto-panning the
+   document toward a focused field. Freeze the background at its captured
+   scroll position so fixed keyboard-aware drawers cannot displace page headers. */
+html.app-fullscreen-viewport-lock body.app-fullscreen-viewport-lock {
+  position: fixed !important;
+  top: var(--app-viewport-lock-top, 0px) !important;
+  right: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  overscroll-behavior: none;
+}
+
 :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--font-display, var(--font-display-default));
 }
