@@ -83,7 +83,6 @@ const descriptionItems = [
 
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
-const usesTint = computed(() => ['tint', 'both'].includes(preferences.journalCardStatusColoringMode.value))
 
 const updateTheme = (value: string | number) => void commit(() => preferences.setTheme(value as ThemePreference))
 const updateWeek = (value: string | number) => void commit(() => preferences.setWeekStartsOn(value as WeekStartsOn))
@@ -331,7 +330,7 @@ onMounted(() => {
           <MobileSettingsControlRow title="Display" description="How status appears on journal cards">
             <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow v-if="usesTint" title="Tint source">
+          <MobileSettingsControlRow title="Tint source" description="Status used to colour Today and tinted journal cards">
             <USelect :model-value="preferences.journalCardTintStatusSeriesId.value" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal tint source" @update:model-value="updateTintSource" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
