@@ -1525,24 +1525,21 @@ function handleSaved() {
               </p>
               <div class="my-3 h-px bg-[color:var(--home-panel-divider)]" />
               <div class="flex flex-nowrap items-stretch justify-center gap-3">
-                <UButton
-                  color="neutral"
-                  variant="ghost"
+                <AppButton
                   size="md"
-                  class="app-soft-primary-action min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
+                  class="min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
                   @click="openCreate()"
                 >
                   <span class="whitespace-normal text-center leading-tight">Add New Habit</span>
-                </UButton>
-                <UButton
-                  color="neutral"
-                  variant="ghost"
+                </AppButton>
+                <AppButton
+                  tone="example"
                   size="md"
-                  class="app-soft-neutral-action min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
+                  class="min-w-0 max-w-[8.25rem] justify-center px-4 text-center"
                   @click="dismissExample('habits')"
                 >
                   <span class="whitespace-normal text-center leading-tight">Hide Example</span>
-                </UButton>
+                </AppButton>
               </div>
             </div>
           </div>
@@ -1562,13 +1559,11 @@ function handleSaved() {
               </p>
             </div>
 
-            <UButton
+            <AppButton
               label="Add Habit"
               icon="i-lucide-plus"
-              color="neutral"
-              variant="outline"
               size="lg"
-              class="app-soft-primary-action w-fit shrink-0 px-5"
+              class="w-fit shrink-0 px-5"
               @click="openCreate()"
             />
           </div>

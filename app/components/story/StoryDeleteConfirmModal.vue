@@ -60,16 +60,14 @@ function onConfirm() {
 
         <template #footer>
           <div class="flex justify-end gap-2 py-0">
-            <UButton
-              color="neutral"
+            <AppButton
+              tone="secondary"
               size="sm"
-              variant="outline"
-              class="app-soft-secondary-action"
               :disabled="loading"
               @click="modalOpen = false"
             >
               Cancel
-            </UButton>
+            </AppButton>
             <UButton
               color="error"
               size="sm"

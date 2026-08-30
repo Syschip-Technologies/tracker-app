@@ -436,11 +436,9 @@ watch(sidebarWidth, () => {
 	                    :max="todayIso"
 	                    aria-label="Select day to edit"
 	                  />
-                  <UButton
+                  <AppButton
                     icon="i-lucide-arrow-right"
-                    class="app-soft-primary-action w-full justify-center rounded-full border"
-                    color="neutral"
-                    variant="outline"
+                    class="w-full justify-center rounded-full"
                     size="xs"
                     :disabled="!editDayInput"
                     @click="submitEditDay"

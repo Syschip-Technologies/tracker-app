@@ -217,16 +217,16 @@ const armTooltips = () => {
 
         <template #footer>
           <div class="flex items-center justify-between gap-2">
-            <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="resetCustomColorDraft">
+            <AppButton tone="secondary" @click="resetCustomColorDraft">
               Reset
-            </UButton>
+            </AppButton>
             <div class="flex items-center gap-2">
-              <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="closeCustomPicker">
+              <AppButton tone="secondary" @click="closeCustomPicker">
                 Cancel
-              </UButton>
-              <UButton color="primary" variant="solid" class="app-soft-primary-action" @click="saveCustomColor">
+              </AppButton>
+              <AppButton @click="saveCustomColor">
                 Save
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </template>

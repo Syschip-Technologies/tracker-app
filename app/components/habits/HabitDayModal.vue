@@ -1120,7 +1120,7 @@ watch(total, (value, previous) => {
 	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
 	          <div class="flex items-center gap-4 min-w-0">
 	            <div class="flex flex-col items-center justify-center shrink-0 self-stretch">
-	              <div class="app-soft-primary-surface inline-flex h-full flex-col items-center justify-center rounded-lg font-semibold tracking-tight px-4 py-4 h-full">
+	              <div class="inline-flex h-full flex-col items-center justify-center rounded-lg border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] px-4 py-4 font-semibold tracking-tight text-[color:var(--app-soft-primary-text)] shadow-none">
 	                <div class="text-lg sm:text-xl leading-none">
 	                  {{ dayMonthPillLabel || '--' }}
 	                </div>
@@ -1312,12 +1312,12 @@ watch(total, (value, previous) => {
 	        </div>
 
 	        <div class="flex items-center justify-end gap-2 pt-3">
-	          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" :disabled="saving" @click="reset">
+	          <AppButton tone="secondary" :disabled="saving" @click="reset">
 	            Reset
-	          </UButton>
-	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" :disabled="saving" @click="confirm">
+	          </AppButton>
+	          <AppButton :disabled="saving" @click="confirm">
 	            Confirm
-	          </UButton>
+	          </AppButton>
 	        </div>
       </UCard>
     </template>

@@ -832,14 +832,11 @@ watch(
 
                 <div class="flex justify-center">
                   <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
-                    <UButton
-                      color="neutral"
-                      variant="outline"
+                    <AppButton
                       trailing-icon="i-lucide-chevron-down"
-                      class="app-soft-primary-action"
                     >
                       Add media
-                    </UButton>
+                    </AppButton>
                     <template #content>
                       <div class="w-44 space-y-1 p-1.5">
                         <button
@@ -871,9 +868,9 @@ watch(
                 <div v-else />
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
-                  <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
+                  <AppButton @click="handleSave">
                     {{ mode === 'edit' ? 'Done' : 'Create' }}
-                  </UButton>
+                  </AppButton>
                 </div>
               </div>
             </div>

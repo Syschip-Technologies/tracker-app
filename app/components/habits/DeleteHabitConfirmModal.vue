@@ -53,9 +53,9 @@ const onConfirm = () => {
 
         <template #footer>
           <div class="flex justify-end gap-2 py-0">
-            <UButton color="neutral" size="sm" variant="outline" class="app-soft-secondary-action" :disabled="loading" @click="modalOpen = false">
+            <AppButton tone="secondary" size="sm" :disabled="loading" @click="modalOpen = false">
               Cancel
-            </UButton>
+            </AppButton>
             <UButton color="error" size="sm" variant="solid" :loading="loading" :disabled="!habit" @click="onConfirm">
               Delete
             </UButton>

@@ -317,13 +317,14 @@ onBeforeUnmount(() => {
       <p class="min-w-0 flex-1 text-xs leading-relaxed text-toned">
         This is an example "From Your Journey" card. <br> As you add entries, this space resurfaces your memories and achievements.
       </p>
-      <button
+      <AppButton
+        tone="example"
         type="button"
-        class="app-soft-neutral-action inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-2.5 py-2 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-2.5 py-2 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         @click="emit('hideExample')"
       >
         <span>Hide<br>Example</span>
-      </button>
+      </AppButton>
     </div>
 
     <MobileLedgerCard
