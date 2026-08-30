@@ -114,7 +114,7 @@ const dayAriaLabel = (dateKey: string) => {
         :icon="summaryOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
         size="xs"
         color="primary"
-        variant="subtle"
+        variant="soft"
         class="mobile-icon-button mobile-icon-button--small mobile-icon-button--primary mobile-vertical-chevron-button mobile-journal-month-toggle"
         :ui="{ base: 'items-center justify-center', leadingIcon: 'shrink-0' }"
         :aria-label="summaryOpen ? `Collapse ${props.month.label} summary` : `Expand ${props.month.label} summary`"

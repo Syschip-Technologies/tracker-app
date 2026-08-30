@@ -317,7 +317,7 @@ const journalControlsStyle = computed(() => ({
         <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
           <UButton
             icon="i-lucide-chevron-left"
-            variant="subtle"
+            variant="soft"
             color="neutral"
             size="xs"
             class="directional-chevron-button"
@@ -354,7 +354,7 @@ const journalControlsStyle = computed(() => ({
           />
           <UButton
             icon="i-lucide-chevron-right"
-            variant="subtle"
+            variant="soft"
             color="neutral"
             size="xs"
             class="directional-chevron-button"
@@ -364,7 +364,7 @@ const journalControlsStyle = computed(() => ({
           <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
             <UButton
               icon="i-lucide-chevron-down"
-              variant="subtle"
+              variant="soft"
               color="neutral"
               size="xs"
               :aria-expanded="showMonthsPopover"
