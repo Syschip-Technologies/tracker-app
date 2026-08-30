@@ -8,6 +8,11 @@ export default defineNuxtPlugin((nuxtApp) => {
       ? document.documentElement
       : event.target
     if (!(target instanceof HTMLElement)) return
+
+    // Mobile owns a single fixed overlay indicator, including for teleported
+    // sheets and modals that sit outside the shell element in the DOM.
+    if (document.querySelector('.mobile-app-frame')) return
+
     const overflowTolerance = 1
     const hasVerticalOverflow = target.scrollHeight > target.clientHeight + overflowTolerance
     const hasHorizontalOverflow = target.scrollWidth > target.clientWidth + overflowTolerance

@@ -102,6 +102,10 @@ public class MainActivity extends BridgeActivity {
         }
 
         applySurfaceFallbacks(webView);
+        // The mobile shell renders its own transient scroll indicator. Keeping the
+        // WebView indicators enabled would render a second thumb for the same scroll.
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             webView.getSettings().setOffscreenPreRaster(false);
         }
