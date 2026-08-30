@@ -2859,15 +2859,19 @@ button.mobile-ledger-card:active,
 
 /* Chevron pills communicate state through direction and icon tone only. Keep
    their surface stable on hover/press so opening a section never looks like a
-   color-mode change. Date chevrons retain their dedicated ghost contract. */
+   color-mode change. Soft and ghost chevrons are borderless app-wide; date
+   chevrons retain their dedicated transparent ghost contract. */
+:is(.directional-chevron-button, .mobile-vertical-chevron-button) {
+  border-color: transparent !important;
+}
 .mobile-icon-button:is(.directional-chevron-button, .mobile-vertical-chevron-button):not(.mobile-date-chevron-button):not(:disabled):is(:hover, :active) {
-  border-color: color-mix(in srgb, var(--mobile-ledger-heading) 16%, var(--mobile-ledger-card)) !important;
+  border-color: transparent !important;
   background: color-mix(in srgb, var(--mobile-ledger-heading) 7%, var(--mobile-ledger-card)) !important;
   color: var(--mobile-ledger-heading) !important;
 }
 .mobile-icon-button--header:is(.directional-chevron-button, .mobile-vertical-chevron-button):not(.mobile-date-chevron-button):not(:disabled):is(:hover, :active),
 .mobile-brand-header .mobile-icon-button:is(.directional-chevron-button, .mobile-vertical-chevron-button):not(.mobile-date-chevron-button):not(:disabled):is(:hover, :active) {
-  border-color: color-mix(in srgb, var(--mobile-ledger-header-text) 15%, var(--mobile-ledger-header)) !important;
+  border-color: transparent !important;
   background: color-mix(in srgb, var(--mobile-ledger-header-text) 10%, var(--mobile-ledger-header)) !important;
   color: var(--mobile-ledger-header-text) !important;
 }
