@@ -2802,11 +2802,8 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               </div>
               <div v-else>
                 <UDropdownMenu :items="calendarDropdownItems">
-                  <UButton
-                    color="neutral"
-                    variant="outline"
+                  <AppButton
                     size="sm"
-                    class="app-soft-primary-action"
                     :label="calendarDropdownLabel"
                     trailing-icon="i-lucide-chevron-down"
                   />

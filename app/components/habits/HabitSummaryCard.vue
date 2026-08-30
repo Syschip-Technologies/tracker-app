@@ -707,11 +707,9 @@ const activeSingleDayChipClass = computed(() => {
 	            </div>
 	
 	            <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition duration-350 ease-out group-hover/status:opacity-100 group-hover/status:translate-y-0 group-focus-within/status:opacity-100">
-	              <UButton
-	                color="neutral"
-	                variant="outline"
+	              <AppButton
 	                size="sm"
-	                class="app-soft-primary-action pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full p-1 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
+	                class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full p-1 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
 	                @click="openActiveDate"
 	              >
 	                <span class="block text-[0.95rem] leading-none">
@@ -720,7 +718,7 @@ const activeSingleDayChipClass = computed(() => {
 	                <span class="block text-[11px] font-semibold leading-none opacity-95 tabular-nums">
 	                  {{ actionDateLabel }}
 	                </span>
-	              </UButton>
+	              </AppButton>
 	            </div>
 	          </div>
 	        </div>

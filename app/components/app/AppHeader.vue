@@ -382,18 +382,15 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div class="col-start-3 flex items-center justify-self-end gap-2">
-        <UButton
+        <AppButton
           v-if="isDemoMode"
-          variant="outline"
-          color="neutral"
           size="sm"
           icon="i-lucide-flask-conical"
-          class="app-soft-primary-action"
           :loading="exitingDemo"
           @click="handleExitDemoButton"
         >
           Exit Demo
-        </UButton>
+        </AppButton>
 
         <UButton
           v-if="currentView === 'story'"

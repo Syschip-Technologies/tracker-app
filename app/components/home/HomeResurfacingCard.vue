@@ -299,13 +299,14 @@ async function downloadCardImage() {
         This is an example "From Your Journey" card. <br> As you add journal, my story and habit entries, this space reminds you of your memories and achievements.
       </p>
       <div class="ml-3 flex items-stretch border-l border-default/70 pl-3">
-        <button
+        <AppButton
+          tone="example"
           type="button"
-          class="app-soft-neutral-action mx-auto inline-flex h-fit self-center rounded-md px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          class="mx-auto inline-flex h-fit self-center rounded-md px-2.5 py-2.5 text-center text-[12px] font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           @click="emit('hideExample')"
         >
           <span>Hide<br>Example</span>
-        </button>
+        </AppButton>
       </div>
     </div>
 

@@ -1418,28 +1418,24 @@ const sendNativePushTest = async () => {
                       @keydown.enter.prevent="saveDisplayName"
                     />
                     <div class="flex items-center justify-end gap-2">
-                      <UButton
+                      <AppButton
+                        tone="secondary"
                         size="sm"
-                        variant="outline"
-                        color="neutral"
-                        class="app-soft-secondary-action"
                         :disabled="!displayNameHasChanges || displayNameSaveState === 'saving'"
                         @click="resetDisplayNameDraft"
                       >
                         Reset
-                      </UButton>
-                      <UButton
+                      </AppButton>
+                      <AppButton
                         size="sm"
-                        color="neutral"
-                        variant="outline"
-                        class="app-soft-primary-action min-w-20 justify-center"
+                        class="min-w-20 justify-center"
                         :loading="displayNameSaveState === 'saving'"
                         :icon="displayNameSaveButtonIcon"
                         :disabled="!displayNameCanSave"
                         @click="saveDisplayName"
                       >
                         {{ displayNameSaveButtonLabel }}
-                      </UButton>
+                      </AppButton>
                     </div>
                   </div>
                 </div>
@@ -1476,22 +1472,22 @@ const sendNativePushTest = async () => {
                           This will re-anchor the life-weeks grid. Existing story data is not deleted.
                         </div>
                         <div class="flex items-center gap-2">
-                          <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmStoryDobEditor">
+                          <AppButton size="sm" @click="confirmStoryDobEditor">
                             Confirm change
-                          </UButton>
-                          <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="backStoryDobEditor">
+                          </AppButton>
+                          <AppButton tone="secondary" size="sm" @click="backStoryDobEditor">
                             Back
-                          </UButton>
+                          </AppButton>
                         </div>
                       </div>
 
                       <div v-else class="flex items-center gap-2">
-                        <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="startConfirmStoryDobEditor">
+                        <AppButton size="sm" @click="startConfirmStoryDobEditor">
                           Continue
-                        </UButton>
-                        <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="cancelStoryDobEditor">
+                        </AppButton>
+                        <AppButton tone="secondary" size="sm" @click="cancelStoryDobEditor">
                           Cancel
-                        </UButton>
+                        </AppButton>
                       </div>
                     </div>
                   </div>

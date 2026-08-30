@@ -1015,14 +1015,11 @@ watch(
 
                 <div class="flex justify-center">
                   <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
-                    <UButton
-                      color="neutral"
-                      variant="outline"
+                    <AppButton
                       trailing-icon="i-lucide-chevron-down"
-                      class="app-soft-primary-action"
                     >
                       Add media
-                    </UButton>
+                    </AppButton>
                     <template #content>
                       <div class="w-44 space-y-1 p-1.5">
                         <button
@@ -1055,16 +1052,13 @@ watch(
                 <div v-else />
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
-                  <UButton
-                    color="neutral"
-                    variant="outline"
-                    class="app-soft-primary-action"
+                  <AppButton
                     :loading="mode === 'create' && !!saving"
                     :disabled="(mode === 'create' && !!saving) || !!phaseRuleEvaluation.blockingMessage"
                     @click="handleSave"
                   >
                     {{ mode === 'edit' ? 'Done' : 'Create' }}
-                  </UButton>
+                  </AppButton>
                 </div>
               </div>
             </div>
@@ -1132,9 +1126,9 @@ watch(
         </template>
 
         <div class="flex justify-end">
-          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="phoneDialogOpen = false">
+          <AppButton tone="secondary" @click="phoneDialogOpen = false">
             Close
-          </UButton>
+          </AppButton>
         </div>
       </div>
     </template>

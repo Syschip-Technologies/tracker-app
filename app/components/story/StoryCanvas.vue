@@ -2500,24 +2500,19 @@ watch(viewportDateKey, (dateKey) => {
             </p>
             <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
             <div class="flex flex-wrap justify-center gap-2">
-              <UButton
-                color="neutral"
-                variant="ghost"
+              <AppButton
                 size="sm"
-                class="app-soft-primary-action"
                 @click.stop="emit('create-event', nowKey)"
               >
                 Add Memory
-              </UButton>
-              <UButton
-                color="neutral"
-                variant="ghost"
+              </AppButton>
+              <AppButton
+                tone="example"
                 size="sm"
-                class="app-soft-neutral-action"
                 @click.stop="emit('hide-example')"
               >
                 Hide Example
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </div>
@@ -2705,24 +2700,19 @@ watch(viewportDateKey, (dateKey) => {
             </p>
             <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
             <div class="flex flex-wrap justify-center gap-2">
-              <UButton
-                color="neutral"
-                variant="ghost"
+              <AppButton
                 size="sm"
-                class="app-soft-primary-action"
                 @click.stop="emit('create-phase', nowKey)"
               >
                 Add Phase
-              </UButton>
-              <UButton
-                color="neutral"
-                variant="ghost"
+              </AppButton>
+              <AppButton
+                tone="example"
                 size="sm"
-                class="app-soft-neutral-action"
                 @click.stop="emit('hide-example')"
               >
                 Hide Example
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </div>

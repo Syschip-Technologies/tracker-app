@@ -1000,16 +1000,13 @@ const handleModalMediaCountChange = (payload: {
                 class="w-40"
                 :max="today"
               />
-              <UButton
-                color="neutral"
-                variant="outline"
+              <AppButton
                 size="md"
-                class="app-soft-primary-action"
                 :disabled="!editDayInput"
                 @click="submitEditDay"
               >
                 Edit Day
-              </UButton>
+              </AppButton>
             </div>
           </UCard>
         </div>

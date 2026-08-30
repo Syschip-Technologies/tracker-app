@@ -31,8 +31,8 @@ let statusGridResizeObserver: ResizeObserver | null = null;
 const { journalCardStatusColoringMode, journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
 const savedButtonClass = computed(() => {
   return props.isSaving
-    ? 'home-journal-save-state-action--saving'
-    : 'home-journal-save-state-action--saved';
+    ? 'text-[color:var(--home-journal-saving-text)]'
+    : 'text-[color:var(--home-journal-saved-text)]';
 });
 
 const canSaveQuickEntry = computed(() => {
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
         :rows="2"
         autoresize
         placeholder="What's on your mind..."
-        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-sm px-4 py-3 text-base leading-relaxed !border-transparent !ring-0 shadow-none focus:!ring-0 focus-visible:!ring-0' }"
+        :ui="{ base: 'min-h-[3.5rem] w-full rounded-sm border-transparent bg-[color:var(--home-panel-input-bg)] px-4 py-3 text-base leading-relaxed shadow-none outline-none ring-0 focus:border-transparent focus:outline-none focus:ring-0 focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             disabled
-            class="home-journal-save-state-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none opacity-100 shadow-none outline-none sm:min-w-[6.9rem]"
             :class="savedButtonClass"
           >
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
@@ -208,8 +208,8 @@ onBeforeUnmount(() => {
             color="neutral"
             variant="ghost"
             size="sm"
-            class="home-journal-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-            :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-muted shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-default focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-default focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-default focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+            :ui="{ trailingIcon: 'shrink-0' }"
             trailing-icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
             @click="emit('reset')"
@@ -223,9 +223,8 @@ onBeforeUnmount(() => {
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-journal-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-          :class="{ 'home-journal-primary-action--saving': isSaving }"
-          :ui="{ base: '!ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none' }"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-[color:var(--home-journal-save-text)] shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-[color:var(--home-journal-save-text)] focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-[color:var(--home-journal-save-text)] focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-[color:var(--home-journal-save-text)] focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+          :class="{ 'text-[color:var(--home-journal-saving-text)] hover:text-[color:var(--home-journal-saving-text)] focus:text-[color:var(--home-journal-saving-text)] focus-visible:text-[color:var(--home-journal-saving-text)]': isSaving }"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >
@@ -237,8 +236,8 @@ onBeforeUnmount(() => {
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-journal-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-          :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-muted shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-default focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-default focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-default focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+          :ui="{ trailingIcon: 'shrink-0' }"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
@@ -251,74 +250,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.home-dashboard-input {
-  border-color: transparent !important;
-  background: var(--home-panel-input-bg);
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-.home-journal-primary-action {
-  border: 0 !important;
-  background: var(--home-panel-secondary-action-bg) !important;
-  color: var(--home-journal-save-text) !important;
-  box-shadow: none !important;
-  outline: none !important;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease !important;
-}
-
-.home-journal-primary-action:hover,
-.home-journal-primary-action:focus-visible {
-  border: 0 !important;
-  background: var(--home-panel-secondary-action-hover) !important;
-  color: var(--home-journal-save-text) !important;
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-.home-journal-primary-action--saving,
-.home-journal-primary-action--saving:hover,
-.home-journal-primary-action--saving:focus-visible {
-  color: var(--home-journal-saving-text) !important;
-}
-
-.home-journal-save-state-action {
-  border: 0 !important;
-  background: var(--home-panel-secondary-action-bg) !important;
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-.home-journal-save-state-action--saving {
-  color: var(--home-journal-saving-text) !important;
-}
-
-.home-journal-save-state-action--saved {
-  color: var(--home-journal-saved-text) !important;
-}
-
-.home-journal-secondary-action {
-  border: 0 !important;
-  background: var(--home-panel-secondary-action-bg) !important;
-  color: var(--ui-text-muted) !important;
-  box-shadow: none !important;
-  outline: none !important;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease !important;
-}
-
-.home-journal-secondary-action:hover,
-.home-journal-secondary-action:focus-visible {
-  border: 0 !important;
-  background: var(--home-panel-secondary-action-hover) !important;
-  color: var(--ui-text) !important;
-  box-shadow: none !important;
-  outline: none !important;
-}
-
 .home-journal-status-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(16rem, 50%)), 1fr));

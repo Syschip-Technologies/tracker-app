@@ -347,15 +347,13 @@ const habitsCardStyle = computed<CSSProperties>(() => {
             <p class="text-sm leading-relaxed text-toned">Add one habit to start tracking today.</p>
           </div>
           <div class="flex shrink-0 items-center gap-3">
-            <UButton
-              color="neutral"
-              variant="outline"
+            <AppButton
               size="md"
-              class="app-soft-primary-action h-10 px-4"
+              class="h-10 px-4"
               @click="emit('addHabit')"
             >
               Add Habit
-            </UButton>
+            </AppButton>
             <button
               type="button"
               class="inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-muted/50 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"

@@ -1520,20 +1520,18 @@ onMounted(() => {
 
             <!-- Actions -->
             <div :class="useMobileShell ? 'sticky bottom-0 z-10 -mx-4 mt-auto flex justify-end border-t border-default/40 bg-default px-4 py-3' : 'flex justify-end gap-3 pt-6 border-t border-default/40'">
-              <UButton
+              <AppButton
                 type="button"
-                color="neutral"
-                variant="outline"
                 size="md"
                 :block="useMobileShell"
-                :class="useMobileShell ? 'app-soft-primary-action min-h-11 w-full' : 'app-soft-primary-action'"
+                :class="useMobileShell ? 'min-h-11 w-full' : undefined"
                 :disabled="saving"
                 :aria-disabled="!canSave"
                 :ui="{ base: !canSave ? 'opacity-70 cursor-not-allowed' : '' }"
                 @click.prevent="handleSave"
               >
                 {{ primaryButtonLabel }}
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </UCard>

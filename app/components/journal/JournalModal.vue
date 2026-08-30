@@ -2305,7 +2305,7 @@ onBeforeUnmount(() => {
               <div class="relative overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="flex min-w-0 items-center gap-3">
-                    <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-base font-semibold text-[color:var(--app-soft-primary-text)] shadow-none">
                       {{ dateInfo.dayNum }}
                     </div>
                     <div class="min-w-0">
@@ -2675,14 +2675,12 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
 
-                  <UButton
-                    color="neutral"
-                    variant="outline"
-                    class="app-soft-primary-action absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2 !border !border-[color:var(--app-soft-primary-border)] dark:!border-transparent"
+                  <AppButton
+                    class="absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2 dark:border-transparent"
                     @click="handleDone"
                   >
                     Done
-                  </UButton>
+                  </AppButton>
                 </section>
               </div>
             </div>
@@ -2768,15 +2766,12 @@ onBeforeUnmount(() => {
 
                 <div class="flex min-w-[8rem] justify-end">
                   <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
-                    <UButton
-                      color="neutral"
-                      variant="outline"
+                    <AppButton
                       trailing-icon="i-lucide-chevron-down"
-                      class="app-soft-primary-action"
                       :disabled="!canUpload"
                     >
                       Add
-                    </UButton>
+                    </AppButton>
                     <template #content>
                       <div class="w-44 space-y-1 p-1.5">
                         <button
@@ -3025,9 +3020,9 @@ onBeforeUnmount(() => {
         </template>
 
         <div class="flex justify-end">
-          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="phoneDialogOpen = false">
+          <AppButton tone="secondary" @click="phoneDialogOpen = false">
             Close
-          </UButton>
+          </AppButton>
         </div>
       </div>
     </template>
@@ -3064,9 +3059,9 @@ onBeforeUnmount(() => {
 
         <template #footer>
           <div class="flex items-center justify-end gap-2">
-            <UButton color="neutral" variant="ghost" class="app-soft-secondary-action" @click="pendingMetadataDelete = null">
+            <AppButton tone="secondary" @click="pendingMetadataDelete = null">
               Cancel
-            </UButton>
+            </AppButton>
             <UButton color="error" variant="soft" icon="i-lucide-trash-2" @click="confirmDeleteMetadata">
               Delete
             </UButton>
