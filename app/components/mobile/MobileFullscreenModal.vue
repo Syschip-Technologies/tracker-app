@@ -39,8 +39,8 @@ useFullscreenViewportLock(open)
     <template #content>
       <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
         <slot name="header">
-          <header class="mobile-fullscreen-page-header">
-            <div class="mobile-fullscreen-page-header-inner">
+          <header class="shrink-0 border-b border-[var(--mobile-ledger-divider)] bg-[var(--mobile-ledger-card)] shadow-[inset_0_1px_0_var(--mobile-ledger-divider)]">
+            <div class="grid min-h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[13px] pt-[calc(var(--native-safe-area-top)+9px)]">
             <slot name="close">
               <UButton
                 color="neutral"
@@ -52,7 +52,7 @@ useFullscreenViewportLock(open)
                 @click="open = false"
               />
             </slot>
-            <div class="mobile-fullscreen-page-header-copy">
+            <div class="min-w-0 text-center">
               <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ accessibleTitle }}</h2>
               <p v-if="props.description" class="truncate text-[11px] text-[color:var(--mobile-ledger-muted)]">{{ props.description }}</p>
             </div>
@@ -72,7 +72,7 @@ useFullscreenViewportLock(open)
             <slot name="content-header" />
           </div>
           <div class="relative min-h-0 flex-1">
-            <div class="mobile-fullscreen-modal-scroll h-full min-h-0 overflow-x-clip overflow-y-auto">
+            <div class="h-full min-h-0 overflow-x-clip overflow-y-auto overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <slot />
             </div>
           </div>

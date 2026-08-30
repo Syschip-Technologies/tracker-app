@@ -38,12 +38,12 @@ const confirmSignOut = async () => {
         :to="destination('/app/settings/profile')"
         color="neutral"
         variant="ghost"
-        class="mobile-settings-profile-card"
+        class="min-h-[74px] w-full gap-3 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-3.5 py-[11px] text-[var(--mobile-ledger-heading)] shadow-[var(--mobile-ledger-shadow)]"
       >
-        <span class="mobile-settings-avatar" aria-hidden="true">{{ initial }}</span>
+        <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--ui-primary)] font-display text-[17px] font-extrabold text-[var(--ui-primary-foreground)] shadow-[0_8px_18px_-12px_color-mix(in_srgb,var(--ui-primary)_70%,transparent)]" aria-hidden="true">{{ initial }}</span>
         <span class="min-w-0 flex-1 text-left">
-          <strong>{{ accountName }}</strong>
-          <span>{{ email }}</span>
+          <strong class="block truncate text-[15px] font-bold leading-tight">{{ accountName }}</strong>
+          <span class="mt-0.5 block truncate text-xs font-medium text-[var(--mobile-ledger-muted)]">{{ email }}</span>
         </span>
         <UIcon name="i-lucide-chevron-right" class="size-4 text-muted" aria-hidden="true" />
       </UButton>

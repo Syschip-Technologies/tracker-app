@@ -329,6 +329,7 @@ onBeforeUnmount(() => {
     <MobileLedgerCard
       label="From Your Journey"
       tone="resurfacing"
+      context="today-resurfacing"
       class="mobile-today-resurfacing home-dashboard-card"
       :class="props.example ? '!rounded-t-none' : ''"
       :data-source-tone="tone"
@@ -344,7 +345,7 @@ onBeforeUnmount(() => {
         <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
           <button
             type="button"
-            class="mobile-flat-icon-button"
+            class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
             :disabled="cardImageBusy"
             aria-label="Download resurfacing memory"
             title="Download memory"
@@ -354,7 +355,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="mobile-flat-icon-button"
+            class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
             :disabled="cardImageBusy"
             aria-label="Share resurfacing memory"
             title="Share memory"
@@ -369,7 +370,7 @@ onBeforeUnmount(() => {
         <button
           v-if="!props.example"
           type="button"
-          class="mobile-flat-icon-button mobile-today-resurfacing-source-action"
+          class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-today-accent)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           :aria-label="sourceActionLabel"
           :title="sourceActionLabel"
           data-export-ignore="true"
@@ -417,7 +418,8 @@ onBeforeUnmount(() => {
               v-model:index="cardMediaIndex"
               :count="mediaItems.length"
               dots-below
-              class="mobile-today-resurfacing-media mobile-today-resurfacing-media-wide"
+              wide
+              class="mobile-today-resurfacing-media"
             >
               <button
                 v-for="(item, index) in mediaItems"
@@ -451,7 +453,8 @@ onBeforeUnmount(() => {
               v-model:index="cardMediaIndex"
               :count="mediaItems.length"
               dots-below
-              class="mobile-today-resurfacing-media mobile-today-resurfacing-media-wide"
+              wide
+              class="mobile-today-resurfacing-media"
             >
               <button
                 v-for="(item, index) in mediaItems"
@@ -554,3 +557,5 @@ onBeforeUnmount(() => {
     description="Browse media from this memory."
   />
 </template>
+
+<style scoped src="./mobile-today-resurfacing.css"></style>

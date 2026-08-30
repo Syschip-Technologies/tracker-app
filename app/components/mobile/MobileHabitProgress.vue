@@ -9,10 +9,12 @@ const props = withDefaults(defineProps<{
   resolution?: 'completed' | 'behind'
   previousProgress?: number
   animationToken?: number
+  density?: 'default' | 'today'
 }>(), {
   progress: 0,
   state: 'unlogged',
-  tone: 'neutral'
+  tone: 'neutral',
+  density: 'default'
 })
 
 const boundedProgress = computed(() => Math.min(100, Math.max(0, props.progress)))
@@ -55,6 +57,7 @@ watch(
   <button
     type="button"
     class="mobile-habit-progress"
+    :class="{ 'mobile-habit-progress--today': props.density === 'today' }"
     :data-state="props.state"
     :data-tone="props.tone"
     :data-resolution="props.resolution"
@@ -79,4 +82,4 @@ watch(
   </button>
 </template>
 
-<style src="./mobile-habit-progress.css"></style>
+<style scoped src="./mobile-habit-progress.css"></style>

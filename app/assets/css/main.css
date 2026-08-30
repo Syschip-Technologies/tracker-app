@@ -140,11 +140,6 @@
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 17%, white 83%);
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
   --app-soft-primary-text: color-mix(in srgb, var(--ui-primary) 98%, white);
-  --login-auth-action-bg: color-mix(in srgb, var(--ui-primary) 12%, var(--home-panel-bg) 88%);
-  --login-auth-action-hover-bg: color-mix(in srgb, var(--ui-primary) 16%, var(--home-panel-bg) 84%);
-  --login-auth-action-text: var(--app-soft-primary-text);
-  --login-auth-tab-selected-bg: var(--login-auth-action-bg);
-  --login-auth-tab-selected-text: var(--login-auth-action-text);
   --auth-primary: var(--color-blue-600);
   --auth-primary-hover: var(--color-blue-700);
   --auth-primary-soft: color-mix(in srgb, var(--color-blue-600) 10%, white);
@@ -868,6 +863,21 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   background: var(--mobile-today-canvas);
 }
 
+.dark .mobile-today-page {
+  --mobile-today-canvas: var(--mobile-ledger-page);
+  --mobile-today-card: color-mix(in srgb, var(--mobile-ledger-card) 92%, var(--ui-bg));
+  --mobile-today-card-header: var(--mobile-ledger-header);
+  --mobile-today-field: var(--mobile-ledger-field);
+  --mobile-today-journal-field: var(--mobile-today-card);
+  --mobile-today-border: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-border));
+  --mobile-today-ink: var(--ui-text-highlighted);
+  --mobile-today-copy: var(--ui-text);
+  --mobile-today-muted: var(--ui-text-muted);
+  --mobile-today-journal-field-border: color-mix(in srgb, var(--ui-text-muted) 30%, var(--ui-border));
+  --mobile-today-accent: color-mix(in srgb, var(--ui-primary) 82%, white);
+  --mobile-today-card-shadow: 0 2px 8px rgb(0 0 0 / .48), 0 12px 28px -16px rgb(0 0 0 / .8);
+}
+
 /* Root tab headers share one content height. Edge-mounted pages include the
    status-bar inset in the same measured surface so the content starts at the
    same y-position on every native device. */
@@ -1207,11 +1217,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 50%, var(--ui-bg));
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
   --app-soft-primary-text: var(--color-white);
-  --login-auth-action-bg: color-mix(in srgb, var(--ui-primary) 34%, var(--home-panel-bg) 66%);
-  --login-auth-action-hover-bg: color-mix(in srgb, var(--ui-primary) 42%, var(--home-panel-bg) 58%);
-  --login-auth-action-text: color-mix(in srgb, white 94%, var(--ui-primary) 6%);
-  --login-auth-tab-selected-bg: color-mix(in srgb, var(--ui-primary) 42%, var(--home-panel-bg) 58%);
-  --login-auth-tab-selected-text: var(--login-auth-action-text);
   --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 76%, var(--ui-color-neutral-700) 24%);
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 66%, var(--ui-color-neutral-700) 34%);
   --app-soft-secondary-border: color-mix(in srgb, var(--ui-color-neutral-600) 34%, var(--ui-border));

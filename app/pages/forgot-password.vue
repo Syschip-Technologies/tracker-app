@@ -52,7 +52,7 @@ const sendResetLink = async () => {
     compact
     @back="navigateTo('/login')"
   >
-    <UCard class="auth-card">
+    <AuthCard>
       <UForm :state="state" :schema="schema" class="space-y-4" @submit="sendResetLink">
         <UAlert
           v-if="error"
@@ -60,7 +60,7 @@ const sendResetLink = async () => {
           variant="subtle"
           icon="i-lucide-circle-alert"
           :title="error"
-          class="auth-inline-alert"
+          class="!rounded-xl !border !border-[color-mix(in_srgb,var(--auth-error)_24%,var(--auth-border))] !bg-[var(--auth-error-soft)] !text-[var(--auth-error)]"
         />
 
         <Transition
@@ -81,14 +81,14 @@ const sendResetLink = async () => {
           </div>
         </Transition>
 
-        <UFormField label="Email" name="email" class="auth-input">
+        <UFormField label="Email" name="email" class="[&_label]:font-semibold [&_label]:text-[var(--auth-text)]">
           <UInput
             v-model="state.email"
             type="email"
             autocomplete="email"
             placeholder="you@example.com"
             size="xl"
-            class="w-full"
+            class="w-full [&_[data-slot=base]]:min-h-12 [&_[data-slot=base]]:rounded-xl [&_[data-slot=base]]:bg-[var(--auth-surface)] [&_[data-slot=base]]:text-[var(--auth-text)]"
             :disabled="loading"
           />
         </UFormField>
@@ -101,12 +101,12 @@ const sendResetLink = async () => {
           size="xl"
           :loading="loading"
           class="min-h-[3.125rem] rounded-[0.875rem] font-bold"
-          :class="{ 'login-auth-action': !sent }"
+          :class="!sent ? 'bg-[var(--auth-primary)] text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]' : ''"
         >
           {{ sent ? 'Resend link' : 'Send reset link' }}
         </UButton>
       </UForm>
-    </UCard>
+    </AuthCard>
 
     <p class="mt-5 text-center text-sm text-[color:var(--auth-text-muted)]">
       Remembered your password?

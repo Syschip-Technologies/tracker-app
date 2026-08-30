@@ -131,15 +131,16 @@ const chooseOption = (optionId: string) => {
   <MobileLedgerCard
     label="Journal"
     icon="i-lucide-notebook-pen"
-    class="mobile-today-journal home-dashboard-card"
+    context="today-journal"
+    class="home-dashboard-card"
     :data-swatch="props.accent?.swatch ?? 'neutral'"
     :style="journalCardStyle"
   >
     <template #action>
-      <div class="mobile-today-journal-actions">
+      <div class="flex min-h-10 items-center justify-end gap-1">
         <button
           type="button"
-          class="mobile-today-card-action"
+          class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-ledger-header-text)] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           aria-label="Add journal details"
           title="Add journal details"
           @click="emit('openDetails')"
@@ -152,7 +153,7 @@ const chooseOption = (optionId: string) => {
     <textarea
       ref="summary-textarea"
       :value="props.summary"
-      class="mobile-today-summary"
+      class="mx-2 mt-[9px] block h-[60px] min-h-[60px] w-[calc(100%-16px)] resize-none rounded-md border border-[var(--mobile-today-journal-field-border)] bg-[var(--mobile-today-card)] p-3 text-[13.5px] leading-[1.45] text-[var(--mobile-ledger-heading)] outline-none placeholder:text-[var(--mobile-ledger-faint)] focus:border-[var(--mobile-today-journal-header-bg)] focus:shadow-[0_0_0_1px_color-mix(in_srgb,var(--ui-primary)_28%,transparent)]"
       rows="2"
       maxlength="500"
       placeholder="What's on your mind..."
@@ -161,25 +162,25 @@ const chooseOption = (optionId: string) => {
     />
 
     <ClientOnly>
-      <div v-if="props.series.length" class="mobile-today-statuses">
+      <div v-if="props.series.length" class="px-3 pb-[11px] pt-[9px]">
         <div
-          class="mobile-today-status-summaries"
+          class="flex flex-wrap items-center gap-1"
           aria-label="Daily statuses"
         >
           <button
             v-for="item in props.series"
             :key="item.id"
             type="button"
-            class="mobile-today-status-summary"
-            :class="{ 'mobile-today-status-summary-unset': !selectedOption(item) }"
+            class="relative inline-flex min-h-7 items-center justify-center gap-1 rounded-[7px] border-0 bg-[var(--mobile-today-field)] px-[9px] text-[10.5px] font-bold leading-none text-[var(--mobile-ledger-text)] data-[active=true]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_13%,transparent)]"
+            :class="{ 'text-[var(--mobile-ledger-muted)]': !selectedOption(item) }"
             :aria-expanded="activeSeries?.id === item.id"
             :data-active="activeSeries?.id === item.id"
             :style="statusSummaryStyle(item)"
             @click="chooseSeries(item.id)"
           >
-            <span class="mobile-today-status-kind">{{ item.label }}</span>
+            <span class="font-semibold text-[color-mix(in_srgb,currentColor_72%,var(--mobile-ledger-muted))]">{{ item.label }}</span>
             <template v-if="selectedOption(item)">
-              <span class="mobile-today-set-dot" aria-hidden="true" />
+              <span class="size-[5px] shrink-0 rounded-full bg-current" aria-hidden="true" />
               <span>{{ selectedOption(item)?.label }}</span>
             </template>
             <UIcon v-else name="i-lucide-plus" class="size-3" aria-hidden="true" />
@@ -188,7 +189,7 @@ const chooseOption = (optionId: string) => {
         <Transition name="mobile-status-options">
           <div
             v-if="activeSeries"
-            class="mobile-today-status-options"
+            class="flex min-h-[34px] flex-wrap items-center justify-start gap-1.5 pt-2"
             role="radiogroup"
             :aria-label="`${activeSeries.label} value`"
           >
@@ -196,7 +197,7 @@ const chooseOption = (optionId: string) => {
               v-for="option in activeSeries.options.slice(0, 5)"
               :key="option.id"
               type="button"
-              class="rounded-sm"
+              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-sm border border-[var(--mobile-ledger-border)] px-2.5 text-xs font-semibold leading-none max-[370px]:px-[11px]"
               role="radio"
               :data-swatch="option.swatch"
               :data-selected="props.selections[activeSeries.id] === option.id"
@@ -212,3 +213,10 @@ const chooseOption = (optionId: string) => {
     </ClientOnly>
   </MobileLedgerCard>
 </template>
+
+<style scoped>
+.mobile-status-options-enter-active,
+.mobile-status-options-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
+.mobile-status-options-enter-from,
+.mobile-status-options-leave-to { opacity: 0; transform: translateY(-3px); }
+</style>

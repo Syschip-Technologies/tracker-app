@@ -232,11 +232,11 @@ const openHabit = (habitId: string) => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" class="mobile-today-habits home-dashboard-card">
+  <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" context="today" class="home-dashboard-card">
     <template #action>
       <NuxtLink
         :to="habitsDestination"
-        class="mobile-today-card-action"
+        class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
         aria-label="View all habits"
         title="View all habits"
       >
@@ -245,11 +245,12 @@ const openHabit = (habitId: string) => {
     </template>
 
     <template v-if="props.summary.totalCount > 0">
-      <div v-if="props.showStatusFilters" class="mobile-today-habit-filters" role="tablist" aria-label="Habit status">
+      <div v-if="props.showStatusFilters" class="mx-2 mt-2.5 grid grid-cols-4 gap-0.5 overflow-hidden rounded-[9px] bg-[var(--mobile-today-field)]" role="tablist" aria-label="Habit status">
         <button
           v-for="filter in filters"
           :key="filter.key"
           type="button"
+          class="mobile-today-filter-button flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[7px] px-[3px] py-[7px] text-[10.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150 max-[380px]:gap-1 max-[380px]:px-0.5 max-[380px]:text-[9.5px]"
           role="tab"
           :id="`mobile-today-habit-filter-${filter.key}`"
           :data-bucket="filter.key"
@@ -258,13 +259,13 @@ const openHabit = (habitId: string) => {
           :aria-label="`${filter.label}, ${displayCount(filter)}`"
           @click="chooseFilter(filter)"
         >
-          <span class="mobile-today-filter-label">{{ filter.label }}</span>
-          <span class="mobile-today-filter-count">{{ displayCount(filter) }}</span>
+          <span class="w-full min-w-0 whitespace-nowrap text-center text-[inherit] font-[inherit] uppercase leading-none tracking-[0.01em]">{{ filter.label }}</span>
+          <span class="inline-flex w-full items-center justify-center text-center text-[inherit] font-[inherit] leading-none tabular-nums opacity-80">{{ displayCount(filter) }}</span>
         </button>
       </div>
 
       <div
-        class="mobile-today-habit-panel"
+        class="[overflow-anchor:none]"
         :role="props.showStatusFilters ? 'tabpanel' : undefined"
         :data-filtered="props.showStatusFilters"
         :aria-labelledby="props.showStatusFilters ? `mobile-today-habit-filter-${activeFilter}` : undefined"
@@ -274,7 +275,7 @@ const openHabit = (habitId: string) => {
           name="mobile-habit-list"
           :css="!isSwitchingFilter"
           tag="div"
-          class="mobile-today-habit-grid"
+          class="grid grid-cols-2 gap-1.5 px-2 pb-2 pt-2.5"
           :data-direct="!props.showStatusFilters"
         >
           <MobileHabitProgress
@@ -288,27 +289,81 @@ const openHabit = (habitId: string) => {
             :resolution="resolutionFor(item)"
             :previous-progress="previousProgressFor(item)"
             :animation-token="animationTokenFor(item)"
+            density="today"
             @click="openHabit(item.habitId)"
           />
         </TransitionGroup>
 
-        <div v-else class="mobile-today-habit-empty">
+        <div v-else class="flex min-h-[70px] items-center justify-center gap-2 text-[13px] text-[var(--mobile-ledger-muted)]">
           <UIcon name="i-lucide-circle-dashed" class="size-5" aria-hidden="true" />
           <span>No habits in {{ activeConfig.label.toLowerCase() }}.</span>
         </div>
       </div>
     </template>
 
-    <div v-else-if="!props.emptyDismissed" class="mobile-today-empty-prompt">
+    <div v-else-if="!props.emptyDismissed" class="flex min-h-[76px] items-center gap-2.5 text-[var(--mobile-ledger-muted)]">
       <UIcon name="i-lucide-list-checks" class="size-6" aria-hidden="true" />
       <div class="min-w-0 flex-1">
-        <strong>Build your first daily rhythm</strong>
-        <p>Add a habit to start tracking it here.</p>
+        <strong class="block text-sm text-[var(--mobile-ledger-heading)]">Build your first daily rhythm</strong>
+        <p class="mt-0.5 text-xs">Add a habit to start tracking it here.</p>
       </div>
-      <button type="button" class="mobile-today-empty-action" @click="emit('addHabit')">Add habit</button>
-      <button type="button" class="mobile-flat-icon-button" aria-label="Dismiss" @click="emit('dismissEmpty')">
+      <button type="button" class="min-h-[38px] shrink-0 rounded-lg bg-[color-mix(in_srgb,var(--ui-primary)_12%,transparent)] px-2.5 text-xs font-bold text-[var(--ui-primary)]" @click="emit('addHabit')">Add habit</button>
+      <button type="button" class="inline-flex size-11 items-center justify-center bg-transparent text-[var(--mobile-ledger-faint)] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" aria-label="Dismiss" @click="emit('dismissEmpty')">
         <UIcon name="i-lucide-x" class="size-4" />
       </button>
     </div>
   </MobileLedgerCard>
 </template>
+
+<style scoped>
+.mobile-today-filter-button[data-bucket="due-today"] {
+  --mobile-habit-filter-bg: var(--mobile-ledger-due-bg);
+  --mobile-habit-filter-border: var(--home-habit-accent-due);
+  --mobile-habit-filter-text: var(--mobile-ledger-due-text);
+}
+.mobile-today-filter-button[data-bucket="in-progress"] {
+  --mobile-habit-filter-bg: var(--mobile-ledger-progress-bg);
+  --mobile-habit-filter-border: var(--mobile-ledger-progress-border);
+  --mobile-habit-filter-text: var(--mobile-ledger-progress-text);
+}
+.mobile-today-filter-button[data-bucket="completed"] {
+  --mobile-habit-filter-bg: var(--mobile-ledger-done-bg);
+  --mobile-habit-filter-border: var(--home-habit-accent-done);
+  --mobile-habit-filter-text: var(--mobile-ledger-done-text);
+}
+.mobile-today-filter-button[data-bucket="behind"] {
+  --mobile-habit-filter-bg: var(--mobile-ledger-behind-bg);
+  --mobile-habit-filter-border: var(--mobile-ledger-behind-border);
+  --mobile-habit-filter-text: var(--mobile-ledger-behind-text);
+}
+.mobile-today-filter-button[data-active="true"] {
+  border-radius: 0;
+  background: var(--mobile-habit-filter-bg);
+  color: var(--mobile-habit-filter-text);
+}
+.mobile-today-filter-button:focus-visible { box-shadow: 0 0 0 2px var(--mobile-habit-filter-border); }
+:global(html:not(.dark)) .mobile-today-filter-button[data-bucket="completed"] {
+  --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-done) 52%, var(--color-green-700));
+}
+:global(html:not(.dark)) .mobile-today-filter-button[data-bucket="behind"] {
+  --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-behind) 52%, var(--color-red-700));
+}
+:global(.dark) .mobile-today-filter-button[data-bucket="due-today"] {
+  --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-due) 72%, white);
+}
+:global(.dark) .mobile-today-filter-button[data-bucket="completed"] {
+  --mobile-habit-filter-border: color-mix(in srgb, var(--home-habit-accent-done) 72%, white);
+}
+.mobile-habit-list-enter-active,
+.mobile-habit-list-leave-active { transition: opacity 150ms ease, transform 150ms ease; }
+.mobile-habit-list-move { transition: transform 260ms cubic-bezier(.2,.8,.2,1); }
+.mobile-habit-list-enter-from,
+.mobile-habit-list-leave-to { opacity: 0; transform: translateY(4px); }
+@media (prefers-reduced-motion: reduce) {
+  .mobile-habit-list-enter-active,
+  .mobile-habit-list-leave-active,
+  .mobile-habit-list-move { transition: none; }
+  .mobile-habit-list-enter-from,
+  .mobile-habit-list-leave-to { transform: none; }
+}
+</style>

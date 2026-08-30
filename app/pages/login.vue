@@ -660,7 +660,7 @@ const providers = computed(() => runtimePlatform.value === 'ios' ? [] : [
     color: 'neutral' as const,
     variant: 'soft' as const,
     size: 'lg' as const,
-    class: 'auth-google-button py-3',
+    class: 'border-[color-mix(in_srgb,var(--color-slate-400)_38%,var(--auth-border))] bg-[var(--auth-control-fill)] py-3 text-[var(--auth-text)] hover:bg-[var(--auth-control-fill-hover)] focus-visible:bg-[var(--auth-control-fill-hover)]',
     onClick: handleGoogleSignIn,
   },
 ]);
@@ -679,7 +679,7 @@ watch(activeTab, () => {
     v-else
     :title="activeTab === 0 ? 'Welcome back' : 'Create your account'"
   >
-    <UCard class="auth-card" :ui="{ body: 'space-y-4' }">
+    <AuthCard body-class="space-y-4">
       <UTabs
         v-model="activeTab"
         :items="tabs"
@@ -687,7 +687,11 @@ watch(activeTab, () => {
         color="primary"
         variant="pill"
         class="w-full"
-        :ui="{ list: 'login-auth-tabs-list w-full', trigger: 'flex-1 px-3 py-2' }"
+        :ui="{
+          list: 'w-full gap-0 rounded-xl bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
+          indicator: 'inset-y-[3px] rounded-[10px] border border-[var(--auth-tab-active-bg)] bg-[var(--auth-tab-active-bg)] shadow-[0_2px_7px_rgb(15_23_42/0.14)]',
+          trigger: 'min-h-10 flex-1 px-3 py-2 font-semibold text-[var(--auth-text-muted)] data-[state=active]:text-[var(--auth-tab-active-text)]'
+        }"
       />
 
       <UAlert
@@ -703,7 +707,7 @@ watch(activeTab, () => {
         variant="subtle"
         icon="i-lucide-circle-alert"
         :title="error"
-        class="auth-inline-alert"
+        class="!rounded-xl !border !border-[color-mix(in_srgb,var(--auth-error)_24%,var(--auth-border))] !bg-[var(--auth-error-soft)] !text-[var(--auth-error)]"
       />
 
       <Transition
@@ -718,13 +722,12 @@ watch(activeTab, () => {
         <div v-if="activeTab === 0" key="signin" class="space-y-2">
           <UAuthForm
             ref="signInForm"
-            class="auth-form"
             :fields="signInFields"
             :providers="providers"
             :separator="providers.length ? authFormSeparator : undefined"
             :schema="signInSchema"
             :validate-on="authFormValidateOn"
-            :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'xl', class: 'login-auth-action' }"
+            :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'xl', class: 'min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]' }"
             @submit="handleSignIn"
             @input="handleFormInput($event, 'signin')"
             @update:model-value="handleEmailUpdate"
@@ -746,7 +749,6 @@ watch(activeTab, () => {
 
         <div v-else key="signup" class="space-y-3">
           <UAuthForm
-            class="auth-form"
             :fields="signUpFields"
             :providers="providers"
             :separator="providers.length ? authFormSeparator : undefined"
@@ -759,10 +761,10 @@ watch(activeTab, () => {
             <template #submit>
               <div class="space-y-3" aria-live="polite">
                 <div>
-                  <div class="auth-strength" aria-hidden="true">
-                    <span v-for="index in 4" :key="index" :data-active="passwordStrength >= index" />
+                  <div class="-mt-1.5 grid grid-cols-4 gap-1" aria-hidden="true">
+                    <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-slate-200 transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
                   </div>
-                  <p class="auth-strength-label">{{ passwordStrengthLabel }}</p>
+                  <p class="mt-1.5 text-xs text-[var(--auth-text-faint)]">{{ passwordStrengthLabel }}</p>
                 </div>
                 <UButton
                   type="submit"
@@ -771,7 +773,7 @@ watch(activeTab, () => {
                   variant="solid"
                   size="xl"
                   :loading="loading"
-                  class="login-auth-action"
+                  class="min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]"
                 >
                   Create account
                 </UButton>
@@ -787,7 +789,7 @@ watch(activeTab, () => {
           </p>
         </div>
       </Transition>
-    </UCard>
+    </AuthCard>
 
     <Transition
       enter-active-class="transition-opacity duration-200 ease-out"
@@ -797,7 +799,7 @@ watch(activeTab, () => {
       leave-from-class="opacity-100"
       leave-to-class="opacity-0"
     >
-      <div v-if="nativeOAuthCompleting" class="auth-light fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--auth-canvas)]/95">
+      <div v-if="nativeOAuthCompleting" class="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--auth-canvas)]/95">
         <div class="flex flex-col items-center gap-3 text-center">
           <UIcon name="i-lucide-loader-circle" class="h-7 w-7 animate-spin text-[color:var(--auth-primary)]" />
           <div class="text-sm font-semibold">Signing you in</div>

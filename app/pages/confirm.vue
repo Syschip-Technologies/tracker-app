@@ -472,7 +472,7 @@ onUnmounted(() => {
       </div>
     </template>
 
-    <UCard v-if="isFromSignup" class="auth-card">
+    <AuthCard v-if="isFromSignup">
       <Transition
         mode="out-in"
         enter-active-class="transition-all duration-200 ease-out"
@@ -494,7 +494,7 @@ onUnmounted(() => {
             variant="subtle"
             icon="i-lucide-circle-alert"
             :title="displayError"
-            class="auth-inline-alert"
+            class="!rounded-xl !border !border-[color-mix(in_srgb,var(--auth-error)_24%,var(--auth-border))] !bg-[var(--auth-error-soft)] !text-[var(--auth-error)]"
           />
 
           <div class="flex justify-center">
@@ -519,7 +519,7 @@ onUnmounted(() => {
             size="xl"
             :loading="loading"
             :disabled="otpCode.length !== 6"
-            class="login-auth-action"
+            class="min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]"
             @click="verifyOtp"
           >
             Verify email
@@ -545,9 +545,9 @@ onUnmounted(() => {
           </p>
         </div>
       </Transition>
-    </UCard>
+    </AuthCard>
 
-    <UCard v-else-if="isFromLink" class="auth-card">
+    <AuthCard v-else-if="isFromLink">
       <div class="flex flex-col items-center py-7 text-center">
         <UIcon v-if="isProcessing" name="i-lucide-loader-circle" class="size-8 animate-spin text-[color:var(--auth-primary)]" />
         <div v-else-if="isVerified" class="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-700">
@@ -560,21 +560,21 @@ onUnmounted(() => {
         <p class="mt-4 text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
           {{ isProcessing ? 'Please wait while we securely confirm your link.' : isVerified ? 'Your email is confirmed. Opening your journal…' : displayError }}
         </p>
-        <UButton v-if="displayError" block color="primary" variant="solid" size="xl" class="login-auth-action mt-5" @click="goToLogin">
+        <UButton v-if="displayError" block color="primary" variant="solid" size="xl" class="mt-5 min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]" @click="goToLogin">
           Return to sign in
         </UButton>
       </div>
-    </UCard>
+    </AuthCard>
 
-    <UCard v-else class="auth-card">
+    <AuthCard v-else>
       <div class="space-y-4 text-center">
         <p class="text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
           Start from sign up, or open the verification link from your email.
         </p>
-        <UButton block color="primary" variant="solid" size="xl" class="login-auth-action" @click="goToLogin">
+        <UButton block color="primary" variant="solid" size="xl" class="min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]" @click="goToLogin">
           Go to sign in
         </UButton>
       </div>
-    </UCard>
+    </AuthCard>
   </AuthShell>
 </template>

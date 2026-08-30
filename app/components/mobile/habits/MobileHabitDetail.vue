@@ -221,8 +221,8 @@ watch(open, value => {
     @after:leave="emit('after:leave')"
   >
     <template #header>
-      <header class="mobile-fullscreen-page-header mobile-habit-detail-page-header">
-        <div class="mobile-fullscreen-page-header-inner mobile-habit-detail-page-header-inner">
+      <header class="shrink-0 border-b border-white/10 bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[inset_0_1px_0_var(--mobile-ledger-divider)]">
+        <div class="grid min-h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[13px] pt-[calc(var(--native-safe-area-top)+9px)]">
           <UButton
             class="mobile-icon-button mobile-icon-button--header directional-chevron-button justify-self-start"
             color="neutral"
@@ -233,7 +233,7 @@ watch(open, value => {
             aria-label="Back to habits"
             @click="open = false"
           />
-          <div class="mobile-fullscreen-page-header-copy">
+          <div class="min-w-0 text-center">
             <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-white">{{ summary.title }}</h2>
             <p v-if="goalText" class="mt-1 truncate text-[10.5px] font-semibold leading-tight text-[color:var(--mobile-ledger-header-muted)]">{{ goalText }}</p>
           </div>
@@ -374,3 +374,5 @@ watch(open, value => {
     </template>
   </MobileFullscreenModal>
 </template>
+
+<style scoped src="./mobile-habit-detail.css"></style>

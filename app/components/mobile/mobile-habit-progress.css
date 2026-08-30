@@ -150,3 +150,21 @@
 .mobile-habit-progress[data-tone="success"] .mobile-habit-meta { color: var(--journal-green-text); font-weight: 600; }
 .mobile-habit-progress[data-tone="warning"] .mobile-habit-meta { color: var(--journal-amber-text); font-weight: 600; }
 .mobile-habit-progress[data-tone="error"] .mobile-habit-meta { color: var(--journal-red-text); font-weight: 600; }
+
+.mobile-habit-progress--today {
+  min-height: 50px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--mobile-today-field);
+  box-shadow: none;
+  touch-action: manipulation;
+  transition: transform 110ms cubic-bezier(.2,.8,.2,1), background-color 140ms ease, box-shadow 140ms ease;
+}
+.mobile-habit-progress--today:active {
+  transform: scale(.975);
+  background: color-mix(in srgb, var(--ui-primary) 7%, var(--mobile-today-field));
+}
+.mobile-habit-progress--today:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-primary) 70%, transparent); }
+.mobile-habit-progress--today .mobile-habit-title { font-size: 10.5px; }
+.mobile-habit-progress--today .mobile-habit-value { font-size: 9.5px; }
+.mobile-habit-progress--today .mobile-habit-check { background: color-mix(in srgb, var(--mobile-today-card) 72%, transparent); }

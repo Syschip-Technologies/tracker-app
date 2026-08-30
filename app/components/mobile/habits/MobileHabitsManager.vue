@@ -122,8 +122,8 @@ async function restore(habit: Habit) {
 <template>
   <MobileFullscreenModal v-model:open="open" title="Manage Habits">
     <template #header>
-      <header class="mobile-fullscreen-page-header">
-        <div class="mobile-fullscreen-page-header-inner">
+      <header class="shrink-0 border-b border-[var(--mobile-ledger-divider)] bg-[var(--mobile-ledger-card)] shadow-[inset_0_1px_0_var(--mobile-ledger-divider)]">
+        <div class="grid min-h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[13px] pt-[calc(var(--native-safe-area-top)+9px)]">
           <UButton
             color="neutral"
             variant="soft"
@@ -133,28 +133,28 @@ async function restore(habit: Habit) {
             aria-label="Back to habits"
             @click="open = false"
           />
-          <div class="mobile-fullscreen-page-header-copy">
+          <div class="min-w-0 text-center">
             <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">Manage habits</h2>
           </div>
-          <span class="mobile-fullscreen-page-header-balance" aria-hidden="true" />
+          <span class="size-7" aria-hidden="true" />
         </div>
       </header>
     </template>
-    <div class="mobile-habits-manager">
+    <div class="grid gap-5 px-2.5 pb-6 pt-4 [&_section>h3]:mx-[3px] [&_section>h3]:mb-[7px] [&_section>h3]:text-center [&_section>h3]:text-[10px] [&_section>h3]:font-extrabold [&_section>h3]:uppercase [&_section>h3]:tracking-[.09em] [&_section>h3]:text-[var(--mobile-ledger-muted)]">
       <section>
         <h3>Active</h3>
-        <div class="mobile-habits-manager-list">
+        <div class="overflow-hidden rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
           <div
             v-for="(habit, index) in draftOrder"
             :key="habit.id"
-            class="mobile-habits-manager-row"
+            class="flex min-h-12 items-center gap-2 border-t border-[var(--mobile-ledger-divider)] px-2 py-[7px] transition-[transform,background] duration-150 first:border-t-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_10%,var(--mobile-ledger-card))] data-[dragging=true]:shadow-[0_7px_20px_rgb(15_23_42/.16)] motion-reduce:transition-none [&>strong]:min-w-0 [&>strong]:flex-1 [&>strong]:truncate [&>strong]:text-[12.5px] [&>strong]:text-[var(--mobile-ledger-heading)]"
             :data-mobile-habit-index="index"
             :data-dragging="dragging && dragFrom === index"
           >
-            <button type="button" class="mobile-habits-drag-handle" aria-label="Hold and drag to reorder" @pointerdown="startDrag($event, index)" @pointermove.prevent="moveDrag" @pointerup="finishDrag" @pointercancel="finishDrag" @pointerleave="cancelLongPress">
+            <button type="button" class="inline-flex h-[38px] w-[26px] touch-none items-center justify-center text-[var(--mobile-ledger-faint)]" aria-label="Hold and drag to reorder" @pointerdown="startDrag($event, index)" @pointermove.prevent="moveDrag" @pointerup="finishDrag" @pointercancel="finishDrag" @pointerleave="cancelLongPress">
               <UIcon name="i-lucide-grip-vertical" class="size-4" />
             </button>
-            <span class="mobile-habits-manager-icon"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-3.5" /></span>
+            <span class="inline-flex size-[27px] shrink-0 items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--ui-primary)_20%,var(--mobile-ledger-border))] bg-[color-mix(in_srgb,var(--ui-primary)_7%,var(--mobile-ledger-card))] text-[color-mix(in_srgb,var(--ui-primary)_68%,var(--mobile-ledger-text))]"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-3.5" /></span>
             <strong>{{ habit.title }}</strong>
             <UDropdownMenu :items="[[
               { label: 'Move up', icon: 'i-lucide-arrow-up', disabled: index === 0, onSelect: () => moveBy(index, -1) },
@@ -169,9 +169,9 @@ async function restore(habit: Habit) {
 
       <section v-if="manager.archivedHabits.value.length">
         <h3>Archived</h3>
-        <div class="mobile-habits-manager-list">
-          <div v-for="habit in manager.archivedHabits.value" :key="habit.id" class="mobile-habits-manager-row is-archived">
-            <span class="mobile-habits-manager-icon"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-3.5" /></span>
+        <div class="overflow-hidden rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+          <div v-for="habit in manager.archivedHabits.value" :key="habit.id" class="flex min-h-12 items-center gap-2 border-t border-[var(--mobile-ledger-divider)] py-[7px] pl-[42px] pr-2 opacity-70 first:border-t-0 [&>strong]:min-w-0 [&>strong]:flex-1 [&>strong]:truncate [&>strong]:text-[12.5px] [&>strong]:text-[var(--mobile-ledger-heading)]">
+            <span class="inline-flex size-[27px] shrink-0 items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--ui-primary)_20%,var(--mobile-ledger-border))] bg-[color-mix(in_srgb,var(--ui-primary)_7%,var(--mobile-ledger-card))] text-[color-mix(in_srgb,var(--ui-primary)_68%,var(--mobile-ledger-text))]"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-3.5" /></span>
             <strong>{{ habit.title }}</strong>
             <UButton color="primary" variant="ghost" size="xs" label="Restore" :loading="restoringId === habit.id" @click="restore(habit)" />
           </div>

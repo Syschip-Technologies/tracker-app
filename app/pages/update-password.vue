@@ -223,7 +223,7 @@ onUnmounted(() => {
     compact
     @back="goToLogin"
   >
-    <UCard class="auth-card">
+    <AuthCard>
       <div v-if="validatingLink" class="flex flex-col items-center justify-center gap-3 py-10" role="status">
         <UIcon name="i-lucide-loader-circle" class="size-7 animate-spin text-[color:var(--auth-primary)]" />
         <p class="text-sm text-[color:var(--auth-text-muted)]">Checking your reset link…</p>
@@ -236,7 +236,7 @@ onUnmounted(() => {
           variant="subtle"
           icon="i-lucide-circle-alert"
           :title="displayLinkError || displayError"
-          class="auth-inline-alert"
+          class="!rounded-xl !border !border-[color-mix(in_srgb,var(--auth-error)_24%,var(--auth-border))] !bg-[var(--auth-error-soft)] !text-[var(--auth-error)]"
         />
 
         <div v-if="success" class="py-7 text-center" role="status">
@@ -251,20 +251,19 @@ onUnmounted(() => {
           <p class="text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
             This reset link can no longer be used. Request a fresh one to continue.
           </p>
-          <UButton block color="primary" variant="solid" size="xl" class="login-auth-action" to="/forgot-password">
+          <UButton block color="primary" variant="solid" size="xl" class="min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]" to="/forgot-password">
             Request another link
           </UButton>
         </div>
 
         <UAuthForm
           v-else
-          class="auth-form"
           :fields="fields"
           :schema="updatePasswordSchema"
-          :submit="{ label: 'Update password', loading, color: 'primary', variant: 'solid', size: 'xl', class: 'login-auth-action' }"
+          :submit="{ label: 'Update password', loading, color: 'primary', variant: 'solid', size: 'xl', class: 'min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]' }"
           @submit="handleUpdatePassword"
         />
       </div>
-    </UCard>
+    </AuthCard>
   </AuthShell>
 </template>
