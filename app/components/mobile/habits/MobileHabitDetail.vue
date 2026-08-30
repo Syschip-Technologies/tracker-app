@@ -15,6 +15,8 @@ const emit = defineEmits<{
 }>()
 
 const activeTab = ref<'progress' | 'chart'>('progress')
+const actionMenuOpen = ref(false)
+const pendingHeaderAction = ref<'edit' | 'delete' | null>(null)
 const todayKey = useTodayKeyState()
 const chartMounted = ref(false)
 const selectedKey = ref<string | null>(null)
@@ -181,13 +183,39 @@ function logSelected() {
   if (props.summary) emit('log', { habitId: props.summary.habit.id, dateKey: selectedDateKey.value })
 }
 
-function editHabit() {
-  if (props.summary) emit('edit', props.summary.habit.id)
+async function dispatchHeaderAction(action: 'edit' | 'delete') {
+  if (pendingHeaderAction.value || !props.summary) return
+
+  pendingHeaderAction.value = action
+  actionMenuOpen.value = false
+
+  // UDropdownMenu and the full-screen editor are both modal overlays. Give
+  // the menu one render and animation frame to release its portal and focus
+  // scope before opening the next overlay.
+  await nextTick()
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+  const habitId = props.summary?.habit.id
+  const pendingAction = pendingHeaderAction.value
+  pendingHeaderAction.value = null
+  if (!habitId || !pendingAction) return
+  if (pendingAction === 'edit') emit('edit', habitId)
+  else emit('delete', habitId)
 }
 
-function deleteHabit() {
-  if (props.summary) emit('delete', props.summary.habit.id)
-}
+const headerActionItems = computed(() => [[
+  {
+    label: 'Edit habit',
+    icon: 'i-lucide-pencil',
+    onSelect: () => { void dispatchHeaderAction('edit') }
+  },
+  {
+    label: 'Delete habit',
+    icon: 'i-lucide-trash-2',
+    color: 'error' as const,
+    onSelect: () => { void dispatchHeaderAction('delete') }
+  }
+]])
 
 watch(() => props.summary?.habit.id, () => {
   selectedKey.value = null
@@ -233,7 +261,7 @@ watch(open, value => {
             <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-white">{{ summary.title }}</h2>
             <p v-if="goalText" class="mt-1 truncate text-[10.5px] font-semibold leading-tight text-[color:var(--mobile-ledger-header-muted)]">{{ goalText }}</p>
           </div>
-          <UDropdownMenu :items="[ [{ label: 'Edit habit', icon: 'i-lucide-pencil', onSelect: editHabit }, { label: 'Delete habit', icon: 'i-lucide-trash-2', color: 'error', onSelect: deleteHabit }] ]">
+          <UDropdownMenu v-model:open="actionMenuOpen" :items="headerActionItems">
             <UButton
               class="mobile-icon-button mobile-icon-button--header justify-self-end"
               color="neutral"
