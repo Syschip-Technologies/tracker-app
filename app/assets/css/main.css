@@ -904,7 +904,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 }
 
 .mobile-keyboard-page-header-overlay {
-  top: var(--mobile-keyboard-page-header-bottom, calc(var(--native-safe-area-top) + var(--mobile-page-header-height))) !important;
+  top: var(--mobile-keyboard-page-header-bottom, calc(var(--native-safe-area-top) + var(--mobile-page-header-height) + 1px)) !important;
 }
 
 .mobile-today-header {
