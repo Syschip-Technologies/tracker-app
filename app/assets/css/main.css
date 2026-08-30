@@ -2756,31 +2756,6 @@ button.mobile-ledger-card:active,
   border-radius: 999px !important;
 }
 
-/* Date navigation is deliberately quieter than page and modal actions. */
-.mobile-date-chevron-button,
-.mobile-habit-sheet-header .directional-chevron-button {
-  border-color: transparent !important;
-  background: transparent !important;
-}
-
-.mobile-date-chevron-button:hover,
-.mobile-habit-sheet-header .directional-chevron-button:hover {
-  border-color: transparent !important;
-  background: color-mix(in srgb, var(--mobile-ledger-header-text) 8%, transparent) !important;
-}
-
-.mobile-date-chevron-button:disabled,
-.mobile-habit-sheet-header .directional-chevron-button:disabled {
-  border-color: transparent !important;
-  background: transparent !important;
-  color: color-mix(in srgb, var(--mobile-ledger-heading) 30%, var(--mobile-ledger-card)) !important;
-}
-
-.mobile-icon-button--header.mobile-date-chevron-button:disabled,
-.mobile-habit-sheet-header .directional-chevron-button:disabled {
-  color: color-mix(in srgb, var(--mobile-ledger-header-text) 30%, var(--mobile-ledger-header)) !important;
-}
-
 .mobile-icon-button:hover {
   border-color: color-mix(in srgb, var(--mobile-ledger-heading) 24%, var(--mobile-ledger-card)) !important;
   background: color-mix(in srgb, var(--mobile-ledger-heading) 12%, var(--mobile-ledger-card)) !important;
@@ -2806,44 +2781,29 @@ button.mobile-ledger-card:active,
 .mobile-icon-button--header:focus-visible,
 .mobile-brand-header .mobile-icon-button:focus-visible { outline-color: color-mix(in srgb, var(--mobile-ledger-header-text) 72%, transparent); }
 
-/* Keep ghost date navigation ghost after the shared icon-button states above.
-   The date control may still show a quiet pressed/hover cue, but never gains
-   the filled header-button treatment. */
+/* Date navigation has one invariant ghost surface. Availability changes only
+   the icon tone; hover, touch and disabled states never switch its variant. */
 .mobile-icon-button.mobile-date-chevron-button,
-.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button {
-  border-color: transparent !important;
-  background: transparent !important;
-}
 .mobile-icon-button.mobile-date-chevron-button:hover,
-.mobile-icon-button.mobile-date-chevron-button:active {
-  border-color: transparent !important;
-  background: color-mix(in srgb, var(--mobile-ledger-heading) 8%, transparent) !important;
-}
-.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:hover,
-.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:active,
-.mobile-icon-button--header.mobile-date-chevron-button:hover,
-.mobile-icon-button--header.mobile-date-chevron-button:active {
-  border-color: transparent !important;
-  background: color-mix(in srgb, var(--mobile-ledger-header-text) 8%, transparent) !important;
-}
-
-/* A disabled date navigator remains a ghost control; only its icon fades. */
+.mobile-icon-button.mobile-date-chevron-button:active,
 .mobile-icon-button.mobile-date-chevron-button:disabled,
-.mobile-habit-sheet-header .mobile-icon-button.directional-chevron-button:disabled {
+.mobile-icon-button.mobile-date-chevron-button:disabled:hover {
   border-color: transparent !important;
   background: transparent !important;
+  box-shadow: none !important;
+}
+.mobile-icon-button.mobile-date-chevron-button:disabled,
+.mobile-icon-button.mobile-date-chevron-button:disabled:hover {
+  color: color-mix(in srgb, var(--mobile-ledger-heading) 34%, var(--mobile-ledger-card)) !important;
+  opacity: 1 !important;
+}
+.mobile-icon-button--header.mobile-date-chevron-button:disabled,
+.mobile-icon-button--header.mobile-date-chevron-button:disabled:hover {
   color: color-mix(in srgb, var(--mobile-ledger-header-text) 30%, var(--mobile-ledger-header)) !important;
 }
 
-/* Habit progress and chart periods are always ghost controls. Disabled
-   navigation only fades the icon; it never changes the control surface. */
-.mobile-icon-button.mobile-habit-period-navigation-button,
-.mobile-icon-button.mobile-habit-period-navigation-button:hover,
-.mobile-icon-button.mobile-habit-period-navigation-button:active,
-.mobile-icon-button.mobile-habit-period-navigation-button:disabled,
-.mobile-icon-button.mobile-habit-period-navigation-button:disabled:hover {
-  border-color: transparent !important;
-  background: transparent !important;
+/* Habit period navigation uses the same surface contract outside headers. */
+.mobile-icon-button.mobile-habit-period-navigation-button {
   color: var(--mobile-ledger-heading) !important;
 }
 .mobile-icon-button.mobile-habit-period-navigation-button:disabled,
