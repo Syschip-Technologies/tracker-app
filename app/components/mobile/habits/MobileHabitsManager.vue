@@ -120,23 +120,24 @@ async function restore(habit: Habit) {
 </script>
 
 <template>
-  <MobileFullscreenModal v-model:open="open" title="Manage Habits">
+  <MobileFullscreenModal v-model:open="open" title="Manage habits">
     <template #header>
-      <header class="shrink-0 border-b border-[var(--mobile-ledger-divider)] bg-[var(--mobile-ledger-card)] shadow-[inset_0_1px_0_var(--mobile-ledger-divider)]">
-        <div class="grid min-h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[13px] pt-[calc(var(--native-safe-area-top)+9px)]">
+      <header class="h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] shrink-0 border-b border-white/10 bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[inset_0_1px_0_var(--mobile-ledger-divider)]">
+        <div class="grid h-full grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[13px] pt-[calc(var(--native-safe-area-top)+9px)]">
           <UButton
             color="neutral"
             variant="soft"
+            size="xs"
             square
             icon="i-lucide-chevron-left"
-            class="mobile-icon-button directional-chevron-button"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button justify-self-start"
             aria-label="Back to habits"
             @click="open = false"
           />
           <div class="min-w-0 text-center">
-            <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">Manage habits</h2>
+            <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-[var(--mobile-ledger-header-text)]">Manage habits</h2>
           </div>
-          <span class="size-7" aria-hidden="true" />
+          <span class="size-7 justify-self-end" aria-hidden="true" />
         </div>
       </header>
     </template>
