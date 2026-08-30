@@ -3,12 +3,9 @@ import type { HabitCardSummary, HabitHistoryItem } from '~/components/habits/hab
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText'
 
 const open = defineModel<boolean>('open', { default: false })
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   summary: HabitCardSummary | null
-  preserveStateOnClose?: boolean
-}>(), {
-  preserveStateOnClose: false
-})
+}>()
 
 const emit = defineEmits<{
   log: [payload: { habitId: string; dateKey: string }]
@@ -202,7 +199,6 @@ watch(activeTab, tab => {
 })
 watch(open, value => {
   if (!value) {
-    if (props.preserveStateOnClose) return
     activeTab.value = 'progress'
     chartMounted.value = false
     selectedKey.value = null

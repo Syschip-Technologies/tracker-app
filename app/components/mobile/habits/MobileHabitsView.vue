@@ -33,12 +33,8 @@ const emit = defineEmits<{
 const selectedSnapshot = ref<HabitCardSummary | null>(null)
 const selectedHabitId = ref<string | null>(null)
 const detailOpen = ref(false)
-type PendingDetailAction =
-  | { type: 'edit'; habit: HabitCardSummary['habit'] }
-  | { type: 'delete'; habitId: string }
-const pendingDetailAction = ref<PendingDetailAction | null>(null)
-const editReturnPending = ref(false)
-const { isOpen: habitFlowOpen, openEdit: openEditHabit } = useAddHabit()
+const pendingDeleteHabitId = ref<string | null>(null)
+const { openEdit: openEditHabit } = useAddHabit()
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
   'due-today': true,
   'in-progress': true,
@@ -72,43 +68,27 @@ function openDetail(card: HabitCardSummary) {
   detailOpen.value = true
 }
 
-function requestDetailAction(type: PendingDetailAction['type'], habitId: string) {
-  if (pendingDetailAction.value) return
-  if (type === 'edit') {
-    const habit = selected.value?.habit
-    if (!habit || habit.id !== habitId) return
-    pendingDetailAction.value = { type, habit }
-    editReturnPending.value = true
-  } else {
-    pendingDetailAction.value = { type, habitId }
-  }
+function editSelectedHabit(habitId: string) {
+  const habit = selected.value?.habit
+  if (!habit || habit.id !== habitId) return
+
+  // The edit flow is a nested mobile page. Keep the detail page mounted so
+  // closing or saving returns to the same habit and the flow can be reopened.
+  openEditHabit(habit, { hasEntries: !!habit.hasEntries })
+}
+
+function requestDeleteHabit(habitId: string) {
+  if (pendingDeleteHabitId.value) return
+  pendingDeleteHabitId.value = habitId
   detailOpen.value = false
 }
 
-async function handleDetailAfterLeave() {
-  const action = pendingDetailAction.value
-  if (!action) return
-  if (action.type === 'delete') {
-    pendingDetailAction.value = null
-    emit('delete', action.habitId)
-    return
-  }
-
-  // Let the outgoing full-screen modal release its focus trap and viewport
-  // lock before mounting the edit flow into the same portal layer.
-  await nextTick()
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-  openEditHabit(action.habit, { hasEntries: !!action.habit.hasEntries })
+function handleDetailAfterLeave() {
+  if (!pendingDeleteHabitId.value) return
+  const habitId = pendingDeleteHabitId.value
+  pendingDeleteHabitId.value = null
+  emit('delete', habitId)
 }
-
-watch(habitFlowOpen, (isOpen, wasOpen) => {
-  if (isOpen || !wasOpen || !editReturnPending.value) return
-  editReturnPending.value = false
-  pendingDetailAction.value = null
-  void nextTick().then(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))).then(() => {
-    if (selectedHabitId.value) detailOpen.value = true
-  })
-})
 </script>
 
 <template>
@@ -210,10 +190,9 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
     <MobileHabitDetail
       v-model:open="detailOpen"
       :summary="selected"
-      :preserve-state-on-close="editReturnPending"
       @log="emit('log', $event)"
-      @edit="requestDetailAction('edit', $event)"
-      @delete="requestDetailAction('delete', $event)"
+      @edit="editSelectedHabit"
+      @delete="requestDeleteHabit"
       @after:leave="handleDetailAfterLeave"
     />
   </div>

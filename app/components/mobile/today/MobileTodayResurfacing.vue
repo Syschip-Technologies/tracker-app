@@ -371,13 +371,13 @@ onBeforeUnmount(() => {
         <button
           v-if="!props.example"
           type="button"
-          class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-today-accent)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+          class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           :aria-label="sourceActionLabel"
           :title="sourceActionLabel"
           data-export-ignore="true"
           @click="emit('openSource', card)"
         >
-          <UIcon name="i-lucide-arrow-up-right" class="size-4.5" />
+          <UIcon name="i-lucide-arrow-up-right" class="size-5" />
         </button>
       </template>
 
