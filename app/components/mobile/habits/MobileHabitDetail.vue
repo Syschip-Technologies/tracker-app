@@ -5,14 +5,10 @@ import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText'
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
   summary: HabitCardSummary | null
-  preserveStateOnClose?: boolean
-  nestedOverlayOpen?: boolean
   historyLoading?: boolean
   historyPreparing?: boolean
   historyError?: string | null
 }>(), {
-  preserveStateOnClose: false,
-  nestedOverlayOpen: false,
   historyLoading: false,
   historyPreparing: false,
   historyError: null
@@ -202,7 +198,6 @@ watch(activeTab, tab => {
 })
 watch(open, value => {
   if (!value) {
-    if (props.preserveStateOnClose) return
     activeTab.value = 'progress'
     chartMounted.value = false
     selectedKey.value = null
@@ -218,7 +213,7 @@ watch(open, value => {
     :title="summary.title"
     :description="goalText"
     :dismissible="false"
-    :modal="!props.nestedOverlayOpen"
+    :modal="false"
     :footer-visible="activeTab === 'progress'"
     @after:enter="emit('after:enter')"
     @after:leave="emit('after:leave')"
