@@ -24,6 +24,7 @@ const emit = defineEmits<{
   delete: [habitId: string]
   loadOlder: []
   navigateOlder: []
+  prefetchOlder: []
   'after:enter': []
   'after:leave': []
 }>()
@@ -67,12 +68,15 @@ const selectedPercent = computed(() => {
 const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
 const celebrateGoal = ref(false)
 let celebrateGoalTimer: ReturnType<typeof setTimeout> | null = null
-const metricContext = computed(() => {
+const currentProgressContext = computed(() => {
+  if (!selectedIsCurrent.value) return null
+  const label = selectedProgress.value?.summaryLabel?.trim()
+  return label || null
+})
+const currentStreakLabel = computed(() => {
   if (!selectedIsCurrent.value) return null
   const streak = props.summary?.streak ?? 0
-  if (streak > 0) return { kind: 'streak' as const, label: `${streak} ${streak === 1 ? 'day' : 'days'}` }
-  const label = selectedProgress.value?.summaryLabel?.trim()
-  return label ? { kind: 'progress' as const, label } : null
+  return streak > 0 ? `${streak} ${streak === 1 ? 'day' : 'days'}` : null
 })
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
 const metricLength = computed(() => selectedActualLabel.value.length + (selectedGoalLabel.value?.length ?? 0) + (selectedGoalLabel.value ? 1 : 0))
@@ -83,7 +87,13 @@ const tideFillStyle = computed(() => ({
 const selectedDayKey = ref<string | null>(null)
 const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
 const selectedMarker = computed(() => selectedMarkers.value.find(marker => marker.key === selectedDayKey.value) ?? null)
-const selectedMarkerProgressLabel = computed(() => selectedMarker.value?.tooltip ?? '')
+const selectedMarkerProgressLabel = computed(() => {
+  const marker = selectedMarker.value
+  if (!marker) return ''
+  if (marker.goalLabel) return `${marker.actualLabel}/${marker.goalLabel}`
+  if (!marker.hasReport) return 'Not done'
+  return marker.actualLabel || 'Done'
+})
 const dateLabelFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 
 function parseDateKey(dateKey: string) {
@@ -227,10 +237,11 @@ watch(historyItems, (items) => {
   pendingOlderPeriodStart.value = null
   selectPeriod(next)
 }, { flush: 'post' })
-watch(() => props.historyNavigating, (loading, wasLoading) => {
-  if (!loading && wasLoading) {
-    void nextTick(() => { pendingOlderPeriodStart.value = null })
-  }
+watch([open, selectedIndex, canMoveOlder], ([isOpen, index, hasOlder]) => {
+  if (isOpen && hasOlder && index >= 0 && index <= 2) emit('prefetchOlder')
+})
+watch(() => props.historyError, error => {
+  if (error) pendingOlderPeriodStart.value = null
 })
 watch(
   [open, () => selectedItem.value?.key, selectedGoalMet],
@@ -344,15 +355,18 @@ onBeforeUnmount(() => {
       >
         <div class="mobile-habit-detail-tide" :style="tideFillStyle" aria-hidden="true" />
         <button type="button" class="mobile-habit-detail-metric" :data-size="metricSize" :aria-label="metricAriaLabel" @click="logSelected">
-          <strong class="mobile-habit-detail-metric-actual">{{ selectedActualLabel }}</strong>
-          <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-separator" aria-hidden="true">/</span>
-          <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-goal">{{ selectedGoalLabel }}</span>
+          <span class="mobile-habit-detail-metric-line">
+            <strong class="mobile-habit-detail-metric-actual">{{ selectedActualLabel }}</strong>
+            <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-separator" aria-hidden="true">/</span>
+            <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-goal">{{ selectedGoalLabel }}</span>
+          </span>
+          <small v-if="currentProgressContext" class="mobile-habit-detail-metric-context">{{ currentProgressContext }}</small>
         </button>
       </section>
-      <div v-if="metricContext" class="mobile-habit-detail-context">
-        <span :data-kind="metricContext.kind">
-          <UIcon v-if="metricContext.kind === 'streak'" name="i-lucide-flame" class="size-3.5" />
-          {{ metricContext.label }}
+      <div v-if="currentStreakLabel" class="mobile-habit-detail-context">
+        <span>
+          <UIcon name="i-lucide-flame" class="size-3.5" />
+          {{ currentStreakLabel }}
         </span>
       </div>
 
@@ -411,7 +425,7 @@ onBeforeUnmount(() => {
           color="neutral"
           variant="soft"
           size="sm"
-          icon="i-lucide-chevron-down"
+          icon="i-lucide-arrow-down"
           :loading="historyLoading"
           :disabled="!hasMoreRecentPeriods"
           label="Load More"
