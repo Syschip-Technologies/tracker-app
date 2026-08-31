@@ -9,10 +9,12 @@ const props = withDefaults(defineProps<{
   title?: string
   description?: string
   dismissible?: boolean
+  modal?: boolean
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
 }>(), {
   dismissible: true,
+  modal: true,
   footerVisible: true,
   saveState: null
 })
@@ -27,6 +29,7 @@ useFullscreenViewportLock(open)
   <UModal
     v-model:open="open"
     fullscreen
+    :modal="props.modal"
     :title="accessibleTitle"
     :description="accessibleDescription"
     :dismissible="props.dismissible"

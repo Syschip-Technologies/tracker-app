@@ -6,11 +6,13 @@ const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
   summary: HabitCardSummary | null
   preserveStateOnClose?: boolean
+  nestedOverlayOpen?: boolean
   historyLoading?: boolean
   historyPreparing?: boolean
   historyError?: string | null
 }>(), {
   preserveStateOnClose: false,
+  nestedOverlayOpen: false,
   historyLoading: false,
   historyPreparing: false,
   historyError: null
@@ -49,7 +51,6 @@ const selectedProgress = computed(() => {
   if (!item || item.isCurrent) return props.summary?.progress ?? null
   return item.progress
 })
-const currentSummary = computed(() => summaryForItem(currentItem.value))
 const selectedActualLabel = computed(() => selectedItem.value?.actualLabel ?? '—')
 const selectedGoalLabel = computed(() => selectedItem.value?.goalLabel ?? null)
 const selectedHasReports = computed(() => selectedItem.value?.hasReports ?? false)
@@ -68,7 +69,9 @@ const metricContext = computed(() => {
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
 const metricLength = computed(() => selectedActualLabel.value.length + (selectedGoalLabel.value?.length ?? 0))
 const metricSize = computed(() => metricLength.value > 24 ? 'xs' : metricLength.value > 16 ? 'sm' : metricLength.value > 10 ? 'md' : 'lg')
-const tideFillStyle = computed(() => ({ height: selectedHasReports.value ? `${selectedPercent.value}%` : '0%' }))
+const tideFillStyle = computed(() => ({
+  '--mobile-habit-fill-scale': selectedHasReports.value ? selectedPercent.value / 100 : 0
+}))
 const selectedDayKey = ref<string | null>(null)
 const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
 const selectedMarker = computed(() => selectedMarkers.value.find(marker => marker.key === selectedDayKey.value) ?? null)
@@ -81,10 +84,7 @@ function parseDateKey(dateKey: string) {
 
 function chooseDefaultDay() {
   const usable = selectedMarkers.value.filter(marker => !marker.isInactive && !marker.isFuture)
-  const preferred = selectedIsCurrent.value
-    ? usable.find(marker => marker.isToday)
-    : [...usable].reverse().find(marker => marker.hasReport)
-  selectedDayKey.value = preferred?.key ?? usable.at(-1)?.key ?? null
+  selectedDayKey.value = usable.at(-1)?.key ?? null
 }
 const selectedDateKey = computed(() => {
   if (selectedDayKey.value) return selectedDayKey.value
@@ -94,7 +94,8 @@ const selectedDateKey = computed(() => {
 const selectedDateLabel = computed(() => selectedDateKey.value === todayKey.value
   ? 'today'
   : dateLabelFormatter.format(parseDateKey(selectedDateKey.value)))
-const selectedDateHasReport = computed(() => selectedMarker.value?.hasReport ?? selectedItem.value?.hasReports ?? false)
+const selectedDateHasReport = computed(() => selectedMarker.value?.hasReport
+  ?? (selectedMarkers.value.length ? false : selectedItem.value?.hasReports ?? false))
 const selectedLogLabel = computed(() => `${selectedDateHasReport.value ? 'Edit' : 'Log'} ${selectedDateLabel.value}`)
 const selectedActionIcon = computed(() => selectedDateHasReport.value ? 'i-lucide-pencil' : 'i-lucide-plus')
 const metricAriaLabel = computed(() => [
@@ -102,10 +103,7 @@ const metricAriaLabel = computed(() => [
   selectedProgress.value?.summaryLabel,
   selectedLogLabel.value
 ].filter(Boolean).join('. '))
-const recentItems = computed(() => historyItems.value
-  .filter(item => !item.isCurrent)
-  .slice()
-  .reverse())
+const recentItems = computed(() => historyItems.value.slice().reverse())
 const recentRows = computed(() => recentItems.value
   .map(item => ({ item, summary: summaryForItem(item) }))
   .filter((row): row is { item: HabitHistoryItem; summary: HabitCardSummary } => row.summary !== null))
@@ -141,7 +139,7 @@ function summaryForItem(item: HabitHistoryItem | null): HabitCardSummary | null 
 function selectPeriod(item: HabitHistoryItem | null) {
   if (!item) return
   selectedKey.value = item.key
-  void nextTick(chooseDefaultDay)
+  chooseDefaultDay()
 }
 
 function movePeriod(direction: -1 | 1) {
@@ -220,6 +218,7 @@ watch(open, value => {
     :title="summary.title"
     :description="goalText"
     :dismissible="false"
+    :modal="!props.nestedOverlayOpen"
     :footer-visible="activeTab === 'progress'"
     @after:enter="emit('after:enter')"
     @after:leave="emit('after:leave')"
@@ -306,7 +305,10 @@ watch(open, value => {
       <section v-if="selectedMarkers.length" class="mobile-habit-day-detail" aria-labelledby="mobile-habit-day-detail-title">
         <div class="mobile-habit-day-detail-heading">
           <h3 id="mobile-habit-day-detail-title">Period entries</h3>
-          <span>{{ selectedMarkers.filter(marker => marker.hasReport).length }}/{{ selectedMarkers.filter(marker => !marker.isInactive && !marker.isFuture).length }} logged</span>
+          <div v-if="selectedMarker" class="mobile-habit-day-heading-selection" aria-live="polite">
+            <span>{{ dateLabelFormatter.format(parseDateKey(selectedMarker.key)) }}</span>
+            <strong>{{ selectedMarker.hasReport ? selectedMarker.tooltip : 'No entry' }}</strong>
+          </div>
         </div>
         <div class="mobile-habit-day-grid">
           <button
@@ -325,31 +327,12 @@ watch(open, value => {
             <strong>{{ marker.dateLabel }}</strong>
           </button>
         </div>
-        <div v-if="selectedMarker" class="mobile-habit-day-inspector" aria-live="polite">
-          <span>{{ dateLabelFormatter.format(parseDateKey(selectedMarker.key)) }}</span>
-          <strong>{{ selectedMarker.hasReport ? selectedMarker.tooltip : 'No entry' }}</strong>
-        </div>
-      </section>
-
-      <section class="mobile-habit-detail-section">
-        <h3>This period</h3>
-        <MobileHabitRow
-          v-if="currentItem && currentSummary"
-          :summary="currentSummary"
-          :title="currentItem.label"
-          :value="currentItem.tooltipDetail"
-          :show-streak="false"
-          :show-cadence="false"
-          :show-completion-icon="false"
-          :selected="selectedIsCurrent"
-          @click="selectPeriod(currentItem)"
-        />
       </section>
 
       <section class="mobile-habit-detail-section">
         <h3>Recent periods</h3>
         <div v-if="historyPreparing" class="mobile-habit-recent-list" aria-label="Loading period history">
-          <USkeleton v-for="index in 3" :key="index" class="h-[49px] w-full rounded-[var(--mobile-surface-radius)]" />
+          <USkeleton v-for="index in 5" :key="index" class="h-[43px] w-full rounded-[var(--mobile-surface-radius)]" />
         </div>
         <div v-else-if="recentRows.length" class="mobile-habit-recent-list">
           <MobileHabitRow
@@ -363,21 +346,23 @@ watch(open, value => {
             :show-completion-icon="false"
             :metric-character-count="recentMetricCharacterCount"
             :selected="row.item.key === selectedItem?.key"
+            :badge="row.item.isCurrent ? 'Current' : undefined"
+            compact
             @click="selectPeriod(row.item)"
           />
         </div>
         <MobileEmptyState v-else icon="i-lucide-calendar-days" title="No recent periods" description="Logged periods will appear here." />
         <p v-if="historyError" class="mobile-habit-history-error">{{ historyError }}</p>
         <UButton
-          v-if="summary.historyHasMore"
           block
           color="neutral"
           variant="soft"
           size="sm"
           icon="i-lucide-history"
           :loading="historyLoading"
-          label="Earlier periods"
-          class="mt-2"
+          :disabled="!summary.historyHasMore"
+          label="Load More"
+          class="mt-2 min-h-11"
           @click="emit('loadOlder')"
         />
       </section>

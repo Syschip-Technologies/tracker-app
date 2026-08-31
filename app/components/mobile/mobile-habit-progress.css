@@ -3,7 +3,7 @@
   position: relative;
   min-height: 52px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 5px;
   overflow: hidden;
@@ -35,16 +35,6 @@
   background: color-mix(in srgb, var(--mobile-ledger-card) 72%, transparent);
 }
 
-.mobile-habit-trailing {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-  transition: opacity 120ms ease;
-}
-
 .mobile-habit-progress[data-state="done"] .mobile-habit-check {
   width: 20px;
   height: 20px;
@@ -53,7 +43,7 @@
   color: white;
 }
 
-.mobile-habit-copy { position: relative; z-index: 1; min-width: 0; padding-inline-start: 3px; }
+.mobile-habit-copy { position: relative; z-index: 1; min-width: 0; padding-inline-start: 1px; }
 .mobile-habit-title { display: -webkit-box; overflow: hidden; font-size: 11.5px; font-weight: 700; line-height: 1.2; color: var(--mobile-ledger-heading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mobile-habit-meta { display: block; margin-top: 4px; font-size: 9px; line-height: 1.1; color: var(--mobile-ledger-muted); }
 .mobile-habit-value { position: relative; z-index: 1; font-size: 10px; font-weight: 800; line-height: 1.1; color: var(--mobile-ledger-text); white-space: nowrap; }

@@ -121,12 +121,14 @@ const confirmDeleting = computed(() => {
 
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 const HABIT_HISTORY_VISIBLE_BARS = 7;
-const MOBILE_HISTORY_BATCH_SIZE = 12;
+const MOBILE_HISTORY_INITIAL_PERIODS = 5;
+const MOBILE_HISTORY_BATCH_SIZE = 5;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
 const mobileHistoryLimitByHabit = ref<Record<string, number>>({});
 const mobileHistoryPreparingByHabit = ref<Record<string, boolean>>({});
 const mobileHistoryLoadingByHabit = ref<Record<string, boolean>>({});
 const mobileHistoryErrorByHabit = ref<Record<string, string | null>>({});
+const mobileHistorySessionByHabit = ref<Record<string, number>>({});
 const habitCardGridBaseClass = 'mx-auto grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
 
 function habitCardGridClassFor(count: number): string {
@@ -1096,7 +1098,8 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     currentVisualTone
   );
   const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
-  const historyLimit = mobileHistoryLimitByHabit.value[habit.id] ?? HABIT_HISTORY_VISIBLE_BARS;
+  const historyLimit = mobileHistoryLimitByHabit.value[habit.id]
+    ?? (useMobileShell.value ? MOBILE_HISTORY_INITIAL_PERIODS : HABIT_HISTORY_VISIBLE_BARS);
   const historyItems = buildHistory(habit, entries, historyLimit);
   const oldestHistoryItem = historyItems[0] ?? null;
   const historyHasMore = Boolean(oldestHistoryItem && oldestHistoryItem.startDate > habit.startDate);
@@ -1336,6 +1339,7 @@ function historyWindowStart(habit: Habit, itemLimit: number): string {
 async function prepareMobileHabitDetail(habitId: string) {
   if (!habitId || isExampleHabit({ id: habitId })) return
   if (Array.isArray(configsByHabitId.value[habitId])) return
+  const session = mobileHistorySessionByHabit.value[habitId] ?? 0
   mobileHistoryPreparingByHabit.value = { ...mobileHistoryPreparingByHabit.value, [habitId]: true }
   mobileHistoryErrorByHabit.value = { ...mobileHistoryErrorByHabit.value, [habitId]: null }
   try {
@@ -1344,12 +1348,15 @@ async function prepareMobileHabitDetail(habitId: string) {
       throw new Error(habitDetailDataErrorByHabitId.value[habitId] || 'Could not load habit history')
     }
   } catch (error) {
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) !== session) return
     mobileHistoryErrorByHabit.value = {
       ...mobileHistoryErrorByHabit.value,
       [habitId]: error instanceof Error ? error.message : 'Could not load habit history'
     }
   } finally {
-    mobileHistoryPreparingByHabit.value = { ...mobileHistoryPreparingByHabit.value, [habitId]: false }
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) === session) {
+      mobileHistoryPreparingByHabit.value = { ...mobileHistoryPreparingByHabit.value, [habitId]: false }
+    }
   }
 }
 
@@ -1357,6 +1364,7 @@ async function loadOlderMobileHabitHistory(habitId: string) {
   if (mobileHistoryLoadingByHabit.value[habitId]) return
   const habit = activeHabitsById.value[habitId]
   if (!habit) return
+  const session = mobileHistorySessionByHabit.value[habitId] ?? 0
 
   mobileHistoryLoadingByHabit.value = { ...mobileHistoryLoadingByHabit.value, [habitId]: true }
   mobileHistoryErrorByHabit.value = { ...mobileHistoryErrorByHabit.value, [habitId]: null }
@@ -1366,7 +1374,7 @@ async function loadOlderMobileHabitHistory(habitId: string) {
       throw new Error(habitDetailDataErrorByHabitId.value[habitId] || 'Could not load habit history')
     }
 
-    const currentLimit = mobileHistoryLimitByHabit.value[habitId] ?? HABIT_HISTORY_VISIBLE_BARS
+    const currentLimit = mobileHistoryLimitByHabit.value[habitId] ?? MOBILE_HISTORY_INITIAL_PERIODS
     const nextLimit = currentLimit + MOBILE_HISTORY_BATCH_SIZE
     const currentStart = historyWindowStart(habit, currentLimit)
     const nextStart = historyWindowStart(habit, nextLimit)
@@ -1375,15 +1383,36 @@ async function loadOlderMobileHabitHistory(habitId: string) {
     if (nextStart <= nextEnd) {
       await fetchEntries([habitId], { from: nextStart, to: nextEnd })
     }
-    mobileHistoryLimitByHabit.value = { ...mobileHistoryLimitByHabit.value, [habitId]: nextLimit }
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) === session) {
+      mobileHistoryLimitByHabit.value = { ...mobileHistoryLimitByHabit.value, [habitId]: nextLimit }
+    }
   } catch (error) {
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) !== session) return
     mobileHistoryErrorByHabit.value = {
       ...mobileHistoryErrorByHabit.value,
       [habitId]: error instanceof Error ? error.message : 'Could not load earlier periods'
     }
   } finally {
-    mobileHistoryLoadingByHabit.value = { ...mobileHistoryLoadingByHabit.value, [habitId]: false }
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) === session) {
+      mobileHistoryLoadingByHabit.value = { ...mobileHistoryLoadingByHabit.value, [habitId]: false }
+    }
   }
+}
+
+function resetMobileHabitHistory(habitId: string) {
+  const withoutHabit = <T,>(record: Record<string, T>) => {
+    const { [habitId]: _removed, ...rest } = record
+    return rest
+  }
+
+  mobileHistorySessionByHabit.value = {
+    ...mobileHistorySessionByHabit.value,
+    [habitId]: (mobileHistorySessionByHabit.value[habitId] ?? 0) + 1
+  }
+  mobileHistoryLimitByHabit.value = withoutHabit(mobileHistoryLimitByHabit.value)
+  mobileHistoryPreparingByHabit.value = withoutHabit(mobileHistoryPreparingByHabit.value)
+  mobileHistoryLoadingByHabit.value = withoutHabit(mobileHistoryLoadingByHabit.value)
+  mobileHistoryErrorByHabit.value = withoutHabit(mobileHistoryErrorByHabit.value)
 }
 
 let modalDateRequest = 0
@@ -1454,11 +1483,13 @@ function handleSaved() {
         :history-loading-by-habit="mobileHistoryLoadingByHabit"
         :history-preparing-by-habit="mobileHistoryPreparingByHabit"
         :history-error-by-habit="mobileHistoryErrorByHabit"
+        :log-drawer-open="modalOpen"
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openMobileHabitLog"
         @prepare-detail="prepareMobileHabitDetail"
         @load-older-history="loadOlderMobileHabitHistory"
+        @reset-history="resetMobileHabitHistory"
         @delete="queueDelete"
       />
       <template #fallback>
