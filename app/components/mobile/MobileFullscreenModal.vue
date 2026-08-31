@@ -74,7 +74,7 @@ useFullscreenViewportLock(open)
             <slot name="content-header" />
           </div>
           <div class="relative min-h-0 flex-1">
-            <div class="h-full min-h-0 overflow-x-clip overflow-y-auto overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div class="h-full min-h-0 overflow-x-clip overflow-y-auto overscroll-y-contain">
               <slot />
             </div>
           </div>

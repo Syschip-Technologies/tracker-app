@@ -626,7 +626,7 @@ async function downloadCardImage() {
   --home-card-accent-bottom-strength: var(--home-resurfacing-card-accent-bottom-strength);
   container-type: inline-size;
   max-width: var(--resurface-card-max-width, 100%);
-  min-width: var(--resurface-card-min-width, 0);
+  min-width: min(100%, var(--resurface-card-min-width, 24rem));
   margin-inline: auto;
 }
 

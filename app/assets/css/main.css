@@ -590,7 +590,9 @@ html.is-capacitor-native #__nuxt {
 
 html.is-capacitor-native,
 html:has(.mobile-app-frame) {
-  scrollbar-width: none;
+  --app-scrollbar-size: 3px;
+  --app-scrollbar-padding: 0px;
+  --app-scrollbar-track-inset: 4px;
   scrollbar-gutter: auto;
 }
 
@@ -599,23 +601,9 @@ html:has(.mobile-app-frame) body {
   scrollbar-gutter: auto;
 }
 
-html.is-capacitor-native::-webkit-scrollbar,
-html:has(.mobile-app-frame)::-webkit-scrollbar {
-  display: none;
-}
-
-/* The mobile shell renders one transient overlay thumb. Keep native
-   scrollbars hidden so they never reserve inline space or duplicate it. */
 html.is-capacitor-native *,
 html:has(.mobile-app-frame) * {
-  scrollbar-width: none;
   scrollbar-gutter: auto;
-}
-html.is-capacitor-native *::-webkit-scrollbar,
-html:has(.mobile-app-frame) *::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
 }
 
 html.is-capacitor-android {
@@ -821,13 +809,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   background: var(--mobile-ledger-page);
-  scrollbar-width: none;
 }
-.mobile-scroll-surface::-webkit-scrollbar { display: none; }
-.mobile-bottom-sheet-scroll,
-.mobile-journal-search-scroll { scrollbar-width: none; }
-.mobile-bottom-sheet-scroll::-webkit-scrollbar,
-.mobile-journal-search-scroll::-webkit-scrollbar { display: none; }
 
 /* Settings owns its scroll viewport below the shared native safe-area inset. */
 .mobile-app-frame[data-has-bottom-tabs="true"] .mobile-settings-scroll-viewport {

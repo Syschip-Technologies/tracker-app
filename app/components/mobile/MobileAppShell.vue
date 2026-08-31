@@ -45,6 +45,5 @@ onBeforeUnmount(() => { void nativeBackHandle?.remove() })
       v-if="showBottomTabs"
       :active-key="activeTab"
     />
-    <MobileTransientScrollbar />
   </div>
 </template>

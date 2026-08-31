@@ -2,6 +2,14 @@ const SCROLLBAR_HIDE_DELAY_MS = 650
 
 export default defineNuxtPlugin((nuxtApp) => {
   const hideTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>()
+  let activeMobileTarget: HTMLElement | null = null
+
+  const clearScrolling = (target: HTMLElement) => {
+    const timer = hideTimers.get(target)
+    if (timer) clearTimeout(timer)
+    hideTimers.delete(target)
+    delete target.dataset.appScrolling
+  }
 
   const markScrolling = (event: Event) => {
     const target = event.target === document
@@ -9,14 +17,18 @@ export default defineNuxtPlugin((nuxtApp) => {
       : event.target
     if (!(target instanceof HTMLElement)) return
 
-    // Mobile owns a single fixed overlay indicator, including for teleported
-    // sheets and modals that sit outside the shell element in the DOM.
-    if (document.querySelector('.mobile-app-frame')) return
-
     const overflowTolerance = 1
     const hasVerticalOverflow = target.scrollHeight > target.clientHeight + overflowTolerance
     const hasHorizontalOverflow = target.scrollWidth > target.clientWidth + overflowTolerance
     if (!hasVerticalOverflow && !hasHorizontalOverflow) return
+
+    const mobileShellActive = Boolean(document.querySelector('.mobile-app-frame'))
+    // Scroll chaining can move from a nested sheet to its page in one gesture.
+    // Keep only the current mobile scroller marked so two thumbs cannot linger.
+    if (mobileShellActive && activeMobileTarget && activeMobileTarget !== target) {
+      clearScrolling(activeMobileTarget)
+    }
+    if (mobileShellActive) activeMobileTarget = target
 
     target.dataset.appScrolling = 'true'
     const previousTimer = hideTimers.get(target)
@@ -24,6 +36,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     hideTimers.set(target, setTimeout(() => {
       delete target.dataset.appScrolling
       hideTimers.delete(target)
+      if (activeMobileTarget === target) activeMobileTarget = null
     }, SCROLLBAR_HIDE_DELAY_MS))
   }
 
@@ -36,5 +49,6 @@ export default defineNuxtPlugin((nuxtApp) => {
       delete element.dataset.appScrolling
     }
     hideTimers.clear()
+    activeMobileTarget = null
   })
 })
