@@ -1152,7 +1152,7 @@ const handleHabitDayClosed = () => {
 
 .home-dashboard-resurfacing-column {
   width: 100%;
-  min-width: 22rem;
+  min-width: min(100%, var(--resurface-card-min-width, 24rem));
   max-width: var(--resurface-card-max-width, 100%);
   margin-inline: auto 0;
 }
@@ -1163,7 +1163,7 @@ const handleHabitDayClosed = () => {
   margin-inline: 0;
 }
 
-@container home-dashboard (max-width: 47.99rem) {
+@container home-dashboard (max-width: 55.99rem) {
   .home-dashboard-grid--resurfacing {
     grid-template-columns: minmax(0, 1fr);
   }
