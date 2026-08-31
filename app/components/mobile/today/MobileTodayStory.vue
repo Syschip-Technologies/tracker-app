@@ -23,7 +23,7 @@ const emit = defineEmits<{
       </NuxtLink>
     </template>
 
-    <div class="grid grid-cols-2 gap-[7px] px-2 pb-[9px] pt-[7px]">
+    <div class="grid grid-cols-2 gap-[7px] px-2 py-2">
       <button type="button" class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[7px] bg-[var(--mobile-today-field)] px-[9px] text-[var(--mobile-ledger-text)]" @click="emit('createPhase')">
         <UIcon name="i-lucide-signpost" class="size-4 text-[var(--mobile-today-accent)]" aria-hidden="true" />
         <strong class="font-sans text-xs font-bold leading-tight">New phase</strong>

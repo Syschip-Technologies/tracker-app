@@ -52,7 +52,7 @@ const RESOLUTION_HANDOFF_MS = 1680
 const filters: Filter[] = [
   { key: 'due-today', label: 'Due today', count: 'dueTodayCount', items: 'dueToday' },
   { key: 'in-progress', label: 'In progress', count: 'inProgressCount', items: 'inProgress' },
-  { key: 'completed', label: 'Done', count: 'completedCount', items: 'completed' },
+  { key: 'completed', label: 'Completed', count: 'completedCount', items: 'completed' },
   { key: 'behind', label: 'Behind', count: 'behindCount', items: 'behind' }
 ]
 
