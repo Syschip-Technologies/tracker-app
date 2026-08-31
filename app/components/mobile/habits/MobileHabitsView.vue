@@ -95,7 +95,6 @@ function editSelectedHabit(habitId: string) {
   void waitForOverlayPaint().then(() => {
     if (sequence !== handoffSequence || !habitFlowOpen.value || pendingDetailAction.value?.type !== 'edit') return
     detailOpen.value = false
-    pageSuppressedForHandoff.value = false
   })
 }
 
@@ -108,23 +107,28 @@ function requestDeleteHabit(habitId: string) {
 function handleDetailAfterLeave() {
   const action = pendingDetailAction.value
   if (!action) return
+  if (action.type === 'edit') {
+    if (habitFlowOpen.value) pageSuppressedForHandoff.value = false
+    return
+  }
   if (action.type === 'delete') {
     pendingDetailAction.value = null
     emit('delete', action.habitId)
   }
 }
 
+function handleDetailAfterEnter() {
+  if (!editReturnPending.value && !habitFlowOpen.value) pageSuppressedForHandoff.value = false
+}
+
 watch(habitFlowOpen, (isOpen, wasOpen) => {
   if (isOpen || !wasOpen || !editReturnPending.value) return
 
-  const sequence = ++handoffSequence
+  ++handoffSequence
   pageSuppressedForHandoff.value = true
   editReturnPending.value = false
   pendingDetailAction.value = null
   if (selectedHabitId.value) detailOpen.value = true
-  void waitForOverlayPaint().then(() => {
-    if (sequence === handoffSequence) pageSuppressedForHandoff.value = false
-  })
 })
 </script>
 
@@ -234,6 +238,7 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
       @log="emit('log', $event)"
       @edit="editSelectedHabit"
       @delete="requestDeleteHabit"
+      @after:enter="handleDetailAfterEnter"
       @after:leave="handleDetailAfterLeave"
     />
   </div>

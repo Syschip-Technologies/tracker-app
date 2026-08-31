@@ -39,7 +39,7 @@ const statusSummaryStyle = (series: JournalStatusSeries) => {
 
 const journalCardStyle = computed(() => ({
   '--mobile-today-journal-accent': props.accent?.colorValue ?? 'transparent',
-  '--mobile-today-journal-header-accent': props.accent?.colorValue ?? 'var(--mobile-ledger-header)'
+  '--mobile-today-journal-header-accent': props.accent?.colorValue ?? 'var(--mobile-ledger-header-solid)'
 }))
 
 const statusOptionStyle = (swatch: JournalSwatch, selected: boolean) => (

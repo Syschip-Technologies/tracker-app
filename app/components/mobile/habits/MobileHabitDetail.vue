@@ -14,6 +14,7 @@ const emit = defineEmits<{
   log: [payload: { habitId: string; dateKey: string }]
   edit: [habitId: string]
   delete: [habitId: string]
+  'after:enter': []
   'after:leave': []
 }>()
 
@@ -246,6 +247,7 @@ watch(open, value => {
     :description="goalText"
     :dismissible="false"
     :footer-visible="activeTab === 'progress'"
+    @after:enter="emit('after:enter')"
     @after:leave="emit('after:leave')"
   >
     <template #header>

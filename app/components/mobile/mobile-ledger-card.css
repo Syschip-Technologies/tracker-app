@@ -115,15 +115,18 @@ button.mobile-ledger-card:active {
 .mobile-ledger-card.mobile-ledger-card--today-journal {
   --mobile-card-accent: var(--mobile-today-journal-accent);
   --home-card-accent: var(--mobile-today-journal-accent);
-  --mobile-today-journal-header-bg: color-mix(in srgb, var(--mobile-today-journal-header-accent) var(--journal-card-tint-strength), var(--mobile-ledger-header));
 }
 
 .mobile-ledger-card--today-journal > .mobile-ledger-card-header {
   min-height: 48px;
   padding: 4px 6px;
-  background-color: var(--mobile-today-journal-header-bg);
+  background: radial-gradient(
+    var(--home-card-accent-radial-x) var(--home-card-accent-radial-y) at 50% var(--home-card-accent-radial-focus-y),
+    color-mix(in srgb, var(--mobile-today-journal-header-accent) var(--home-card-accent-top-strength), var(--mobile-ledger-header-solid)) 0%,
+    color-mix(in srgb, var(--mobile-today-journal-header-accent) var(--home-card-accent-bottom-strength), var(--mobile-ledger-header-solid)) var(--home-card-accent-radial-midpoint),
+    var(--mobile-ledger-header-solid) var(--home-card-accent-radial-end)
+  );
   color: var(--mobile-ledger-header-text);
-  transition: background-color 180ms ease;
 }
 
 .mobile-ledger-card--today-journal > .mobile-ledger-card-header :is(.mobile-ledger-card-label, .mobile-ledger-card-label svg) {

@@ -298,7 +298,7 @@ async function saveHabit() {
   >
     <template #header>
       <div class="mobile-habit-wizard-header">
-        <UButton class="mobile-icon-button" color="neutral" variant="soft" size="sm" square icon="i-lucide-x" aria-label="Close" :disabled="saving" @click="requestClose" />
+        <UButton class="mobile-icon-button directional-chevron-button" color="neutral" variant="soft" size="sm" square icon="i-lucide-chevron-left" aria-label="Back" :disabled="saving" @click="requestClose" />
         <div
           class="mobile-habit-wizard-progress"
           role="progressbar"
@@ -314,7 +314,6 @@ async function saveHabit() {
             </span>
           </template>
         </div>
-        <span class="mobile-habit-wizard-count">{{ step }} / 5</span>
       </div>
     </template>
 
@@ -322,7 +321,7 @@ async function saveHabit() {
       <section v-if="step === 1" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><span>Start with the action</span><h2>What’s the habit?</h2><p>Give it a short, specific name you’ll recognize at a glance.</p></div>
         <UFormField label="Habit name" required :error="error">
-          <UInput v-model="title" autofocus maxlength="60" size="xl" class="w-full" placeholder="Drink Water" @input="error = null" />
+          <UInput v-model="title" maxlength="60" size="xl" class="w-full" placeholder="Drink Water" @input="error = null" />
         </UFormField>
         <UFormField label="Description" hint="Optional">
           <UTextarea v-model="description" :rows="3" maxlength="240" class="w-full" placeholder="A cue, intention, or useful detail…" />
