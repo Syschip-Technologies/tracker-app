@@ -292,10 +292,10 @@ watch(open, value => {
             size="xs"
             color="neutral"
             variant="ghost"
-            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 !py-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
+            class="min-h-9 w-full justify-center gap-1.5 rounded-none px-3 !py-2 text-xs font-semibold transition-[background-color,color] duration-150"
             :class="activeTab === tab.value
-              ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
-              : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-[color:var(--mobile-ledger-header-text)] active:!bg-primary/25'"
+              ? '!bg-[var(--mobile-segmented-selected-bg)] !text-[var(--mobile-segmented-selected-text)] hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'
+              : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)] hover:text-[color:var(--mobile-ledger-header-text)]'"
             role="tab"
             :aria-selected="activeTab === tab.value"
             @click="activeTab = tab.value"

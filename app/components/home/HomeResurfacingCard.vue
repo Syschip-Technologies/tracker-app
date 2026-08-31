@@ -642,6 +642,8 @@ async function downloadCardImage() {
 .home-resurfacing-card--default {
   --resurface-accent: var(--home-resurfacing-accent-journal);
   --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-journal-surface);
+  --home-panel-elevated-bg: var(--home-resurfacing-journal-elevated-surface);
 }
 
 .home-resurfacing-card--story {

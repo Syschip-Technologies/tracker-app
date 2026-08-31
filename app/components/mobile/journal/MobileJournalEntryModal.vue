@@ -1002,7 +1002,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       tabindex="-1"
     >
         <div
-          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 p-1 ring-1 ring-inset ring-primary/25"
+          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-0.5 overflow-hidden rounded-[9px] bg-[var(--mobile-segmented-bg)]"
           role="group"
           aria-label="Choose entry workspace"
         >
@@ -1012,11 +1012,11 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             size="xs"
             color="neutral"
             variant="ghost"
-            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 !py-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
+            class="min-h-9 w-full justify-center gap-1.5 rounded-none px-3 !py-2 text-xs font-semibold transition-[background-color,color] duration-150"
             :class="[
               activeWorkspace === option.value
-                ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
-                : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-[color:var(--mobile-ledger-header-text)] active:!bg-primary/25'
+                ? '!bg-[var(--mobile-segmented-selected-bg)] !text-[var(--mobile-segmented-selected-text)] hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'
+                : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)] hover:text-[color:var(--mobile-ledger-header-text)]'
             ]"
             :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
             :aria-pressed="activeWorkspace === option.value"
@@ -1028,8 +1028,8 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
                 v-if="hasJournalContent"
                 class="absolute -right-1 -top-1 size-1.5 rounded-full ring-2"
                 :class="activeWorkspace === 'journal'
-                  ? 'bg-[color:var(--ui-primary-foreground)] ring-primary'
-                  : 'bg-primary ring-[color:var(--mobile-ledger-header-solid)]'"
+                  ? 'bg-[var(--mobile-segmented-selected-text)] ring-[var(--mobile-segmented-selected-bg)]'
+                  : 'bg-primary ring-[var(--mobile-segmented-bg)]'"
                 aria-hidden="true"
               />
             </span>

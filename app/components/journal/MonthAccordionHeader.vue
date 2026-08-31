@@ -57,7 +57,7 @@ const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((s
 const canShowDetails = computed(() => !props.isEmpty && props.expanded);
 
 const statusCountStyle = (swatch: JournalSwatch) => ({
-  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 88%, var(--home-panel-elevated-bg))`,
+  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-summary-status-accent-strength), var(--home-panel-elevated-bg))`,
   color: 'white'
 });
 
