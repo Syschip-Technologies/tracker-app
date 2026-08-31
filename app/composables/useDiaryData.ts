@@ -175,6 +175,13 @@ export function useJournalData() {
     ));
   };
 
+  const hasRangeCoverage = (range: Partial<DateRange> | null | undefined) => {
+    const normalized = normalizeRange(range);
+    return normalized
+      ? cachedRanges.value.some((cached) => rangeContains(cached, normalized))
+      : false;
+  };
+
   const compactCache = (nextRanges = cachedRanges.value, nextDays = data.value.days) => {
     const retained: CachedRange[] = [];
     let usedRangeDays = 0;
@@ -971,6 +978,7 @@ export function useJournalData() {
     loading: computed(() => loading.value),
     error: computed(() => error.value),
     dataReady,
+    hasRangeCoverage,
     loadData,
     prefetchRange,
     loadMeta,

@@ -621,6 +621,13 @@ async function downloadCardImage() {
 .home-resurfacing-card-shell {
   --resurface-accent: var(--home-resurfacing-accent-journal);
   --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-panel-bg);
+  --home-panel-elevated-bg: var(--home-resurfacing-panel-elevated-bg);
+  --home-panel-shadow: var(--home-resurfacing-panel-shadow);
+  --home-panel-highlight: var(--home-resurfacing-panel-highlight);
+  --home-panel-glass-top: var(--home-resurfacing-panel-glass-top);
+  --home-panel-glass-mid: var(--home-resurfacing-panel-glass-mid);
+  --home-panel-glass-bottom: var(--home-resurfacing-panel-glass-bottom);
   --resurface-photo-surface: color-mix(in srgb, var(--home-card-accent) 12%, var(--home-panel-elevated-bg));
   --home-card-accent-top-strength: var(--home-resurfacing-card-accent-top-strength);
   --home-card-accent-bottom-strength: var(--home-resurfacing-card-accent-bottom-strength);

@@ -7,6 +7,7 @@ import type { MobileJournalDay, MobileJournalMonth } from '~/types/mobileJournal
 
 const props = defineProps<{
   ready: boolean
+  periodLoading: boolean
   view: JournalMobileView
   sortOrder: JournalSortOrder
   currentMonthSummaryOpen: boolean
@@ -84,12 +85,26 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
       <USkeleton v-for="index in 4" :key="index" class="h-20 rounded-md" />
     </div>
 
-    <main v-else class="px-[var(--mobile-page-x)] py-4">
-      <template v-if="props.view === 'list'">
+    <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading">
+      <div v-if="props.periodLoading" class="space-y-4" role="status" aria-live="polite">
+        <span class="sr-only">Loading {{ props.periodLabel }}</span>
+        <template v-if="props.view === 'calendar'">
+          <div v-for="index in 2" :key="index" class="space-y-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]">
+            <USkeleton class="mx-auto h-5 w-24" />
+            <USkeleton class="h-40 w-full rounded-md" />
+          </div>
+        </template>
+        <template v-else>
+          <USkeleton class="h-24 w-full rounded-md" />
+          <USkeleton v-for="index in 4" :key="index" class="h-20 w-full rounded-md" />
+        </template>
+      </div>
+
+      <template v-else-if="props.view === 'list'">
         <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
         <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
           <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
-            <div v-if="isCompactWeek(week)" class="flex items-stretch px-1.5">
+            <div v-if="isCompactWeek(week)" class="flex items-stretch">
               <MobileJournalDayRow
                 v-for="day in week"
                 :key="day.dateKey"
@@ -133,7 +148,7 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
           @open="emit('open', $event)"
           @update:current-month-summary-open="emit('update:currentMonthSummaryOpen', $event)"
         />
-        <MobileEmptyState v-if="!props.calendarMonths.length" icon="i-lucide-calendar-heart" title="A fresh year" description="Your current month will appear here when data finishes loading." />
+        <MobileEmptyState v-if="!props.calendarMonths.length" icon="i-lucide-calendar-heart" title="A fresh year" description="No journal entries were captured this year." />
       </div>
     </main>
 

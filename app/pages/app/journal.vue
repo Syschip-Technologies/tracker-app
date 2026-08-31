@@ -35,7 +35,7 @@ const {
 const { useMobileShell } = useMobileShellRuntime();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
-const { data, meta, dataReady, loadData, prefetchRange, getDay, upsertDay, setData } = useJournalData();
+const { data, meta, dataReady, hasRangeCoverage, loadData, prefetchRange, getDay, upsertDay, setData } = useJournalData();
 const route = useRoute();
 const router = useRouter();
 const {
@@ -404,10 +404,6 @@ watch(availableYearsFromData, (years) => {
   setAvailableYears(years);
 }, { immediate: true });
 
-watch(dataReady, (ready) => {
-  setContentLoading(!ready);
-}, { immediate: true });
-
 const startOfMonthKey = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-01`;
 const endOfMonthKey = (y: number, m: number) => {
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -460,10 +456,26 @@ const earlierMobileMonthsRange = (y: number, m: number) => {
   };
 };
 
+const periodLoading = ref(false);
+let periodLoadSequence = 0;
+
+watch([dataReady, periodLoading], ([ready, loadingPeriod]) => {
+  setContentLoading(!ready || loadingPeriod);
+}, { immediate: true });
+
 watch(
   desiredRange,
   async (range) => {
-    await loadData({ silent: dataReady.value, range });
+    const loadSequence = ++periodLoadSequence;
+    periodLoading.value = dataReady.value && !hasRangeCoverage(range);
+
+    try {
+      await loadData({ silent: dataReady.value, range });
+    } finally {
+      if (loadSequence === periodLoadSequence) {
+        periodLoading.value = false;
+      }
+    }
 
     // Once the visible mobile month has settled, warm all prior months in this
     // year as one bounded range. January instead warms the adjacent December.
@@ -949,6 +961,7 @@ const handleModalMediaCountChange = (payload: {
       <MobileJournalView
         v-if="useMobileShell"
         :ready="dataReady"
+        :period-loading="periodLoading"
         :view="journalMobileView"
         :sort-order="journalSortOrder"
         :current-month-summary-open="journalCurrentMonthSummaryOpen"
@@ -983,6 +996,15 @@ const handleModalMediaCountChange = (payload: {
           <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
           <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
           <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-md" />
+        </div>
+      </div>
+      <div v-else-if="periodLoading" class="px-4 py-8 sm:px-6 lg:px-8" role="status" aria-live="polite">
+        <span class="sr-only">Loading {{ showMonths ? monthLabel(year, month) : year }}</span>
+        <div class="mx-auto max-w-5xl space-y-5">
+          <USkeleton class="app-skeleton mx-auto h-6 w-32" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+          <USkeleton class="app-skeleton app-skeleton-card h-64 w-full rounded-md" />
+          <USkeleton class="app-skeleton app-skeleton-card h-48 w-full rounded-md" />
         </div>
       </div>
       <div v-else>
