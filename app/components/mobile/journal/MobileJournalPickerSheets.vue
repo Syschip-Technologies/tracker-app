@@ -77,7 +77,7 @@ const activeSeries = computed(() => {
   return enabledSeries.value.find(series => series.id === picker.seriesId) ?? null
 })
 const pickerOptionClass = 'flex min-h-11 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]'
-const pickerEditButtonClass = 'h-8 min-h-0 justify-center rounded-lg !border !border-white/15 !bg-white/10 px-3 py-1 text-xs font-bold !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20'
+const pickerEditButtonClass = 'mobile-icon-button--header h-8 min-h-0 justify-center rounded-lg border-transparent px-3 py-1 text-xs font-bold'
 const pickerOptionStateClass = (selected: boolean) => selected
   ? 'text-[color:var(--mobile-ledger-heading)]'
   : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'

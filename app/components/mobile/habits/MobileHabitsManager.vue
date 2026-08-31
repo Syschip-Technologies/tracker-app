@@ -122,7 +122,7 @@ async function restore(habit: Habit) {
 <template>
   <MobileFullscreenModal v-model:open="open" title="Manage habits">
     <template #header>
-      <header class="h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] shrink-0 border-b border-white/10 bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[inset_0_1px_0_var(--mobile-ledger-divider)]">
+      <header class="h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] shrink-0 border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]">
         <div class="grid h-full grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[11px] pt-[calc(var(--native-safe-area-top)+11px)]">
           <UButton
             color="neutral"

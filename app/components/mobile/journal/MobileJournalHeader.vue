@@ -23,7 +23,7 @@ const alternateView = computed(() => props.view === 'list'
 </script>
 
 <template>
-  <header class="mobile-journal-page-header mobile-root-tab-header mobile-root-tab-header--edge text-[color:var(--mobile-ledger-header-text)] shadow-[0_10px_28px_rgba(15,23,42,0.16)]" style="background: var(--mobile-ledger-header)">
+  <header class="mobile-journal-page-header mobile-root-tab-header mobile-root-tab-header--edge text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]" style="background: var(--mobile-ledger-header)">
     <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
       <div class="flex min-w-0 flex-1 items-center gap-3">
         <UButton
