@@ -9,18 +9,25 @@ const props = withDefaults(defineProps<{
   title?: string
   description?: string
   dismissible?: boolean
-  modal?: boolean
+  layer?: 'default' | 'raised'
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
 }>(), {
   dismissible: true,
-  modal: true,
+  layer: 'default',
   footerVisible: true,
   saveState: null
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile dialog')
 const accessibleDescription = computed(() => props.description || 'Full screen mobile dialog')
+const modalUi = computed(() => ({
+  overlay: props.layer === 'raised' ? 'z-[60]' : undefined,
+  content: [
+    '!fixed !inset-0 h-dvh max-h-dvh w-screen max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none',
+    props.layer === 'raised' ? 'z-[70]' : undefined
+  ]
+}))
 useMobileOverlayBack(open, () => { open.value = false })
 useFullscreenViewportLock(open)
 </script>
@@ -29,15 +36,12 @@ useFullscreenViewportLock(open)
   <UModal
     v-model:open="open"
     fullscreen
-    :modal="props.modal"
     :title="accessibleTitle"
     :description="accessibleDescription"
     :dismissible="props.dismissible"
     @after:enter="emit('after:enter')"
     @after:leave="emit('after:leave')"
-    :ui="{
-      content: '!fixed !inset-0 h-dvh max-h-dvh w-screen max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none'
-    }"
+    :ui="modalUi"
   >
     <slot name="trigger" />
 

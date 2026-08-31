@@ -207,13 +207,11 @@ watch(open, value => {
 </script>
 
 <template>
-  <MobileFullscreenModal
+  <MobileFullscreenSurface
     v-if="summary"
     v-model:open="open"
     :title="summary.title"
     :description="goalText"
-    :dismissible="false"
-    :modal="false"
     :footer-visible="activeTab === 'progress'"
     @after:enter="emit('after:enter')"
     @after:leave="emit('after:leave')"
@@ -370,7 +368,7 @@ watch(open, value => {
     <template #footer>
       <UButton block color="primary" variant="solid" :icon="selectedActionIcon" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
     </template>
-  </MobileFullscreenModal>
+  </MobileFullscreenSurface>
 </template>
 
 <style scoped src="./mobile-habit-detail.css"></style>
