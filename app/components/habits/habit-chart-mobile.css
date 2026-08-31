@@ -26,10 +26,10 @@
 .mobile-embedded-chart-goal small { position: absolute; right: 0; top: -14px; font-size: 8px; font-weight: 700; color: var(--ui-primary); }
 .mobile-embedded-chart-aggregation { margin: 7px 2px 0; font-size: 8.5px; color: var(--mobile-ledger-faint); text-align: center; }
 .mobile-embedded-chart-inspector { min-height: 46px; display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: center; gap: 8px; margin-top: 9px; padding: 6px 7px; border-top: 1px solid var(--mobile-ledger-divider); border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card)); }
-.mobile-embedded-chart-inspector > div { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; }
-.mobile-embedded-chart-inspector span { overflow: hidden; font-size: 9.5px; font-weight: 700; color: var(--mobile-ledger-muted); text-overflow: ellipsis; white-space: nowrap; }
-.mobile-embedded-chart-inspector strong { font-family: var(--font-display); font-size: 12px; font-weight: 850; color: var(--mobile-ledger-heading); white-space: nowrap; }
-.mobile-embedded-chart-inspector small { grid-column: 1 / -1; font-size: 8.5px; font-weight: 700; color: var(--mobile-ledger-faint); }
+.mobile-embedded-chart-inspector > div { min-width: 0; display: grid; justify-items: center; gap: 2px; text-align: center; }
+.mobile-embedded-chart-inspector span { max-width: 100%; overflow: hidden; font-size: 9px; font-weight: 700; color: var(--mobile-ledger-muted); text-overflow: ellipsis; white-space: nowrap; }
+.mobile-embedded-chart-inspector strong { font-family: var(--font-display); font-size: 12px; font-weight: 850; line-height: 1.05; color: var(--mobile-ledger-heading); white-space: nowrap; }
+.mobile-embedded-chart-inspector small { font-size: 8.5px; font-weight: 700; line-height: 1.05; color: var(--mobile-ledger-faint); }
 .mobile-embedded-chart-inspector :deep(button) { width: 28px; min-width: 28px; height: 28px; min-height: 28px; border-radius: 999px; }
 .mobile-embedded-chart-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
 .mobile-embedded-chart-stats > div { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px; }

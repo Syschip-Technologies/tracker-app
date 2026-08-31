@@ -11,11 +11,14 @@ const props = withDefaults(defineProps<{
   showCompletionIcon?: boolean
   metricCharacterCount?: number
   selected?: boolean
+  compact?: boolean
+  badge?: string
 }>(), {
   showStreak: true,
   showCadence: true,
   showCompletionIcon: true,
-  selected: false
+  selected: false,
+  compact: false
 })
 
 const presentation = computed(() => presentMobileHabitRow(props.summary))
@@ -33,6 +36,7 @@ const rowStyle = computed(() => ({
     class="mobile-habits-row"
     :data-tone="summary.progress.ring.tone"
     :data-selected="props.selected ? 'true' : undefined"
+    :data-compact="props.compact ? 'true' : undefined"
     :data-emphasized="summary.hasCurrentPeriodEntries || presentation.isComplete || summary.progress.ring.tone === 'error' ? 'true' : undefined"
     :style="rowStyle"
     :aria-label="`${displayTitle}. ${displayValue}${props.showCadence && presentation.cadenceLabel ? `. ${presentation.cadenceLabel}` : ''}`"
@@ -44,6 +48,7 @@ const rowStyle = computed(() => ({
       <span class="min-w-0 flex-1">
         <span class="mobile-habits-row-heading">
           <span class="mobile-habits-row-title">{{ displayTitle }}</span>
+          <span v-if="props.badge" class="mobile-habits-row-badge">{{ props.badge }}</span>
           <span v-if="showStreak && summary.streak > 0" class="mobile-habits-row-streak">
             <UIcon name="i-lucide-flame" class="size-3" />{{ summary.streak }}
           </span>

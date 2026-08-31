@@ -629,7 +629,8 @@ function selectMobileBarAt(clientX: number, clientY: number) {
   const rect = plot.getBoundingClientRect();
   if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
   const position = Math.min(.999999, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
-  selectedMobileBarIndex.value = Math.min(count - 1, Math.floor(position * count));
+  const nextIndex = Math.min(count - 1, Math.floor(position * count));
+  selectedMobileBarIndex.value = selectedMobileBarIndex.value === nextIndex ? null : nextIndex;
 }
 
 function stepSelectedMobileBar(direction: -1 | 1) {
@@ -1834,11 +1835,15 @@ const selectedMobileBarValue = computed(() => {
 const selectedMobileBarStatus = computed(() => {
   const bar = selectedMobileBar.value;
   if (!bar) return '';
-  if (!bar.hasReports && bar.end >= today.value) return 'No entry';
+  if (!bar.hasReports) return 'No entry';
+  if (bar.end < today.value) {
+    if (bar.satisfied === true || bar.color === 'success') return 'Goal met';
+    if (bar.satisfied === false || bar.color === 'error') return 'Goal not met';
+    return 'Logged';
+  }
   if (bar.color === 'success') return 'Goal met';
-  if (bar.color === 'warning') return 'In progress';
-  if (bar.color === 'error') return 'Missed';
-  return bar.hasReports ? 'Logged' : 'No entry';
+  if (bar.exceeded || bar.color === 'error') return 'Limit exceeded';
+  return 'In progress';
 });
 const canInspectPreviousMobileBar = computed(() => (selectedMobileBarIndex.value ?? 0) > 0);
 const canInspectNextMobileBar = computed(() => {

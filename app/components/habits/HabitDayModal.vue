@@ -38,6 +38,7 @@ const mobileSheetElement = ref<HTMLElement | null>(null);
 let mobileSheetPreviousFocus: HTMLElement | null = null;
 const mobileSheetDragY = ref(0);
 const mobileOverlayOpen = computed(() => Boolean(props.mobile && props.open));
+useFullscreenViewportLock(mobileOverlayOpen);
 let mobileSheetDragStartY: number | null = null;
 let mobileStepDelay: ReturnType<typeof setTimeout> | null = null;
 let mobileStepInterval: ReturnType<typeof setInterval> | null = null;
@@ -630,7 +631,6 @@ async function clearMobileDay() {
 watch(() => [props.open, props.mobile] as const, ([open, mobile], [wasOpen]) => {
   if (!import.meta.client || !mobile) return;
   if (wasOpen && !open) flushMobileAutosave();
-  document.body.style.overflow = open ? 'hidden' : '';
   if (open) {
     mobileSheetPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     void nextTick(() => mobileSheetElement.value?.focus({ preventScroll: true }));
@@ -643,7 +643,6 @@ watch(() => [props.open, props.mobile] as const, ([open, mobile], [wasOpen]) => 
 onBeforeUnmount(() => {
   stopMobileStep();
   flushMobileAutosave();
-  if (import.meta.client) document.body.style.overflow = '';
 });
 
 function handleMobileEscape(event: KeyboardEvent) {

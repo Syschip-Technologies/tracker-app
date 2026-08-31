@@ -75,24 +75,22 @@ onBeforeUnmount(() => {
     :data-tone="props.tone"
     :data-resolution="props.resolution"
   >
+    <span v-if="props.state === 'done'" class="mobile-habit-check" aria-hidden="true">
+      <UIcon name="i-lucide-check" class="size-3.5" />
+    </span>
+    <span v-else class="mobile-habit-pie" :data-resolution="props.resolution" aria-hidden="true">
+      <svg viewBox="0 0 20 20" focusable="false">
+        <circle class="mobile-habit-pie-track" cx="10" cy="10" r="6.25" />
+        <circle v-if="renderedProgress >= 100" class="mobile-habit-pie-slice" cx="10" cy="10" r="6.25" />
+        <path v-else-if="pieSlicePath" class="mobile-habit-pie-slice" :d="pieSlicePath" />
+        <circle class="mobile-habit-pie-outline" cx="10" cy="10" r="8.5" />
+      </svg>
+    </span>
     <span class="mobile-habit-copy">
       <span class="mobile-habit-title">{{ props.title }}</span>
       <span v-if="props.meta" class="mobile-habit-meta">{{ props.meta }}</span>
     </span>
-    <span class="mobile-habit-trailing">
-      <span v-if="props.state === 'done'" class="mobile-habit-check" aria-hidden="true">
-        <UIcon name="i-lucide-check" class="size-3.5" />
-      </span>
-      <span v-else class="mobile-habit-pie" :data-resolution="props.resolution" aria-hidden="true">
-        <svg viewBox="0 0 20 20" focusable="false">
-          <circle class="mobile-habit-pie-track" cx="10" cy="10" r="6.25" />
-          <circle v-if="renderedProgress >= 100" class="mobile-habit-pie-slice" cx="10" cy="10" r="6.25" />
-          <path v-else-if="pieSlicePath" class="mobile-habit-pie-slice" :d="pieSlicePath" />
-          <circle class="mobile-habit-pie-outline" cx="10" cy="10" r="8.5" />
-        </svg>
-      </span>
-      <span v-if="props.value" class="mobile-habit-value">{{ props.value }}</span>
-    </span>
+    <span v-if="props.value" class="mobile-habit-value">{{ props.value }}</span>
   </button>
 </template>
 

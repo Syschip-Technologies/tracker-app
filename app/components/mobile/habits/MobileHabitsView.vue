@@ -24,6 +24,7 @@ const props = defineProps<{
   historyLoadingByHabit?: Record<string, boolean>
   historyPreparingByHabit?: Record<string, boolean>
   historyErrorByHabit?: Record<string, string | null>
+  logDrawerOpen?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +33,7 @@ const emit = defineEmits<{
   log: [payload: { habitId: string; dateKey: string }]
   prepareDetail: [habitId: string]
   loadOlderHistory: [habitId: string]
+  resetHistory: [habitId: string]
   delete: [habitId: string]
 }>()
 
@@ -112,13 +114,17 @@ function requestDeleteHabit(habitId: string) {
 
 function handleDetailAfterLeave() {
   const action = pendingDetailAction.value
-  if (!action) return
+  if (!action) {
+    if (selectedHabitId.value) emit('resetHistory', selectedHabitId.value)
+    return
+  }
   if (action.type === 'edit') {
     if (habitFlowOpen.value) pageSuppressedForHandoff.value = false
     return
   }
   if (action.type === 'delete') {
     pendingDetailAction.value = null
+    emit('resetHistory', action.habitId)
     emit('delete', action.habitId)
   }
 }
@@ -244,6 +250,7 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
       :history-loading="selected ? Boolean(props.historyLoadingByHabit?.[selected.habit.id]) : false"
       :history-preparing="selected ? Boolean(props.historyPreparingByHabit?.[selected.habit.id]) : false"
       :history-error="selected ? props.historyErrorByHabit?.[selected.habit.id] ?? null : null"
+      :nested-overlay-open="props.logDrawerOpen"
       @log="emit('log', $event)"
       @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
       @edit="editSelectedHabit"
