@@ -1154,6 +1154,9 @@ export function useUserPreferences() {
       && currentValue.mode === nextValue.mode
       && currentValue.recentPreset === nextValue.recentPreset
       && currentValue.calendarYear === nextValue.calendarYear
+      && currentValue.mobileMode === nextValue.mobileMode
+      && currentValue.mobileRecentPreset === nextValue.mobileRecentPreset
+      && currentValue.mobileCalendarYear === nextValue.mobileCalendarYear
       && currentValue.showGoalLine === nextValue.showGoalLine
       && currentValue.showBarColors === nextValue.showBarColors
     ) {

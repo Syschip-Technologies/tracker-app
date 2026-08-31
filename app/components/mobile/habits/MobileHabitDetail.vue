@@ -76,7 +76,7 @@ const currentProgressContext = computed(() => {
 const currentStreakLabel = computed(() => {
   if (!selectedIsCurrent.value) return null
   const streak = props.summary?.streak ?? 0
-  return streak > 0 ? `${streak} ${streak === 1 ? 'day' : 'days'}` : null
+  return streak > 0 ? String(streak) : null
 })
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
 const metricCharacterUnits = computed(() => (

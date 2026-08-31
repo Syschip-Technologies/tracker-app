@@ -80,7 +80,7 @@ const configs = computed<HabitConfigVersion[]>(() => {
 const loading = ref(false);
 const error = ref<string | null>(null);
 
-const range = ref<ChartRange>({ kind: 'recent', preset: '3m' });
+const range = ref<ChartRange>({ kind: 'recent', preset: props.embedded ? '1m' : '3m' });
 const offset = ref(0);
 
 const scrollEl = ref<HTMLElement | null>(null);
@@ -91,6 +91,7 @@ const plotEl = ref<HTMLElement | null>(null);
 const mobilePlotEl = ref<HTMLElement | null>(null);
 const hoveredBarIndex = ref<number | null>(null);
 const selectedMobileBarIndex = ref<number | null>(null);
+const mobileRangePopoverOpen = ref(false);
 
 const close = () => {
   isOpen.value = false;
@@ -157,14 +158,18 @@ const rangeMode = computed<'recent' | 'calendar'>({
   set: (mode) => {
     userTouchedRange.value = true;
     if (mode === 'recent') {
-      range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
+      const savedPreset = props.embedded
+        ? savedChartPreference.value?.mobileRecentPreset
+        : savedChartPreference.value?.recentPreset;
+      range.value = { kind: 'recent', preset: savedPreset ?? pickSurfaceDefaultRecentPreset() };
       offset.value = 0;
       return;
     }
 
-    const curYear = yearFromDateKey(today.value);
-    const years = yearListDesc.value;
-    const pick = years.includes(curYear) ? curYear : (years[0] ?? curYear);
+    const savedYear = props.embedded
+      ? savedChartPreference.value?.mobileCalendarYear
+      : savedChartPreference.value?.calendarYear;
+    const pick = pickCalendarYearPreference(savedYear);
     range.value = { kind: 'calendar', preset: 'year', year: pick };
     offset.value = 0;
   }
@@ -248,6 +253,10 @@ const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean =
   return recentPresetOrder[preset] > recentPresetOrder[fit];
 };
 
+const isMobileRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean => (
+  presetMinSpanDays(preset) < cadenceSpanDays.value
+);
+
 const pickSelectableRecentPreset = (): RecentPreset => {
   const preferred = defaultPreset.value;
   if (preferred === 'all') return preferred;
@@ -261,6 +270,19 @@ const pickSelectableRecentPreset = (): RecentPreset => {
   return 'all';
 };
 
+const pickMobileDefaultRecentPreset = (): RecentPreset => {
+  if (!isMobileRecentPresetDisabled('1m')) return '1m';
+  const candidates: RecentPreset[] = ['1w', '3m', '6m', '1y', 'all'];
+  for (const preset of candidates) {
+    if (preset === 'all' || !isMobileRecentPresetDisabled(preset)) return preset;
+  }
+  return 'all';
+};
+
+const pickSurfaceDefaultRecentPreset = (): RecentPreset => (
+  props.embedded ? pickMobileDefaultRecentPreset() : pickSelectableRecentPreset()
+);
+
 const normalizeRecentRangeSelection = () => {
   if (range.value.kind !== 'recent') return;
   const preset = range.value.preset;
@@ -271,10 +293,14 @@ const normalizeRecentRangeSelection = () => {
   // matches the visible clamped window), falling back to the best selectable
   // preset.
   if (presetMinSpanDays(preset) < cadenceSpanDays.value) {
-    range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
+    range.value = { kind: 'recent', preset: pickSurfaceDefaultRecentPreset() };
     offset.value = 0;
     return;
   }
+
+  // Mobile keeps the chosen time scale even when a new habit has less history;
+  // the data window can still clamp safely to the habit's actual lifetime.
+  if (props.embedded) return;
 
   const fit = smallestFullFitPreset.value;
   if (fit && recentPresetOrder[preset] > recentPresetOrder[fit]) {
@@ -284,7 +310,7 @@ const normalizeRecentRangeSelection = () => {
   }
 
   if (!isRecentPresetDisabled(preset)) return;
-  range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
+  range.value = { kind: 'recent', preset: pickSurfaceDefaultRecentPreset() };
   offset.value = 0;
 };
 
@@ -302,11 +328,11 @@ const selectCalendarYear = (year: number) => {
 };
 
 const mobileRecentRangeItems = computed(() => ([
-  { label: '1W', value: '1w', disabled: isRecentPresetDisabled('1w') },
-  { label: '1M', value: '1m', disabled: isRecentPresetDisabled('1m') },
-  { label: '3M', value: '3m', disabled: isRecentPresetDisabled('3m') },
-  { label: '6M', value: '6m', disabled: isRecentPresetDisabled('6m') },
-  { label: '1Y', value: '1y', disabled: isRecentPresetDisabled('1y') },
+  { label: '1W', value: '1w', disabled: isMobileRecentPresetDisabled('1w') },
+  { label: '1M', value: '1m', disabled: isMobileRecentPresetDisabled('1m') },
+  { label: '3M', value: '3m', disabled: isMobileRecentPresetDisabled('3m') },
+  { label: '6M', value: '6m', disabled: isMobileRecentPresetDisabled('6m') },
+  { label: '1Y', value: '1y', disabled: isMobileRecentPresetDisabled('1y') },
   { label: 'All', value: 'all', disabled: false }
 ]));
 
@@ -325,7 +351,11 @@ const mobileRangeModes: Array<{ label: string; value: 'recent' | 'calendar' }> =
 function selectMobileRecentRange(value: unknown) {
   if (typeof value !== 'string') return;
   if (!['1w', '1m', '3m', '6m', '1y', 'all'].includes(value)) return;
-  selectRecentPreset(value as RecentPreset);
+  const preset = value as RecentPreset;
+  if (preset !== 'all' && isMobileRecentPresetDisabled(preset)) return;
+  userTouchedRange.value = true;
+  range.value = { kind: 'recent', preset };
+  offset.value = 0;
 }
 
 function selectMobileCalendarYear(value: unknown) {
@@ -409,12 +439,15 @@ const applySavedChartPreference = () => {
   const saved = savedChartPreference.value;
   showGoalLine.value = saved?.showGoalLine ?? true;
   showBarColors.value = saved?.showBarColors ?? true;
+  const savedMode = props.embedded ? saved?.mobileMode : saved?.mode;
+  const savedRecentPreset = props.embedded ? saved?.mobileRecentPreset : saved?.recentPreset;
+  const savedCalendarYear = props.embedded ? saved?.mobileCalendarYear : saved?.calendarYear;
 
-  if (saved?.mode === 'calendar') {
+  if (savedMode === 'calendar') {
     range.value = {
       kind: 'calendar',
       preset: 'year',
-      year: pickCalendarYearPreference(saved.calendarYear)
+      year: pickCalendarYearPreference(savedCalendarYear)
     };
     offset.value = 0;
     userTouchedRange.value = true;
@@ -423,7 +456,7 @@ const applySavedChartPreference = () => {
 
   range.value = {
     kind: 'recent',
-    preset: saved?.recentPreset ?? pickSelectableRecentPreset()
+    preset: savedRecentPreset ?? pickSurfaceDefaultRecentPreset()
   };
   offset.value = 0;
   userTouchedRange.value = !!saved;
@@ -433,15 +466,23 @@ const persistChartPreference = () => {
   const habitId = activeHabit.value?.id?.trim();
   if (!habitId) return;
   const saved = savedChartPreference.value;
+  const currentMode = range.value.kind === 'calendar' ? 'calendar' : 'recent';
 
   setHabitChartModalPreference(habitId, {
-    mode: range.value.kind === 'calendar' ? 'calendar' : 'recent',
-    recentPreset: range.value.kind === 'recent'
+    mode: props.embedded ? (saved?.mode ?? 'recent') : currentMode,
+    recentPreset: !props.embedded && range.value.kind === 'recent'
       ? range.value.preset
       : (saved?.recentPreset ?? defaultPreset.value),
-    calendarYear: range.value.kind === 'calendar'
+    calendarYear: !props.embedded && range.value.kind === 'calendar'
       ? range.value.year
       : (saved?.calendarYear ?? pickCalendarYearPreference(null)),
+    mobileMode: props.embedded ? currentMode : (saved?.mobileMode ?? 'recent'),
+    mobileRecentPreset: props.embedded && range.value.kind === 'recent'
+      ? range.value.preset
+      : (saved?.mobileRecentPreset ?? pickMobileDefaultRecentPreset()),
+    mobileCalendarYear: props.embedded && range.value.kind === 'calendar'
+      ? range.value.year
+      : (saved?.mobileCalendarYear ?? pickCalendarYearPreference(null)),
     showGoalLine: showGoalLine.value,
     showBarColors: showBarColors.value
   });
@@ -626,7 +667,8 @@ function selectMobileBarAt(clientX: number, clientY: number) {
   const plot = mobilePlotEl.value;
   const count = mobileBars.value.length;
   if (!plot || !count) return;
-  const rect = plot.getBoundingClientRect();
+  const drawable = plot.querySelector<HTMLElement>('.mobile-embedded-chart-drawable');
+  const rect = (drawable ?? plot).getBoundingClientRect();
   if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
   const position = Math.min(.999999, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
   const nextIndex = Math.min(count - 1, Math.floor(position * count));
@@ -813,9 +855,20 @@ const mobileLabelIndices = computed(() => {
 const showMobileBarLabel = (index: number) => mobileLabelIndices.value.has(index);
 const mobileChartMaximum = computed(() => Math.max(1, yMax.value));
 const mobileBarHeight = (bar: ChartBar) => `${Math.max(bar.actual > 0 ? 4 : 1, (bar.actual / mobileChartMaximum.value) * 100)}%`;
-const mobileGoalHeight = computed(() => {
+const mobileGoalRatio = computed(() => {
   const goal = goalValue.value;
-  return goal == null ? null : `${Math.min(100, Math.max(0, (goal / mobileChartMaximum.value) * 100))}%`;
+  return goal == null ? null : Math.min(1, Math.max(0, goal / mobileChartMaximum.value));
+});
+const mobileGoalHeight = computed(() => {
+  const ratio = mobileGoalRatio.value;
+  return ratio == null ? null : `${ratio * 100}%`;
+});
+const mobileGoalLabelEdge = computed(() => {
+  const ratio = mobileGoalRatio.value;
+  if (ratio == null) return undefined;
+  if (ratio >= .96) return 'top';
+  if (ratio <= .04) return 'bottom';
+  return undefined;
 });
 const mobileAxisTicks = computed(() => {
   const ticks = yTicks.value;
@@ -1838,6 +1891,10 @@ const selectedMobileBarValue = computed(() => {
   const value = barHoverText(bar);
   return bar.sourceCount > 1 ? `Avg ${value}` : value;
 });
+const selectedMobileBarLabelSize = computed(() => {
+  const units = selectedMobileBarValue.value.length + (selectedMobileBarDate.value.length * 0.65);
+  return units > 32 ? 'xs' : units > 24 ? 'sm' : 'md';
+});
 watch(
   [() => activeHabit.value?.id, () => windowFromTo.value?.from, () => windowFromTo.value?.to],
   () => { selectedMobileBarIndex.value = null; }
@@ -2381,7 +2438,7 @@ watch(
     // previous habit's calendar/rolling selection) while we hydrate meta/cache.
     // This uses the best-available default (falls back to habit.startDate until
     // meta is loaded), and may be refined later in this open() flow.
-    range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
+    range.value = { kind: 'recent', preset: pickSurfaceDefaultRecentPreset() };
     offset.value = 0;
     try {
       await nextTick();
@@ -2437,7 +2494,7 @@ watch(
 );
 
 watch(
-  defaultPreset,
+  () => props.embedded ? pickMobileDefaultRecentPreset() : defaultPreset.value,
   (next) => {
     if (!isOpen.value) return;
     if (initializing.value) return;
@@ -2598,8 +2655,9 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     />
     <div class="mobile-chart-range-controls">
       <UPopover
+        v-model:open="mobileRangePopoverOpen"
         :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
-        :ui="{ content: 'w-52 p-0' }"
+        :ui="{ content: 'z-[95] w-52 p-0' }"
       >
         <UButton
           :label="mobileRangeModeLabel"
@@ -2678,7 +2736,15 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       </div>
       <div class="mobile-embedded-chart-frame">
         <div class="mobile-embedded-chart-y-axis" aria-hidden="true">
-          <span v-for="tick in mobileAxisTicks" :key="tick.value">{{ tick.label }}</span>
+          <div class="mobile-embedded-chart-y-scale">
+            <span v-for="tick in mobileAxisTicks" :key="tick.value">{{ tick.label }}</span>
+            <strong
+              v-if="showGoalLine && mobileGoalHeight"
+              class="mobile-embedded-chart-goal-label"
+              :data-edge="mobileGoalLabelEdge"
+              :style="{ bottom: mobileGoalHeight }"
+            >{{ goalValue == null ? 'Goal' : formatAxisValue(goalValue) }}</strong>
+          </div>
         </div>
         <div
           ref="mobilePlotEl"
@@ -2690,29 +2756,32 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           :aria-label="selectedMobileBar ? `${selectedMobileBarDate}, ${selectedMobileBarValue}` : 'Habit chart. Tap a bar to inspect its value.'"
           @keydown="onMobilePlotKeydown"
         >
-          <span v-if="showGoalLine && mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }"><small>{{ goalValue == null ? 'Goal' : formatAxisValue(goalValue) }}</small></span>
-          <div
-            v-for="(bar, index) in mobileBars"
-            :key="`${bar.start}:${bar.end}`"
-            class="mobile-embedded-chart-column"
-            :data-selected="selectedMobileBarIndex === index ? 'true' : undefined"
-            :data-edge="index === 0 ? 'start' : index === mobileBars.length - 1 ? 'end' : undefined"
-            :style="{ '--mobile-chart-bar-height': mobileBarHeight(bar) }"
-          >
-            <span
-              v-if="selectedMobileBarIndex === index"
-              class="mobile-embedded-chart-value-label"
-              :data-tone="showBarColors ? bar.color : 'neutral'"
-              aria-hidden="true"
+          <div class="mobile-embedded-chart-drawable" :style="{ '--mobile-chart-columns': mobileBars.length }">
+            <span v-if="showGoalLine && mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }" />
+            <div
+              v-for="(bar, index) in mobileBars"
+              :key="`${bar.start}:${bar.end}`"
+              class="mobile-embedded-chart-column"
+              :data-selected="selectedMobileBarIndex === index ? 'true' : undefined"
+              :data-edge="index === 0 ? 'start' : index === mobileBars.length - 1 ? 'end' : undefined"
+              :style="{ '--mobile-chart-bar-height': mobileBarHeight(bar) }"
             >
-              <small>{{ selectedMobileBarDate }}</small>
-              <strong>{{ selectedMobileBarValue }}</strong>
-            </span>
-            <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: 'var(--mobile-chart-bar-height)' }" />
-            <small v-if="showMobileBarLabel(index)" class="mobile-embedded-chart-x-label">
-              <span>{{ formatMobileAxisDateParts(bar.start).day }}</span>
-              <span>{{ formatMobileAxisDateParts(bar.start).month }}</span>
-            </small>
+              <span
+                v-if="selectedMobileBarIndex === index"
+                class="mobile-embedded-chart-value-label"
+                :data-tone="showBarColors ? bar.color : 'neutral'"
+                :data-size="selectedMobileBarLabelSize"
+                aria-hidden="true"
+              >
+                <small>{{ selectedMobileBarDate }}</small>
+                <strong>{{ selectedMobileBarValue }}</strong>
+              </span>
+              <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: 'var(--mobile-chart-bar-height)' }" />
+              <small v-if="showMobileBarLabel(index)" class="mobile-embedded-chart-x-label">
+                <span>{{ formatMobileAxisDateParts(bar.start).day }}</span>
+                <span>{{ formatMobileAxisDateParts(bar.start).month }}</span>
+              </small>
+            </div>
           </div>
         </div>
       </div>

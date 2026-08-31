@@ -1,12 +1,3 @@
-:global(.dark) .mobile-habits-row[data-emphasized="true"][data-tone="success"] {
-  --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-done) 10%, var(--mobile-ledger-card));
-}
-:global(.dark) .mobile-habits-row[data-emphasized="true"][data-tone="warning"] {
-  --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-progress) 9%, var(--mobile-ledger-card));
-}
-:global(.dark) .mobile-habits-row[data-emphasized="true"][data-tone="error"] {
-  --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-behind) 10%, var(--mobile-ledger-card));
-}
 .mobile-habits-row {
   --mobile-habit-row-accent: var(--mobile-ledger-faint);
   --mobile-habit-row-surface: var(--mobile-ledger-card);
@@ -28,9 +19,9 @@
 .mobile-habits-row[data-current="true"] { border-color: var(--ui-primary); }
 .mobile-habits-row[data-selected="true"] { border-color: var(--ui-primary); border-style: dashed; }
 .mobile-habits-row[data-current="true"][data-selected="true"] { border-style: solid; }
-.mobile-habits-row[data-emphasized="true"][data-tone="success"] { --mobile-habit-row-accent: var(--home-habit-accent-done); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-done) 7%, var(--mobile-ledger-card)); }
-.mobile-habits-row[data-emphasized="true"][data-tone="warning"] { --mobile-habit-row-accent: var(--home-habit-accent-progress); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-progress) 6%, var(--mobile-ledger-card)); }
-.mobile-habits-row[data-emphasized="true"][data-tone="error"] { --mobile-habit-row-accent: var(--home-habit-accent-behind); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-behind) 6%, var(--mobile-ledger-card)); }
+.mobile-habits-row[data-emphasized="true"][data-tone="success"] { --mobile-habit-row-accent: var(--home-habit-accent-done); --mobile-habit-row-surface: var(--habit-card-fill-success); }
+.mobile-habits-row[data-emphasized="true"][data-tone="warning"] { --mobile-habit-row-accent: var(--home-habit-accent-progress); --mobile-habit-row-surface: var(--habit-card-fill-warning); }
+.mobile-habits-row[data-emphasized="true"][data-tone="error"] { --mobile-habit-row-accent: var(--home-habit-accent-behind); --mobile-habit-row-surface: var(--habit-card-fill-error); }
 .mobile-habits-row-content { position: relative; z-index: 1; min-height: 49px; display: flex; align-items: center; gap: 9px; padding: 9px 10px; }
 .mobile-habits-row-icon {
   width: 27px;
