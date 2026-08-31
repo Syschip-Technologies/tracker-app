@@ -31,7 +31,7 @@ const confirmSignOut = async () => {
 
 <template>
   <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
-    <div class="min-h-full flex flex-col px-[var(--mobile-page-x)] pb-7 pt-2.5 [&_.mobile-section-label]:text-center max-[370px]:[--mobile-page-x:14px] gap-5 [&_.mobile-row-icon]:h-[34px] [&_.mobile-row-icon]:w-6 [&_.mobile-row-icon]:rounded-none [&_.mobile-row-icon]:border-0 [&_.mobile-row-icon]:bg-transparent">
+    <div class="min-h-full flex flex-col gap-5 px-[var(--mobile-page-x)] pb-7 pt-2.5 [&_.mobile-section-label]:text-center max-[370px]:[--mobile-page-x:14px]">
       <MobileSettingsHeader title="Settings" />
 
       <UButton
@@ -49,15 +49,15 @@ const confirmSignOut = async () => {
       </UButton>
 
       <MobileRowGroup label="Customise">
-        <MobileListRow title="Appearance" description="Theme, palette and type" icon="i-lucide-paintbrush-vertical" @click="navigateTo(destination('/app/settings/appearance'))" />
-        <MobileListRow title="Journal" description="Reading, week start and statuses" icon="i-lucide-notebook-pen" @click="navigateTo(destination('/app/settings/journal'))" />
-        <MobileListRow title="Habits" description="Progress, streaks and sections" icon="i-lucide-circle-check-big" @click="navigateTo(destination('/app/settings/habits'))" />
-        <MobileListRow title="My Story" description="Life progress and descriptions" icon="ri:signpost-line" @click="navigateTo(destination('/app/settings/story'))" />
+        <MobileListRow title="Appearance" description="Theme, palette and type" icon="i-lucide-paintbrush-vertical" icon-style="plain" @click="navigateTo(destination('/app/settings/appearance'))" />
+        <MobileListRow title="Journal" description="Reading, week start and statuses" icon="i-lucide-notebook-pen" icon-style="plain" @click="navigateTo(destination('/app/settings/journal'))" />
+        <MobileListRow title="Habits" description="Progress, streaks and sections" icon="i-lucide-circle-check-big" icon-style="plain" @click="navigateTo(destination('/app/settings/habits'))" />
+        <MobileListRow title="My Story" description="Life progress and descriptions" icon="ri:signpost-line" icon-style="plain" @click="navigateTo(destination('/app/settings/story'))" />
       </MobileRowGroup>
 
       <MobileRowGroup label="Account">
-        <MobileListRow v-if="showNotifications" title="Notifications" description="Push permission and device status" icon="i-lucide-bell" @click="navigateTo(destination('/app/settings/notifications'))" />
-        <MobileListRow :title="isDemoMode ? 'Exit Demo' : 'Sign Out'" icon="i-lucide-log-out" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
+        <MobileListRow v-if="showNotifications" title="Notifications" description="Push permission and device status" icon="i-lucide-bell" icon-style="plain" @click="navigateTo(destination('/app/settings/notifications'))" />
+        <MobileListRow :title="isDemoMode ? 'Exit Demo' : 'Sign Out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>
     </div>
   </MobileScrollSurface>

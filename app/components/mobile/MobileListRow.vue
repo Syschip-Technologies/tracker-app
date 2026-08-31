@@ -7,10 +7,12 @@ withDefaults(defineProps<{
   meta?: string
   destructive?: boolean
   disabled?: boolean
+  iconStyle?: 'tile' | 'plain'
 }>(), {
   trailingIcon: 'i-lucide-chevron-right',
   destructive: false,
-  disabled: false
+  disabled: false,
+  iconStyle: 'tile'
 })
 </script>
 
@@ -22,7 +24,7 @@ withDefaults(defineProps<{
     :disabled="disabled"
   >
     <slot name="leading">
-      <span v-if="icon" class="mobile-row-icon">
+      <span v-if="icon" class="mobile-row-icon" :class="iconStyle === 'plain' ? 'mobile-row-icon--plain' : undefined">
         <UIcon :name="icon" class="size-5" aria-hidden="true" />
       </span>
     </slot>

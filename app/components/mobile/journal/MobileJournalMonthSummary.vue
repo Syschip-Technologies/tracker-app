@@ -30,13 +30,16 @@ const visibleStatuses = computed(() => (
 ))
 const hasMoreStatuses = computed(() => props.overview.statusSeries.length > 1)
 
-const summaryAccentColor = (swatch: Parameters<typeof journalSwatchColorValue>[0]) =>
-  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 78%, var(--mobile-ledger-heading))`
+const summaryStatusTextColor = (swatch: Parameters<typeof journalSwatchColorValue>[0]) =>
+  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--mobile-journal-summary-status-text-strength), var(--mobile-journal-summary-status-anchor))`
+
+const summaryStatusLineColor = (swatch: Parameters<typeof journalSwatchColorValue>[0]) =>
+  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--mobile-journal-summary-status-line-strength), var(--mobile-journal-summary-status-anchor))`
 
 const segmentStyle = (count: number, total: number, swatch: Parameters<typeof journalSwatchColorValue>[0]) => ({
   flexGrow: Math.max(count, 0),
   flexBasis: total > 0 ? `${(count / total) * 100}%` : '0%',
-  backgroundColor: summaryAccentColor(swatch)
+  backgroundColor: summaryStatusLineColor(swatch)
 })
 </script>
 
@@ -61,7 +64,7 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
             <span class="min-w-0 truncate text-[10px] text-[color:var(--mobile-ledger-muted)]">
               <template v-for="(option, index) in series.options.filter(item => item.count > 0)" :key="option.id">
                 <span v-if="index" aria-hidden="true"> · </span>
-                <span :style="{ color: summaryAccentColor(option.swatch) }">{{ option.label }} {{ option.count }}</span>
+                <span :style="{ color: summaryStatusTextColor(option.swatch) }">{{ option.label }} {{ option.count }}</span>
               </template>
             </span>
           </div>
@@ -104,7 +107,7 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
             :key="tag.id"
             class="inline-flex h-7 items-center gap-1.5 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-2.5 text-[11px] font-bold text-[color:var(--mobile-ledger-text)]"
           >
-            <span class="size-1.5 rounded-full" :style="{ backgroundColor: summaryAccentColor(tag.swatch) }" />
+            <span class="size-1.5 rounded-full" :style="{ backgroundColor: summaryStatusLineColor(tag.swatch) }" />
             {{ tag.label }}
             <span class="font-medium text-[color:var(--mobile-ledger-muted)]">{{ tag.count }}</span>
           </span>
