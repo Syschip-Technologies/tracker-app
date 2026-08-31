@@ -21,12 +21,17 @@ const props = defineProps<{
   loading?: boolean
   error?: string | null
   showStreakPill?: boolean
+  historyLoadingByHabit?: Record<string, boolean>
+  historyPreparingByHabit?: Record<string, boolean>
+  historyErrorByHabit?: Record<string, string | null>
 }>()
 
 const emit = defineEmits<{
   add: []
   manage: []
   log: [payload: { habitId: string; dateKey: string }]
+  prepareDetail: [habitId: string]
+  loadOlderHistory: [habitId: string]
   delete: [habitId: string]
 }>()
 
@@ -72,6 +77,7 @@ function openDetail(card: HabitCardSummary) {
   selectedSnapshot.value = card
   selectedHabitId.value = card.habit.id
   detailOpen.value = true
+  emit('prepareDetail', card.habit.id)
 }
 
 async function waitForOverlayPaint() {
@@ -235,7 +241,11 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
       v-model:open="detailOpen"
       :summary="selected"
       :preserve-state-on-close="editReturnPending"
+      :history-loading="selected ? Boolean(props.historyLoadingByHabit?.[selected.habit.id]) : false"
+      :history-preparing="selected ? Boolean(props.historyPreparingByHabit?.[selected.habit.id]) : false"
+      :history-error="selected ? props.historyErrorByHabit?.[selected.habit.id] ?? null : null"
       @log="emit('log', $event)"
+      @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
       @edit="editSelectedHabit"
       @delete="requestDeleteHabit"
       @after:enter="handleDetailAfterEnter"

@@ -19,6 +19,7 @@ import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
 import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
+import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
 
 definePageMeta({ appView: 'habits' });
 
@@ -32,6 +33,11 @@ const { ready: authBootstrapReady } = useAuthBootstrap();
 const supabaseUser = useSupabaseUser();
 const supabaseSession = useSupabaseSession();
 const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
+const {
+  configsByHabitId,
+  errorByHabitId: habitDetailDataErrorByHabitId,
+  ensureLoaded: ensureHabitDetailDataLoaded
+} = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit, open: openHabitsManager } = useHabitsManager();
 const { isDemoMode } = useDemoMode();
@@ -69,7 +75,6 @@ const inProgressExpanded = useState('habits.section.in-progress.expanded', () =>
 const completedExpanded = useState('habits.section.completed.expanded', () => true);
 const behindExpanded = useState('habits.section.behind.expanded', () => true);
 
-const dayFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
@@ -116,7 +121,12 @@ const confirmDeleting = computed(() => {
 
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 const HABIT_HISTORY_VISIBLE_BARS = 7;
+const MOBILE_HISTORY_BATCH_SIZE = 12;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
+const mobileHistoryLimitByHabit = ref<Record<string, number>>({});
+const mobileHistoryPreparingByHabit = ref<Record<string, boolean>>({});
+const mobileHistoryLoadingByHabit = ref<Record<string, boolean>>({});
+const mobileHistoryErrorByHabit = ref<Record<string, string | null>>({});
 const habitCardGridBaseClass = 'mx-auto grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
 
 function habitCardGridClassFor(count: number): string {
@@ -434,6 +444,16 @@ function formatProgressSummary(habit: Habit, actual: number, required: number | 
   return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} to go`;
 }
 
+function effectiveHabitForDate(habit: Habit, dateKey: string): Habit {
+  if (isExampleHabit(habit)) return habit;
+  const config = resolveHabitConfigForDate(
+    configsByHabitId.value[habit.id] ?? [],
+    dateKey,
+    habit.currentConfig
+  );
+  return habitWithConfig(habit, config);
+}
+
 function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null): { actual: number; required: number | null } {
   const config = habit.currentConfig;
   if (!config) return { actual: 0, required: null };
@@ -513,16 +533,6 @@ function compactProgressTokensForHabit(habit: Habit, actual: number, required: n
 function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
   const tokens = compactProgressTokensForHabit(habit, actual, required);
   return tokens.goalLabel ? `${tokens.actualLabel}/${tokens.goalLabel}` : tokens.actualLabel;
-}
-
-function historySummaryForDay(habit: Habit, dateKey: string, entry: HabitEntry | undefined | null) {
-  const { actual, required } = dayActualAndRequired(habit, entry);
-  const tokens = compactProgressTokensForHabit(habit, actual, required);
-  return {
-    title: dayFormatter.format(parseDateKey(dateKey)),
-    detail: compactProgressSummaryForHabit(habit, actual, required),
-    ...tokens
-  };
 }
 
 function historySummaryForPeriod(habit: Habit, start: string, end: string, actual: number, required: number | null) {
@@ -705,9 +715,10 @@ function markerVisualForDay(
   dateKey: string,
   periodStatus: ReturnType<typeof getHabitPeriodStatus>
 ): HabitPeriodMarker {
+  const dayHabit = effectiveHabitForDate(habit, dateKey);
   const entry = entryForHabitDate(habit, dateKey);
   const hasReport = hasEntryReport(entry);
-  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const direction = normalizeDirection(dayHabit.currentConfig?.direction);
   const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
   const canBackfillCurrentCadenceWindow =
     usesMultiDayCadence(habit)
@@ -717,7 +728,8 @@ function markerVisualForDay(
     && dateKey <= todayKey.value;
   const isInactive = (!canBackfillCurrentCadenceWindow && dateKey < habit.startDate) || !!(habit.endDate && dateKey > habit.endDate);
   const isFuture = dateKey > todayKey.value;
-  const { actual, required } = dayActualAndRequired(habit, entry);
+  const { actual, required } = dayActualAndRequired(dayHabit, entry);
+  const progressTokens = compactProgressTokensForHabit(dayHabit, actual, required);
   const decision = getPeriodDecisionState(habit, periodStatus);
   const periodVisualTone = getHabitPeriodVisualState(
     habit,
@@ -737,7 +749,7 @@ function markerVisualForDay(
 
   if (!isInactive && !isFuture) {
     if (!usesMultiDayCadence(habit)) {
-      const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
+      const dayState = getHabitDayTileState(dayHabit, entry, dateKey, todayKey.value);
       tone = dayState.color;
       fill = markerFillForUi(
         dayState.fill
@@ -748,7 +760,7 @@ function markerVisualForDay(
         )
       );
       overFill = dayState.exceeded ? markerFillForUi(1) : 0;
-    } else if (direction === 'at-least' && isCountStyleHabit(habit)) {
+    } else if (direction === 'at-least' && isCountStyleHabit(dayHabit)) {
       if (actual > 0) {
         fill = markerFillForUi(1);
         tone = 'success';
@@ -799,7 +811,7 @@ function markerVisualForDay(
         overFill = decision.successDecided && ratio > 1 ? markerFillForUi(ratio - 1) : 0;
       }
     } else {
-      const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
+      const dayState = getHabitDayTileState(dayHabit, entry, dateKey, todayKey.value);
       fill = markerFillForUi(dayState.fill ?? 0);
       tone = dayState.color;
     }
@@ -816,7 +828,10 @@ function markerVisualForDay(
     key: dateKey,
     label: weekdayShortLabel(dateKey),
     dateLabel: String(parseDateKey(dateKey).getDate()),
-    tooltip: isInactive ? 'Outside schedule' : compactProgressSummaryForHabit(habit, actual, required),
+    tooltip: isInactive ? 'Outside schedule' : compactProgressSummaryForHabit(dayHabit, actual, required),
+    actualLabel: progressTokens.actualLabel,
+    goalLabel: progressTokens.goalLabel,
+    hasReport,
     tone,
     fill,
     overFill,
@@ -862,81 +877,24 @@ function historyPeriodLabelForCount(habit: Habit, count: number): string {
   return `Last ${safeCount} ${safeCount === 1 ? 'period' : 'periods'}`;
 }
 
-function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
-  const items: HabitHistoryItem[] = [];
-  const entries = entriesForHabit(habit);
-  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
-  const currentDecision = getPeriodDecisionState(habit, currentStatus);
-  // Always render a 10-day pulse, padding with inactive slots before the habit start date.
-  const visibleDays = 9;
-
-  for (let offset = visibleDays; offset >= 0; offset -= 1) {
-    const dateKey = addDays(todayKey.value, -offset);
-    if (dateKey < habit.startDate) continue;
-    if (habit.endDate && dateKey > habit.endDate) continue;
-    const status = getHabitPeriodStatus(habit, entries, dateKey, periodOptions.value);
-    const decision = getPeriodDecisionState(habit, status);
-    const visualTone = getHabitPeriodVisualState(habit, entries, dateKey, todayKey.value, periodOptions.value).color;
-    const progress = progressDisplayForPeriod(
-      habit,
-      status.actual,
-      status.required,
-      status.start,
-      status.end,
-      decision,
-      status.hasReports,
-      visualTone
-    );
-    const marker = markerVisualForDay(habit, dateKey, status);
-    const isCurrent = marker.isToday;
-    const tone = marker.tone;
-    const tooltip = marker.isInactive
-      ? {
-          title: dayFormatter.format(parseDateKey(dateKey)),
-          detail: 'Outside schedule',
-          ...compactProgressTokensForHabit(habit, status.actual, status.required)
-        }
-      : historySummaryForDay(habit, dateKey, entryForHabitDate(habit, dateKey));
-
-    items.push({
-      key: dateKey,
-      label: dayFormatter.format(parseDateKey(dateKey)),
-      tooltipTitle: tooltip.title,
-      tooltipDetail: tooltip.detail,
-      actualLabel: tooltip.actualLabel,
-      goalLabel: tooltip.goalLabel,
-      tone,
-      actualValue: status.actual,
-      hasReports: status.hasReports,
-      progress,
-      isCurrent,
-      isUndecided: isCurrent && currentDecision.undecided,
-      isPassed: tone === 'success',
-      isInactive: marker.isInactive
-    });
-  }
-
-  return items;
-}
-
-function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistoryItem[] {
+function buildMultiDayHistory(habit: Habit, entries: HabitEntry[], limit: number): HabitHistoryItem[] {
   const items: HabitHistoryItem[] = [];
   const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
   let cursor = addDays(currentBounds.start, -1);
-  const completedPeriods: Array<{ start: string; end: string }> = [];
+  const completedPeriods: Array<{ start: string; end: string; habit: Habit }> = [];
   let guard = 0;
 
-  // Render up to 9 completed cadence windows that overlap the habit schedule.
-  while (completedPeriods.length < 9 && guard < 60) {
+  while (completedPeriods.length < Math.max(0, limit - 1) && guard < Math.max(60, limit * 6)) {
     if (cursor < habit.startDate) break;
-    const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
+    const periodHabit = effectiveHabitForDate(habit, cursor);
+    const bounds = getHabitPeriodBounds(periodHabit, cursor, periodOptions.value);
     if (habit.endDate && bounds.start > habit.endDate) {
       cursor = addDays(bounds.start, -1);
       guard += 1;
       continue;
     }
     if (bounds.end < habit.startDate) break;
-    completedPeriods.unshift(bounds);
+    completedPeriods.unshift({ ...bounds, habit: periodHabit });
     cursor = addDays(bounds.start, -1);
     guard += 1;
   }
@@ -944,12 +902,13 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   for (const bounds of completedPeriods) {
     if (bounds.end < habit.startDate) continue;
     if (habit.endDate && bounds.start > habit.endDate) continue;
-    const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
-    const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
+    const periodHabit = bounds.habit;
+    const status = getHabitPeriodStatus(periodHabit, entries, bounds.end, periodOptions.value);
+    const visual = getHabitPeriodStackState(periodHabit, entries, bounds.end, todayKey.value, periodOptions.value);
     const tone = visual?.color || 'neutral';
-    const decision = getPeriodDecisionState(habit, status);
+    const decision = getPeriodDecisionState(periodHabit, status);
     const progress = progressDisplayForPeriod(
-      habit,
+      periodHabit,
       status.actual,
       status.required,
       bounds.start,
@@ -958,10 +917,12 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       status.hasReports,
       tone
     );
-    const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
+    const tooltip = historySummaryForPeriod(periodHabit, bounds.start, bounds.end, status.actual, status.required);
 
     items.push({
       key: `${bounds.start}:${bounds.end}`,
+      startDate: bounds.start,
+      endDate: bounds.end,
       label: formatHabitPeriodLabel(bounds.start, bounds.end),
       tooltipTitle: tooltip.title,
       tooltipDetail: tooltip.detail,
@@ -984,6 +945,8 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
 
   items.push({
     key: `current:${currentBounds.start}:${currentBounds.end}`,
+    startDate: currentBounds.start,
+    endDate: currentBounds.end,
     label: formatHabitPeriodLabel(currentBounds.start, currentBounds.end),
     tooltipTitle: currentTooltip.title,
     tooltipDetail: currentTooltip.detail,
@@ -1010,8 +973,11 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   return items;
 }
 
-function buildHistory(habit: Habit, entries: HabitEntry[]): HabitHistoryItem[] {
-  return usesMultiDayCadence(habit) ? buildMultiDayHistory(habit, entries) : buildSingleDayHistory(habit);
+function buildHistory(habit: Habit, entries: HabitEntry[], limit: number): HabitHistoryItem[] {
+  // Walk historical windows using the configuration effective at each cursor.
+  // This also handles cadence changes (for example weekly -> daily) without
+  // forcing all older entries into the current cadence shape.
+  return buildMultiDayHistory(habit, entries, limit);
 }
 
 function progressLayoutFor(start: string, end: string): HabitProgressLayout {
@@ -1130,7 +1096,10 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     currentVisualTone
   );
   const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
-  const historyItems = buildHistory(habit, entries).slice(-HABIT_HISTORY_VISIBLE_BARS);
+  const historyLimit = mobileHistoryLimitByHabit.value[habit.id] ?? HABIT_HISTORY_VISIBLE_BARS;
+  const historyItems = buildHistory(habit, entries, historyLimit);
+  const oldestHistoryItem = historyItems[0] ?? null;
+  const historyHasMore = Boolean(oldestHistoryItem && oldestHistoryItem.startDate > habit.startDate);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
   const historyVisibleCount = historyItems.length;
@@ -1163,6 +1132,7 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     historyEmpty,
     historyVisual: historyVisualForHabit(habit),
     historyItems,
+    historyHasMore,
     primaryActionLabel: 'Log'
   };
 }
@@ -1344,6 +1314,78 @@ function openMobileHabitLog(payload: { habitId: string; dateKey: string }) {
   void openTodayModal(payload.habitId, payload.dateKey)
 }
 
+function historyWindowStart(habit: Habit, itemLimit: number): string {
+  const current = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value)
+  let earliest = current.start
+  let cursor = addDays(current.start, -1)
+  let remaining = Math.max(0, itemLimit - 1)
+  let guard = 0
+
+  while (remaining > 0 && cursor >= habit.startDate && guard < Math.max(60, itemLimit * 6)) {
+    const periodHabit = effectiveHabitForDate(habit, cursor)
+    const bounds = getHabitPeriodBounds(periodHabit, cursor, periodOptions.value)
+    earliest = bounds.start
+    cursor = addDays(bounds.start, -1)
+    remaining -= 1
+    guard += 1
+  }
+
+  return earliest < habit.startDate ? habit.startDate : earliest
+}
+
+async function prepareMobileHabitDetail(habitId: string) {
+  if (!habitId || isExampleHabit({ id: habitId })) return
+  if (Array.isArray(configsByHabitId.value[habitId])) return
+  mobileHistoryPreparingByHabit.value = { ...mobileHistoryPreparingByHabit.value, [habitId]: true }
+  mobileHistoryErrorByHabit.value = { ...mobileHistoryErrorByHabit.value, [habitId]: null }
+  try {
+    await ensureHabitDetailDataLoaded(habitId)
+    if (!Array.isArray(configsByHabitId.value[habitId])) {
+      throw new Error(habitDetailDataErrorByHabitId.value[habitId] || 'Could not load habit history')
+    }
+  } catch (error) {
+    mobileHistoryErrorByHabit.value = {
+      ...mobileHistoryErrorByHabit.value,
+      [habitId]: error instanceof Error ? error.message : 'Could not load habit history'
+    }
+  } finally {
+    mobileHistoryPreparingByHabit.value = { ...mobileHistoryPreparingByHabit.value, [habitId]: false }
+  }
+}
+
+async function loadOlderMobileHabitHistory(habitId: string) {
+  if (mobileHistoryLoadingByHabit.value[habitId]) return
+  const habit = activeHabitsById.value[habitId]
+  if (!habit) return
+
+  mobileHistoryLoadingByHabit.value = { ...mobileHistoryLoadingByHabit.value, [habitId]: true }
+  mobileHistoryErrorByHabit.value = { ...mobileHistoryErrorByHabit.value, [habitId]: null }
+  try {
+    await ensureHabitDetailDataLoaded(habitId)
+    if (!Array.isArray(configsByHabitId.value[habitId])) {
+      throw new Error(habitDetailDataErrorByHabitId.value[habitId] || 'Could not load habit history')
+    }
+
+    const currentLimit = mobileHistoryLimitByHabit.value[habitId] ?? HABIT_HISTORY_VISIBLE_BARS
+    const nextLimit = currentLimit + MOBILE_HISTORY_BATCH_SIZE
+    const currentStart = historyWindowStart(habit, currentLimit)
+    const nextStart = historyWindowStart(habit, nextLimit)
+    const nextEnd = addDays(currentStart, -1)
+
+    if (nextStart <= nextEnd) {
+      await fetchEntries([habitId], { from: nextStart, to: nextEnd })
+    }
+    mobileHistoryLimitByHabit.value = { ...mobileHistoryLimitByHabit.value, [habitId]: nextLimit }
+  } catch (error) {
+    mobileHistoryErrorByHabit.value = {
+      ...mobileHistoryErrorByHabit.value,
+      [habitId]: error instanceof Error ? error.message : 'Could not load earlier periods'
+    }
+  } finally {
+    mobileHistoryLoadingByHabit.value = { ...mobileHistoryLoadingByHabit.value, [habitId]: false }
+  }
+}
+
 let modalDateRequest = 0
 async function updateModalDate(dateKey: string | null) {
   if (!dateKey || !modalHabit.value) return
@@ -1409,9 +1451,14 @@ function handleSaved() {
         :loading="loading"
         :error="habitsApi.error.value"
         :show-streak-pill="habitsShowStreakPill"
+        :history-loading-by-habit="mobileHistoryLoadingByHabit"
+        :history-preparing-by-habit="mobileHistoryPreparingByHabit"
+        :history-error-by-habit="mobileHistoryErrorByHabit"
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openMobileHabitLog"
+        @prepare-detail="prepareMobileHabitDetail"
+        @load-older-history="loadOlderMobileHabitHistory"
         @delete="queueDelete"
       />
       <template #fallback>

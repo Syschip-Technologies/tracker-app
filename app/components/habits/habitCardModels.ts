@@ -27,6 +27,8 @@ export type HabitProgressRing = {
 
 export type HabitHistoryItem = {
   key: string;
+  startDate: string;
+  endDate: string;
   label: string;
   tooltipTitle: string;
   tooltipDetail: string;
@@ -47,6 +49,9 @@ export type HabitPeriodMarker = {
   label: string;
   dateLabel: string;
   tooltip: string;
+  actualLabel: string;
+  goalLabel: string | null;
+  hasReport: boolean;
   tone: HabitCardTone;
   fill: number;
   overFill: number;
@@ -93,5 +98,6 @@ export type HabitCardSummary = {
   historyEmpty: boolean;
   historyVisual: HabitHistoryVisual;
   historyItems: HabitHistoryItem[];
+  historyHasMore: boolean;
   primaryActionLabel: string;
 };

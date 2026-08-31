@@ -6,14 +6,21 @@ const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
   summary: HabitCardSummary | null
   preserveStateOnClose?: boolean
+  historyLoading?: boolean
+  historyPreparing?: boolean
+  historyError?: string | null
 }>(), {
-  preserveStateOnClose: false
+  preserveStateOnClose: false,
+  historyLoading: false,
+  historyPreparing: false,
+  historyError: null
 })
 
 const emit = defineEmits<{
   log: [payload: { habitId: string; dateKey: string }]
   edit: [habitId: string]
   delete: [habitId: string]
+  loadOlder: []
   'after:enter': []
   'after:leave': []
 }>()
@@ -51,97 +58,54 @@ const selectedPercent = computed(() => {
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
 const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
-const ringContext = computed(() => {
+const metricContext = computed(() => {
+  if (!selectedIsCurrent.value) return null
   const streak = props.summary?.streak ?? 0
   if (streak > 0) return { kind: 'streak' as const, label: `${streak} ${streak === 1 ? 'day' : 'days'}` }
   const label = selectedProgress.value?.summaryLabel?.trim()
   return label ? { kind: 'progress' as const, label } : null
 })
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
-const ringRadius = 64
-const ringCircumference = 2 * Math.PI * ringRadius
-const ringOffset = computed(() => ringCircumference * (1 - (selectedPercent.value / 100)))
-const ringActualElement = ref<HTMLElement | null>(null)
-const ringGoalElement = ref<HTMLElement | null>(null)
-const ringActualFontSize = ref(28)
-const ringGoalFontSize = ref(20)
-const ringLabelStyle = computed(() => ({
-  '--mobile-habit-ring-actual-size': `${ringActualFontSize.value}px`,
-  '--mobile-habit-ring-goal-size': `${ringGoalFontSize.value}px`
-}))
+const metricLength = computed(() => selectedActualLabel.value.length + (selectedGoalLabel.value?.length ?? 0))
+const metricSize = computed(() => metricLength.value > 24 ? 'xs' : metricLength.value > 16 ? 'sm' : metricLength.value > 10 ? 'md' : 'lg')
+const tideFillStyle = computed(() => ({ height: selectedHasReports.value ? `${selectedPercent.value}%` : '0%' }))
+const selectedDayKey = ref<string | null>(null)
+const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
+const selectedMarker = computed(() => selectedMarkers.value.find(marker => marker.key === selectedDayKey.value) ?? null)
+const dateLabelFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 
-function fittedMetricFontSize(
-  context: CanvasRenderingContext2D,
-  element: HTMLElement,
-  text: string,
-  availableWidth: number,
-  maximumSize: number,
-  minimumSize: number
-) {
-  const style = getComputedStyle(element)
-  context.font = `${style.fontStyle} ${style.fontWeight} ${maximumSize}px ${style.fontFamily}`
-  const measuredWidth = context.measureText(text).width
-  if (!Number.isFinite(measuredWidth) || measuredWidth <= 0) return maximumSize
-
-  const safeScale = Math.min(1, availableWidth / measuredWidth)
-  return Math.max(minimumSize, Math.floor(maximumSize * safeScale * 10) / 10)
+function parseDateKey(dateKey: string) {
+  const [year = 1970, month = 1, day = 1] = dateKey.split('-').map(value => Number.parseInt(value, 10))
+  return new Date(year, month - 1, day)
 }
 
-async function fitRingMetric() {
-  if (!import.meta.client) return
-  await nextTick()
-
-  const actualElement = ringActualElement.value
-  if (!actualElement) return
-  const context = document.createElement('canvas').getContext('2d')
-  if (!context) return
-
-  const hasGoal = Boolean(selectedGoalLabel.value)
-  ringActualFontSize.value = fittedMetricFontSize(
-    context,
-    actualElement,
-    selectedActualLabel.value,
-    hasGoal ? 40 : 88,
-    36,
-    hasGoal ? 8 : 10
-  )
-
-  const goalElement = ringGoalElement.value
-  if (hasGoal && goalElement && selectedGoalLabel.value) {
-    const goalMaximumSize = Math.min(24, Math.max(7, ringActualFontSize.value * 0.78))
-    ringGoalFontSize.value = fittedMetricFontSize(
-      context,
-      goalElement,
-      selectedGoalLabel.value,
-      28,
-      goalMaximumSize,
-      7
-    )
-  }
+function chooseDefaultDay() {
+  const usable = selectedMarkers.value.filter(marker => !marker.isInactive && !marker.isFuture)
+  const preferred = selectedIsCurrent.value
+    ? usable.find(marker => marker.isToday)
+    : [...usable].reverse().find(marker => marker.hasReport)
+  selectedDayKey.value = preferred?.key ?? usable.at(-1)?.key ?? null
 }
-
-watch([selectedActualLabel, selectedGoalLabel], () => {
-  void fitRingMetric()
-}, { flush: 'post' })
-
-onMounted(() => {
-  void fitRingMetric()
-  void document.fonts?.ready.then(() => fitRingMetric())
-})
 const selectedDateKey = computed(() => {
+  if (selectedDayKey.value) return selectedDayKey.value
   if (selectedIsCurrent.value) return todayKey.value
-  const key = selectedItem.value?.key
-  if (!key) return todayKey.value
-  return key.includes(':') ? key.split(':').at(-1) || todayKey.value : key
+  return selectedItem.value?.endDate ?? todayKey.value
 })
-const selectedLogLabel = computed(() => selectedIsCurrent.value
-  ? 'Log today'
-  : `Log ${selectedItem.value?.label ?? 'period'}`)
+const selectedDateLabel = computed(() => selectedDateKey.value === todayKey.value
+  ? 'today'
+  : dateLabelFormatter.format(parseDateKey(selectedDateKey.value)))
+const selectedDateHasReport = computed(() => selectedMarker.value?.hasReport ?? selectedItem.value?.hasReports ?? false)
+const selectedLogLabel = computed(() => `${selectedDateHasReport.value ? 'Edit' : 'Log'} ${selectedDateLabel.value}`)
+const selectedActionIcon = computed(() => selectedDateHasReport.value ? 'i-lucide-pencil' : 'i-lucide-plus')
+const metricAriaLabel = computed(() => [
+  `${selectedActualLabel.value}${selectedGoalLabel.value ? ` of ${selectedGoalLabel.value}` : ''}`,
+  selectedProgress.value?.summaryLabel,
+  selectedLogLabel.value
+].filter(Boolean).join('. '))
 const recentItems = computed(() => historyItems.value
   .filter(item => !item.isCurrent)
   .slice()
-  .reverse()
-  .slice(0, 6))
+  .reverse())
 const recentRows = computed(() => recentItems.value
   .map(item => ({ item, summary: summaryForItem(item) }))
   .filter((row): row is { item: HabitHistoryItem; summary: HabitCardSummary } => row.summary !== null))
@@ -175,12 +139,14 @@ function summaryForItem(item: HabitHistoryItem | null): HabitCardSummary | null 
 }
 
 function selectPeriod(item: HabitHistoryItem | null) {
-  if (item) selectedKey.value = item.key
+  if (!item) return
+  selectedKey.value = item.key
+  void nextTick(chooseDefaultDay)
 }
 
 function movePeriod(direction: -1 | 1) {
   const item = historyItems.value[selectedIndex.value + direction]
-  if (item) selectedKey.value = item.key
+  if (item) selectPeriod(item)
 }
 
 function logSelected() {
@@ -225,7 +191,14 @@ watch(() => props.summary?.habit.id, () => {
   selectedKey.value = null
   activeTab.value = 'progress'
   chartMounted.value = false
+  selectedDayKey.value = null
+  void nextTick(chooseDefaultDay)
 })
+watch([() => selectedItem.value?.key, selectedMarkers], () => {
+  if (!selectedDayKey.value || !selectedMarkers.value.some(marker => marker.key === selectedDayKey.value)) {
+    chooseDefaultDay()
+  }
+}, { flush: 'post' })
 watch(activeTab, tab => {
   if (tab === 'chart') chartMounted.value = true
 })
@@ -235,6 +208,7 @@ watch(open, value => {
     activeTab.value = 'progress'
     chartMounted.value = false
     selectedKey.value = null
+    selectedDayKey.value = null
   }
 })
 </script>
@@ -312,51 +286,49 @@ watch(open, value => {
         @previous="movePeriod(-1)"
         @next="movePeriod(1)"
       />
-      <section v-if="selectedProgress" class="mobile-habit-detail-overview">
-        <div
-          class="mobile-habit-detail-ring"
-          :data-tone="selectedProgress.ring.tone"
-          :data-has-entry="selectedHasReports ? 'true' : undefined"
-          :data-goal-met="selectedGoalMet ? 'true' : undefined"
-        >
-          <svg
-            viewBox="0 0 150 150"
-            role="progressbar"
-            :aria-valuenow="selectedPercent"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-label="`${selectedActualLabel}${selectedGoalLabel ? ` of ${selectedGoalLabel}` : ''} progress`"
-          >
-            <circle class="mobile-habit-detail-ring-track" cx="75" cy="75" :r="ringRadius" />
-            <circle
-              class="mobile-habit-detail-ring-value"
-              cx="75"
-              cy="75"
-              :r="ringRadius"
-              :style="{
-                strokeDasharray: ringCircumference,
-                strokeDashoffset: ringOffset,
-                opacity: selectedPercent > 0 ? 1 : 0
-              }"
-            />
-          </svg>
+      <section
+        v-if="selectedProgress"
+        class="mobile-habit-detail-overview"
+        :data-tone="selectedProgress.ring.tone"
+        :data-goal-met="selectedGoalMet ? 'true' : undefined"
+      >
+        <div class="mobile-habit-detail-tide" :style="tideFillStyle" aria-hidden="true" />
+        <button type="button" class="mobile-habit-detail-metric" :data-size="metricSize" :aria-label="metricAriaLabel" @click="logSelected">
+          <strong>{{ selectedActualLabel }}</strong>
+          <span v-if="selectedGoalLabel">of {{ selectedGoalLabel }}</span>
+        </button>
+        <span v-if="metricContext" class="mobile-habit-detail-streak" :data-kind="metricContext.kind">
+          <UIcon v-if="metricContext.kind === 'streak'" name="i-lucide-flame" class="size-3.5" />
+          {{ metricContext.label }}
+        </span>
+      </section>
+
+      <section v-if="selectedMarkers.length" class="mobile-habit-day-detail" aria-labelledby="mobile-habit-day-detail-title">
+        <div class="mobile-habit-day-detail-heading">
+          <h3 id="mobile-habit-day-detail-title">Period entries</h3>
+          <span>{{ selectedMarkers.filter(marker => marker.hasReport).length }}/{{ selectedMarkers.filter(marker => !marker.isInactive && !marker.isFuture).length }} logged</span>
+        </div>
+        <div class="mobile-habit-day-grid">
           <button
+            v-for="marker in selectedMarkers"
+            :key="marker.key"
             type="button"
-            class="mobile-habit-detail-ring-label"
-            :style="ringLabelStyle"
-            :data-split="selectedGoalLabel ? 'true' : undefined"
-            :aria-label="selectedLogLabel"
-            @click="logSelected"
+            class="mobile-habit-day-cell"
+            :data-tone="marker.tone"
+            :data-selected="marker.key === selectedDateKey ? 'true' : undefined"
+            :data-reported="marker.hasReport ? 'true' : undefined"
+            :disabled="marker.isInactive || marker.isFuture"
+            :aria-label="`${dateLabelFormatter.format(parseDateKey(marker.key))}. ${marker.hasReport ? marker.tooltip : 'No entry'}`"
+            @click="selectedDayKey = marker.key"
           >
-            <strong ref="ringActualElement" class="mobile-habit-detail-ring-actual">{{ selectedActualLabel }}</strong>
-            <i v-if="selectedGoalLabel" class="mobile-habit-detail-ring-divider" aria-hidden="true">/</i>
-            <span v-if="selectedGoalLabel" ref="ringGoalElement" class="mobile-habit-detail-ring-goal">{{ selectedGoalLabel }}</span>
+            <small>{{ marker.label.slice(0, 2) }}</small>
+            <strong>{{ marker.dateLabel }}</strong>
           </button>
         </div>
-        <span v-if="ringContext" class="mobile-habit-detail-streak" :data-kind="ringContext.kind">
-          <UIcon v-if="ringContext.kind === 'streak'" name="i-lucide-flame" class="size-3.5" />
-          {{ ringContext.label }}
-        </span>
+        <div v-if="selectedMarker" class="mobile-habit-day-inspector" aria-live="polite">
+          <span>{{ dateLabelFormatter.format(parseDateKey(selectedMarker.key)) }}</span>
+          <strong>{{ selectedMarker.hasReport ? selectedMarker.tooltip : 'No entry' }}</strong>
+        </div>
       </section>
 
       <section class="mobile-habit-detail-section">
@@ -376,7 +348,10 @@ watch(open, value => {
 
       <section class="mobile-habit-detail-section">
         <h3>Recent periods</h3>
-        <div v-if="recentRows.length" class="mobile-habit-recent-list">
+        <div v-if="historyPreparing" class="mobile-habit-recent-list" aria-label="Loading period history">
+          <USkeleton v-for="index in 3" :key="index" class="h-[49px] w-full rounded-[var(--mobile-surface-radius)]" />
+        </div>
+        <div v-else-if="recentRows.length" class="mobile-habit-recent-list">
           <MobileHabitRow
             v-for="row in recentRows"
             :key="row.item.key"
@@ -392,6 +367,19 @@ watch(open, value => {
           />
         </div>
         <MobileEmptyState v-else icon="i-lucide-calendar-days" title="No recent periods" description="Logged periods will appear here." />
+        <p v-if="historyError" class="mobile-habit-history-error">{{ historyError }}</p>
+        <UButton
+          v-if="summary.historyHasMore"
+          block
+          color="neutral"
+          variant="soft"
+          size="sm"
+          icon="i-lucide-history"
+          :loading="historyLoading"
+          label="Earlier periods"
+          class="mt-2"
+          @click="emit('loadOlder')"
+        />
       </section>
     </div>
 
@@ -400,7 +388,7 @@ watch(open, value => {
     </div>
 
     <template #footer>
-      <UButton block color="primary" variant="solid" icon="i-lucide-plus" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
+      <UButton block color="primary" variant="solid" :icon="selectedActionIcon" :label="selectedLogLabel" class="min-h-11" @click="logSelected" />
     </template>
   </MobileFullscreenModal>
 </template>
