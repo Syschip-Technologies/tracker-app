@@ -24,7 +24,6 @@ const props = defineProps<{
   historyLoadingByHabit?: Record<string, boolean>
   historyPreparingByHabit?: Record<string, boolean>
   historyErrorByHabit?: Record<string, string | null>
-  logDrawerOpen?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -40,14 +39,8 @@ const emit = defineEmits<{
 const selectedSnapshot = ref<HabitCardSummary | null>(null)
 const selectedHabitId = ref<string | null>(null)
 const detailOpen = ref(false)
-type PendingDetailAction =
-  | { type: 'edit'; habit: HabitCardSummary['habit'] }
-  | { type: 'delete'; habitId: string }
-const pendingDetailAction = ref<PendingDetailAction | null>(null)
-const editReturnPending = ref(false)
-const pageSuppressedForHandoff = ref(false)
-const { isOpen: habitFlowOpen, openEdit: openEditHabit } = useAddHabit()
-let handoffSequence = 0
+const pendingDeleteHabitId = ref<string | null>(null)
+const { openEdit: openEditHabit } = useAddHabit()
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
   'due-today': true,
   'in-progress': true,
@@ -82,73 +75,33 @@ function openDetail(card: HabitCardSummary) {
   emit('prepareDetail', card.habit.id)
 }
 
-async function waitForOverlayPaint() {
-  await nextTick()
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-}
-
 function editSelectedHabit(habitId: string) {
   const habit = selected.value?.habit
-  if (!habit || habit.id !== habitId || pendingDetailAction.value) return
-
-  const sequence = ++handoffSequence
-  pendingDetailAction.value = { type: 'edit', habit }
-  editReturnPending.value = true
-  pageSuppressedForHandoff.value = true
+  if (!habit || habit.id !== habitId || pendingDeleteHabitId.value) return
   openEditHabit(habit, { hasEntries: !!habit.hasEntries })
-
-  // Paint the destination behind the current fullscreen surface, then remove
-  // the source. At least one complete surface remains present throughout.
-  void waitForOverlayPaint().then(() => {
-    if (sequence !== handoffSequence || !habitFlowOpen.value || pendingDetailAction.value?.type !== 'edit') return
-    detailOpen.value = false
-  })
 }
 
 function requestDeleteHabit(habitId: string) {
-  if (pendingDetailAction.value) return
-  pendingDetailAction.value = { type: 'delete', habitId }
+  if (pendingDeleteHabitId.value) return
+  pendingDeleteHabitId.value = habitId
   detailOpen.value = false
 }
 
 function handleDetailAfterLeave() {
-  const action = pendingDetailAction.value
-  if (!action) {
-    if (selectedHabitId.value) emit('resetHistory', selectedHabitId.value)
+  const habitId = selectedHabitId.value
+  if (!pendingDeleteHabitId.value) {
+    if (habitId) emit('resetHistory', habitId)
     return
   }
-  if (action.type === 'edit') {
-    if (habitFlowOpen.value) pageSuppressedForHandoff.value = false
-    return
-  }
-  if (action.type === 'delete') {
-    pendingDetailAction.value = null
-    emit('resetHistory', action.habitId)
-    emit('delete', action.habitId)
-  }
+  const deletedHabitId = pendingDeleteHabitId.value
+  pendingDeleteHabitId.value = null
+  emit('resetHistory', deletedHabitId)
+  emit('delete', deletedHabitId)
 }
-
-function handleDetailAfterEnter() {
-  if (!editReturnPending.value && !habitFlowOpen.value) pageSuppressedForHandoff.value = false
-}
-
-watch(habitFlowOpen, (isOpen, wasOpen) => {
-  if (isOpen || !wasOpen || !editReturnPending.value) return
-
-  ++handoffSequence
-  pageSuppressedForHandoff.value = true
-  editReturnPending.value = false
-  pendingDetailAction.value = null
-  if (selectedHabitId.value) detailOpen.value = true
-})
 </script>
 
 <template>
-  <div
-    class="min-h-full bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]"
-    :class="pageSuppressedForHandoff ? 'pointer-events-none opacity-0' : ''"
-  >
+  <div class="min-h-full bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]">
     <header class="mobile-root-tab-header mobile-root-tab-header--edge relative z-20 text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]" style="background: var(--mobile-ledger-header)">
       <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
         <h1 class="min-w-0 flex-1 font-display text-xl font-black tracking-tight">Habits</h1>
@@ -246,16 +199,13 @@ watch(habitFlowOpen, (isOpen, wasOpen) => {
     <MobileHabitDetail
       v-model:open="detailOpen"
       :summary="selected"
-      :preserve-state-on-close="editReturnPending"
       :history-loading="selected ? Boolean(props.historyLoadingByHabit?.[selected.habit.id]) : false"
       :history-preparing="selected ? Boolean(props.historyPreparingByHabit?.[selected.habit.id]) : false"
       :history-error="selected ? props.historyErrorByHabit?.[selected.habit.id] ?? null : null"
-      :nested-overlay-open="props.logDrawerOpen"
       @log="emit('log', $event)"
       @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
       @edit="editSelectedHabit"
       @delete="requestDeleteHabit"
-      @after:enter="handleDetailAfterEnter"
       @after:leave="handleDetailAfterLeave"
     />
   </div>

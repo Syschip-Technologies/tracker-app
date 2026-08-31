@@ -1483,7 +1483,6 @@ function handleSaved() {
         :history-loading-by-habit="mobileHistoryLoadingByHabit"
         :history-preparing-by-habit="mobileHistoryPreparingByHabit"
         :history-error-by-habit="mobileHistoryErrorByHabit"
-        :log-drawer-open="modalOpen"
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openMobileHabitLog"
