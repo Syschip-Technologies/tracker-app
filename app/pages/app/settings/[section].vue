@@ -31,6 +31,12 @@ const title = computed(() => ({
 })[section.value])
 
 const preferences = useUserPreferences()
+const colorMode = import.meta.client ? useColorMode() : ({ value: 'light' } as { value: string })
+const effectiveTheme = computed<'light' | 'dark'>(() => (
+  preferences.theme.value === 'system'
+    ? (colorMode.value === 'dark' ? 'dark' : 'light')
+    : preferences.theme.value
+))
 const { saveState, commit, persist } = useSettingsPersistence()
 const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
@@ -45,21 +51,30 @@ const destination = (path: string) => route.query.mobileShell === '1'
   : path
 
 const themeItems = [
-  { label: 'Light', value: 'light' },
   { label: 'System', value: 'system' },
+  { label: 'Light', value: 'light' },
   { label: 'Dark', value: 'dark' }
 ]
 const weekItems = [
   { label: 'Monday', value: 1 },
   { label: 'Sunday', value: 0 }
 ]
-const paletteItems = [
+const basePaletteItems = [
+  { label: 'Neutral', value: 'neutral' },
   { label: 'Slate', value: 'slate' },
   { label: 'Gray', value: 'gray' },
   { label: 'Zinc', value: 'zinc' },
-  { label: 'Stone', value: 'stone' },
-  { label: 'Neutral', value: 'neutral' }
+  { label: 'Stone', value: 'stone' }
 ]
+const paletteItems = computed(() => basePaletteItems.map(item => ({
+  ...item,
+  disabled: effectiveTheme.value === 'light' && item.value === 'neutral'
+})))
+const neutralPaletteModel = computed(() => (
+  effectiveTheme.value === 'light' && preferences.neutralPalette.value === 'neutral'
+    ? 'slate'
+    : preferences.neutralPalette.value
+))
 const fontItems = [
   { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
   { label: 'Outfit', value: 'outfit' },
@@ -71,7 +86,7 @@ const fontItems = [
 const coloringItems = [
   { label: 'Dots', value: 'dots' },
   { label: 'Tint', value: 'tint' },
-  { label: 'Dots + tint', value: 'both' },
+  { label: 'Dots + Tint', value: 'both' },
   { label: 'Neither', value: 'none' }
 ]
 const descriptionItems = [
@@ -83,10 +98,19 @@ const descriptionItems = [
 
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
+const tintSourceModel = computed(() => {
+  const selected = preferences.journalCardTintStatusSeriesId.value
+  return enabledStatusSeries.value.some(series => series.id === selected)
+    ? selected
+    : enabledStatusSeries.value[0]?.id
+})
 
 const updateTheme = (value: string | number) => void commit(() => preferences.setTheme(value as ThemePreference))
 const updateWeek = (value: string | number) => void commit(() => preferences.setWeekStartsOn(value as WeekStartsOn))
-const updatePalette = (value: unknown) => void commit(() => preferences.setNeutralPalette(value as NeutralPalette))
+const updatePalette = (value: unknown) => {
+  if (effectiveTheme.value === 'light' && value === 'neutral') return
+  void commit(() => preferences.setNeutralPalette(value as NeutralPalette))
+}
 const updateBodyFont = (value: unknown) => void commit(() => preferences.setBodyFont(value as BodyFont))
 const updateTitleFont = (value: unknown) => void commit(() => preferences.setTitleFont(value as TitleFont))
 const updateColoring = (value: unknown) => void commit(() => preferences.setJournalCardStatusColoringMode(value as JournalCardStatusColoringMode))
@@ -302,7 +326,7 @@ onMounted(() => {
             <MobileSettingsSegmented :model-value="preferences.theme.value" :items="themeItems" aria-label="Theme mode" @update:model-value="updateTheme" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Base palette">
-            <USelect :model-value="preferences.neutralPalette.value" :items="paletteItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Base palette" @update:model-value="updatePalette" />
+            <USelect :model-value="neutralPaletteModel" :items="paletteItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Base palette" @update:model-value="updatePalette" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Typography">
@@ -313,11 +337,6 @@ onMounted(() => {
             <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Title font" @update:model-value="updateTitleFont" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
-        <section class="rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] p-4 shadow-[var(--mobile-ledger-shadow)]" aria-label="Typography preview">
-          <span class="mb-3 block text-[10.5px] font-bold uppercase tracking-[.08em] text-[var(--mobile-ledger-muted)]">Preview</span>
-          <strong class="block font-display text-xl leading-tight text-[var(--mobile-ledger-heading)]">Keep going, {{ profileName }}</strong>
-          <p class="mt-1 text-[12.5px] text-[var(--mobile-ledger-muted)]">Building All My Days, one day at a time.</p>
-        </section>
       </template>
 
       <template v-else-if="section === 'journal'">
@@ -331,7 +350,8 @@ onMounted(() => {
             <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Tint source" description="Status used to colour Today and tinted journal cards">
-            <USelect :model-value="preferences.journalCardTintStatusSeriesId.value" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal tint source" @update:model-value="updateTintSource" />
+            <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal tint source" @update:model-value="updateTintSource" />
+            <span v-else class="max-w-[145px] text-right text-[11px] leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">

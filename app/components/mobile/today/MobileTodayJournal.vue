@@ -154,7 +154,7 @@ const chooseOption = (optionId: string) => {
       <textarea
         ref="summary-textarea"
         :value="props.summary"
-        class="mobile-day-summary-input block w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+        class="mobile-day-summary-input block w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2.5 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
         rows="1"
         maxlength="500"
         placeholder="How was your day?"

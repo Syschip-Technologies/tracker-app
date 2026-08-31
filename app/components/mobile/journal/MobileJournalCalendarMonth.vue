@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DayEntry } from '~~/lib/domain/appData'
-import type { JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal'
-import { findJournalStatusOption } from '~~/lib/domain/journal'
+import type { JournalStatusSeries } from '~~/lib/domain/journal'
+import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
 import type { MobileJournalMonth } from '~/types/mobileJournal'
 import { journalSwatchColorValue } from '~/utils/journalUi'
 import { orderWeekdayLabels, weekdayIndexUTC } from '~~/lib/domain/weekStart'
@@ -19,6 +19,9 @@ const emit = defineEmits<{
   open: [dateKey: string]
   'update:currentMonthSummaryOpen': [value: boolean]
 }>()
+const { journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
+const showStatusDots = computed(() => ['dots', 'both'].includes(journalCardStatusColoringMode.value))
+const useStatusTint = computed(() => ['tint', 'both'].includes(journalCardStatusColoringMode.value))
 const historicalSummaryOpen = ref(false)
 const summaryOpen = computed({
   get: () => props.month.isCurrent ? props.currentMonthSummaryOpen : historicalSummaryOpen.value,
@@ -44,26 +47,24 @@ const dayLabelFormatter = new Intl.DateTimeFormat(undefined, {
   timeZone: 'UTC'
 })
 
-const statusFor = (entry: DayEntry | undefined) => {
-  for (const series of props.statusSeries) {
-    const optionId = entry?.statusSelections?.[series.id]
-    if (!optionId) continue
-    const option = findJournalStatusOption(props.statusSeries, series.id, optionId)
-    if (option) return option
-  }
-  return null
-}
+const statusFor = (entry: DayEntry | undefined) => resolveJournalStatusTint({
+  color: entry?.color,
+  statusSeries: props.statusSeries,
+  statusSelections: entry?.statusSelections,
+  preferredSeriesId: journalCardTintStatusSeriesId.value
+})
 
-const legacySwatch = (entry: DayEntry | undefined): JournalSwatch | null => {
-  if (entry?.color === 'green') return 'green'
-  if (entry?.color === 'yellow') return 'amber'
-  if (entry?.color === 'red') return 'rose'
-  return null
-}
+const statusDotsFor = (entry: DayEntry | undefined) => getJournalMetadataItems({
+  color: entry?.color,
+  statusSeries: props.statusSeries,
+  tags: [],
+  statusSelections: entry?.statusSelections,
+  tagIds: []
+}).filter(item => item.kind === 'status')
 
 const cellStyle = (dateKey: string) => {
   const entry = props.entries[dateKey]
-  const swatch = statusFor(entry)?.swatch ?? legacySwatch(entry)
+  const swatch = useStatusTint.value ? statusFor(entry)?.swatch : null
   if (!swatch) return undefined
   const color = journalSwatchColorValue(swatch)
   return {
@@ -83,14 +84,13 @@ const hasDayIndicators = (entry: DayEntry | undefined) => (
 
 const dayAriaLabel = (dateKey: string) => {
   const entry = props.entries[dateKey]
-  const status = statusFor(entry)
+  const statuses = statusDotsFor(entry)
   const mediaCount = entry?.mediaCount ?? 0
   const parts = [
     dayLabelFormatter.format(new Date(`${dateKey}T12:00:00Z`))
   ]
 
-  if (status) parts.push(status.label)
-  else if (legacySwatch(entry)) parts.push('Status recorded')
+  parts.push(...statuses.map(status => status.label))
 
   if (hasLongJournal(entry)) parts.push('Long-form journal entry')
   else if (entry?.text.trim()) parts.push('Journal entry')
@@ -142,6 +142,18 @@ const dayAriaLabel = (dateKey: string) => {
             :aria-label="dayAriaLabel(dateKey)"
             @click="emit('open', dateKey)"
           >
+            <span
+              v-if="showStatusDots && statusDotsFor(props.entries[dateKey]).length"
+              class="pointer-events-none absolute right-1 top-1 flex items-center gap-px"
+              aria-hidden="true"
+            >
+              <span
+                v-for="item in statusDotsFor(props.entries[dateKey]).slice(0, 3)"
+                :key="item.id"
+                class="size-1 rounded-full"
+                :style="{ backgroundColor: journalSwatchColorValue(item.swatch) }"
+              />
+            </span>
             <span
               class="flex flex-col items-center justify-center"
               :class="hasDayIndicators(props.entries[dateKey]) ? 'gap-0.5' : ''"

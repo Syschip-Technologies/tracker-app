@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
         :model-value="summaryDraft"
         :rows="2"
         autoresize
-        placeholder="What's on your mind..."
+        placeholder="How was your day?"
         :ui="{ base: 'min-h-[3.5rem] w-full rounded-sm border-transparent bg-[color:var(--home-panel-input-bg)] px-4 py-3 text-base leading-relaxed shadow-none outline-none ring-0 focus:border-transparent focus:outline-none focus:ring-0 focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
