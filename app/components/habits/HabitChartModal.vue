@@ -10,6 +10,7 @@ import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTi
 import { useHabitEntries } from '~/composables/useHabitEntries';
 import { useHabitChartCache } from '~/composables/useHabitChartCache';
 import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
+import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
 
 type ChartMeta = {
   minEntryDate: DateKey | null;
@@ -87,7 +88,9 @@ const xAxisTrackGridEl = ref<HTMLElement | null>(null);
 const plotTrackGridEl = ref<HTMLElement | null>(null);
 const plotColumnEl = ref<HTMLElement | null>(null);
 const plotEl = ref<HTMLElement | null>(null);
+const mobilePlotEl = ref<HTMLElement | null>(null);
 const hoveredBarIndex = ref<number | null>(null);
+const selectedMobileBarIndex = ref<number | null>(null);
 
 const close = () => {
   isOpen.value = false;
@@ -112,47 +115,9 @@ const minEntryDateFromCache = computed<DateKey | null>(() => {
   return min;
 });
 
-const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => {
-  const list = configs.value;
-  if (!list.length) return activeHabit.value?.currentConfig ?? null;
-  const activationKeyFor = (cfg: HabitConfigVersion): DateKey => {
-    const effectiveKey = cfg.effectiveFrom as DateKey;
-    const createdKey = (cfg.createdAt?.slice(0, 10) || effectiveKey) as DateKey;
-    return createdKey > effectiveKey ? createdKey : effectiveKey;
-  };
-
-  let found: HabitConfigVersion | null = null;
-  let foundActivationKey: DateKey | null = null;
-
-  for (const cfg of list) {
-    const effectiveKey = cfg.effectiveFrom as DateKey;
-    const activationKey = activationKeyFor(cfg);
-    if (effectiveKey > dateKey || activationKey > dateKey) continue;
-
-    if (!found) {
-      found = cfg;
-      foundActivationKey = activationKey;
-      continue;
-    }
-
-    const foundEffectiveKey = found.effectiveFrom as DateKey;
-    if (
-      activationKey > (foundActivationKey as DateKey)
-      || (activationKey === foundActivationKey && cfg.createdAt > found.createdAt)
-      || (activationKey === foundActivationKey && cfg.createdAt === found.createdAt && effectiveKey > foundEffectiveKey)
-    ) {
-      found = cfg;
-      foundActivationKey = activationKey;
-    }
-  }
-
-  return found ?? activeHabit.value?.currentConfig ?? list[list.length - 1] ?? null;
-};
-
-const habitWithConfig = (habit: Habit, cfg: HabitConfigVersion | null): Habit => ({
-  ...habit,
-  currentConfig: cfg
-});
+const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => (
+  resolveHabitConfigForDate(configs.value, dateKey, activeHabit.value?.currentConfig ?? null)
+);
 
 const clampToHabitWindow = (habit: Habit, from: DateKey, to: DateKey): { from: DateKey; to: DateKey } => {
   const min = habit.startDate as DateKey;
@@ -647,10 +612,37 @@ function finishMobileChartSwipe(event: PointerEvent) {
 
   const deltaX = event.clientX - start.x;
   const deltaY = event.clientY - start.y;
+  if (Math.abs(deltaX) <= 10 && Math.abs(deltaY) <= 10) {
+    selectMobileBarAt(event.clientX, event.clientY);
+    return;
+  }
   if (Math.abs(deltaX) < 42 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.25) return;
 
   if (deltaX > 0 && canStepBack.value) stepBack();
   if (deltaX < 0 && canStepForward.value) stepForward();
+}
+
+function selectMobileBarAt(clientX: number, clientY: number) {
+  const plot = mobilePlotEl.value;
+  const count = mobileBars.value.length;
+  if (!plot || !count) return;
+  const rect = plot.getBoundingClientRect();
+  if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
+  const position = Math.min(.999999, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
+  selectedMobileBarIndex.value = Math.min(count - 1, Math.floor(position * count));
+}
+
+function stepSelectedMobileBar(direction: -1 | 1) {
+  const count = mobileBars.value.length;
+  if (!count) return;
+  const current = selectedMobileBarIndex.value ?? (direction > 0 ? -1 : count);
+  selectedMobileBarIndex.value = Math.min(count - 1, Math.max(0, current + direction));
+}
+
+function onMobilePlotKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  stepSelectedMobileBar(event.key === 'ArrowLeft' ? -1 : 1);
 }
 
 function cancelMobileChartSwipe() {
@@ -1822,6 +1814,43 @@ const barHoverText = (bar: ChartBar): string => {
   return `${formatProgressScalar(bar.actual, cfg)}/${formatProgressScalar(required, cfg)}`;
 };
 
+const selectedMobileBar = computed<MobileChartBar | null>(() => {
+  const index = selectedMobileBarIndex.value;
+  return index == null ? null : mobileBars.value[index] ?? null;
+});
+const selectedMobileBarDate = computed(() => {
+  const bar = selectedMobileBar.value;
+  if (!bar) return '';
+  return bar.start === bar.end
+    ? formatDateCompact(bar.start)
+    : `${formatDateCompact(bar.start)} – ${formatDateCompact(bar.end)}`;
+});
+const selectedMobileBarValue = computed(() => {
+  const bar = selectedMobileBar.value;
+  if (!bar) return '';
+  const value = barHoverText(bar);
+  return bar.sourceCount > 1 ? `Avg ${value}` : value;
+});
+const selectedMobileBarStatus = computed(() => {
+  const bar = selectedMobileBar.value;
+  if (!bar) return '';
+  if (!bar.hasReports && bar.end >= today.value) return 'No entry';
+  if (bar.color === 'success') return 'Goal met';
+  if (bar.color === 'warning') return 'In progress';
+  if (bar.color === 'error') return 'Missed';
+  return bar.hasReports ? 'Logged' : 'No entry';
+});
+const canInspectPreviousMobileBar = computed(() => (selectedMobileBarIndex.value ?? 0) > 0);
+const canInspectNextMobileBar = computed(() => {
+  const index = selectedMobileBarIndex.value;
+  return index != null && index < mobileBars.value.length - 1;
+});
+
+watch(
+  [() => activeHabit.value?.id, () => windowFromTo.value?.from, () => windowFromTo.value?.to],
+  () => { selectedMobileBarIndex.value = null; }
+);
+
 const hoveredBar = computed<ChartBar | null>(() => {
   const i = hoveredBarIndex.value;
   if (i == null) return null;
@@ -2650,13 +2679,49 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
         <div class="mobile-embedded-chart-y-axis" aria-hidden="true">
           <span v-for="tick in mobileAxisTicks" :key="tick.value">{{ tick.label }}</span>
         </div>
-        <div class="mobile-embedded-chart-plot min-w-0 flex-1" :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }" :style="{ '--mobile-chart-columns': mobileBars.length }">
+        <div
+          ref="mobilePlotEl"
+          class="mobile-embedded-chart-plot min-w-0 flex-1"
+          :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }"
+          :style="{ '--mobile-chart-columns': mobileBars.length }"
+          :tabindex="mobileBars.length ? 0 : -1"
+          role="group"
+          :aria-label="selectedMobileBar ? `${selectedMobileBarDate}, ${selectedMobileBarValue}` : 'Habit chart. Tap a bar to inspect its value.'"
+          @keydown="onMobilePlotKeydown"
+        >
           <span v-if="showGoalLine && mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }"><small>{{ goalValue == null ? 'Goal' : formatAxisValue(goalValue) }}</small></span>
-          <div v-for="(bar, index) in mobileBars" :key="`${bar.start}:${bar.end}`" class="mobile-embedded-chart-column">
+          <div v-for="(bar, index) in mobileBars" :key="`${bar.start}:${bar.end}`" class="mobile-embedded-chart-column" :data-selected="selectedMobileBarIndex === index ? 'true' : undefined">
             <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: mobileBarHeight(bar) }" />
             <small v-if="showMobileBarLabel(index)">{{ formatDateCompact(bar.start) }}</small>
           </div>
         </div>
+      </div>
+      <div v-if="selectedMobileBar" class="mobile-embedded-chart-inspector" aria-live="polite">
+        <UButton
+          icon="i-lucide-chevron-left"
+          color="neutral"
+          variant="soft"
+          size="xs"
+          square
+          :disabled="!canInspectPreviousMobileBar"
+          aria-label="Previous chart value"
+          @click.stop="stepSelectedMobileBar(-1)"
+        />
+        <div>
+          <span>{{ selectedMobileBarDate }}</span>
+          <strong>{{ selectedMobileBarValue }}</strong>
+          <small>{{ selectedMobileBarStatus }}</small>
+        </div>
+        <UButton
+          icon="i-lucide-chevron-right"
+          color="neutral"
+          variant="soft"
+          size="xs"
+          square
+          :disabled="!canInspectNextMobileBar"
+          aria-label="Next chart value"
+          @click.stop="stepSelectedMobileBar(1)"
+        />
       </div>
       <p v-if="mobileAggregationLabel" class="mobile-embedded-chart-aggregation">{{ mobileAggregationLabel }}</p>
     </div>

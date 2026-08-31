@@ -14,7 +14,8 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
   1. Start with the request, named files/errors and the nearest analogous code. Use `rg --files`, scoped `rg` matches and bounded file reads; use targeted `git log -S/-G`, `show` or `blame` for regressions. Filter large output at source.
   2. Use `codebase-memory-mcp` only for unfamiliar or cross-layer architecture, flow and impact; use Serena once likely symbols are known for precise bodies and references. Both are navigation aids—verify consequential conclusions in current source.
   3. Use `apply_patch` for normal edits and Serena for whole-symbol changes. Before editing, identify the authoritative owner and affected callers in proportion to risk; afterwards inspect only the changed hunks and impacted contracts. Use Desktop Commander only when its non-text file or persistent-process support is genuinely useful.
-* For unclear or version-sensitive library behavior, inspect local versions/types first, then use Nuxt/Nuxt UI MCP or Context7; use web search only if those are insufficient. Use skills only when they materially improve a non-trivial judgment.
+* For unclear or version-sensitive library behavior, inspect local versions/types first, then use Nuxt/Nuxt UI MCP or Context7; use web search only if those are insufficient. 
+* Read relevant skills only when they significantly improve a non-trivial judgment or provide expert knowledge.
 * Use Playwright CLI when UI checks, interaction, screenshots or browser errors are needed. 
     - launch via `./scripts/agent pw-open <root|wN>`.
     - and use the short wrappers for control: `./scripts/agent pw <target> snapshot`
