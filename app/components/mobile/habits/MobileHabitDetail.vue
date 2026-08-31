@@ -6,12 +6,16 @@ const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
   summary: HabitCardSummary | null
   historyLoading?: boolean
+  historyNavigating?: boolean
   historyPreparing?: boolean
   historyError?: string | null
+  historyVisibleCount?: number
 }>(), {
   historyLoading: false,
+  historyNavigating: false,
   historyPreparing: false,
-  historyError: null
+  historyError: null,
+  historyVisibleCount: 5
 })
 
 const emit = defineEmits<{
@@ -19,6 +23,7 @@ const emit = defineEmits<{
   edit: [habitId: string]
   delete: [habitId: string]
   loadOlder: []
+  navigateOlder: []
   'after:enter': []
   'after:leave': []
 }>()
@@ -29,6 +34,7 @@ const pendingHeaderAction = ref<'edit' | 'delete' | null>(null)
 const todayKey = useTodayKeyState()
 const chartMounted = ref(false)
 const selectedKey = ref<string | null>(null)
+const pendingOlderPeriodStart = ref<string | null>(null)
 const tabs = [
   { label: 'Progress', value: 'progress', icon: 'i-lucide-gauge' },
   { label: 'Chart', value: 'chart', icon: 'i-lucide-chart-no-axes-column-increasing' }
@@ -40,7 +46,11 @@ const selectedIndex = computed(() => selectedItem.value
   ? historyItems.value.findIndex(item => item.key === selectedItem.value?.key)
   : -1)
 const selectedIsCurrent = computed(() => selectedItem.value?.isCurrent ?? true)
-const canMoveOlder = computed(() => selectedIndex.value > 0)
+const canMoveOlder = computed(() => Boolean(
+  selectedItem.value
+  && props.summary
+  && selectedItem.value.startDate > props.summary.habit.startDate
+))
 const canMoveNewer = computed(() => selectedIndex.value >= 0 && selectedIndex.value < historyItems.value.length - 1)
 const selectedProgress = computed(() => {
   const item = selectedItem.value
@@ -55,6 +65,8 @@ const selectedPercent = computed(() => {
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
 const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
+const celebrateGoal = ref(false)
+let celebrateGoalTimer: ReturnType<typeof setTimeout> | null = null
 const metricContext = computed(() => {
   if (!selectedIsCurrent.value) return null
   const streak = props.summary?.streak ?? 0
@@ -63,7 +75,7 @@ const metricContext = computed(() => {
   return label ? { kind: 'progress' as const, label } : null
 })
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
-const metricLength = computed(() => selectedActualLabel.value.length + (selectedGoalLabel.value?.length ?? 0))
+const metricLength = computed(() => selectedActualLabel.value.length + (selectedGoalLabel.value?.length ?? 0) + (selectedGoalLabel.value ? 1 : 0))
 const metricSize = computed(() => metricLength.value > 24 ? 'xs' : metricLength.value > 16 ? 'sm' : metricLength.value > 10 ? 'md' : 'lg')
 const tideFillStyle = computed(() => ({
   '--mobile-habit-fill-scale': selectedHasReports.value ? selectedPercent.value / 100 : 0
@@ -71,6 +83,7 @@ const tideFillStyle = computed(() => ({
 const selectedDayKey = ref<string | null>(null)
 const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
 const selectedMarker = computed(() => selectedMarkers.value.find(marker => marker.key === selectedDayKey.value) ?? null)
+const selectedMarkerProgressLabel = computed(() => selectedMarker.value?.tooltip ?? '')
 const dateLabelFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 
 function parseDateKey(dateKey: string) {
@@ -99,12 +112,18 @@ const metricAriaLabel = computed(() => [
   selectedProgress.value?.summaryLabel,
   selectedLogLabel.value
 ].filter(Boolean).join('. '))
-const recentItems = computed(() => historyItems.value.slice().reverse())
+const recentItems = computed(() => historyItems.value
+  .slice(-Math.max(1, props.historyVisibleCount))
+  .reverse())
 const recentRows = computed(() => recentItems.value
   .map(item => ({ item, summary: summaryForItem(item) }))
   .filter((row): row is { item: HabitHistoryItem; summary: HabitCardSummary } => row.summary !== null))
 const recentMetricCharacterCount = computed(() => recentItems.value
   .reduce((widest, item) => Math.max(widest, item.tooltipDetail.length), 3))
+const hasMoreRecentPeriods = computed(() => (
+  props.historyVisibleCount < historyItems.value.length
+  || Boolean(props.summary?.historyHasMore)
+))
 
 function itemHasReports(item: HabitHistoryItem | null) {
   return item?.hasReports ?? false
@@ -140,7 +159,14 @@ function selectPeriod(item: HabitHistoryItem | null) {
 
 function movePeriod(direction: -1 | 1) {
   const item = historyItems.value[selectedIndex.value + direction]
-  if (item) selectPeriod(item)
+  if (item) {
+    selectPeriod(item)
+    return
+  }
+  if (direction < 0 && canMoveOlder.value && !props.historyNavigating && selectedItem.value) {
+    pendingOlderPeriodStart.value = selectedItem.value.startDate
+    emit('navigateOlder')
+  }
 }
 
 function logSelected() {
@@ -193,6 +219,32 @@ watch([() => selectedItem.value?.key, selectedMarkers], () => {
     chooseDefaultDay()
   }
 }, { flush: 'post' })
+watch(historyItems, (items) => {
+  const before = pendingOlderPeriodStart.value
+  if (!before) return
+  const next = items.filter(item => item.endDate < before).at(-1)
+  if (!next) return
+  pendingOlderPeriodStart.value = null
+  selectPeriod(next)
+}, { flush: 'post' })
+watch(() => props.historyNavigating, (loading, wasLoading) => {
+  if (!loading && wasLoading) {
+    void nextTick(() => { pendingOlderPeriodStart.value = null })
+  }
+})
+watch(
+  [open, () => selectedItem.value?.key, selectedGoalMet],
+  ([isOpen, key, goalMet], [wasOpen, previousKey, wasGoalMet]) => {
+    if (!isOpen || !goalMet || (wasOpen && key === previousKey && wasGoalMet)) return
+    celebrateGoal.value = false
+    void nextTick(() => {
+      celebrateGoal.value = true
+      if (celebrateGoalTimer) clearTimeout(celebrateGoalTimer)
+      celebrateGoalTimer = setTimeout(() => { celebrateGoal.value = false }, 700)
+    })
+  },
+  { flush: 'post' }
+)
 watch(activeTab, tab => {
   if (tab === 'chart') chartMounted.value = true
 })
@@ -202,7 +254,12 @@ watch(open, value => {
     chartMounted.value = false
     selectedKey.value = null
     selectedDayKey.value = null
+    pendingOlderPeriodStart.value = null
+    celebrateGoal.value = false
   }
+})
+onBeforeUnmount(() => {
+  if (celebrateGoalTimer) clearTimeout(celebrateGoalTimer)
 })
 </script>
 
@@ -274,6 +331,7 @@ watch(open, value => {
       <MobileHabitPeriodNavigator
         :label="selectedProgress?.rangeLabel ?? ''"
         :previous-disabled="!canMoveOlder"
+        :previous-loading="historyNavigating"
         :next-disabled="!canMoveNewer"
         @previous="movePeriod(-1)"
         @next="movePeriod(1)"
@@ -282,25 +340,27 @@ watch(open, value => {
         v-if="selectedProgress"
         class="mobile-habit-detail-overview"
         :data-tone="selectedProgress.ring.tone"
-        :data-goal-met="selectedGoalMet ? 'true' : undefined"
+        :data-celebrate="celebrateGoal ? 'true' : undefined"
       >
         <div class="mobile-habit-detail-tide" :style="tideFillStyle" aria-hidden="true" />
         <button type="button" class="mobile-habit-detail-metric" :data-size="metricSize" :aria-label="metricAriaLabel" @click="logSelected">
-          <strong>{{ selectedActualLabel }}</strong>
-          <span v-if="selectedGoalLabel">of {{ selectedGoalLabel }}</span>
+          <strong class="mobile-habit-detail-metric-actual">{{ selectedActualLabel }}</strong>
+          <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-separator" aria-hidden="true">/</span>
+          <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-goal">{{ selectedGoalLabel }}</span>
         </button>
-        <span v-if="metricContext" class="mobile-habit-detail-streak" :data-kind="metricContext.kind">
+      </section>
+      <div v-if="metricContext" class="mobile-habit-detail-context">
+        <span :data-kind="metricContext.kind">
           <UIcon v-if="metricContext.kind === 'streak'" name="i-lucide-flame" class="size-3.5" />
           {{ metricContext.label }}
         </span>
-      </section>
+      </div>
 
       <section v-if="selectedMarkers.length" class="mobile-habit-day-detail" aria-labelledby="mobile-habit-day-detail-title">
         <div class="mobile-habit-day-detail-heading">
           <h3 id="mobile-habit-day-detail-title">Period entries</h3>
           <div v-if="selectedMarker" class="mobile-habit-day-heading-selection" aria-live="polite">
-            <span>{{ dateLabelFormatter.format(parseDateKey(selectedMarker.key)) }}</span>
-            <strong>{{ selectedMarker.hasReport ? selectedMarker.tooltip : 'No entry' }}</strong>
+            <strong>{{ selectedMarkerProgressLabel }}</strong>
           </div>
         </div>
         <div class="mobile-habit-day-grid">
@@ -339,7 +399,7 @@ watch(open, value => {
             :show-completion-icon="false"
             :metric-character-count="recentMetricCharacterCount"
             :selected="row.item.key === selectedItem?.key"
-            :badge="row.item.isCurrent ? 'Current' : undefined"
+            :current="row.item.isCurrent"
             compact
             @click="selectPeriod(row.item)"
           />
@@ -351,9 +411,9 @@ watch(open, value => {
           color="neutral"
           variant="soft"
           size="sm"
-          icon="i-lucide-history"
+          icon="i-lucide-chevron-down"
           :loading="historyLoading"
-          :disabled="!summary.historyHasMore"
+          :disabled="!hasMoreRecentPeriods"
           label="Load More"
           class="mt-2 min-h-11"
           @click="emit('loadOlder')"

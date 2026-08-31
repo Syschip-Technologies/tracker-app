@@ -25,7 +25,9 @@
 }
 .mobile-habits-row:active { transform: scale(.992); }
 .mobile-habits-row:focus-visible { outline: 2px solid color-mix(in srgb, var(--ui-primary) 52%, transparent); outline-offset: 2px; }
-.mobile-habits-row[data-selected="true"] { box-shadow: var(--mobile-ledger-shadow), inset 0 0 0 1.5px var(--ui-primary); }
+.mobile-habits-row[data-current="true"] { box-shadow: var(--mobile-ledger-shadow), inset 0 0 0 1px var(--ui-primary); }
+.mobile-habits-row[data-selected="true"] { --mobile-habit-row-surface: color-mix(in srgb, var(--ui-primary) 9%, var(--mobile-ledger-card)); box-shadow: var(--mobile-ledger-shadow), inset 0 0 0 2px var(--habit-current-marker-border); }
+.mobile-habits-row[data-current="true"][data-selected="true"] { box-shadow: var(--mobile-ledger-shadow), inset 0 0 0 2px var(--ui-primary); }
 .mobile-habits-row[data-emphasized="true"][data-tone="success"] { --mobile-habit-row-accent: var(--home-habit-accent-done); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-done) 7%, var(--mobile-ledger-card)); }
 .mobile-habits-row[data-emphasized="true"][data-tone="warning"] { --mobile-habit-row-accent: var(--home-habit-accent-progress); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-progress) 6%, var(--mobile-ledger-card)); }
 .mobile-habits-row[data-emphasized="true"][data-tone="error"] { --mobile-habit-row-accent: var(--home-habit-accent-behind); --mobile-habit-row-surface: color-mix(in srgb, var(--home-habit-accent-behind) 6%, var(--mobile-ledger-card)); }

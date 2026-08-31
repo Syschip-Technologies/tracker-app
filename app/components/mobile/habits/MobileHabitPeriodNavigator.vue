@@ -2,6 +2,7 @@
 const props = defineProps<{
   label: string
   previousDisabled?: boolean
+  previousLoading?: boolean
   nextDisabled?: boolean
 }>()
 
@@ -20,6 +21,7 @@ const emit = defineEmits<{
       variant="ghost"
       class="mobile-habit-period-navigation-button mobile-icon-button directional-chevron-button mobile-date-chevron-button"
       :disabled="props.previousDisabled"
+      :loading="props.previousLoading"
       aria-label="Previous period"
       @click="emit('previous')"
     />
