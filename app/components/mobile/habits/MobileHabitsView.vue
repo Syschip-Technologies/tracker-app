@@ -36,6 +36,7 @@ const emit = defineEmits<{
   prepareDetail: [habitId: string]
   loadOlderHistory: [habitId: string]
   navigateOlderPeriod: [habitId: string]
+  prefetchOlderPeriods: [habitId: string]
   resetHistory: [habitId: string]
   delete: [habitId: string]
 }>()
@@ -213,6 +214,7 @@ function handleDetailAfterLeave() {
       @log="emit('log', $event)"
       @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
       @navigate-older="selected && emit('navigateOlderPeriod', selected.habit.id)"
+      @prefetch-older="selected && emit('prefetchOlderPeriods', selected.habit.id)"
       @edit="editSelectedHabit"
       @delete="requestDeleteHabit"
       @after:leave="handleDetailAfterLeave"
