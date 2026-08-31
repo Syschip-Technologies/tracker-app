@@ -69,9 +69,9 @@ const selectedGoalMet = computed(() => selectedHasReports.value && selectedPerce
 const celebrateGoal = ref(false)
 let celebrateGoalTimer: ReturnType<typeof setTimeout> | null = null
 const currentProgressContext = computed(() => {
-  if (!selectedIsCurrent.value) return null
+  if (!selectedIsCurrent.value || selectedGoalMet.value) return null
   const label = selectedProgress.value?.summaryLabel?.trim()
-  return label || null
+  return label && /\b(?:to go|left)\b/i.test(label) ? label : null
 })
 const currentStreakLabel = computed(() => {
   if (!selectedIsCurrent.value) return null
@@ -79,8 +79,18 @@ const currentStreakLabel = computed(() => {
   return streak > 0 ? `${streak} ${streak === 1 ? 'day' : 'days'}` : null
 })
 const goalText = computed(() => formatHabitGoalTooltip(props.summary?.habit.currentConfig).goal?.replace(/^Goal:\s*/, '') ?? '')
-const metricLength = computed(() => selectedActualLabel.value.length + (selectedGoalLabel.value?.length ?? 0) + (selectedGoalLabel.value ? 1 : 0))
-const metricSize = computed(() => metricLength.value > 24 ? 'xs' : metricLength.value > 16 ? 'sm' : metricLength.value > 10 ? 'md' : 'lg')
+const metricCharacterUnits = computed(() => (
+  selectedActualLabel.value.length
+  + ((selectedGoalLabel.value?.length ?? 0) * 0.9)
+  + (selectedGoalLabel.value ? 2.5 : 0)
+))
+const metricSize = computed(() => (
+  metricCharacterUnits.value > 28 ? 'xxs'
+    : metricCharacterUnits.value > 21 ? 'xs'
+      : metricCharacterUnits.value > 15 ? 'sm'
+        : metricCharacterUnits.value > 10 ? 'md'
+          : 'lg'
+))
 const tideFillStyle = computed(() => ({
   '--mobile-habit-fill-scale': selectedHasReports.value ? selectedPercent.value / 100 : 0
 }))
@@ -360,12 +370,12 @@ onBeforeUnmount(() => {
             <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-separator" aria-hidden="true">/</span>
             <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-goal">{{ selectedGoalLabel }}</span>
           </span>
-          <small v-if="currentProgressContext" class="mobile-habit-detail-metric-context">{{ currentProgressContext }}</small>
         </button>
       </section>
-      <div v-if="currentStreakLabel" class="mobile-habit-detail-context">
-        <span>
-          <UIcon name="i-lucide-flame" class="size-3.5" />
+      <div v-if="currentProgressContext || currentStreakLabel" class="mobile-habit-detail-context">
+        <span v-if="currentProgressContext" class="mobile-habit-detail-context-progress">{{ currentProgressContext }}</span>
+        <span v-if="currentStreakLabel" class="mobile-habit-detail-context-streak">
+          <UIcon name="i-solar-flame-bold-duotone" class="size-[1.05rem] text-orange-400 dark:text-orange-400" />
           {{ currentStreakLabel }}
         </span>
       </div>

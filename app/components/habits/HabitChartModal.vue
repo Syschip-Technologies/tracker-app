@@ -787,22 +787,28 @@ const mobileAggregationLabel = computed(() => {
 const mobileChartDense = computed(() => mobileBars.value.length > 31);
 const mobileLabelStride = computed(() => Math.max(1, Math.ceil(mobileBars.value.length / 7)));
 const mobileLabelIndices = computed(() => {
-  const selected: number[] = [];
+  const count = mobileBars.value.length;
+  if (!count) return new Set<number>();
   const minGap = Math.max(2, Math.ceil(mobileBars.value.length / 8));
-  for (let index = 0; index < mobileBars.value.length; index += mobileLabelStride.value) {
-    if (!selected.length || index - selected[selected.length - 1]! >= minGap) selected.push(index);
+  const last = count - 1;
+  const selected: number[] = [0];
+
+  for (let index = mobileLabelStride.value; index < last; index += mobileLabelStride.value) {
+    if (index - selected[selected.length - 1]! >= minGap && last - index >= minGap) selected.push(index);
   }
-  const last = mobileBars.value.length - 1;
-  if (last >= 0 && (selected.length === 0 || last - selected[selected.length - 1]! >= minGap)) selected.push(last);
+  if (last > 0) selected.push(last);
+
   const currentIndex = mobileBars.value.findIndex((bar) => bar.start <= today.value && bar.end >= today.value);
-  if (currentIndex >= 0 && !selected.includes(currentIndex)) {
-    for (let index = selected.length - 1; index >= 0; index -= 1) {
-      if (Math.abs(selected[index]! - currentIndex) < minGap) selected.splice(index, 1);
+  if (currentIndex > 0 && currentIndex < last && !selected.includes(currentIndex)) {
+    const conflictsWithEndpoint = currentIndex < minGap || last - currentIndex < minGap;
+    if (!conflictsWithEndpoint) {
+      for (let index = selected.length - 2; index >= 1; index -= 1) {
+        if (Math.abs(selected[index]! - currentIndex) < minGap) selected.splice(index, 1);
+      }
+      selected.push(currentIndex);
     }
-    selected.push(currentIndex);
-    selected.sort((a, b) => a - b);
   }
-  return new Set(selected);
+  return new Set(selected.sort((a, b) => a - b));
 });
 const showMobileBarLabel = (index: number) => mobileLabelIndices.value.has(index);
 const mobileChartMaximum = computed(() => Math.max(1, yMax.value));
@@ -2536,6 +2542,15 @@ function formatDateCompact(key: DateKey): string {
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
+function formatMobileAxisDateParts(key: DateKey): { day: string; month: string } {
+  const [y = 1970, m = 1, d = 1] = key.split('-').map((part) => parseInt(part, 10));
+  const date = new Date(y, (m || 1) - 1, d || 1);
+  return {
+    day: String(date.getDate()),
+    month: date.toLocaleDateString('en-GB', { month: 'short' })
+  };
+}
+
 function formatMonthShort(key: DateKey): string {
   const [y = 1970, m = 1] = key.split('-').map((p) => parseInt(p, 10));
   return new Date(y, (m || 1) - 1, 1).toLocaleDateString(undefined, { month: 'short' });
@@ -2684,9 +2699,20 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
             :data-edge="index === 0 ? 'start' : index === mobileBars.length - 1 ? 'end' : undefined"
             :style="{ '--mobile-chart-bar-height': mobileBarHeight(bar) }"
           >
-            <span v-if="selectedMobileBarIndex === index" class="mobile-embedded-chart-value-label" aria-hidden="true">{{ selectedMobileBarValue }}</span>
+            <span
+              v-if="selectedMobileBarIndex === index"
+              class="mobile-embedded-chart-value-label"
+              :data-tone="showBarColors ? bar.color : 'neutral'"
+              aria-hidden="true"
+            >
+              <small>{{ selectedMobileBarDate }}</small>
+              <strong>{{ selectedMobileBarValue }}</strong>
+            </span>
             <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: 'var(--mobile-chart-bar-height)' }" />
-            <small v-if="showMobileBarLabel(index)">{{ formatDateCompact(bar.start) }}</small>
+            <small v-if="showMobileBarLabel(index)" class="mobile-embedded-chart-x-label">
+              <span>{{ formatMobileAxisDateParts(bar.start).day }}</span>
+              <span>{{ formatMobileAxisDateParts(bar.start).month }}</span>
+            </small>
           </div>
         </div>
       </div>
