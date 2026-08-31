@@ -315,6 +315,7 @@ async function saveHabit() {
 <template>
   <MobileFullscreenModal
     v-model:open="flowOpen"
+    layer="raised"
     :title="isEditMode ? 'Edit Habit' : 'New Habit'"
     :description="isEditMode ? 'Update this habit in five short steps' : 'Create a habit in five short steps'"
     :dismissible="false"
@@ -442,7 +443,7 @@ async function saveHabit() {
     </template>
   </MobileFullscreenModal>
 
-  <UModal v-model:open="discardOpen" :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'" :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'" :ui="{ content: 'max-w-[20rem] rounded-xl' }">
+  <UModal v-model:open="discardOpen" :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'" :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'" :ui="{ overlay: 'z-[80]', content: 'z-[81] max-w-[20rem] rounded-xl' }">
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton color="neutral" variant="ghost" label="Keep editing" @click="discardOpen = false" />
