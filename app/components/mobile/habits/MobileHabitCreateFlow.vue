@@ -192,23 +192,39 @@ function discard() {
   close()
 }
 
-function validateCurrentStep() {
+function stepValidationError(stepNumber: number) {
+  if (stepNumber === 1 && !title.value.trim()) return 'Give this habit a name.'
+  if (stepNumber === 3 && trackingMode.value === 'boolean' && (booleanCount.value < 1 || booleanInterval.value < 1)) return 'Frequency must be at least 1.'
+  if (stepNumber === 3 && trackingMode.value === 'measured' && (goalValue.value <= 0 || cadenceInterval.value < 1)) return 'Set a goal greater than zero.'
+  if (stepNumber === 4 && endDate.value && endDate.value < startDate.value) return 'End date must be after the start date.'
+  return null
+}
+
+function goToStep(targetStep: number) {
+  const nextStep = Math.min(5, Math.max(1, targetStep))
   error.value = null
-  if (step.value === 1 && !title.value.trim()) error.value = 'Give this habit a name.'
-  if (step.value === 3 && trackingMode.value === 'boolean' && (booleanCount.value < 1 || booleanInterval.value < 1)) error.value = 'Frequency must be at least 1.'
-  if (step.value === 3 && trackingMode.value === 'measured' && (goalValue.value <= 0 || cadenceInterval.value < 1)) error.value = 'Set a goal greater than zero.'
-  if (step.value === 4 && endDate.value && endDate.value < startDate.value) error.value = 'End date must be after the start date.'
-  return !error.value
+  if (nextStep <= step.value) {
+    step.value = nextStep
+    return
+  }
+
+  for (let candidate = 1; candidate < nextStep; candidate += 1) {
+    const validationError = stepValidationError(candidate)
+    if (!validationError) continue
+    step.value = candidate
+    error.value = validationError
+    return
+  }
+
+  step.value = nextStep
 }
 
 function next() {
-  if (!validateCurrentStep()) return
-  step.value = Math.min(5, step.value + 1)
+  goToStep(step.value + 1)
 }
 
 function back() {
-  error.value = null
-  step.value = Math.max(1, step.value - 1)
+  goToStep(step.value - 1)
 }
 
 function buildHabit(): ModalHabit {
@@ -261,7 +277,14 @@ function buildHabit(): ModalHabit {
 }
 
 async function saveHabit() {
-  if (!validateCurrentStep() || saving.value) return
+  if (saving.value) return
+  for (let candidate = 1; candidate <= 4; candidate += 1) {
+    const validationError = stepValidationError(candidate)
+    if (!validationError) continue
+    step.value = candidate
+    error.value = validationError
+    return
+  }
   saving.value = true
   error.value = null
   try {
@@ -299,21 +322,25 @@ async function saveHabit() {
     <template #header>
       <div class="mobile-habit-wizard-header">
         <UButton class="mobile-icon-button directional-chevron-button" color="neutral" variant="soft" size="sm" square icon="i-lucide-chevron-left" aria-label="Back" :disabled="saving" @click="requestClose" />
-        <div
+        <nav
           class="mobile-habit-wizard-progress"
-          role="progressbar"
-          :aria-valuenow="step"
-          aria-valuemin="1"
-          aria-valuemax="5"
-          :aria-label="`Step ${step} of 5`"
+          aria-label="Habit setup steps"
         >
           <template v-for="item in steps" :key="item">
             <span v-if="item > 1" class="mobile-habit-wizard-progress-line" :data-complete="item <= step" />
-            <span class="mobile-habit-wizard-progress-dot" :data-state="item < step ? 'complete' : item === step ? 'current' : 'future'">
-              <UIcon v-if="item < step" name="i-lucide-check" class="size-2.5" />
-            </span>
+            <button
+              type="button"
+              class="mobile-habit-wizard-progress-dot"
+              :data-state="item < step ? 'complete' : item === step ? 'current' : 'future'"
+              :aria-label="`Go to step ${item} of 5`"
+              :aria-current="item === step ? 'step' : undefined"
+              :disabled="saving"
+              @click="goToStep(item)"
+            >
+              {{ item }}
+            </button>
           </template>
-        </div>
+        </nav>
       </div>
     </template>
 
@@ -405,10 +432,12 @@ async function saveHabit() {
     </div>
 
     <template #footer>
-      <div class="grid grid-cols-[44px_minmax(0,1fr)] gap-2">
-        <UButton color="neutral" variant="soft" square icon="i-lucide-chevron-left" aria-label="Previous step" class="mobile-icon-button directional-chevron-button justify-self-center" :disabled="step === 1 || saving" @click="back" />
-        <UButton v-if="step < 5" block color="primary" variant="solid" trailing-icon="i-lucide-chevron-right" label="Continue" class="min-h-11" @click="next" />
-        <UButton v-else block color="primary" variant="solid" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="min-h-11" :loading="saving" @click="saveHabit" />
+      <div class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3">
+        <div class="grid size-11 place-items-center">
+          <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Previous step" class="mobile-icon-button mobile-icon-button--small directional-chevron-button" :disabled="step === 1 || saving" @click="back" />
+        </div>
+        <UButton v-if="step < 5" block color="primary" variant="solid" trailing-icon="i-lucide-chevron-right" label="Continue" class="min-h-11 rounded-full font-bold" @click="next" />
+        <UButton v-else block color="primary" variant="solid" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="min-h-11 rounded-full font-bold" :loading="saving" @click="saveHabit" />
       </div>
     </template>
   </MobileFullscreenModal>
