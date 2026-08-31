@@ -19,12 +19,14 @@ const emit = defineEmits<{
       :key="item.value"
       type="button"
       color="neutral"
-      :variant="modelValue === item.value ? 'solid' : 'ghost'"
+      variant="ghost"
       size="xs"
       :aria-checked="modelValue === item.value"
       role="radio"
-      class="min-h-[26px] rounded-md px-[9px] text-[10.5px] text-[var(--mobile-ledger-muted)] max-[370px]:px-[7px]"
-      :ui="modelValue === item.value ? { base: 'bg-[var(--ui-primary)] text-[var(--ui-primary-foreground)] shadow-[0_2px_7px_color-mix(in_srgb,var(--ui-primary)_22%,transparent)]' } : undefined"
+      class="min-h-[26px] rounded-md px-[9px] text-[10.5px] max-[370px]:px-[7px]"
+      :class="modelValue === item.value
+        ? '!bg-[color:var(--mobile-settings-segment-selected-bg)] !text-[color:var(--mobile-settings-segment-selected-text)] ring-1 ring-inset ring-[color:var(--mobile-settings-segment-selected-border)] shadow-[var(--mobile-settings-segment-selected-shadow)] hover:!bg-[color:var(--mobile-settings-segment-selected-bg)]'
+        : 'text-[color:var(--mobile-ledger-muted)]'"
       @click="emit('update:modelValue', item.value)"
     >
       {{ item.label }}

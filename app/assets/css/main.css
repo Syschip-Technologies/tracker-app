@@ -61,6 +61,13 @@
   --mobile-ledger-header-shadow: 0 3px 12px -8px color-mix(in srgb, var(--home-resurfacing-accent-journal) 30%, transparent);
   --mobile-ledger-header-text: color-mix(in srgb, var(--color-slate-950) 88%, var(--home-resurfacing-accent-journal));
   --mobile-ledger-header-muted: color-mix(in srgb, var(--mobile-ledger-header-text) 62%, var(--mobile-ledger-header));
+  --mobile-journal-summary-status-text-strength: 46%;
+  --mobile-journal-summary-status-line-strength: 82%;
+  --mobile-journal-summary-status-anchor: var(--mobile-ledger-heading);
+  --mobile-settings-segment-selected-bg: color-mix(in srgb, var(--ui-primary) 16%, var(--mobile-ledger-card));
+  --mobile-settings-segment-selected-border: color-mix(in srgb, var(--ui-primary) 34%, var(--mobile-ledger-border));
+  --mobile-settings-segment-selected-text: color-mix(in srgb, var(--ui-primary) 74%, var(--mobile-ledger-heading));
+  --mobile-settings-segment-selected-shadow: 0 2px 7px color-mix(in srgb, var(--ui-primary) 14%, transparent);
   --home-habit-accent-due: var(--home-habit-dot-attention);
   --home-habit-accent-progress: var(--home-habit-dot-warning);
   --home-habit-accent-done: var(--home-habit-dot-success);
@@ -1089,6 +1096,14 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   color: var(--ui-primary);
 }
 
+.mobile-row-icon--plain {
+  width: 24px;
+  height: 34px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .mobile-row-title {
   display: block;
   overflow: hidden;
@@ -1167,6 +1182,12 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --mobile-ledger-header-shadow: 0 5px 16px -10px rgb(0 0 0 / 0.88);
   --mobile-ledger-header-text: color-mix(in srgb, var(--color-slate-50) 94%, var(--home-resurfacing-accent-journal));
   --mobile-ledger-header-muted: color-mix(in srgb, var(--mobile-ledger-header-text) 66%, var(--mobile-ledger-header));
+  --mobile-journal-summary-status-text-strength: 54%;
+  --mobile-journal-summary-status-line-strength: 68%;
+  --mobile-settings-segment-selected-bg: color-mix(in srgb, var(--ui-primary) 30%, var(--mobile-ledger-card));
+  --mobile-settings-segment-selected-border: color-mix(in srgb, var(--ui-primary) 52%, var(--mobile-ledger-border));
+  --mobile-settings-segment-selected-text: color-mix(in srgb, var(--color-slate-50) 94%, var(--ui-primary));
+  --mobile-settings-segment-selected-shadow: 0 2px 8px rgb(0 0 0 / 0.24);
   --mobile-ledger-habit-track: color-mix(in srgb, var(--ui-color-neutral-700) 58%, var(--mobile-ledger-card));
   --mobile-habit-progress-fill: color-mix(in srgb, var(--ui-primary) 72%, var(--mobile-ledger-card));
   --mobile-today-sheet-bg: var(--ui-color-neutral-800);
