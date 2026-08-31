@@ -1196,10 +1196,10 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --mobile-segmented-selected-text: color-mix(in srgb, var(--color-slate-50) 94%, var(--ui-primary));
   --mobile-ledger-habit-track: color-mix(in srgb, var(--ui-color-neutral-700) 58%, var(--mobile-ledger-card));
   --mobile-habit-progress-fill: color-mix(in srgb, var(--ui-primary) 72%, var(--mobile-ledger-card));
-  --mobile-habit-detail-fill-neutral: color-mix(in srgb, var(--ui-primary) 18%, var(--mobile-ledger-card));
-  --mobile-habit-detail-fill-success: color-mix(in srgb, var(--habit-tile-success-bg) 34%, var(--mobile-ledger-card));
-  --mobile-habit-detail-fill-warning: color-mix(in srgb, var(--habit-tile-warning-bg) 34%, var(--mobile-ledger-card));
-  --mobile-habit-detail-fill-error: color-mix(in srgb, var(--habit-tile-error-bg) 34%, var(--mobile-ledger-card));
+  --mobile-habit-detail-fill-neutral: color-mix(in srgb, var(--ui-primary) 24%, var(--mobile-ledger-card));
+  --mobile-habit-detail-fill-success: color-mix(in srgb, var(--habit-tile-success-bg) 48%, var(--mobile-ledger-card));
+  --mobile-habit-detail-fill-warning: color-mix(in srgb, var(--habit-tile-warning-bg) 48%, var(--mobile-ledger-card));
+  --mobile-habit-detail-fill-error: color-mix(in srgb, var(--habit-tile-error-bg) 48%, var(--mobile-ledger-card));
   --mobile-today-sheet-bg: var(--ui-color-neutral-800);
   --mobile-today-sheet-text: var(--color-neutral-50);
   --mobile-today-sheet-muted: var(--ui-color-neutral-300);

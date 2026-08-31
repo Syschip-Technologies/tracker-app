@@ -125,8 +125,10 @@ const MOBILE_HISTORY_INITIAL_PERIODS = 5;
 const MOBILE_HISTORY_BATCH_SIZE = 5;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
 const mobileHistoryLimitByHabit = ref<Record<string, number>>({});
+const mobileHistoryNavigationLimitByHabit = ref<Record<string, number>>({});
 const mobileHistoryPreparingByHabit = ref<Record<string, boolean>>({});
 const mobileHistoryLoadingByHabit = ref<Record<string, boolean>>({});
+const mobileHistoryNavigatingByHabit = ref<Record<string, boolean>>({});
 const mobileHistoryErrorByHabit = ref<Record<string, string | null>>({});
 const mobileHistorySessionByHabit = ref<Record<string, number>>({});
 const habitCardGridBaseClass = 'mx-auto grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-8';
@@ -1098,8 +1100,12 @@ function buildHabitCard(habit: Habit, sourceEntries?: HabitEntry[]): HabitCardSu
     currentVisualTone
   );
   const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
-  const historyLimit = mobileHistoryLimitByHabit.value[habit.id]
+  const visibleHistoryLimit = mobileHistoryLimitByHabit.value[habit.id]
     ?? (useMobileShell.value ? MOBILE_HISTORY_INITIAL_PERIODS : HABIT_HISTORY_VISIBLE_BARS);
+  const historyLimit = Math.max(
+    visibleHistoryLimit,
+    mobileHistoryNavigationLimitByHabit.value[habit.id] ?? visibleHistoryLimit
+  );
   const historyItems = buildHistory(habit, entries, historyLimit);
   const oldestHistoryItem = historyItems[0] ?? null;
   const historyHasMore = Boolean(oldestHistoryItem && oldestHistoryItem.startDate > habit.startDate);
@@ -1399,6 +1405,55 @@ async function loadOlderMobileHabitHistory(habitId: string) {
   }
 }
 
+async function navigateOlderMobileHabitPeriod(habitId: string) {
+  if (mobileHistoryNavigatingByHabit.value[habitId]) return
+  const habit = activeHabitsById.value[habitId]
+  if (!habit) return
+  const session = mobileHistorySessionByHabit.value[habitId] ?? 0
+
+  mobileHistoryNavigatingByHabit.value = { ...mobileHistoryNavigatingByHabit.value, [habitId]: true }
+  mobileHistoryErrorByHabit.value = { ...mobileHistoryErrorByHabit.value, [habitId]: null }
+  try {
+    await ensureHabitDetailDataLoaded(habitId)
+    if (!Array.isArray(configsByHabitId.value[habitId])) {
+      throw new Error(habitDetailDataErrorByHabitId.value[habitId] || 'Could not load habit history')
+    }
+
+    const visibleLimit = mobileHistoryLimitByHabit.value[habitId] ?? MOBILE_HISTORY_INITIAL_PERIODS
+    const currentLimit = Math.max(
+      visibleLimit,
+      mobileHistoryNavigationLimitByHabit.value[habitId] ?? visibleLimit
+    )
+    const nextLimit = currentLimit + 1
+    const currentStart = historyWindowStart(habit, currentLimit)
+    const nextStart = historyWindowStart(habit, nextLimit)
+    const nextEnd = addDays(currentStart, -1)
+
+    if (nextStart <= nextEnd) {
+      // This is deliberately cache-aware rather than forced. The shared entry
+      // store owns loaded-range and in-flight deduplication for both the top
+      // navigator and the separately disclosed Recent periods list.
+      await fetchEntries([habitId], { from: nextStart, to: nextEnd })
+    }
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) === session && nextStart < currentStart) {
+      mobileHistoryNavigationLimitByHabit.value = {
+        ...mobileHistoryNavigationLimitByHabit.value,
+        [habitId]: nextLimit
+      }
+    }
+  } catch (error) {
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) !== session) return
+    mobileHistoryErrorByHabit.value = {
+      ...mobileHistoryErrorByHabit.value,
+      [habitId]: error instanceof Error ? error.message : 'Could not load the previous period'
+    }
+  } finally {
+    if ((mobileHistorySessionByHabit.value[habitId] ?? 0) === session) {
+      mobileHistoryNavigatingByHabit.value = { ...mobileHistoryNavigatingByHabit.value, [habitId]: false }
+    }
+  }
+}
+
 function resetMobileHabitHistory(habitId: string) {
   const withoutHabit = <T,>(record: Record<string, T>) => {
     const { [habitId]: _removed, ...rest } = record
@@ -1410,8 +1465,10 @@ function resetMobileHabitHistory(habitId: string) {
     [habitId]: (mobileHistorySessionByHabit.value[habitId] ?? 0) + 1
   }
   mobileHistoryLimitByHabit.value = withoutHabit(mobileHistoryLimitByHabit.value)
+  mobileHistoryNavigationLimitByHabit.value = withoutHabit(mobileHistoryNavigationLimitByHabit.value)
   mobileHistoryPreparingByHabit.value = withoutHabit(mobileHistoryPreparingByHabit.value)
   mobileHistoryLoadingByHabit.value = withoutHabit(mobileHistoryLoadingByHabit.value)
+  mobileHistoryNavigatingByHabit.value = withoutHabit(mobileHistoryNavigatingByHabit.value)
   mobileHistoryErrorByHabit.value = withoutHabit(mobileHistoryErrorByHabit.value)
 }
 
@@ -1481,13 +1538,17 @@ function handleSaved() {
         :error="habitsApi.error.value"
         :show-streak-pill="habitsShowStreakPill"
         :history-loading-by-habit="mobileHistoryLoadingByHabit"
+        :history-navigating-by-habit="mobileHistoryNavigatingByHabit"
         :history-preparing-by-habit="mobileHistoryPreparingByHabit"
         :history-error-by-habit="mobileHistoryErrorByHabit"
+        :history-visible-count-by-habit="mobileHistoryLimitByHabit"
+        :initial-history-visible-count="MOBILE_HISTORY_INITIAL_PERIODS"
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openMobileHabitLog"
         @prepare-detail="prepareMobileHabitDetail"
         @load-older-history="loadOlderMobileHabitHistory"
+        @navigate-older-period="navigateOlderMobileHabitPeriod"
         @reset-history="resetMobileHabitHistory"
         @delete="queueDelete"
       />

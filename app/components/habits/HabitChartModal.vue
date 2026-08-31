@@ -1832,25 +1832,6 @@ const selectedMobileBarValue = computed(() => {
   const value = barHoverText(bar);
   return bar.sourceCount > 1 ? `Avg ${value}` : value;
 });
-const selectedMobileBarStatus = computed(() => {
-  const bar = selectedMobileBar.value;
-  if (!bar) return '';
-  if (!bar.hasReports) return 'No entry';
-  if (bar.end < today.value) {
-    if (bar.satisfied === true || bar.color === 'success') return 'Goal met';
-    if (bar.satisfied === false || bar.color === 'error') return 'Goal not met';
-    return 'Logged';
-  }
-  if (bar.color === 'success') return 'Goal met';
-  if (bar.exceeded || bar.color === 'error') return 'Limit exceeded';
-  return 'In progress';
-});
-const canInspectPreviousMobileBar = computed(() => (selectedMobileBarIndex.value ?? 0) > 0);
-const canInspectNextMobileBar = computed(() => {
-  const index = selectedMobileBarIndex.value;
-  return index != null && index < mobileBars.value.length - 1;
-});
-
 watch(
   [() => activeHabit.value?.id, () => windowFromTo.value?.from, () => windowFromTo.value?.to],
   () => { selectedMobileBarIndex.value = null; }
@@ -2695,38 +2676,19 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           @keydown="onMobilePlotKeydown"
         >
           <span v-if="showGoalLine && mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }"><small>{{ goalValue == null ? 'Goal' : formatAxisValue(goalValue) }}</small></span>
-          <div v-for="(bar, index) in mobileBars" :key="`${bar.start}:${bar.end}`" class="mobile-embedded-chart-column" :data-selected="selectedMobileBarIndex === index ? 'true' : undefined">
-            <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: mobileBarHeight(bar) }" />
+          <div
+            v-for="(bar, index) in mobileBars"
+            :key="`${bar.start}:${bar.end}`"
+            class="mobile-embedded-chart-column"
+            :data-selected="selectedMobileBarIndex === index ? 'true' : undefined"
+            :data-edge="index === 0 ? 'start' : index === mobileBars.length - 1 ? 'end' : undefined"
+            :style="{ '--mobile-chart-bar-height': mobileBarHeight(bar) }"
+          >
+            <span v-if="selectedMobileBarIndex === index" class="mobile-embedded-chart-value-label" aria-hidden="true">{{ selectedMobileBarValue }}</span>
+            <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: 'var(--mobile-chart-bar-height)' }" />
             <small v-if="showMobileBarLabel(index)">{{ formatDateCompact(bar.start) }}</small>
           </div>
         </div>
-      </div>
-      <div v-if="selectedMobileBar" class="mobile-embedded-chart-inspector" aria-live="polite">
-        <UButton
-          icon="i-lucide-chevron-left"
-          color="neutral"
-          variant="soft"
-          size="xs"
-          square
-          :disabled="!canInspectPreviousMobileBar"
-          aria-label="Previous chart value"
-          @click.stop="stepSelectedMobileBar(-1)"
-        />
-        <div>
-          <span>{{ selectedMobileBarDate }}</span>
-          <strong>{{ selectedMobileBarValue }}</strong>
-          <small>{{ selectedMobileBarStatus }}</small>
-        </div>
-        <UButton
-          icon="i-lucide-chevron-right"
-          color="neutral"
-          variant="soft"
-          size="xs"
-          square
-          :disabled="!canInspectNextMobileBar"
-          aria-label="Next chart value"
-          @click.stop="stepSelectedMobileBar(1)"
-        />
       </div>
       <p v-if="mobileAggregationLabel" class="mobile-embedded-chart-aggregation">{{ mobileAggregationLabel }}</p>
     </div>

@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
   showCompletionIcon?: boolean
   metricCharacterCount?: number
   selected?: boolean
+  current?: boolean
   compact?: boolean
   badge?: string
 }>(), {
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<{
   showCadence: true,
   showCompletionIcon: true,
   selected: false,
+  current: false,
   compact: false
 })
 
@@ -36,6 +38,7 @@ const rowStyle = computed(() => ({
     class="mobile-habits-row"
     :data-tone="summary.progress.ring.tone"
     :data-selected="props.selected ? 'true' : undefined"
+    :data-current="props.current ? 'true' : undefined"
     :data-compact="props.compact ? 'true' : undefined"
     :data-emphasized="summary.hasCurrentPeriodEntries || presentation.isComplete || summary.progress.ring.tone === 'error' ? 'true' : undefined"
     :style="rowStyle"

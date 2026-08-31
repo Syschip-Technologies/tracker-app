@@ -14,6 +14,9 @@
 .mobile-embedded-chart-column { position: relative; z-index: 1; min-width: 0; width: 100%; height: 100%; display: flex; align-items: end; }
 .mobile-embedded-chart-column[data-selected="true"]::before { content: ""; position: absolute; inset: 0 50% 0 auto; z-index: -1; width: 1px; background: color-mix(in srgb, var(--ui-primary) 48%, transparent); }
 .mobile-embedded-chart-column[data-selected="true"] .mobile-embedded-chart-bar { box-shadow: 0 0 0 1.5px var(--ui-primary), 0 0 0 3px color-mix(in srgb, var(--ui-primary) 14%, transparent); }
+.mobile-embedded-chart-value-label { position: absolute; left: 50%; bottom: min(calc(var(--mobile-chart-bar-height) + 5px), calc(100% - 20px)); z-index: 3; max-width: 72px; overflow: hidden; transform: translateX(-50%); padding: 2px 5px; border: 1px solid color-mix(in srgb, var(--ui-primary) 40%, var(--mobile-ledger-border)); border-radius: 6px; background: var(--mobile-ledger-card); box-shadow: 0 3px 9px -6px rgb(0 0 0 / .7); font-family: var(--font-display); font-size: 8.5px; font-weight: 800; line-height: 1.15; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.mobile-embedded-chart-column[data-edge="start"] .mobile-embedded-chart-value-label { left: 0; transform: none; }
+.mobile-embedded-chart-column[data-edge="end"] .mobile-embedded-chart-value-label { right: 0; left: auto; transform: none; }
 .mobile-embedded-chart-plot.is-dense { gap: 1px; }
 .mobile-embedded-chart-plot.is-dense .mobile-embedded-chart-bar { border-radius: 1px 1px 0 0; }
 .mobile-embedded-chart-column > small { position: absolute; bottom: -22px; left: 50%; max-width: 38px; overflow: hidden; transform: translateX(-50%); font-family: var(--font-display); font-size: 8.5px; font-weight: 650; color: var(--mobile-ledger-muted); white-space: nowrap; }
@@ -25,12 +28,6 @@
 .mobile-embedded-chart-goal { position: absolute; left: 0; right: 0; z-index: 2; border-top: 1px dashed var(--ui-primary); }
 .mobile-embedded-chart-goal small { position: absolute; right: 0; top: -14px; font-size: 8px; font-weight: 700; color: var(--ui-primary); }
 .mobile-embedded-chart-aggregation { margin: 7px 2px 0; font-size: 8.5px; color: var(--mobile-ledger-faint); text-align: center; }
-.mobile-embedded-chart-inspector { min-height: 46px; display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: center; gap: 8px; margin-top: 9px; padding: 6px 7px; border-top: 1px solid var(--mobile-ledger-divider); border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card)); }
-.mobile-embedded-chart-inspector > div { min-width: 0; display: grid; justify-items: center; gap: 2px; text-align: center; }
-.mobile-embedded-chart-inspector span { max-width: 100%; overflow: hidden; font-size: 9px; font-weight: 700; color: var(--mobile-ledger-muted); text-overflow: ellipsis; white-space: nowrap; }
-.mobile-embedded-chart-inspector strong { font-family: var(--font-display); font-size: 12px; font-weight: 850; line-height: 1.05; color: var(--mobile-ledger-heading); white-space: nowrap; }
-.mobile-embedded-chart-inspector small { font-size: 8.5px; font-weight: 700; line-height: 1.05; color: var(--mobile-ledger-faint); }
-.mobile-embedded-chart-inspector :deep(button) { width: 28px; min-width: 28px; height: 28px; min-height: 28px; border-radius: 999px; }
 .mobile-embedded-chart-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
 .mobile-embedded-chart-stats > div { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px; }
 .mobile-embedded-chart-stats > div:nth-child(even) { border-left: 1px solid var(--mobile-ledger-divider); }

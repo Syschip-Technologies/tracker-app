@@ -22,8 +22,11 @@ const props = defineProps<{
   error?: string | null
   showStreakPill?: boolean
   historyLoadingByHabit?: Record<string, boolean>
+  historyNavigatingByHabit?: Record<string, boolean>
   historyPreparingByHabit?: Record<string, boolean>
   historyErrorByHabit?: Record<string, string | null>
+  historyVisibleCountByHabit?: Record<string, number>
+  initialHistoryVisibleCount?: number
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +35,7 @@ const emit = defineEmits<{
   log: [payload: { habitId: string; dateKey: string }]
   prepareDetail: [habitId: string]
   loadOlderHistory: [habitId: string]
+  navigateOlderPeriod: [habitId: string]
   resetHistory: [habitId: string]
   delete: [habitId: string]
 }>()
@@ -200,10 +204,15 @@ function handleDetailAfterLeave() {
       v-model:open="detailOpen"
       :summary="selected"
       :history-loading="selected ? Boolean(props.historyLoadingByHabit?.[selected.habit.id]) : false"
+      :history-navigating="selected ? Boolean(props.historyNavigatingByHabit?.[selected.habit.id]) : false"
       :history-preparing="selected ? Boolean(props.historyPreparingByHabit?.[selected.habit.id]) : false"
       :history-error="selected ? props.historyErrorByHabit?.[selected.habit.id] ?? null : null"
+      :history-visible-count="selected
+        ? props.historyVisibleCountByHabit?.[selected.habit.id] ?? props.initialHistoryVisibleCount ?? 5
+        : props.initialHistoryVisibleCount ?? 5"
       @log="emit('log', $event)"
       @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
+      @navigate-older="selected && emit('navigateOlderPeriod', selected.habit.id)"
       @edit="editSelectedHabit"
       @delete="requestDeleteHabit"
       @after:leave="handleDetailAfterLeave"
