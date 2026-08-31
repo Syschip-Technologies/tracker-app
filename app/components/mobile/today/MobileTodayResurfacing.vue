@@ -2,11 +2,9 @@
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
-import { coerceJournalSwatch } from '~~/lib/domain/journal'
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
-import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
 import { cacheBlobForSharing, downloadBlob } from '~/utils/fileDownload'
@@ -51,15 +49,6 @@ const isMediaDay = computed(() => props.card.sourceKind === 'media-day')
 const isStoryEvent = computed(() => props.card.sourceKind === 'story-event')
 const isPhaseMemory = computed(() => props.card.sourceKind === 'phase-start')
 const isHabitAchievement = computed(() => props.card.sourceKind === 'habit-milestone')
-const categoryAccent = computed(() => {
-  if (!isStoryEvent.value && !isPhaseMemory.value) return null
-  const colorKey = props.card.accentColorKey?.trim().toLowerCase().replace(/-\d+$/, '')
-  if (!colorKey || colorKey === 'neutral' || colorKey === 'default-time') return null
-  return journalSwatchColorValue(coerceJournalSwatch(colorKey, 'violet'))
-})
-const cardAccentStyle = computed(() => categoryAccent.value
-  ? { '--mobile-resurface-accent': categoryAccent.value }
-  : undefined)
 const storyDetails = computed(() => props.card.storyDetails)
 const sourceDateLabel = computed(() => {
   const details = storyDetails.value
@@ -335,7 +324,6 @@ onBeforeUnmount(() => {
       :class="props.example ? '!rounded-t-none' : ''"
       :data-source-tone="tone"
       :data-source-kind="props.card.sourceKind"
-      :style="cardAccentStyle"
       data-resurface-export-root="true"
     >
       <template #icon>

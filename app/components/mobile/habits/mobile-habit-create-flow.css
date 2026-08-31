@@ -1,5 +1,4 @@
-.mobile-habit-wizard-header { min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top)); display: flex; align-items: center; gap: 10px; padding: calc(var(--native-safe-area-top) + 9px) 12px 13px; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); }
-.mobile-habit-wizard-count { width: 40px; flex: 0 0 auto; font-size: 10px; font-weight: 750; color: var(--mobile-ledger-muted); text-align: right; }
+.mobile-habit-wizard-header { min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top)); display: flex; align-items: center; gap: 14px; padding: calc(var(--native-safe-area-top) + 11px) 14px 11px; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); }
 .mobile-habit-wizard-progress { min-width: 0; flex: 1; display: flex; align-items: center; }
 .mobile-habit-wizard-progress-dot { width: 12px; height: 12px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--mobile-ledger-border); background: var(--mobile-ledger-habit-track); color: white; }
 .mobile-habit-wizard-progress-dot[data-state="current"] { border-color: var(--ui-primary); background: var(--ui-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 14%, transparent); }

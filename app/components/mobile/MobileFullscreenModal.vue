@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
+  'after:enter': []
   'after:leave': []
 }>()
 
@@ -29,6 +30,7 @@ useFullscreenViewportLock(open)
     :title="accessibleTitle"
     :description="accessibleDescription"
     :dismissible="props.dismissible"
+    @after:enter="emit('after:enter')"
     @after:leave="emit('after:leave')"
     :ui="{
       content: '!fixed !inset-0 h-dvh max-h-dvh w-screen max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none'

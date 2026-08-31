@@ -81,8 +81,8 @@
   --mobile-habit-progress-fill: color-mix(in srgb, var(--ui-primary) 68%, var(--mobile-ledger-card));
   --mobile-today-journal-field: var(--mobile-ledger-field);
   --mobile-today-journal-accent: transparent;
-  --home-resurfacing-accent-journal: var(--ui-primary);
-  --home-resurfacing-accent-story: var(--journal-amber-bg);
+  --home-resurfacing-accent-journal: var(--resurface-journal-accent);
+  --home-resurfacing-accent-story: var(--resurface-story-accent);
   --home-resurfacing-accent-phase: var(--story-phase-violet-500);
   --home-resurfacing-accent-habit: var(--resurface-habit-accent);
   --mobile-today-sheet-bg: white;
@@ -1182,8 +1182,10 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --mobile-today-sheet-text: var(--color-neutral-50);
   --mobile-today-sheet-muted: var(--ui-color-neutral-300);
   --mobile-today-sheet-border: color-mix(in srgb, var(--ui-color-neutral-600) 58%, transparent);
-  --home-resurfacing-accent-journal: var(--color-blue-500);
+  --home-resurfacing-accent-journal: var(--resurface-journal-accent);
+  --home-resurfacing-accent-story: var(--resurface-story-accent);
   --home-resurfacing-accent-phase: var(--story-phase-violet-500);
+  --home-resurfacing-accent-habit: var(--resurface-habit-accent);
 
   /* background and surface tokens (dark) */
   --ui-bg: var(--ui-color-neutral-900);
