@@ -7,8 +7,8 @@
   align-items: center;
   gap: 12px;
   padding: calc(var(--native-safe-area-top) + 9px) calc(14px + var(--native-safe-area-right)) 13px calc(14px + var(--native-safe-area-left));
-  border-top: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
+  border-top: 1px solid var(--mobile-ledger-header-border);
+  border-bottom: 1px solid var(--mobile-ledger-header-border);
   color: var(--mobile-ledger-header-text);
   background: var(--mobile-ledger-header);
   box-shadow: var(--mobile-ledger-header-shadow);
@@ -114,4 +114,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-

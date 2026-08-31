@@ -938,7 +938,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     <header
       class="mobile-journal-entry-header shrink-0 text-[color:var(--mobile-ledger-header-text)]"
       :class="[
-        composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-white/10 shadow-[0_8px_22px_rgba(15,23,42,0.14)]'
+        composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-[color:var(--mobile-ledger-header-border)] shadow-[var(--mobile-ledger-header-shadow)]'
       ]"
       style="background: var(--mobile-ledger-header)"
     >
@@ -969,7 +969,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           />
           <div class="min-w-0 text-center">
             <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
-            <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
+            <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-[color:var(--mobile-ledger-header-text)]">{{ calendarDateLabel }}</h2>
           </div>
           <UButton
             icon="i-lucide-chevron-right"
@@ -997,7 +997,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     <div
       v-if="composerExpanded"
       ref="workspaceNav"
-      class="shrink-0 border-b border-white/10 px-[var(--mobile-page-x)] py-3 shadow-[0_8px_22px_rgba(15,23,42,0.14)] outline-none"
+      class="shrink-0 border-b border-[color:var(--mobile-ledger-header-border)] px-[var(--mobile-page-x)] py-3 shadow-[var(--mobile-ledger-header-shadow)] outline-none"
       style="background: var(--mobile-ledger-header)"
       tabindex="-1"
     >
@@ -1016,7 +1016,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             :class="[
               activeWorkspace === option.value
                 ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
-                : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'
+                : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-[color:var(--mobile-ledger-header-text)] active:!bg-primary/25'
             ]"
             :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
             :aria-pressed="activeWorkspace === option.value"

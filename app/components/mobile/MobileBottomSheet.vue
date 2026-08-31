@@ -148,13 +148,13 @@ const sheetUi = computed(() => {
       >
         <div
           class="shrink-0"
-          :class="props.headerTone === 'ledger' ? 'border-b border-white/10 text-white shadow-[0_8px_22px_rgba(15,23,42,0.14)]' : ''"
+          :class="props.headerTone === 'ledger' ? 'border-b border-[color:var(--mobile-ledger-header-border)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]' : ''"
           :style="props.headerTone === 'ledger' ? { background: 'var(--mobile-ledger-header)' } : undefined"
         >
           <div class="pt-2">
             <div
               class="mx-auto h-1 w-10 rounded-full"
-              :class="props.headerTone === 'ledger' ? 'bg-white/30' : 'bg-[color:var(--mobile-ledger-border)]'"
+              :class="props.headerTone === 'ledger' ? 'bg-[color:var(--mobile-ledger-header-muted)] opacity-50' : 'bg-[color:var(--mobile-ledger-border)]'"
               aria-hidden="true"
             />
           </div>
@@ -167,7 +167,7 @@ const sheetUi = computed(() => {
                 <h2
                   v-if="props.title"
                   class="font-display text-base font-extrabold"
-                  :class="props.headerTone === 'ledger' ? 'text-white' : 'text-[color:var(--mobile-ledger-heading)]'"
+                  :class="props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-text)]' : 'text-[color:var(--mobile-ledger-heading)]'"
                 >
                   {{ props.title }}
                 </h2>

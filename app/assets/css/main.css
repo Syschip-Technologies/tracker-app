@@ -55,12 +55,12 @@
   --mobile-ledger-placeholder: color-mix(in srgb, var(--mobile-ledger-faint) 58%, var(--mobile-ledger-card));
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card));
-  --mobile-ledger-header-solid: color-mix(in srgb, var(--ui-primary) 32%, var(--color-slate-100));
+  --mobile-ledger-header-solid: var(--home-resurfacing-journal-solid);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
-  --mobile-ledger-header-border: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-  --mobile-ledger-header-shadow: 0 3px 12px -8px rgb(34 73 132 / 0.28);
-  --mobile-ledger-header-text: #172b4b;
-  --mobile-ledger-header-muted: #5c759b;
+  --mobile-ledger-header-border: color-mix(in srgb, var(--mobile-ledger-header-text) 11%, var(--mobile-ledger-header));
+  --mobile-ledger-header-shadow: 0 3px 12px -8px color-mix(in srgb, var(--home-resurfacing-accent-journal) 30%, transparent);
+  --mobile-ledger-header-text: color-mix(in srgb, var(--color-slate-950) 88%, var(--home-resurfacing-accent-journal));
+  --mobile-ledger-header-muted: color-mix(in srgb, var(--mobile-ledger-header-text) 62%, var(--mobile-ledger-header));
   --home-habit-accent-due: var(--home-habit-dot-attention);
   --home-habit-accent-progress: var(--home-habit-dot-warning);
   --home-habit-accent-done: var(--home-habit-dot-success);
@@ -92,6 +92,8 @@
   --home-resurfacing-panel-glass-top: color-mix(in srgb, var(--color-slate-300) 13%, transparent);
   --home-resurfacing-panel-glass-mid: color-mix(in srgb, var(--color-slate-300) 6%, transparent);
   --home-resurfacing-panel-glass-bottom: color-mix(in srgb, var(--color-slate-300) 18%, transparent);
+  /* Solid equivalent of the journal resurfacing card's strongest blue wash. */
+  --home-resurfacing-journal-solid: color-mix(in srgb, var(--home-resurfacing-accent-journal) var(--home-resurfacing-card-accent-top-strength), var(--home-resurfacing-panel-bg));
   --mobile-today-sheet-bg: white;
   --mobile-today-sheet-text: var(--color-slate-900);
   --mobile-today-sheet-muted: var(--color-slate-500);
@@ -873,9 +875,9 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-root-tab-header {
   box-sizing: border-box;
   height: var(--mobile-page-header-height);
-  border-top: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
+  border-top: 1px solid var(--mobile-ledger-header-border);
   min-height: var(--mobile-page-header-height);
-  border-bottom: 1px solid color-mix(in srgb, var(--mobile-ledger-header-text) 10%, transparent);
+  border-bottom: 1px solid var(--mobile-ledger-header-border);
 }
 .mobile-root-tab-header--edge {
   height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top));
@@ -1159,12 +1161,12 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --mobile-ledger-faint: var(--ui-color-neutral-400);
   --mobile-ledger-field: color-mix(in srgb, var(--ui-bg) 70%, black);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card));
-  --mobile-ledger-header-solid: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-color-neutral-900));
+  --mobile-ledger-header-solid: var(--home-resurfacing-journal-solid);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
-  --mobile-ledger-header-border: color-mix(in srgb, var(--ui-primary) 20%, transparent);
+  --mobile-ledger-header-border: color-mix(in srgb, var(--mobile-ledger-header-text) 11%, var(--mobile-ledger-header));
   --mobile-ledger-header-shadow: 0 5px 16px -10px rgb(0 0 0 / 0.88);
-  --mobile-ledger-header-text: #f3f6fc;
-  --mobile-ledger-header-muted: #a9bad5;
+  --mobile-ledger-header-text: color-mix(in srgb, var(--color-slate-50) 94%, var(--home-resurfacing-accent-journal));
+  --mobile-ledger-header-muted: color-mix(in srgb, var(--mobile-ledger-header-text) 66%, var(--mobile-ledger-header));
   --mobile-ledger-habit-track: color-mix(in srgb, var(--ui-color-neutral-700) 58%, var(--mobile-ledger-card));
   --mobile-habit-progress-fill: color-mix(in srgb, var(--ui-primary) 72%, var(--mobile-ledger-card));
   --mobile-today-sheet-bg: var(--ui-color-neutral-800);
@@ -1182,6 +1184,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --home-resurfacing-panel-glass-top: rgb(255 255 255 / 0.06);
   --home-resurfacing-panel-glass-mid: rgb(255 255 255 / 0.018);
   --home-resurfacing-panel-glass-bottom: rgb(255 255 255 / 0.008);
+  --home-resurfacing-journal-solid: color-mix(in srgb, var(--home-resurfacing-accent-journal) var(--home-resurfacing-card-accent-top-strength), var(--home-resurfacing-panel-bg));
 
   /* background and surface tokens (dark) */
   --ui-bg: var(--ui-color-neutral-900);
