@@ -31,10 +31,10 @@ const visibleStatuses = computed(() => (
 const hasMoreStatuses = computed(() => props.overview.statusSeries.length > 1)
 
 const summaryStatusTextColor = (swatch: Parameters<typeof journalSwatchColorValue>[0]) =>
-  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--mobile-journal-summary-status-text-strength), var(--mobile-journal-summary-status-anchor))`
+  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--mobile-journal-summary-status-text-strength), var(--mobile-journal-summary-status-text-anchor))`
 
 const summaryStatusLineColor = (swatch: Parameters<typeof journalSwatchColorValue>[0]) =>
-  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--mobile-journal-summary-status-line-strength), var(--mobile-journal-summary-status-anchor))`
+  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-summary-status-accent-strength), var(--mobile-journal-summary-status-line-anchor))`
 
 const segmentStyle = (count: number, total: number, swatch: Parameters<typeof journalSwatchColorValue>[0]) => ({
   flexGrow: Math.max(count, 0),
