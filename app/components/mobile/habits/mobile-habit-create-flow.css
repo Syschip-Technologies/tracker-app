@@ -1,8 +1,12 @@
-.mobile-habit-wizard-header { min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top)); display: flex; align-items: center; gap: 14px; padding: calc(var(--native-safe-area-top) + 11px) 14px 11px; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); }
+.mobile-habit-wizard-header { min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top)); display: flex; align-items: center; gap: 20px; padding: calc(var(--native-safe-area-top) + 11px) 20px 11px; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); }
 .mobile-habit-wizard-progress { min-width: 0; flex: 1; display: flex; align-items: center; }
-.mobile-habit-wizard-progress-dot { width: 12px; height: 12px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--mobile-ledger-border); background: var(--mobile-ledger-habit-track); color: white; }
-.mobile-habit-wizard-progress-dot[data-state="current"] { border-color: var(--ui-primary); background: var(--ui-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 14%, transparent); }
-.mobile-habit-wizard-progress-dot[data-state="complete"] { border-color: color-mix(in srgb, var(--ui-primary) 64%, var(--mobile-ledger-border)); background: color-mix(in srgb, var(--ui-primary) 68%, var(--mobile-ledger-card)); }
+.mobile-habit-wizard-progress-dot { position: relative; z-index: 1; width: 26px; height: 26px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--mobile-ledger-border); background: var(--mobile-ledger-habit-track); font-size: 10.5px; font-weight: 800; line-height: 1; color: var(--mobile-ledger-muted); transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 120ms ease; }
+.mobile-habit-wizard-progress-dot::before { content: ''; position: absolute; inset: -9px; border-radius: inherit; }
+.mobile-habit-wizard-progress-dot:active { transform: scale(.94); }
+.mobile-habit-wizard-progress-dot:focus-visible { outline: 2px solid color-mix(in srgb, var(--ui-primary) 54%, transparent); outline-offset: 2px; }
+.mobile-habit-wizard-progress-dot:disabled { cursor: default; opacity: .62; }
+.mobile-habit-wizard-progress-dot[data-state="current"] { border-color: var(--ui-primary); background: var(--ui-primary); color: white; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 14%, transparent); }
+.mobile-habit-wizard-progress-dot[data-state="complete"] { border-color: color-mix(in srgb, var(--ui-primary) 64%, var(--mobile-ledger-border)); background: color-mix(in srgb, var(--ui-primary) 22%, var(--mobile-ledger-card)); color: color-mix(in srgb, var(--ui-primary) 76%, var(--mobile-ledger-heading)); }
 .mobile-habit-wizard-progress-line { height: 1px; min-width: 8px; flex: 1; background: var(--mobile-ledger-border); }
 .mobile-habit-wizard-progress-line[data-complete="true"] { background: color-mix(in srgb, var(--ui-primary) 58%, var(--mobile-ledger-border)); }
 .mobile-habit-wizard-body { min-height: 100%; padding: 24px var(--mobile-page-x); }
