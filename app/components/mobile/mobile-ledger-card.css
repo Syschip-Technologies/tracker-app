@@ -134,8 +134,15 @@ button.mobile-ledger-card:active {
 }
 
 .mobile-ledger-card.mobile-ledger-card--today-resurfacing {
-  --home-panel-bg: var(--mobile-home-card-base);
+  --home-panel-bg: var(--home-resurfacing-panel-bg);
+  --home-panel-elevated-bg: var(--home-resurfacing-panel-elevated-bg);
+  --home-panel-shadow: var(--home-resurfacing-panel-shadow);
+  --home-panel-highlight: var(--home-resurfacing-panel-highlight);
+  --home-panel-glass-top: var(--home-resurfacing-panel-glass-top);
+  --home-panel-glass-mid: var(--home-resurfacing-panel-glass-mid);
+  --home-panel-glass-bottom: var(--home-resurfacing-panel-glass-bottom);
   border-color: transparent;
+  background: var(--home-dashboard-card-background);
   box-shadow: var(--mobile-ledger-shadow), inset 0 1px 0 var(--home-panel-highlight), inset 0 -18px 28px -28px color-mix(in srgb, var(--home-panel-glass-bottom) 72%, transparent);
 }
 

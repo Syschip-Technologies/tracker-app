@@ -85,6 +85,13 @@
   --home-resurfacing-accent-story: var(--resurface-story-accent);
   --home-resurfacing-accent-phase: var(--story-phase-violet-500);
   --home-resurfacing-accent-habit: var(--resurface-habit-accent);
+  --home-resurfacing-panel-bg: color-mix(in srgb, var(--color-slate-100) 52%, var(--color-slate-200) 48%);
+  --home-resurfacing-panel-elevated-bg: color-mix(in srgb, white 26%, var(--color-slate-100) 74%);
+  --home-resurfacing-panel-shadow: 0 20px 34px -26px rgb(15 23 42 / 0.14), 0 8px 16px -18px rgb(15 23 42 / 0.06);
+  --home-resurfacing-panel-highlight: rgb(255 255 255 / 0.16);
+  --home-resurfacing-panel-glass-top: color-mix(in srgb, var(--color-slate-300) 13%, transparent);
+  --home-resurfacing-panel-glass-mid: color-mix(in srgb, var(--color-slate-300) 6%, transparent);
+  --home-resurfacing-panel-glass-bottom: color-mix(in srgb, var(--color-slate-300) 18%, transparent);
   --mobile-today-sheet-bg: white;
   --mobile-today-sheet-text: var(--color-slate-900);
   --mobile-today-sheet-muted: var(--color-slate-500);
@@ -1093,10 +1100,10 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 
 .mobile-day-summary-input::placeholder {
   color: var(--mobile-ledger-placeholder);
-  font-family: var(--font-sans);
-  font-size: 16px;
+  font-family: inherit;
+  font-size: inherit;
   font-weight: 400;
-  line-height: 1.5rem;
+  line-height: inherit;
   opacity: 1;
 }
 
@@ -1168,6 +1175,13 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --home-resurfacing-accent-story: var(--resurface-story-accent);
   --home-resurfacing-accent-phase: var(--story-phase-violet-500);
   --home-resurfacing-accent-habit: var(--resurface-habit-accent);
+  --home-resurfacing-panel-bg: color-mix(in srgb, var(--color-slate-800) 92%, black 8%);
+  --home-resurfacing-panel-elevated-bg: color-mix(in srgb, var(--color-slate-900) 94%, var(--color-slate-700) 6%);
+  --home-resurfacing-panel-shadow: 0 26px 36px -24px rgb(0 0 0 / 0.58), 0 12px 18px -14px rgb(0 0 0 / 0.34);
+  --home-resurfacing-panel-highlight: rgb(255 255 255 / 0.035);
+  --home-resurfacing-panel-glass-top: rgb(255 255 255 / 0.06);
+  --home-resurfacing-panel-glass-mid: rgb(255 255 255 / 0.018);
+  --home-resurfacing-panel-glass-bottom: rgb(255 255 255 / 0.008);
 
   /* background and surface tokens (dark) */
   --ui-bg: var(--ui-color-neutral-900);
@@ -1818,7 +1832,7 @@ body.app-fullscreen-viewport-lock {
 .home-dashboard-card {
   position: relative;
   border-color: transparent;
-  background:
+  --home-dashboard-card-background:
     radial-gradient(
       var(--home-card-accent-radial-x) var(--home-card-accent-radial-y) at 50% var(--home-card-accent-radial-focus-y),
       color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-top-strength), var(--home-panel-glass-top)) 0%,
@@ -1838,6 +1852,7 @@ body.app-fullscreen-viewport-lock {
       transparent 100%
     ),
     linear-gradient(180deg, color-mix(in srgb, var(--home-panel-bg) 98%, var(--home-panel-glass-bottom) 2%) 0%, var(--home-panel-bg) 100%);
+  background: var(--home-dashboard-card-background);
   box-shadow:
     var(--home-panel-shadow),
     inset 0 1px 0 var(--home-panel-highlight),
