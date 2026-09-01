@@ -45,6 +45,8 @@ Promote a decision when the user explicitly asks to keep/standardize it, later f
 
 Put the standard in the strongest useful owner first (shared component/config, then semantic token), and add or update one concise row in the relevant design doc only when an agent needs that usage rule to apply it correctly. Replace stale guidance; do not record task history or one-off pixel adjustments.
 
-## Final self-review
+## Risk-based review
 
-Confirm that the change uses the named canonical owner, introduces no duplicate token/control system, preserves light/dark/palette semantics, keeps state geometry stable, handles real content and overflow, and follows the relevant platform interaction rules. Visual/browser verification remains user-gated.
+For routine frontend edits, inspect the changed hunks only enough to confirm the named owner was reused, no duplicate styling system was introduced, and there is no obvious theme or state regression.
+
+Do a fuller design review only for substantial UI work, a new/reworked pattern, shared component or token changes, complex responsive/state behavior, unresolved uncertainty, or recurring visual drift. Then also check light/dark/palettes, invariant geometry, real-content overflow, accessibility, and platform interaction rules. Visual/browser verification remains user-gated.
