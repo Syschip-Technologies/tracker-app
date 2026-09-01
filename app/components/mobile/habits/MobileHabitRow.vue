@@ -14,19 +14,27 @@ const props = withDefaults(defineProps<{
   current?: boolean
   compact?: boolean
   badge?: string
+  appearance?: 'list' | 'period'
 }>(), {
   showStreak: true,
   showCadence: true,
   showCompletionIcon: true,
   selected: false,
   current: false,
-  compact: false
+  compact: false,
+  appearance: 'list'
 })
 
 const presentation = computed(() => presentMobileHabitRow(props.summary))
 const displayTitle = computed(() => props.title || props.summary.title)
 const displayValue = computed(() => props.value ?? presentation.value.valueLabel)
 const pieSlicePath = computed(() => getMobileHabitPieSlicePath(presentation.value.progressPercent))
+const isPeriodAppearance = computed(() => props.appearance === 'period')
+const rowTone = computed(() => (isPeriodAppearance.value ? props.summary.progress.ring.tone : 'neutral'))
+const isEmphasized = computed(() => (
+  isPeriodAppearance.value
+  && (props.summary.hasCurrentPeriodEntries || presentation.value.isComplete || props.summary.progress.ring.tone === 'error')
+))
 const rowStyle = computed(() => ({
   '--mobile-habit-metric-content-width': `${props.metricCharacterCount ?? Math.min(12, Math.max(3, displayValue.value.length))}ch`
 }))
@@ -36,11 +44,11 @@ const rowStyle = computed(() => ({
   <button
     type="button"
     class="mobile-habits-row"
-    :data-tone="summary.progress.ring.tone"
+    :data-tone="rowTone"
     :data-selected="props.selected ? 'true' : undefined"
     :data-current="props.current ? 'true' : undefined"
     :data-compact="props.compact ? 'true' : undefined"
-    :data-emphasized="summary.hasCurrentPeriodEntries || presentation.isComplete || summary.progress.ring.tone === 'error' ? 'true' : undefined"
+    :data-emphasized="isEmphasized ? 'true' : undefined"
     :style="rowStyle"
     :aria-label="`${displayTitle}. ${displayValue}${props.showCadence && presentation.cadenceLabel ? `. ${presentation.cadenceLabel}` : ''}`"
   >
@@ -57,10 +65,10 @@ const rowStyle = computed(() => ({
           </span>
         </span>
       </span>
-      <span v-if="props.showCompletionIcon && presentation.isComplete" class="mobile-habits-row-check" aria-hidden="true">
+      <span v-if="isPeriodAppearance && props.showCompletionIcon && presentation.isComplete" class="mobile-habits-row-check" aria-hidden="true">
         <UIcon name="i-lucide-check" class="size-3.5" />
       </span>
-      <span v-else class="mobile-habits-row-progress" aria-hidden="true">
+      <span v-else-if="isPeriodAppearance" class="mobile-habits-row-progress" aria-hidden="true">
         <svg viewBox="0 0 20 20" focusable="false">
           <circle class="mobile-habits-row-progress-track" cx="10" cy="10" r="6.25" />
           <circle v-if="presentation.progressPercent >= 100" class="mobile-habits-row-progress-slice" cx="10" cy="10" r="6.25" />
@@ -69,7 +77,7 @@ const rowStyle = computed(() => ({
         </svg>
       </span>
       <span class="mobile-habits-row-metric">
-        <span class="mobile-habits-row-value" :data-tone="summary.progress.ring.tone">{{ displayValue }}</span>
+        <span class="mobile-habits-row-value" :data-tone="rowTone">{{ displayValue }}</span>
         <span v-if="props.showCadence && presentation.cadenceLabel" class="mobile-habits-row-cadence" aria-hidden="true">{{ presentation.cadenceLabel }}</span>
       </span>
     </span>
