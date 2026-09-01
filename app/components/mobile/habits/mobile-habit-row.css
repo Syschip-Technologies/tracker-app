@@ -35,7 +35,7 @@
   background: color-mix(in srgb, var(--ui-primary) 7%, var(--mobile-habit-row-surface));
   color: color-mix(in srgb, var(--ui-primary) 68%, var(--mobile-ledger-text));
 }
-.mobile-habits-row[data-emphasized="true"] .mobile-habits-row-icon { border-color: color-mix(in srgb, var(--mobile-habit-row-accent) 36%, var(--mobile-ledger-border)); background: color-mix(in srgb, var(--mobile-habit-row-accent) 14%, var(--mobile-habit-row-surface)); color: var(--mobile-habit-row-accent); }
+.mobile-habits-row[data-emphasized="true"] .mobile-habits-row-icon { border-color: color-mix(in srgb, var(--mobile-habit-row-accent) 52%, var(--mobile-ledger-border)); background: color-mix(in srgb, var(--mobile-ledger-card) 78%, var(--mobile-habit-row-accent) 22%); color: var(--mobile-habit-row-accent); }
 .mobile-habits-row-heading { min-width: 0; display: flex; align-items: center; gap: 6px; }
 .mobile-habits-row-title { min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: 13.5px; font-weight: 700; color: var(--mobile-ledger-heading); text-overflow: ellipsis; white-space: nowrap; }
 .mobile-habits-row-badge { flex: 0 0 auto; padding: 2px 5px; border-radius: 999px; background: color-mix(in srgb, var(--ui-primary) 13%, var(--mobile-habit-row-surface)); font-size: 7.5px; font-weight: 850; letter-spacing: .045em; line-height: 1.2; color: color-mix(in srgb, var(--ui-primary) 76%, var(--mobile-ledger-heading)); text-transform: uppercase; }
@@ -44,7 +44,8 @@
 .mobile-habits-row-progress svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .mobile-habits-row-progress-track { fill: color-mix(in srgb, var(--mobile-ledger-faint) 8%, var(--mobile-habit-row-surface)); }
 .mobile-habits-row-progress-slice { fill: var(--mobile-habit-row-accent); }
-.mobile-habits-row-progress-outline { fill: none; stroke: color-mix(in srgb, var(--mobile-habit-row-accent) 56%, var(--mobile-ledger-border)); stroke-width: 1.5; }
+.mobile-habits-row-progress-outline { fill: none; stroke: color-mix(in srgb, var(--mobile-habit-row-accent) 68%, var(--mobile-ledger-border)); stroke-width: 1.5; }
+.mobile-habits-row[data-emphasized="true"] .mobile-habits-row-progress-outline { stroke: color-mix(in srgb, var(--mobile-habit-row-accent) 82%, var(--mobile-ledger-heading)); }
 .mobile-habits-row-check { width: 20px; height: 20px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--home-habit-accent-done); color: white; }
 .mobile-habits-row-metric {
   width: calc(var(--mobile-habit-metric-content-width, 5ch) + 18px);
