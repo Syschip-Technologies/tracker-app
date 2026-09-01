@@ -67,16 +67,10 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 - Shared state: use `useState` / composables / stores, not module-scope `ref()` singletons.
 - Plugins and page guards: prefer composables/utilities over app plugins; keep `definePageMeta` static/pure and use route middleware or `validate` for route-level checks.
 
-## Styling
+## Frontend design
 
-Use this ownership order; move down it only when the earlier option cannot express the design clearly:
-
-1. **Existing system:** inspect the nearest analogous web/mobile component and reuse its semantic tokens, Nuxt UI primitive and interaction pattern. Do not create a parallel button, card, drawer or color system.
-2. **Tokens:** fonts, semantic colors, theme/palette variants, radii and other true design-system values belong in the token section of `app/assets/css/main.css`: `@theme` for Tailwind theme values and `:root`/`.dark`/palette selectors for semantic CSS variables. Reuse tokens across themes; never fix theming with a one-theme hardcoded color. Dynamic status/accent colors should normally be passed as CSS variables and combined with semantic tokens.
-3. **Nuxt UI:** use Nuxt UI primitives and their props first. Put only genuinely app-wide primitive defaults in `app/app.config.ts` under `ui`; use a component's `ui` prop/slot classes for a local adjustment. Use `AppButton` for its established semantic tones and `UButton` for ordinary actions. Use a raw button only for a specialized interaction that is not a standard app action; do not rebuild Nuxt UI styling by hand.
-4. **Tailwind in the template:** this is the default for component layout, spacing, typography, responsive behavior and ordinary states. Token-backed arbitrary utilities are valid. Keep state in props/data attributes/classes and keep the primitive's variant and geometry stable across active/disabled/loading states unless the design explicitly requires otherwise.
-5. **Component-owned CSS:** use `<style scoped>` for selectors Tailwind expresses poorly—pseudo-elements, keyframes, complex state/descendant selectors, calculated native geometry or coordinated transitions. A substantial block may move to a colocated `feature-name.css` loaded with `<style scoped src="...">`; splitting a file alone is not a reason to create feature CSS.
-6. **Unscoped feature CSS:** use only when scoping cannot reach teleported Nuxt UI content, third-party DOM or an intentionally shared feature subtree. Keep it beside the owning component, prefix every selector with a unique feature root, and avoid generic selectors. Use `!important` only for a documented framework/third-party override with no viable prop or slot API.
-7. **Global CSS:** keep `main.css` to tokens, resets/base behavior, native shell and safe-area/keyboard/scrollbar geometry, and a small set of truly app-wide primitives. Do not put page- or feature-specific styling there. Third-party package CSS belongs in its owning plugin.
-
-Web and mobile share semantic tokens and primitives, but should use separate components or scoped feature styling when touch behavior, safe areas, drawers, keyboard handling or information density genuinely differ. Prefer CSS responsive utilities over render-time browser measurements, preserve SSR/hydration safety, include focus/disabled/reduced-motion states, and verify changes across light/dark plus the supported neutral palettes. Before adding CSS, remove obsolete ownership rather than leaving competing declarations in global, feature and inline layers.
+- For frontend work, keep `DESIGN.md` and only the relevant `DESIGN_WEB.md` or `DESIGN_MOBILE.md` guidance in context. Do not reread them when their relevant rules are already available.
+- Inspect the nearest accepted component, reuse its primitives/tokens/spacing, implement the complete change, then self-review the diff against the relevant design guidance.
+- Prefer existing components, semantic tokens, Nuxt UI, and Tailwind in that order. Detailed ownership and standardization rules live in `DESIGN.md`.
+- Apply the design ratchet: when user feedback establishes a durable reusable standard, encode it minimally in the strongest shared component/token and update the relevant design document. Do not document one-off adjustments or infer acceptance from silence.
+- Web and mobile share semantics but may use separate composition where touch, safe areas, keyboards, drawers, responsive density, or platform navigation genuinely differ.

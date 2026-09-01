@@ -117,6 +117,7 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 
 ## Styling rules (high-level)
 
-- Design tokens: `app/assets/css/main.css` (`@theme` block only).
-- Global component defaults: `app.config.ts` (`ui` key).
-- Prefer Nuxt UI `ui` props / slot classes; add CSS only when necessary.
+- Shared design language and implementation ownership: `DESIGN.md`.
+- Web-specific composition and canonical references: `DESIGN_WEB.md`.
+- Capacitor/mobile behavior and canonical references: `DESIGN_MOBILE.md`.
+- Exact tokens remain in `app/assets/css/main.css`; global Nuxt UI defaults remain in `app/app.config.ts`.
