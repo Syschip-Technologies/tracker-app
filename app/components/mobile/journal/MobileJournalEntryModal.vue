@@ -155,6 +155,7 @@ const primarySelectedTag = computed(() => selectedTags.value[0] ?? null)
 const dateValue = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
 const weekdayLabel = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(dateValue.value))
 const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(dateValue.value))
+const compactCalendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }).format(dateValue.value).replace(/(\d{2})$/, '’$1'))
 const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.value}`)
 const canMoveNext = computed(() => props.dateKey < todayKey.value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
@@ -942,7 +943,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       ]"
     >
       <div
-        class="grid h-[var(--mobile-page-header-height)] grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
+        class="mobile-journal-entry-header-grid grid h-[var(--mobile-page-header-height)] grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
       >
         <UButton
           :icon="entryGestureDirection === 'up' ? 'i-lucide-chevron-up' : entryGestureDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
@@ -968,7 +969,10 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
           />
           <div class="min-w-0 text-center">
             <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
-            <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-[color:var(--mobile-ledger-header-text)]">{{ calendarDateLabel }}</h2>
+            <h2 class="font-display text-[15px] font-extrabold leading-tight text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
+              <span class="mobile-journal-entry-date-long" aria-hidden="true">{{ calendarDateLabel }}</span>
+              <span class="mobile-journal-entry-date-compact" aria-hidden="true">{{ compactCalendarDateLabel }}</span>
+            </h2>
           </div>
           <UButton
             icon="i-lucide-chevron-right"
@@ -1291,5 +1295,14 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
   <MobileJournalPickerSheets :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Media viewer" description="Review media for this day." />
 </template>
+
+<style scoped>
+.mobile-journal-entry-header-grid { container-type: inline-size; }
+.mobile-journal-entry-date-compact { display: none; }
+@container (max-width: 21.5rem) {
+  .mobile-journal-entry-date-long { display: none; }
+  .mobile-journal-entry-date-compact { display: inline; }
+}
+</style>
 
 <style src="./mobile-journal.css"></style>

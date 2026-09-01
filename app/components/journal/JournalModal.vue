@@ -236,9 +236,9 @@ const modalContentClass = computed(() => (
 ));
 const modalViewportClass = computed(() => 'w-full overflow-visible');
 const modalShellClass = computed(() => (
-  'grid w-full grid-cols-1 gap-0 md:grid-cols-[26.5rem_minmax(0,1fr)] md:items-start'
+  'grid w-full grid-cols-1 gap-0 md:grid-cols-[minmax(22rem,26.5rem)_minmax(18rem,1fr)] md:items-start'
 ));
-const corePaneClass = computed(() => 'relative w-full md:w-[26.5rem] md:self-start');
+const corePaneClass = computed(() => 'relative w-full md:self-start');
 const coreSurfaceClass = computed(() => (
   panelShellActive.value
     ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'

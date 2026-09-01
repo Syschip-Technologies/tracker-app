@@ -16,7 +16,7 @@ const resolvedBackTo = computed(() => {
 
 <template>
   <header
-    class="mobile-root-tab-header -mx-[var(--mobile-page-x)] -mb-0.5 -mt-2.5 bg-[var(--mobile-ledger-header)] shadow-[var(--mobile-ledger-header-shadow)]"
+    class="mobile-root-tab-header mobile-root-tab-header--edge shrink-0 bg-[var(--mobile-ledger-header)] shadow-[var(--mobile-ledger-header-shadow)]"
   >
     <div
       class="mobile-root-tab-header-inner grid items-center gap-x-2.5"
@@ -32,7 +32,7 @@ const resolvedBackTo = computed(() => {
           class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
         />
       </div>
-      <h1 class="max-w-[190px] justify-self-start truncate text-left font-display text-xl font-black leading-[1.15] tracking-[-0.025em] text-[var(--mobile-ledger-header-text)]">{{ title }}</h1>
+      <h1 class="min-w-0 justify-self-start line-clamp-2 text-left font-display text-xl font-black leading-[1.1] tracking-[-0.025em] text-[var(--mobile-ledger-header-text)]">{{ title }}</h1>
       <div class="flex min-h-[38px] min-w-[38px] items-center justify-end">
         <slot name="actions" />
       </div>

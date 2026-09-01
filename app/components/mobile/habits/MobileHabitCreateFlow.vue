@@ -417,7 +417,7 @@ async function saveHabit() {
             block
           />
         </UFormField>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="mobile-habit-date-fields grid grid-cols-2 gap-3">
           <UFormField label="Start date"><UInput v-model="startDate" type="date" class="w-full" /></UFormField>
           <UFormField label="End date" hint="Optional"><UInput v-model="endDate" type="date" class="w-full" /></UFormField>
         </div>
@@ -467,5 +467,12 @@ async function saveHabit() {
     </template>
   </UModal>
 </template>
+
+<style scoped>
+.mobile-habit-wizard-body { container-type: inline-size; }
+@container (max-width: 20rem) {
+  .mobile-habit-date-fields { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
 
 <style scoped src="./mobile-habit-create-flow.css"></style>

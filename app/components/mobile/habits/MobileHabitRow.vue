@@ -28,6 +28,7 @@ const props = withDefaults(defineProps<{
 const presentation = computed(() => presentMobileHabitRow(props.summary))
 const displayTitle = computed(() => props.title || props.summary.title)
 const displayValue = computed(() => props.value ?? presentation.value.valueLabel)
+const metricLength = computed(() => displayValue.value.length > 12 ? 'wide' : displayValue.value.length > 8 ? 'medium' : 'normal')
 const pieSlicePath = computed(() => getMobileHabitPieSlicePath(presentation.value.progressPercent))
 const isPeriodAppearance = computed(() => props.appearance === 'period')
 const rowTone = computed(() => (isPeriodAppearance.value ? props.summary.progress.ring.tone : 'neutral'))
@@ -36,7 +37,7 @@ const isEmphasized = computed(() => (
   && (props.summary.hasCurrentPeriodEntries || presentation.value.isComplete || props.summary.progress.ring.tone === 'error')
 ))
 const rowStyle = computed(() => ({
-  '--mobile-habit-metric-content-width': `${props.metricCharacterCount ?? Math.min(12, Math.max(3, displayValue.value.length))}ch`
+  '--mobile-habit-metric-content-width': `${props.metricCharacterCount ?? Math.min(16, Math.max(3, displayValue.value.length))}ch`
 }))
 </script>
 
@@ -76,7 +77,7 @@ const rowStyle = computed(() => ({
           <circle class="mobile-habits-row-progress-outline" cx="10" cy="10" r="8.5" />
         </svg>
       </span>
-      <span class="mobile-habits-row-metric">
+      <span class="mobile-habits-row-metric" :data-length="metricLength">
         <span class="mobile-habits-row-value" :data-tone="rowTone">{{ displayValue }}</span>
         <span v-if="props.showCadence && presentation.cadenceLabel" class="mobile-habits-row-cadence" aria-hidden="true">{{ presentation.cadenceLabel }}</span>
       </span>

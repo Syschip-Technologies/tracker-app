@@ -120,26 +120,21 @@ async function restore(habit: Habit) {
 </script>
 
 <template>
-  <MobileFullscreenModal v-model:open="open" title="Manage habits">
-    <template #header>
-      <header class="h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] shrink-0 border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]">
-        <div class="grid h-full grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[11px] pt-[calc(var(--native-safe-area-top)+11px)]">
-          <UButton
-            color="neutral"
-            variant="soft"
-            size="xs"
-            square
-            icon="i-lucide-chevron-left"
-            class="mobile-icon-button mobile-icon-button--header directional-chevron-button justify-self-start"
-            aria-label="Back to habits"
-            @click="open = false"
-          />
-          <div class="min-w-0 text-center">
-            <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-[var(--mobile-ledger-header-text)]">Manage habits</h2>
-          </div>
-          <span class="size-7 justify-self-end" aria-hidden="true" />
-        </div>
-      </header>
+  <MobileFullscreenModal v-model:open="open" title="Manage habits" header-tone="ledger">
+    <template #close>
+      <UButton
+        color="neutral"
+        variant="soft"
+        size="xs"
+        square
+        icon="i-lucide-chevron-left"
+        class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
+        aria-label="Back to habits"
+        @click="open = false"
+      />
+    </template>
+    <template #done>
+      <span class="size-7" aria-hidden="true" />
     </template>
     <div class="grid gap-5 px-2.5 pb-6 pt-4 [&_section>h3]:mx-[3px] [&_section>h3]:mb-[7px] [&_section>h3]:text-center [&_section>h3]:text-[10px] [&_section>h3]:font-extrabold [&_section>h3]:uppercase [&_section>h3]:tracking-[.09em] [&_section>h3]:text-[var(--mobile-ledger-muted)]">
       <section>

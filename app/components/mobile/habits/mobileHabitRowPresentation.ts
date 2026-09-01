@@ -1,7 +1,7 @@
 import type { HabitCardSummary } from '~/components/habits/habitCardModels'
 
 const DEFAULT_METRIC_CHARACTER_COUNT = 3
-const MAX_METRIC_CHARACTER_COUNT = 12
+const MAX_METRIC_CHARACTER_COUNT = 16
 const PIE_CENTER = 10
 const PIE_RADIUS = 6.25
 

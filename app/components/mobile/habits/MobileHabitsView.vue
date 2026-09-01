@@ -156,7 +156,7 @@ function handleDetailAfterLeave() {
           </div>
           <div class="grid grid-cols-4 border-t border-[var(--habit-banner-divider)] pt-2" :class="todayActivity.length ? 'mt-2' : 'mt-0 !border-t-0 !pt-px'">
             <div v-for="status in props.statusCounts" :key="status.key" class="mobile-habits-summary-status flex min-w-0 flex-col items-center justify-center gap-1.5 border-l border-[var(--habit-banner-divider)] px-0.5 py-px first:border-l-0" :data-section="status.key">
-              <span class="min-w-0 whitespace-nowrap text-[9.5px] font-bold leading-[1.1] text-[var(--mobile-ledger-muted)]">{{ status.title }}</span>
+              <span class="min-w-0 text-balance text-center text-[9.5px] font-bold leading-[1.1] text-[var(--mobile-ledger-muted)]">{{ status.title }}</span>
               <strong class="shrink-0 font-display text-sm font-extrabold leading-none text-[var(--mobile-habits-summary-accent)]">{{ status.count }}</strong>
             </div>
           </div>

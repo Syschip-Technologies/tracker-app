@@ -1112,14 +1112,16 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 }
 
 .mobile-row-title {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.25;
   color: var(--ui-text-highlighted);
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .mobile-day-summary-input::placeholder {
@@ -1132,14 +1134,16 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 }
 
 .mobile-row-description {
-  display: block;
+  display: -webkit-box;
   margin-top: 2px;
   overflow: hidden;
   font-size: 12.5px;
   line-height: 1.35;
   color: var(--ui-text-muted);
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 @media (prefers-reduced-motion: reduce) {

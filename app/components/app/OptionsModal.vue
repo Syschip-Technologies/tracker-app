@@ -997,7 +997,7 @@ const sendNativePushTest = async () => {
           <div class="flex-1 h-full overflow-y-auto pl-8 pr-2 pt-2 min-h-0" :class="{ 'options-page-content': props.pageMode }">
             <div v-if="activeSection === 'appearance'">
               <div class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Theme</label>
                   <URadioGroup
                     :model-value="theme"
@@ -1012,7 +1012,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
                   <label class="pt-2 text-sm font-medium">Base Palette</label>
                   <USelect
                     v-model="neutralPaletteModel"
@@ -1023,7 +1023,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Body Font</label>
                   <USelect
                     v-model="bodyFontModel"
@@ -1034,7 +1034,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Title Font</label>
                   <USelect
                     v-model="titleFontModel"
@@ -1047,7 +1047,7 @@ const sendNativePushTest = async () => {
 
                 <div
                   v-if="showDevelopmentOptions"
-                  class="grid grid-cols-[160px_1fr] items-center gap-4 border-t border-default pt-5"
+                  class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4 border-t border-default pt-5"
                 >
                   <div>
                     <label class="text-sm font-medium">Hide Resurfacing</label>
@@ -1063,7 +1063,7 @@ const sendNativePushTest = async () => {
 
             <div v-else-if="activeSection === 'views'">
               <div v-if="activeViewSection === 'journal'" class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Default Scroll</label>
                   <URadioGroup
                     :model-value="mode"
@@ -1076,7 +1076,7 @@ const sendNativePushTest = async () => {
                     @update:model-value="(val) => commitMode(val as ViewMode)"
                   />
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Week Starts On</label>
                   <URadioGroup
                     v-model="weekStartsOnModel"
@@ -1088,7 +1088,7 @@ const sendNativePushTest = async () => {
                     :ui="{ wrapper: 'flex gap-4' }"
                   />
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Status Coloring</label>
                     <UTooltip text="Choose whether journal cards show status dots, a status-based card tint, both, or neither." :content="{ side: 'top' }">
@@ -1103,7 +1103,7 @@ const sendNativePushTest = async () => {
                     class="w-fit min-w-0"
                   />
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Tint Source</label>
                     <UTooltip text="This status determines the tint color for the Today journal card and for tinted cards in Journal." :content="{ side: 'top' }">
@@ -1120,7 +1120,7 @@ const sendNativePushTest = async () => {
                   />
                   <span v-else class="text-sm text-muted">Enable a journal status to use card tinting.</span>
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5 pt-2">
                     <label class="text-sm font-medium">Status Groups</label>
                     <UTooltip text="Enable, reorder, and edit the status groups used by Journal and Home." :content="{ side: 'top' }">
@@ -1302,7 +1302,7 @@ const sendNativePushTest = async () => {
               </div>
 
               <div v-else-if="activeViewSection === 'habits'" class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Home Status Filters</label>
                     <UTooltip text="Show Due, Active, Done, and Behind filters above habits on Today" :content="{ side: 'top' }">
@@ -1316,7 +1316,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Partial Fill</label>
                     <UTooltip text="Use proportional fill in cadence/day tiles. Turn off for simpler full-fill states." :content="{ side: 'top' }">
@@ -1330,7 +1330,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Streak Pill</label>
                     <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
@@ -1344,7 +1344,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Card Footer</label>
                     <UTooltip text="Show the history footer at the bottom of each habit card" :content="{ side: 'top' }">
@@ -1358,7 +1358,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Divide Into Sections</label>
                     <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
@@ -1374,7 +1374,7 @@ const sendNativePushTest = async () => {
               </div>
 
               <div v-else-if="activeViewSection === 'story'" class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Life Progress Bar</label>
                     <UTooltip text="Show the progress bar under Life So Far. Phase and memory counts stay visible." :content="{ side: 'top' }">
@@ -1388,7 +1388,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Descriptions</label>
                     <UTooltip text="Choose which My Story cards show description snippets" :content="{ side: 'top' }">
@@ -1408,7 +1408,7 @@ const sendNativePushTest = async () => {
 
             <div v-else-if="activeSection === 'profile'" class="max-w-5xl">
               <div class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
                   <label class="pt-2 text-sm font-medium">Display Name</label>
                   <div class="flex max-w-xl flex-col gap-2">
                     <UInput
@@ -1440,7 +1440,7 @@ const sendNativePushTest = async () => {
                   </div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] gap-2 sm:gap-4">
                   <div class="space-y-1">
                     <div class="flex items-center gap-1.5">
                       <label class="text-sm font-medium">Birth Date</label>
@@ -1493,7 +1493,7 @@ const sendNativePushTest = async () => {
                   </div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="space-y-1">
                     <div class="flex items-center gap-1.5">
                       <label class="text-sm font-medium">Life Span Estimate</label>
@@ -1525,12 +1525,12 @@ const sendNativePushTest = async () => {
 
             <div v-else-if="activeSection === 'account'" class="max-w-5xl">
               <div class="space-y-6">
-                <div v-if="user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Email</label>
                   <div class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</div>
                 </div>
 
-                <div v-if="nativePushAvailable && user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-start gap-4">
+                <div v-if="nativePushAvailable && user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
                   <label class="pt-2 text-sm font-medium">Notifications</label>
                   <div class="space-y-2">
                     <div class="flex flex-wrap gap-2">
@@ -1559,7 +1559,7 @@ const sendNativePushTest = async () => {
                   </div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</label>
                   <div class="flex justify-start">
                     <UButton

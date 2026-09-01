@@ -71,12 +71,12 @@ const finishPointerReorder = (event: PointerEvent) => {
 
 <template>
   <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
-    <div class="min-h-full flex flex-col px-[var(--mobile-page-x)] pb-7 pt-2.5 [&_.mobile-section-label]:text-center max-[370px]:[--mobile-page-x:14px] gap-[22px]">
-      <MobileSettingsHeader :title="isNew ? 'New Status Group' : 'Edit Status Group'" back-to="/app/settings/journal">
-        <template #actions>
-          <UButton color="primary" variant="ghost" :loading="status.saving.value" :disabled="!dirty" @click="save">Save</UButton>
-        </template>
-      </MobileSettingsHeader>
+    <MobileSettingsHeader :title="isNew ? 'New Status Group' : 'Edit Status Group'" back-to="/app/settings/journal">
+      <template #actions>
+        <UButton color="primary" variant="ghost" :loading="status.saving.value" :disabled="!dirty" @click="save">Save</UButton>
+      </template>
+    </MobileSettingsHeader>
+    <div class="min-h-full flex flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
       <template v-if="status.draft.value">
         <MobileRowGroup label="Group">
@@ -97,7 +97,7 @@ const finishPointerReorder = (event: PointerEvent) => {
             <div
               v-for="(option, index) in status.draft.value.options"
               :key="option.id"
-              class="flex min-h-[62px] items-center gap-[7px] border-b border-[var(--mobile-ledger-divider)] px-[9px] py-[7px] transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80 max-[370px]:gap-[5px] max-[370px]:px-1.5"
+              class="mobile-status-option-row grid min-h-[62px] grid-cols-[28px_auto_minmax(0,1fr)_auto_auto] items-center gap-[7px] border-b border-[var(--mobile-ledger-divider)] px-[9px] py-[7px] transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80"
               :data-option-index="index"
               :data-dragging="dragFrom === index"
             >
@@ -114,7 +114,7 @@ const finishPointerReorder = (event: PointerEvent) => {
               <JournalSwatchPicker v-model="option.swatch" />
               <UInput v-model="option.label" maxlength="40" class="min-w-0 flex-1" size="md" autocomplete="off" :aria-label="`Status option ${index + 1}`" />
               <UButton color="error" variant="ghost" icon="i-lucide-x" :disabled="status.draft.value.options.length <= 2" :aria-label="`Delete ${option.label}`" @click="status.requestOptionDelete(option.id)" />
-              <div class="grid shrink-0 grid-cols-[repeat(2,28px)] items-center max-[370px]:hidden [&_button]:min-h-10 [&_button]:w-6 [&_button]:justify-center [&_button]:p-0">
+              <div class="mobile-status-option-row__keyboard grid shrink-0 grid-cols-[repeat(2,28px)] items-center [&_button]:min-h-10 [&_button]:w-6 [&_button]:justify-center [&_button]:p-0">
                 <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-up" size="xs" :disabled="index === 0" :aria-label="`Move ${option.label} up`" @click="moveOption(index, -1)" />
                 <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-down" size="xs" :disabled="index === status.draft.value.options.length - 1" :aria-label="`Move ${option.label} down`" @click="moveOption(index, 1)" />
               </div>
@@ -136,3 +136,10 @@ const finishPointerReorder = (event: PointerEvent) => {
     <template #footer><div class="flex w-full justify-end gap-2"><UButton color="neutral" variant="ghost" @click="status.pendingDelete.value = null">Cancel</UButton><UButton color="error" variant="solid" @click="status.confirmDelete()">Delete</UButton></div></template>
   </UModal>
 </template>
+
+<style scoped>
+@media (max-width: 370px) {
+  .mobile-status-option-row { grid-template-columns: 28px auto minmax(0, 1fr) auto; }
+  .mobile-status-option-row__keyboard { display: none; }
+}
+</style>
