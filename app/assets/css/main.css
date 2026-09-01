@@ -1407,9 +1407,9 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --habit-ring-success-overflow: var(--color-green-900);
 
   /* Habit tile mark text colors (dark) */
-  --habit-mark-success: var(--color-green-400);
-  --habit-mark-warning: var(--color-amber-400);
-  --habit-mark-error: var(--color-red-400);
+  --habit-mark-success: color-mix(in srgb, var(--color-green-300) 84%, black 16%);
+  --habit-mark-warning: color-mix(in srgb, var(--color-amber-300) 84%, black 16%);
+  --habit-mark-error: color-mix(in srgb, var(--color-red-300) 84%, black 16%);
   --habit-mark-neutral: var(--ui-color-neutral-300);
   --tracker-card-bg: var(--ui-card-bg);
   --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg) 72%, black 28%);
@@ -1459,10 +1459,10 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --home-habit-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --home-habit-progress-track-bg: color-mix(in srgb, var(--ui-color-neutral-300) 18%, var(--ui-bg));
   --home-habit-progress-neutral-fill: color-mix(in srgb, var(--ui-color-neutral-300) 42%, var(--ui-color-neutral-600));
-  --home-habit-dot-warning: var(--color-amber-400);
+  --home-habit-dot-warning: var(--habit-mark-warning);
   --home-habit-dot-attention: var(--ui-primary);
-  --home-habit-dot-success: var(--color-green-400);
-  --home-habit-dot-error: var(--color-red-400);
+  --home-habit-dot-success: var(--habit-mark-success);
+  --home-habit-dot-error: var(--habit-mark-error);
   --home-habit-dot-neutral: var(--habit-in-progress-bg);
   --home-active-phase-pill-bg: var(--app-soft-primary-bg);
   --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
