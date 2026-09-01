@@ -1155,7 +1155,7 @@ onMounted(() => {
 
 	              <div class="space-y-3">
 	                <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
-	                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
+	                  <div class="flex w-full flex-wrap items-center gap-1.5 sm:gap-2">
                         <UFieldGroup v-if="showBinaryPolarity" size="md" class="w-auto min-w-0 shrink-0">
                           <UButton
                             type="button"
@@ -1311,7 +1311,7 @@ onMounted(() => {
                   </div>
 
                   <!-- Row 2: Remaining selectors based on dimension -->
-                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
+                  <div class="flex w-full flex-wrap items-center gap-1.5 sm:gap-2">
                     <USelectMenu
                       v-model="goalDirection"
                       :items="directionOptions"

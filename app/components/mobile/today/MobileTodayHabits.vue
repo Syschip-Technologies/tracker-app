@@ -232,7 +232,7 @@ const openHabit = (habitId: string) => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" context="today" class="home-dashboard-card">
+  <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" context="today" class="home-dashboard-card mobile-today-habits-card">
     <template #action>
       <NuxtLink
         :to="habitsDestination"
@@ -250,7 +250,7 @@ const openHabit = (habitId: string) => {
           v-for="filter in filters"
           :key="filter.key"
           type="button"
-          class="mobile-today-filter-button flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[7px] px-[3px] py-[7px] text-[10.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150 max-[380px]:gap-1 max-[380px]:px-0.5 max-[380px]:text-[9.5px]"
+          class="mobile-today-filter-button flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[7px] px-[3px] py-[7px] text-[10.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
           role="tab"
           :id="`mobile-today-habit-filter-${filter.key}`"
           :data-bucket="filter.key"
@@ -259,7 +259,7 @@ const openHabit = (habitId: string) => {
           :aria-label="`${filter.label}, ${displayCount(filter)}`"
           @click="chooseFilter(filter)"
         >
-          <span class="w-full min-w-0 whitespace-nowrap text-center text-[inherit] font-[inherit] uppercase leading-none tracking-[0.01em]">{{ filter.label }}</span>
+          <span class="w-full min-w-0 text-balance text-center text-[inherit] font-[inherit] uppercase leading-[1.05] tracking-[0.01em]">{{ filter.label }}</span>
           <span class="inline-flex w-full items-center justify-center text-center text-[inherit] font-[inherit] leading-none tabular-nums opacity-80">{{ displayCount(filter) }}</span>
         </button>
       </div>
@@ -275,7 +275,7 @@ const openHabit = (habitId: string) => {
           name="mobile-habit-list"
           :css="!isSwitchingFilter"
           tag="div"
-          class="grid grid-cols-2 gap-1.5 px-2 pb-2 pt-2.5"
+          class="mobile-today-habits-grid grid grid-cols-2 gap-1.5 px-2 pb-2 pt-2.5"
           :data-direct="!props.showStatusFilters"
         >
           <MobileHabitProgress
@@ -314,6 +314,10 @@ const openHabit = (habitId: string) => {
 </template>
 
 <style scoped>
+.mobile-today-habits-card { container-type: inline-size; }
+@container (max-width: 19rem) {
+  .mobile-today-habits-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .mobile-today-filter-button[data-bucket="due-today"] {
   --mobile-habit-filter-bg: var(--mobile-ledger-due-bg);
   --mobile-habit-filter-border: var(--home-habit-accent-due);

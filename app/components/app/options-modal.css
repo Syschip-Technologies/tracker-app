@@ -77,13 +77,3 @@
   overflow-x: hidden;
   background: var(--mobile-ledger-page);
 }
-
-.options-page-content [class*="grid-cols-[160px_1fr]"] {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-
-.options-page-content [class*="grid-cols-[160px_1fr]"] > label,
-.options-page-content [class*="grid-cols-[160px_1fr]"] > div:first-child {
-  padding-top: 0;
-}

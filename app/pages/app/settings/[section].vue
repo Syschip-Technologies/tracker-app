@@ -312,13 +312,13 @@ onMounted(() => {
 
 <template>
   <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
-    <div class="min-h-full flex flex-col px-[var(--mobile-page-x)] pb-7 pt-2.5 [&_.mobile-section-label]:text-center max-[370px]:[--mobile-page-x:14px] gap-[22px]">
-      <MobileSettingsHeader :title="title" :back-to="backTo">
-        <template #actions>
-          <MobileSavingState v-if="saveState !== 'idle' && section !== 'profile'" :state="saveState === 'idle' ? 'saving' : saveState" inline retryable @retry="persist" />
-          <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile">Save</UButton>
-        </template>
-      </MobileSettingsHeader>
+    <MobileSettingsHeader :title="title" :back-to="backTo">
+      <template #actions>
+        <MobileSavingState v-if="saveState !== 'idle' && section !== 'profile'" :state="saveState === 'idle' ? 'saving' : saveState" inline retryable @retry="persist" />
+        <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile">Save</UButton>
+      </template>
+    </MobileSettingsHeader>
+    <div class="min-h-full flex flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
@@ -326,15 +326,15 @@ onMounted(() => {
             <MobileSegmentedControl :model-value="preferences.theme.value" :items="themeItems" aria-label="Theme mode" @update:model-value="updateTheme" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Base palette">
-            <USelect :model-value="neutralPaletteModel" :items="paletteItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Base palette" @update:model-value="updatePalette" />
+            <USelect :model-value="neutralPaletteModel" :items="paletteItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Base palette" @update:model-value="updatePalette" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Typography">
           <MobileSettingsControlRow title="Body font" description="Used for everyday reading">
-            <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Body font" @update:model-value="updateBodyFont" />
+            <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Body font" @update:model-value="updateBodyFont" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Title font" description="Used for headings and dates">
-            <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Title font" @update:model-value="updateTitleFont" />
+            <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Title font" @update:model-value="updateTitleFont" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
       </template>
@@ -347,28 +347,28 @@ onMounted(() => {
         </MobileRowGroup>
         <MobileRowGroup label="Status colouring">
           <MobileSettingsControlRow title="Display" description="How status appears on journal cards">
-            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal status display" @update:model-value="updateColoring" />
+            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Tint source" description="Status used to colour Today and tinted journal cards">
-            <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Journal tint source" @update:model-value="updateTintSource" />
+            <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
             <span v-else class="max-w-[145px] text-right text-[11px] leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
           <p class="mobile-section-label">Status groups</p>
           <div class="mobile-group">
-            <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="flex min-h-[62px] items-center gap-[7px] border-b border-[var(--mobile-ledger-divider)] px-[9px] py-[7px] transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80" :data-status-index="index" :data-dragging="statusDragFrom === index">
-              <div class="grid shrink-0 grid-cols-[repeat(3,24px)] grid-rows-[40px] items-center" aria-label="Reorder status group">
+            <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="mobile-status-series-row flex min-h-[62px] items-center gap-[7px] border-b border-[var(--mobile-ledger-divider)] px-[9px] py-[7px] transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80" :data-status-index="index" :data-dragging="statusDragFrom === index">
+              <div class="mobile-status-series-reorder grid shrink-0 grid-cols-[repeat(3,24px)] grid-rows-[40px] items-center" aria-label="Reorder status group">
                 <button type="button" class="inline-flex min-h-10 w-6 touch-none items-center justify-center rounded-[7px] text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${series.label} to reorder`" @pointerdown="beginStatusPointerReorder(index, $event)" @pointerup="finishStatusPointerReorder" @pointercancel="statusDragFrom = null">
                   <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
                 </button>
-                <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-up" size="xs" :disabled="index === 0" :aria-label="`Move ${series.label} up`" @click="moveStatus(index, -1)" />
-                <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-down" size="xs" :disabled="index === statusSettings.series.value.length - 1" :aria-label="`Move ${series.label} down`" @click="moveStatus(index, 1)" />
+                <UButton class="mobile-status-series-keyboard-button" color="neutral" variant="ghost" icon="i-lucide-chevron-up" size="xs" :disabled="index === 0" :aria-label="`Move ${series.label} up`" @click="moveStatus(index, -1)" />
+                <UButton class="mobile-status-series-keyboard-button" color="neutral" variant="ghost" icon="i-lucide-chevron-down" size="xs" :disabled="index === statusSettings.series.value.length - 1" :aria-label="`Move ${series.label} down`" @click="moveStatus(index, 1)" />
               </div>
               <USwitch :model-value="series.enabled" :aria-label="`${series.enabled ? 'Disable' : 'Enable'} ${series.label}`" @update:model-value="statusSettings.setEnabled(series.id, Boolean($event))" />
               <UButton :to="destination(`/app/settings/journal/status/${series.id}`)" color="neutral" variant="ghost" class="min-w-0 flex-1 justify-start px-1">
                 <span class="min-w-0 text-left">
-                  <strong class="block truncate text-sm">{{ series.label }}</strong>
+                  <strong class="line-clamp-2 text-sm leading-tight">{{ series.label }}</strong>
                   <span class="block text-[11px] text-muted">{{ series.options.length }} options</span>
                 </span>
               </UButton>
@@ -397,7 +397,7 @@ onMounted(() => {
             <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Descriptions" description="Choose which cards show a preview">
-            <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
+            <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
@@ -472,3 +472,10 @@ onMounted(() => {
     <template #footer><div class="flex w-full justify-end gap-2"><UButton color="neutral" variant="ghost" @click="statusSettings.pendingDelete.value = null">Cancel</UButton><UButton color="error" variant="solid" @click="statusSettings.confirmDelete()">Delete</UButton></div></template>
   </UModal>
 </template>
+
+<style scoped>
+@media (max-width: 370px) {
+  .mobile-status-series-reorder { grid-template-columns: 24px; }
+  .mobile-status-series-keyboard-button { display: none; }
+}
+</style>

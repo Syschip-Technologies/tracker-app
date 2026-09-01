@@ -31,8 +31,8 @@ const confirmSignOut = async () => {
 
 <template>
   <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
-    <div class="min-h-full flex flex-col gap-5 px-[var(--mobile-page-x)] pb-7 pt-2.5 [&_.mobile-section-label]:text-center max-[370px]:[--mobile-page-x:14px]">
-      <MobileSettingsHeader title="Settings" />
+    <MobileSettingsHeader title="Settings" />
+    <div class="min-h-full flex flex-col gap-5 px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
       <UButton
         :to="destination('/app/settings/profile')"

@@ -15,6 +15,7 @@ Read [DESIGN.md](DESIGN.md) first. For Capacitor/mobile work, find the closest p
 | Card surface | `app/components/mobile/MobileLedgerCard.vue`; `--mobile-ledger-*`, `--mobile-surface-radius` tokens | Use the coordinated canvas/card/header/field/border/divider/text hierarchy. Every grouped mobile surface and its loading placeholder use the shared surface radius. |
 | Segmented choice | `app/components/mobile/MobileSegmentedControl.vue` | Reuse the same full-fill selected treatment for compact settings and full-width form choices; selection must not change control geometry. |
 | Bottom sheet | `app/components/mobile/MobileBottomSheet.vue`; `--mobile-sheet-radius` | Use for quick selection, filtering, status/tag editing, and compact logging. It owns top border/radius, outside-dismiss capture, down gesture, keyboard bounds, and safe-area footer. |
+| Fullscreen flow header | `app/components/mobile/MobileFullscreenHeader.vue` | Shared balanced title/action geometry, safe-area ownership, optional two-line description, and ledger/surface tone. Use it through the fullscreen owners rather than recreating headers. |
 | Parent-preserving fullscreen flow | `app/components/mobile/MobileFullscreenSurface.vue` | Use when detail/edit UI must cover but preserve the launching page and return without route/page flash. |
 | Standalone fullscreen modal | `app/components/mobile/MobileFullscreenModal.vue` | Use for established standalone create/manage flows. Do not swap modal/surface ownership mid-flow. |
 | Scrolling | `app/components/mobile/MobileScrollSurface.vue`; global transient-scrollbar rules in `app/assets/css/main.css` | One scroll owner per surface. A scrollbar reserves no gutter, appears only while scrollable content is actively scrolling, then disappears. |
@@ -29,6 +30,7 @@ Read [DESIGN.md](DESIGN.md) first. For Capacitor/mobile work, find the closest p
 | Today habits | `app/components/mobile/today/MobileTodayHabits.vue` | Canonical compact logging states; align shared habit drawers with this flow. |
 | Today story | `app/components/mobile/today/MobileTodayStory.vue` | Canonical My Story card/mini-card hierarchy and spacing. |
 | Today resurfacing | `app/components/mobile/today/MobileTodayResurfacing.vue` | Use the shared source-accent tokens; neutral palette must not recolor the source identity. |
+| Settings label/control row | `app/components/mobile/settings/MobileSettingsControlRow.vue` | Keep label and control side by side when they fit; stack within the row's own container before narrowing labels or controls. |
 
 ## Responsive resilience
 

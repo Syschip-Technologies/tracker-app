@@ -290,40 +290,35 @@ onBeforeUnmount(() => {
     v-model:open="open"
     :title="summary.title"
     :description="goalText"
+    header-tone="ledger"
     :footer-visible="activeTab === 'progress'"
     @after:enter="emit('after:enter')"
     @after:leave="emit('after:leave')"
   >
-    <template #header>
-      <header class="shrink-0 border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]">
-        <div class="grid min-h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[13px] pt-[calc(var(--native-safe-area-top)+9px)]">
-          <UButton
-            class="mobile-icon-button mobile-icon-button--header directional-chevron-button justify-self-start"
-            color="neutral"
-            variant="soft"
-            size="xs"
-            square
-            icon="i-lucide-chevron-left"
-            aria-label="Back to habits"
-            @click="open = false"
-          />
-          <div class="min-w-0 text-center">
-            <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-[color:var(--mobile-ledger-header-text)]">{{ summary.title }}</h2>
-            <p v-if="goalText" class="mt-1 truncate text-[10.5px] font-semibold leading-tight text-[color:var(--mobile-ledger-header-muted)]">{{ goalText }}</p>
-          </div>
-          <UDropdownMenu v-model:open="actionMenuOpen" :items="headerActionItems">
-            <UButton
-              class="mobile-icon-button mobile-icon-button--header justify-self-end"
-              color="neutral"
-              variant="soft"
-              size="xs"
-              square
-              icon="i-lucide-ellipsis-vertical"
-              aria-label="Habit actions"
-            />
-          </UDropdownMenu>
-        </div>
-      </header>
+    <template #close>
+      <UButton
+        class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
+        color="neutral"
+        variant="soft"
+        size="xs"
+        square
+        icon="i-lucide-chevron-left"
+        aria-label="Back to habits"
+        @click="open = false"
+      />
+    </template>
+    <template #done>
+      <UDropdownMenu v-model:open="actionMenuOpen" :items="headerActionItems">
+        <UButton
+          class="mobile-icon-button mobile-icon-button--header"
+          color="neutral"
+          variant="soft"
+          size="xs"
+          square
+          icon="i-lucide-ellipsis-vertical"
+          aria-label="Habit actions"
+        />
+      </UDropdownMenu>
     </template>
     <template #content-header>
       <div class="mobile-habit-detail-head">

@@ -1,4 +1,4 @@
-.mobile-habit-wizard-header { min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top)); display: flex; align-items: center; gap: 20px; padding: calc(var(--native-safe-area-top) + 11px) 20px 11px; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); }
+.mobile-habit-wizard-header { min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top)); display: flex; align-items: center; gap: 20px; padding: calc(var(--native-safe-area-top) + 11px) var(--mobile-page-x) 11px; border-bottom: 1px solid var(--mobile-ledger-divider); background: var(--mobile-ledger-card); container-type: inline-size; }
 .mobile-habit-wizard-progress { min-width: 0; flex: 1; display: flex; align-items: center; }
 .mobile-habit-wizard-progress-dot { position: relative; z-index: 1; width: 26px; height: 26px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--mobile-ledger-border); background: var(--mobile-ledger-habit-track); font-size: 10.5px; font-weight: 800; line-height: 1; color: var(--mobile-ledger-muted); transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 120ms ease; }
 .mobile-habit-wizard-progress-dot::before { content: ''; position: absolute; inset: -9px; border-radius: inherit; }
@@ -35,3 +35,10 @@
 .mobile-habit-review ul { width: 100%; display: grid; gap: 8px; margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--mobile-ledger-divider); text-align: left; }
 .mobile-habit-review li { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; color: var(--mobile-ledger-text); }
 .mobile-habit-review li svg { width: 13px; height: 13px; flex: 0 0 auto; margin-top: 1px; color: var(--home-habit-accent-done); }
+@container (max-width: 21rem) {
+  .mobile-habit-wizard-header { gap: 14px; }
+  .mobile-habit-wizard-progress-dot { width: 24px; height: 24px; }
+  .mobile-habit-inline-fields { flex-wrap: wrap; }
+  .mobile-habit-inline-fields > [data-slot="root"],
+  .mobile-habit-inline-fields > [data-slot="root"]:last-child { flex: 1 1 6rem; }
+}

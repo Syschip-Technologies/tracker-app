@@ -13,7 +13,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <nav class="mx-auto mb-2 grid min-h-11 w-[min(100%,20rem)] grid-cols-[28px_minmax(0,1fr)_28px] items-center gap-x-2" :aria-label="`Period: ${props.label}`">
+  <nav class="mobile-habit-period-navigator mx-auto mb-2 grid min-h-11 w-[min(100%,20rem)] grid-cols-[28px_minmax(0,1fr)_28px] items-center gap-x-2" :aria-label="`Period: ${props.label}`">
     <UButton
       icon="i-lucide-chevron-left"
       size="xs"
@@ -26,7 +26,7 @@ const emit = defineEmits<{
       @click="emit('previous')"
     />
     <div class="min-w-0 text-center">
-      <strong class="block whitespace-normal font-display text-[clamp(11.5px,3.7vw,14.5px)] font-extrabold leading-tight text-[var(--mobile-ledger-heading)]">{{ props.label }}</strong>
+      <strong class="block text-balance font-display text-sm font-extrabold leading-tight text-[var(--mobile-ledger-heading)]">{{ props.label }}</strong>
     </div>
     <UButton
       icon="i-lucide-chevron-right"
@@ -40,3 +40,10 @@ const emit = defineEmits<{
     />
   </nav>
 </template>
+
+<style scoped>
+@media (max-width: 360px) {
+  .mobile-habit-period-navigator { column-gap: 4px; }
+  .mobile-habit-period-navigator strong { font-size: 12px; }
+}
+</style>

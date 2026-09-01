@@ -8,10 +8,12 @@ const emit = defineEmits<{
 const props = withDefaults(defineProps<{
   title?: string
   description?: string
+  headerTone?: 'surface' | 'ledger'
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
 }>(), {
   footerVisible: true,
+  headerTone: 'surface',
   saveState: null
 })
 
@@ -39,8 +41,8 @@ useFullscreenViewportLock(open)
       >
         <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
           <slot name="header">
-            <header class="shrink-0 border-b border-[var(--mobile-ledger-divider)] bg-[var(--mobile-ledger-card)] shadow-[inset_0_1px_0_var(--mobile-ledger-divider)]">
-              <div class="grid min-h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-[var(--mobile-page-x)] pb-[13px] pt-[calc(var(--native-safe-area-top)+9px)]">
+            <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :tone="props.headerTone">
+              <template #leading>
                 <slot name="close">
                   <UButton
                     color="neutral"
@@ -52,15 +54,13 @@ useFullscreenViewportLock(open)
                     @click="close"
                   />
                 </slot>
-                <div class="min-w-0 text-center">
-                  <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ accessibleTitle }}</h2>
-                  <p v-if="props.description" class="truncate text-[11px] text-[color:var(--mobile-ledger-muted)]">{{ props.description }}</p>
-                </div>
+              </template>
+              <template #actions>
                 <slot name="done">
                   <UButton color="primary" variant="ghost" label="Done" class="min-h-11 min-w-11 font-bold" @click="close" />
                 </slot>
-              </div>
-            </header>
+              </template>
+            </MobileFullscreenHeader>
           </slot>
 
           <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-3.5">
