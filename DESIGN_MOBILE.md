@@ -30,6 +30,36 @@ Read [DESIGN.md](DESIGN.md) first. For Capacitor/mobile work, find the closest p
 | Today story | `app/components/mobile/today/MobileTodayStory.vue` | Canonical My Story card/mini-card hierarchy and spacing. |
 | Today resurfacing | `app/components/mobile/today/MobileTodayResurfacing.vue` | Use the shared source-accent tokens; neutral palette must not recolor the source identity. |
 
+## Responsive resilience
+
+Design for the space a component actually receives, not a named device. When content does not fit, use this order:
+
+1. Let flexible regions contract, then wrap or reflow content.
+2. Reduce optional gaps or padding within the accepted pattern.
+3. Recompose the component for the narrower container.
+4. Use a shorter semantic format, such as an abbreviated date.
+5. Truncate only secondary content whose full value is available elsewhere.
+6. Reduce type only for bounded display metrics, never ordinary prose, labels, or controls.
+
+Implementation rules:
+
+- Build intrinsic layouts first: text regions use `min-w-0`, actions stay `shrink-0`, grid tracks use `minmax(0, 1fr)`, groups wrap when needed, and containers around variable text use minimum rather than fixed heights.
+- Use container queries when a reusable component must change with its own width. Use viewport queries for page/shell structure or a genuine height constraint. Use JavaScript measurement only when CSS cannot fit highly variable visual data reliably.
+- Keep semantic text roles and effective touch targets stable. Fluid `clamp()` sizing is for prominent dates, headings, or metrics with explicit minimum and maximum sizes—not a global mobile type scale.
+- Treat width and height pressure separately. Narrow widths reflow; short, landscape, or keyboard-visible windows preserve page chrome and the focused control while the owning scroll or overlay region uses the remaining height.
+- Medium and expanded windows must not merely stretch a phone composition. Bound readable content or deliberately recompose it; a dedicated tablet layout is a product decision.
+
+| Content | Required fitting behavior |
+| --- | --- |
+| Journal text, summaries, descriptions | Wrap and grow vertically; never clip a line. |
+| Titles, dates, habit names, setting labels | Preserve meaning. Wrap where the pattern allows; shorten dates semantically rather than using an ellipsis. |
+| Tags, statuses, option groups | Wrap or progressively disclose; do not shrink labels into unreadability. |
+| Secondary metadata | A single-line truncation is acceptable when it does not hide the task or state. |
+| Variable metrics and units | Keep value, separator, and goal as structured parts; use bounded container-aware sizing or content-length variants so they never overlap. |
+| Actions, tabs, and selectors | Preserve readable labels and touch areas; stack, reflow, or move secondary actions before shrinking them. |
+
+For responsive work, inspect the closest accepted component with long real content. Consider narrow width, compact height, enlarged text, and keyboard/safe-area pressure in proportion to the change. Browser or device verification remains user-gated.
+
 ## Mobile rules
 
 - Keep persistent page chrome and the focused field visible when the keyboard changes available height. Translate/resize only the active overlay as its owner defines; do not rearrange unrelated content.
