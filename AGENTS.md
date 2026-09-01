@@ -70,7 +70,7 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 ## Frontend design
 
 - For frontend work, read `DESIGN.md` and only the relevant `DESIGN_WEB.md` or `DESIGN_MOBILE.md` when their applicable rules are not already in context.
-- Use the platform pattern index to open the canonical owner, then reuse its component, tokens, control family, and spacing before creating a variant. Implement the complete change and perform the short self-review in `DESIGN.md`.
+- Use the platform pattern index to open the canonical owner, then reuse its component, tokens, control family, and spacing before creating a variant. After implementation, apply the risk-based review policy in `DESIGN.md`; do not turn routine frontend edits into a ritual audit.
 - Follow the styling-ownership order in `DESIGN.md`; prefer existing ownership over duplicating it in local classes or CSS.
 - Apply the design ratchet: when user feedback establishes a durable reusable standard, encode it minimally in the strongest shared component/token and update the relevant design document. Do not document one-off adjustments or infer acceptance from silence.
 - Web and mobile share semantics but may use separate composition where touch, safe areas, keyboards, drawers, responsive density, or platform navigation genuinely differ.
