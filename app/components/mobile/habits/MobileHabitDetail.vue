@@ -415,6 +415,7 @@ onBeforeUnmount(() => {
           <MobileHabitRow
             v-for="row in recentRows"
             :key="row.item.key"
+            appearance="period"
             :summary="row.summary"
             :title="row.item.label"
             :value="row.item.tooltipDetail"
