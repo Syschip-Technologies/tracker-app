@@ -44,10 +44,8 @@
 .mobile-embedded-chart-bar[data-tone="error"] { background: var(--habit-tile-error-bg); }
 .mobile-embedded-chart-goal { position: absolute; left: 0; right: 0; z-index: 2; border-top: 1px dashed var(--ui-primary); }
 .mobile-embedded-chart-aggregation { margin: 7px 2px 0; font-size: 8.5px; color: var(--mobile-ledger-faint); text-align: center; }
-.mobile-embedded-chart-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
-.mobile-embedded-chart-stats > div { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px; }
-.mobile-embedded-chart-stats > div:nth-child(even) { border-left: 1px solid var(--mobile-ledger-divider); }
-.mobile-embedded-chart-stats > div:nth-child(n+3) { border-top: 1px solid var(--mobile-ledger-divider); }
+.mobile-embedded-chart-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.mobile-embedded-chart-stats > div { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
 .mobile-embedded-chart-stats span { font-size: 9px; color: var(--mobile-ledger-muted); }
 .mobile-embedded-chart-stats strong { font-family: var(--font-display); font-size: 16px; color: var(--mobile-ledger-heading); }
 .mobile-embedded-chart-error { padding: 12px; border: 1px solid var(--mobile-ledger-behind-border); border-radius: 10px; background: var(--mobile-ledger-behind-bg); font-size: 12px; color: var(--mobile-ledger-behind-text); }
