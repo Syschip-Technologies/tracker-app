@@ -369,7 +369,7 @@ You are a Worker agent running inside worktree slot: $slot
 
 ## Definition of done
 - Non-UI tickets: \`./scripts/gate\` passes.
-- UI tickets: you ran a Playwright CLI verification loop to verify UI interactivity against the ticket acceptance criteria (headed, 1536×768 desktop, with fresh screenshots and console review).
+- UI tickets: the implementation follows \`DESIGN.md\` and the relevant platform supplement and satisfies the ticket acceptance criteria. Browser verification is required only when the ticket or user explicitly requests it.
 - Optional (only if the ticket explicitly requires it): \`pnpm -s gate <ticket> --ui-check --base-url "<slot base url>"\` passes.
 
  ## Rules
@@ -379,36 +379,19 @@ You are a Worker agent running inside worktree slot: $slot
 ## During development turns (not landing)
 - Make a clear, complete plan first. Implement step by step rigorously to completion. Time is not a limitation; a robust and professional working implementation matters.
 - Do NOT run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) unless the user explicitly asks for end process / landing steps (or explicitly asks you to run gates).
-- For UI tickets OR if you touch UI code (anything under \`app/\`): keep the dev server and a headed Playwright CLI session running.
-  - Dev server: \`./scripts/agent dev $slot\` (URL: \`$base_url\`, logs: \`$OPS_DIR/dev_logs/$slot.log\`). Do not close the dev terminal.
-  - Launch/reuse the slot browser: \`./scripts/agent pw-open $slot\`
-  - If \`/login\` appears or the slot profile needs auth repair: \`./scripts/agent pw-login $slot\` (or \`./scripts/agent pw-reset $slot\` before re-login if the profile is corrupted)
-  - Run browser commands without remembering session flags: \`./scripts/agent pw $slot snapshot\`, \`./scripts/agent pw $slot console warning\`, \`./scripts/agent pw $slot screenshot --filename=$pw_out_dir/<name>.png\`
-- Take screenshots whenever useful while implementing UI changes.
-- Mandatory end-of-turn UI verification (for UI tickets / UI changes): take a fresh screenshot of the relevant route(s), inspect it with impartial “new eyes”, and check Playwright console errors/warnings. If anything looks wrong, fix in code and repeat screenshot + inspection until the UI looks clean and matches the ticket.
-  - Save screenshots into: \`$pw_out_dir\`
-  - Prefer explicit filenames in that directory so artifacts stay slot-scoped.
+- For frontend work, read \`DESIGN.md\` and only the relevant platform supplement when those rules are not already in context. Browser/Playwright verification remains user- or ticket-gated; when requested, use a bounded inspection and confirmation pass rather than an open-ended loop.
 
  ## End process (run only when the user says the ticket is ready to land)
  1) Sync: \`./scripts/agent sync $slot\`
     - If there are conflicts: resolve the simple ones, but if the correct resolution is ambiguous, stop and ask the user.
 
-2) Start runtime (keep it running for user visual review; DO NOT close the dev terminal)
-   - Start slot dev server in a new terminal: \`./scripts/agent dev $slot\`
-   - Dev URL: \`$base_url\`
-   - Dev log file: \`$OPS_DIR/dev_logs/$slot.log\`
-   - Wait ~60s before checking logs, then poll as needed (every ~15s) until the server is ready.
+2) Verify
+   - Run \`pnpm -s gate\`.
+   - Start the runtime, inspect logs, or use Playwright only when the ticket or user explicitly requires those checks. For requested visual verification, use at most one batched correction pass and one confirmation pass.
 
-3) Verify + iterate (max 2 fix-loops)
-   - Run verification streams in parallel (do not wait for \`pnpm -s gate\` build to finish before starting UI checks):
-     a) Start \`pnpm -s gate\`.
-     b) In parallel, run \`./scripts/agent pw-open $slot\`, then use \`./scripts/agent pw $slot console warning\` and fresh screenshots at \`$base_url/app\`.
-     c) In parallel, inspect dev logs: \`tail -n 200 "$OPS_DIR/dev_logs/$slot.log"\` (focus on NEW stack traces / ERROR lines / 5xx responses introduced by your change).
-   - If any stream reports failures, fix and rerun all three in parallel (up to 2 loops). Ignore unrelated baseline warnings unless they block the ticket.
+3) Open PR: \`./scripts/agent pr $slot\`
 
-4) Open PR: \`./scripts/agent pr $slot\`
-
-5) Report back: post a concise summary + the PR link, mention the dev URL + dev log file path, and ask the user to review/merge.
+4) Report back: post a concise summary + the PR link and ask the user to review/merge. Mention runtime URLs or artifacts only when they were part of the requested verification.
 EOF
 }
 
@@ -791,7 +774,8 @@ Hard format requirements for the ticket:
 - Worker Instructions must include: scope (things to do), acceptance criteria, a step plan, and commands to run.
 
 If this is a UI (or ui+api) ticket:
-  - Include a Playwright CLI verification checklist (navigation/clicks/expected behaviors, screenshots, console review).
+  - Reference \`DESIGN.md\` and the relevant platform supplement.
+  - Include a Playwright CLI verification checklist only when the user explicitly requests browser verification.
   - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
 
 After you write the ticket file, immediately launch a Worker in a new terminal by running:
@@ -920,11 +904,7 @@ Make a clear, complete plan. Implement step by step rigorously to completion. Ti
 
 Do NOT run \`pnpm -s gate\` yet. Only run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) when the user explicitly asks to land the ticket (end process), or explicitly asks you to run gates.
 
-If this is a UI ticket (or you touch anything under \`app/\`), keep the dev server and a headed Playwright CLI session live while iterating. Launch it with \`./scripts/agent pw-open $slot\`. If that lands on \`/login\`, authenticate that slot once with \`./scripts/agent pw-login $slot\`. Use the short wrappers so you do not need to remember session flags:
-- \`./scripts/agent pw $slot snapshot\`
-- \`./scripts/agent pw $slot console warning\`
-- \`./scripts/agent pw $slot screenshot --filename=$pw_out_dir/<name>.png\`
-At the end of every turn, take a fresh screenshot and check console warnings/errors; if anything looks wrong, fix and repeat until clean.
+For frontend work, follow \`DESIGN.md\` and only the relevant \`DESIGN_WEB.md\` or \`DESIGN_MOBILE.md\`. Do not start a dev server or browser/Playwright verification unless the ticket or user explicitly requests it. When visual verification is requested, use one bounded inspection pass, batch the corrections, and use at most one confirmation pass.
 
   Do NOT merge to dev. When the user says the ticket is ready to land, follow the End process from your Worker override:
   - \`./scripts/agent sync <slot>\`
