@@ -66,9 +66,7 @@ useFullscreenViewportLock(open)
               <p v-if="props.description" class="truncate text-[11px] text-[color:var(--mobile-ledger-muted)]">{{ props.description }}</p>
             </div>
             <slot name="done">
-              <button type="button" class="min-h-11 min-w-11 text-sm font-bold text-primary" @click="open = false">
-                Done
-              </button>
+              <UButton color="primary" variant="ghost" label="Done" class="min-h-11 min-w-11 font-bold" @click="open = false" />
             </slot>
             </div>
           </header>

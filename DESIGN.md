@@ -23,7 +23,7 @@ Mockups and old commits are references only unless the user explicitly asks to r
 | Journal color | Status dots, selected states, modal fills, and status-derived card accents resolve from the user swatch through the shared utilities. Do not reproduce their `color-mix` or radial logic in components. | `app/utils/journalUi.ts`; `app/utils/homeAccent.ts`; journal tokens in `app/assets/css/main.css` |
 | Resurfacing color | Source kind selects a fixed semantic accent; neutral palettes must not replace it. Web and mobile use the same source-accent pathway. | `app/utils/homeAccent.ts`; `--home-resurfacing-*` tokens |
 | Shape | Grouped cards use the established medium radius. Pills are for compact controls, tags, counters, and icon actions—not large containers. | `app/app.config.ts`; platform geometry tokens in `app/assets/css/main.css` |
-| Controls | Use Nuxt UI defaults for ordinary controls and preserve geometry/variant across active, historical, loading, and disabled states. State changes tone or opacity, not the component family. | `app/app.config.ts`; accepted component named by the platform guide |
+| Controls | Use Nuxt UI defaults for ordinary controls. Preserve geometry and action family across availability, loading, and historical/current states. A selected-choice group may use its canonical filled treatment while keeping the same dimensions. | `app/app.config.ts`; accepted component named by the platform guide |
 | Loading | Preserve the eventual layout while unresolved. Never show an empty state before the relevant request resolves. | Owning page/component |
 
 ## Styling ownership
@@ -32,10 +32,11 @@ Use the strongest existing owner that fits:
 
 1. Existing accepted component or app primitive.
 2. Nuxt UI defaults in `app/app.config.ts` for app-wide component behavior.
-3. Semantic token in `main.css` for a repeated role that varies by theme/palette.
+3. Semantic token in `main.css` for a repeated role that varies by theme/palette. Tailwind-exposed values use `@theme`; runtime semantic values use `:root`, `.dark`, or the relevant palette scope.
 4. Tailwind classes or a component `ui` prop for normal local layout, spacing, type, and state.
 5. Scoped component CSS for pseudo-elements, calculated geometry, complex selectors, or animation.
-6. Global CSS only for tokens, base behavior, native shell geometry, or a truly app-wide primitive.
+6. Prefixed unscoped component CSS only when the owner must reach slotted, teleported, or third-party DOM.
+7. Global CSS only for tokens, base behavior, native shell geometry, or a truly app-wide primitive.
 
 Do not leave competing ownership after moving a rule. Abstract only a repeated, stable structure or behavior; keep incidental visual similarity local.
 

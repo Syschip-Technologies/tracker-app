@@ -164,6 +164,7 @@
   --app-soft-primary-text: color-mix(in srgb, var(--ui-primary) 98%, white);
   --auth-primary: var(--color-blue-600);
   --auth-primary-hover: var(--color-blue-700);
+  --auth-primary-text: white;
   --auth-primary-soft: color-mix(in srgb, var(--color-blue-600) 10%, white);
   --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
   --auth-surface: white;
@@ -172,7 +173,7 @@
   --auth-control-fill: color-mix(in srgb, var(--color-slate-200) 72%, white);
   --auth-control-fill-hover: color-mix(in srgb, var(--color-slate-300) 72%, white);
   --auth-tab-active-bg: var(--auth-primary);
-  --auth-tab-active-text: white;
+  --auth-tab-active-text: var(--auth-primary-text);
   --auth-text: var(--color-slate-950);
   --auth-text-muted: var(--color-slate-600);
   --auth-text-faint: var(--color-slate-500);
@@ -1053,7 +1054,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 .mobile-group {
   overflow: hidden;
   border: 1px solid var(--mobile-ledger-border);
-  border-radius: 14px;
+  border-radius: var(--mobile-surface-radius);
   background: var(--mobile-ledger-card);
   box-shadow: var(--mobile-ledger-shadow);
 }

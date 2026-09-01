@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
 
         <div v-else-if="isHabitAchievement" class="mobile-today-habit-achievement">
           <div class="mobile-today-habit-achievement-head">
-            <span class="mobile-today-habit-star" role="img" aria-label="Achievement">&#127775;</span>
+            <UIcon name="i-noto:glowing-star" class="mobile-today-habit-star size-6" aria-hidden="true" />
             <h3 class="line-clamp-2">{{ supportingCopy || 'Habit achievement' }}</h3>
           </div>
           <div class="mobile-today-habit-metric">

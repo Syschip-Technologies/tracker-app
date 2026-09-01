@@ -323,7 +323,7 @@ onMounted(() => {
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
           <MobileSettingsControlRow title="Mode">
-            <MobileSettingsSegmented :model-value="preferences.theme.value" :items="themeItems" aria-label="Theme mode" @update:model-value="updateTheme" />
+            <MobileSegmentedControl :model-value="preferences.theme.value" :items="themeItems" aria-label="Theme mode" @update:model-value="updateTheme" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Base palette">
             <USelect :model-value="neutralPaletteModel" :items="paletteItems" value-key="value" label-key="label" size="sm" class="w-[min(145px,38vw)] max-[370px]:w-[min(132px,37vw)]" aria-label="Base palette" @update:model-value="updatePalette" />
@@ -342,7 +342,7 @@ onMounted(() => {
       <template v-else-if="section === 'journal'">
         <MobileRowGroup label="Reading">
           <MobileSettingsControlRow title="Week starts on">
-            <MobileSettingsSegmented :model-value="preferences.weekStartsOn.value" :items="weekItems" aria-label="First day of the week" @update:model-value="updateWeek" />
+            <MobileSegmentedControl :model-value="preferences.weekStartsOn.value" :items="weekItems" aria-label="First day of the week" @update:model-value="updateWeek" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Status colouring">

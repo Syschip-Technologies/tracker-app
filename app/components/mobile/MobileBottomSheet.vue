@@ -148,8 +148,7 @@ const sheetUi = computed(() => {
       >
         <div
           class="shrink-0"
-          :class="props.headerTone === 'ledger' ? 'border-b border-[color:var(--mobile-ledger-header-border)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]' : ''"
-          :style="props.headerTone === 'ledger' ? { background: 'var(--mobile-ledger-header)' } : undefined"
+          :class="props.headerTone === 'ledger' ? 'border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]' : ''"
         >
           <div class="pt-2">
             <div

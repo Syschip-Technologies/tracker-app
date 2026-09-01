@@ -34,7 +34,7 @@
 .mobile-today-phase-memory small { display: block; margin-bottom: 5px; font-size: 9px; font-weight: 850; letter-spacing: 0.09em; text-transform: uppercase; color: var(--mobile-ledger-text); }
 
 .mobile-today-habit-achievement-head { display: grid; justify-items: center; gap: 6px; text-align: center; }
-.mobile-today-habit-star { font-size: 24px; line-height: 1; filter: drop-shadow(0 2px 5px rgb(234 179 8 / 0.2)); }
+.mobile-today-habit-star { flex: 0 0 auto; filter: drop-shadow(0 2px 5px rgb(234 179 8 / 0.2)); }
 .mobile-today-habit-achievement h3 { font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 1.15; color: var(--mobile-ledger-heading); }
 .mobile-today-habit-metric { display: grid; justify-items: center; margin-top: 8px; padding: 9px 8px 8px; isolation: isolate; }
 .mobile-today-habit-metric strong { position: relative; z-index: 0; font-family: var(--font-display); font-size: 34px; line-height: 0.92; color: var(--mobile-ledger-heading); text-shadow: 0 1px 0 color-mix(in srgb, var(--mobile-resurface-accent) 12%, transparent); }
@@ -90,7 +90,7 @@
   display: grid;
   place-items: center;
   padding: 18px;
-  border-radius: 14px;
+  border-radius: var(--mobile-surface-radius);
   background: color-mix(in srgb, var(--mobile-today-card) 94%, transparent);
   backdrop-filter: blur(6px);
 }
