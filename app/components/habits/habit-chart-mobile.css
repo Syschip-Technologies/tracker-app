@@ -39,9 +39,9 @@
 .mobile-embedded-chart-column[data-edge="end"] .mobile-embedded-chart-x-label { right: 2px; left: auto; justify-items: end; transform: none; text-align: right; }
 .mobile-embedded-chart-plot.is-dense .mobile-embedded-chart-x-label { font-size: 7px; }
 .mobile-embedded-chart-bar { width: 100%; min-height: 1px; border-radius: 3px 3px 1px 1px; background: var(--mobile-ledger-faint); }
-.mobile-embedded-chart-bar[data-tone="success"] { background: var(--home-habit-accent-done); }
-.mobile-embedded-chart-bar[data-tone="warning"] { background: var(--home-habit-accent-progress); }
-.mobile-embedded-chart-bar[data-tone="error"] { background: var(--home-habit-accent-behind); }
+.mobile-embedded-chart-bar[data-tone="success"] { background: var(--habit-tile-success-bg); }
+.mobile-embedded-chart-bar[data-tone="warning"] { background: var(--habit-tile-warning-bg); }
+.mobile-embedded-chart-bar[data-tone="error"] { background: var(--habit-tile-error-bg); }
 .mobile-embedded-chart-goal { position: absolute; left: 0; right: 0; z-index: 2; border-top: 1px dashed var(--ui-primary); }
 .mobile-embedded-chart-aggregation { margin: 7px 2px 0; font-size: 8.5px; color: var(--mobile-ledger-faint); text-align: center; }
 .mobile-embedded-chart-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
