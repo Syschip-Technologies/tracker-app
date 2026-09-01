@@ -1,45 +1,28 @@
-# All My Days — Web Design
+# Web Design
 
-Read [DESIGN.md](DESIGN.md) first. This file contains desktop and responsive-web differences only.
+Read [DESIGN.md](DESIGN.md) first. For web work, find the closest pattern below and inspect its owner before creating a variant.
 
-## Character
+## Pattern index
 
-Web is a calm personal workspace: editorial enough to make memories feel meaningful, but operational enough for fast journaling and habit management. It can show more context than mobile without turning every fact into a card or badge.
+| Pattern | Canonical owner | Contract |
+| --- | --- | --- |
+| Authenticated shell | `app/components/app/AppHeader.vue`, `app/components/app/SidebarShell.vue` | Own desktop chrome, navigation spacing, and content bounds. Do not recreate shell geometry in pages. |
+| Ordinary buttons/cards | `app/app.config.ts`; `app/components/ui/AppButton.vue` | Use Nuxt UI for ordinary controls. Use `AppButton` only for its established semantic tones. Keep variant and dimensions stable across state. |
+| Dashboard journal | `app/components/home/HomeJournalCard.vue` | Accepted journal hierarchy and status-derived accent behavior. Resolve tint through `app/utils/homeAccent.ts`; never flatten it to a palette color. |
+| Dashboard habits | `app/components/home/HomeHabitsCard.vue` | Accepted compact habit summary, progress, and action hierarchy. |
+| Dashboard resurfacing | `app/components/home/HomeResurfacingCard.vue` | Source accent is fixed by journal/story/phase/habit semantics. Media orientation may change composition, not semantic color. |
+| Journal day card/editor | `app/components/journal/JournalCard.vue`, `app/components/journal/JournalModal.vue` | Preserve day-summary/journal/media hierarchy and shared journal swatch behavior. |
+| Journal month/list layout | `app/components/journal/MonthFlowRows.vue`, `app/components/journal/WeekFlowRow.vue`, `app/components/journal/MonthAccordionHeader.vue` | Reuse established calendar/list grouping, loading structure, and month disclosure behavior. |
+| Journal status UI | `app/utils/journalUi.ts`, `app/utils/homeAccent.ts` | Use shared dot, outline, selected, radial modal, and card-tint resolvers. |
+| Habit summary | `app/components/habits/HabitSummaryCard.vue` | Canonical desktop summary density and semantic progress states. |
+| Habit log/edit/manage/chart | `HabitDayModal.vue`, `AddHabitModal.vue`, `HabitsManagerModal.vue`, `HabitChartModal.vue` in `app/components/habits/` | Extend the existing flow for the same task. Do not introduce a second modal/control language. |
+| Story workspace | `app/components/story/StoryCanvas.vue`, `app/components/story/StoryRightPanel.vue`, story modals | Canvas is primary; supporting panels and editors remain subordinate and preserve story semantics. |
+| Authentication | `app/components/auth/AuthShell.vue`, `app/components/auth/AuthCard.vue`; auth slots in `app/app.config.ts` | Outfit throughout, low color load, one clear primary action, and the existing provider/input hierarchy. |
 
-## Canonical references
+## Web rules
 
-- `AppHeader.vue` and `SidebarShell.vue` own authenticated desktop chrome.
-- `HomeJournalCard.vue`, `HomeHabitsCard.vue`, and `HomeResurfacingCard.vue` show the accepted dashboard hierarchy and feature accents.
-- `JournalCard.vue`, `HabitSummaryCard.vue`, and the Story panels show feature-specific density; reuse their domain semantics, not necessarily every local class.
-- `AppButton.vue`, Nuxt UI buttons/cards/modals, and `app.config.ts` own ordinary control families.
-
-## Composition
-
-- Use responsive grids to take advantage of width while keeping each reading column coherent. Set meaningful minimum column widths before adding another column.
-- Keep primary work and supporting context visually distinct. Side panels and secondary cards should not compete with the active editor or timeline.
-- Use bounded prose width and let data grids expand. Avoid stretching text merely because viewport space exists.
-- Desktop may expose persistent controls or summaries when they improve scanning; collapse them before the content becomes cramped.
-- Preserve link semantics with `NuxtLink` or Nuxt UI `to` props for ordinary navigation.
-
-## Components and interaction
-
-- Use `UCard` for true grouped surfaces and token-backed section backgrounds for internal grouping. Avoid nested elevated cards.
-- Primary actions are rare and clear. Secondary and reversible actions use the established `AppButton` tones or Nuxt UI variants.
-- Hover may reveal utility actions or add slight elevation, but all actions remain keyboard reachable and understandable without hover.
-- Popovers fit short contextual selection. Use modals for protected focus or multi-step work, not ordinary navigation.
-- Selected, disabled, loading, and historical states keep the same control geometry and variant family.
-- Use tooltips only for unfamiliar icon-only actions; labels are preferable when space permits.
-
-## Typography and density
-
-- Page and major panel titles use display type; operational controls and prose use body type.
-- Compact uppercase labels may identify ledger sections, but sentence-case labels remain the default.
-- Desktop card body text normally begins at readable body size; tiny type is limited to metadata and dense chart axes.
-- Use whitespace to separate major dashboard regions and smaller gaps inside card sections.
-
-## Responsive and state review
-
-- Check the intended desktop layout plus the narrowest width before the mobile shell takes over.
-- Confirm long titles, large metrics, portrait and landscape media, empty sections, and loading skeletons.
-- Prevent horizontal page overflow. A deliberately scrollable rail must make its boundary and purpose obvious.
-- SSR output must not depend on browser measurements, current-time drift, random values, or client-only preferences before hydration.
+- Use width to add useful context, not to stretch prose or multiply cards. Set meaningful minimum column widths before adding columns.
+- Prefer responsive recomposition. Collapse persistent controls before the content becomes cramped; prevent page-level horizontal overflow.
+- Hover may reveal secondary utilities, but every action remains visible or discoverable by keyboard/focus and understandable without hover.
+- Use popovers for short contextual choices and modals for protected focus or multi-step work. Ordinary navigation remains `NuxtLink`/Nuxt UI `to`.
+- Keep SSR output independent of browser measurements, random/current-time drift, and client-only preferences before hydration.

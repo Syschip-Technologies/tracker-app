@@ -69,8 +69,8 @@ Fix the underlying system behavior, not merely the observed symptom. Prefer enfo
 
 ## Frontend design
 
-- For frontend work, keep `DESIGN.md` and only the relevant `DESIGN_WEB.md` or `DESIGN_MOBILE.md` guidance in context. Do not reread them when their relevant rules are already available.
-- Inspect the nearest accepted component, reuse its primitives/tokens/spacing, implement the complete change, then self-review the diff against the relevant design guidance.
-- Prefer existing components, semantic tokens, Nuxt UI, and Tailwind in that order. Detailed ownership and standardization rules live in `DESIGN.md`.
+- For frontend work, read `DESIGN.md` and only the relevant `DESIGN_WEB.md` or `DESIGN_MOBILE.md` when their applicable rules are not already in context.
+- Use the platform pattern index to open the canonical owner, then reuse its component, tokens, control family, and spacing before creating a variant. Implement the complete change and perform the short self-review in `DESIGN.md`.
+- Follow the styling-ownership order in `DESIGN.md`; prefer existing ownership over duplicating it in local classes or CSS.
 - Apply the design ratchet: when user feedback establishes a durable reusable standard, encode it minimally in the strongest shared component/token and update the relevant design document. Do not document one-off adjustments or infer acceptance from silence.
 - Web and mobile share semantics but may use separate composition where touch, safe areas, keyboards, drawers, responsive density, or platform navigation genuinely differ.
