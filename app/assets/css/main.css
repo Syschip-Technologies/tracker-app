@@ -308,10 +308,10 @@
   --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-border) 11%, transparent);
   --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-border) 24%, transparent);
   --habit-center-success: color-mix(in srgb, var(--color-green-800) 84%, var(--ui-text));
-  --habit-center-warning: color-mix(in srgb, var(--color-orange-700) 82%, var(--journal-amber-badge) 18%);
+  --habit-center-warning: color-mix(in srgb, var(--color-amber-800) 84%, var(--ui-text));
   --habit-center-error: color-mix(in srgb, var(--color-red-800) 84%, var(--ui-text));
   --habit-card-fill-success: color-mix(in srgb, var(--habit-fill-success-edge) 18%, var(--home-panel-bg));
-  --habit-card-fill-warning: color-mix(in srgb, var(--habit-fill-warning-edge) 26%, var(--home-panel-bg));
+  --habit-card-fill-warning: color-mix(in srgb, var(--habit-fill-warning-edge) 18%, var(--home-panel-bg));
   --habit-card-fill-error: color-mix(in srgb, var(--habit-fill-error-edge) 15%, var(--home-panel-bg));
   --habit-card-fill-neutral: color-mix(in srgb, var(--habit-fill-neutral-edge) 9%, var(--home-panel-bg));
   --habit-tile-idle-bg: color-mix(in srgb, var(--ui-bg) 40%, var(--ui-bg-elevated) 60%);
@@ -329,7 +329,7 @@
 
   /* Habit tile mark text colors (light) */
   --habit-mark-success: var(--color-green-700);
-  --habit-mark-warning: color-mix(in srgb, var(--journal-amber-fg) 90%, var(--ui-text));
+  --habit-mark-warning: var(--color-amber-700);
   --habit-mark-error: var(--color-red-700);
   --habit-mark-neutral: var(--ui-color-neutral-600);
   --tracker-card-bg: color-mix(in srgb, var(--light-palette-100) 66%, var(--light-palette-200) 34%);
@@ -380,7 +380,7 @@
   --home-habit-tile-hover-bg: color-mix(in srgb, var(--home-panel-bg) 80%, var(--light-palette-200) 20%);
   --home-habit-progress-track-bg: color-mix(in srgb, var(--light-palette-300) 34%, white 66%);
   --home-habit-progress-neutral-fill: color-mix(in srgb, var(--light-palette-400) 44%, var(--light-palette-200) 56%);
-  --home-habit-dot-warning: color-mix(in srgb, var(--habit-warning-bar-bg) 72%, var(--journal-amber-opaque-bg) 28%);
+  --home-habit-dot-warning: color-mix(in srgb, var(--habit-tile-warning-bg) 82%, var(--color-amber-500) 18%);
   --home-habit-dot-attention: color-mix(in srgb, var(--ui-primary) 56%, white 44%);
   --home-habit-dot-success: color-mix(in srgb, var(--habit-tile-success-bg) 82%, var(--color-green-500) 18%);
   --home-habit-dot-error: color-mix(in srgb, var(--habit-tile-error-bg) 82%, var(--color-red-500) 18%);
@@ -1363,14 +1363,14 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --habit-state-success-surface: color-mix(in srgb, var(--color-green-300) 35%, var(--ui-bg));
   --habit-state-success-border: color-mix(in srgb, var(--color-green-300) 38%, var(--ui-border));
   --habit-state-success-fill: color-mix(in srgb, var(--color-green-300) 42%, var(--ui-bg));
-  --habit-state-warning-surface: color-mix(in srgb, var(--journal-amber-badge) 18%, var(--ui-bg));
-  --habit-state-warning-border: color-mix(in srgb, var(--journal-amber-badge) 40%, var(--ui-border));
-  --habit-state-warning-fill: color-mix(in srgb, var(--journal-amber-badge) 44%, transparent);
+  --habit-state-warning-surface: color-mix(in srgb, var(--color-amber-300) 35%, var(--ui-bg));
+  --habit-state-warning-border: color-mix(in srgb, var(--color-amber-300) 38%, var(--ui-border));
+  --habit-state-warning-fill: color-mix(in srgb, var(--color-amber-300) 42%, var(--ui-bg));
   --habit-state-error-surface: color-mix(in srgb, var(--color-red-300) 35%, var(--ui-bg));
   --habit-state-error-border: color-mix(in srgb, var(--color-red-300) 40%, var(--ui-border));
   --habit-state-error-fill: color-mix(in srgb, var(--color-red-300) 54%, var(--ui-bg));
   --habit-history-fill-success: var(--habit-state-success-fill);
-  --habit-history-fill-warning: color-mix(in srgb, var(--journal-amber-badge) 55%, var(--ui-color-neutral-600));
+  --habit-history-fill-warning: var(--habit-state-warning-fill);
   --habit-history-fill-error: color-mix(in srgb, var(--journal-red-badge) 35%, var(--ui-color-neutral-400));
 
   /* Habits tile fills (dark): use a more opaque yellow so the band fill doesn't affect tiles. */
@@ -1380,8 +1380,8 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
   --habit-fill-success-bg: color-mix(in srgb, var(--color-green-300) 38%, var(--ui-bg));
   --habit-fill-success-edge: color-mix(in srgb, var(--color-green-300) 98%, var(--ui-bg));
-  --habit-fill-warning-bg: color-mix(in srgb, var(--journal-amber-badge) 28%, transparent);
-  --habit-fill-warning-edge: color-mix(in srgb, var(--color-amber-300) 98%, transparent);
+  --habit-fill-warning-bg: color-mix(in srgb, var(--color-amber-300) 38%, var(--ui-bg));
+  --habit-fill-warning-edge: color-mix(in srgb, var(--color-amber-300) 98%, var(--ui-bg));
   --habit-fill-error-bg: color-mix(in srgb, var(--color-red-300) 46%, var(--ui-bg));
   --habit-fill-error-edge: color-mix(in srgb, var(--color-red-200) 88%, var(--ui-bg));
   --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-color-neutral-300) 10%, transparent);
@@ -1389,9 +1389,9 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --habit-center-success: var(--habit-mark-success);
   --habit-center-warning: var(--habit-mark-warning);
   --habit-center-error: var(--habit-mark-error);
-  --habit-card-fill-success: color-mix(in srgb, var(--habit-fill-success-edge) 18%, var(--home-panel-bg));
-  --habit-card-fill-warning: color-mix(in srgb, var(--habit-fill-warning-edge) 24%, transparent);
-  --habit-card-fill-error: color-mix(in srgb, var(--habit-fill-error-edge) 22%, var(--home-panel-bg));
+  --habit-card-fill-success: color-mix(in srgb, var(--habit-fill-success-edge) 12%, var(--home-panel-bg));
+  --habit-card-fill-warning: color-mix(in srgb, var(--habit-fill-warning-edge) 14%, var(--home-panel-bg));
+  --habit-card-fill-error: color-mix(in srgb, var(--habit-fill-error-edge) 16%, var(--home-panel-bg));
   --habit-card-fill-neutral: color-mix(in srgb, var(--habit-fill-neutral-edge) 8%, var(--home-panel-bg));
   --habit-tile-idle-bg: color-mix(in srgb, var(--ui-bg) 24%, var(--ui-bg-elevated) 76%);
   --habit-tile-idle-border: color-mix(in srgb, var(--ui-text-muted) 16%, var(--ui-border));
@@ -1407,9 +1407,9 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --habit-ring-success-overflow: var(--color-green-900);
 
   /* Habit tile mark text colors (dark) */
-  --habit-mark-success: var(--color-green-200);
-  --habit-mark-warning: color-mix(in srgb, var(--journal-amber-fg) 92%, white 8%);
-  --habit-mark-error: var(--color-red-200);
+  --habit-mark-success: var(--color-green-300);
+  --habit-mark-warning: var(--color-amber-300);
+  --habit-mark-error: var(--color-red-300);
   --habit-mark-neutral: var(--ui-color-neutral-300);
   --tracker-card-bg: var(--ui-card-bg);
   --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg) 72%, black 28%);
@@ -1459,10 +1459,10 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --home-habit-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --home-habit-progress-track-bg: color-mix(in srgb, var(--ui-color-neutral-300) 18%, var(--ui-bg));
   --home-habit-progress-neutral-fill: color-mix(in srgb, var(--ui-color-neutral-300) 42%, var(--ui-color-neutral-600));
-  --home-habit-dot-warning: var(--habit-warning-bar-bg);
+  --home-habit-dot-warning: var(--color-amber-300);
   --home-habit-dot-attention: var(--ui-primary);
-  --home-habit-dot-success: var(--habit-tile-success-bg);
-  --home-habit-dot-error: var(--habit-tile-error-bg);
+  --home-habit-dot-success: var(--color-green-300);
+  --home-habit-dot-error: var(--color-red-300);
   --home-habit-dot-neutral: var(--habit-in-progress-bg);
   --home-active-phase-pill-bg: var(--app-soft-primary-bg);
   --home-active-phase-pill-hover-bg: var(--app-soft-primary-hover-bg);
