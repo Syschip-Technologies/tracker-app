@@ -17,7 +17,7 @@ Read [DESIGN.md](DESIGN.md) first. For web work, find the closest pattern below 
 | Habit summary | `app/components/habits/HabitSummaryCard.vue` | Canonical desktop summary density and semantic progress states. |
 | Habit log/edit/manage/chart | `HabitDayModal.vue`, `AddHabitModal.vue`, `HabitsManagerModal.vue`, `HabitChartModal.vue` in `app/components/habits/` | Extend the existing flow for the same task. Do not introduce a second modal/control language. |
 | Story workspace | `app/components/story/StoryCanvas.vue`, `app/components/story/StoryRightPanel.vue`, story modals | Canvas is primary; supporting panels and editors remain subordinate and preserve story semantics. |
-| Authentication | `app/components/auth/AuthShell.vue`, `app/components/auth/AuthCard.vue`; auth slots in `app/app.config.ts` | Outfit throughout, low color load, one clear primary action, and the existing provider/input hierarchy. |
+| Authentication | `app/components/auth/AuthShell.vue`, `app/components/auth/AuthCard.vue`; `app/utils/authUi.ts`; auth slots in `app/app.config.ts` | Outfit throughout, low color load, one clear primary action, and shared semantic action/error/success styling across every auth route. |
 
 ## Web rules
 

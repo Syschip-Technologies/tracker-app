@@ -368,10 +368,15 @@ async function saveHabit() {
 
       <section v-else-if="step === 3" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><span>Define success</span><h2>{{ trackingMode === 'boolean' ? 'How often?' : 'Set your goal' }}</h2><p>{{ title || 'This habit' }} — make the target clear and realistic.</p></div>
-        <div class="mobile-habit-segmented">
-          <UButton block color="neutral" :variant="direction === 'at-least' ? 'solid' : 'ghost'" @click="direction = 'at-least'">{{ trackingMode === 'boolean' ? 'Do' : 'At least' }}</UButton>
-          <UButton block color="neutral" :variant="direction === 'at-most' ? 'solid' : 'ghost'" @click="direction = 'at-most'">{{ trackingMode === 'boolean' ? 'Avoid' : 'At most' }}</UButton>
-        </div>
+        <MobileSegmentedControl
+          v-model="direction"
+          :items="[
+            { label: trackingMode === 'boolean' ? 'Do' : 'At least', value: 'at-least' },
+            { label: trackingMode === 'boolean' ? 'Avoid' : 'At most', value: 'at-most' }
+          ]"
+          aria-label="Goal direction"
+          block
+        />
         <template v-if="trackingMode === 'boolean'">
           <div class="mobile-habit-inline-fields">
             <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
@@ -402,20 +407,30 @@ async function saveHabit() {
       <section v-else-if="step === 4" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><span>Choose sensible defaults</span><h2>A few last details</h2><p>These are ready to use—adjust only if you need to.</p></div>
         <UFormField label="Missed entries count as">
-          <div class="mobile-habit-segmented">
-            <UButton block color="neutral" :variant="missedEntryMode === 'neutral' ? 'solid' : 'ghost'" @click="missedEntryMode = 'neutral'">Neutral</UButton>
-            <UButton block color="neutral" :variant="missedEntryMode === 'not-done' ? 'solid' : 'ghost'" @click="missedEntryMode = 'not-done'">Missed</UButton>
-          </div>
+          <MobileSegmentedControl
+            v-model="missedEntryMode"
+            :items="[
+              { label: 'Neutral', value: 'neutral' },
+              { label: 'Missed', value: 'not-done' }
+            ]"
+            aria-label="Missed entry behavior"
+            block
+          />
         </UFormField>
         <div class="grid grid-cols-2 gap-3">
           <UFormField label="Start date"><UInput v-model="startDate" type="date" class="w-full" /></UFormField>
           <UFormField label="End date" hint="Optional"><UInput v-model="endDate" type="date" class="w-full" /></UFormField>
         </div>
         <UFormField v-if="isEditMode && hasEntries" label="Apply goal changes">
-          <div class="mobile-habit-segmented">
-            <UButton block color="neutral" :variant="applyScope === 'future' ? 'solid' : 'ghost'" @click="applyScope = 'future'">From today</UButton>
-            <UButton block color="neutral" :variant="applyScope === 'history' ? 'solid' : 'ghost'" @click="applyScope = 'history'">All history</UButton>
-          </div>
+          <MobileSegmentedControl
+            v-model="applyScope"
+            :items="[
+              { label: 'From today', value: 'future' },
+              { label: 'All history', value: 'history' }
+            ]"
+            aria-label="Goal change scope"
+            block
+          />
         </UFormField>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
       </section>

@@ -4,6 +4,7 @@ import { Browser } from '@capacitor/browser';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
+import { authErrorAlertClass, authPrimaryButtonClass } from '~/utils/authUi';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
@@ -707,7 +708,7 @@ watch(activeTab, () => {
         variant="subtle"
         icon="i-lucide-circle-alert"
         :title="error"
-        class="!rounded-xl !border !border-[color-mix(in_srgb,var(--auth-error)_24%,var(--auth-border))] !bg-[var(--auth-error-soft)] !text-[var(--auth-error)]"
+        :class="authErrorAlertClass"
       />
 
       <Transition
@@ -727,7 +728,7 @@ watch(activeTab, () => {
             :separator="providers.length ? authFormSeparator : undefined"
             :schema="signInSchema"
             :validate-on="authFormValidateOn"
-            :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'xl', class: 'min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]' }"
+            :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid', size: 'xl', class: authPrimaryButtonClass }"
             @submit="handleSignIn"
             @input="handleFormInput($event, 'signin')"
             @update:model-value="handleEmailUpdate"
@@ -773,7 +774,7 @@ watch(activeTab, () => {
                   variant="solid"
                   size="xl"
                   :loading="loading"
-                  class="min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]"
+                  :class="authPrimaryButtonClass"
                 >
                   Create account
                 </UButton>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod'
+import { authActionButtonBaseClass, authErrorAlertClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi'
 
 definePageMeta({
   layout: false
@@ -60,7 +61,7 @@ const sendResetLink = async () => {
           variant="subtle"
           icon="i-lucide-circle-alert"
           :title="error"
-          class="!rounded-xl !border !border-[color-mix(in_srgb,var(--auth-error)_24%,var(--auth-border))] !bg-[var(--auth-error-soft)] !text-[var(--auth-error)]"
+          :class="authErrorAlertClass"
         />
 
         <Transition
@@ -68,7 +69,7 @@ const sendResetLink = async () => {
           enter-from-class="opacity-0 translate-y-1"
           enter-to-class="opacity-100 translate-y-0"
         >
-          <div v-if="sent" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800" role="status">
+          <div v-if="sent" class="rounded-xl border border-[color-mix(in_srgb,var(--auth-success)_24%,var(--auth-border))] p-4" :class="authSuccessToneClass" role="status">
             <div class="flex gap-3">
               <UIcon name="i-lucide-mail-check" class="mt-0.5 size-5 shrink-0" />
               <div>
@@ -100,8 +101,7 @@ const sendResetLink = async () => {
           :variant="sent ? 'outline' : 'solid'"
           size="xl"
           :loading="loading"
-          class="min-h-[3.125rem] rounded-[0.875rem] font-bold"
-          :class="!sent ? 'bg-[var(--auth-primary)] text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]' : ''"
+          :class="sent ? authActionButtonBaseClass : authPrimaryButtonClass"
         >
           {{ sent ? 'Resend link' : 'Send reset link' }}
         </UButton>
@@ -110,7 +110,7 @@ const sendResetLink = async () => {
 
     <p class="mt-5 text-center text-sm text-[color:var(--auth-text-muted)]">
       Remembered your password?
-      <UButton variant="link" color="primary" class="min-h-11 px-1" @click="navigateTo('/login')">
+      <UButton variant="link" color="primary" class="min-h-11 px-1" to="/login">
         Sign in
       </UButton>
     </p>

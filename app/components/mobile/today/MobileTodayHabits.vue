@@ -307,10 +307,8 @@ const openHabit = (habitId: string) => {
         <strong class="block text-sm text-[var(--mobile-ledger-heading)]">Build your first daily rhythm</strong>
         <p class="mt-0.5 text-xs">Add a habit to start tracking it here.</p>
       </div>
-      <button type="button" class="min-h-[38px] shrink-0 rounded-lg bg-[color-mix(in_srgb,var(--ui-primary)_12%,transparent)] px-2.5 text-xs font-bold text-[var(--ui-primary)]" @click="emit('addHabit')">Add habit</button>
-      <button type="button" class="inline-flex size-11 items-center justify-center bg-transparent text-[var(--mobile-ledger-faint)] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" aria-label="Dismiss" @click="emit('dismissEmpty')">
-        <UIcon name="i-lucide-x" class="size-4" />
-      </button>
+      <UButton color="primary" variant="soft" size="xs" label="Add habit" class="min-h-[38px] shrink-0 font-bold" @click="emit('addHabit')" />
+      <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-x" class="size-11 shrink-0 text-[var(--mobile-ledger-faint)]" aria-label="Dismiss" @click="emit('dismissEmpty')" />
     </div>
   </MobileLedgerCard>
 </template>

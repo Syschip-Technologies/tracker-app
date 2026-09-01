@@ -1631,13 +1631,7 @@ function handleSaved() {
       />
       <template #fallback>
         <div class="mobile-habits-page" aria-hidden="true">
-          <div class="mobile-root-tab-header mobile-root-tab-header--edge mobile-habits-header text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]" style="background: var(--mobile-ledger-header)">
-            <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
-              <div class="h-4 w-16 flex-1 rounded bg-white/15" />
-              <div class="size-9 rounded-xl bg-white/10" />
-              <div class="size-9 rounded-xl bg-white/10" />
-            </div>
-          </div>
+          <MobileHabitsHeader loading />
           <div class="mobile-habits-scroll space-y-2 pt-3">
             <USkeleton v-for="index in 7" :key="index" class="h-12 w-full rounded-md" />
           </div>

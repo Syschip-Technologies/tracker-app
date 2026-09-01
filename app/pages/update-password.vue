@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
+import { authErrorAlertClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
   layout: false,
@@ -236,11 +237,11 @@ onUnmounted(() => {
           variant="subtle"
           icon="i-lucide-circle-alert"
           :title="displayLinkError || displayError"
-          class="!rounded-xl !border !border-[color-mix(in_srgb,var(--auth-error)_24%,var(--auth-border))] !bg-[var(--auth-error-soft)] !text-[var(--auth-error)]"
+          :class="authErrorAlertClass"
         />
 
         <div v-if="success" class="py-7 text-center" role="status">
-          <div class="mx-auto grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+          <div class="mx-auto grid size-14 place-items-center rounded-full" :class="authSuccessToneClass">
             <UIcon name="i-lucide-check" class="size-7" />
           </div>
           <h2 class="mt-4 font-display text-xl font-bold">Password updated</h2>
@@ -251,7 +252,7 @@ onUnmounted(() => {
           <p class="text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
             This reset link can no longer be used. Request a fresh one to continue.
           </p>
-          <UButton block color="primary" variant="solid" size="xl" class="min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]" to="/forgot-password">
+          <UButton block color="primary" variant="solid" size="xl" :class="authPrimaryButtonClass" to="/forgot-password">
             Request another link
           </UButton>
         </div>
@@ -260,7 +261,7 @@ onUnmounted(() => {
           v-else
           :fields="fields"
           :schema="updatePasswordSchema"
-          :submit="{ label: 'Update password', loading, color: 'primary', variant: 'solid', size: 'xl', class: 'min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]' }"
+          :submit="{ label: 'Update password', loading, color: 'primary', variant: 'solid', size: 'xl', class: authPrimaryButtonClass }"
           @submit="handleUpdatePassword"
         />
       </div>

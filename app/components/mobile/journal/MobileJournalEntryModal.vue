@@ -936,11 +936,10 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       @click.capture="suppressHeaderClickAfterSwipe"
     >
     <header
-      class="mobile-journal-entry-header shrink-0 text-[color:var(--mobile-ledger-header-text)]"
+      class="mobile-journal-entry-header shrink-0 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)]"
       :class="[
         composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-[color:var(--mobile-ledger-header-border)] shadow-[var(--mobile-ledger-header-shadow)]'
       ]"
-      style="background: var(--mobile-ledger-header)"
     >
       <div
         class="grid h-[var(--mobile-page-header-height)] grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
@@ -997,8 +996,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
     <div
       v-if="composerExpanded"
       ref="workspaceNav"
-      class="shrink-0 border-b border-[color:var(--mobile-ledger-header-border)] px-[var(--mobile-page-x)] py-3 shadow-[var(--mobile-ledger-header-shadow)] outline-none"
-      style="background: var(--mobile-ledger-header)"
+      class="shrink-0 border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] px-[var(--mobile-page-x)] py-3 shadow-[var(--mobile-ledger-header-shadow)] outline-none"
       tabindex="-1"
     >
         <div

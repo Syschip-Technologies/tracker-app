@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod';
+import { authErrorAlertClass, authErrorToneClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
   layout: false
@@ -480,7 +481,7 @@ onUnmounted(() => {
         enter-to-class="opacity-100 scale-100"
       >
         <div v-if="isVerified" key="verified" class="py-8 text-center" role="status">
-          <div class="mx-auto grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+          <div class="mx-auto grid size-16 place-items-center rounded-full" :class="authSuccessToneClass">
             <UIcon name="i-lucide-check" class="size-8" />
           </div>
           <p class="mt-4 font-display text-xl font-bold">Email verified</p>
@@ -494,7 +495,7 @@ onUnmounted(() => {
             variant="subtle"
             icon="i-lucide-circle-alert"
             :title="displayError"
-            class="!rounded-xl !border !border-[color-mix(in_srgb,var(--auth-error)_24%,var(--auth-border))] !bg-[var(--auth-error-soft)] !text-[var(--auth-error)]"
+            :class="authErrorAlertClass"
           />
 
           <div class="flex justify-center">
@@ -519,14 +520,14 @@ onUnmounted(() => {
             size="xl"
             :loading="loading"
             :disabled="otpCode.length !== 6"
-            class="min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]"
+            :class="authPrimaryButtonClass"
             @click="verifyOtp"
           >
             Verify email
           </UButton>
 
           <div class="text-center text-sm text-[color:var(--auth-text-muted)]" aria-live="polite">
-            <p v-if="resendMessage" class="mb-1 font-semibold text-emerald-700">{{ resendMessage }}</p>
+            <p v-if="resendMessage" class="mb-1 font-semibold text-[var(--auth-success)]">{{ resendMessage }}</p>
             <span v-if="resendSeconds > 0">Resend available in 0:{{ String(resendSeconds).padStart(2, '0') }}</span>
             <UButton
               v-else
@@ -550,17 +551,17 @@ onUnmounted(() => {
     <AuthCard v-else-if="isFromLink">
       <div class="flex flex-col items-center py-7 text-center">
         <UIcon v-if="isProcessing" name="i-lucide-loader-circle" class="size-8 animate-spin text-[color:var(--auth-primary)]" />
-        <div v-else-if="isVerified" class="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+        <div v-else-if="isVerified" class="grid size-14 place-items-center rounded-full" :class="authSuccessToneClass">
           <UIcon name="i-lucide-check" class="size-7" />
         </div>
-        <div v-else class="grid size-14 place-items-center rounded-full bg-red-50 text-red-700">
+        <div v-else class="grid size-14 place-items-center rounded-full" :class="authErrorToneClass">
           <UIcon name="i-lucide-x" class="size-7" />
         </div>
 
         <p class="mt-4 text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
           {{ isProcessing ? 'Please wait while we securely confirm your link.' : isVerified ? 'Your email is confirmed. Opening your journal…' : displayError }}
         </p>
-        <UButton v-if="displayError" block color="primary" variant="solid" size="xl" class="mt-5 min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]" @click="goToLogin">
+        <UButton v-if="displayError" block color="primary" variant="solid" size="xl" class="mt-5" :class="authPrimaryButtonClass" @click="goToLogin">
           Return to sign in
         </UButton>
       </div>
@@ -571,7 +572,7 @@ onUnmounted(() => {
         <p class="text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
           Start from sign up, or open the verification link from your email.
         </p>
-        <UButton block color="primary" variant="solid" size="xl" class="min-h-[3.125rem] rounded-[0.875rem] bg-[var(--auth-primary)] font-bold text-white shadow-[0_10px_20px_-14px_rgb(37_99_235/0.7)] hover:bg-[var(--auth-primary-hover)] focus-visible:bg-[var(--auth-primary-hover)]" @click="goToLogin">
+        <UButton block color="primary" variant="solid" size="xl" :class="authPrimaryButtonClass" @click="goToLogin">
           Go to sign in
         </UButton>
       </div>

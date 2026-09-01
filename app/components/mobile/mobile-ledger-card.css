@@ -1,15 +1,10 @@
 .mobile-ledger-card {
   overflow: hidden;
   border: 1px solid var(--mobile-ledger-border);
-  border-radius: 14px;
+  border-radius: var(--mobile-surface-radius);
   background: var(--mobile-ledger-card);
   box-shadow: var(--mobile-ledger-shadow);
   transition: transform 120ms ease-out, box-shadow 120ms ease-out;
-}
-
-button.mobile-ledger-card:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
 }
 
 .mobile-ledger-card-header {
