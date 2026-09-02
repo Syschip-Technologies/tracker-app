@@ -3,7 +3,7 @@ import { useTodayKeyState } from '~/composables/useTodayState';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
 import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
-import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
+import { getHabitAggregateVisualColor, getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
@@ -790,16 +790,29 @@ const mobileBars = computed<MobileChartBar[]>(() => {
     const goalValues = bucket
       .map(bar => bar.required)
       .filter((value): value is number => value != null && Number.isFinite(value));
-    const resolvedTones = bucket
-      .filter(bar => bar.hasReports || bar.end < today.value)
-      .map(bar => bar.color)
-      .filter(tone => tone !== 'neutral');
-    const color: HabitTileColor = !resolvedTones.length
-      ? 'neutral'
-      : resolvedTones.every(tone => tone === 'success')
-        ? 'success'
-        : resolvedTones.every(tone => tone === 'error')
-          ? 'error'
+    const actual = bucket.reduce((total, bar) => total + bar.actual, 0) / bucket.length;
+    const required = goalValues.length
+      ? goalValues.reduce((total, value) => total + value, 0) / goalValues.length
+      : null;
+    const directions = new Set(bucket.map((bar) => (
+      effectiveConfigFor(bar.start)?.direction ?? activeHabit.value?.currentConfig?.direction ?? 'at-least'
+    )));
+    const sourceTones = bucket.map(bar => bar.color).filter(tone => tone !== 'neutral');
+    const color: HabitTileColor = directions.size === 1
+      ? getHabitAggregateVisualColor({
+          start: first.start,
+          end: last.end,
+          actual,
+          required,
+          hasReports: bucket.some(bar => bar.hasReports),
+          direction: directions.values().next().value,
+          missedEntryMode: activeHabit.value?.missedEntryMode ?? 'neutral',
+          todayKey: today.value
+        })
+      : !sourceTones.length
+        ? 'neutral'
+        : sourceTones.every(tone => tone === sourceTones[0])
+          ? sourceTones[0]!
           : 'warning';
 
     grouped.push({
@@ -807,10 +820,8 @@ const mobileBars = computed<MobileChartBar[]>(() => {
       start: first.start,
       end: last.end,
       color,
-      actual: bucket.reduce((total, bar) => total + bar.actual, 0) / bucket.length,
-      required: goalValues.length
-        ? goalValues.reduce((total, value) => total + value, 0) / goalValues.length
-        : null,
+      actual,
+      required,
       satisfied: null,
       hasReports: bucket.some(bar => bar.hasReports),
       exceeded: bucket.some(bar => bar.exceeded),
@@ -1193,7 +1204,8 @@ const recomputeChartHeight = () => {
 };
 
 const robustMax = (values: number[]) => {
-  // Use the actual max value in-range so the top tick is always above the data.
+  // Use the actual in-range maximum; the scale builder rounds only as far as
+  // needed to cover it and allows an exact value to sit on the top tick.
   let max = 0;
   for (const value of values) {
     if (!Number.isFinite(value) || value < 0) continue;
@@ -1202,48 +1214,37 @@ const robustMax = (values: number[]) => {
   return Math.max(1, max);
 };
 
-const numericStep = (max: number, targetTicks = 4) => {
+const naturalNumericStep = (max: number, targetIntervals = 5, integerOnly = false) => {
   if (!Number.isFinite(max) || max <= 0) return 1;
-  if (max <= 12) return 1;
-
-  const raw = max / targetTicks;
-  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step10 = 10 * pow;
-  const step5 = 5 * pow;
-  const ticks10 = Math.floor(max / step10) + 1;
-  // Prefer 10; use 5 only when 10 yields too few tick marks.
-  return ticks10 >= 4 ? step10 : step5;
+  const raw = max / Math.max(1, targetIntervals);
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const multiples = integerOnly ? [1, 2, 3, 5, 10] : [1, 2, 2.5, 5, 10];
+  const normalized = raw / magnitude;
+  const multiple = multiples.find(candidate => candidate >= normalized) ?? 10;
+  return Math.max(integerOnly ? 1 : Number.EPSILON, multiple * magnitude);
 };
 
-const niceTimeStepSeconds = (maxSeconds: number, targetTicks = 4) => {
+const naturalTimeStepSeconds = (maxSeconds: number, targetIntervals = 5) => {
   if (!Number.isFinite(maxSeconds) || maxSeconds <= 0) return 5 * 60;
-  const raw = Math.max(1, maxSeconds / targetTicks);
-
-  // Prefer 10-minute multiples; fall back to 5-minute multiples if needed.
-  const preferred: number[] = [
-    10 * 60,
-    20 * 60,
-    30 * 60,
-    60 * 60,
-    2 * 60 * 60,
-    4 * 60 * 60,
-    8 * 60 * 60,
-    12 * 60 * 60,
-    24 * 60 * 60
+  const raw = Math.max(1, maxSeconds / Math.max(1, targetIntervals));
+  const naturalSteps = [
+    1, 2, 5, 10, 15, 30,
+    ...[1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1080, 1440]
+      .map(minutes => minutes * 60)
   ];
-  const fallback: number[] = [
-    5 * 60,
-    15 * 60,
-    25 * 60,
-    35 * 60,
-    45 * 60,
-    90 * 60,
-    3 * 60 * 60,
-    6 * 60 * 60,
-    18 * 60 * 60
-  ];
+  return naturalSteps.find(step => step >= raw)
+    ?? naturalNumericStep(maxSeconds / 3600, targetIntervals) * 3600;
+};
 
-  return preferred.find((s) => s >= raw) ?? fallback.find((s) => s >= raw) ?? 24 * 60 * 60;
+const ticksForScale = (highestValue: number, step: number) => {
+  const safeStep = Math.max(Number.EPSILON, step);
+  const intervals = Math.max(1, Math.ceil((highestValue / safeStep) - 1e-9));
+  const max = intervals * safeStep;
+  const precision = Math.max(0, -Math.floor(Math.log10(safeStep)) + 2);
+  const ticks = Array.from({ length: intervals + 1 }, (_, index) => (
+    Number((index * safeStep).toFixed(precision))
+  ));
+  return { max, ticks };
 };
 
 const isBooleanOncePerDayDaily = computed(() => {
@@ -1313,13 +1314,27 @@ const goalLineGoalValues = computed(() => (
   })
 ));
 
+const goalValue = computed(() => {
+  const habit = activeHabit.value;
+  if (!habit) return null;
+
+  // The mobile chart renders one stable goal line from the current config.
+  const cfg = habit.currentConfig ?? null;
+  const effective = habitWithConfig(habit, cfg);
+  const all = entriesMap.value[habit.id] ?? [];
+  return getHabitPeriodStatus(effective, all, today.value, periodOptions.value).required;
+});
+
 const yScale = computed(() => {
-  const maxData = robustMax(bars.value.map((b) => b.actual));
+  const displayedBars = props.embedded ? mobileBars.value : bars.value;
+  const maxData = robustMax(displayedBars.map((b) => b.actual));
   const maxGoal = robustMax([
-    ...bars.value.map((b) => b.required ?? 0),
-    ...goalLineGoalValues.value
+    ...displayedBars.map((b) => b.required ?? 0),
+    ...(props.embedded
+      ? [goalValue.value ?? 0]
+      : goalLineGoalValues.value)
   ]);
-  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal)));
+  const highestValue = Math.max(1, maxData, maxGoal);
 
   const habit = activeHabit.value;
   const cfg = habit?.currentConfig ?? null;
@@ -1336,30 +1351,14 @@ const yScale = computed(() => {
   }
 
   if (once) {
-    const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
-    let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    // Ensure the top tick is strictly above the highest value.
-    if (max === rawMax) max += step;
-    const ticks: number[] = [];
-    for (let v = 0; v <= max; v += step) ticks.push(v);
-    return { max, ticks };
+    return ticksForScale(highestValue, naturalNumericStep(highestValue, 5, true));
   }
 
   if (isTime) {
-    const step = niceTimeStepSeconds(rawMax, 4);
-    let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    if (max === rawMax) max += step;
-    const ticks: number[] = [];
-    for (let v = 0; v <= max; v += step) ticks.push(v);
-    return { max, ticks };
+    return ticksForScale(highestValue, naturalTimeStepSeconds(highestValue, 5));
   }
 
-  const step = numericStep(rawMax, 4);
-  let max = Math.max(step, Math.ceil(rawMax / step) * step);
-  if (max === rawMax) max += step;
-  const ticks: number[] = [];
-  for (let v = 0; v <= max; v += step) ticks.push(v);
-  return { max, ticks };
+  return ticksForScale(highestValue, naturalNumericStep(highestValue, 5));
 });
 
 const yMax = computed(() => yScale.value.max);
@@ -1378,20 +1377,6 @@ const barHeight = (value: number) => {
   const drawable = Math.max(1, chartHeight.value - PLOT_TOP_PAD_PX);
   return (clamped / max) * drawable;
 };
-
-const goalValue = computed(() => {
-  const habit = activeHabit.value;
-  if (!habit) return null;
-
-  // Goal line is intentionally tied to the habit's *current* config so it
-  // stays stable even when historical config versions differ, and so it
-  // doesn't flip to an older goal due to effectiveFrom (UTC vs local day-key)
-  // edge cases.
-  const cfg = habit.currentConfig ?? null;
-  const effective = habitWithConfig(habit, cfg);
-  const all = entriesMap.value[habit.id] ?? [];
-  return getHabitPeriodStatus(effective, all, today.value, periodOptions.value).required;
-});
 
 const goalSummaryText = computed(() => {
   const habit = activeHabit.value;
@@ -1894,6 +1879,100 @@ const selectedMobileBarValue = computed(() => {
 const selectedMobileBarLabelSize = computed(() => {
   const units = selectedMobileBarValue.value.length + (selectedMobileBarDate.value.length * 0.65);
   return units > 32 ? 'xs' : units > 24 ? 'sm' : 'md';
+});
+const MOBILE_VALUE_LABEL_GAP_PX = 5;
+const mobileValueLabelHeightPx = (size: 'md' | 'sm' | 'xs') => (size === 'xs' ? 26 : size === 'sm' ? 30 : 34);
+const estimateMobileValueLabelWidth = (size: 'md' | 'sm' | 'xs', date: string, value: string) => {
+  const charW = size === 'xs' ? 5.2 : size === 'sm' ? 5.6 : 6;
+  const longest = Math.max(date.length, value.length);
+  return Math.min(128, Math.max(50, longest * charW + 14));
+};
+const readMobileValueLabelSize = (
+  column: HTMLElement,
+  size: 'md' | 'sm' | 'xs',
+  date: string,
+  value: string,
+) => {
+  const label = column.querySelector('.mobile-embedded-chart-value-label');
+  if (label) {
+    const rect = label.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      return { width: rect.width, height: rect.height };
+    }
+  }
+  return {
+    width: estimateMobileValueLabelWidth(size, date, value),
+    height: mobileValueLabelHeightPx(size),
+  };
+};
+const pickMobileBarLabelPlacement = (index: number): 'above' | 'left' | 'right' => {
+  const plot = mobilePlotEl.value;
+  if (!plot) return 'above';
+
+  const drawable = plot.querySelector('.mobile-embedded-chart-drawable');
+  const column = plot.querySelectorAll('.mobile-embedded-chart-column')[index] as HTMLElement | undefined;
+  const barEl = column?.querySelector('.mobile-embedded-chart-bar');
+  if (!drawable || !column || !barEl) return 'above';
+
+  const drawableRect = drawable.getBoundingClientRect();
+  const columnRect = column.getBoundingClientRect();
+  const barRect = barEl.getBoundingClientRect();
+  const labelSize = selectedMobileBarLabelSize.value;
+  const { width: labelWidth, height: labelHeight } = readMobileValueLabelSize(
+    column,
+    labelSize,
+    selectedMobileBarDate.value,
+    selectedMobileBarValue.value,
+  );
+  const gap = MOBILE_VALUE_LABEL_GAP_PX;
+
+  const aboveFitsVertically = (barRect.top - drawableRect.top) >= (labelHeight + gap);
+  const columnCenter = columnRect.left + (columnRect.width / 2);
+  const aboveLeft = columnCenter - (labelWidth / 2);
+  const aboveRight = columnCenter + (labelWidth / 2);
+  const aboveFitsHorizontally = aboveLeft >= drawableRect.left && aboveRight <= drawableRect.right;
+  if (aboveFitsVertically && aboveFitsHorizontally) return 'above';
+
+  const rightSpace = drawableRect.right - columnRect.right;
+  const leftSpace = columnRect.left - drawableRect.left;
+  const sideNeeded = labelWidth + gap;
+  const fitsRight = rightSpace >= sideNeeded;
+  const fitsLeft = leftSpace >= sideNeeded;
+
+  if (fitsRight && fitsLeft) return rightSpace >= leftSpace ? 'right' : 'left';
+  if (fitsRight) return 'right';
+  if (fitsLeft) return 'left';
+  if (aboveFitsVertically) return 'above';
+
+  return rightSpace >= leftSpace ? 'right' : 'left';
+};
+const selectedMobileBarLabelPlacement = ref<'above' | 'left' | 'right'>('above');
+const refreshMobileBarLabelPlacement = async () => {
+  const index = selectedMobileBarIndex.value;
+  if (index == null) {
+    selectedMobileBarLabelPlacement.value = 'above';
+    return;
+  }
+  selectedMobileBarLabelPlacement.value = pickMobileBarLabelPlacement(index);
+  await nextTick();
+  selectedMobileBarLabelPlacement.value = pickMobileBarLabelPlacement(index);
+};
+watch(selectedMobileBarIndex, () => { void refreshMobileBarLabelPlacement(); });
+watch([selectedMobileBarLabelSize, selectedMobileBarValue, selectedMobileBarDate], () => {
+  if (selectedMobileBarIndex.value != null) void refreshMobileBarLabelPlacement();
+});
+watch([mobileBars, yScale], () => {
+  if (selectedMobileBarIndex.value != null) void refreshMobileBarLabelPlacement();
+}, { flush: 'post' });
+watchEffect((onCleanup) => {
+  if (!import.meta.client || selectedMobileBarIndex.value == null) return;
+  const dismissOutsidePlot = (event: PointerEvent) => {
+    const target = event.target;
+    if (target instanceof Node && mobilePlotEl.value?.contains(target)) return;
+    selectedMobileBarIndex.value = null;
+  };
+  document.addEventListener('pointerdown', dismissOutsidePlot, { capture: true });
+  onCleanup(() => document.removeEventListener('pointerdown', dismissOutsidePlot, { capture: true }));
 });
 watch(
   [() => activeHabit.value?.id, () => windowFromTo.value?.from, () => windowFromTo.value?.to],
@@ -2771,6 +2850,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
                 class="mobile-embedded-chart-value-label"
                 :data-tone="showBarColors ? bar.color : 'neutral'"
                 :data-size="selectedMobileBarLabelSize"
+                :data-placement="selectedMobileBarLabelPlacement"
                 aria-hidden="true"
               >
                 <small>{{ selectedMobileBarDate }}</small>
