@@ -322,7 +322,7 @@ function handleMediaTap(event: MouseEvent) {
 }
 
 function preloadAdjacentItems() {
-  if (!props.mobile || itemCount.value < 2) return;
+  if (!import.meta.client || !props.mobile || itemCount.value < 2) return;
   for (const index of [activeIndex.value - 1, activeIndex.value + 1]) {
     const item = props.items[Math.min(Math.max(index, 0), itemCount.value - 1)];
     if (!item || item.kind === 'video' || adjacentPreloads.has(item.url)) continue;
