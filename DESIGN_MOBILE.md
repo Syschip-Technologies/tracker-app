@@ -46,6 +46,7 @@ Design for the space a component actually receives, not a named device. When con
 Implementation rules:
 
 - Build intrinsic layouts first: text regions use `min-w-0`, actions stay `shrink-0`, grid tracks use `minmax(0, 1fr)`, groups wrap when needed, and containers around variable text use minimum rather than fixed heights.
+- For repeated cards or selectors, align rows by stretching items to the tallest content and anchoring secondary content. Never use a fixed label row, line clamp, or hidden overflow solely to force matching baselines.
 - Use container queries when a reusable component must change with its own width. Use viewport queries for page/shell structure or a genuine height constraint. Use JavaScript measurement only when CSS cannot fit highly variable visual data reliably.
 - Keep semantic text roles and effective touch targets stable. Fluid `clamp()` sizing is for prominent dates, headings, or metrics with explicit minimum and maximum sizes—not a global mobile type scale.
 - Treat width and height pressure separately. Narrow widths reflow; short, landscape, or keyboard-visible windows preserve page chrome and the focused control while the owning scroll or overlay region uses the remaining height.
