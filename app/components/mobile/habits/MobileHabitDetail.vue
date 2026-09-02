@@ -33,7 +33,6 @@ const activeTab = ref<'progress' | 'chart'>('progress')
 const actionMenuOpen = ref(false)
 const pendingHeaderAction = ref<'edit' | 'delete' | null>(null)
 const todayKey = useTodayKeyState()
-const chartMounted = ref(false)
 const selectedKey = ref<string | null>(null)
 const pendingOlderPeriodStart = ref<string | null>(null)
 const tabs = [
@@ -230,7 +229,6 @@ const headerActionItems = computed(() => [[
 watch(() => props.summary?.habit.id, () => {
   selectedKey.value = null
   activeTab.value = 'progress'
-  chartMounted.value = false
   selectedDayKey.value = null
   void nextTick(chooseDefaultDay)
 })
@@ -266,13 +264,9 @@ watch(
   },
   { flush: 'post' }
 )
-watch(activeTab, tab => {
-  if (tab === 'chart') chartMounted.value = true
-})
 watch(open, value => {
   if (!value) {
     activeTab.value = 'progress'
-    chartMounted.value = false
     selectedKey.value = null
     selectedDayKey.value = null
     pendingOlderPeriodStart.value = null
@@ -442,7 +436,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else class="mobile-habit-detail-chart">
-      <HabitChartModal v-if="chartMounted" :open="true" :habit="summary.habit" embedded />
+      <HabitChartModal :open="true" :habit="summary.habit" embedded />
     </div>
 
     <template #footer>
