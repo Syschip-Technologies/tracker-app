@@ -154,8 +154,8 @@ const selectedTags = computed(() => tagIds.value.map(id => resolvedTags.value.fi
 const primarySelectedTag = computed(() => selectedTags.value[0] ?? null)
 const dateValue = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
 const weekdayLabel = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(dateValue.value))
-const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(dateValue.value))
-const compactCalendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }).format(dateValue.value).replace(/(\d{2})$/, '’$1'))
+const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(dateValue.value))
+const compactCalendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(dateValue.value))
 const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.value}`)
 const canMoveNext = computed(() => props.dateKey < todayKey.value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
@@ -967,12 +967,15 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
             aria-label="Previous day"
             @click="navigate(-1)"
           />
-          <div class="min-w-0 text-center">
-            <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
-            <h2 class="font-display text-[15px] font-extrabold leading-tight text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
+          <div class="mobile-journal-entry-header-date flex h-[var(--mobile-page-header-height)] min-w-0 shrink-0 flex-col text-center">
+            <span class="min-h-0 flex-1" aria-hidden="true" />
+            <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-none tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
+            <span class="min-h-0 flex-[0.5] shrink-0" aria-hidden="true" />
+            <h2 class="font-display text-[15px] font-extrabold leading-none text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
               <span class="mobile-journal-entry-date-long" aria-hidden="true">{{ calendarDateLabel }}</span>
               <span class="mobile-journal-entry-date-compact" aria-hidden="true">{{ compactCalendarDateLabel }}</span>
             </h2>
+            <span class="min-h-0 flex-1" aria-hidden="true" />
           </div>
           <UButton
             icon="i-lucide-chevron-right"
