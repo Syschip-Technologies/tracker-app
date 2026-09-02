@@ -29,7 +29,7 @@ const emit = defineEmits<{
           variant="soft"
           size="sm"
           square
-          icon="i-lucide-list-restart"
+          icon="i-lucide-list"
           aria-label="Manage habits"
           @click="emit('manage')"
         />

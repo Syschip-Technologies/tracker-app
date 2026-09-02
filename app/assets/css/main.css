@@ -52,7 +52,7 @@
   --mobile-ledger-faint: var(--color-slate-500);
   --mobile-ledger-placeholder: color-mix(in srgb, var(--mobile-ledger-faint) 58%, var(--mobile-ledger-card));
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
-  --mobile-surface-boundary: color-mix(in srgb, var(--mobile-ledger-border) 72%, var(--mobile-ledger-heading) 28%);
+  --mobile-surface-boundary: color-mix(in srgb, color-mix(in srgb, var(--mobile-ledger-border) 72%, var(--mobile-ledger-heading) 28%) 50%, color-mix(in srgb, var(--mobile-ledger-divider) 62%, transparent) 50%);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: var(--home-resurfacing-journal-surface);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);

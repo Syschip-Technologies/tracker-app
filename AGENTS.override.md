@@ -20,8 +20,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
     - launch via `./scripts/agent pw-open <root|wN>`.
     - and use the short wrappers for control: `./scripts/agent pw <target> snapshot`
 * Do not start `pnpm dev`, lint, typecheck, broad verification, or browser/Playwright verification unless the user explicitly requests it. Diagnostic commands needed to understand an active problem are fine.
-* Do not `git add` or perform ritual final status/diff checks. Finish every turn on completion with:
-  `./agent-commit.sh "<concise descriptive summary>"`
+* Treat pre-existing or concurrent worktree changes as valid work owned by others. Never revert, overwrite, stash, move, or temporarily edit them merely to isolate your own changes; inspect and preserve overlapping work when needed. Finish every completed turn with `./agent-commit.sh "<concise descriptive summary>"`. It is acceptable for this atomic commit to include preserved concurrent changes; separate them only through a supported non-destructive workflow. Do not use `git add` or perform ritual final status/diff checks.
 * Never merge directly to `dev`. When explicitly asked to land work, follow the slot/PR workflow and required landing gates.
 
 For D1 inspection:
