@@ -250,7 +250,7 @@ const openHabit = (habitId: string) => {
           v-for="filter in filters"
           :key="filter.key"
           type="button"
-          class="mobile-today-filter-button flex min-h-[58px] min-w-0 flex-col items-center justify-between gap-1.5 rounded-[7px] px-1.5 py-2 text-[10.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
+          class="mobile-today-filter-button flex min-h-12 min-w-0 flex-col items-center gap-1.5 rounded-[7px] px-1 py-1.5 text-[9.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
           role="tab"
           :id="`mobile-today-habit-filter-${filter.key}`"
           :data-bucket="filter.key"
