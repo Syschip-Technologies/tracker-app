@@ -245,12 +245,12 @@ const openHabit = (habitId: string) => {
     </template>
 
     <template v-if="props.summary.totalCount > 0">
-      <div v-if="props.showStatusFilters" class="mx-2 mt-2.5 grid grid-cols-4 gap-0.5 overflow-hidden rounded-[9px] bg-[var(--mobile-today-field)]" role="tablist" aria-label="Habit status">
+      <div v-if="props.showStatusFilters" class="mx-2.5 mt-2.5 grid grid-cols-4 gap-0.5 overflow-hidden rounded-[9px] bg-[var(--mobile-today-field)]" role="tablist" aria-label="Habit status">
         <button
           v-for="filter in filters"
           :key="filter.key"
           type="button"
-          class="mobile-today-filter-button flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[7px] px-[3px] py-[7px] text-[10.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
+          class="mobile-today-filter-button grid min-h-[58px] min-w-0 grid-rows-[2.1em_auto] place-items-center gap-1.5 rounded-[7px] px-1.5 py-2 text-[10.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
           role="tab"
           :id="`mobile-today-habit-filter-${filter.key}`"
           :data-bucket="filter.key"
@@ -259,8 +259,8 @@ const openHabit = (habitId: string) => {
           :aria-label="`${filter.label}, ${displayCount(filter)}`"
           @click="chooseFilter(filter)"
         >
-          <span class="w-full min-w-0 text-balance text-center text-[inherit] font-[inherit] uppercase leading-[1.05] tracking-[0.01em]">{{ filter.label }}</span>
-          <span class="inline-flex w-full items-center justify-center text-center text-[inherit] font-[inherit] leading-none tabular-nums opacity-80">{{ displayCount(filter) }}</span>
+          <span class="line-clamp-2 w-full min-w-0 self-end text-balance text-center text-[inherit] font-[inherit] uppercase leading-[1.05] tracking-[0.01em]">{{ filter.label }}</span>
+          <span class="inline-flex w-full self-start items-center justify-center text-center text-[inherit] font-[inherit] leading-none tabular-nums opacity-80">{{ displayCount(filter) }}</span>
         </button>
       </div>
 
