@@ -112,14 +112,16 @@ function handleDetailAfterLeave() {
 
 <template>
   <div class="min-h-full bg-[color:var(--mobile-ledger-page)] text-[color:var(--mobile-ledger-text)]">
-    <MobileHabitsHeader @manage="emit('manage')" @add="emit('add')" />
+    <MobileHabitsHeader :loading="loading" @manage="emit('manage')" @add="emit('add')" />
 
     <main class="min-h-[calc(100dvh-var(--mobile-page-header-height)-14px-var(--mobile-tabbar-height))] px-[10px] pb-[34px] pt-2">
       <template v-if="loading">
-        <div v-for="index in 7" :key="index" class="mt-2 flex min-h-[47px] items-center gap-2.5 rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-2.5 py-2">
-          <USkeleton class="size-7 rounded-md" />
-          <USkeleton class="h-3.5 flex-1" />
-          <USkeleton class="h-3.5 w-10" />
+        <div class="grid gap-1.5">
+          <div v-for="index in 7" :key="index" class="flex min-h-[47px] items-center gap-2.5 rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-2.5 py-2">
+            <USkeleton class="size-7 rounded-md" />
+            <USkeleton class="h-3.5 flex-1" />
+            <USkeleton class="h-3.5 w-10" />
+          </div>
         </div>
       </template>
 
@@ -140,7 +142,8 @@ function handleDetailAfterLeave() {
 
       <template v-else>
         <div
-          class="mb-[7px] mt-[3px] rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-3 py-[9px] shadow-[var(--mobile-ledger-shadow)]"
+          class="mt-[3px] rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] px-3 py-[9px] shadow-[var(--mobile-ledger-shadow)]"
+          :class="props.divideIntoSections ? 'mb-[7px]' : 'mb-0'"
         >
           <div
             v-if="loggedTodayCount"
@@ -167,15 +170,18 @@ function handleDetailAfterLeave() {
           </div>
         </div>
 
-        <div v-if="!props.divideIntoSections" class="mt-[9px] grid gap-1.5 pb-1">
-          <MobileHabitRow
-            v-for="card in ungroupedCards"
-            :key="card.habit.id"
-            :summary="card"
-            :show-streak="props.showStreakPill"
-            :metric-character-count="ungroupedMetricCharacterCount"
-            @click="openDetail(card)"
-          />
+        <div v-if="!props.divideIntoSections" class="pb-1">
+          <div class="my-3 border-t border-[var(--mobile-surface-boundary)]" aria-hidden="true" />
+          <div class="grid gap-1.5">
+            <MobileHabitRow
+              v-for="card in ungroupedCards"
+              :key="card.habit.id"
+              :summary="card"
+              :show-streak="props.showStreakPill"
+              :metric-character-count="ungroupedMetricCharacterCount"
+              @click="openDetail(card)"
+            />
+          </div>
         </div>
 
         <section v-for="section in props.divideIntoSections ? presentedSections : []" :key="section.key" class="mt-[3px] pb-0 data-[expanded=true]:mt-[9px] data-[expanded=true]:pb-1" :data-expanded="expanded[section.key]">

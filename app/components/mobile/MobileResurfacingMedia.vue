@@ -93,16 +93,17 @@ const handleScroll = (event: Event) => {
 
 .mobile-resurfacing-counter {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
-  min-height: 22px;
+  right: 6px;
+  bottom: 6px;
+  min-height: 18px;
   display: inline-flex;
   align-items: center;
-  padding: 0 9px;
+  padding: 3px 7px;
   border-radius: 999px;
   background: rgb(10 15 25 / 0.72);
-  font-size: 10.5px;
+  font-size: 9px;
   font-weight: 700;
+  line-height: 1;
   color: white;
 }
 
@@ -145,16 +146,17 @@ const handleScroll = (event: Event) => {
   aspect-ratio: 16 / 9;
 }
 .mobile-resurfacing-media[data-dots-below="true"] .mobile-resurfacing-counter {
-  right: 8px;
-  bottom: 8px;
-  min-width: 42px;
-  min-height: 27px;
+  right: 6px;
+  bottom: 6px;
+  min-width: 0;
+  min-height: 18px;
   justify-content: center;
-  padding: 0 7px;
-  border-radius: 7px;
+  padding: 3px 7px;
+  border-radius: 999px;
   background: rgb(8 15 28 / .76);
-  font-size: 11px;
-  font-weight: 750;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
 }
 .mobile-resurfacing-media[data-dots-below="true"] .mobile-resurfacing-dots {
   position: static;

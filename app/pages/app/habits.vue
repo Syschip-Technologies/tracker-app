@@ -1624,12 +1624,11 @@ function handleSaved() {
         @delete="queueDelete"
       />
       <template #fallback>
-        <div class="mobile-habits-page" aria-hidden="true">
-          <MobileHabitsHeader loading />
-          <div class="mobile-habits-scroll space-y-2 pt-3">
-            <USkeleton v-for="index in 7" :key="index" class="h-12 w-full rounded-md" />
-          </div>
-        </div>
+        <MobileHabitsView
+          :sections="[]"
+          :status-counts="[]"
+          loading
+        />
       </template>
     </ClientOnly>
 

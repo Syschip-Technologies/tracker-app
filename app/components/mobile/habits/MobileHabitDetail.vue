@@ -283,6 +283,7 @@ onBeforeUnmount(() => {
     v-if="summary"
     v-model:open="open"
     :title="summary.title"
+    :title-icon="summary.iconName"
     :description="goalText"
     header-tone="ledger"
     :footer-visible="activeTab === 'progress'"
@@ -360,14 +361,14 @@ onBeforeUnmount(() => {
             <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-goal">{{ selectedGoalLabel }}</span>
           </span>
         </button>
+        <div v-if="currentProgressContext || currentStreakLabel" class="mobile-habit-detail-context">
+          <span v-if="currentProgressContext" class="mobile-habit-detail-context-progress">{{ currentProgressContext }}</span>
+          <span v-if="currentStreakLabel" class="mobile-habit-detail-context-streak">
+            <UIcon name="i-solar-flame-bold-duotone" class="size-[1.05rem] text-orange-400 dark:text-orange-400" />
+            {{ currentStreakLabel }}
+          </span>
+        </div>
       </section>
-      <div v-if="currentProgressContext || currentStreakLabel" class="mobile-habit-detail-context">
-        <span v-if="currentProgressContext" class="mobile-habit-detail-context-progress">{{ currentProgressContext }}</span>
-        <span v-if="currentStreakLabel" class="mobile-habit-detail-context-streak">
-          <UIcon name="i-solar-flame-bold-duotone" class="size-[1.05rem] text-orange-400 dark:text-orange-400" />
-          {{ currentStreakLabel }}
-        </span>
-      </div>
 
       <section v-if="selectedMarkers.length" class="mobile-habit-day-detail" aria-labelledby="mobile-habit-day-detail-title">
         <div class="mobile-habit-day-detail-heading">
@@ -404,13 +405,13 @@ onBeforeUnmount(() => {
           <MobileHabitRow
             v-for="row in recentRows"
             :key="row.item.key"
-            appearance="period"
             :summary="row.summary"
             :title="row.item.label"
             :value="row.item.tooltipDetail"
             :show-streak="false"
+            :show-icon="false"
             :show-cadence="false"
-            :show-completion-icon="false"
+            :show-completion-icon="true"
             :metric-character-count="recentMetricCharacterCount"
             :selected="row.item.key === selectedItem?.key"
             :current="row.item.isCurrent"

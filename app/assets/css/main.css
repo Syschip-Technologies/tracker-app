@@ -1158,27 +1158,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   background: transparent;
 }
 
-.mobile-row--title-centered {
-  display: grid;
-  grid-template-columns: 24px 1fr 24px;
-  align-items: center;
-  gap: 12px;
-}
-
-.mobile-row--title-centered > .mobile-row-icon,
-.mobile-row--title-centered > .mobile-row-icon--plain {
-  grid-column: 1;
-}
-
-.mobile-row--title-centered > .min-w-0 {
-  grid-column: 2;
-}
-
-.mobile-row--title-centered > :last-child {
-  grid-column: 3;
-  justify-self: end;
-}
-
 .mobile-row-title {
   display: -webkit-box;
   overflow: hidden;

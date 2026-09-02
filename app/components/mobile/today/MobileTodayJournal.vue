@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal'
 import type { HomeJournalAccent } from '~/utils/homeAccent'
-import { journalOutlineStyle, journalSelectedStyle } from '~/utils/journalUi'
+import { journalDotStyle, journalOutlineStyle, journalSelectedStyle } from '~/utils/journalUi'
 
 const props = defineProps<{
   summary: string
@@ -176,16 +176,20 @@ const chooseOption = (optionId: string) => {
             class="relative inline-flex min-h-7 items-center justify-center gap-1 rounded-[7px] border-0 bg-[var(--mobile-today-field)] px-[9px] text-[10.5px] font-bold leading-none text-[var(--mobile-ledger-text)] data-[active=true]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_13%,transparent)]"
             :class="{ 'text-[var(--mobile-ledger-muted)]': !selectedOption(item) }"
             :aria-expanded="activeSeries?.id === item.id"
+            :aria-label="selectedOption(item) ? `${item.label}: ${selectedOption(item)?.label}` : `Choose ${item.label}`"
             :data-active="activeSeries?.id === item.id"
             :style="statusSummaryStyle(item)"
             @click="chooseSeries(item.id)"
           >
+            <span
+              v-if="selectedOption(item)"
+              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
+              :style="journalDotStyle(selectedOption(item)!.swatch)"
+              aria-hidden="true"
+            />
+            <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span class="font-semibold text-[color-mix(in_srgb,currentColor_72%,var(--mobile-ledger-muted))]">{{ item.label }}</span>
-            <template v-if="selectedOption(item)">
-              <span class="size-[5px] shrink-0 rounded-full bg-current" aria-hidden="true" />
-              <span>{{ selectedOption(item)?.label }}</span>
-            </template>
-            <UIcon v-else name="i-lucide-plus" class="size-3" aria-hidden="true" />
+            <span v-if="selectedOption(item)" class="font-extrabold">· {{ selectedOption(item)?.label }}</span>
           </button>
         </div>
         <Transition name="mobile-status-options">

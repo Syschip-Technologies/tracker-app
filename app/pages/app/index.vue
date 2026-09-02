@@ -170,8 +170,8 @@ const greetingPhrase = computed(() => {
 const headerDate = computed(() => new Date(`${todayKey}T00:00:00`));
 
 const headerWeekdayLabel = computed(() => {
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long'
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short'
   }).format(headerDate.value);
 });
 

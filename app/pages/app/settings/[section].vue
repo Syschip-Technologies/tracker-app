@@ -144,6 +144,11 @@ const profileSnapshot = computed(() => JSON.stringify({
   lifespan: Number(profileDraft.lifespan)
 }))
 const profileDirty = computed(() => section.value === 'profile' && profileSnapshot.value !== profileBaseline.value)
+const minBirthDateIso = '1900-01-01'
+const profileBirthDateInvalid = computed(() => (
+  Boolean(profileDraft.birthDate)
+  && (!dateKeySchema.safeParse(profileDraft.birthDate).success || profileDraft.birthDate > todayKey.value)
+))
 
 const resetProfileDraft = () => {
   profileDraft.displayName = preferences.displayName.value ?? profileName.value
@@ -374,10 +379,31 @@ onMounted(() => {
               </UButton>
               <UButton color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="`Delete ${series.label}`" @click="statusSettings.requestGroupDelete(series.id)" />
             </div>
-            <UButton :to="statusSettings.series.value.length < statusSettings.maxSeries ? destination('/app/settings/journal/status/new') : undefined" color="primary" variant="ghost" icon="i-lucide-plus" class="min-h-12 w-full justify-center rounded-none" :disabled="statusSettings.series.value.length >= statusSettings.maxSeries">Add status group</UButton>
           </div>
-          <div class="flex justify-center pt-2">
-            <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-rotate-ccw" @click="resetConfirmOpen = true">Reset defaults</UButton>
+          <div class="!mt-3 grid grid-cols-2 gap-2">
+            <UButton
+              :to="statusSettings.series.value.length < statusSettings.maxSeries ? destination('/app/settings/journal/status/new') : undefined"
+              color="primary"
+              variant="solid"
+              icon="i-lucide-plus"
+              size="sm"
+              block
+              class="min-h-11 justify-center rounded-full text-xs font-semibold"
+              :disabled="statusSettings.series.value.length >= statusSettings.maxSeries"
+            >
+              Add status group
+            </UButton>
+            <UButton
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-rotate-ccw"
+              size="sm"
+              block
+              class="min-h-11 justify-center rounded-full text-xs font-semibold"
+              @click="resetConfirmOpen = true"
+            >
+              Reset defaults
+            </UButton>
           </div>
           <UAlert v-if="statusSettings.error.value" color="error" variant="soft" :title="statusSettings.error.value" />
         </section>
@@ -426,7 +452,16 @@ onMounted(() => {
             <UInput id="settings-display-name" v-model="profileDraft.displayName" maxlength="80" autocomplete="name" size="lg" />
           </MobileSettingsField>
           <MobileSettingsField label="Birth date" for-id="settings-birth-date" description="Changing this re-anchors My Story without deleting memories.">
-            <UInput id="settings-birth-date" v-model="profileDraft.birthDate" type="date" :max="todayKey" size="lg" />
+            <DatePopoverPicker
+              id="settings-birth-date"
+              v-model="profileDraft.birthDate"
+              :week-starts-on="preferences.weekStartsOn.value"
+              size="md"
+              :min="minBirthDateIso"
+              :max="todayKey"
+              :invalid="profileBirthDateInvalid"
+              aria-label="Select birth date"
+            />
           </MobileSettingsField>
         </MobileRowGroup>
         <MobileRowGroup label="My Story">
