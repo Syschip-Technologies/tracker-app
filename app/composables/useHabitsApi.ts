@@ -333,7 +333,6 @@ export function useHabitsApi() {
 
     const m = (habit.tracking.measurement ?? {}) as Record<string, any>
     const goal = (m.goal ?? {}) as Record<string, any>
-    const cadence = (m.cadence ?? { interval: 1, unit: 'day' }) as Record<string, any>
 
     const isCategory = (value: string): value is NonNullable<HabitConfigInput['measured']>['category'] =>
       (['time', 'distance', 'volume', 'weight', 'energy', 'money', 'count'] as const).includes(value as any)
@@ -342,6 +341,14 @@ export function useHabitsApi() {
 
     const catRaw = String(m.category ?? 'count')
     const category = isCategory(catRaw) ? catRaw : 'count'
+
+    // The web quantity editor stores cadence alongside its count labels while
+    // the other editors use a dedicated cadence object. Accept both shapes at
+    // this shared boundary so web and mobile produce the same domain config.
+    const count = (m.count ?? {}) as Record<string, any>
+    const cadence = (category === 'count' && (count.interval != null || count.unit != null)
+      ? count
+      : (m.cadence ?? { interval: 1, unit: 'day' })) as Record<string, any>
 
     const cadenceUnitRaw = String(cadence.unit ?? 'day')
     const cadenceUnit = isCadenceUnit(cadenceUnitRaw) ? cadenceUnitRaw : 'day'
@@ -367,7 +374,6 @@ export function useHabitsApi() {
         if (parts && typeof parts === 'object') out.goalParts = parts as any
       }
     } else if (category === 'count') {
-      const count = (m.count ?? {}) as Record<string, any>
       const labels = (count.labels ?? {}) as Record<string, any>
       if (count.amount != null || count.everyCount != null) {
         const every = Number(count.amount ?? count.everyCount)
@@ -386,22 +392,24 @@ export function useHabitsApi() {
     return base
   }
 
-  const measuredGoalSignature = (cfg?: HabitConfigInput['measured']) => {
+  const measuredConfigSignature = (cfg?: HabitConfigInput['measured']) => {
     if (!cfg) return 'none';
-    const fmt = cfg.timeFormat || '';
-    const unitSig = cfg.goalUnit || cfg.unit || '';
-
-    let valueSig = '';
-    let partsSig = '';
-
-    if (cfg.category === 'count') {
-      valueSig = cfg.everyCount != null ? `${cfg.everyCount}` : '';
-    } else {
-      partsSig = cfg.goalParts ? JSON.stringify(cfg.goalParts) : '';
-      valueSig = cfg.goalValue != null ? `${cfg.goalValue}` : '';
-    }
-
-    return [cfg.category, fmt, valueSig, unitSig, partsSig].join('|');
+    const singular = cfg.countLabelSingular?.trim() || '';
+    const plural = cfg.countLabelPlural?.trim() || '';
+    return JSON.stringify({
+      category: cfg.category,
+      unit: cfg.unit ?? cfg.goalUnit ?? '',
+      timeFormat: cfg.timeFormat ?? '',
+      goalValue: cfg.goalValue ?? null,
+      goalParts: cfg.goalParts ?? null,
+      goalUnit: cfg.goalUnit ?? cfg.unit ?? '',
+      cadenceInterval: cfg.cadenceInterval || 1,
+      cadenceUnit: cfg.cadenceUnit || 'day',
+      everyCount: cfg.everyCount ?? null,
+      countLabelSingular: singular,
+      countLabelPlural: plural,
+      customCountLabel: Boolean(cfg.customCountLabel || singular || plural)
+    });
   };
 
   const updateHabitFromModal = async (
@@ -453,10 +461,10 @@ export function useHabitsApi() {
         goalUnit: currentConfig.measured.goalUnit ?? currentConfig.measured.unit
       } as HabitConfigInput['measured'] : undefined;
       const nextMeasured = nextConfig.measured;
-      const currentSignature = measuredGoalSignature(currentMeasured);
-      const nextSignature = measuredGoalSignature(nextMeasured);
-      const goalChanged = currentSignature !== nextSignature;
-      shouldCreateConfig = goalChanged || directionChanged;
+      const currentSignature = measuredConfigSignature(currentMeasured);
+      const nextSignature = measuredConfigSignature(nextMeasured);
+      const configChanged = currentSignature !== nextSignature;
+      shouldCreateConfig = configChanged || directionChanged;
 	    } else if (modalHabit.tracking.mode === 'boolean') {
 	      const normalizeBoolean = (b: HabitConfigInput['boolean'] | null | undefined) => {
 	        if (!b) return null;

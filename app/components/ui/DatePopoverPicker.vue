@@ -6,6 +6,7 @@ type PickerInputVariant = 'outline' | 'ghost'
 
 const props = withDefaults(defineProps<{
   modelValue?: string
+  id?: string
   min?: string
   max?: string
   placeholder?: string
@@ -267,6 +268,7 @@ const focusInput = async () => {
   <div ref="anchorEl" :class="[widthClass, triggerClass]">
     <div class="relative">
       <UInput
+        :id="props.id"
         v-model="inputModel"
         color="neutral"
         :variant="inputVariant"

@@ -155,13 +155,13 @@ async function restore(habit: Habit) {
             <button type="button" class="inline-flex h-[38px] w-[26px] touch-none items-center justify-center text-[var(--mobile-ledger-faint)]" aria-label="Hold and drag to reorder" @pointerdown="startDrag($event, index)" @pointermove.prevent="moveDrag" @pointerup="finishDrag" @pointercancel="finishDrag" @pointerleave="cancelLongPress">
               <UIcon name="i-lucide-grip-vertical" class="size-4" />
             </button>
-            <span class="inline-flex size-[27px] shrink-0 items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--ui-primary)_20%,var(--mobile-ledger-border))] bg-[color-mix(in_srgb,var(--ui-primary)_7%,var(--mobile-ledger-card))] text-[color-mix(in_srgb,var(--ui-primary)_68%,var(--mobile-ledger-text))]"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-3.5" /></span>
+            <span class="mobile-habits-row-icon" aria-hidden="true"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-[18px]" /></span>
             <strong>{{ habit.title }}</strong>
             <div class="flex shrink-0 items-center gap-0.5">
-              <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-arrow-up" class="mobile-icon-button mobile-icon-button--compact" :disabled="index === 0" :aria-label="`Move ${habit.title} up`" @click="moveBy(index, -1)" />
-              <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-arrow-down" class="mobile-icon-button mobile-icon-button--compact" :disabled="index === draftOrder.length - 1" :aria-label="`Move ${habit.title} down`" @click="moveBy(index, 1)" />
-              <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-pencil" class="mobile-icon-button mobile-icon-button--compact" :aria-label="`Edit ${habit.title}`" @click="edit(habit)" />
-              <UButton color="error" variant="soft" size="xs" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--compact" :aria-label="`Delete ${habit.title}`" @click="confirmDelete(habit)" />
+              <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-arrow-up" :disabled="index === 0" :aria-label="`Move ${habit.title} up`" @click="moveBy(index, -1)" />
+              <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-arrow-down" :disabled="index === draftOrder.length - 1" :aria-label="`Move ${habit.title} down`" @click="moveBy(index, 1)" />
+              <UButton color="primary" variant="ghost" size="xs" square icon="i-lucide-pencil" :aria-label="`Edit ${habit.title}`" @click="edit(habit)" />
+              <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-trash-2" :aria-label="`Delete ${habit.title}`" @click="confirmDelete(habit)" />
             </div>
           </div>
         </div>
@@ -171,7 +171,7 @@ async function restore(habit: Habit) {
         <h3>Archived</h3>
         <div class="overflow-hidden rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
           <div v-for="habit in manager.archivedHabits.value" :key="habit.id" class="flex min-h-12 items-center gap-2 border-t border-[var(--mobile-ledger-divider)] py-[7px] pl-[42px] pr-2 opacity-70 first:border-t-0 [&>strong]:min-w-0 [&>strong]:flex-1 [&>strong]:truncate [&>strong]:text-[12.5px] [&>strong]:text-[var(--mobile-ledger-heading)]">
-            <span class="inline-flex size-[27px] shrink-0 items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--ui-primary)_20%,var(--mobile-ledger-border))] bg-[color-mix(in_srgb,var(--ui-primary)_7%,var(--mobile-ledger-card))] text-[color-mix(in_srgb,var(--ui-primary)_68%,var(--mobile-ledger-text))]"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-3.5" /></span>
+            <span class="mobile-habits-row-icon" aria-hidden="true"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-[18px]" /></span>
             <strong>{{ habit.title }}</strong>
             <UButton color="primary" variant="ghost" size="xs" label="Restore" :loading="restoringId === habit.id" @click="restore(habit)" />
           </div>
@@ -193,3 +193,5 @@ async function restore(habit: Habit) {
     </template>
   </UModal>
 </template>
+
+<style scoped src="./mobile-habit-row.css"></style>

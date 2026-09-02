@@ -8,6 +8,7 @@ const emit = defineEmits<{
 const props = withDefaults(defineProps<{
   title?: string
   description?: string
+  titleIcon?: string
   headerTone?: 'surface' | 'ledger'
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
@@ -41,7 +42,7 @@ useFullscreenViewportLock(open)
       >
         <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
           <slot name="header">
-            <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :tone="props.headerTone">
+            <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :title-icon="props.titleIcon" :tone="props.headerTone">
               <template #leading>
                 <slot name="close">
                   <UButton

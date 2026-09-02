@@ -24,8 +24,8 @@ const emit = defineEmits<{
       v-for="item in props.items"
       :key="item.value"
       type="button"
-      color="neutral"
-      variant="ghost"
+      :color="props.modelValue === item.value ? 'primary' : 'neutral'"
+      :variant="props.modelValue === item.value ? 'solid' : 'ghost'"
       :size="props.block ? 'sm' : 'xs'"
       :aria-checked="props.modelValue === item.value"
       role="radio"
@@ -33,7 +33,7 @@ const emit = defineEmits<{
       :class="[
         props.block ? 'min-h-10 min-w-0 flex-1 justify-center whitespace-normal px-3 py-2 text-center text-xs leading-tight' : 'min-h-8 min-w-0 whitespace-normal px-2 py-1.5 text-center text-[11px] leading-tight',
         props.modelValue === item.value
-          ? '!bg-[var(--mobile-segmented-selected-bg)] !text-[var(--mobile-segmented-selected-text)] hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'
+          ? 'hover:!bg-[var(--ui-primary)] active:!bg-[var(--ui-primary)]'
           : '!bg-transparent text-[color:var(--mobile-ledger-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)]'
       ]"
       @click="emit('update:modelValue', item.value)"
