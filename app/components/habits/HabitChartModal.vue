@@ -2042,17 +2042,20 @@ const barClass = (color: HabitTileColor) => {
 
 const gridLineClass = 'bg-default/20';
 
-const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
+function hasEntryReport(entry: HabitEntry | undefined | null): boolean {
   if (!entry) return false;
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
-};
+}
 
-const dayEntriesFor = (dateKey: DateKey): HabitEntry[] =>
-  habitEntriesAll.value.filter((e) => e.entryDate === dateKey);
+function dayEntriesFor(dateKey: DateKey): HabitEntry[] {
+  return habitEntriesAll.value.filter((e) => e.entryDate === dateKey);
+}
 
-const dayHasReports = (dateKey: DateKey): boolean => dayEntriesFor(dateKey).some((e) => hasEntryReport(e));
+function dayHasReports(dateKey: DateKey): boolean {
+  return dayEntriesFor(dateKey).some((e) => hasEntryReport(e));
+}
 
-const aggregatedEntryForDay = (dateKey: DateKey): HabitEntry | undefined => {
+function aggregatedEntryForDay(dateKey: DateKey): HabitEntry | undefined {
   const habit = activeHabit.value;
   if (!habit) return undefined;
   const cfg = effectiveConfigFor(dateKey) ?? habit.currentConfig;
@@ -2099,7 +2102,7 @@ const aggregatedEntryForDay = (dateKey: DateKey): HabitEntry | undefined => {
 
   const valueNumber = list.reduce((acc, e) => acc + (e.valueNumber ?? 0), 0);
   return { entryDate: dateKey, valueNumber } as HabitEntry;
-};
+}
 
 const dayActualValue = (dateKey: DateKey): number => {
   const habit = activeHabit.value;
