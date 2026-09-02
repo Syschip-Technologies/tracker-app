@@ -64,6 +64,9 @@ export default defineAppConfig({
       slots: {
         root: 'rounded-md border border-[color:var(--ui-card-border)] bg-[color:var(--ui-card-bg)]'
       }
+    },
+    skeleton: {
+      base: 'app-skeleton'
     }
   }
 });

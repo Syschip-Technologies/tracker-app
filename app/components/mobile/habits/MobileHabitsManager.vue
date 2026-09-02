@@ -120,7 +120,7 @@ async function restore(habit: Habit) {
 </script>
 
 <template>
-  <MobileFullscreenModal v-model:open="open" title="Manage habits" header-tone="ledger">
+  <MobileFullscreenModal v-model:open="open" title="Manage habits">
     <template #close>
       <UButton
         color="neutral"
@@ -128,7 +128,7 @@ async function restore(habit: Habit) {
         size="xs"
         square
         icon="i-lucide-chevron-left"
-        class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
+        class="mobile-icon-button directional-chevron-button"
         aria-label="Back to habits"
         @click="open = false"
       />

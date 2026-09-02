@@ -17,9 +17,9 @@ const emit = defineEmits<{
   >
     <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
       <template v-if="props.loading">
-        <div class="h-4 w-16 flex-1 rounded bg-[color-mix(in_srgb,var(--mobile-ledger-header-text)_18%,transparent)]" />
-        <div class="size-[38px] rounded-full bg-[color-mix(in_srgb,var(--mobile-ledger-header-text)_12%,transparent)]" />
-        <div class="size-[38px] rounded-full bg-[color-mix(in_srgb,var(--mobile-ledger-header-text)_12%,transparent)]" />
+        <USkeleton class="h-4 w-16 flex-1 rounded" />
+        <USkeleton class="size-[38px] rounded-full" />
+        <USkeleton class="size-[38px] rounded-full" />
       </template>
       <template v-else>
         <h1 class="min-w-0 flex-1 font-display text-xl font-black tracking-tight">Habits</h1>

@@ -28,7 +28,7 @@
   width: min(100%, 560px);
   max-height: calc(100dvh - var(--native-safe-area-top) - 18px);
   overflow-y: auto;
-  border-top: 1px solid var(--mobile-today-sheet-border);
+  border-top: 1px solid var(--mobile-surface-boundary);
   border-radius: 22px 22px 0 0;
   padding: 8px 16px calc(16px + var(--native-safe-area-bottom));
   background: var(--mobile-today-sheet-bg);
@@ -97,4 +97,3 @@
 .mobile-habit-sheet-enter-active .mobile-habit-sheet, .mobile-habit-sheet-leave-active .mobile-habit-sheet { transition: transform 230ms cubic-bezier(.2,.8,.2,1); }
 .mobile-habit-sheet-enter-from, .mobile-habit-sheet-leave-to { background: transparent; }
 .mobile-habit-sheet-enter-from .mobile-habit-sheet, .mobile-habit-sheet-leave-to .mobile-habit-sheet { transform: translateY(100%); }
-

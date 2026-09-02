@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
 })
 
 const contentClass = computed(() => [
-  '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
+  '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-surface-boundary)] bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
   'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
   surfaceExpanded.value
       ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
