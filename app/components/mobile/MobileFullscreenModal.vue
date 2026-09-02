@@ -79,12 +79,15 @@ useFullscreenViewportLock(open)
             <slot name="content-header" />
           </div>
           <div class="relative min-h-0 flex-1">
-            <div class="h-full min-h-0 overflow-x-clip overflow-y-auto overscroll-y-contain">
+            <div
+              class="h-full min-h-0 overflow-x-clip overflow-y-auto overscroll-y-contain"
+              :class="$slots.footer && props.footerVisible ? '' : 'pb-[var(--native-safe-area-bottom)]'"
+            >
               <slot />
             </div>
           </div>
         </div>
-        <div v-if="$slots.footer && props.footerVisible" class="shrink-0 border-t border-[color:var(--ui-border)] px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
+        <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer shrink-0 px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
           <slot name="footer" />
         </div>
       </div>

@@ -871,9 +871,9 @@ const handleHabitDayClosed = () => {
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
         <div class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]" aria-label="Loading Today">
-          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="mobile-skeleton h-5 w-36" /><div class="mobile-skeleton mt-3 h-40 w-full" /></div>
-          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="mobile-skeleton h-5 w-24" /><div class="mobile-skeleton mt-3 h-28 w-full" /></div>
-          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="mobile-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="mobile-skeleton h-14" /><div class="mobile-skeleton h-14" /></div></div>
+          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-36" /><div class="app-skeleton mt-3 h-40 w-full" /></div>
+          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-24" /><div class="app-skeleton mt-3 h-28 w-full" /></div>
+          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="app-skeleton h-14" /><div class="app-skeleton h-14" /></div></div>
         </div>
       </template>
       <template v-else>

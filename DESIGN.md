@@ -25,7 +25,7 @@ Mockups and old commits are references only unless the user explicitly asks to r
 | Resurfacing color | Source kind selects a fixed semantic accent; neutral palettes must not replace it. Web and mobile use the same source-accent pathway. | `app/utils/homeAccent.ts`; `--home-resurfacing-*` tokens |
 | Shape | Grouped cards use the established medium radius. Pills are for compact controls, tags, counters, and icon actions—not large containers. | `app/app.config.ts`; platform geometry tokens in `app/assets/css/main.css` |
 | Controls | Use Nuxt UI defaults for ordinary controls. Preserve geometry and action family across availability, loading, and historical/current states. A selected-choice group may use its canonical filled treatment while keeping the same dimensions. | `app/app.config.ts`; accepted component named by the platform guide |
-| Loading | Preserve the eventual layout while unresolved. Never show an empty state before the relevant request resolves. | Owning page/component |
+| Loading | Preserve the eventual layout while unresolved and never flash an empty state first. Use `USkeleton` (globally themed with the quiet `app-skeleton` treatment) or the same class for manual geometry; do not create feature/platform shimmer variants. | `app/app.config.ts`; `.app-skeleton` in `app/assets/css/main.css`; owning layout |
 
 ## Styling ownership
 

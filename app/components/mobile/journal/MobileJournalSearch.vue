@@ -36,20 +36,20 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
 </script>
 
 <template>
-  <section class="fixed inset-0 z-[90] flex min-h-dvh w-full min-w-0 max-w-none flex-col bg-[color:var(--mobile-ledger-page)] pt-[var(--native-safe-area-top)] text-[color:var(--mobile-ledger-text)]">
-    <header class="mobile-journal-search-header flex min-h-[var(--mobile-page-header-height)] w-full min-w-0 max-w-none items-center gap-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] pl-[max(0.875rem,var(--native-safe-area-left))] pr-[max(0.875rem,var(--native-safe-area-right))]">
+  <section class="fixed inset-0 z-[90] flex min-h-dvh w-full min-w-0 max-w-none flex-col bg-[color:var(--mobile-ledger-page)] pb-[var(--native-safe-area-bottom)] text-[color:var(--mobile-ledger-text)]">
+    <header class="mobile-secondary-header mobile-secondary-header-inner mobile-journal-search-header grid w-full min-w-0 max-w-none grid-cols-[28px_minmax(0,1fr)] items-center gap-x-5">
       <UButton
         icon="i-lucide-arrow-left"
         size="sm"
         color="neutral"
         variant="soft"
-        class="mobile-icon-button mobile-icon-button--compact mr-2 shrink-0"
+        class="mobile-icon-button shrink-0"
         :ui="{ leadingIcon: 'size-[18px]' }"
         aria-label="Back to journal"
         @click="emit('close')"
       />
-      <div class="flex min-h-11 w-full min-w-0 max-w-none flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
-        <UIcon name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
+      <div class="flex min-h-[38px] w-full min-w-0 max-w-none flex-1 items-center gap-2 overflow-hidden rounded-xl bg-[color:var(--mobile-ledger-field)] px-3">
+        <UIcon v-if="!searchField" name="i-lucide-search" class="size-4 text-[color:var(--mobile-ledger-muted)]" />
         <input
           ref="searchInput"
           v-model="searchField"

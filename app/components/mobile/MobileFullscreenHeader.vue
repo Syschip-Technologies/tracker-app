@@ -10,12 +10,12 @@ const props = withDefaults(defineProps<{
 
 <template>
   <header
-    class="shrink-0 border-b"
+    class="shrink-0"
     :class="props.tone === 'ledger'
-      ? 'border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]'
-      : 'border-[color:var(--mobile-ledger-divider)] bg-[var(--mobile-ledger-card)] text-[var(--mobile-ledger-heading)] shadow-[inset_0_1px_0_var(--mobile-ledger-divider)]'"
+      ? 'border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]'
+      : 'mobile-secondary-header'"
   >
-    <div class="grid min-h-[calc(var(--mobile-page-header-height)+var(--native-safe-area-top))] grid-cols-[minmax(44px,1fr)_minmax(0,20rem)_minmax(44px,1fr)] items-center gap-x-2 px-[var(--mobile-page-x)] pb-[13px] pt-[calc(var(--native-safe-area-top)+9px)]">
+    <div class="mobile-secondary-header-inner grid grid-cols-[minmax(44px,1fr)_minmax(0,20rem)_minmax(44px,1fr)] items-center gap-x-5">
       <div class="flex min-h-[38px] min-w-[38px] items-center justify-start">
         <slot name="leading" />
       </div>
