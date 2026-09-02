@@ -913,6 +913,15 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   padding-right: max(var(--mobile-page-x), var(--native-safe-area-right));
 }
 
+/* Shared shell boundary — secondary header bottoms, footer tops, drawer tops. */
+.mobile-surface-boundary-top {
+  border-top: 1px solid var(--mobile-surface-boundary);
+}
+
+.mobile-surface-boundary-bottom {
+  border-bottom: 1px solid var(--mobile-surface-boundary);
+}
+
 /* Secondary pages share the habit editor's balanced header rhythm, but use a
    quiet surface so root tabs and content-detail headers retain hierarchy. */
 .mobile-secondary-header {
@@ -1003,6 +1012,13 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   min-height: 28px !important;
   padding: 0 !important;
   border-radius: 999px !important;
+}
+
+/* Journal page period chevrons share drawer date-chevron geometry but keep
+   the header soft surface instead of the drawer's transparent ghost. */
+.mobile-journal-period-chevron-button :is(svg, .iconify) {
+  width: 16px !important;
+  height: 16px !important;
 }
 
 .mobile-icon-button:hover {
@@ -1140,6 +1156,27 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+.mobile-row--title-centered {
+  display: grid;
+  grid-template-columns: 24px 1fr 24px;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-row--title-centered > .mobile-row-icon,
+.mobile-row--title-centered > .mobile-row-icon--plain {
+  grid-column: 1;
+}
+
+.mobile-row--title-centered > .min-w-0 {
+  grid-column: 2;
+}
+
+.mobile-row--title-centered > :last-child {
+  grid-column: 3;
+  justify-self: end;
 }
 
 .mobile-row-title {

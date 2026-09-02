@@ -903,8 +903,11 @@ export function useUserPreferences() {
   };
 
   const setJournalSortOrder = (value: JournalSortOrder) => {
-    if (state.value.journalSortOrder === value) return;
-    state.value = { ...state.value, journalSortOrder: value };
+    const key = state.value.journalMobileView === 'calendar'
+      ? 'journalCalendarSortOrder'
+      : 'journalListSortOrder';
+    if (state.value[key] === value && state.value.journalSortOrder === value) return;
+    state.value = { ...state.value, [key]: value, journalSortOrder: value };
   };
 
   const setJournalCurrentMonthSummaryOpen = (value: boolean) => {
@@ -950,6 +953,11 @@ export function useUserPreferences() {
   const setHabitsSectionCollapse = (value: boolean) => {
     if (state.value.habitsSectionCollapse === value) return;
     state.value = { ...state.value, habitsSectionCollapse: value };
+  };
+
+  const setMobileHabitsDivideIntoSections = (value: boolean) => {
+    if (state.value.mobileHabitsDivideIntoSections === value) return;
+    state.value = { ...state.value, mobileHabitsDivideIntoSections: value };
   };
 
   const setHabitsShowStreakPill = (value: boolean) => {
@@ -1249,13 +1257,18 @@ export function useUserPreferences() {
     displayName: computed(() => state.value.displayName),
     journalLayout: computed(() => state.value.journalLayout),
     journalMobileView: computed(() => state.value.journalMobileView),
-    journalSortOrder: computed(() => state.value.journalSortOrder),
+    journalListSortOrder: computed(() => state.value.journalListSortOrder),
+    journalCalendarSortOrder: computed(() => state.value.journalCalendarSortOrder),
+    journalSortOrder: computed(() => state.value.journalMobileView === 'calendar'
+      ? state.value.journalCalendarSortOrder
+      : state.value.journalListSortOrder),
     journalCurrentMonthSummaryOpen: computed(() => state.value.journalCurrentMonthSummaryOpen),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     weekStartsOn: computed(() => state.value.weekStartsOn),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
     habitsShowHistoryFooter: computed(() => state.value.habitsShowHistoryFooter),
     habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
+    mobileHabitsDivideIntoSections: computed(() => state.value.mobileHabitsDivideIntoSections),
     habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
     homeHabitsShowStatusFilters: computed(() => state.value.homeHabitsShowStatusFilters),
@@ -1304,6 +1317,7 @@ export function useUserPreferences() {
     setExpandMonthsWithData,
     setHabitsShowHistoryFooter,
     setHabitsSectionCollapse,
+    setMobileHabitsDivideIntoSections,
     setHabitsShowStreakPill,
     setHabitsUsePartialFill,
     setHomeHabitsShowStatusFilters,

@@ -257,3 +257,16 @@ export type HabitConfigVersion = z.infer<typeof habitConfigVersionSchema>;
 export type HabitEntryInput = z.infer<typeof habitEntryInputSchema>;
 export type HabitEntry = z.infer<typeof habitEntrySchema>;
 export type Habit = z.infer<typeof habitSchema>;
+
+export function isSingleDayBinaryHabit(habit: Pick<Habit, 'currentConfig'>): boolean {
+  const config = habit.currentConfig;
+  const boolean = config?.trackingMode === 'boolean' ? config.boolean : null;
+
+  return Boolean(
+    boolean
+    && boolean.unit === 'day'
+    && (boolean.interval || 1) === 1
+    && (boolean.count || 1) === 1
+    && boolean.oncePerDay
+  );
+}

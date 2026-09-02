@@ -117,7 +117,7 @@ const sheetUi = computed(() => {
       : '!bottom-0 !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
   return {
     overlay: `bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px] ${zIndex.overlay}`,
-    content: `!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden border-t border-[color:var(--mobile-surface-boundary)] bg-[color:var(--mobile-ledger-card)] p-0 sm:max-w-none ${position} ${keyboardVisible.value ? '' : sheetMaxHeightClass.value} ${zIndex.content}`
+    content: `!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden mobile-surface-boundary-top bg-[color:var(--mobile-ledger-card)] p-0 sm:max-w-none ${position} ${keyboardVisible.value ? '' : sheetMaxHeightClass.value} ${zIndex.content}`
   }
 })
 </script>

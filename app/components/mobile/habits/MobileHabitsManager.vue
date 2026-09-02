@@ -7,6 +7,7 @@ const manager = useHabitsManager()
 const habitsApi = useHabitsApi()
 const haptics = useNativeHaptics()
 const toast = useToast()
+const { openEdit: openEditHabit } = useAddHabit()
 
 const draftOrder = ref<Habit[]>([])
 const deleteHabit = ref<Habit | null>(null)
@@ -88,6 +89,10 @@ function confirmDelete(habit: Habit) {
   deleteOpen.value = true
 }
 
+function edit(habit: Habit) {
+  openEditHabit(habit, { hasEntries: Boolean(habit.hasEntries) })
+}
+
 async function remove() {
   if (!deleteHabit.value || deleting.value) return
   deleting.value = true
@@ -152,13 +157,12 @@ async function restore(habit: Habit) {
             </button>
             <span class="inline-flex size-[27px] shrink-0 items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--ui-primary)_20%,var(--mobile-ledger-border))] bg-[color-mix(in_srgb,var(--ui-primary)_7%,var(--mobile-ledger-card))] text-[color-mix(in_srgb,var(--ui-primary)_68%,var(--mobile-ledger-text))]"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-3.5" /></span>
             <strong>{{ habit.title }}</strong>
-            <UDropdownMenu :items="[[
-              { label: 'Move up', icon: 'i-lucide-arrow-up', disabled: index === 0, onSelect: () => moveBy(index, -1) },
-              { label: 'Move down', icon: 'i-lucide-arrow-down', disabled: index === draftOrder.length - 1, onSelect: () => moveBy(index, 1) },
-              { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => confirmDelete(habit) }
-            ]]">
-              <UButton color="neutral" variant="soft" size="sm" square icon="i-lucide-ellipsis-vertical" class="mobile-icon-button mobile-icon-button--compact" :aria-label="`Actions for ${habit.title}`" />
-            </UDropdownMenu>
+            <div class="flex shrink-0 items-center gap-0.5">
+              <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-arrow-up" class="mobile-icon-button mobile-icon-button--compact" :disabled="index === 0" :aria-label="`Move ${habit.title} up`" @click="moveBy(index, -1)" />
+              <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-arrow-down" class="mobile-icon-button mobile-icon-button--compact" :disabled="index === draftOrder.length - 1" :aria-label="`Move ${habit.title} down`" @click="moveBy(index, 1)" />
+              <UButton color="neutral" variant="soft" size="xs" square icon="i-lucide-pencil" class="mobile-icon-button mobile-icon-button--compact" :aria-label="`Edit ${habit.title}`" @click="edit(habit)" />
+              <UButton color="error" variant="soft" size="xs" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--compact" :aria-label="`Delete ${habit.title}`" @click="confirmDelete(habit)" />
+            </div>
           </div>
         </div>
       </section>

@@ -74,6 +74,12 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
   const value = { ...(raw as Record<string, unknown>) };
 
+  const legacyJournalSortOrder = journalSortOrderSchema.safeParse(value.journalSortOrder);
+  if (legacyJournalSortOrder.success) {
+    value.journalListSortOrder ??= legacyJournalSortOrder.data;
+    value.journalCalendarSortOrder ??= legacyJournalSortOrder.data;
+  }
+
   if (value.storyBirthDate == null && value.milestonesBirthDate != null) {
     value.storyBirthDate = value.milestonesBirthDate;
   }
@@ -157,6 +163,9 @@ const userPreferencesShape = z.object({
   displayName: displayNameSchema,
   journalLayout: journalLayoutSchema.default('calendar'),
   journalMobileView: journalMobileViewSchema.default('list'),
+  journalListSortOrder: journalSortOrderSchema.default('desc'),
+  journalCalendarSortOrder: journalSortOrderSchema.default('desc'),
+  // Kept for older clients; current mobile clients store an order per view.
   journalSortOrder: journalSortOrderSchema.default('desc'),
   journalCurrentMonthSummaryOpen: z.boolean().default(true),
   mode: viewModeSchema.default('recent'),
@@ -165,6 +174,7 @@ const userPreferencesShape = z.object({
   expandMonthsWithData: z.boolean().default(false),
   habitsShowHistoryFooter: z.boolean().default(true),
   habitsSectionCollapse: z.boolean().default(false),
+  mobileHabitsDivideIntoSections: z.boolean().default(true),
   habitsShowStreakPill: z.boolean().default(false),
   habitsUsePartialFill: z.boolean().default(false),
   homeHabitsShowStatusFilters: z.boolean().default(true),

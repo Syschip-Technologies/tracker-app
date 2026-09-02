@@ -385,6 +385,9 @@ onMounted(() => {
 
       <template v-else-if="section === 'habits'">
         <MobileRowGroup label="Habit rows">
+          <MobileSettingsControlRow title="Divide into sections" description="Group habits by progress status">
+            <USwitch :model-value="preferences.mobileHabitsDivideIntoSections.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setMobileHabitsDivideIntoSections(Boolean($event)))" />
+          </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Streak pill" description="Show the current streak on habit cards">
             <USwitch :model-value="preferences.habitsShowStreakPill.value" aria-label="Show streak pill" @update:model-value="commit(() => preferences.setHabitsShowStreakPill(Boolean($event)))" />
           </MobileSettingsControlRow>

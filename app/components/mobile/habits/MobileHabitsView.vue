@@ -14,8 +14,9 @@ type HabitStatusCount = {
   count: number
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   sections: HabitSection[]
+  divideIntoSections?: boolean
   statusCounts: HabitStatusCount[]
   todayActivity?: boolean[]
   loading?: boolean
@@ -27,7 +28,9 @@ const props = defineProps<{
   historyErrorByHabit?: Record<string, string | null>
   historyVisibleCountByHabit?: Record<string, number>
   initialHistoryVisibleCount?: number
-}>()
+}>(), {
+  divideIntoSections: true
+})
 
 const emit = defineEmits<{
   add: []
@@ -58,6 +61,8 @@ const presentedSections = computed(() => props.sections.map(section => ({
   ...section,
   metricCharacterCount: getSectionMetricCharacterCount(section.cards)
 })))
+const ungroupedCards = computed(() => props.sections.flatMap(section => section.cards))
+const ungroupedMetricCharacterCount = computed(() => getSectionMetricCharacterCount(ungroupedCards.value))
 const selected = computed(() => {
   if (!selectedHabitId.value) return selectedSnapshot.value
   return props.sections
@@ -162,7 +167,18 @@ function handleDetailAfterLeave() {
           </div>
         </div>
 
-        <section v-for="section in presentedSections" :key="section.key" class="mt-[3px] pb-0 data-[expanded=true]:mt-[9px] data-[expanded=true]:pb-1" :data-expanded="expanded[section.key]">
+        <div v-if="!props.divideIntoSections" class="mt-[9px] grid gap-1.5 pb-1">
+          <MobileHabitRow
+            v-for="card in ungroupedCards"
+            :key="card.habit.id"
+            :summary="card"
+            :show-streak="props.showStreakPill"
+            :metric-character-count="ungroupedMetricCharacterCount"
+            @click="openDetail(card)"
+          />
+        </div>
+
+        <section v-for="section in props.divideIntoSections ? presentedSections : []" :key="section.key" class="mt-[3px] pb-0 data-[expanded=true]:mt-[9px] data-[expanded=true]:pb-1" :data-expanded="expanded[section.key]">
           <div class="grid min-h-[39px] w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-8 pb-[5px] pt-0.5 text-center text-[11px] font-extrabold uppercase tracking-[0.09em] text-[var(--mobile-ledger-muted)]" :class="expanded[section.key] ? 'mb-1' : 'mb-0'">
             <span class="col-start-2 inline-flex items-center justify-center gap-[7px]">
               <span>{{ section.title }}</span>
