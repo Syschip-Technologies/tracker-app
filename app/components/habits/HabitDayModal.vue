@@ -955,7 +955,7 @@ watch(total, (value, previous) => {
       <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self.stop.prevent="closeMobileSheet">
         <section
           ref="mobileSheetElement"
-          class="mobile-habit-sheet"
+          class="mobile-habit-sheet mobile-surface-boundary-top"
           role="dialog"
           aria-modal="true"
           :aria-label="modalDescription"

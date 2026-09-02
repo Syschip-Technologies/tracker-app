@@ -108,6 +108,9 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const summaryInput = ref<HTMLTextAreaElement | null>(null)
 const SUMMARY_BASE_HEIGHT_PX = 36
 const summaryHeight = ref(SUMMARY_BASE_HEIGHT_PX)
+const metadataControls = ref<HTMLElement | null>(null)
+const METADATA_SINGLE_ROW_HEIGHT_PX = 36
+const metadataControlsHeight = ref(METADATA_SINGLE_ROW_HEIGHT_PX)
 const lastWorkspace = ref<'journal' | 'media'>('journal')
 const mediaDragId = ref<string | null>(null)
 const mediaDragPreview = ref<{ item: DayMediaItem; x: number; y: number } | null>(null)
@@ -132,6 +135,7 @@ let mediaDragHitTestFrame: number | null = null
 let mediaDragPoint: MediaDragPoint | null = null
 let mediaDragTargetId: string | null = null
 let summaryResizeFrame: number | null = null
+let metadataResizeObserver: ResizeObserver | null = null
 let suppressMediaClick = false
 let suppressMediaClickTimer: ReturnType<typeof setTimeout> | null = null
 let mediaDragUsesTouchFallback = false
@@ -161,8 +165,9 @@ const canMoveNext = computed(() => props.dateKey < todayKey.value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
 const composerExpanded = computed(() => activeWorkspace.value !== null)
 const summaryDrawerHeight = computed(() => {
-  const growth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
-  return `calc(18rem + ${growth}px + var(--native-safe-area-bottom))`
+  const summaryGrowth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
+  const metadataGrowth = Math.max(0, metadataControlsHeight.value - METADATA_SINGLE_ROW_HEIGHT_PX)
+  return `calc(18rem + ${summaryGrowth}px + ${metadataGrowth}px + var(--native-safe-area-bottom))`
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
@@ -689,6 +694,7 @@ onBeforeUnmount(() => {
   if (mediaDragId.value) clearMediaDrag(false)
   if (mediaDragHitTestFrame !== null) cancelAnimationFrame(mediaDragHitTestFrame)
   if (summaryResizeFrame !== null) cancelAnimationFrame(summaryResizeFrame)
+  metadataResizeObserver?.disconnect()
   window.removeEventListener('touchmove', updateMediaDragTouch)
   window.removeEventListener('touchend', endMediaDragTouch)
   window.removeEventListener('touchcancel', cancelMediaDragTouch)
@@ -908,6 +914,21 @@ function scheduleSummaryResize() {
 
 watch(summaryInput, scheduleSummaryResize, { flush: 'post' })
 watch(summary, scheduleSummaryResize, { flush: 'post' })
+watch(metadataControls, (element) => {
+  metadataResizeObserver?.disconnect()
+  metadataResizeObserver = null
+  if (!element || !import.meta.client) return
+
+  const measure = () => {
+    metadataControlsHeight.value = Math.max(
+      METADATA_SINGLE_ROW_HEIGHT_PX,
+      Math.ceil(element.getBoundingClientRect().height)
+    )
+  }
+  measure()
+  metadataResizeObserver = new ResizeObserver(measure)
+  metadataResizeObserver.observe(element)
+}, { flush: 'post' })
 </script>
 
 <template>
@@ -1086,7 +1107,7 @@ watch(summary, scheduleSummaryResize, { flush: 'post' })
       </section>
 
       <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
-        <div class="flex flex-wrap items-center justify-center gap-2">
+        <div ref="metadataControls" class="flex flex-wrap items-center justify-center gap-2">
           <UButton
             v-for="series in enabledSeries"
             :key="series.id"

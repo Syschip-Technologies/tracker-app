@@ -321,7 +321,7 @@ async function saveHabit() {
     :dismissible="false"
   >
     <template #header>
-      <div class="mobile-habit-wizard-header">
+      <div class="mobile-habit-wizard-header mobile-surface-boundary-bottom">
         <UButton class="mobile-icon-button directional-chevron-button" color="neutral" variant="soft" size="sm" square icon="i-lucide-chevron-left" aria-label="Back" :disabled="saving" @click="requestClose" />
         <nav
           class="mobile-habit-wizard-progress"

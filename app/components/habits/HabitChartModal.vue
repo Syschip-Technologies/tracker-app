@@ -2442,7 +2442,7 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
   const bestStreakValue = formatNumberTrim(s.bestStreak);
 
   const streak: StatChip[] = [
-    { key: 'currentStreak', label: 'Streak', value: currentStreakValue },
+    { key: 'currentStreak', label: 'Current Streak', value: currentStreakValue },
     ...(isCadence
       ? [{
           key: 'periodStreak',

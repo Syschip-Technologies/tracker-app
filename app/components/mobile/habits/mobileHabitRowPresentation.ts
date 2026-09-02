@@ -1,4 +1,5 @@
 import type { HabitCardSummary } from '~/components/habits/habitCardModels'
+import { isSingleDayBinaryHabit } from '~~/lib/domain/habits'
 
 const DEFAULT_METRIC_CHARACTER_COUNT = 3
 const MAX_METRIC_CHARACTER_COUNT = 16
@@ -48,6 +49,8 @@ function getCadenceLabel(summary: HabitCardSummary): string | null {
 }
 
 function getValueLabel(summary: HabitCardSummary, isComplete: boolean): string {
+  if (isSingleDayBinaryHabit(summary.habit)) return isComplete ? 'Done' : 'Not done'
+
   const ring = summary.progress.ring
   if (ring.showCheck) return 'Done'
 

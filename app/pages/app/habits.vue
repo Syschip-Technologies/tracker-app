@@ -12,7 +12,7 @@ import type {
   HabitProgressDisplay,
   HabitSectionKey
 } from '~/components/habits/habitCardModels';
-import type { Habit, HabitEntry } from '~~/lib/domain/habits';
+import { isSingleDayBinaryHabit, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
@@ -48,6 +48,7 @@ const modalOpeningId = ref<string | null>(null);
 const {
   habitsShowHistoryFooter,
   habitsSectionCollapse,
+  mobileHabitsDivideIntoSections,
   habitsShowStreakPill,
   habitsUsePartialFill,
   weekStartsOn,
@@ -550,15 +551,7 @@ function historySummaryForPeriod(habit: Habit, start: string, end: string, actua
 }
 
 function isSingleCheckHabit(habit: Habit): boolean {
-  const config = habit.currentConfig;
-  return Boolean(
-    config?.trackingMode === 'boolean'
-    && config.boolean
-    && config.boolean.unit === 'day'
-    && (config.boolean.interval || 1) === 1
-    && (config.boolean.count || 1) === 1
-    && config.boolean.oncePerDay
-  );
+  return isSingleDayBinaryHabit(habit);
 }
 
 function isBinaryGoalHabit(habit: Habit): boolean {
@@ -1608,6 +1601,7 @@ function handleSaved() {
     <ClientOnly v-if="useMobileShell">
       <MobileHabitsView
         :sections="sectionCards"
+        :divide-into-sections="mobileHabitsDivideIntoSections"
         :status-counts="bannerPills"
         :today-activity="loggedTodayDots"
         :loading="loading"

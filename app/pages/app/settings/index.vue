@@ -49,15 +49,15 @@ const confirmSignOut = async () => {
       </UButton>
 
       <MobileRowGroup label="Customise">
-        <MobileListRow title="Appearance" description="Theme, palette and type" icon="i-lucide-paintbrush-vertical" icon-style="plain" :to="destination('/app/settings/appearance')" />
-        <MobileListRow title="Journal" description="Reading, week start and statuses" icon="i-lucide-notebook-pen" icon-style="plain" :to="destination('/app/settings/journal')" />
-        <MobileListRow title="Habits" description="Progress, streaks and sections" icon="i-lucide-circle-check-big" icon-style="plain" :to="destination('/app/settings/habits')" />
-        <MobileListRow title="My Story" description="Life progress and descriptions" icon="ri:signpost-line" icon-style="plain" :to="destination('/app/settings/story')" />
+        <MobileListRow title="Appearance" icon="i-lucide-paintbrush-vertical" icon-style="plain" center-title :to="destination('/app/settings/appearance')" />
+        <MobileListRow title="Journal" icon="i-lucide-notebook-pen" icon-style="plain" center-title :to="destination('/app/settings/journal')" />
+        <MobileListRow title="Habits" icon="i-lucide-circle-check-big" icon-style="plain" center-title :to="destination('/app/settings/habits')" />
+        <MobileListRow title="My Story" icon="ri:signpost-line" icon-style="plain" center-title :to="destination('/app/settings/story')" />
       </MobileRowGroup>
 
       <MobileRowGroup label="Account">
-        <MobileListRow v-if="showNotifications" title="Notifications" description="Push permission and device status" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
-        <MobileListRow :title="isDemoMode ? 'Exit Demo' : 'Sign Out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
+        <MobileListRow v-if="showNotifications" title="Notifications" icon="i-lucide-bell" icon-style="plain" center-title :to="destination('/app/settings/notifications')" />
+        <MobileListRow :title="isDemoMode ? 'Exit Demo' : 'Sign Out'" icon="i-lucide-log-out" icon-style="plain" destructive center-title :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>
     </div>
   </MobileScrollSurface>
