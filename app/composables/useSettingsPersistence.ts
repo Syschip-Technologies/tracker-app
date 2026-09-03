@@ -1,24 +1,18 @@
-export type SettingsSaveState = 'idle' | 'saving' | 'saved' | 'failed'
-
 export function useSettingsPersistence() {
   const { persistNow } = useUserPreferences()
   const haptics = useNativeHaptics()
-  const saveState = useState<SettingsSaveState>('mobile.settings.save-state', () => 'idle')
-  let savedTimer: ReturnType<typeof setTimeout> | null = null
+  const toast = useToast()
 
   const persist = async () => {
-    if (savedTimer) clearTimeout(savedTimer)
-    saveState.value = 'saving'
     const saved = await persistNow()
-    saveState.value = saved ? 'saved' : 'failed'
-    if (saved) {
-      void haptics.success()
-      savedTimer = setTimeout(() => {
-        saveState.value = 'idle'
-        savedTimer = null
-      }, 1400)
-    } else {
+    if (!saved) {
       void haptics.error()
+      toast.add({
+        title: 'Setting not saved',
+        description: 'Check your connection and try again.',
+        color: 'error',
+        actions: [{ label: 'Retry', onClick: () => { void persist() } }]
+      })
     }
     return saved
   }
@@ -29,9 +23,5 @@ export function useSettingsPersistence() {
     return await persist()
   }
 
-  return {
-    saveState: readonly(saveState),
-    commit,
-    persist
-  }
+  return { commit }
 }

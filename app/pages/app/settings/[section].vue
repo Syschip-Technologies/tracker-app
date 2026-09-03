@@ -37,7 +37,7 @@ const effectiveTheme = computed<'light' | 'dark'>(() => (
     ? (colorMode.value === 'dark' ? 'dark' : 'light')
     : preferences.theme.value
 ))
-const { saveState, commit, persist } = useSettingsPersistence()
+const { commit } = useSettingsPersistence()
 const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
 const user = useSupabaseUser()
@@ -328,7 +328,6 @@ onMounted(() => {
   <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
     <MobileSettingsHeader :title="title" :back-to="backTo">
       <template #actions>
-        <MobileSavingState v-if="saveState !== 'idle' && section !== 'profile'" :state="saveState === 'idle' ? 'saving' : saveState" inline retryable @retry="persist" />
         <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile()">Save</UButton>
       </template>
     </MobileSettingsHeader>
