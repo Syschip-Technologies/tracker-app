@@ -990,7 +990,7 @@ watch(metadataControls, (element) => {
           />
           <div class="mobile-journal-entry-header-date flex h-[var(--mobile-page-header-height)] min-w-0 shrink-0 flex-col text-center">
             <span class="min-h-0 flex-1" aria-hidden="true" />
-            <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-none tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
+            <p class="mobile-journal-entry-weekday whitespace-nowrap text-[10px] font-bold uppercase leading-none text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
             <span class="min-h-0 flex-[0.5] shrink-0" aria-hidden="true" />
             <h2 class="font-display text-[15px] font-extrabold leading-none text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
               <span class="mobile-journal-entry-date-long" aria-hidden="true">{{ calendarDateLabel }}</span>
@@ -1324,6 +1324,11 @@ watch(metadataControls, (element) => {
 
 <style scoped>
 .mobile-journal-entry-header-grid { container-type: inline-size; }
+.mobile-journal-entry-weekday {
+  width: 100%;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+}
 .mobile-journal-entry-date-compact { display: none; }
 @container (max-width: 21.5rem) {
   .mobile-journal-entry-date-long { display: none; }
