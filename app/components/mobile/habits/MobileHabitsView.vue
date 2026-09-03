@@ -50,6 +50,7 @@ const selectedHabitId = ref<string | null>(null)
 const detailOpen = ref(false)
 const pendingDeleteHabitId = ref<string | null>(null)
 const { openEdit: openEditHabit } = useAddHabit()
+const mobileHabitDetailRequest = useMobileHabitDetailRequest()
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
   'due-today': true,
   'in-progress': true,
@@ -85,6 +86,20 @@ function openDetail(card: HabitCardSummary) {
   detailOpen.value = true
   emit('prepareDetail', card.habit.id)
 }
+
+watch(
+  [mobileHabitDetailRequest.habitId, () => props.sections],
+  ([habitId]) => {
+    if (!habitId) return
+    const card = props.sections
+      .flatMap(section => section.cards)
+      .find(item => item.habit.id === habitId)
+    if (!card) return
+    openDetail(card)
+    mobileHabitDetailRequest.consume(habitId)
+  },
+  { immediate: true, flush: 'post' }
+)
 
 function editSelectedHabit(habitId: string) {
   const habit = selected.value?.habit

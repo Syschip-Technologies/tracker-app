@@ -422,13 +422,13 @@ onBeforeUnmount(() => {
         <MobileEmptyState v-else icon="i-lucide-calendar-days" title="No recent periods" description="Logged periods will appear here." />
         <p v-if="historyError" class="mobile-habit-history-error">{{ historyError }}</p>
         <UButton
+          v-if="hasMoreRecentPeriods || historyLoading"
           block
           color="neutral"
           variant="soft"
           size="sm"
           icon="i-lucide-arrow-down"
           :loading="historyLoading"
-          :disabled="!hasMoreRecentPeriods"
           label="Load More"
           class="mt-2 min-h-11"
           @click="emit('loadOlder')"

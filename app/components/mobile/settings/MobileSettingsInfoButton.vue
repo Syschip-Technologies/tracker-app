@@ -2,6 +2,8 @@
 defineProps<{
   text: string
   label?: string
+  plain?: boolean
+  selected?: boolean
 }>()
 
 const open = ref(false)
@@ -22,7 +24,12 @@ const open = ref(false)
         size="xs"
         square
         icon="i-lucide-info"
-        class="mobile-icon-button mobile-icon-button--compact shrink-0"
+        :class="plain
+          ? [
+              'relative size-7 min-h-7 min-w-7 shrink-0 rounded-full !bg-transparent p-0 before:absolute before:-inset-2 hover:!bg-transparent active:!bg-transparent',
+              selected ? '!text-[var(--mobile-segmented-selected-text)]' : '!text-[var(--mobile-ledger-muted)]'
+            ]
+          : 'mobile-icon-button mobile-icon-button--compact shrink-0'"
         :aria-label="label || `More information: ${text}`"
         :aria-expanded="open"
         @click.stop="open = !open"

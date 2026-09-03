@@ -27,8 +27,14 @@
 .mobile-habit-toggle-row { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--mobile-ledger-border); border-radius: 11px; background: var(--mobile-ledger-card); }
 .mobile-habit-toggle-row strong { font-size: 13.5px; line-height: 1.2; color: var(--mobile-ledger-heading); }
 .mobile-habit-toggle-row p { margin-top: 3px; font-size: 11.5px; line-height: 1.35; color: var(--mobile-ledger-muted); }
+.mobile-habit-measure-panel { overflow: hidden; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
+.mobile-habit-measure-section { display: grid; gap: 12px; padding: 14px; border-top: 1px solid var(--mobile-ledger-divider); }
+.mobile-habit-measure-section:first-child { border-top: 0; }
+.mobile-habit-measure-heading strong { display: block; font-size: 14px; font-weight: 750; line-height: 1.2; color: var(--mobile-ledger-heading); }
+.mobile-habit-measure-heading p { margin-top: 3px; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--mobile-ledger-muted); }
 .mobile-habit-goal-control { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 9px; align-items: center; }
 .mobile-habit-goal-control input { text-align: center; font-family: var(--font-display); font-size: 22px; font-weight: 800; }
+.mobile-habit-schedule-fields { display: grid; grid-template-columns: auto minmax(3.5rem, .5fr) minmax(5.5rem, 1fr); align-items: center; gap: 8px; color: var(--mobile-ledger-text); font-size: 13px; font-weight: 650; }
 .mobile-habit-wizard-error { padding: 9px 11px; border-radius: 9px; background: var(--mobile-ledger-behind-bg); font-size: 11.5px; color: var(--mobile-ledger-behind-text); }
 .mobile-habit-date-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
 .mobile-habit-date-fields > * { min-width: 0; }
@@ -49,6 +55,7 @@
   .mobile-habit-inline-fields { gap: 5px; padding: 10px; font-size: 12px; }
   .mobile-habit-inline-fields > [data-slot="root"]:not(:last-child) { flex-basis: 2.75rem; }
   .mobile-habit-inline-fields > [data-slot="root"]:last-child { flex-basis: 4.5rem; }
+  .mobile-habit-measure-section { padding: 12px; }
 }
 @container (max-width: 18rem) {
   .mobile-habit-review__row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
