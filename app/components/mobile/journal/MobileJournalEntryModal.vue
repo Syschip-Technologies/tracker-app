@@ -922,7 +922,7 @@ watch(metadataControls, (element) => {
   const measure = () => {
     metadataControlsHeight.value = Math.max(
       METADATA_SINGLE_ROW_HEIGHT_PX,
-      Math.ceil(element.getBoundingClientRect().height)
+      Math.ceil(element.scrollHeight)
     )
   }
   measure()
@@ -1092,61 +1092,63 @@ watch(metadataControls, (element) => {
       aria-label="Day overview"
       data-drawer-gesture-stationary
     >
-      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
-        <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
-          <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Day summary</h3>
-        </div>
-        <textarea
-          ref="summaryInput"
-          v-model="summary"
-          rows="1"
-          maxlength="500"
-          class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
-          placeholder="How was your day?"
-        />
-      </section>
+      <div class="mobile-scroll-surface min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
+          <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
+            <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Day summary</h3>
+          </div>
+          <textarea
+            ref="summaryInput"
+            v-model="summary"
+            rows="1"
+            maxlength="500"
+            class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+            placeholder="How was your day?"
+          />
+        </section>
 
-      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
-        <div ref="metadataControls" class="flex flex-wrap items-center justify-center gap-2">
-          <UButton
-            v-for="series in enabledSeries"
-            :key="series.id"
-            size="sm"
-            color="neutral"
-            variant="soft"
-            class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
-            :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
-            :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
-            @click="picker = { type: 'status', seriesId: series.id }"
-          >
-            <span
-              v-if="selectedOption(series.id)"
-              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
-              :style="journalDotStyle(selectedOption(series.id)!.swatch)"
-            />
-            <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
-            <span>{{ series.label }}</span>
-            <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
-          </UButton>
-          <UButton
-            size="sm"
-            color="neutral"
-            variant="soft"
-            class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
-            :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
-            @click="picker = { type: 'tags' }"
-          >
-            <span
-              v-if="primarySelectedTag"
-              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
-              :style="journalDotStyle(primarySelectedTag.swatch)"
-            />
-            <UIcon v-else name="i-lucide-tags" class="size-3.5 shrink-0 text-primary" />
-            <span>Tags</span>
-            <span v-if="selectedTags.length" class="min-w-0 truncate font-extrabold">· {{ tagControlLabel }}</span>
-          </UButton>
-        </div>
-      </section>
+        <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
+          <div ref="metadataControls" class="flex flex-wrap items-center justify-center gap-2">
+            <UButton
+              v-for="series in enabledSeries"
+              :key="series.id"
+              size="sm"
+              color="neutral"
+              variant="soft"
+              class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
+              :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
+              :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
+              @click="picker = { type: 'status', seriesId: series.id }"
+            >
+              <span
+                v-if="selectedOption(series.id)"
+                class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
+                :style="journalDotStyle(selectedOption(series.id)!.swatch)"
+              />
+              <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
+              <span>{{ series.label }}</span>
+              <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
+            </UButton>
+            <UButton
+              size="sm"
+              color="neutral"
+              variant="soft"
+              class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
+              :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
+              @click="picker = { type: 'tags' }"
+            >
+              <span
+                v-if="primarySelectedTag"
+                class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
+                :style="journalDotStyle(primarySelectedTag.swatch)"
+              />
+              <UIcon v-else name="i-lucide-tags" class="size-3.5 shrink-0 text-primary" />
+              <span>Tags</span>
+              <span v-if="selectedTags.length" class="min-w-0 truncate font-extrabold">· {{ tagControlLabel }}</span>
+            </UButton>
+          </div>
+        </section>
+      </div>
 
       <section class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
         <div

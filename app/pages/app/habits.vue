@@ -1601,6 +1601,7 @@ function handleSaved() {
     <ClientOnly v-if="useMobileShell">
       <MobileHabitsView
         :sections="sectionCards"
+        :ordered-cards="snapshotCards"
         :divide-into-sections="mobileHabitsDivideIntoSections"
         :status-counts="bannerPills"
         :today-activity="loggedTodayDots"
