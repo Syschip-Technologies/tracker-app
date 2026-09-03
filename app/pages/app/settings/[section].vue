@@ -93,7 +93,7 @@ const descriptionItems = [
   { label: 'Events + Phases', value: 'both' },
   { label: 'Events only', value: 'events' },
   { label: 'Phases only', value: 'phases' },
-  { label: 'Neither', value: 'neither' }
+  { label: 'None', value: 'neither' }
 ]
 
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
@@ -116,15 +116,6 @@ const updateTitleFont = (value: unknown) => void commit(() => preferences.setTit
 const updateColoring = (value: unknown) => void commit(() => preferences.setJournalCardStatusColoringMode(value as JournalCardStatusColoringMode))
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
-
-const lifeProgress = computed(() => {
-  if (!preferences.storyBirthDate.value) return null
-  const birth = new Date(`${preferences.storyBirthDate.value}T00:00:00Z`).getTime()
-  const today = new Date(`${todayKey.value}T00:00:00Z`).getTime()
-  const expectedDays = preferences.storyLifeExpectancyYears.value * 365.2425
-  const livedDays = Math.max(0, (today - birth) / 86_400_000)
-  return Math.min(100, Math.max(0, (livedDays / expectedDays) * 100))
-})
 
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
 const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
@@ -353,10 +344,10 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Typography">
-          <MobileSettingsControlRow title="Body font" description="Used for everyday reading">
+          <MobileSettingsControlRow title="Body font">
             <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Body font" @update:model-value="updateBodyFont" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Title font" description="Used for headings and dates">
+          <MobileSettingsControlRow title="Title font">
             <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Title font" @update:model-value="updateTitleFont" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
@@ -369,10 +360,10 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Status colouring">
-          <MobileSettingsControlRow title="Display" description="How status appears on journal cards">
+          <MobileSettingsControlRow title="Display">
             <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Tint source" description="Status used to colour Today and tinted journal cards">
+          <MobileSettingsControlRow title="Tint source">
             <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
             <span v-else class="max-w-[145px] text-right text-[11px] leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
           </MobileSettingsControlRow>
@@ -389,11 +380,11 @@ onMounted(() => {
               <USwitch :model-value="series.enabled" :aria-label="`${series.enabled ? 'Disable' : 'Enable'} ${series.label}`" @update:model-value="statusSettings.setEnabled(series.id, Boolean($event))" />
               <UButton :to="destination(`/app/settings/journal/status/${series.id}`)" color="neutral" variant="ghost" class="min-h-11 min-w-0 flex-1 justify-start px-1.5">
                 <span class="min-w-0 text-left">
-                  <strong class="line-clamp-2 text-[15px] leading-tight">{{ series.label }}</strong>
+                  <strong class="line-clamp-2 text-sm leading-tight">{{ series.label }}</strong>
                   <span class="mt-0.5 block text-xs text-muted">{{ series.options.length }} options</span>
                 </span>
               </UButton>
-              <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--compact shrink-0" :aria-label="`Delete ${series.label}`" @click="statusSettings.requestGroupDelete(series.id)" />
+              <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-trash-2" class="shrink-0" :aria-label="`Delete ${series.label}`" @click="statusSettings.requestGroupDelete(series.id)" />
             </div>
           </div>
           <div class="!mt-3 grid grid-cols-2 gap-2">
@@ -427,10 +418,10 @@ onMounted(() => {
 
       <template v-else-if="section === 'habits'">
         <MobileRowGroup label="Habit rows">
-          <MobileSettingsControlRow title="Divide into sections" description="Group habits by progress status">
+          <MobileSettingsControlRow title="Divide into sections">
             <USwitch :model-value="preferences.mobileHabitsDivideIntoSections.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setMobileHabitsDivideIntoSections(Boolean($event)))" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Streak pill" description="Show the current streak on habit cards">
+          <MobileSettingsControlRow title="Streak pill">
             <USwitch :model-value="preferences.habitsShowStreakPill.value" aria-label="Show streak pill" @update:model-value="commit(() => preferences.setHabitsShowStreakPill(Boolean($event)))" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
@@ -438,24 +429,13 @@ onMounted(() => {
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
-          <MobileSettingsControlRow title="Life progress" description="Show progress beneath Life So Far">
+          <MobileSettingsControlRow title="Show life progress">
             <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Descriptions" description="Choose which cards show a preview">
+          <MobileSettingsControlRow title="Show descriptions">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
-        <section class="space-y-1.5">
-          <p class="mobile-section-label">Your life at a glance</p>
-          <div v-if="lifeProgress !== null" class="rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] p-3.5 shadow-[var(--mobile-ledger-shadow)]">
-            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[10.5px] text-[var(--mobile-ledger-muted)]"><span>Born {{ preferences.storyBirthDate.value?.slice(0, 4) }}</span><strong class="text-[var(--ui-primary)]">{{ lifeProgress.toFixed(1) }}%</strong><span class="text-right">Est. {{ Number(preferences.storyBirthDate.value?.slice(0, 4)) + preferences.storyLifeExpectancyYears.value }}</span></div>
-            <div class="mt-[11px] h-[7px] overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--mobile-ledger-border)_74%,transparent)]"><span class="block h-full rounded-[inherit] bg-[var(--ui-primary)]" :style="{ width: `${lifeProgress}%` }" /></div>
-            <p class="mt-[9px] text-center text-[11px] text-[var(--mobile-ledger-muted)]">Based on a {{ preferences.storyLifeExpectancyYears.value }} year estimate</p>
-          </div>
-          <MobileEmptyState v-else icon="i-lucide-calendar-heart" title="Add your birth date" description="Set it in Profile to preview life progress here.">
-            <UButton :to="destination('/app/settings/profile')" color="primary" variant="soft">Open Profile</UButton>
-          </MobileEmptyState>
-        </section>
       </template>
 
       <template v-else-if="section === 'profile'">
@@ -509,7 +489,7 @@ onMounted(() => {
                 {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
               </UButton>
             </MobileSettingsControlRow>
-            <MobileSettingsControlRow title="Delivery test" description="Send one notification to registered devices">
+            <MobileSettingsControlRow title="Delivery test">
               <UButton color="neutral" variant="soft" :loading="testingPush" :disabled="pushPermission !== 'granted'" @click="testPush">Send test</UButton>
             </MobileSettingsControlRow>
           </MobileRowGroup>

@@ -90,7 +90,7 @@ const finishPointerReorder = (event: PointerEvent) => {
           <MobileSettingsField label="Name" for-id="status-group-name">
             <UInput id="status-group-name" v-model="status.draft.value.label" maxlength="40" size="lg" autocomplete="off" />
           </MobileSettingsField>
-          <MobileSettingsControlRow title="Active" description="Available when recording a day">
+          <MobileSettingsControlRow title="Active">
             <USwitch v-model="status.draft.value.enabled" aria-label="Status group active" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
