@@ -1,5 +1,3 @@
-# All My Days
-
 ## Project
 
 All My Days is a digital archive for memories, journal and habit-tracking. Its an app for web, Android, and iOS. +
