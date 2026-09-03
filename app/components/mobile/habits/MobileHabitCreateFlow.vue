@@ -231,12 +231,13 @@ function discard() {
 
 function stepValidationError(stepNumber: number) {
   if (stepNumber === 1 && !title.value.trim()) return 'Give this habit a name.'
-  if (stepNumber === 3 && trackingMode.value === 'boolean' && (booleanCount.value < 1 || booleanInterval.value < 1)) return 'Use numbers of 1 or more for the goal and schedule.'
-  if (stepNumber === 3 && trackingMode.value === 'measured' && cadenceInterval.value < 1) return 'Choose a schedule of 1 or more.'
+  if (stepNumber === 3 && trackingMode.value === 'boolean' && (![booleanCount.value, booleanInterval.value].every(Number.isFinite) || booleanCount.value < 1 || booleanInterval.value < 1)) return 'Use whole numbers of 1 or more for the goal and schedule.'
+  if (stepNumber === 3 && trackingMode.value === 'measured' && (!Number.isFinite(cadenceInterval.value) || cadenceInterval.value < 1)) return 'Choose a schedule of 1 or more.'
   if (stepNumber === 3 && trackingMode.value === 'measured' && measurementCategory.value === 'count' && (!countLabelSingular.value.trim() || !countLabelPlural.value.trim())) return 'Add both the singular and plural names for what you count.'
   if (stepNumber === 3 && trackingMode.value === 'measured' && usesTimeParts.value && !Object.values(timeParts.value).some(value => Number(value) > 0)) return 'Set a time goal greater than zero.'
-  if (stepNumber === 3 && trackingMode.value === 'measured' && !usesTimeParts.value && goalValue.value <= 0) return 'Set a goal greater than zero.'
+  if (stepNumber === 3 && trackingMode.value === 'measured' && !usesTimeParts.value && (!Number.isFinite(goalValue.value) || goalValue.value <= 0)) return 'Set a goal greater than zero.'
   if (stepNumber === 3 && trackingMode.value === 'measured' && !['count', 'time'].includes(measurementCategory.value) && !goalUnit.value) return 'Choose a unit for your goal.'
+  if (stepNumber === 4 && !startDate.value) return 'Choose a start date.'
   if (stepNumber === 4 && endDate.value && endDate.value < startDate.value) return 'The end date must be on or after the start date.'
   return null
 }
@@ -270,7 +271,7 @@ function back() {
 
 function startStepSwipe(event: PointerEvent) {
   if (saving.value || event.pointerType !== 'touch') return
-  if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return
+  if ((event.target as HTMLElement).closest('button, a, input, textarea, select, [contenteditable="true"]')) return
   stepSwipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startedAt: performance.now() }
   ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 }
@@ -395,6 +396,9 @@ async function saveHabit() {
     if (/already exists|duplicate/i.test(message)) {
       step.value = 1
       error.value = 'A habit with this name already exists.'
+    } else if (/start date.*first entry|start date.*existing entr/i.test(message)) {
+      step.value = 4
+      error.value = 'The start date must be on or before this habit\'s first entry.'
     } else {
       error.value = `Could not ${isEditMode.value ? 'update' : 'create'} this habit. Your changes are still here.`
     }
@@ -409,7 +413,7 @@ async function saveHabit() {
     v-model:open="flowOpen"
     layer="raised"
     :title="isEditMode ? 'Edit Habit' : 'New Habit'"
-    :description="isEditMode ? 'Update this habit in five short steps' : 'Create a habit in five short steps'"
+    :description="isEditMode ? 'Review and update this habit step by step' : 'Set up this habit step by step'"
     :dismissible="false"
   >
     <template #header>

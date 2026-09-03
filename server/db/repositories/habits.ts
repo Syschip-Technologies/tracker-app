@@ -392,6 +392,20 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
     await assertHabitTitleAvailable(userId, parsed.title, habitId);
   }
 
+  if (parsed.startDate !== undefined) {
+    const earliestEntry = await getDb()
+      .select({ date: sql<string | null>`min(${habitEntries.entryDate})` })
+      .from(habitEntries)
+      .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId)))
+      .get();
+    if (earliestEntry?.date && parsed.startDate > earliestEntry.date) {
+      throw createError({
+        statusCode: 400,
+        statusMessage: 'Start date must be on or before the first existing entry'
+      });
+    }
+  }
+
   const now = nowIso();
   const updatePayload: Partial<typeof habits.$inferInsert> = { updatedAt: now };
   if (parsed.title !== undefined) updatePayload.title = parsed.title;
