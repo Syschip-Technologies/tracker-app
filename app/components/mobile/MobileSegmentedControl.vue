@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string | number">
 const props = withDefaults(defineProps<{
   modelValue: T
-  items: Array<{ label: string; value: T }>
+  items: Array<{ label: string; value: T; info?: string }>
   ariaLabel: string
   block?: boolean
 }>(), {
@@ -11,6 +11,23 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: T]
 }>()
+
+function isSelected(value: T) {
+  return props.modelValue === value
+}
+
+function segmentButtonClass(value: T) {
+  const selected = isSelected(value)
+  return [
+    'rounded-none',
+    props.block
+      ? 'min-h-10 min-w-0 flex-1 justify-center whitespace-normal px-3 py-2 text-center text-xs leading-tight'
+      : 'min-h-8 min-w-0 whitespace-normal px-2 py-1.5 text-center text-[11px] leading-tight',
+    selected
+      ? 'hover:!bg-[var(--ui-primary)] active:!bg-[var(--ui-primary)]'
+      : '!bg-transparent text-[color:var(--mobile-ledger-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)]'
+  ]
+}
 </script>
 
 <template>
@@ -20,25 +37,44 @@ const emit = defineEmits<{
     role="radiogroup"
     :aria-label="props.ariaLabel"
   >
-    <UButton
-      v-for="item in props.items"
-      :key="item.value"
-      type="button"
-      :color="props.modelValue === item.value ? 'primary' : 'neutral'"
-      :variant="props.modelValue === item.value ? 'solid' : 'ghost'"
-      :size="props.block ? 'sm' : 'xs'"
-      :aria-checked="props.modelValue === item.value"
-      role="radio"
-      class="rounded-none"
-      :class="[
-        props.block ? 'min-h-10 min-w-0 flex-1 justify-center whitespace-normal px-3 py-2 text-center text-xs leading-tight' : 'min-h-8 min-w-0 whitespace-normal px-2 py-1.5 text-center text-[11px] leading-tight',
-        props.modelValue === item.value
-          ? 'hover:!bg-[var(--ui-primary)] active:!bg-[var(--ui-primary)]'
-          : '!bg-transparent text-[color:var(--mobile-ledger-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)]'
-      ]"
-      @click="emit('update:modelValue', item.value)"
-    >
-      {{ item.label }}
-    </UButton>
+    <template v-for="item in props.items" :key="item.value">
+      <div
+        v-if="item.info"
+        class="flex min-w-0 items-stretch"
+        :class="props.block ? 'min-h-10 flex-1' : 'min-h-8'"
+      >
+        <UButton
+          type="button"
+          :color="isSelected(item.value) ? 'primary' : 'neutral'"
+          :variant="isSelected(item.value) ? 'solid' : 'ghost'"
+          :size="props.block ? 'sm' : 'xs'"
+          :aria-checked="isSelected(item.value)"
+          role="radio"
+          :class="segmentButtonClass(item.value)"
+          @click="emit('update:modelValue', item.value)"
+        >
+          {{ item.label }}
+        </UButton>
+        <span class="flex shrink-0 items-center pr-1">
+          <MobileSettingsInfoButton
+            :text="item.info"
+            :label="`About ${item.label.toLowerCase()}`"
+          />
+        </span>
+      </div>
+      <UButton
+        v-else
+        type="button"
+        :color="isSelected(item.value) ? 'primary' : 'neutral'"
+        :variant="isSelected(item.value) ? 'solid' : 'ghost'"
+        :size="props.block ? 'sm' : 'xs'"
+        :aria-checked="isSelected(item.value)"
+        role="radio"
+        :class="segmentButtonClass(item.value)"
+        @click="emit('update:modelValue', item.value)"
+      >
+        {{ item.label }}
+      </UButton>
+    </template>
   </div>
 </template>

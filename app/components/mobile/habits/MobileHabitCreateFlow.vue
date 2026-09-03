@@ -9,6 +9,7 @@ type StepSwipe = { pointerId: number; startX: number; startY: number; startedAt:
 const { isOpen, mode, targetHabit, hasEntries, requestRevision, close } = useAddHabit()
 const habitsApi = useHabitsApi()
 const today = useTodayKeyState()
+const { weekStartsOn } = useUserPreferences()
 const toast = useToast()
 
 const flowOpen = computed({
@@ -113,9 +114,6 @@ const trackingSummary = computed(() => {
     : `${goalValue.value} ${measuredGoalUnit.value || measurementCategory.value}`
   return `${direction.value === 'at-most' ? 'At most' : 'At least'} ${goal} ${cadenceLabel(cadenceInterval.value, cadenceUnit.value)}`
 })
-const directionExample = computed(() => direction.value === 'at-most'
-  ? 'For example: avoid takeout, sugary drinks, or late-night snacks.'
-  : 'For example: read, stretch, or take your medicine.')
 const reviewBlankDays = computed(() => missedEntryMode.value === 'neutral'
   ? 'Stay neutral until you log them'
   : 'Count as not done')
@@ -472,7 +470,7 @@ async function saveHabit() {
       @click.capture="suppressClickAfterSwipe"
     >
       <section v-if="step === 1" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>Name your habit</h2><p>Give a short name, for reference.</p></div>
+        <div class="mobile-habit-wizard-copy"><h2>Name your habit</h2><p>Give a short name, for reference.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <UFormField label="Habit name" required :error="error">
           <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
         </UFormField>
@@ -482,30 +480,30 @@ async function saveHabit() {
       </section>
 
       <section v-else-if="step === 2" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>How will you track it?</h2><p>Choose whether you will check it off or enter a number.</p></div>
+        <div class="mobile-habit-wizard-copy"><h2>How will you track it?</h2><p>Choose whether you will check it off or enter a number.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <button type="button" class="mobile-habit-method" :data-selected="trackingMode === 'boolean'" @click="trackingMode = 'boolean'">
-          <span><UIcon name="i-lucide-square-check-big" class="size-5" /></span><div><strong>Check it off</strong><p>Tap when you do it. You can count repeats too.</p></div><UIcon v-if="trackingMode === 'boolean'" name="i-lucide-check" class="size-4" />
+          <span><UIcon name="i-lucide-square-check-big" class="size-5" /></span><div><strong>Check it off</strong><p>Tap when you do it. You can count repeats too.</p></div>
         </button>
         <button type="button" class="mobile-habit-method" :data-selected="trackingMode === 'measured'" @click="trackingMode = 'measured'">
-          <span><UIcon name="i-lucide-ruler" class="size-5" /></span><div><strong>Track a number</strong><p>Enter time, steps, distance, or another amount.</p></div><UIcon v-if="trackingMode === 'measured'" name="i-lucide-check" class="size-4" />
+          <span><UIcon name="i-lucide-ruler" class="size-5" /></span><div><strong>Track a number</strong><p>Enter time, steps, distance, or another amount.</p></div>
         </button>
       </section>
 
       <section v-else-if="step === 3" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>{{ trackingMode === 'boolean' ? 'How often is the goal?' : 'What is the goal?' }}</h2><p>{{ trackingMode === 'boolean' ? 'Choose how many times and how often.' : 'Choose what to measure and the target to aim for.' }}</p></div>
+        <div class="mobile-habit-wizard-copy"><h2>{{ trackingMode === 'boolean' ? 'At what frequency?' : 'What is the goal?' }}</h2><p>{{ trackingMode === 'boolean' ? 'Choose how many times and how often.' : 'Choose what to measure and the target to aim for.' }}</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <MobileSegmentedControl
           v-model="direction"
           :items="[
             { label: trackingMode === 'boolean' ? 'Do' : 'At least', value: 'at-least' },
-            { label: trackingMode === 'boolean' ? 'Avoid' : 'At most', value: 'at-most' }
+            {
+              label: trackingMode === 'boolean' ? 'Avoid' : 'At most',
+              value: 'at-most',
+              info: trackingMode === 'boolean' ? 'Habits you want to do less of, e.g. junk food.' : undefined
+            }
           ]"
           aria-label="Goal direction"
           block
         />
-        <p v-if="trackingMode === 'boolean'" class="mobile-habit-direction-example">
-          <UIcon :name="direction === 'at-most' ? 'i-lucide-shield-check' : 'i-lucide-circle-check-big'" aria-hidden="true" />
-          <span>{{ directionExample }}</span>
-        </p>
         <template v-if="trackingMode === 'boolean'">
           <div class="mobile-habit-inline-fields">
             <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
@@ -549,21 +547,37 @@ async function saveHabit() {
       </section>
 
       <section v-else-if="step === 4" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>When should it count?</h2><p>Choose what a blank day means and when this habit is active.</p></div>
-        <UFormField label="If you do not log anything">
+        <div class="mobile-habit-wizard-copy"><h2>What happens when you miss a day?</h2><p>Choose what a blank day means.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
+        <UFormField label="If you do not log">
           <MobileSegmentedControl
             v-model="missedEntryMode"
             :items="[
-              { label: 'Leave it neutral', value: 'neutral' },
+              { label: 'Leave it neutral/unmarked', value: 'neutral' },
               { label: 'Count as not done', value: 'not-done' }
             ]"
             aria-label="Missed entry behavior"
             block
           />
         </UFormField>
-        <div class="mobile-habit-date-fields grid grid-cols-2 gap-3">
-          <UFormField label="Start date"><UInput v-model="startDate" type="date" class="w-full" /></UFormField>
-          <UFormField label="End date"><UInput v-model="endDate" type="date" class="w-full" /></UFormField>
+        <div class="mobile-habit-date-fields">
+          <UFormField label="Start date">
+            <DatePopoverPicker
+              v-model="startDate"
+              :week-starts-on="weekStartsOn"
+              size="sm"
+              aria-label="Select start date"
+            />
+          </UFormField>
+          <UFormField label="End date">
+            <DatePopoverPicker
+              v-model="endDate"
+              :week-starts-on="weekStartsOn"
+              size="sm"
+              :min="startDate || undefined"
+              placeholder="Never"
+              aria-label="Select end date (optional)"
+            />
+          </UFormField>
         </div>
         <UFormField v-if="isEditMode && hasEntries" label="Which entries should use the new goal?">
           <MobileSegmentedControl
@@ -580,7 +594,7 @@ async function saveHabit() {
       </section>
 
       <section v-else class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>Review your habit</h2><p>Check the details before {{ isEditMode ? 'saving your changes' : 'creating it' }}.</p></div>
+        <div class="mobile-habit-wizard-copy"><h2>Almost Done!</h2><p>Check the details before {{ isEditMode ? 'saving your changes' : 'creating it' }}.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-review">
           <div class="mobile-habit-review__identity">
             <span class="mobile-habit-review__icon"><UIcon :name="trackingMode === 'boolean' ? 'i-lucide-square-check-big' : 'i-lucide-ruler'" class="size-5" /></span>
