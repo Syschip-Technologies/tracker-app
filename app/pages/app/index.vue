@@ -9,10 +9,12 @@ import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain
 import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeJournalAccent } from '~/utils/homeAccent';
+import { todayKey as resolveTodayKey } from '~/utils/dates';
 
 definePageMeta({ appView: 'home' });
 
-const todayKey = useTodayKeyState().value;
+const todayKeyState = useTodayKeyState();
+const todayKey = todayKeyState.value;
 const { isPreview, useMobileShell } = useMobileShellRuntime();
 const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
 const nativeLifecycle = useNativeLifecycle();
@@ -310,9 +312,9 @@ const homeStoryLayoutKey = computed(() => JSON.stringify({
 }));
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
-let resurfacingSeenTimer: ReturnType<typeof setTimeout> | null = null;
-
-const HOME_RESURFACING_SEEN_DELAY_MS = 1800;
+const resurfacingSeenRequests = new Map<string, Promise<void>>();
+let lastMeaningfullySeenResurfacingCard: ResurfacingCardPayload | null = null;
+const HOME_RESURFACING_SEEN_RETRY_DELAYS_MS = [0, 600, 1800] as const;
 
 function defaultStoryDesktopColumn(): 'left' | 'right' {
   if (hasResurfacing.value) {
@@ -569,8 +571,10 @@ const openJournalDetails = async () => {
 async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undefined) {
   if (!card?.resurfacingKey) return;
   if (card.resurfacingKey !== homePayload.value?.resurfacing?.resurfacingKey) return;
+  lastMeaningfullySeenResurfacingCard = card;
   if (markedSeenResurfacingCandidateKeys.has(card.resurfacingKey)) return;
-  markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
+  const existingRequest = resurfacingSeenRequests.get(card.resurfacingKey);
+  if (existingRequest) return existingRequest;
 
   if (!viewedResurfacingCandidateKeys.has(card.candidateKey)) {
     viewedResurfacingCandidateKeys.add(card.candidateKey);
@@ -578,53 +582,56 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
   }
 
   if (isDemoMode.value) {
+    markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
     return;
   }
 
-  try {
-    await appApi.fetchApi('/api/home/resurfacing/seen', {
-      method: 'POST',
-      body: {
-        resurfacingKey: card.resurfacingKey,
-        sourceKind: card.sourceKind,
-        sourceId: card.sourceId,
-        forDate: homePayload.value?.forDate ?? todayKey
+  const seenForDate = homePayload.value?.forDate ?? todayKey;
+  const request = (async () => {
+    for (const [attempt, retryDelay] of HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.entries()) {
+      if (retryDelay > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, retryDelay));
       }
-    });
-  } catch {
-    console.warn('[home] failed to mark resurfacing card seen', card.resurfacingKey);
-    markedSeenResurfacingCandidateKeys.delete(card.resurfacingKey);
+
+      try {
+        await appApi.fetchApi('/api/home/resurfacing/seen', {
+          method: 'POST',
+          body: {
+            resurfacingKey: card.resurfacingKey,
+            sourceKind: card.sourceKind,
+            sourceId: card.sourceId,
+            forDate: seenForDate
+          }
+        });
+        markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
+        return;
+      } catch {
+        if (attempt < HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.length - 1) continue;
+        console.warn('[home] failed to mark resurfacing card seen', card.resurfacingKey);
+      }
+    }
+  })();
+  resurfacingSeenRequests.set(card.resurfacingKey, request);
+
+  try {
+    await request;
+  } finally {
+    if (resurfacingSeenRequests.get(card.resurfacingKey) === request) {
+      resurfacingSeenRequests.delete(card.resurfacingKey);
+    }
   }
 }
-
-function clearResurfacingSeenTimer() {
-  if (!resurfacingSeenTimer) return;
-  clearTimeout(resurfacingSeenTimer);
-  resurfacingSeenTimer = null;
-}
-
-watch(
-  () => visibleRealResurfacingCard.value?.resurfacingKey ?? null,
-  (resurfacingKey) => {
-    clearResurfacingSeenTimer();
-    if (!import.meta.client || !resurfacingKey) return;
-
-    resurfacingSeenTimer = setTimeout(() => {
-      resurfacingSeenTimer = null;
-      void handleResurfacingSeen(visibleRealResurfacingCard.value);
-    }, HOME_RESURFACING_SEEN_DELAY_MS);
-  },
-  { immediate: true }
-);
-
 const refreshTodayAcrossDevices = async () => {
   if (!useMobileShell.value) return;
+  await handleResurfacingSeen(lastMeaningfullySeenResurfacingCard);
   await habitsApi.refresh({ force: true, silent: true });
+  const currentTodayKey = resolveTodayKey();
+  todayKeyState.value = currentTodayKey;
   const habitIds = activeHabits.value.map((habit) => habit.id);
   await Promise.allSettled([
-    refreshHome({ force: true, silent: true, forDate: todayKey }),
+    refreshHome({ force: true, silent: true, forDate: currentTodayKey }),
     habitIds.length
-      ? fetchHabitEntries(habitIds, { from: todayKey, to: todayKey }, { force: true })
+      ? fetchHabitEntries(habitIds, { from: currentTodayKey, to: currentTodayKey }, { force: true })
       : Promise.resolve()
   ]);
 };
@@ -651,7 +658,6 @@ onBeforeUnmount(() => {
   homePageUnmounted = true;
   removeNativeResumeListener?.();
   removeNativeResumeListener = null;
-  clearResurfacingSeenTimer();
   resetQuickJournalAutosave();
 });
 
@@ -705,7 +711,7 @@ const resurfacingStoryRecordId = (card: ResurfacingCardPayload) => {
 };
 
 const openResurfacingSource = async (card: ResurfacingCardPayload) => {
-  await handleResurfacingSeen(card);
+  void handleResurfacingSeen(card);
   captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
 
   if (card.sourceKind === 'habit-milestone') {

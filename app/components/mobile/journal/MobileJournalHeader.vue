@@ -71,20 +71,20 @@ onBeforeUnmount(() => {
 <template>
   <header class="mobile-journal-page-header mobile-root-tab-header mobile-root-tab-header--edge bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]">
     <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
-      <div class="grid min-w-0 flex-1 grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center gap-2">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
         <UButton
           icon="i-lucide-chevron-left"
           size="xs"
           color="neutral"
           variant="soft"
-          class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-journal-period-chevron-button shrink-0"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-journal-period-chevron-button shrink-0"
           aria-label="Previous period"
           @click="emit('previous')"
         />
-        <div ref="periodLabelSlot" class="flex min-w-0 items-center justify-center overflow-hidden">
+        <div ref="periodLabelSlot" class="min-w-0 shrink overflow-visible">
           <h1
             ref="periodLabelElement"
-            class="max-w-none whitespace-nowrap text-center font-display text-xl font-black leading-none tracking-tight"
+            class="max-w-none whitespace-nowrap text-center font-display text-xl font-black leading-tight tracking-tight"
           >
             {{ props.label }}
           </h1>
@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
           size="xs"
           color="neutral"
           variant="soft"
-          class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-journal-period-chevron-button shrink-0"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header directional-chevron-button mobile-journal-period-chevron-button shrink-0"
           aria-label="Next period"
           :disabled="!props.canMoveForward"
           @click="emit('next')"

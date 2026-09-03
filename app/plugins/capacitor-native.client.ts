@@ -1,4 +1,5 @@
 import { App } from '@capacitor/app'
+import { todayKey as resolveTodayKey } from '~/utils/dates'
 
 export default defineNuxtPlugin(async () => {
   if (!isCapacitorNativeRuntime()) {
@@ -93,6 +94,7 @@ export default defineNuxtPlugin(async () => {
       return
     }
 
+    todayKey.value = resolveTodayKey()
     void preferences.refresh()
     void native.syncStatusBarStyle()
     if (router.currentRoute.value.path === '/app') {

@@ -2891,7 +2891,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       <UCard
         :ui="{
           root: 'h-full min-h-0 overflow-hidden flex flex-col border-0 ring-0 shadow-none',
-          body: 'flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto px-4 py-3'
+          body: 'web-habit-chart-scrollbar flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto px-4 py-3'
         }"
       >
         <div class="relative pt-1">
@@ -2937,7 +2937,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               variant="ghost"
               size="sm"
               square
-              class="directional-chevron-button justify-center"
+              class="justify-center"
               :disabled="!canStepBack"
               @click="stepBack"
             />
@@ -2950,7 +2950,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               variant="ghost"
               size="sm"
               square
-              class="directional-chevron-button justify-center"
+              class="justify-center"
               :disabled="!canStepForward"
               @click="stepForward"
             />
@@ -3043,7 +3043,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
         <div class="border-b border-default" />
 
-        <div v-if="statsGroups" class="flex items-center justify-center overflow-x-auto pb-1">
+        <div v-if="statsGroups" class="web-habit-chart-scrollbar flex items-center justify-center overflow-x-auto pb-1">
           <div class="flex h-full items-center justify-center gap-4 w-max px-1">
             <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
               <template v-for="(item, idx) in statsGroups.streak" :key="item.key">
@@ -3291,7 +3291,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               <!-- X axis labels + scrollbar -->
               <div
                 ref="scrollEl"
-                class="shrink-0 overflow-x-auto overflow-y-hidden"
+                class="web-habit-chart-scrollbar shrink-0 overflow-x-auto overflow-y-hidden"
                 :style="{ height: `${X_AXIS_LABELS_PX}px` }"
               >
                 <div
@@ -3373,3 +3373,20 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 </template>
 
 <style scoped src="./habit-chart-mobile.css"></style>
+
+<style>
+/* Desktop chart inspection benefits from a persistent position cue. This
+   deliberately opts these modal scrollers out of the app-wide transient
+   scrollbar treatment without changing mobile scroll surfaces. */
+.web-habit-chart-scrollbar {
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
+}
+
+.web-habit-chart-scrollbar::-webkit-scrollbar-thumb,
+.web-habit-chart-scrollbar::-webkit-scrollbar-thumb:hover {
+  border: var(--app-scrollbar-padding) solid transparent;
+  border-radius: 999px;
+  background: var(--app-scrollbar-thumb);
+  background-clip: content-box;
+}
+</style>

@@ -1005,7 +1005,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 .mobile-icon-button--page-header { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
 .mobile-icon-button--page-header :is(svg, .iconify) { width: 18px; height: 18px; }
 
-.directional-chevron-button {
+.mobile-icon-button.directional-chevron-button {
   width: 28px !important;
   height: 28px !important;
   min-width: 28px !important;
@@ -1014,8 +1014,14 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   border-radius: 999px !important;
 }
 
-/* Journal page period chevrons share drawer date-chevron geometry but keep
-   the header soft surface instead of the drawer's transparent ghost. */
+/* Journal page period chevrons match the drawer disclosure pill size while
+   keeping the header soft surface instead of the drawer's transparent ghost. */
+.mobile-icon-button.mobile-journal-period-chevron-button {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+}
 .mobile-journal-period-chevron-button :is(svg, .iconify) {
   width: 16px !important;
   height: 16px !important;
@@ -1074,9 +1080,9 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 
 /* Chevron pills communicate state through direction and icon tone only. Keep
    their surface stable on hover/press so opening a section never looks like a
-   color-mode change. Soft and ghost chevrons are borderless app-wide; date
+   color-mode change. Mobile soft and ghost chevrons are borderless; date
    chevrons retain their dedicated transparent ghost contract. */
-:is(.directional-chevron-button, .mobile-vertical-chevron-button) {
+.mobile-icon-button:is(.directional-chevron-button, .mobile-vertical-chevron-button) {
   border-color: transparent !important;
 }
 .mobile-icon-button:is(.directional-chevron-button, .mobile-vertical-chevron-button):not(.mobile-date-chevron-button):not(:disabled):is(:hover, :active) {

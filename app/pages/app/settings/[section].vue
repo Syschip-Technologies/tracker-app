@@ -369,9 +369,9 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
-          <div class="relative flex min-h-7 items-center justify-center">
+          <div class="flex min-h-7 items-center justify-center gap-1">
             <p class="mobile-section-label !mb-0">Status groups</p>
-            <MobileSettingsInfoButton class="absolute right-0" text="Enable, reorder, and edit the status groups used by Journal and Today." label="About status groups" />
+            <MobileSettingsInfoButton plain text="Enable, reorder, and edit the status groups used by Journal and Today." label="About status groups" />
           </div>
           <div class="mobile-group">
             <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80" :data-status-index="index" :data-dragging="statusDragFrom === index">
