@@ -360,16 +360,19 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Status colouring">
-          <MobileSettingsControlRow title="Display">
+          <MobileSettingsControlRow title="Display" description="Choose whether journal cards show status dots, a status-based card tint, both, or neither.">
             <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Tint source">
+          <MobileSettingsControlRow title="Tint source" description="This status sets the tint color for the Today journal card and tinted cards in Journal.">
             <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
             <span v-else class="max-w-[145px] text-right text-[11px] leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
-          <p class="mobile-section-label">Status groups</p>
+          <div class="relative flex min-h-7 items-center justify-center">
+            <p class="mobile-section-label !mb-0">Status groups</p>
+            <MobileSettingsInfoButton class="absolute right-0" text="Enable, reorder, and edit the status groups used by Journal and Today." label="About status groups" />
+          </div>
           <div class="mobile-group">
             <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80" :data-status-index="index" :data-dragging="statusDragFrom === index">
               <div class="shrink-0" aria-label="Reorder status group">
@@ -418,10 +421,10 @@ onMounted(() => {
 
       <template v-else-if="section === 'habits'">
         <MobileRowGroup label="Habit rows">
-          <MobileSettingsControlRow title="Divide into sections">
+          <MobileSettingsControlRow title="Divide into sections" description="Split habits into Due Today, Current, and Behind sections.">
             <USwitch :model-value="preferences.mobileHabitsDivideIntoSections.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setMobileHabitsDivideIntoSections(Boolean($event)))" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Streak pill">
+          <MobileSettingsControlRow title="Streak pill" description="Show the streak indicator on habit cards.">
             <USwitch :model-value="preferences.habitsShowStreakPill.value" aria-label="Show streak pill" @update:model-value="commit(() => preferences.setHabitsShowStreakPill(Boolean($event)))" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
@@ -429,10 +432,10 @@ onMounted(() => {
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
-          <MobileSettingsControlRow title="Show life progress">
+          <MobileSettingsControlRow title="Show life progress" description="Show the progress bar under Life So Far. Phase and memory counts stay visible.">
             <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Show descriptions">
+          <MobileSettingsControlRow title="Show descriptions" description="Choose which My Story cards show description snippets.">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
@@ -461,7 +464,7 @@ onMounted(() => {
           </MobileSettingsField>
         </MobileRowGroup>
         <MobileRowGroup label="My Story">
-          <MobileSettingsField label="Life span estimate" for-id="settings-lifespan" description="Used only for the optional life progress display.">
+          <MobileSettingsField label="Life span estimate" for-id="settings-lifespan" description="Used only for the optional Life Progress Bar in My Story.">
             <div class="flex items-center gap-2">
               <UInput id="settings-lifespan" v-model.number="profileDraft.lifespan" type="number" min="40" max="130" inputmode="numeric" class="w-28" size="lg" />
               <span class="text-sm text-muted">years</span>
