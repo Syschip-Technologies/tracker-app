@@ -40,7 +40,7 @@ function segmentButtonClass(value: T) {
     <template v-for="item in props.items" :key="item.value">
       <div
         v-if="item.info"
-        class="flex min-w-0 items-stretch"
+        class="relative flex min-w-0 items-stretch"
         :class="props.block ? 'min-h-10 flex-1' : 'min-h-8'"
       >
         <UButton
@@ -50,15 +50,17 @@ function segmentButtonClass(value: T) {
           :size="props.block ? 'sm' : 'xs'"
           :aria-checked="isSelected(item.value)"
           role="radio"
-          :class="segmentButtonClass(item.value)"
+          :class="[segmentButtonClass(item.value), 'w-full !px-9']"
           @click="emit('update:modelValue', item.value)"
         >
           {{ item.label }}
         </UButton>
-        <span class="flex shrink-0 items-center pr-1">
+        <span class="absolute right-1 top-1/2 z-[1] flex -translate-y-1/2 items-center">
           <MobileSettingsInfoButton
             :text="item.info"
             :label="`About ${item.label.toLowerCase()}`"
+            :selected="isSelected(item.value)"
+            plain
           />
         </span>
       </div>
