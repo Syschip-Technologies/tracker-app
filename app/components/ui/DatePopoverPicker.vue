@@ -457,7 +457,7 @@ const focusInput = async () => {
                 :week-starts-on="calendarWeekStartsOn"
                 :ui="{
                   header: 'hidden',
-                  cellTrigger: 'data-[outside-view]:opacity-15'
+                  cellTrigger: 'data-[outside-view]:opacity-15 [&[data-disabled]:not([data-outside-view])]:bg-[color-mix(in_srgb,var(--ui-bg-muted)_72%,transparent)] [&[data-disabled]:not([data-outside-view])]:text-dimmed [&[data-disabled]:not([data-outside-view])]:opacity-100'
                 }"
                 class="p-2 pt-1"
               />

@@ -20,12 +20,58 @@ const alternateView = computed(() => props.view === 'list'
   ? { value: 'calendar' as const, label: 'calendar', icon: 'i-lucide-calendar-days' }
   : { value: 'list' as const, label: 'list', icon: 'i-lucide-list' })
 
+const periodLabelSlot = ref<HTMLElement | null>(null)
+const periodLabelElement = ref<HTMLElement | null>(null)
+let periodLabelResizeObserver: ResizeObserver | null = null
+let periodLabelFrame = 0
+
+const fitPeriodLabel = () => {
+  if (!import.meta.client || !periodLabelSlot.value || !periodLabelElement.value) return
+
+  const slotWidth = periodLabelSlot.value.clientWidth
+  if (slotWidth <= 0) return
+
+  const label = periodLabelElement.value
+  const maxFontSize = 20
+  const minFontSize = 14
+
+  label.style.fontSize = `${maxFontSize}px`
+  const naturalWidth = label.scrollWidth
+  const fittedFontSize = naturalWidth > slotWidth
+    ? Math.max(minFontSize, Math.floor((maxFontSize * slotWidth / naturalWidth) * 4) / 4)
+    : maxFontSize
+
+  label.style.fontSize = `${fittedFontSize}px`
+}
+
+const schedulePeriodLabelFit = () => {
+  if (!import.meta.client) return
+  cancelAnimationFrame(periodLabelFrame)
+  periodLabelFrame = requestAnimationFrame(fitPeriodLabel)
+}
+
+watch(() => props.label, () => nextTick(schedulePeriodLabelFit))
+
+onMounted(() => {
+  schedulePeriodLabelFit()
+  if (typeof ResizeObserver !== 'undefined' && periodLabelSlot.value) {
+    periodLabelResizeObserver = new ResizeObserver(schedulePeriodLabelFit)
+    periodLabelResizeObserver.observe(periodLabelSlot.value)
+  }
+  void document.fonts?.ready.then(schedulePeriodLabelFit)
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(periodLabelFrame)
+  periodLabelResizeObserver?.disconnect()
+})
+
 </script>
 
 <template>
   <header class="mobile-journal-page-header mobile-root-tab-header mobile-root-tab-header--edge bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]">
     <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
-      <div class="flex min-w-0 flex-1 items-center gap-2 [container-type:inline-size]">
+      <div class="grid min-w-0 flex-1 grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center gap-2">
         <UButton
           icon="i-lucide-chevron-left"
           size="xs"
@@ -35,12 +81,14 @@ const alternateView = computed(() => props.view === 'list'
           aria-label="Previous period"
           @click="emit('previous')"
         />
-        <h1
-          class="min-w-0 whitespace-nowrap font-display font-black leading-none tracking-tight"
-          :class="props.view === 'list' ? 'text-[clamp(0.875rem,9.5cqi,1.125rem)]' : 'text-xl'"
-        >
-          {{ props.label }}
-        </h1>
+        <div ref="periodLabelSlot" class="flex min-w-0 items-center justify-center overflow-hidden">
+          <h1
+            ref="periodLabelElement"
+            class="max-w-none whitespace-nowrap text-center font-display text-xl font-black leading-none tracking-tight"
+          >
+            {{ props.label }}
+          </h1>
+        </div>
         <UButton
           icon="i-lucide-chevron-right"
           size="xs"
