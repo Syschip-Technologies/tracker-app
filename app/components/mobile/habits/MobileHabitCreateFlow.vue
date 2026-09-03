@@ -85,6 +85,10 @@ const isDirty = computed(() => {
 })
 const usesTimeParts = computed(() => measurementCategory.value === 'time'
   && !['minutes', 'hours'].includes(timeFormat.value))
+const timeUnitLabel = computed(() => {
+  if (timeFormat.value === 'hours') return goalValue.value === 1 ? 'hr' : 'hrs'
+  return goalValue.value === 1 ? 'min' : 'mins'
+})
 const measurementUnitOptions = computed(() => {
   if (measurementCategory.value === 'count' || measurementCategory.value === 'time') return []
   const options = habitMeasuredUnitCatalog[measurementCategory.value] ?? []
@@ -496,7 +500,7 @@ async function saveHabit() {
           <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
         </UFormField>
         <UFormField label="Description">
-          <UTextarea v-model="description" :rows="3" maxlength="240" class="w-full" placeholder="Add a reminder, reason, or helpful detail…" />
+          <UTextarea v-model="description" :rows="3" maxlength="240" class="w-full" placeholder="Optional notes…" />
         </UFormField>
       </section>
 
@@ -542,17 +546,18 @@ async function saveHabit() {
                 <strong>Measure</strong>
                 <p>Choose the kind of progress you will enter.</p>
               </div>
-              <USelect v-model="measurementCategory" :items="measurementCategories" value-key="value" label-key="label" class="w-full" aria-label="What will you measure?" />
-              <UFormField v-if="measurementCategory === 'time'" label="How will you enter time?">
-                <USelect v-model="timeFormat" :items="timeFormats" value-key="value" label-key="label" class="w-full" />
-              </UFormField>
+              <USelect v-model="measurementCategory" :items="measurementCategories" value-key="value" label-key="label" class="mobile-habit-measure-field" aria-label="What will you measure?" />
             </section>
 
             <section class="mobile-habit-measure-section">
               <div class="mobile-habit-measure-heading">
                 <strong>Target</strong>
-                <p>Set the amount you want to reach or stay under.</p>
+                <p>The level to aim for or limit to.</p>
               </div>
+              <UFormField v-if="measurementCategory === 'time'" label="Time format" class="mobile-habit-measure-field">
+                <USelect v-model="timeFormat" :items="timeFormats" value-key="value" label-key="label" class="w-full" />
+              </UFormField>
+
               <MobileSegmentedControl
                 v-model="direction"
                 :items="[
@@ -563,37 +568,44 @@ async function saveHabit() {
                 block
               />
 
-              <UFormField v-if="!usesTimeParts" label="Target amount">
-                <div class="mobile-habit-goal-control">
-                  <UButton color="neutral" variant="soft" square icon="i-lucide-minus" aria-label="Decrease goal" @click="goalValue = Math.max(0.01, goalValue - 1)" />
-                  <UInput v-model.number="goalValue" type="number" min="0.01" :max="measurementCategory === 'count' ? 1000000000 : undefined" inputmode="decimal" aria-label="Goal value" />
-                  <UButton color="neutral" variant="soft" square icon="i-lucide-plus" aria-label="Increase goal" @click="goalValue += 1" />
+              <template v-if="measurementCategory === 'time'">
+                <UFormField v-if="usesTimeParts" label="Time target" class="mobile-habit-measure-field">
+                  <TimePartsInput v-model="timeParts" :format="timeFormat" align="center" block />
+                </UFormField>
+                <div v-else class="mobile-habit-measure-field">
+                  <div class="mobile-habit-goal-with-unit">
+                    <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" :aria-label="`Goal value in ${timeUnitLabel}`" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
+                    <span class="mobile-habit-goal-unit" aria-hidden="true">{{ timeUnitLabel }}</span>
+                  </div>
                 </div>
-              </UFormField>
+              </template>
 
-              <UFormField v-if="usesTimeParts" label="Time target">
-                <TimePartsInput v-model="timeParts" :format="timeFormat" align="center" />
-              </UFormField>
-
-              <div v-if="measurementCategory === 'count'" class="mobile-habit-label-fields grid grid-cols-2 gap-3">
-                <UFormField label="One item"><UInput v-model="countLabelSingular" maxlength="40" placeholder="step" /></UFormField>
-                <UFormField label="More than one"><UInput v-model="countLabelPlural" maxlength="40" placeholder="steps" /></UFormField>
+              <div v-else-if="!usesTimeParts && measurementCategory !== 'count'" class="mobile-habit-measure-field">
+                <div class="mobile-habit-goal-with-unit">
+                  <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
+                  <USelect v-model="goalUnit" :items="measurementUnitOptions" value-key="value" label-key="label" size="sm" class="w-auto min-w-0" aria-label="Unit" />
+                </div>
               </div>
 
-              <UFormField v-else-if="measurementCategory !== 'time'" label="Unit">
-                <USelect v-model="goalUnit" :items="measurementUnitOptions" value-key="value" label-key="label" class="w-full" />
+              <UFormField v-else-if="!usesTimeParts && measurementCategory === 'count'" class="mobile-habit-measure-field">
+                <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" :max="1000000000" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
               </UFormField>
+
+              <div v-if="measurementCategory === 'count'" class="mobile-habit-label-fields grid grid-cols-2 gap-4">
+                <UFormField><UInput v-model="countLabelSingular" maxlength="40" placeholder="step" aria-label="One item" /></UFormField>
+                <UFormField><UInput v-model="countLabelPlural" maxlength="40" placeholder="steps" aria-label="More than one" /></UFormField>
+              </div>
             </section>
 
             <section class="mobile-habit-measure-section">
               <div class="mobile-habit-measure-heading">
                 <strong>Schedule</strong>
-                <p>Choose how often this target starts again.</p>
+                <p>Period in which to meet the target.</p>
               </div>
               <div class="mobile-habit-schedule-fields">
                 <span>Every</span>
-                <UInput v-model.number="cadenceInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Schedule interval" />
-                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" aria-label="Schedule period" />
+                <UInput v-model.number="cadenceInterval" type="number" size="sm" min="1" max="365" inputmode="numeric" aria-label="Schedule interval" class="mobile-habit-compact-input" />
+                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" class="w-auto min-w-0" aria-label="Schedule period" />
               </div>
             </section>
           </div>
@@ -670,7 +682,7 @@ async function saveHabit() {
 
     <template #footer>
       <div class="flex min-h-11 items-center gap-3">
-        <UButton color="neutral" variant="soft" size="md" square icon="i-lucide-chevron-left" aria-label="Previous step" class="size-11 min-h-11 min-w-11 shrink-0 rounded-full" :disabled="step === 1 || saving" @click="back" />
+        <UButton color="neutral" variant="soft" size="md" square icon="i-lucide-chevron-left" aria-label="Previous step" class="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center !gap-0 !p-0 rounded-full" :ui="{ leadingIcon: 'size-[18px] m-0' }" :disabled="step === 1 || saving" @click="back" />
         <UButton v-if="step < 5" color="primary" variant="solid" size="md" trailing-icon="i-lucide-chevron-right" label="Next" class="ml-auto h-11 min-h-11 min-w-[7.5rem] justify-center rounded-full px-5 font-bold" @click="next" />
         <UButton v-else color="primary" variant="solid" size="md" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="ml-auto h-11 min-h-11 min-w-[9rem] justify-center rounded-full px-5 font-bold" :loading="saving" @click="saveHabit" />
       </div>

@@ -320,7 +320,6 @@ const journalControlsStyle = computed(() => ({
             variant="soft"
             color="neutral"
             size="xs"
-            class="directional-chevron-button"
             :disabled="prevDisabled"
             @click="handlePrev"
           />
@@ -357,7 +356,6 @@ const journalControlsStyle = computed(() => ({
             variant="soft"
             color="neutral"
             size="xs"
-            class="directional-chevron-button"
             :disabled="nextDisabled"
             @click="handleNext"
           />

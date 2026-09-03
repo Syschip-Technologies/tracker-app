@@ -22,6 +22,11 @@ const emit = defineEmits<{
 const cardShell = ref<HTMLElement | null>(null);
 const cardBody = ref<HTMLElement | null>(null);
 const mediaFrame = ref<HTMLElement | null>(null);
+const { markSeen: markResurfacingSeen } = useMeaningfulVisibility(
+  cardShell,
+  () => props.example ? null : props.card.resurfacingKey,
+  () => emit('seen', props.card)
+);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const exportingCard = ref(false);
@@ -233,8 +238,7 @@ const openSlideshow = (index: number) => {
   const maxIndex = renderedMediaItems.value.length - 1;
   slideshowIndex.value = Math.min(maxIndex, Math.max(0, index));
   slideshowOpen.value = true;
-  if (props.example) return;
-  emit('seen', props.card);
+  markResurfacingSeen();
 };
 
 watch(renderedMediaItems, (items) => {
@@ -258,9 +262,7 @@ onMounted(scheduleVideoWarmup);
 
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
-  if (!props.example) {
-    emit('seen', props.card);
-  }
+  markResurfacingSeen();
 
   const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null;
   if (!exportRoot) return;

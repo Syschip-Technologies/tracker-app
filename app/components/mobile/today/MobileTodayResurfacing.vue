@@ -25,6 +25,11 @@ const emit = defineEmits<{
 
 const cardMediaIndex = ref(0)
 const cardShell = ref<HTMLElement | null>(null)
+const { markSeen: markResurfacingSeen } = useMeaningfulVisibility(
+  cardShell,
+  () => props.example ? null : props.card.resurfacingKey,
+  () => emit('seen', props.card)
+)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 const exportingCard = ref(false)
@@ -132,7 +137,7 @@ const openSlideshow = (index: number) => {
   if (!slideshowItems.value.length) return
   slideshowIndex.value = Math.min(Math.max(index, 0), slideshowItems.value.length - 1)
   slideshowOpen.value = true
-  if (!props.example) emit('seen', props.card)
+  markResurfacingSeen()
 }
 
 const showDownloadConfirmation = () => {
@@ -196,7 +201,7 @@ const renderBrandedCardImage = async () => {
 const downloadCardImage = async () => {
   if (!import.meta.client || cardImageBusy.value) return
   exportingCard.value = true
-  emit('seen', props.card)
+  markResurfacingSeen()
 
   try {
     const blob = await renderBrandedCardImage()
@@ -216,7 +221,7 @@ const downloadCardImage = async () => {
 const shareMemory = async () => {
   if (!import.meta.client || cardImageBusy.value) return
   sharing.value = true
-  emit('seen', props.card)
+  markResurfacingSeen()
 
   try {
     const blob = await renderBrandedCardImage()

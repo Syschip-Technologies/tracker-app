@@ -26,7 +26,7 @@ const open = ref(false)
         icon="i-lucide-info"
         :class="plain
           ? [
-              'relative size-7 min-h-7 min-w-7 shrink-0 rounded-full !bg-transparent p-0 before:absolute before:-inset-2 hover:!bg-transparent active:!bg-transparent',
+              'relative size-6 min-h-6 min-w-6 shrink-0 rounded-full !bg-transparent p-0 before:absolute before:-inset-2.5 hover:!bg-transparent active:!bg-transparent focus-visible:!bg-transparent',
               selected ? '!text-[var(--mobile-segmented-selected-text)]' : '!text-[var(--mobile-ledger-muted)]'
             ]
           : 'mobile-icon-button mobile-icon-button--compact shrink-0'"
