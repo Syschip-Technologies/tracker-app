@@ -79,6 +79,8 @@ const nowCalendarDate = computed(() => {
   return new CalendarDate(d.getFullYear(), d.getMonth() + 1, d.getDate())
 })
 
+type CalendarDay = { year: number; month: number; day: number }
+
 const calendarValue = computed<any>({
   get: () => parseIsoToCalendarDate(props.modelValue),
   set: (v) => {
@@ -164,6 +166,20 @@ const defaultPlaceholderDate = (): CalendarDate =>
   ?? nowCalendarDate.value
 
 const calendarPlaceholder = ref<any>(defaultPlaceholderDate())
+
+const isCurrentMonthFutureDay = (day: CalendarDay) => {
+  const today = nowCalendarDate.value
+  return calendarPlaceholder.value?.year === today.year
+    && calendarPlaceholder.value?.month === today.month
+    && day.year === today.year
+    && day.month === today.month
+    && day.day > today.day
+}
+
+const isSelectedCalendarDay = (day: CalendarDay) => {
+  const [year, month, date] = props.modelValue.split('-').map(Number)
+  return year === day.year && month === day.month && date === day.day
+}
 
 const calendarWeekStartsOn = computed<0 | 1 | 2 | 3 | 4 | 5 | 6>(() => {
   const n = Number(props.weekStartsOn)
@@ -453,10 +469,21 @@ const focusInput = async () => {
                 :week-starts-on="calendarWeekStartsOn"
                 :ui="{
                   header: 'hidden',
-                  cellTrigger: 'data-[outside-view]:opacity-15 [&[data-disabled]:not([data-outside-view])]:bg-[color-mix(in_srgb,var(--ui-bg-muted)_72%,transparent)] [&[data-disabled]:not([data-outside-view])]:text-dimmed [&[data-disabled]:not([data-outside-view])]:opacity-100'
+                  cellTrigger: 'data-[outside-view]:opacity-15'
                 }"
                 class="p-2 pt-1"
-              />
+              >
+                <template #day="{ day }">
+                  <span
+                    class="flex size-full items-center justify-center rounded-full"
+                    :class="isCurrentMonthFutureDay(day) && !isSelectedCalendarDay(day)
+                      ? 'bg-muted text-toned'
+                      : undefined"
+                  >
+                    {{ day.day }}
+                  </span>
+                </template>
+              </UCalendar>
             </div>
           </template>
         </UPopover>

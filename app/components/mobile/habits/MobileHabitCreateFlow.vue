@@ -460,7 +460,7 @@ async function saveHabit() {
   >
     <template #header>
       <div class="mobile-habit-wizard-header mobile-surface-boundary-bottom">
-        <UButton class="mobile-icon-button directional-chevron-button" color="neutral" variant="soft" size="sm" square icon="i-lucide-chevron-left" aria-label="Back" :disabled="saving" @click="requestClose" />
+        <span class="mobile-habit-wizard-header-spacer" aria-hidden="true" />
         <nav
           class="mobile-habit-wizard-progress"
           aria-label="Habit setup steps"
@@ -480,6 +480,7 @@ async function saveHabit() {
             </button>
           </template>
         </nav>
+        <UButton class="mobile-icon-button" color="neutral" variant="soft" size="sm" square icon="i-lucide-x" aria-label="Close habit setup" :disabled="saving" @click="requestClose" />
       </div>
     </template>
 
