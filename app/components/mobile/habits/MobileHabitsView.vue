@@ -16,6 +16,7 @@ type HabitStatusCount = {
 
 const props = withDefaults(defineProps<{
   sections: HabitSection[]
+  orderedCards?: HabitCardSummary[]
   divideIntoSections?: boolean
   statusCounts: HabitStatusCount[]
   todayActivity?: boolean[]
@@ -61,7 +62,7 @@ const presentedSections = computed(() => props.sections.map(section => ({
   ...section,
   metricCharacterCount: getSectionMetricCharacterCount(section.cards)
 })))
-const ungroupedCards = computed(() => props.sections.flatMap(section => section.cards))
+const ungroupedCards = computed(() => props.orderedCards ?? props.sections.flatMap(section => section.cards))
 const ungroupedMetricCharacterCount = computed(() => getSectionMetricCharacterCount(ungroupedCards.value))
 const selected = computed(() => {
   if (!selectedHabitId.value) return selectedSnapshot.value

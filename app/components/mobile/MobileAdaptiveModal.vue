@@ -103,6 +103,15 @@ const contentClass = computed(() => [
       ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
       : `h-auto ${keyboardVisible.value ? 'max-h-none' : 'max-h-[calc(100dvh-var(--native-safe-area-top))]'} rounded-b-none rounded-t-[var(--mobile-sheet-radius)]`
 ].join(' '))
+const collapsedSurfaceHeight = computed(() => {
+  if (!keyboardVisible.value) {
+    return `min(${props.collapsedHeight}, calc(100dvh - var(--native-safe-area-top)))`
+  }
+
+  const viewportBottom = keyboardViewportTop.value + keyboardViewportHeight.value
+  const availableHeight = `max(0px, calc(${viewportBottom}px - ${keyboardViewportTop.value}px - ${props.keyboardTop} - 1px))`
+  return `min(${props.collapsedHeight}, ${availableHeight})`
+})
 const contentProps = computed(() => {
   if (surfaceExpanded.value) return undefined
 
@@ -110,7 +119,7 @@ const contentProps = computed(() => {
   // visual viewport. If Android scrolls that viewport toward the focused
   // field, both the sheet and its preserved page-header boundary move by the
   // same offset.
-  const height = props.collapsedHeight
+  const height = collapsedSurfaceHeight.value
   const viewportBottom = keyboardViewportTop.value + keyboardViewportHeight.value
   return {
     style: keyboardVisible.value
@@ -125,7 +134,7 @@ const contentProps = computed(() => {
   }
 })
 const contentStyle = computed(() => {
-  return surfaceExpanded.value ? undefined : { height: props.collapsedHeight }
+  return surfaceExpanded.value ? undefined : { height: collapsedSurfaceHeight.value }
 })
 const overlayClass = computed(() => [
   'bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
