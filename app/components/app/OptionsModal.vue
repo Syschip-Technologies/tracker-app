@@ -148,8 +148,8 @@ const showDevelopmentOptions = import.meta.dev;
 const hideHomeResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
 
 type StatusDeleteTarget =
-  | { kind: 'option'; seriesId: string; optionId: string; label: string }
-  | { kind: 'group'; seriesId: string; label: string; optionIds: string[] };
+  | { kind: 'option'; seriesId: string; optionId: string; label: string; used: boolean }
+  | { kind: 'group'; seriesId: string; label: string; optionIds: string[]; used: boolean };
 
 const pendingStatusDelete = ref<StatusDeleteTarget | null>(null);
 
@@ -455,16 +455,13 @@ const applyDeleteStatusGroup = async (seriesId: string, cleanupExistingEntries =
 const deleteStatusGroup = async (seriesId: string) => {
   const target = journalStatusSeries.value.find((series) => series.id === seriesId);
   if (!target) return;
-  if (await hasConfirmedStatusGroupUsage(target)) {
-    pendingStatusDelete.value = {
-      kind: 'group',
-      seriesId,
-      label: target.label,
-      optionIds: target.options.map((option) => option.id)
-    };
-    return;
-  }
-  await applyDeleteStatusGroup(seriesId);
+  pendingStatusDelete.value = {
+    kind: 'group',
+    seriesId,
+    label: target.label,
+    optionIds: target.options.map((option) => option.id),
+    used: await hasConfirmedStatusGroupUsage(target)
+  };
 };
 
 const applyDeleteStatusOption = async (seriesId: string, optionId: string, cleanupExistingEntries = false) => {
@@ -497,8 +494,17 @@ const deleteDraftStatusOption = async (seriesId: string, optionId: string) => {
   }
   const option = draft.options.find((item) => item.id === optionId);
   if (!option) return;
-  if (await hasConfirmedStatusUsage(seriesId, optionId)) {
-    pendingStatusDelete.value = { kind: 'option', seriesId, optionId, label: option.label };
+  const persisted = journalStatusSeries.value
+    .find((series) => series.id === seriesId)
+    ?.options.some((item) => item.id === optionId) ?? false;
+  if (persisted) {
+    pendingStatusDelete.value = {
+      kind: 'option',
+      seriesId,
+      optionId,
+      label: option.label,
+      used: await hasConfirmedStatusUsage(seriesId, optionId)
+    };
     return;
   }
   applyDeleteDraftStatusOption(seriesId, optionId);
@@ -509,14 +515,14 @@ const confirmDeleteStatusTarget = async () => {
   if (!target) return;
   pendingStatusDelete.value = null;
   if (target.kind === 'group') {
-    await applyDeleteStatusGroup(target.seriesId, true);
+    await applyDeleteStatusGroup(target.seriesId, target.used);
     return;
   }
   if (statusGroupDraft.value?.id === target.seriesId) {
     applyDeleteDraftStatusOption(target.seriesId, target.optionId);
     return;
   }
-  await applyDeleteStatusOption(target.seriesId, target.optionId, true);
+  await applyDeleteStatusOption(target.seriesId, target.optionId, target.used);
 };
 
 const startStatusGroupDrag = (index: number, event: DragEvent) => {
@@ -1594,13 +1600,17 @@ const sendNativePushTest = async () => {
   >
     <template #body>
       <p class="text-sm leading-6 text-muted">
-        <template v-if="pendingStatusDelete?.kind === 'group'">
-          The {{ pendingStatusDelete.label }} status group has been used in previous entries.
-          Deleting it will remove its options from those entries.
+        <template v-if="pendingStatusDelete?.kind === 'group' && pendingStatusDelete.used">
+          The {{ pendingStatusDelete.label }} status group is used in previous entries. Deleting it will also remove its options from those entries.
+        </template>
+        <template v-else-if="pendingStatusDelete?.kind === 'group'">
+          Delete the {{ pendingStatusDelete.label }} status group? This cannot be undone.
+        </template>
+        <template v-else-if="pendingStatusDelete?.used">
+          The {{ pendingStatusDelete?.label }} option is used in previous entries. Deleting it will also remove it from those entries.
         </template>
         <template v-else>
-          The {{ pendingStatusDelete?.label }} option has been used in previous entries.
-          Deleting it will remove it from those entries.
+          Delete the {{ pendingStatusDelete?.label }} option? This cannot be undone.
         </template>
       </p>
     </template>

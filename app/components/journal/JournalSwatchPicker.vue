@@ -142,7 +142,7 @@ const armTooltips = () => {
     </button>
 
     <template #content>
-      <div class="w-[20rem] space-y-3 p-3">
+      <div class="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-3">
         <div class="grid grid-cols-6 gap-2" @pointermove="armTooltips" @keydown="armTooltips">
           <UTooltip
             v-for="option in PRESET_SWATCH_GRID"

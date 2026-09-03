@@ -32,7 +32,8 @@ Read [DESIGN.md](DESIGN.md) first. For Capacitor/mobile work, find the closest p
 | Today habits | `app/components/mobile/today/MobileTodayHabits.vue` | Canonical compact logging states; align shared habit drawers with this flow. |
 | Today story | `app/components/mobile/today/MobileTodayStory.vue` | Canonical My Story card/mini-card hierarchy and spacing. |
 | Today resurfacing | `app/components/mobile/today/MobileTodayResurfacing.vue` | Use the shared source-accent tokens; neutral palette must not recolor the source identity. |
-| Settings label/control row | `app/components/mobile/settings/MobileSettingsControlRow.vue` | Keep label and control side by side when they fit; stack within the row's own container before narrowing labels or controls. |
+| Settings label/control row | `app/components/mobile/settings/MobileSettingsControlRow.vue`, `MobileSettingsField.vue`, `MobileSettingsInfoButton.vue` | Keep label and control side by side when they fit; stack within the row's own container before narrowing labels or controls. Put explanatory help behind the right-edge, tap-accessible info action; keep live state visible. |
+| Confirmation dialog | `app/components/mobile/MobileConfirmDialog.vue` | Use the responsive two-action dialog for persisted destructive settings/actions and other compact mobile confirmations; name the consequence and keep history-impact copy conditional on actual usage. |
 
 ## Responsive resilience
 

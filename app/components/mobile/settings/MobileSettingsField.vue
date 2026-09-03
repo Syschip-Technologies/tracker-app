@@ -7,9 +7,11 @@ defineProps<{
 </script>
 
 <template>
-  <div class="grid gap-[7px] border-b border-[var(--mobile-ledger-divider)] p-[13px] last:border-b-0">
-    <label :for="forId" class="text-[13px] font-bold text-[var(--mobile-ledger-heading)]">{{ label }}</label>
+  <div class="grid gap-2.5 border-b border-[var(--mobile-ledger-divider)] p-3.5 last:border-b-0">
+    <div class="flex min-w-0 items-center justify-between gap-3">
+      <label :for="forId" class="min-w-0 text-sm font-bold leading-tight text-[var(--mobile-ledger-heading)]">{{ label }}</label>
+      <MobileSettingsInfoButton v-if="description" :text="description" :label="`About ${label}`" />
+    </div>
     <slot />
-    <span v-if="description" class="text-[11.5px] leading-[1.4] text-[var(--mobile-ledger-muted)]">{{ description }}</span>
   </div>
 </template>

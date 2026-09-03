@@ -42,6 +42,13 @@ const deleteConfirmOpen = computed({
   get: () => status.pendingDelete.value?.kind === 'option',
   set: value => { if (!value && status.pendingDelete.value?.kind === 'option') status.pendingDelete.value = null }
 })
+const deleteDescription = computed(() => {
+  const target = status.pendingDelete.value
+  if (!target || target.kind !== 'option') return 'This cannot be undone.'
+  return target.used
+    ? `Delete the ${target.label} option? It will also be removed from previous journal entries.`
+    : `Delete the ${target.label} option? This cannot be undone.`
+})
 useMobileOverlayBack(deleteConfirmOpen, () => { deleteConfirmOpen.value = false })
 
 const moveOption = (index: number, direction: -1 | 1) => {
@@ -97,7 +104,7 @@ const finishPointerReorder = (event: PointerEvent) => {
             <div
               v-for="(option, index) in status.draft.value.options"
               :key="option.id"
-              class="mobile-status-option-row grid min-h-[62px] grid-cols-[28px_auto_minmax(0,1fr)_auto_auto] items-center gap-[7px] border-b border-[var(--mobile-ledger-divider)] px-[9px] py-[7px] transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80"
+              class="grid min-h-[62px] grid-cols-[28px_auto_minmax(0,1fr)_28px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80"
               :data-option-index="index"
               :data-dragging="dragFrom === index"
             >
@@ -108,16 +115,14 @@ const finishPointerReorder = (event: PointerEvent) => {
                 @pointerdown="beginPointerReorder(index, $event)"
                 @pointerup="finishPointerReorder"
                 @pointercancel="dragFrom = null"
+                @keydown.up.prevent="moveOption(index, -1)"
+                @keydown.down.prevent="moveOption(index, 1)"
               >
                 <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
               </button>
               <JournalSwatchPicker v-model="option.swatch" />
               <UInput v-model="option.label" maxlength="40" class="min-w-0 flex-1" size="md" autocomplete="off" :aria-label="`Status option ${index + 1}`" />
-              <UButton color="error" variant="ghost" icon="i-lucide-x" :disabled="status.draft.value.options.length <= 2" :aria-label="`Delete ${option.label}`" @click="status.requestOptionDelete(option.id)" />
-              <div class="mobile-status-option-row__keyboard grid shrink-0 grid-cols-[repeat(2,28px)] items-center [&_button]:min-h-10 [&_button]:w-6 [&_button]:justify-center [&_button]:p-0">
-                <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-up" size="xs" :disabled="index === 0" :aria-label="`Move ${option.label} up`" @click="moveOption(index, -1)" />
-                <UButton color="neutral" variant="ghost" icon="i-lucide-chevron-down" size="xs" :disabled="index === status.draft.value.options.length - 1" :aria-label="`Move ${option.label} down`" @click="moveOption(index, 1)" />
-              </div>
+              <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-x" class="mobile-icon-button mobile-icon-button--compact" :disabled="status.draft.value.options.length <= 2" :aria-label="`Delete ${option.label}`" @click="status.requestOptionDelete(option.id)" />
             </div>
             <UButton color="primary" variant="ghost" icon="i-lucide-plus" class="min-h-12 w-full justify-center rounded-none" :disabled="status.draft.value.options.length >= status.maxOptions" @click="status.addDraftOption">Add option</UButton>
           </div>
@@ -132,14 +137,5 @@ const finishPointerReorder = (event: PointerEvent) => {
     </div>
   </MobileScrollSurface>
 
-  <UModal v-model:open="deleteConfirmOpen" title="Delete status option?" description="This option is used in journal entries. Deleting it also removes those references." :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg' }">
-    <template #footer><div class="flex w-full justify-end gap-2"><UButton color="neutral" variant="ghost" @click="status.pendingDelete.value = null">Cancel</UButton><UButton color="error" variant="solid" @click="status.confirmDelete()">Delete</UButton></div></template>
-  </UModal>
+  <MobileConfirmDialog v-model:open="deleteConfirmOpen" title="Delete status option?" :description="deleteDescription" @confirm="status.confirmDelete()" />
 </template>
-
-<style scoped>
-@media (max-width: 370px) {
-  .mobile-status-option-row { grid-template-columns: 28px auto minmax(0, 1fr) auto; }
-  .mobile-status-option-row__keyboard { display: none; }
-}
-</style>

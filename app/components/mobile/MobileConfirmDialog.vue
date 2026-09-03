@@ -1,0 +1,44 @@
+<script setup lang="ts">
+withDefaults(defineProps<{
+  title: string
+  description: string
+  confirmLabel?: string
+  confirmIcon?: string
+  confirmColor?: 'primary' | 'error'
+  loading?: boolean
+}>(), {
+  confirmLabel: 'Delete',
+  confirmIcon: 'i-lucide-trash-2',
+  confirmColor: 'error',
+  loading: false
+})
+
+const open = defineModel<boolean>('open', { required: true })
+const emit = defineEmits<{ confirm: [] }>()
+</script>
+
+<template>
+  <UModal
+    v-model:open="open"
+    :title="title"
+    :description="description"
+    :ui="{
+      overlay: 'z-[130]',
+      content: 'z-[131] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)]',
+      header: 'p-4 pb-2',
+      body: 'px-4 py-2 text-sm leading-relaxed',
+      footer: 'p-4 pt-3'
+    }"
+  >
+    <template #footer>
+      <div class="grid w-full grid-cols-2 gap-2">
+        <UButton color="neutral" variant="outline" size="md" block class="min-h-11 justify-center rounded-full" :disabled="loading" @click="open = false">
+          Cancel
+        </UButton>
+        <UButton :color="confirmColor" variant="solid" size="md" block class="min-h-11 justify-center rounded-full" :icon="confirmIcon" :loading="loading" @click="emit('confirm')">
+          {{ confirmLabel }}
+        </UButton>
+      </div>
+    </template>
+  </UModal>
+</template>
