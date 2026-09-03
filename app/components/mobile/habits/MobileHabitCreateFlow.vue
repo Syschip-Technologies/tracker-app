@@ -96,20 +96,39 @@ const timeGoalLabel = computed(() => {
   if (timeFormat.value === 'hh:mm:ss') return `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`
   return `${hh}:${String(mm).padStart(2, '0')}`
 })
-const unitLabel = computed(() => cadenceInterval.value === 1 ? cadenceUnit.value : `${cadenceUnit.value}s`)
 const measuredGoalUnit = computed(() => {
   if (measurementCategory.value === 'count') return goalValue.value === 1 ? countLabelSingular.value : countLabelPlural.value
   return goalUnit.value
 })
+const cadenceLabel = (interval: number, unit: 'day' | 'week' | 'month') => interval === 1
+  ? `per ${unit}`
+  : `every ${interval} ${unit}s`
 const trackingSummary = computed(() => {
   if (trackingMode.value === 'boolean') {
-    return `${direction.value === 'at-most' ? 'Avoid' : 'Do'} ${booleanCount.value} ${booleanCount.value === 1 ? 'time' : 'times'} every ${booleanInterval.value} ${booleanInterval.value === 1 ? booleanUnit.value : `${booleanUnit.value}s`}`
+    const frequency = booleanCount.value === 1 ? 'once' : `${booleanCount.value} times`
+    return `${direction.value === 'at-most' ? 'Avoid' : 'Do'} ${frequency} ${cadenceLabel(booleanInterval.value, booleanUnit.value)}`
   }
   const goal = measurementCategory.value === 'time'
     ? timeGoalLabel.value
     : `${goalValue.value} ${measuredGoalUnit.value || measurementCategory.value}`
-  return `${direction.value === 'at-most' ? 'At most' : 'At least'} ${goal} every ${cadenceInterval.value} ${unitLabel.value}`
+  return `${direction.value === 'at-most' ? 'At most' : 'At least'} ${goal} ${cadenceLabel(cadenceInterval.value, cadenceUnit.value)}`
 })
+const directionExample = computed(() => direction.value === 'at-most'
+  ? 'For example: avoid takeout, sugary drinks, or late-night snacks.'
+  : 'For example: read, stretch, or take your medicine.')
+const reviewBlankDays = computed(() => missedEntryMode.value === 'neutral'
+  ? 'Stay neutral until you log them'
+  : 'Count as not done')
+const reviewDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC'
+})
+const formatReviewDate = (dateKey: string) => reviewDateFormatter.format(new Date(`${dateKey}T12:00:00Z`))
+const reviewSchedule = computed(() => endDate.value
+  ? `${formatReviewDate(startDate.value)} – ${formatReviewDate(endDate.value)}`
+  : `From ${formatReviewDate(startDate.value)}`)
 
 function reset() {
   hydrating.value = true
@@ -483,6 +502,10 @@ async function saveHabit() {
           aria-label="Goal direction"
           block
         />
+        <p v-if="trackingMode === 'boolean'" class="mobile-habit-direction-example">
+          <UIcon :name="direction === 'at-most' ? 'i-lucide-shield-check' : 'i-lucide-circle-check-big'" aria-hidden="true" />
+          <span>{{ directionExample }}</span>
+        </p>
         <template v-if="trackingMode === 'boolean'">
           <div class="mobile-habit-inline-fields">
             <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
@@ -557,12 +580,20 @@ async function saveHabit() {
       </section>
 
       <section v-else class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>Does everything look right?</h2><p>You can go back to change anything before {{ isEditMode ? 'saving' : 'creating the habit' }}.</p></div>
+        <div class="mobile-habit-wizard-copy"><h2>Review your habit</h2><p>Check the details before {{ isEditMode ? 'saving your changes' : 'creating it' }}.</p></div>
         <div class="mobile-habit-review">
-          <span><UIcon :name="trackingMode === 'boolean' ? 'i-lucide-square-check-big' : 'i-lucide-ruler'" class="size-6" /></span>
-          <h3>{{ title }}</h3>
-          <p v-if="description">{{ description }}</p>
-          <ul><li><UIcon name="i-lucide-check" />{{ trackingSummary }}</li><li><UIcon name="i-lucide-check" />Blank days {{ missedEntryMode === 'neutral' ? 'stay neutral' : 'count as not done' }}</li><li><UIcon name="i-lucide-check" />Starts {{ startDate }}<template v-if="endDate"> and ends {{ endDate }}</template></li></ul>
+          <div class="mobile-habit-review__identity">
+            <span class="mobile-habit-review__icon"><UIcon :name="trackingMode === 'boolean' ? 'i-lucide-square-check-big' : 'i-lucide-ruler'" class="size-5" /></span>
+            <div class="min-w-0">
+              <h3>{{ title }}</h3>
+              <p v-if="description">{{ description }}</p>
+            </div>
+          </div>
+          <dl class="mobile-habit-review__details">
+            <div class="mobile-habit-review__row"><dt>Goal</dt><dd>{{ trackingSummary }}</dd></div>
+            <div class="mobile-habit-review__row"><dt>Blank days</dt><dd>{{ reviewBlankDays }}</dd></div>
+            <div class="mobile-habit-review__row"><dt>Schedule</dt><dd>{{ reviewSchedule }}</dd></div>
+          </dl>
         </div>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
       </section>

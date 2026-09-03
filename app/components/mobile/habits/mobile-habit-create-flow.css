@@ -25,20 +25,28 @@
 .mobile-habit-toggle-row { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--mobile-ledger-border); border-radius: 11px; background: var(--mobile-ledger-card); }
 .mobile-habit-toggle-row strong { font-size: 13.5px; line-height: 1.2; color: var(--mobile-ledger-heading); }
 .mobile-habit-toggle-row p { margin-top: 3px; font-size: 11.5px; line-height: 1.35; color: var(--mobile-ledger-muted); }
+.mobile-habit-direction-example { display: flex; align-items: flex-start; gap: 8px; margin-top: -6px; padding-inline: 4px; font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--mobile-ledger-muted); }
+.mobile-habit-direction-example svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; color: var(--ui-primary); }
 .mobile-habit-goal-control { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 9px; align-items: center; }
 .mobile-habit-goal-control input { text-align: center; font-family: var(--font-display); font-size: 22px; font-weight: 800; }
 .mobile-habit-wizard-error { padding: 9px 11px; border-radius: 9px; background: var(--mobile-ledger-behind-bg); font-size: 11.5px; color: var(--mobile-ledger-behind-text); }
-.mobile-habit-review { display: grid; justify-items: center; padding: 20px 16px; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); text-align: center; }
-.mobile-habit-review > span { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; background: color-mix(in srgb, var(--ui-primary) 10%, var(--mobile-ledger-card)); color: var(--ui-primary); }
-.mobile-habit-review h3 { margin-top: 10px; font-family: var(--font-display); font-size: 18px; color: var(--mobile-ledger-heading); }
-.mobile-habit-review > p { margin-top: 5px; font-size: 12.5px; line-height: 1.4; color: var(--mobile-ledger-muted); }
-.mobile-habit-review ul { width: 100%; display: grid; gap: 8px; margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--mobile-ledger-divider); text-align: left; }
-.mobile-habit-review li { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; line-height: 1.4; color: var(--mobile-ledger-text); }
-.mobile-habit-review li svg { width: 13px; height: 13px; flex: 0 0 auto; margin-top: 1px; color: var(--home-habit-accent-done); }
+.mobile-habit-review { overflow: hidden; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
+.mobile-habit-review__identity { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px; border-bottom: 1px solid var(--mobile-ledger-divider); background: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card)); }
+.mobile-habit-review__icon { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border-radius: 11px; background: color-mix(in srgb, var(--ui-primary) 11%, var(--mobile-ledger-card)); color: var(--ui-primary); }
+.mobile-habit-review h3 { overflow-wrap: anywhere; font-family: var(--font-display); font-size: 17px; font-weight: 800; line-height: 1.2; color: var(--mobile-ledger-heading); }
+.mobile-habit-review__identity p { margin-top: 4px; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.4; color: var(--mobile-ledger-muted); }
+.mobile-habit-review__details { width: 100%; }
+.mobile-habit-review__row { display: grid; grid-template-columns: minmax(68px, .34fr) minmax(0, 1fr); gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--mobile-ledger-divider); }
+.mobile-habit-review__row:last-child { border-bottom: 0; }
+.mobile-habit-review dt { font-size: 12px; font-weight: 650; line-height: 1.4; color: var(--mobile-ledger-muted); }
+.mobile-habit-review dd { min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; font-weight: 650; line-height: 1.4; color: var(--mobile-ledger-heading); }
 @container (max-width: 21rem) {
   .mobile-habit-wizard-header { gap: 14px; }
   .mobile-habit-wizard-progress-dot { width: 24px; height: 24px; }
   .mobile-habit-inline-fields { flex-wrap: wrap; }
   .mobile-habit-inline-fields > [data-slot="root"],
   .mobile-habit-inline-fields > [data-slot="root"]:last-child { flex: 1 1 6rem; }
+}
+@container (max-width: 18rem) {
+  .mobile-habit-review__row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }
