@@ -11,6 +11,10 @@ import { journalDotStyle, journalSelectedStyle, journalSwatchColorValue } from '
 
 type JournalPicker = { type: 'status'; seriesId: string } | { type: 'tags' }
 type MetadataDraftKind = 'status' | 'tags'
+type MetadataDeleteCandidate =
+  | { kind: 'status'; seriesId: string; optionId: string; label: string }
+  | { kind: 'tag'; tagId: string; label: string }
+type MetadataDeleteTarget = MetadataDeleteCandidate & { used: boolean }
 type MetadataReorderDrag = {
   kind: MetadataDraftKind
   itemId: string
@@ -62,6 +66,7 @@ const statusDraft = ref<JournalStatusSeries | null>(null)
 const tagDraft = ref<JournalTag[]>([])
 const saving = ref(false)
 const error = ref<string | null>(null)
+const pendingMetadataDelete = ref<MetadataDeleteTarget | null>(null)
 const haptics = useNativeHaptics()
 const reorderDrag = shallowRef<MetadataReorderDrag | null>(null)
 let reorderAutoScrollFrame: number | null = null
@@ -386,6 +391,57 @@ const addTag = () => {
   })
 }
 
+const removeMetadataDraftItem = (target: MetadataDeleteCandidate) => {
+  if (target.kind === 'status' && statusDraft.value) {
+    statusDraft.value.options = statusDraft.value.options.filter(option => option.id !== target.optionId)
+    return
+  }
+  if (target.kind === 'tag') tagDraft.value = tagDraft.value.filter(tag => tag.id !== target.tagId)
+}
+
+const metadataUsage = async (target: MetadataDeleteCandidate) => {
+  try {
+    const query = target.kind === 'status'
+      ? { kind: 'status', seriesId: target.seriesId, optionId: target.optionId }
+      : { kind: 'tag', tagId: target.tagId }
+    const result = await $fetch<{ usedDays: number }>('/api/journal/metadata-usage', { query })
+    return Number(result.usedDays) > 0
+  } catch {
+    return true
+  }
+}
+
+const requestMetadataDelete = async (target: MetadataDeleteCandidate) => {
+  const persisted = target.kind === 'status'
+    ? journalStatusSeries.value.some(series => series.id === target.seriesId && series.options.some(option => option.id === target.optionId))
+    : journalTags.value.some(tag => tag.id === target.tagId)
+  if (!persisted) {
+    removeMetadataDraftItem(target)
+    return
+  }
+  pendingMetadataDelete.value = { ...target, used: await metadataUsage(target) }
+}
+
+const confirmMetadataDelete = () => {
+  if (!pendingMetadataDelete.value) return
+  removeMetadataDraftItem(pendingMetadataDelete.value)
+  pendingMetadataDelete.value = null
+}
+
+const metadataDeleteOpen = computed({
+  get: () => pendingMetadataDelete.value !== null,
+  set: value => { if (!value) pendingMetadataDelete.value = null }
+})
+useMobileOverlayBack(metadataDeleteOpen, () => { metadataDeleteOpen.value = false })
+const metadataDeleteDescription = computed(() => {
+  const target = pendingMetadataDelete.value
+  if (!target) return 'This cannot be undone.'
+  const name = target.kind === 'tag' ? 'tag' : 'status option'
+  return target.used
+    ? `Delete this ${name}? It will also be removed from previous journal entries.`
+    : `Delete this ${name}? This cannot be undone.`
+})
+
 const saveStatus = async () => {
   const draft = statusDraft.value
   const original = journalStatusSeries.value.find(series => series.id === editingSeriesId.value)
@@ -611,7 +667,7 @@ onBeforeUnmount(() => cancelMetadataReorder())
           :ui="{ base: 'h-11 rounded-md bg-[color:var(--mobile-ledger-card)] text-sm font-semibold text-[color:var(--mobile-ledger-heading)]' }"
           :aria-label="`${statusDraft.label} option ${index + 1}`"
         />
-        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="statusDraft.options.splice(index, 1)" />
+        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving || statusDraft.options.length <= 2" :aria-label="`Delete ${option.label || 'option'}`" @click="requestMetadataDelete({ kind: 'status', seriesId: statusDraft.id, optionId: option.id, label: option.label })" />
       </div>
     </div>
 
@@ -665,7 +721,7 @@ onBeforeUnmount(() => cancelMetadataReorder())
           :ui="{ base: 'h-11 rounded-md bg-[color:var(--mobile-ledger-card)] text-sm font-semibold text-[color:var(--mobile-ledger-heading)]' }"
           :aria-label="`Tag ${index + 1}`"
         />
-        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="tagDraft.splice(index, 1)" />
+        <UButton square icon="i-lucide-trash-2" size="xs" color="neutral" variant="outline" class="size-9 justify-center rounded-full p-0 !text-error" :ui="{ leadingIcon: 'size-3.5 shrink-0' }" :disabled="saving" :aria-label="`Delete ${tag.label || 'tag'}`" @click="requestMetadataDelete({ kind: 'tag', tagId: tag.id, label: tag.label })" />
       </div>
     </div>
 
@@ -699,6 +755,13 @@ onBeforeUnmount(() => cancelMetadataReorder())
       </div>
     </template>
   </MobileBottomSheet>
+
+  <MobileConfirmDialog
+    v-model:open="metadataDeleteOpen"
+    :title="pendingMetadataDelete?.kind === 'tag' ? 'Delete tag?' : 'Delete status option?'"
+    :description="metadataDeleteDescription"
+    @confirm="confirmMetadataDelete"
+  />
 
   <Teleport to="body">
     <div

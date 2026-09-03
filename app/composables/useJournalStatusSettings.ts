@@ -8,8 +8,8 @@ import {
 } from '~~/lib/domain/journal'
 
 export type JournalStatusDeleteTarget =
-  | { kind: 'group'; seriesId: string; label: string }
-  | { kind: 'option'; seriesId: string; optionId: string; label: string }
+  | { kind: 'group'; seriesId: string; label: string; used: boolean }
+  | { kind: 'option'; seriesId: string; optionId: string; label: string; used: boolean }
 
 const normalizeLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim()
 
@@ -177,11 +177,17 @@ export function useJournalStatusSettings() {
     const option = draft.value.options.find((item) => item.id === optionId)
     if (!option) return
     const persisted = preferences.journalStatusSeries.value.some((series) => series.id === draft.value?.id && series.options.some((item) => item.id === optionId))
-    if (persisted && await usageForOption(draft.value.id, optionId)) {
-      pendingDelete.value = { kind: 'option', seriesId: draft.value.id, optionId, label: option.label }
+    if (persisted) {
+      pendingDelete.value = {
+        kind: 'option',
+        seriesId: draft.value.id,
+        optionId,
+        label: option.label,
+        used: await usageForOption(draft.value.id, optionId)
+      }
       return
     }
-    removeDraftOption(optionId, persisted)
+    removeDraftOption(optionId, false)
   }
 
   const removeDraftOption = (optionId: string, trackCleanup = true) => {
@@ -224,11 +230,7 @@ export function useJournalStatusSettings() {
     const series = preferences.journalStatusSeries.value.find((item) => item.id === seriesId)
     if (!series) return
     const usage = await Promise.all(series.options.map((option) => usageForOption(series.id, option.id)))
-    if (usage.some(Boolean)) {
-      pendingDelete.value = { kind: 'group', seriesId, label: series.label }
-      return
-    }
-    await removeGroup(series, false)
+    pendingDelete.value = { kind: 'group', seriesId, label: series.label, used: usage.some(Boolean) }
   }
 
   const removeGroup = async (series: JournalStatusSeries, clean: boolean) => {
@@ -242,12 +244,12 @@ export function useJournalStatusSettings() {
     pendingDelete.value = null
     if (!target) return false
     if (target.kind === 'option') {
-      if (!await cleanReferences([{ seriesId: target.seriesId, optionId: target.optionId }])) return false
+      if (target.used && !await cleanReferences([{ seriesId: target.seriesId, optionId: target.optionId }])) return false
       removeDraftOption(target.optionId, false)
       return true
     }
     const series = preferences.journalStatusSeries.value.find((item) => item.id === target.seriesId)
-    return series ? await removeGroup(series, true) : false
+    return series ? await removeGroup(series, target.used) : false
   }
 
   const reset = async () => {

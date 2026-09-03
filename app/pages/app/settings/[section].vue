@@ -137,6 +137,7 @@ const profileDraft = reactive({
 const profileBaseline = ref('')
 const profileError = ref<string | null>(null)
 const profileSaving = ref(false)
+const birthDateConfirmOpen = ref(false)
 const birthDateChanged = computed(() => profileDraft.birthDate !== (preferences.storyBirthDate.value ?? ''))
 const profileSnapshot = computed(() => JSON.stringify({
   displayName: profileDraft.displayName.replace(/\s+/g, ' ').trim(),
@@ -180,7 +181,7 @@ onBeforeRouteLeave(() => {
   return window.confirm('Discard your unsaved profile changes?')
 })
 
-const saveProfile = async () => {
+const saveProfile = async (birthDateChangeConfirmed = false) => {
   const name = profileDraft.displayName.replace(/\s+/g, ' ').trim()
   const lifespan = Math.round(Number(profileDraft.lifespan))
   if (!name || name.length > 80) {
@@ -195,10 +196,11 @@ const saveProfile = async () => {
     profileError.value = 'Life span must be between 40 and 130 years.'
     return
   }
-  if (birthDateChanged.value && preferences.storyBirthDate.value && import.meta.client) {
-    const confirmed = window.confirm('Change birth date? This re-anchors your My Story timeline without deleting existing memories.')
-    if (!confirmed) return
+  if (birthDateChanged.value && preferences.storyBirthDate.value && !birthDateChangeConfirmed) {
+    birthDateConfirmOpen.value = true
+    return
   }
+  birthDateConfirmOpen.value = false
   profileSaving.value = true
   profileError.value = null
   preferences.setDisplayName(name)
@@ -223,14 +225,30 @@ const deleteConfirmOpen = computed({
   get: () => !!statusSettings.pendingDelete.value,
   set: value => { if (!value) statusSettings.pendingDelete.value = null }
 })
+const statusDeleteDescription = computed(() => {
+  const target = statusSettings.pendingDelete.value
+  if (!target) return 'This cannot be undone.'
+  const subject = target.kind === 'group' ? `the ${target.label} status group` : `the ${target.label} option`
+  return target.used
+    ? `Delete ${subject}? It will also be removed from previous journal entries.`
+    : `Delete ${subject}? This cannot be undone.`
+})
 useMobileOverlayBack(resetConfirmOpen, () => { resetConfirmOpen.value = false })
 useMobileOverlayBack(deleteConfirmOpen, () => { deleteConfirmOpen.value = false })
+useMobileOverlayBack(birthDateConfirmOpen, () => { birthDateConfirmOpen.value = false })
 
 const moveStatus = async (index: number, direction: -1 | 1) => {
   const target = index + direction
   if (target < 0 || target >= statusSettings.series.value.length) return
   await statusSettings.moveGroup(index, target)
   void haptics.selection()
+}
+
+const handleStatusReorderKeydown = (index: number, event: KeyboardEvent) => {
+  const direction: -1 | 0 | 1 = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+  if (!direction) return
+  event.preventDefault()
+  void moveStatus(index, direction)
 }
 
 const statusDragFrom = ref<number | null>(null)
@@ -320,7 +338,7 @@ onMounted(() => {
     <MobileSettingsHeader :title="title" :back-to="backTo">
       <template #actions>
         <MobileSavingState v-if="saveState !== 'idle' && section !== 'profile'" :state="saveState === 'idle' ? 'saving' : saveState" inline retryable @retry="persist" />
-        <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile">Save</UButton>
+        <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile()">Save</UButton>
       </template>
     </MobileSettingsHeader>
     <div class="min-h-full flex flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
@@ -362,22 +380,20 @@ onMounted(() => {
         <section class="space-y-1.5">
           <p class="mobile-section-label">Status groups</p>
           <div class="mobile-group">
-            <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="mobile-status-series-row flex min-h-[62px] items-center gap-[7px] border-b border-[var(--mobile-ledger-divider)] px-[9px] py-[7px] transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80" :data-status-index="index" :data-dragging="statusDragFrom === index">
-              <div class="mobile-status-series-reorder grid shrink-0 grid-cols-[repeat(3,24px)] grid-rows-[40px] items-center" aria-label="Reorder status group">
-                <button type="button" class="inline-flex min-h-10 w-6 touch-none items-center justify-center rounded-[7px] text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${series.label} to reorder`" @pointerdown="beginStatusPointerReorder(index, $event)" @pointerup="finishStatusPointerReorder" @pointercancel="statusDragFrom = null">
+            <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80" :data-status-index="index" :data-dragging="statusDragFrom === index">
+              <div class="shrink-0" aria-label="Reorder status group">
+                <button type="button" class="inline-flex min-h-11 w-7 touch-none items-center justify-center rounded-md text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${series.label} to reorder. Use the up and down arrow keys when focused.`" @pointerdown="beginStatusPointerReorder(index, $event)" @pointerup="finishStatusPointerReorder" @pointercancel="statusDragFrom = null" @keydown="handleStatusReorderKeydown(index, $event)">
                   <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
                 </button>
-                <UButton class="mobile-status-series-keyboard-button" color="neutral" variant="ghost" icon="i-lucide-chevron-up" size="xs" :disabled="index === 0" :aria-label="`Move ${series.label} up`" @click="moveStatus(index, -1)" />
-                <UButton class="mobile-status-series-keyboard-button" color="neutral" variant="ghost" icon="i-lucide-chevron-down" size="xs" :disabled="index === statusSettings.series.value.length - 1" :aria-label="`Move ${series.label} down`" @click="moveStatus(index, 1)" />
               </div>
               <USwitch :model-value="series.enabled" :aria-label="`${series.enabled ? 'Disable' : 'Enable'} ${series.label}`" @update:model-value="statusSettings.setEnabled(series.id, Boolean($event))" />
-              <UButton :to="destination(`/app/settings/journal/status/${series.id}`)" color="neutral" variant="ghost" class="min-w-0 flex-1 justify-start px-1">
+              <UButton :to="destination(`/app/settings/journal/status/${series.id}`)" color="neutral" variant="ghost" class="min-h-11 min-w-0 flex-1 justify-start px-1.5">
                 <span class="min-w-0 text-left">
-                  <strong class="line-clamp-2 text-sm leading-tight">{{ series.label }}</strong>
-                  <span class="block text-[11px] text-muted">{{ series.options.length }} options</span>
+                  <strong class="line-clamp-2 text-[15px] leading-tight">{{ series.label }}</strong>
+                  <span class="mt-0.5 block text-xs text-muted">{{ series.options.length }} options</span>
                 </span>
               </UButton>
-              <UButton color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="`Delete ${series.label}`" @click="statusSettings.requestGroupDelete(series.id)" />
+              <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-trash-2" class="mobile-icon-button mobile-icon-button--compact shrink-0" :aria-label="`Delete ${series.label}`" @click="statusSettings.requestGroupDelete(series.id)" />
             </div>
           </div>
           <div class="!mt-3 grid grid-cols-2 gap-2">
@@ -488,7 +504,7 @@ onMounted(() => {
             <p>{{ pushPermission === 'granted' ? 'This device can receive All My Days notifications.' : pushPermission === 'denied' ? 'Allow notifications in your device settings, then return here.' : 'Allow this device to receive occasional All My Days notifications.' }}</p>
           </div>
           <MobileRowGroup label="This device">
-            <MobileSettingsControlRow title="Push permission" :description="pushPermission === 'granted' ? 'Granted by the system' : 'Not granted'">
+            <MobileSettingsControlRow title="Push permission" :detail="pushPermission === 'granted' ? 'Granted by the system' : 'Not granted'">
               <UButton color="primary" :variant="pushPermission === 'granted' ? 'soft' : 'solid'" :loading="push.registering.value" @click="registerPush">
                 {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
               </UButton>
@@ -503,17 +519,7 @@ onMounted(() => {
     </div>
   </MobileScrollSurface>
 
-  <UModal v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg' }">
-    <template #footer><div class="flex w-full justify-end gap-2"><UButton color="neutral" variant="ghost" @click="resetConfirmOpen = false">Cancel</UButton><UButton color="error" variant="solid" @click="statusSettings.reset().then(() => { resetConfirmOpen = false })">Reset</UButton></div></template>
-  </UModal>
-  <UModal v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" description="This is already used in journal entries. Deleting it also removes those references." :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg' }">
-    <template #footer><div class="flex w-full justify-end gap-2"><UButton color="neutral" variant="ghost" @click="statusSettings.pendingDelete.value = null">Cancel</UButton><UButton color="error" variant="solid" @click="statusSettings.confirmDelete()">Delete</UButton></div></template>
-  </UModal>
+  <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />
+  <MobileConfirmDialog v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" :description="statusDeleteDescription" @confirm="statusSettings.confirmDelete()" />
+  <MobileConfirmDialog v-model:open="birthDateConfirmOpen" title="Change birth date?" description="This re-anchors your My Story timeline without deleting existing memories." confirm-label="Save changes" confirm-icon="i-lucide-check" confirm-color="primary" :loading="profileSaving" @confirm="saveProfile(true)" />
 </template>
-
-<style scoped>
-@media (max-width: 370px) {
-  .mobile-status-series-reorder { grid-template-columns: 24px; }
-  .mobile-status-series-keyboard-button { display: none; }
-}
-</style>

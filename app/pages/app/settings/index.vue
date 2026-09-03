@@ -62,19 +62,14 @@ const confirmSignOut = async () => {
     </div>
   </MobileScrollSurface>
 
-  <UModal
+  <MobileConfirmDialog
     v-model:open="signOutConfirmOpen"
     :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"
     :description="isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access your days.'"
-    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg' }"
-  >
-    <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="signOutConfirmOpen = false">Cancel</UButton>
-        <UButton :color="isDemoMode ? 'primary' : 'error'" variant="solid" :loading="isDemoMode ? exitingDemo : signingOut" @click="confirmSignOut">
-          {{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}
-        </UButton>
-      </div>
-    </template>
-  </UModal>
+    :confirm-label="isDemoMode ? 'Exit Demo' : 'Sign Out'"
+    confirm-icon="i-lucide-log-out"
+    :confirm-color="isDemoMode ? 'primary' : 'error'"
+    :loading="isDemoMode ? exitingDemo : signingOut"
+    @confirm="confirmSignOut"
+  />
 </template>

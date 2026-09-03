@@ -762,9 +762,10 @@ const dateInfo = computed(() => {
 const STATUS_NONE_VALUE = '__journal-status-none__';
 const INLINE_STATUS_MAX_OPTIONS = JOURNAL_STATUS_MAX_OPTIONS;
 
-type InlineDeleteTarget =
+type InlineDeleteCandidate =
   | { kind: 'status'; seriesId: string; optionId: string; label: string }
   | { kind: 'tag'; tagId: string; label: string };
+type InlineDeleteTarget = InlineDeleteCandidate & { used: boolean };
 
 const statusPickerOpenSeriesId = ref<string | null>(null);
 const statusEditSeriesId = ref<string | null>(null);
@@ -878,7 +879,7 @@ const addTagDraft = () => {
   inlineEditorError.value = null;
 };
 
-const applyMetadataDraftDeletion = (target: InlineDeleteTarget) => {
+const applyMetadataDraftDeletion = (target: InlineDeleteCandidate) => {
   if (target.kind === 'status' && statusSeriesDraft.value?.id === target.seriesId) {
     statusSeriesDraft.value.options = statusSeriesDraft.value.options.filter((option) => option.id !== target.optionId);
     if (!deletedStatusOptions.value.some((item) => item.seriesId === target.seriesId && item.optionId === target.optionId)) {
@@ -896,14 +897,14 @@ const applyMetadataDraftDeletion = (target: InlineDeleteTarget) => {
   inlineEditorError.value = null;
 };
 
-const hasLoadedMetadataUsage = (target: InlineDeleteTarget) => journalData.value.days.some((day) => {
+const hasLoadedMetadataUsage = (target: InlineDeleteCandidate) => journalData.value.days.some((day) => {
   if (target.kind === 'status') {
     return day.statusSelections?.[target.seriesId] === target.optionId;
   }
   return Array.isArray(day.tagIds) && day.tagIds.includes(target.tagId);
 });
 
-const hasConfirmedMetadataUsage = async (target: InlineDeleteTarget) => {
+const hasConfirmedMetadataUsage = async (target: InlineDeleteCandidate) => {
   try {
     const query = target.kind === 'status'
       ? { kind: target.kind, seriesId: target.seriesId, optionId: target.optionId }
@@ -915,9 +916,12 @@ const hasConfirmedMetadataUsage = async (target: InlineDeleteTarget) => {
   }
 };
 
-const requestMetadataDelete = async (target: InlineDeleteTarget) => {
-  if (await hasConfirmedMetadataUsage(target)) {
-    pendingMetadataDelete.value = target;
+const requestMetadataDelete = async (target: InlineDeleteCandidate) => {
+  const persisted = target.kind === 'status'
+    ? journalStatusSeries.value.some((series) => series.id === target.seriesId && series.options.some((option) => option.id === target.optionId))
+    : journalTags.value.some((tag) => tag.id === target.tagId);
+  if (persisted) {
+    pendingMetadataDelete.value = { ...target, used: await hasConfirmedMetadataUsage(target) };
     return;
   }
   applyMetadataDraftDeletion(target);
@@ -3053,8 +3057,12 @@ onBeforeUnmount(() => {
         </template>
 
         <p class="text-sm leading-6 text-muted">
-          This {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }} has been used in previous entries.
-          Deleting it will remove it from all those entries. Do you wish to continue?
+          <template v-if="pendingMetadataDelete?.used">
+            This {{ pendingMetadataDelete.kind === 'tag' ? 'tag' : 'status' }} is used in previous entries. Deleting it will also remove it from those entries.
+          </template>
+          <template v-else>
+            Delete this {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}? This cannot be undone.
+          </template>
         </p>
 
         <template #footer>

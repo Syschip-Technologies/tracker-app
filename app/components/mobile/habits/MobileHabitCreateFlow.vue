@@ -453,11 +453,11 @@ async function saveHabit() {
       @click.capture="suppressClickAfterSwipe"
     >
       <section v-if="step === 1" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>What habit do you want to build?</h2><p>Use a short name that tells you exactly what to do.</p></div>
+        <div class="mobile-habit-wizard-copy"><h2>Name your habit</h2><p>Give a short name, for reference.</p></div>
         <UFormField label="Habit name" required :error="error">
           <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
         </UFormField>
-        <UFormField label="Helpful note" hint="Optional">
+        <UFormField label="Description">
           <UTextarea v-model="description" :rows="3" maxlength="240" class="w-full" placeholder="Add a reminder, reason, or helpful detail…" />
         </UFormField>
       </section>
@@ -490,7 +490,7 @@ async function saveHabit() {
             <UInput v-model.number="booleanInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Interval" />
             <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" aria-label="Period" />
           </div>
-          <div class="mobile-habit-toggle-row"><div><strong>One check per day</strong><p>The day is simply done or not done.</p></div><USwitch v-model="oncePerDay" aria-label="Use one check per day" /></div>
+          <div class="mobile-habit-toggle-row"><div><strong>One check per day</strong><p>The day is marked as done or not done.</p><p>e.g. Sleep by 11</p></div><USwitch v-model="oncePerDay" aria-label="Use one check per day" /></div>
         </template>
         <template v-else>
           <UFormField label="What will you measure?">
@@ -540,7 +540,7 @@ async function saveHabit() {
         </UFormField>
         <div class="mobile-habit-date-fields grid grid-cols-2 gap-3">
           <UFormField label="Start date"><UInput v-model="startDate" type="date" class="w-full" /></UFormField>
-          <UFormField label="End date" hint="Optional"><UInput v-model="endDate" type="date" class="w-full" /></UFormField>
+          <UFormField label="End date"><UInput v-model="endDate" type="date" class="w-full" /></UFormField>
         </div>
         <UFormField v-if="isEditMode && hasEntries" label="Which entries should use the new goal?">
           <MobileSegmentedControl
