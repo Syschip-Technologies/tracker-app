@@ -65,7 +65,7 @@ export function formatSingleDayBinaryProgressLabel(
   if (!isSingleDayBinaryHabit(habit)) return null;
 
   const direction = normalizeDirection(habit.currentConfig?.direction as HabitGoalDirection);
-  if (!hasReports) return '-';
+  if (!hasReports) return 'Not logged';
   if (direction === 'at-most') return actual > 0 ? 'Not avoided' : 'Avoided';
   return actual > 0 ? 'Done' : 'Not done';
 }

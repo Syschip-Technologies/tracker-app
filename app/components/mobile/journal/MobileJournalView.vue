@@ -29,6 +29,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   previous: []
   next: []
+  goToDay: [dateKey: string]
   open: [dateKey: string]
   openSearchResult: [result: JournalSearchResult]
   search: []
@@ -37,6 +38,15 @@ const emit = defineEmits<{
   'update:sortOrder': [value: JournalSortOrder]
   dismissEntry: []
 }>()
+
+const goToDayInitialDate = computed(() => {
+  if (props.view === 'list' && props.currentMonth) return `${props.currentMonth.key}-01`
+  const visibleYear = Number.parseInt(props.periodLabel, 10)
+  if (!Number.isFinite(visibleYear)) return props.today
+  return visibleYear === Number.parseInt(props.today.slice(0, 4), 10)
+    ? props.today
+    : `${visibleYear}-01-01`
+})
 
 const {
   ready: monthDisclosureReady,
@@ -90,8 +100,12 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
       :view="props.view"
       :sort-order="props.sortOrder"
       :can-move-forward="props.canMoveForward"
+      :picker-initial-date="goToDayInitialDate"
+      :today="props.today"
+      :week-starts-on="props.weekStartsOn"
       @previous="emit('previous')"
       @next="emit('next')"
+      @go-to-day="emit('goToDay', $event)"
       @search="emit('search')"
       @update:view="emit('update:view', $event)"
       @update:sort-order="emit('update:sortOrder', $event)"
@@ -170,5 +184,6 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
     </main>
 
     <MobileJournalSearch v-if="props.searchOpen" @close="emit('closeSearch')" @select="emit('openSearchResult', $event)" />
+
   </div>
 </template>
