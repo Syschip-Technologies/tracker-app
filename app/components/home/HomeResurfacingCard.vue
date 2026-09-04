@@ -651,16 +651,22 @@ async function downloadCardImage() {
 .home-resurfacing-card--story {
   --resurface-accent: var(--home-resurfacing-accent-story);
   --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-story-surface);
+  --home-panel-elevated-bg: var(--home-resurfacing-story-elevated-surface);
 }
 
 .home-resurfacing-card--phase {
   --resurface-accent: var(--home-resurfacing-accent-phase);
   --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-phase-surface);
+  --home-panel-elevated-bg: var(--home-resurfacing-phase-elevated-surface);
 }
 
 .home-resurfacing-card--habit {
   --resurface-accent: var(--home-resurfacing-accent-habit);
   --home-card-accent: var(--resurface-accent);
+  --home-panel-bg: var(--home-resurfacing-habit-surface);
+  --home-panel-elevated-bg: var(--home-resurfacing-habit-elevated-surface);
 }
 
 .home-resurfacing-section-ornament {

@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
       :class="props.compact ? 'justify-start !pt-[clamp(1rem,3.5vh,2.5rem)]' : 'justify-center'"
     >
       <div class="mb-6 text-center [@media(max-height:680px)]:mb-4">
-        <Logo v-if="props.showBrand" class="mx-auto mb-3.5 size-14 rounded-2xl shadow-[0_12px_24px_-16px_rgb(37_99_235/0.42)] [@media(max-height:680px)]:mb-2.5 [@media(max-height:680px)]:size-12" />
+        <Logo v-if="props.showBrand" class="mx-auto mb-3.5 size-14 rounded-2xl shadow-[0_12px_24px_-16px_color-mix(in_srgb,var(--auth-primary)_42%,transparent)] [@media(max-height:680px)]:mb-2.5 [@media(max-height:680px)]:size-12" />
         <slot name="leading" />
         <h1 class="font-display text-[clamp(1.65rem,7vw,2rem)] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] [@media(max-height:680px)]:text-[1.55rem]">{{ props.title }}</h1>
         <p v-if="props.description" class="mx-auto mt-2 max-w-[23rem] text-[15px] leading-[1.45] text-[var(--auth-text-muted)]">{{ props.description }}</p>
