@@ -468,7 +468,7 @@ onUnmounted(() => {
     @back="navigateTo('/login?tab=signup')"
   >
     <template v-if="isFromSignup" #leading>
-      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-blue-50 text-[color:var(--auth-primary)]">
+      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[color:var(--auth-primary)]">
         <UIcon name="i-lucide-mail" class="size-6" />
       </div>
     </template>

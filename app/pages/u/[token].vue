@@ -211,7 +211,7 @@ const uploadPillClass = computed(() => {
   if (bannerTone.value === 'error') return 'border-red-500/35 bg-red-500/10';
   if (bannerTone.value === 'success') return 'border-green-500/35 bg-green-500/10';
   if (bannerTone.value === 'warning') return 'border-amber-500/35 bg-amber-500/10';
-  return 'border-primary/25 bg-primary/10';
+  return 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)]';
 });
 
 const uploadPillIcon = computed(() => {

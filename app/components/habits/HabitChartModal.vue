@@ -3061,7 +3061,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
         <div v-if="statsGroups" class="web-habit-chart-scrollbar flex items-center justify-center overflow-x-auto pb-1">
           <div class="flex h-full items-center justify-center gap-4 w-max px-1">
-            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] px-4 py-1.5 whitespace-nowrap">
               <template v-for="(item, idx) in statsGroups.streak" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
@@ -3073,12 +3073,12 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
                 <div
                   v-if="idx === 0 && statsGroups.streak.length > 1 && statsGroups.streak[1]?.key === 'periodStreak'"
-                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-px bg-[var(--app-primary-surface-border)]"
                 />
               </template>
             </div>
 
-            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] px-4 py-1.5 whitespace-nowrap">
               <template v-for="(item, idx) in statsGroups.best" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
@@ -3090,12 +3090,12 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
                 <div
                   v-if="idx === 0 && statsGroups.best.length > 1"
-                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-px bg-[var(--app-primary-surface-border)]"
                 />
               </template>
             </div>
 
-            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] px-4 py-1.5 whitespace-nowrap">
               <template v-for="(item, idx) in statsGroups.summary" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
@@ -3107,7 +3107,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
                 <div
                   v-if="idx === 0 && statsGroups.summary.length > 1"
-                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-px bg-[var(--app-primary-surface-border)]"
                 />
               </template>
             </div>
