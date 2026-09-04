@@ -258,7 +258,7 @@ const progressLabelClass = (item: HomeHabitSummaryItem) => {
 const statusDotClass = (item: HomeHabitSummaryItem | DisplayHabitItem) => {
   if (transitionTargetBucket(item) === 'completed') return 'bg-[var(--home-habit-dot-success)]';
   if (transitionTargetBucket(item) === 'behind') return 'bg-[var(--home-habit-dot-error)]';
-  if (item.bucket === 'due-today') return 'bg-[var(--home-habit-dot-attention)]';
+  if (item.bucket === 'due-today') return 'bg-[var(--app-primary-surface)]';
   if (item.bucket === 'completed') return 'bg-[var(--home-habit-dot-success)]';
   if (item.bucket === 'behind') return 'bg-[var(--home-habit-dot-error)]';
 
@@ -303,7 +303,7 @@ const sectionCountClass = (section: { key: SectionKey | 'all'; count: number }) 
   const toneClass = section.count === 0
     ? 'bg-muted/55 text-muted opacity-80'
     : section.key === 'due-today'
-      ? 'border border-[color:var(--habit-count-attention-border)] bg-[var(--habit-count-attention-bg)] text-[var(--habit-count-attention-text)]'
+      ? 'border border-[color:var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)]'
       : section.key === 'completed'
         ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
         : section.key === 'behind'
