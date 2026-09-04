@@ -99,11 +99,13 @@ const cadenceUnits = [
 const oncePerDayToggleCopy = computed(() => oncePerDay.value
   ? {
       title: 'One check per day',
-      description: 'Choose one clear outcome for each day.'
+      description: 'The day is marked as done or not done.',
+      example: 'e.g. Sleep by 11'
     }
   : {
-      title: 'One check per day',
-      description: 'Off — add every time it happens toward the goal.'
+      title: 'Count each time',
+      description: 'Each time you do it counts toward your goal.',
+      example: 'e.g. Drink water'
     })
 const isDailyOncePerDay = computed(() => oncePerDay.value
   && booleanInterval.value === 1
@@ -605,6 +607,7 @@ async function saveHabit() {
               <div>
                 <strong>{{ oncePerDayToggleCopy.title }}</strong>
                 <p>{{ oncePerDayToggleCopy.description }}</p>
+                <p class="mobile-habit-daily-mode-example">{{ oncePerDayToggleCopy.example }}</p>
               </div>
               <USwitch v-model="oncePerDay" aria-label="Use one check per day" />
             </div>
@@ -625,8 +628,10 @@ async function saveHabit() {
                 <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
                 <span>{{ booleanCount === 1 ? 'time' : 'times' }} every</span>
               </template>
-              <UInput v-model.number="booleanInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Interval" />
-              <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" aria-label="Period" />
+              <span class="mobile-habit-inline-schedule-group">
+                <UInput v-model.number="booleanInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Interval" />
+                <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" aria-label="Period" />
+              </span>
             </div>
           </section>
         </template>

@@ -99,7 +99,7 @@ const statusOptions = [
           <MobileHabitProgress title="Exercise" meta="2 / 4" :progress="50" state="progress" />
           <MobileHabitProgress title="Reading" meta="Done" :progress="100" state="done" />
           <MobileHabitProgress title="Water" meta="Behind" :progress="20" state="behind" />
-          <MobileHabitProgress title="Meditation" meta="Not logged" />
+          <MobileHabitProgress title="Meditation" meta="-" />
         </div>
       </MobileLedgerCard>
 

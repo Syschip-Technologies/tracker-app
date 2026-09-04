@@ -22,7 +22,7 @@ const emit = defineEmits<{
         <USkeleton class="size-[38px] rounded-full" />
       </template>
       <template v-else>
-        <h1 class="min-w-0 flex-1 font-display text-xl font-black tracking-tight">Habits</h1>
+        <h1 class="mobile-header-title min-w-0 flex-1 font-display text-xl font-black tracking-tight">Habits</h1>
         <UButton
           class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
           color="neutral"

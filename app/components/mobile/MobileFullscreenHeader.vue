@@ -32,7 +32,7 @@ const props = withDefaults(defineProps<{
             aria-hidden="true"
           />
           <h2
-            class="line-clamp-2 text-balance font-display text-[15px] font-extrabold leading-tight"
+            class="mobile-header-title line-clamp-2 text-balance font-display text-[15px] font-extrabold"
             :class="props.tone === 'ledger' ? 'text-[var(--mobile-ledger-header-text)]' : 'text-[var(--mobile-ledger-heading)]'"
           >
             {{ props.title }}
