@@ -152,7 +152,7 @@ const isOncePerDay = computed(() => {
 const isAvoidOncePerDay = computed(() => isOncePerDay.value && goalDirection.value === 'at-most');
 const oncePerDayUiLabel = computed(() => (
   isAvoidOncePerDay.value
-    ? (oncePerDayDone.value ? 'Did it' : 'Avoided')
+    ? (oncePerDayDone.value ? 'Not avoided' : 'Avoided')
     : (oncePerDayDone.value ? 'Done' : 'Not done')
 ));
 const oncePerDayIcon = computed(() => (
@@ -249,7 +249,7 @@ const recordedDidText = computed(() => {
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
     if (cfg.boolean.oncePerDay) {
       if (isAvoidOncePerDay.value) {
-        if (oncePerDayStatus.value === 'done') return 'Did it';
+        if (oncePerDayStatus.value === 'done') return 'Not avoided';
         if (oncePerDayStatus.value === 'not-done') return 'Avoided';
       } else {
         if (oncePerDayStatus.value === 'done') return 'Done';
@@ -549,7 +549,7 @@ const mobileCadenceSummary = computed(() => {
       && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null)
     ));
     if (!hasReport) return 'Not logged';
-    if (isAvoidOncePerDay.value) return actual > 0 ? 'Did it' : 'Avoided';
+    if (isAvoidOncePerDay.value) return actual > 0 ? 'Not avoided' : 'Avoided';
     return actual > 0 ? 'Done' : 'Not done';
   }
   if (goalDirection.value === 'at-most') {
@@ -562,7 +562,7 @@ const mobileBooleanChoices = computed(() => (
   isAvoidOncePerDay.value
     ? [
         { value: 'not-done' as const, label: 'Avoided', icon: 'i-lucide-shield-check', tone: 'success' },
-        { value: 'done' as const, label: 'Did it', icon: 'i-lucide-circle-x', tone: 'error' }
+        { value: 'done' as const, label: 'Not avoided', icon: 'i-lucide-circle-x', tone: 'error' }
       ]
     : [
         { value: 'not-done' as const, label: 'Not done', icon: 'i-lucide-circle-x', tone: 'error' },

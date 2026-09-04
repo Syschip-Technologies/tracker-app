@@ -21,6 +21,7 @@
 .mobile-habit-measure-section { border: 1px solid var(--mobile-ledger-border); border-radius: 12px; background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
 .mobile-habit-form-card { display: grid; gap: 18px; padding: 16px; }
 .mobile-habit-form-card :deep([data-slot="label"]) { font-size: 14px; font-weight: 650; line-height: 1.25; }
+.mobile-habit-form-card :deep([data-slot="labelWrapper"]) { padding-bottom: 6px; }
 .mobile-habit-form-card :deep(input[data-slot="base"]),
 .mobile-habit-form-card :deep(textarea[data-slot="base"]),
 .mobile-habit-form-card :deep(button[data-slot="base"]) { font-family: inherit; font-size: 14px; font-weight: 500; }
@@ -36,6 +37,12 @@
 .mobile-habit-inline-fields > span { flex: 0 0 auto; white-space: nowrap; }
 .mobile-habit-inline-fields > [data-slot="root"] { min-width: 0; flex: 0 0 3.5rem; }
 .mobile-habit-inline-fields > [data-slot="root"]:last-child { flex: 0 0 5rem; }
+.mobile-habit-inline-fields > .mobile-habit-direction-select { width: auto; min-width: 5.75rem; max-width: 7rem; flex: 0 0 auto; }
+.mobile-habit-daily-mode { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--mobile-ledger-divider); }
+.mobile-habit-daily-mode > div { min-width: 0; }
+.mobile-habit-daily-mode strong { font-size: 14px; line-height: 1.2; color: var(--mobile-ledger-heading); }
+.mobile-habit-daily-mode p { margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--mobile-ledger-muted); }
+.mobile-habit-daily-mode :deep([role="switch"]) { flex: 0 0 auto; }
 .mobile-habit-toggle-row { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
 .mobile-habit-toggle-row strong { font-size: 14px; line-height: 1.2; color: var(--mobile-ledger-heading); }
 .mobile-habit-toggle-row p { margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--mobile-ledger-muted); }
@@ -107,6 +114,7 @@
   .mobile-habit-inline-fields { gap: 5px; padding: 10px; font-size: 12px; }
   .mobile-habit-inline-fields > [data-slot="root"]:not(:last-child) { flex-basis: 2.75rem; }
   .mobile-habit-inline-fields > [data-slot="root"]:last-child { flex-basis: 4.5rem; }
+  .mobile-habit-inline-fields > .mobile-habit-direction-select { flex-basis: auto; }
   .mobile-habit-measure-section { padding: 14px; gap: 18px; }
   .mobile-habit-form-card { padding: 14px; gap: 16px; }
 }
