@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home'
+import type { HabitResolutionMotion } from '~/types/habitMotion'
 
 const props = defineProps<{
   summary: HomeHabitsSummary
   emptyDismissed: boolean
-  completionAnimationTokens: Record<string, number>
+  resolutionMotions: Record<string, HabitResolutionMotion>
   showStatusFilters: boolean
 }>()
 const route = useRoute()
@@ -47,7 +48,9 @@ type ResolutionTransition = {
   animationToken: number
 }
 
-const RESOLUTION_HANDOFF_MS = 1680
+const RESOLUTION_HANDOFF_MS = 880
+const INLINE_FILL_MS = 420
+const prefersReducedMotion = () => import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 const filters: Filter[] = [
   { key: 'due-today', label: 'Due today', count: 'dueTodayCount', items: 'dueToday' },
@@ -184,8 +187,8 @@ const chooseFilter = async (filter: Filter) => {
 }
 
 watch(
-  () => [props.summary, props.completionAnimationTokens] as const,
-  ([summary, completionAnimationTokens]) => {
+  () => [props.summary, props.resolutionMotions] as const,
+  ([summary, resolutionMotions]) => {
     const nextItemsById: Record<string, { bucket: HomeHabitBucket; index: number; item: HomeHabitSummaryItem }> = {}
     const sectionEntries = filters.map((filter) => ({ key: filter.key, items: summary[filter.items] }))
 
@@ -196,10 +199,15 @@ watch(
     }
 
     const previousMap = previousItemsById.value
+    for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
+      const latest = nextItemsById[habitId]
+      if (!latest || latest.bucket !== transition.targetBucket) clearResolutionTransition(habitId)
+    }
     for (const section of sectionEntries) {
       for (const item of section.items) {
         const previous = previousMap[item.habitId]
-        const animationToken = completionAnimationTokens[item.habitId] ?? 0
+        const motion = resolutionMotions[item.habitId]
+        const animationToken = motion?.token ?? 0
         if (!previous || previous.bucket === section.key || resolutionTransitions.value[item.habitId] || !animationToken || animationToken <= (usedCompletionTokens.get(item.habitId) ?? 0)) continue
 
         resolutionTransitions.value = {
@@ -209,37 +217,36 @@ watch(
             sourceBucket: previous.bucket,
             sourceIndex: previous.index,
             targetBucket: section.key,
-            fromProgress: previous.item.progressFill * 100,
+            fromProgress: motion?.fromProgress ?? previous.item.progressFill * 100,
             animationToken
           }
         }
         usedCompletionTokens.set(item.habitId, animationToken)
+        if (motion?.outcome === 'completed') void haptics.success()
         resolutionTimers.set(item.habitId, setTimeout(() => {
           clearResolutionTransition(item.habitId)
-        }, RESOLUTION_HANDOFF_MS))
+        }, prefersReducedMotion() ? 0 : RESOLUTION_HANDOFF_MS))
       }
     }
 
     for (const [habitId, latest] of Object.entries(nextItemsById)) {
       const previous = previousMap[habitId]
-      const animationToken = completionAnimationTokens[habitId] ?? 0
+      const motion = resolutionMotions[habitId]
+      const animationToken = motion?.token ?? 0
       const progressChanged = previous && Math.abs(previous.item.progressFill - latest.item.progressFill) > 0.001
       if (!previous || previous.bucket !== latest.bucket || !progressChanged || !animationToken || animationToken <= (usedCompletionTokens.get(habitId) ?? 0)) continue
       clearInlineFillTransition(habitId)
       inlineFillTransitions.value = {
         ...inlineFillTransitions.value,
-        [habitId]: { fromProgress: previous.item.progressFill * 100, animationToken }
+        [habitId]: { fromProgress: motion?.fromProgress ?? previous.item.progressFill * 100, animationToken }
       }
       usedCompletionTokens.set(habitId, animationToken)
-      inlineFillTimers.set(habitId, setTimeout(() => clearInlineFillTransition(habitId), 720))
+      inlineFillTimers.set(habitId, setTimeout(() => clearInlineFillTransition(habitId), prefersReducedMotion() ? 0 : INLINE_FILL_MS))
     }
 
     for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
       const latest = nextItemsById[habitId]
-      if (!latest || latest.bucket !== transition.targetBucket) {
-        clearResolutionTransition(habitId)
-        continue
-      }
+      if (!latest) continue
       resolutionTransitions.value = {
         ...resolutionTransitions.value,
         [habitId]: { ...transition, item: latest.item }

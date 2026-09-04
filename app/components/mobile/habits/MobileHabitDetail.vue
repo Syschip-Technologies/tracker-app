@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { HabitCardSummary, HabitHistoryItem } from '~/components/habits/habitCardModels'
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText'
+import type { HabitResolutionMotion } from '~/types/habitMotion'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
@@ -11,6 +12,7 @@ const props = withDefaults(defineProps<{
   historyError?: string | null
   historyVisibleCount?: number
   showStreakPill?: boolean
+  resolutionMotion?: HabitResolutionMotion | null
 }>(), {
   historyLoading: false,
   historyNavigating: false,
@@ -70,8 +72,10 @@ const selectedPercent = computed(() => {
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
 const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
-const celebrateGoal = ref(false)
-let celebrateGoalTimer: ReturnType<typeof setTimeout> | null = null
+const resolutionFeedback = ref<'completed' | 'behind' | null>(null)
+let resolutionFeedbackTimer: ReturnType<typeof setTimeout> | null = null
+const haptics = useNativeHaptics()
+const usedResolutionTokens = new Map<string, number>()
 const currentStreakLabel = computed(() => {
   if (!props.showStreakPill || !selectedIsCurrent.value) return null
   const streak = props.summary?.streak ?? 0
@@ -248,15 +252,25 @@ watch([open, selectedIndex, canMoveOlder], ([isOpen, index, hasOlder]) => {
 watch(() => props.historyError, error => {
   if (error) pendingOlderPeriodStart.value = null
 })
+watch(() => props.summary?.habit.id, habitId => {
+  const token = props.resolutionMotion?.token ?? 0
+  if (habitId && token) usedResolutionTokens.set(habitId, token)
+}, { flush: 'sync' })
 watch(
-  [open, () => selectedItem.value?.key, selectedGoalMet],
-  ([isOpen, key, goalMet], [wasOpen, previousKey, wasGoalMet]) => {
-    if (!isOpen || !goalMet || (wasOpen && key === previousKey && wasGoalMet)) return
-    celebrateGoal.value = false
+  () => props.resolutionMotion,
+  (motion) => {
+    const habitId = props.summary?.habit.id
+    if (!open.value || !habitId || !motion || motion.outcome === 'progress') return
+    if (motion.token <= (usedResolutionTokens.get(habitId) ?? 0)) return
+    if (motion.outcome === 'completed' && !selectedGoalMet.value) return
+    if (motion.outcome === 'behind' && selectedProgress.value?.ring.tone !== 'error') return
+    usedResolutionTokens.set(habitId, motion.token)
+    resolutionFeedback.value = null
     void nextTick(() => {
-      celebrateGoal.value = true
-      if (celebrateGoalTimer) clearTimeout(celebrateGoalTimer)
-      celebrateGoalTimer = setTimeout(() => { celebrateGoal.value = false }, 700)
+      resolutionFeedback.value = motion.outcome
+      if (motion.outcome === 'completed') void haptics.success()
+      if (resolutionFeedbackTimer) clearTimeout(resolutionFeedbackTimer)
+      resolutionFeedbackTimer = setTimeout(() => { resolutionFeedback.value = null }, 760)
     })
   },
   { flush: 'post' }
@@ -267,11 +281,11 @@ watch(open, value => {
     selectedKey.value = null
     selectedDayKey.value = null
     pendingOlderPeriodStart.value = null
-    celebrateGoal.value = false
+    resolutionFeedback.value = null
   }
 })
 onBeforeUnmount(() => {
-  if (celebrateGoalTimer) clearTimeout(celebrateGoalTimer)
+  if (resolutionFeedbackTimer) clearTimeout(resolutionFeedbackTimer)
 })
 </script>
 
@@ -338,9 +352,12 @@ onBeforeUnmount(() => {
         v-if="selectedProgress"
         class="mobile-habit-detail-overview"
         :data-tone="selectedProgress.ring.tone"
-        :data-celebrate="celebrateGoal ? 'true' : undefined"
+        :data-resolution="resolutionFeedback ?? undefined"
       >
         <div class="mobile-habit-detail-tide" :style="tideFillStyle" aria-hidden="true" />
+        <span v-if="resolutionFeedback === 'completed'" class="mobile-habit-detail-completion-seal" aria-hidden="true">
+          <UIcon name="i-lucide-check" class="size-3" />
+        </span>
         <button type="button" class="mobile-habit-detail-metric" :data-size="metricSize" :aria-label="metricAriaLabel" @click="logSelected">
           <span class="mobile-habit-detail-metric-line">
             <strong class="mobile-habit-detail-metric-actual">{{ selectedActualLabel }}</strong>

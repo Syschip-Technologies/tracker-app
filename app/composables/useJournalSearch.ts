@@ -13,6 +13,8 @@ export type JournalSearchResult = {
   tagIds?: string[];
   tags?: Array<{ id: string; label: string }>;
   matchedTagIds?: string[];
+  hasJournalEntry?: boolean;
+  mediaCount?: number;
 };
 
 type SearchResponse = {

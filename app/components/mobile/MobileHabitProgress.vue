@@ -46,7 +46,7 @@ watch(
     }
     const from = Math.min(100, Math.max(0, previousProgress))
     const startedAt = performance.now()
-    const duration = props.resolution ? 620 : 320
+    const duration = props.resolution ? 420 : 320
     renderedProgress.value = from
     await nextTick()
     const animate = (now: number) => {
