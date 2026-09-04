@@ -1,3 +1,5 @@
+import { formatShortYearSuffix } from '~/utils/dates'
+
 type HabitPeriodLabelOptions = {
   uppercaseMonth?: boolean
   multiline?: boolean
@@ -15,7 +17,7 @@ function monthLabel(date: Date, uppercase: boolean): string {
 }
 
 function yearLabel(date: Date): string {
-  return `’${String(date.getUTCFullYear()).slice(-2)}`
+  return formatShortYearSuffix(date.getUTCFullYear())
 }
 
 function dateLabel(date: Date, uppercase: boolean, includeYear: boolean): string {

@@ -26,7 +26,7 @@
   --font-title: var(--font-title-default);
   --app-header-h: 57px;
   --mobile-page-header-height: 60px;
-  --mobile-native-status-bar-bg: #fafafa;
+  --mobile-native-status-bar-bg: var(--mobile-ledger-header-solid);
   --native-safe-area-top: 0px;
   --native-safe-area-right: 0px;
   --native-safe-area-bottom: 0px;
@@ -671,6 +671,7 @@ html.is-capacitor-native .mobile-app-frame::before {
   z-index: 30;
   height: var(--native-safe-area-top);
   background: var(--mobile-ledger-header);
+  border-bottom: 1px solid var(--mobile-ledger-header-border);
   pointer-events: none;
 }
 
@@ -678,9 +679,9 @@ html.is-capacitor-android .mobile-app-frame::before {
   display: none;
 }
 
-/* Android's system-bar surface is owned by the native shell, not by any page
-   header. Keeping this layer above app overlays prevents edge-mounted headers
-   and drawers from repainting the status-bar inset. */
+/* Android's overlaid status-bar surface is owned by the native shell. It
+   follows the visible header tone and draws the same boundary above header
+   content that headers use below it. */
 html.is-capacitor-android:has(.mobile-app-frame) body::before {
   content: "";
   position: fixed;
@@ -688,7 +689,13 @@ html.is-capacitor-android:has(.mobile-app-frame) body::before {
   z-index: 200;
   height: var(--native-safe-area-top);
   background: var(--mobile-native-status-bar-bg);
+  border-bottom: 1px solid var(--mobile-ledger-header-border);
   pointer-events: none;
+}
+
+html.is-capacitor-android:has(.mobile-secondary-header) body::before {
+  background: var(--mobile-ledger-card);
+  border-bottom-color: var(--mobile-surface-boundary);
 }
 
 .mobile-app-content {
@@ -1294,7 +1301,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 .dark {
   /* Color scheme */
   color-scheme: dark;
-  --mobile-native-status-bar-bg: #121212;
+  --mobile-native-status-bar-bg: var(--mobile-ledger-header-solid);
   --mobile-tab-inactive: rgb(255 255 255 / 0.32);
   --mobile-press-bg: rgb(255 255 255 / 0.06);
   --mobile-ledger-page: color-mix(in srgb, var(--ui-color-neutral-900) 82%, black);
