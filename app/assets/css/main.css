@@ -671,7 +671,6 @@ html.is-capacitor-native .mobile-app-frame::before {
   z-index: 30;
   height: var(--native-safe-area-top);
   background: var(--mobile-ledger-header);
-  border-bottom: 1px solid var(--mobile-ledger-header-border);
   pointer-events: none;
 }
 
@@ -689,13 +688,11 @@ html.is-capacitor-android:has(.mobile-app-frame) body::before {
   z-index: 200;
   height: var(--native-safe-area-top);
   background: var(--mobile-native-status-bar-bg);
-  border-bottom: 1px solid var(--mobile-ledger-header-border);
   pointer-events: none;
 }
 
 html.is-capacitor-android:has(.mobile-secondary-header) body::before {
   background: var(--mobile-ledger-card);
-  border-bottom-color: var(--mobile-surface-boundary);
 }
 
 .mobile-app-content {
@@ -934,10 +931,25 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   border-bottom: 1px solid var(--mobile-ledger-header-border);
 }
 .mobile-root-tab-header--edge {
+  position: relative;
   height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top));
   min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top));
   margin-top: calc(-1 * var(--native-safe-area-top));
   padding-top: var(--native-safe-area-top);
+}
+
+.mobile-root-tab-header--edge::before,
+.mobile-secondary-header::before,
+.mobile-fullscreen-header::before {
+  content: "";
+  position: absolute;
+  top: var(--native-safe-area-top);
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 1px;
+  background: var(--mobile-header-top-boundary, var(--mobile-ledger-header-border));
+  pointer-events: none;
 }
 .mobile-root-tab-header-inner {
   box-sizing: border-box;
@@ -966,6 +978,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 /* Secondary pages share the habit editor's balanced header rhythm, but use a
    quiet surface so root tabs and content-detail headers retain hierarchy. */
 .mobile-secondary-header {
+  --mobile-header-top-boundary: var(--mobile-surface-boundary);
   flex: 0 0 auto;
   min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top));
   border-bottom: 1px solid var(--mobile-surface-boundary);

@@ -13,7 +13,8 @@ const props = withDefaults(defineProps<{
 
 <template>
   <header
-    class="shrink-0"
+    class="mobile-fullscreen-header relative shrink-0"
+    :data-tone="props.tone"
     :class="props.tone === 'ledger'
       ? 'border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]'
       : ['mobile-secondary-header', props.edge ? 'mobile-secondary-header--edge' : null]"

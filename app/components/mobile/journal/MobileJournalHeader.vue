@@ -74,8 +74,8 @@ onBeforeUnmount(() => {
 
 <template>
   <header class="mobile-journal-page-header mobile-root-tab-header mobile-root-tab-header--edge bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]">
-    <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)]">
-      <div class="flex min-w-0 flex-1 items-center gap-1">
+    <div class="mobile-root-tab-header-inner flex items-center gap-2 px-[var(--mobile-page-x)] -mx-1">
+      <div class="flex min-w-0 flex-1 items-center gap-0.5">
         <UButton
           icon="i-lucide-chevron-left"
           size="xs"
@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
           <template #trigger="{ open }">
             <button
               type="button"
-              class="flex min-w-0 items-center justify-center gap-1 rounded-full px-0.5 text-[color:var(--mobile-ledger-header-text)] outline-none transition-colors active:text-[color:var(--mobile-ledger-header-muted)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+              class="flex min-w-0 items-center justify-center gap-0.5 rounded-full px-0.5 text-[color:var(--mobile-ledger-header-text)] outline-none transition-colors active:text-[color:var(--mobile-ledger-header-muted)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               :aria-label="`Go to day, currently showing ${props.label}`"
               :aria-expanded="open"
               aria-haspopup="dialog"
@@ -115,8 +115,8 @@ onBeforeUnmount(() => {
                 </span>
               </span>
               <UIcon
-                name="bi:caret-down-fill"
-                class="size-2.5 shrink-0 text-[color:var(--mobile-ledger-header-muted)]"
+                name="i-lucide-chevrons-up-down"
+                class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)]"
                 aria-hidden="true"
               />
             </button>
