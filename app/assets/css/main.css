@@ -66,8 +66,8 @@
   --mobile-journal-summary-status-text-anchor: var(--mobile-ledger-heading);
   --mobile-journal-summary-status-line-anchor: var(--mobile-ledger-field);
   --mobile-segmented-bg: var(--mobile-ledger-field);
-  --mobile-segmented-selected-bg: color-mix(in srgb, var(--ui-primary) 24%, var(--mobile-ledger-card));
-  --mobile-segmented-selected-text: color-mix(in srgb, var(--ui-primary) 76%, var(--mobile-ledger-heading));
+  --mobile-segmented-selected-bg: var(--ui-primary);
+  --mobile-segmented-selected-text: var(--ui-primary-foreground);
   --home-habit-accent-due: var(--home-habit-dot-attention);
   --home-habit-accent-progress: var(--home-habit-dot-warning);
   --home-habit-accent-done: var(--home-habit-dot-success);
@@ -1297,8 +1297,8 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --mobile-journal-summary-status-text-anchor: var(--mobile-ledger-heading);
   --mobile-journal-summary-status-line-anchor: var(--mobile-ledger-field);
   --mobile-segmented-bg: color-mix(in srgb, var(--mobile-ledger-field) 88%, transparent);
-  --mobile-segmented-selected-bg: color-mix(in srgb, var(--ui-primary) 38%, var(--mobile-ledger-card));
-  --mobile-segmented-selected-text: color-mix(in srgb, var(--color-slate-50) 94%, var(--ui-primary));
+  --mobile-segmented-selected-bg: var(--ui-primary);
+  --mobile-segmented-selected-text: var(--ui-primary-foreground);
   --mobile-ledger-habit-track: color-mix(in srgb, var(--ui-color-neutral-700) 58%, var(--mobile-ledger-card));
   --mobile-habit-progress-fill: color-mix(in srgb, var(--ui-primary) 72%, var(--mobile-ledger-card));
   --mobile-habit-detail-fill-neutral: var(--habit-tile-muted-bg);

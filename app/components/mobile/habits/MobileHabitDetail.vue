@@ -317,24 +317,14 @@ onBeforeUnmount(() => {
     </template>
     <template #content-header>
       <div class="mobile-habit-detail-head">
-        <div class="mobile-habit-detail-tabs" role="tablist" aria-label="Habit detail view">
-          <UButton
-            v-for="tab in tabs"
-            :key="tab.value"
-            :icon="tab.icon"
-            :label="tab.label"
-            size="xs"
-            color="neutral"
-            variant="ghost"
-            class="min-h-9 w-full justify-center gap-1.5 rounded-none px-3 !py-2 text-xs font-semibold transition-[background-color,color] duration-150"
-            :class="activeTab === tab.value
-              ? '!bg-[var(--mobile-segmented-selected-bg)] !text-[var(--mobile-segmented-selected-text)] hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'
-              : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)] hover:text-[color:var(--mobile-ledger-header-text)]'"
-            role="tab"
-            :aria-selected="activeTab === tab.value"
-            @click="activeTab = tab.value"
-          />
-        </div>
+        <MobileSegmentedControl
+          v-model="activeTab"
+          :items="tabs"
+          aria-label="Habit detail view"
+          kind="tabs"
+          block
+          class="mx-auto w-full max-w-[17rem]"
+        />
       </div>
     </template>
 

@@ -1027,33 +1027,22 @@ watch(metadataControls, (element) => {
       class="shrink-0 border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] px-[var(--mobile-page-x)] py-3 shadow-[var(--mobile-ledger-header-shadow)] outline-none"
       tabindex="-1"
     >
-        <div
-          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-0.5 overflow-hidden rounded-[9px] bg-[var(--mobile-segmented-bg)]"
-          role="group"
+        <MobileSegmentedControl
+          :model-value="activeWorkspace ?? 'journal'"
+          :items="workspaceOptions"
           aria-label="Choose entry workspace"
+          kind="tabs"
+          block
+          class="mx-auto w-full max-w-[17rem]"
+          @update:model-value="selectContentTab"
         >
-          <UButton
-            v-for="option in workspaceOptions"
-            :key="option.value"
-            size="xs"
-            color="neutral"
-            variant="ghost"
-            class="min-h-9 w-full justify-center gap-1.5 rounded-none px-3 !py-2 text-xs font-semibold transition-[background-color,color] duration-150"
-            :class="[
-              activeWorkspace === option.value
-                ? '!bg-[var(--mobile-segmented-selected-bg)] !text-[var(--mobile-segmented-selected-text)] hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'
-                : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)] hover:text-[color:var(--mobile-ledger-header-text)]'
-            ]"
-            :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
-            :aria-pressed="activeWorkspace === option.value"
-            @click="selectContentTab(option.value)"
-          >
-            <span v-if="option.value === 'journal'" class="relative flex size-4 items-center justify-center">
+          <template #leading="{ item: option, selected }">
+            <span v-if="option.value === 'journal'" class="relative flex size-4 shrink-0 items-center justify-center">
               <UIcon :name="option.icon" class="size-4" aria-hidden="true" />
               <span
                 v-if="hasJournalContent"
                 class="absolute -right-1 -top-1 size-1.5 rounded-full ring-2"
-                :class="activeWorkspace === 'journal'
+                :class="selected
                   ? 'bg-[var(--mobile-segmented-selected-text)] ring-[var(--mobile-segmented-selected-bg)]'
                   : 'bg-primary ring-[var(--mobile-segmented-bg)]'"
                 aria-hidden="true"
@@ -1067,9 +1056,8 @@ watch(metadataControls, (element) => {
               {{ mediaItems.length }}
             </span>
             <UIcon v-else :name="option.icon" class="size-4" aria-hidden="true" />
-            <span>{{ option.label }}</span>
-          </UButton>
-        </div>
+          </template>
+        </MobileSegmentedControl>
       </div>
 
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">

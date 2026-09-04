@@ -41,6 +41,7 @@ const {
   displayName,
   journalCardTintStatusSeriesId,
   journalStatusSeries,
+  lastSyncedAt: preferencesLastSyncedAt,
   homeHabitsShowStatusFilters,
   weekStartsOn,
   examplesDismissed,
@@ -195,7 +196,20 @@ const mobileHeaderDateLabel = computed(() => {
 });
 
 const journalDayEntry = computed(() => getDay(todayKey));
-const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const useLiveJournalDisplay = computed(() => {
+  const snapshot = homePayload.value?.journalDisplay;
+  if (!snapshot) return true;
+  if (!preferencesLastSyncedAt.value) return false;
+  if (!snapshot.updatedAt) return true;
+  return Date.parse(preferencesLastSyncedAt.value) >= Date.parse(snapshot.updatedAt);
+});
+const homeJournalStatusSeries = computed(() => useLiveJournalDisplay.value
+  ? journalStatusSeries.value
+  : homePayload.value?.journalDisplay.statusSeries ?? journalStatusSeries.value);
+const homeJournalTintStatusSeriesId = computed(() => useLiveJournalDisplay.value
+  ? journalCardTintStatusSeriesId.value
+  : homePayload.value?.journalDisplay.tintStatusSeriesId ?? null);
+const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(homeJournalStatusSeries.value));
 const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
 const mobileHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 5));
 const hiddenHomeStatusSeriesCount = computed(() => Math.max(0, enabledHomeStatusSeries.value.length - visibleHomeStatusSeries.value.length));
@@ -206,7 +220,7 @@ const todayJournalAccent = computed(() => {
     color: journal.color,
     statusSeries: enabledHomeStatusSeries.value,
     statusSelections: statusSelectionsDraft.value,
-    preferredSeriesId: journalCardTintStatusSeriesId.value
+    preferredSeriesId: homeJournalTintStatusSeriesId.value
   });
 });
 const activePhases = computed(() => homePayload.value?.activePhases ?? []);
@@ -982,6 +996,8 @@ const handleHabitDayClosed = () => {
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
           :draft-status-selections="statusSelectionsDraft"
+          :status-series="enabledHomeStatusSeries"
+          :tint-status-series-id="homeJournalTintStatusSeriesId"
           :visible-status-series="visibleHomeStatusSeries"
           :hidden-status-series-count="hiddenHomeStatusSeriesCount"
           :has-saved-card-state="hasSavedJournalCardState"
@@ -1048,6 +1064,8 @@ const handleHabitDayClosed = () => {
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
               :draft-status-selections="statusSelectionsDraft"
+              :status-series="enabledHomeStatusSeries"
+              :tint-status-series-id="homeJournalTintStatusSeriesId"
               :visible-status-series="visibleHomeStatusSeries"
               :hidden-status-series-count="hiddenHomeStatusSeriesCount"
               :has-saved-card-state="hasSavedJournalCardState"

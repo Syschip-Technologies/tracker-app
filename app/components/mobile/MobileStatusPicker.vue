@@ -13,8 +13,8 @@ const group = defineModel<string>('group', { required: true })
 const value = defineModel<string>('value', { required: true })
 const haptics = useNativeHaptics()
 
-const selectGroup = (item: StatusItem) => {
-  group.value = item.value
+const selectGroup = (nextGroup: string) => {
+  group.value = nextGroup
   void haptics.selection()
 }
 
@@ -26,20 +26,14 @@ const selectValue = (item: StatusItem) => {
 
 <template>
   <div>
-    <div class="mobile-status-tabs" role="tablist" aria-label="Daily status category">
-      <button
-        v-for="item in props.groups"
-        :key="item.value"
-        type="button"
-        class="mobile-status-tab"
-        role="tab"
-        :data-active="group === item.value"
-        :aria-selected="group === item.value"
-        @click="selectGroup(item)"
-      >
-        {{ item.label }}
-      </button>
-    </div>
+    <MobileSegmentedControl
+      :model-value="group"
+      :items="props.groups"
+      aria-label="Daily status category"
+      kind="tabs"
+      block
+      @update:model-value="selectGroup"
+    />
     <div class="mobile-status-options" role="radiogroup" :aria-label="`${group} value`">
       <button
         v-for="item in props.options"
@@ -58,27 +52,6 @@ const selectValue = (item: StatusItem) => {
 </template>
 
 <style scoped>
-.mobile-status-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid var(--mobile-ledger-divider);
-}
-
-.mobile-status-tab {
-  position: relative;
-  min-height: 40px;
-  padding: 0 3px 6px;
-  border-bottom: 2px solid transparent;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--mobile-ledger-muted);
-}
-
-.mobile-status-tab[data-active="true"] {
-  border-bottom-color: var(--ui-primary);
-  color: var(--ui-primary);
-}
-
 .mobile-status-options {
   display: flex;
   gap: 7px;

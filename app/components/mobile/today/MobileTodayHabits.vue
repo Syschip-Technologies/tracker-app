@@ -59,6 +59,10 @@ const filters: Filter[] = [
 const initialFilter = () => filters.find((filter) => props.summary[filter.count] > 0)?.key ?? 'due-today'
 const activeFilter = ref<HomeHabitBucket>(initialFilter())
 const isSwitchingFilter = ref(false)
+const habitPanel = useTemplateRef<HTMLElement>('habit-panel')
+const animatedPanelHeight = ref<number | null>(null)
+let filterTransitionToken = 0
+let filterTransitionTimer: ReturnType<typeof setTimeout> | null = null
 
 const activeConfig = computed(() => filters.find((filter) => filter.key === activeFilter.value) ?? filters[0]!)
 const previousItemsById = ref<Record<string, { bucket: HomeHabitBucket; index: number; item: HomeHabitSummaryItem }>>({})
@@ -144,10 +148,38 @@ const clearInlineFillTransition = (habitId: string) => {
 
 const chooseFilter = async (filter: Filter) => {
   if (activeFilter.value === filter.key) return
+
+  const panel = habitPanel.value
+  const currentHeight = panel ? Math.ceil(panel.getBoundingClientRect().height) : null
+  if (filterTransitionTimer) {
+    clearTimeout(filterTransitionTimer)
+    filterTransitionTimer = null
+  }
+  const transitionToken = ++filterTransitionToken
   isSwitchingFilter.value = true
+  if (currentHeight !== null) animatedPanelHeight.value = currentHeight
   activeFilter.value = filter.key
   await nextTick()
-  isSwitchingFilter.value = false
+
+  const nextPanel = habitPanel.value
+  if (!nextPanel || currentHeight === null) {
+    animatedPanelHeight.value = null
+    isSwitchingFilter.value = false
+    void haptics.selection()
+    return
+  }
+
+  const content = nextPanel.firstElementChild as HTMLElement | null
+  const targetHeight = Math.ceil(content?.getBoundingClientRect().height ?? nextPanel.scrollHeight)
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  if (transitionToken !== filterTransitionToken) return
+  animatedPanelHeight.value = targetHeight
+  filterTransitionTimer = setTimeout(() => {
+    if (transitionToken !== filterTransitionToken) return
+    animatedPanelHeight.value = null
+    isSwitchingFilter.value = false
+    filterTransitionTimer = null
+  }, 240)
   void haptics.selection()
 }
 
@@ -219,6 +251,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  if (filterTransitionTimer) clearTimeout(filterTransitionTimer)
   for (const timer of resolutionTimers.values()) clearTimeout(timer)
   resolutionTimers.clear()
   for (const timer of inlineFillTimers.values()) clearTimeout(timer)
@@ -265,7 +298,10 @@ const openHabit = (habitId: string) => {
       </div>
 
       <div
+        ref="habit-panel"
         class="[overflow-anchor:none]"
+        :class="animatedPanelHeight === null ? '' : 'overflow-hidden transition-[height] duration-200 ease-out motion-reduce:transition-none'"
+        :style="animatedPanelHeight === null ? undefined : { height: `${animatedPanelHeight}px` }"
         :role="props.showStatusFilters ? 'tabpanel' : undefined"
         :data-filtered="props.showStatusFilters"
         :aria-labelledby="props.showStatusFilters ? `mobile-today-habit-filter-${activeFilter}` : undefined"

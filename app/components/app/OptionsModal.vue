@@ -1343,7 +1343,7 @@ const sendNativePushTest = async () => {
                 <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Streak pill</label>
-                    <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
+                    <UTooltip text="Show continuous streaks for habits." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>
