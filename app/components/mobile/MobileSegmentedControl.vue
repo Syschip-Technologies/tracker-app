@@ -11,9 +11,11 @@ const props = withDefaults(defineProps<{
   items: ReadonlyArray<SegmentedItem>
   ariaLabel: string
   block?: boolean
+  compact?: boolean
   kind?: 'choice' | 'tabs'
 }>(), {
   block: false,
+  compact: false,
   kind: 'choice'
 })
 
@@ -34,7 +36,7 @@ function segmentButtonClass(value: T) {
   return [
     'rounded-md transition-[background-color,color,box-shadow] duration-200 motion-reduce:transition-none',
     props.block
-      ? 'min-h-9 min-w-0 flex-1 justify-center whitespace-normal px-3 py-2 text-center text-xs leading-tight'
+      ? `min-h-9 min-w-0 flex-1 justify-center whitespace-normal px-2.5 py-2 text-center leading-snug ${props.compact ? 'text-[9px]' : 'text-xs'}`
       : 'min-h-8 min-w-0 whitespace-normal px-2.5 py-1.5 text-center text-[11px] leading-tight',
     selected
       ? 'bg-[var(--mobile-segmented-selected-bg)] text-[var(--mobile-segmented-selected-text)] shadow-xs hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'

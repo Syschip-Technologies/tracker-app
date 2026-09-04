@@ -96,6 +96,17 @@ const cadenceUnits = [
   { label: 'month', value: 'month' }
 ]
 
+const oncePerDayToggleCopy = computed(() => oncePerDay.value
+  ? {
+      title: 'One check per day',
+      description: 'The day is marked as done or not done.',
+      example: 'e.g. Sleep by 11'
+    }
+  : {
+      title: 'Count each time',
+      description: 'Each time you do it counts toward your goal.',
+      example: 'e.g. Drink water'
+    })
 const isDailyOncePerDay = computed(() => oncePerDay.value
   && booleanInterval.value === 1
   && booleanUnit.value === 'day')
@@ -605,7 +616,7 @@ async function saveHabit() {
               <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" aria-label="Period" />
             </div>
           </section>
-          <div class="mobile-habit-toggle-row"><div><strong>One check per day</strong><p>The day is marked as done or not done.</p><p>e.g. Sleep by 11</p></div><USwitch v-model="oncePerDay" aria-label="Use one check per day" /></div>
+          <div class="mobile-habit-toggle-row"><div><strong>{{ oncePerDayToggleCopy.title }}</strong><p>{{ oncePerDayToggleCopy.description }}</p><p>{{ oncePerDayToggleCopy.example }}</p></div><USwitch v-model="oncePerDay" :aria-label="oncePerDay ? 'Use one check per day' : 'Count each time you do it'" /></div>
         </template>
         <template v-else>
           <div class="mobile-habit-measure-panel">
@@ -700,6 +711,7 @@ async function saveHabit() {
               ]"
               aria-label="Missed entry behavior"
               block
+              compact
             />
           </UFormField>
         </div>
