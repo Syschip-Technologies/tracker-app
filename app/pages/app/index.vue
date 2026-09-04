@@ -10,6 +10,7 @@ import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeJournalAccent } from '~/utils/homeAccent';
 import { todayKey as resolveTodayKey } from '~/utils/dates';
+import type { HabitResolutionMotion } from '~/types/habitMotion';
 
 definePageMeta({ appView: 'home' });
 
@@ -73,7 +74,7 @@ const habitDayModalOpen = ref(false);
 const habitDayOpeningId = ref<string | null>(null);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
-const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
+const homeHabitResolutionMotions = ref<Record<string, HabitResolutionMotion>>({});
 const pendingMobileHabitReconciliations = new Set<string>();
 const habitDayModalClosing = ref(false);
 const closingHabitDayId = ref<string | null>(null);
@@ -459,9 +460,19 @@ const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: H
   const progressChanged = Math.abs(previousItem.progressFill - nextItem.progressFill) > 0.001;
   if (previousItem.bucket === nextItem.bucket && (!useMobileShell.value || !progressChanged)) return;
 
-  homeHabitCompletionAnimationTokens.value = {
-    ...homeHabitCompletionAnimationTokens.value,
-    [habitId]: (homeHabitCompletionAnimationTokens.value[habitId] ?? 0) + 1
+  const previousMotion = homeHabitResolutionMotions.value[habitId];
+  homeHabitResolutionMotions.value = {
+    ...homeHabitResolutionMotions.value,
+    [habitId]: {
+      token: (previousMotion?.token ?? 0) + 1,
+      fromProgress: previousItem.progressFill * 100,
+      toProgress: nextItem.progressFill * 100,
+      outcome: nextItem.bucket === 'completed'
+        ? 'completed'
+        : nextItem.bucket === 'behind'
+          ? 'behind'
+          : 'progress'
+    }
   };
 };
 
@@ -982,7 +993,7 @@ const handleHabitDayClosed = () => {
           v-if="showHomeHabitsCard"
           :summary="homePayload.habits"
           :empty-dismissed="zeroHabitsPromptDismissed"
-          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :resolution-motions="homeHabitResolutionMotions"
           :show-status-filters="homeHabitsShowStatusFilters"
           @open-habit="openHabitDayForToday"
           @add-habit="openHabitComposer"
@@ -1027,7 +1038,7 @@ const handleHabitDayClosed = () => {
         <HomeHabitsCard
           v-if="hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
-          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :resolution-motions="homeHabitResolutionMotions"
           :empty-dismissed="zeroHabitsPromptDismissed"
           :show-status-filters="homeHabitsShowStatusFilters"
           page-to="/app/habits"
@@ -1039,7 +1050,7 @@ const handleHabitDayClosed = () => {
         <HomeHabitsCard
           v-if="!hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
-          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :resolution-motions="homeHabitResolutionMotions"
           :empty-dismissed="zeroHabitsPromptDismissed"
           :show-status-filters="homeHabitsShowStatusFilters"
           page-to="/app/habits"
@@ -1087,7 +1098,7 @@ const handleHabitDayClosed = () => {
               v-if="hasResurfacing && showHomeHabitsCard"
               class="home-dashboard-order-habits"
               :summary="homePayload.habits"
-              :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+              :resolution-motions="homeHabitResolutionMotions"
               :empty-dismissed="zeroHabitsPromptDismissed"
               :show-status-filters="homeHabitsShowStatusFilters"
               page-to="/app/habits"
@@ -1131,7 +1142,7 @@ const handleHabitDayClosed = () => {
               v-else-if="showHomeHabitsCard"
               class="home-dashboard-order-habits"
               :summary="homePayload.habits"
-              :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+              :resolution-motions="homeHabitResolutionMotions"
               :empty-dismissed="zeroHabitsPromptDismissed"
               :show-status-filters="homeHabitsShowStatusFilters"
               page-to="/app/habits"

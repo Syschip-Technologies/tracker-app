@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
+import type { HabitResolutionMotion } from '~/types/habitMotion';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
 type DisplayHabitItem = HomeHabitSummaryItem & {
@@ -15,13 +16,14 @@ type ResolutionTransition = {
   targetBucket: 'completed' | 'behind';
 };
 
-const COMPLETION_HANDOFF_MS = 1680;
+const COMPLETION_HANDOFF_MS = 900;
+const prefersReducedMotion = () => import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const props = withDefaults(defineProps<{
   summary: HomeHabitsSummary;
   pageTo: string;
   wide?: boolean;
-  completionAnimationTokens?: Record<string, number>;
+  resolutionMotions?: Record<string, HabitResolutionMotion>;
   emptyDismissed?: boolean;
   showStatusFilters?: boolean;
 }>(), {
@@ -37,6 +39,7 @@ const emit = defineEmits<{
 const previousItemsById = ref<Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }>>({});
 const completionTransitions = ref<Record<string, ResolutionTransition>>({});
 const completionTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+const usedResolutionTokens = new Map<string, number>();
 
 const displaySections = computed<Array<{
   key: SectionKey;
@@ -134,8 +137,8 @@ function clearCompletionTransition(habitId: string) {
 }
 
 watch(
-  () => [props.summary, props.completionAnimationTokens ?? {}] as const,
-  ([summary]) => {
+  () => [props.summary, props.resolutionMotions ?? {}] as const,
+  ([summary, resolutionMotions]) => {
     const nextItemsById: Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }> = {};
     const sectionEntries: Array<{ key: SectionKey; items: HomeHabitSummaryItem[] }> = [
       { key: 'due-today', items: summary.dueToday },
@@ -151,11 +154,18 @@ watch(
     }
 
     const previousMap = previousItemsById.value;
+    for (const [habitId, transition] of Object.entries({ ...completionTransitions.value })) {
+      const latest = nextItemsById[habitId];
+      if (!latest || latest.bucket !== transition.targetBucket) clearCompletionTransition(habitId);
+    }
 
     for (const completedItem of summary.completed) {
       const previous = previousMap[completedItem.habitId];
+      const motion = resolutionMotions[completedItem.habitId];
+      const animationToken = motion?.token ?? 0;
       if (!previous || previous.bucket === 'completed' || completionTransitions.value[completedItem.habitId]) continue;
       if (previous.bucket !== 'due-today' && previous.bucket !== 'in-progress' && previous.bucket !== 'behind') continue;
+      if (motion?.outcome !== 'completed' || animationToken <= (usedResolutionTokens.get(completedItem.habitId) ?? 0)) continue;
 
       completionTransitions.value = {
         ...completionTransitions.value,
@@ -166,17 +176,21 @@ watch(
           targetBucket: 'completed'
         }
       };
+      usedResolutionTokens.set(completedItem.habitId, animationToken);
 
       const timeoutId = setTimeout(() => {
         clearCompletionTransition(completedItem.habitId);
-      }, COMPLETION_HANDOFF_MS);
+      }, prefersReducedMotion() ? 0 : COMPLETION_HANDOFF_MS);
       completionTimeouts.set(completedItem.habitId, timeoutId);
     }
 
     for (const behindItem of summary.behind) {
       const previous = previousMap[behindItem.habitId];
+      const motion = resolutionMotions[behindItem.habitId];
+      const animationToken = motion?.token ?? 0;
       if (!previous || previous.bucket === 'behind' || completionTransitions.value[behindItem.habitId]) continue;
       if (previous.bucket !== 'due-today' && previous.bucket !== 'in-progress' && previous.bucket !== 'completed') continue;
+      if (motion?.outcome !== 'behind' || animationToken <= (usedResolutionTokens.get(behindItem.habitId) ?? 0)) continue;
 
       completionTransitions.value = {
         ...completionTransitions.value,
@@ -187,15 +201,12 @@ watch(
           targetBucket: 'behind'
         }
       };
+      usedResolutionTokens.set(behindItem.habitId, animationToken);
 
       const timeoutId = setTimeout(() => {
         clearCompletionTransition(behindItem.habitId);
-      }, COMPLETION_HANDOFF_MS);
+      }, prefersReducedMotion() ? 0 : COMPLETION_HANDOFF_MS);
       completionTimeouts.set(behindItem.habitId, timeoutId);
-    }
-
-    for (const habitId of Object.keys(completionTransitions.value)) {
-      if (!nextItemsById[habitId]) clearCompletionTransition(habitId);
     }
 
     previousItemsById.value = nextItemsById;
@@ -480,7 +491,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   inset: 0;
   border-radius: inherit;
   opacity: 0;
-  animation: homeHabitResolutionRingFade 1680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: homeHabitResolutionRingFade 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .home-habit-resolution-ring-success {
@@ -501,30 +512,11 @@ const habitsCardStyle = computed<CSSProperties>(() => {
     0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
     inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
   opacity: 0;
-  animation: homeHabitResolutionBorderPulse 1480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.home-habit-resolution-ring::after {
-  content: '';
-  position: absolute;
-  top: 8%;
-  bottom: 8%;
-  left: -34%;
-  width: 40%;
-  border-radius: inherit;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    color-mix(in srgb, white 52%, transparent) 42%,
-    transparent 74%
-  );
-  opacity: 0;
-  transform: translateX(0) skewX(-16deg);
-  animation: homeHabitResolutionSheen 1120ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+  animation: homeHabitResolutionBorderPulse 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .home-habit-completion-dot {
-  animation: homeHabitCompletionDotPulse 1080ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: homeHabitCompletionDotPulse 620ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .home-habit-completion-dot-success {
@@ -537,7 +529,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 .v-move,
 .v-enter-active,
 .v-leave-active {
-  transition: all 360ms ease;
+  transition: all 280ms ease;
 }
 
 .v-enter-from {
@@ -577,20 +569,6 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   }
 }
 
-@keyframes homeHabitResolutionSheen {
-  0% {
-    opacity: 0;
-    transform: translateX(0) skewX(-16deg);
-  }
-  18% {
-    opacity: 0.48;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(360%) skewX(-16deg);
-  }
-}
-
 @keyframes homeHabitResolutionRingFade {
   0% {
     opacity: 0;
@@ -616,6 +594,23 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   }
   58% {
     transform: scale(1.16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-habit-resolution-ring,
+  .home-habit-resolution-ring::before,
+  .home-habit-completion-dot,
+  .v-move,
+  .v-enter-active,
+  .v-leave-active {
+    animation: none;
+    transition: none;
+  }
+
+  .home-habit-resolution-ring,
+  .home-habit-resolution-ring::before {
+    opacity: 1;
   }
 }
 </style>

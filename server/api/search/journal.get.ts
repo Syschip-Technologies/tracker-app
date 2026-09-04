@@ -48,6 +48,7 @@ type SearchRow = {
   summary: string;
   journalEntry: string | null;
   tagIdsJson: string | null;
+  mediaCount: number;
 };
 
 type SearchResultTag = {
@@ -87,7 +88,8 @@ const normalizeSearchRow = (row: unknown): SearchRow | null => {
       score: toNumberValue(row[3]),
       summary: toStringValue(row[4]),
       journalEntry: toNullableString(row[5]),
-      tagIdsJson: toNullableString(row[6])
+      tagIdsJson: toNullableString(row[6]),
+      mediaCount: toNumberValue(row[7])
     };
   }
 
@@ -102,7 +104,8 @@ const normalizeSearchRow = (row: unknown): SearchRow | null => {
     score: toNumberValue(readField(source, ['score', 3])),
     summary: toStringValue(readField(source, ['summary', 4])),
     journalEntry: toNullableString(readField(source, ['journal_entry', 'journalEntry', 5])),
-    tagIdsJson: toNullableString(readField(source, ['tag_ids_json', 'tagIdsJson', 6]))
+    tagIdsJson: toNullableString(readField(source, ['tag_ids_json', 'tagIdsJson', 6])),
+    mediaCount: toNumberValue(readField(source, ['media_count', 'mediaCount', 7]))
   };
 };
 
@@ -116,6 +119,10 @@ const parseTagIds = (raw: string | null): string[] => {
     return [];
   }
 };
+
+const hasLongJournalEntry = (value: string | null): boolean => (
+  Boolean(value?.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim())
+);
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -175,7 +182,13 @@ export default defineEventHandler(async (event) => {
               bm25(days_fts) AS score,
               d.summary AS summary,
               d.journal_entry AS journal_entry,
-              d.tag_ids_json AS tag_ids_json
+              d.tag_ids_json AS tag_ids_json,
+              (
+                SELECT COUNT(*)
+                FROM day_media dm
+                WHERE dm.user_id = d.user_id
+                  AND dm.day_date = d.date
+              ) AS media_count
             FROM days_fts
             JOIN days d ON d.rowid = days_fts.rowid
             WHERE d.user_id = ${userId}

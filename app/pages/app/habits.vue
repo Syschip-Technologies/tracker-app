@@ -20,6 +20,7 @@ import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
+import type { HabitResolutionMotion, HabitResolutionOutcome } from '~/types/habitMotion';
 
 definePageMeta({ appView: 'habits' });
 
@@ -62,6 +63,8 @@ const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStart
 const modalOpen = ref(false);
 const modalHabit = ref<Habit | null>(null);
 const modalDate = ref<string | null>(null);
+const modalResolutionBaseline = ref<HabitCardSummary | null>(null);
+const mobileHabitResolutionMotions = ref<Record<string, HabitResolutionMotion>>({});
 const chartOpen = ref(false);
 const chartHabit = ref<Habit | null>(null);
 const deleteConfirmOpen = ref(false);
@@ -1328,6 +1331,7 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
   try {
     const period = getHabitPeriodBounds(habit, dateKey, { weekStartsOn: weekStartsOn.value })
     await fetchEntries([habitId], { from: period.start, to: period.end }, { force: true });
+    modalResolutionBaseline.value = cards.value.find(card => card.habit.id === habitId) ?? null;
     modalHabit.value = habit;
     modalDate.value = dateKey;
     modalOpen.value = true;
@@ -1579,7 +1583,10 @@ async function updateModalDate(dateKey: string | null) {
   const period = getHabitPeriodBounds(habit, dateKey, { weekStartsOn: weekStartsOn.value })
   try {
     await fetchEntries([habit.id], { from: period.start, to: period.end }, { force: true })
-    if (request === modalDateRequest && modalHabit.value?.id === habit.id) modalDate.value = dateKey
+    if (request === modalDateRequest && modalHabit.value?.id === habit.id) {
+      modalDate.value = dateKey
+      modalResolutionBaseline.value = cards.value.find(card => card.habit.id === habit.id) ?? null
+    }
   } catch (error) {
     if (request !== modalDateRequest) return
     console.error('[Habits] failed to refresh the selected day', error)
@@ -1623,8 +1630,50 @@ async function confirmDeleteHabit(habit: Habit) {
   }
 }
 
+function progressForDate(card: HabitCardSummary, dateKey: string | null) {
+  const period = dateKey
+    ? card.historyItems.find(item => dateKey >= item.startDate && dateKey <= item.endDate)
+    : null
+  const progress = period?.progress ?? card.progress
+  return {
+    fill: Math.min(100, Math.max(0, progress.ring.ratio * 100)),
+    tone: progress.ring.tone
+  }
+}
+
 function handleSaved() {
-  // HabitDayModal updates the local entries cache directly.
+  // HabitDayModal has already committed the authoritative entry to the shared cache.
+  const habitId = modalHabit.value?.id
+  if (!habitId) return
+  const previousCard = modalResolutionBaseline.value
+  const nextCard = cards.value.find(card => card.habit.id === habitId) ?? null
+  if (!previousCard || !nextCard) {
+    modalResolutionBaseline.value = nextCard
+    return
+  }
+
+  const previous = progressForDate(previousCard, modalDate.value)
+  const next = progressForDate(nextCard, modalDate.value)
+  const progressChanged = Math.abs(previous.fill - next.fill) > 0.001
+  const toneChanged = previous.tone !== next.tone
+  if (progressChanged || toneChanged) {
+    const outcome: HabitResolutionOutcome = next.tone === 'success' && previous.tone !== 'success'
+      ? 'completed'
+      : next.tone === 'error' && previous.tone !== 'error'
+        ? 'behind'
+        : 'progress'
+    const previousMotion = mobileHabitResolutionMotions.value[habitId]
+    mobileHabitResolutionMotions.value = {
+      ...mobileHabitResolutionMotions.value,
+      [habitId]: {
+        token: (previousMotion?.token ?? 0) + 1,
+        fromProgress: previous.fill,
+        toProgress: next.fill,
+        outcome
+      }
+    }
+  }
+  modalResolutionBaseline.value = nextCard
 }
 </script>
 
@@ -1647,6 +1696,7 @@ function handleSaved() {
         :history-error-by-habit="mobileHistoryErrorByHabit"
         :history-visible-count-by-habit="mobileHistoryLimitByHabit"
         :initial-history-visible-count="MOBILE_HISTORY_INITIAL_PERIODS"
+        :resolution-motions="mobileHabitResolutionMotions"
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openMobileHabitLog"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { HabitCardSummary, HabitSectionKey } from '~/components/habits/habitCardModels'
 import { getSectionMetricCharacterCount } from './mobileHabitRowPresentation'
+import type { HabitResolutionMotion } from '~/types/habitMotion'
 
 type HabitSection = {
   key: HabitSectionKey
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<{
   historyVisibleCountByHabit?: Record<string, number>
   initialHistoryVisibleCount?: number
   deletedHabitId?: string | null
+  resolutionMotions?: Record<string, HabitResolutionMotion>
 }>(), {
   divideIntoSections: true
 })
@@ -247,6 +249,7 @@ watch(() => props.deletedHabitId, (deletedHabitId) => {
         ? props.historyVisibleCountByHabit?.[selected.habit.id] ?? props.initialHistoryVisibleCount ?? 5
         : props.initialHistoryVisibleCount ?? 5"
       :show-streak-pill="props.showStreakPill"
+      :resolution-motion="selected ? props.resolutionMotions?.[selected.habit.id] ?? null : null"
       @log="emit('log', $event)"
       @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
       @navigate-older="selected && emit('navigateOlderPeriod', selected.habit.id)"

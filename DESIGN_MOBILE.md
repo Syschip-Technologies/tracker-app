@@ -6,7 +6,7 @@ Read [DESIGN.md](DESIGN.md) first. For Capacitor/mobile work, find the closest p
 
 | Pattern | Canonical owner | Contract |
 | --- | --- | --- |
-| Native frame/navigation | `app/components/mobile/MobileAppShell.vue`, `app/components/mobile/MobileBottomTabs.vue`, `app/composables/useNativeCapabilities.ts` | Own safe areas, app frame, bottom navigation/content clearance, and runtime system-bar contrast. Pages must not simulate native insets or set system-bar styles. |
+| Native frame/navigation | `app/components/mobile/MobileAppShell.vue`, `app/components/mobile/MobileBottomTabs.vue`, `app/composables/useNativeCapabilities.ts` | Own safe areas, app frame, bottom navigation/content clearance, and runtime system-bar contrast. Keep system bars visible for ordinary app screens; pages must not simulate native insets or set system-bar styles. |
 | Root tab header | `app/components/mobile/journal/MobileJournalHeader.vue`, `app/components/mobile/habits/MobileHabitsHeader.vue`, `app/components/mobile/settings/MobileSettingsHeader.vue`; `.mobile-root-tab-header` in `app/assets/css/main.css` | Shared 60px content height, ledger-header tokens, border, title alignment, safe-area handling, and the same owner for loaded/loading states. |
 | Secondary page header | `app/components/mobile/MobileFullscreenHeader.vue`, nested `MobileSettingsHeader.vue`; `.mobile-secondary-header*` in `app/assets/css/main.css` | Manage/search/settings/editor pages use the neutral card surface and balanced 11px vertical rhythm. Keep branded color for root tabs and content-detail headers such as individual habits. |
 | Page gutters | `--mobile-page-x` and native safe-area variables in `app/assets/css/main.css` | Use the shared page/sheet inset; do not hardcode substitute edge spacing. |
