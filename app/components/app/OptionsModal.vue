@@ -238,6 +238,10 @@ const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
   get: () => journalCardStatusColoringMode.value as JournalCardStatusColoringMode,
   set: (value) => commitOption(() => setJournalCardStatusColoringMode(value))
 });
+const journalCardUsesTint = computed(() => (
+  journalCardStatusColoringMode.value === 'tint'
+  || journalCardStatusColoringMode.value === 'both'
+));
 
 const enabledJournalStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const journalTintStatusOptions = computed(() => enabledJournalStatusSeries.value.map((series) => ({
@@ -1109,7 +1113,7 @@ const sendNativePushTest = async () => {
                     class="w-fit min-w-0"
                   />
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                <div v-if="journalCardUsesTint" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Tint source</label>
                     <UTooltip text="This status determines the tint color for the Today journal card and for tinted cards in Journal." :content="{ side: 'top' }">

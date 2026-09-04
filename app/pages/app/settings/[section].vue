@@ -90,6 +90,7 @@ const coloringItems = [
   { label: 'Dots + tint', value: 'both' },
   { label: 'None', value: 'none' }
 ]
+const journalCardUsesTint = computed(() => ['tint', 'both'].includes(preferences.journalCardStatusColoringMode.value))
 const descriptionItems = [
   { label: 'Events + phases', value: 'both' },
   { label: 'Events only', value: 'events' },
@@ -345,10 +346,10 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Status coloring">
-          <MobileSettingsControlRow title="Status coloring" description="Choose whether journal cards show status dots, a status-based card tint, both, or neither.">
+          <MobileSettingsControlRow title="Status coloring" description="Choose whether saved statuses appear in Journal as dots, a tinted day, both, or neither.">
             <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Tint source" description="This status sets the tint color for the Today journal card and tinted cards in Journal.">
+          <MobileSettingsControlRow v-if="journalCardUsesTint" title="Tint source" description="Choose which status group colors tinted days in Journal and the journal card on Today.">
             <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
             <span v-else class="max-w-[145px] text-right text-[11px] leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
           </MobileSettingsControlRow>
@@ -356,7 +357,7 @@ onMounted(() => {
         <section class="space-y-1.5">
           <div class="flex min-h-7 items-center justify-center gap-1">
             <p class="mobile-section-label !mb-0">Status groups</p>
-            <MobileSettingsInfoButton plain text="Enable, reorder, and edit the status groups used by Journal and Today." label="About status groups" />
+            <MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
           </div>
           <div ref="statusListEl" class="mobile-group">
             <div v-for="series in statusSeriesOrder" :key="series.id" class="mobile-reorder-row flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0" :data-mobile-reorder-id="series.id" :data-dragging="statusReorder.activeId.value === series.id">
@@ -406,10 +407,10 @@ onMounted(() => {
 
       <template v-else-if="section === 'habits'">
         <MobileRowGroup label="Habit rows">
-          <MobileSettingsControlRow title="Divide into sections" description="Split habits into sections based on their completion status.">
+          <MobileSettingsControlRow title="Divide into sections" description="Group the Habits list into Due today, In progress, Done, and Behind sections.">
             <USwitch :model-value="preferences.mobileHabitsDivideIntoSections.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setMobileHabitsDivideIntoSections(Boolean($event)))" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Streak pill" description="Show the streak indicator on habit cards.">
+          <MobileSettingsControlRow title="Streak pill" description="Show each current streak beside its habit in the Habits list.">
             <USwitch :model-value="preferences.habitsShowStreakPill.value" aria-label="Show streak pill" @update:model-value="commit(() => preferences.setHabitsShowStreakPill(Boolean($event)))" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
@@ -417,10 +418,10 @@ onMounted(() => {
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
-          <MobileSettingsControlRow title="Show life progress" description="Show the progress bar under Life So Far. Phase and memory counts stay visible.">
+          <MobileSettingsControlRow title="Show life progress" description="Show the life progress bar in My Story. Phase and memory counts remain visible.">
             <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Show descriptions" description="Choose which My Story cards show description snippets.">
+          <MobileSettingsControlRow title="Show descriptions" description="Choose which event and phase cards show description previews in My Story.">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
@@ -435,7 +436,7 @@ onMounted(() => {
           <MobileSettingsField label="Display name" for-id="settings-display-name">
             <UInput id="settings-display-name" v-model="profileDraft.displayName" maxlength="80" autocomplete="name" size="lg" />
           </MobileSettingsField>
-          <MobileSettingsField label="Birth date" for-id="settings-birth-date" description="Changing this re-anchors My Story without deleting memories.">
+          <MobileSettingsField label="Birth date" for-id="settings-birth-date" description="Changing this shifts the My Story timeline without deleting any memories.">
             <DatePopoverPicker
               id="settings-birth-date"
               v-model="profileDraft.birthDate"
@@ -449,7 +450,7 @@ onMounted(() => {
           </MobileSettingsField>
         </MobileRowGroup>
         <MobileRowGroup label="My Story">
-          <MobileSettingsField label="Life span estimate" for-id="settings-lifespan" description="Used only for the optional life progress bar in My Story.">
+          <MobileSettingsField label="Life span estimate" for-id="settings-lifespan" description="Used only to estimate the optional life progress bar in My Story.">
             <div class="flex items-center gap-2">
               <UInput id="settings-lifespan" v-model.number="profileDraft.lifespan" type="number" min="40" max="130" inputmode="numeric" class="w-28" size="lg" />
               <span class="text-sm text-muted">years</span>
