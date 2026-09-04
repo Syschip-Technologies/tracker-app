@@ -94,7 +94,21 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
               class="block w-full min-w-0 max-w-none border-b border-[color:var(--mobile-ledger-divider)] px-3.5 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)]"
               @click="emit('select', result)"
             >
-              <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>
+              <div class="flex min-w-0 items-center gap-2">
+                <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>
+                <UIcon
+                  v-if="(result.mediaCount ?? 0) > 0"
+                  name="i-lucide-camera"
+                  class="size-3 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <UIcon
+                  v-if="result.hasJournalEntry"
+                  name="i-lucide-notebook-pen"
+                  class="size-3 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              </div>
               <p class="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-[color:var(--mobile-ledger-text)]">
                 <template v-for="(segment, index) in result.segments" :key="index"><mark v-if="segment.match" class="rounded bg-primary/15 px-0.5 text-inherit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
               </p>

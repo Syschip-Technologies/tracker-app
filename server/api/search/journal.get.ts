@@ -206,7 +206,13 @@ export default defineEventHandler(async (event) => {
               0 AS score,
               d.summary AS summary,
               d.journal_entry AS journal_entry,
-              d.tag_ids_json AS tag_ids_json
+              d.tag_ids_json AS tag_ids_json,
+              (
+                SELECT COUNT(*)
+                FROM day_media dm
+                WHERE dm.user_id = d.user_id
+                  AND dm.day_date = d.date
+              ) AS media_count
             FROM days d
             WHERE d.user_id = ${userId}
               AND EXISTS (
@@ -252,7 +258,8 @@ export default defineEventHandler(async (event) => {
       journalSnippet: existing.journalSnippet ?? normalized.journalSnippet,
       summary: existing.summary || normalized.summary,
       journalEntry: existing.journalEntry ?? normalized.journalEntry,
-      tagIdsJson: existing.tagIdsJson ?? normalized.tagIdsJson
+      tagIdsJson: existing.tagIdsJson ?? normalized.tagIdsJson,
+      mediaCount: Math.max(existing.mediaCount, normalized.mediaCount)
     });
   }
 
@@ -288,7 +295,9 @@ export default defineEventHandler(async (event) => {
       matchKind,
       tagIds,
       tags,
-      matchedTagIds: matchedIds
+      matchedTagIds: matchedIds,
+      hasJournalEntry: hasLongJournalEntry(row.journalEntry),
+      mediaCount: row.mediaCount
     };
   });
 
