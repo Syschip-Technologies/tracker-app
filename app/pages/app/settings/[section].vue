@@ -43,7 +43,8 @@ const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
 const user = useSupabaseUser()
 const { isDemoMode } = useDemoMode()
-const { isNative, isPreview } = useMobileShellRuntime()
+const { isNative, isPreview, useMobileShell } = useMobileShellRuntime()
+const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
 const todayKey = useTodayKeyState()
 
 const backTo = '/app/settings'
@@ -326,15 +327,15 @@ onMounted(() => {
             <MobileSegmentedControl :model-value="preferences.theme.value" :items="themeItems" aria-label="Theme mode" @update:model-value="updateTheme" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Base palette">
-            <USelect :model-value="neutralPaletteModel" :items="paletteItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Base palette" @update:model-value="updatePalette" />
+            <USelect :model-value="neutralPaletteModel" :items="paletteItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Base palette" @update:model-value="updatePalette" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Typography">
           <MobileSettingsControlRow title="Body font">
-            <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Body font" @update:model-value="updateBodyFont" />
+            <USelect :model-value="preferences.bodyFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Body font" @update:model-value="updateBodyFont" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Title font">
-            <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Title font" @update:model-value="updateTitleFont" />
+            <USelect :model-value="preferences.titleFont.value" :items="fontItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Title font" @update:model-value="updateTitleFont" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
       </template>
@@ -347,10 +348,10 @@ onMounted(() => {
         </MobileRowGroup>
         <MobileRowGroup label="Status coloring">
           <MobileSettingsControlRow title="Status coloring" description="Choose whether saved statuses appear in Journal as dots, a tinted day, both, or neither.">
-            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
+            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow v-if="journalCardUsesTint" title="Tint source" description="Choose which status group colors tinted days in Journal and the journal card on Today.">
-            <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
+            <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
             <span v-else class="max-w-[145px] text-right text-[11px] leading-snug text-[var(--mobile-ledger-muted)]">Enable a status group first.</span>
           </MobileSettingsControlRow>
         </MobileRowGroup>
@@ -422,7 +423,7 @@ onMounted(() => {
             <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Show descriptions" description="Choose which event and phase cards show description previews in My Story.">
-            <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
+            <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
       </template>

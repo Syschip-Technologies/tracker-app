@@ -10,6 +10,7 @@ export function useAddHabit() {
   const targetHabit = useState<any | null>(ADD_HABIT_TARGET_KEY, () => null);
   const hasEntries = useState<boolean>(ADD_HABIT_HAS_ENTRIES_KEY, () => false);
   const requestRevision = useState<number>(ADD_HABIT_REQUEST_REVISION_KEY, () => 0);
+  const mobileHabitDetail = useMobileHabitDetailRequest();
 
   const beginRequest = () => {
     requestRevision.value += 1;
@@ -21,6 +22,9 @@ export function useAddHabit() {
   };
 
   const openCreate = () => {
+    // A new-habit flow belongs to the list, not to any detail surface that may
+    // still be mounted underneath a manager or another fullscreen surface.
+    mobileHabitDetail.close();
     mode.value = 'create';
     targetHabit.value = null;
     hasEntries.value = false;

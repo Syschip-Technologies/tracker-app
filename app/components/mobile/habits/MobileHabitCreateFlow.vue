@@ -15,6 +15,8 @@ const route = useRoute()
 const today = useTodayKeyState()
 const { weekStartsOn } = useUserPreferences()
 const toast = useToast()
+const { useMobileShell } = useMobileShellRuntime()
+const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
 
 const flowOpen = computed({
   get: () => isOpen.value,
@@ -55,6 +57,8 @@ const stepSwipeOffset = ref(0)
 const stepSwipeActive = ref(false)
 let stepSwipe: StepSwipe | null = null
 let suppressSwipeClick = false
+
+useMobileOverlayBack(discardOpen, () => { discardOpen.value = false })
 
 const steps = Array.from({ length: 5 }, (_, index) => index + 1)
 const measurementCategories = [
@@ -281,6 +285,15 @@ function requestClose() {
   close()
 }
 
+function handleNativeBack() {
+  if (saving.value) return
+  if (step.value > 1) {
+    back()
+    return
+  }
+  requestClose()
+}
+
 function discard() {
   discardOpen.value = false
   reset()
@@ -485,12 +498,12 @@ async function saveHabit() {
 </script>
 
 <template>
-  <MobileFullscreenModal
+  <MobileFullscreenSurface
     v-model:open="flowOpen"
     layer="raised"
     :title="isEditMode ? 'Edit Habit' : 'New Habit'"
     :description="isEditMode ? 'Review and update this habit step by step' : 'Set up this habit step by step'"
-    :dismissible="false"
+    :native-back="handleNativeBack"
   >
     <template #header>
       <div class="mobile-habit-wizard-header mobile-surface-boundary-bottom">
@@ -567,7 +580,7 @@ async function saveHabit() {
               <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
               <span>{{ booleanCount === 1 ? 'time' : 'times' }} every</span>
               <UInput v-model.number="booleanInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Interval" />
-              <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" aria-label="Period" />
+              <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" aria-label="Period" />
             </div>
           </section>
           <div class="mobile-habit-toggle-row"><div><strong>One check per day</strong><p>The day is marked as done or not done.</p><p>e.g. Sleep by 11</p></div><USwitch v-model="oncePerDay" aria-label="Use one check per day" /></div>
@@ -579,7 +592,7 @@ async function saveHabit() {
                 <strong>Measure</strong>
                 <p>Choose the kind of progress you will enter.</p>
               </div>
-              <USelect v-model="measurementCategory" :items="measurementCategories" value-key="value" label-key="label" size="sm" class="mobile-habit-measure-field mobile-habit-measure-select" aria-label="What will you measure?" />
+              <USelect v-model="measurementCategory" :items="measurementCategories" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="mobile-habit-measure-field mobile-habit-measure-select" aria-label="What will you measure?" />
               <USelect
                 v-if="measurementCategory === 'count'"
                 v-model="quantityPreset"
@@ -587,6 +600,7 @@ async function saveHabit() {
                 value-key="value"
                 label-key="label"
                 size="sm"
+                :content="mobileSelectContent"
                 class="mobile-habit-measure-field mobile-habit-measure-select"
                 aria-label="Quantity type"
               />
@@ -598,7 +612,7 @@ async function saveHabit() {
                 <p>The level to aim for or limit to.</p>
               </div>
               <UFormField v-if="measurementCategory === 'time'" label="Time format" class="mobile-habit-measure-field">
-                <USelect v-model="timeFormat" :items="timeFormats" value-key="value" label-key="label" size="sm" class="mobile-habit-measure-select w-full" />
+                <USelect v-model="timeFormat" :items="timeFormats" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="mobile-habit-measure-select w-full" />
               </UFormField>
 
               <div class="mobile-habit-target-sentence">
@@ -608,6 +622,7 @@ async function saveHabit() {
                   value-key="value"
                   label-key="label"
                   size="sm"
+                  :content="mobileSelectContent"
                   class="mobile-habit-measure-select w-auto min-w-0"
                   :ui="{ item: 'items-center' }"
                   aria-label="Goal direction"
@@ -615,17 +630,17 @@ async function saveHabit() {
                 <template v-if="measurementCategory === 'time'">
                   <TimePartsInput v-if="usesTimeParts" v-model="timeParts" :format="timeFormat" align="center" block />
                   <template v-else>
-                    <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" :aria-label="`Goal value in ${timeUnitLabel}`" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
+                    <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" :aria-label="`Goal value in ${timeUnitLabel}`" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input' }" />
                     <span class="mobile-habit-goal-unit" aria-hidden="true">{{ timeUnitLabel }}</span>
                   </template>
                 </template>
                 <template v-else-if="measurementCategory === 'count'">
-                  <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" :max="1000000000" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
+                  <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" :max="1000000000" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input' }" />
                   <span class="mobile-habit-goal-unit">{{ measuredGoalUnit || 'items' }}</span>
                 </template>
                 <template v-else>
-                  <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
-                  <USelect v-model="goalUnit" :items="measurementUnitOptions" value-key="value" label-key="label" size="sm" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Unit" />
+                  <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input' }" />
+                  <USelect v-model="goalUnit" :items="measurementUnitOptions" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Unit" />
                 </template>
               </div>
 
@@ -643,7 +658,7 @@ async function saveHabit() {
               <div class="mobile-habit-schedule-fields">
                 <span>Every</span>
                 <UInput v-model.number="cadenceInterval" type="number" size="sm" min="1" max="365" inputmode="numeric" aria-label="Schedule interval" class="mobile-habit-compact-input" />
-                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" size="sm" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Schedule period" />
+                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Schedule period" />
               </div>
             </section>
           </div>
@@ -730,7 +745,7 @@ async function saveHabit() {
         <UButton v-else color="primary" variant="solid" size="md" icon="i-lucide-check" :label="isEditMode ? 'Save Changes' : 'Create Habit'" class="ml-auto h-11 min-h-11 min-w-[9rem] justify-center rounded-full px-5 font-bold" :loading="saving" @click="saveHabit" />
       </div>
     </template>
-  </MobileFullscreenModal>
+  </MobileFullscreenSurface>
 
   <UModal v-model:open="discardOpen" :title="isEditMode ? 'Discard changes?' : 'Discard this habit?'" :description="isEditMode ? 'Your changes will not be saved.' : 'Your unfinished habit will not be saved.'" :ui="{ overlay: 'z-[80]', content: 'z-[81] max-w-[20rem] rounded-xl' }">
     <template #footer>

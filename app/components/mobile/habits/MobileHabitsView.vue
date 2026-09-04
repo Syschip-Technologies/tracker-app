@@ -101,6 +101,12 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
+watch(mobileHabitDetailRequest.closeRevision, () => {
+  detailOpen.value = false
+  selectedHabitId.value = null
+  selectedSnapshot.value = null
+})
+
 function editSelectedHabit(habitId: string) {
   const habit = selected.value?.habit
   if (!habit || habit.id !== habitId) return
@@ -240,6 +246,7 @@ watch(() => props.deletedHabitId, (deletedHabitId) => {
       :history-visible-count="selected
         ? props.historyVisibleCountByHabit?.[selected.habit.id] ?? props.initialHistoryVisibleCount ?? 5
         : props.initialHistoryVisibleCount ?? 5"
+      :show-streak-pill="props.showStreakPill"
       @log="emit('log', $event)"
       @load-older="selected && emit('loadOlderHistory', selected.habit.id)"
       @navigate-older="selected && emit('navigateOlderPeriod', selected.habit.id)"

@@ -2409,6 +2409,13 @@ const statsTooltipContent = {
   class: 'z-[200]'
 } as const;
 
+const { content: mobileRangePopoverContent } = useMobileFloatingContent({
+  side: 'bottom',
+  align: 'start',
+  sideOffset: 6,
+  mobile: computed(() => props.embedded)
+});
+
 const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary: StatChip[] } | null => {
   const habit = activeHabit.value;
   const s = chartStats.value;
@@ -2738,7 +2745,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     <div class="mobile-chart-range-controls">
       <UPopover
         v-model:open="mobileRangePopoverOpen"
-        :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
+        :content="mobileRangePopoverContent"
         :ui="{ content: 'z-[95] w-52 p-0' }"
       >
         <UButton

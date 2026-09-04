@@ -10,12 +10,14 @@ const props = withDefaults(defineProps<{
   historyPreparing?: boolean
   historyError?: string | null
   historyVisibleCount?: number
+  showStreakPill?: boolean
 }>(), {
   historyLoading: false,
   historyNavigating: false,
   historyPreparing: false,
   historyError: null,
-  historyVisibleCount: 5
+  historyVisibleCount: 5,
+  showStreakPill: true
 })
 
 const emit = defineEmits<{
@@ -73,7 +75,7 @@ const currentProgressContext = computed(() => {
   return label && /\b(?:to go|left)\b/i.test(label) ? label : null
 })
 const currentStreakLabel = computed(() => {
-  if (!selectedIsCurrent.value) return null
+  if (!props.showStreakPill || !selectedIsCurrent.value) return null
   const streak = props.summary?.streak ?? 0
   return streak > 0 ? String(streak) : null
 })
@@ -198,9 +200,7 @@ async function dispatchHeaderAction(action: 'edit' | 'delete') {
   pendingHeaderAction.value = action
   actionMenuOpen.value = false
 
-  // UDropdownMenu and the full-screen editor are both modal overlays. Give
-  // the menu one render and animation frame to release its portal and focus
-  // scope before opening the next overlay.
+  // Let the menu portal release focus before raising the fullscreen editor.
   await nextTick()
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 
