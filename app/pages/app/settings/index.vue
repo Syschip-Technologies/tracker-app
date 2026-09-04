@@ -57,7 +57,7 @@ const confirmSignOut = async () => {
 
       <MobileRowGroup label="Account">
         <MobileListRow v-if="showNotifications" title="Notifications" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
-        <MobileListRow :title="isDemoMode ? 'Exit Demo' : 'Sign Out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
+        <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>
     </div>
   </MobileScrollSurface>
@@ -66,7 +66,7 @@ const confirmSignOut = async () => {
     v-model:open="signOutConfirmOpen"
     :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"
     :description="isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access your days.'"
-    :confirm-label="isDemoMode ? 'Exit Demo' : 'Sign Out'"
+    :confirm-label="isDemoMode ? 'Exit demo' : 'Sign out'"
     confirm-icon="i-lucide-log-out"
     :confirm-color="isDemoMode ? 'primary' : 'error'"
     :loading="isDemoMode ? exitingDemo : signingOut"

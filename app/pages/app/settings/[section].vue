@@ -9,6 +9,7 @@ import type {
   WeekStartsOn
 } from '~~/lib/domain/userPreferences'
 import { dateKeySchema } from '~~/lib/domain/appData'
+import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
 const sectionNames = ['appearance', 'journal', 'habits', 'story', 'profile', 'notifications'] as const
@@ -86,11 +87,11 @@ const fontItems = [
 const coloringItems = [
   { label: 'Dots', value: 'dots' },
   { label: 'Tint', value: 'tint' },
-  { label: 'Dots + Tint', value: 'both' },
+  { label: 'Dots + tint', value: 'both' },
   { label: 'None', value: 'none' }
 ]
 const descriptionItems = [
-  { label: 'Events + Phases', value: 'both' },
+  { label: 'Events + phases', value: 'both' },
   { label: 'Events only', value: 'events' },
   { label: 'Phases only', value: 'phases' },
   { label: 'None', value: 'neither' }
@@ -228,36 +229,21 @@ useMobileOverlayBack(resetConfirmOpen, () => { resetConfirmOpen.value = false })
 useMobileOverlayBack(deleteConfirmOpen, () => { deleteConfirmOpen.value = false })
 useMobileOverlayBack(birthDateConfirmOpen, () => { birthDateConfirmOpen.value = false })
 
-const moveStatus = async (index: number, direction: -1 | 1) => {
-  const target = index + direction
-  if (target < 0 || target >= statusSettings.series.value.length) return
-  await statusSettings.moveGroup(index, target)
-  void haptics.selection()
-}
-
-const handleStatusReorderKeydown = (index: number, event: KeyboardEvent) => {
-  const direction: -1 | 0 | 1 = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
-  if (!direction) return
-  event.preventDefault()
-  void moveStatus(index, direction)
-}
-
-const statusDragFrom = ref<number | null>(null)
-const beginStatusPointerReorder = (index: number, event: PointerEvent) => {
-  statusDragFrom.value = index
-  ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
-}
-const finishStatusPointerReorder = async (event: PointerEvent) => {
-  const from = statusDragFrom.value
-  statusDragFrom.value = null
-  if (from === null || !import.meta.client) return
-  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-status-index]')
-  const to = Number(target?.dataset.statusIndex)
-  if (Number.isInteger(to) && to !== from) {
-    await statusSettings.moveGroup(from, to)
-    void haptics.selection()
+const statusSeriesOrder = ref<JournalStatusSeries[]>([])
+const statusListEl = ref<HTMLElement | null>(null)
+const statusReorder = useMobileListReorder<JournalStatusSeries>({
+  items: () => statusSeriesOrder.value,
+  setItems: items => { statusSeriesOrder.value = items },
+  itemKey: series => series.id,
+  listElement: statusListEl,
+  onCommit: async (items) => {
+    if (!await statusSettings.reorderGroups(items)) throw new Error('Status order was not saved.')
   }
-}
+})
+
+watch(statusSettings.series, (items) => {
+  if (!statusReorder.dragging.value && !statusReorder.committing.value) statusSeriesOrder.value = items.slice()
+}, { immediate: true, deep: true })
 
 // Native push controls are intentionally isolated from the unused daily reminder fields.
 const push = usePushRegistration()
@@ -358,8 +344,8 @@ onMounted(() => {
             <MobileSegmentedControl :model-value="preferences.weekStartsOn.value" :items="weekItems" aria-label="First day of the week" @update:model-value="updateWeek" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
-        <MobileRowGroup label="Status colouring">
-          <MobileSettingsControlRow title="Status Coloring" description="Choose whether journal cards show status dots, a status-based card tint, both, or neither.">
+        <MobileRowGroup label="Status coloring">
+          <MobileSettingsControlRow title="Status coloring" description="Choose whether journal cards show status dots, a status-based card tint, both, or neither.">
             <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Tint source" description="This status sets the tint color for the Today journal card and tinted cards in Journal.">
@@ -372,10 +358,10 @@ onMounted(() => {
             <p class="mobile-section-label !mb-0">Status groups</p>
             <MobileSettingsInfoButton plain text="Enable, reorder, and edit the status groups used by Journal and Today." label="About status groups" />
           </div>
-          <div class="mobile-group">
-            <div v-for="(series, index) in statusSettings.series.value" :key="series.id" class="flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80" :data-status-index="index" :data-dragging="statusDragFrom === index">
+          <div ref="statusListEl" class="mobile-group">
+            <div v-for="series in statusSeriesOrder" :key="series.id" class="mobile-reorder-row flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0" :data-mobile-reorder-id="series.id" :data-dragging="statusReorder.activeId.value === series.id">
               <div class="shrink-0" aria-label="Reorder status group">
-                <button type="button" class="inline-flex min-h-11 w-7 touch-none items-center justify-center rounded-md text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${series.label} to reorder. Use the up and down arrow keys when focused.`" @pointerdown="beginStatusPointerReorder(index, $event)" @pointerup="finishStatusPointerReorder" @pointercancel="statusDragFrom = null" @keydown="handleStatusReorderKeydown(index, $event)">
+                <button type="button" class="inline-flex min-h-11 w-7 touch-none items-center justify-center rounded-md text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]" :aria-label="`Drag ${series.label} to reorder. Use the up and down arrow keys when focused.`" @pointerdown="statusReorder.start($event, series.id)" @keydown.up.prevent="statusReorder.move(series.id, -1)" @keydown.down.prevent="statusReorder.move(series.id, 1)">
                   <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
                 </button>
               </div>
@@ -463,7 +449,7 @@ onMounted(() => {
           </MobileSettingsField>
         </MobileRowGroup>
         <MobileRowGroup label="My Story">
-          <MobileSettingsField label="Life span estimate" for-id="settings-lifespan" description="Used only for the optional Life Progress Bar in My Story.">
+          <MobileSettingsField label="Life span estimate" for-id="settings-lifespan" description="Used only for the optional life progress bar in My Story.">
             <div class="flex items-center gap-2">
               <UInput id="settings-lifespan" v-model.number="profileDraft.lifespan" type="number" min="40" max="130" inputmode="numeric" class="w-28" size="lg" />
               <span class="text-sm text-muted">years</span>

@@ -8,6 +8,7 @@ const id = computed(() => String(route.params.id))
 const isNew = computed(() => id.value === 'new')
 const baseline = ref('')
 const initializedId = ref<string | null>(null)
+const optionListEl = ref<HTMLElement | null>(null)
 
 const destination = (path: string) => route.query.mobileShell === '1'
   ? { path, query: { mobileShell: '1' } }
@@ -51,29 +52,19 @@ const deleteDescription = computed(() => {
 })
 useMobileOverlayBack(deleteConfirmOpen, () => { deleteConfirmOpen.value = false })
 
-const moveOption = (index: number, direction: -1 | 1) => {
-  const next = index + direction
-  if (!status.draft.value || next < 0 || next >= status.draft.value.options.length) return
-  status.moveDraftOption(index, next)
-  void haptics.selection()
-}
-
-const dragFrom = ref<number | null>(null)
-const beginPointerReorder = (index: number, event: PointerEvent) => {
-  dragFrom.value = index
-  ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
-}
-const finishPointerReorder = (event: PointerEvent) => {
-  const from = dragFrom.value
-  dragFrom.value = null
-  if (from === null || !import.meta.client) return
-  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-option-index]')
-  const to = Number(target?.dataset.optionIndex)
-  if (Number.isInteger(to) && to !== from) {
-    status.moveDraftOption(from, to)
-    void haptics.selection()
-  }
-}
+const optionReorder = useMobileListReorder({
+  items: () => status.draft.value?.options ?? [],
+  setItems: (items) => {
+    if (!status.draft.value) return
+    status.draft.value = {
+      ...status.draft.value,
+      options: items.map((option, index) => ({ ...option, sortOrder: index }))
+    }
+  },
+  itemKey: option => option.id,
+  listElement: optionListEl,
+  disabled: () => status.saving.value
+})
 </script>
 
 <template>
@@ -100,23 +91,21 @@ const finishPointerReorder = (event: PointerEvent) => {
             <p class="mobile-section-label !mb-0">Options</p>
             <span class="absolute right-0 text-[11px] text-muted">{{ status.draft.value.options.length }} of {{ status.maxOptions }}</span>
           </div>
-          <div class="mobile-group">
+          <div ref="optionListEl" class="mobile-group">
             <div
               v-for="(option, index) in status.draft.value.options"
               :key="option.id"
-              class="grid min-h-[62px] grid-cols-[28px_auto_minmax(0,1fr)_28px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 transition-[background,opacity] duration-150 last:border-b-0 data-[dragging=true]:bg-[color-mix(in_srgb,var(--ui-primary)_9%,var(--mobile-ledger-card))] data-[dragging=true]:opacity-80"
-              :data-option-index="index"
-              :data-dragging="dragFrom === index"
+              class="mobile-reorder-row grid min-h-[62px] grid-cols-[28px_auto_minmax(0,1fr)_28px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0"
+              :data-mobile-reorder-id="option.id"
+              :data-dragging="optionReorder.activeId.value === option.id"
             >
               <button
                 type="button"
                 class="inline-flex min-h-10 w-7 shrink-0 touch-none items-center justify-center rounded-[7px] text-[var(--mobile-ledger-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
                 :aria-label="`Drag ${option.label} to reorder`"
-                @pointerdown="beginPointerReorder(index, $event)"
-                @pointerup="finishPointerReorder"
-                @pointercancel="dragFrom = null"
-                @keydown.up.prevent="moveOption(index, -1)"
-                @keydown.down.prevent="moveOption(index, 1)"
+                @pointerdown="optionReorder.start($event, option.id)"
+                @keydown.up.prevent="optionReorder.move(option.id, -1)"
+                @keydown.down.prevent="optionReorder.move(option.id, 1)"
               >
                 <UIcon name="i-lucide-grip-vertical" class="size-4" aria-hidden="true" />
               </button>
@@ -132,7 +121,7 @@ const finishPointerReorder = (event: PointerEvent) => {
       </template>
 
       <MobileErrorState v-else title="Status group unavailable" message="It may have been removed on another device.">
-        <UButton :to="destination('/app/settings/journal')" color="primary" variant="soft">Back to Journal</UButton>
+        <UButton :to="destination('/app/settings/journal')" color="primary" variant="soft">Back to journal</UButton>
       </MobileErrorState>
     </div>
   </MobileScrollSurface>

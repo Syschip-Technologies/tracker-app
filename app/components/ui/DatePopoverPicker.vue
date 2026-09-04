@@ -477,7 +477,7 @@ const focusInput = async () => {
                   <span
                     class="flex size-full items-center justify-center rounded-full"
                     :class="isCurrentMonthFutureDay(day) && !isSelectedCalendarDay(day)
-                      ? 'bg-muted text-toned'
+                      ? 'text-dimmed'
                       : undefined"
                   >
                     {{ day.day }}
