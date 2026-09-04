@@ -19,9 +19,10 @@ export type NativeHapticImpactStyle = 'light' | 'medium' | 'heavy'
 const DEVICE_ID_KEY = 'tracker.native.device.id.v1'
 const PUSH_TOKEN_KEY = 'tracker.native.push.token.v1'
 const DEVICE_ID_FALLBACK_KEY = 'tracker.native.device.id.fallback.v1'
+// Launch/non-overlay fallbacks for the CSS header surfaces in main.css.
 const ANDROID_STATUS_BAR_SURFACE = {
-  light: '#FAFAFA',
-  dark: '#121212'
+  light: '#ABC4FA',
+  dark: '#214884'
 } as const
 
 type NativeConfigCapabilities = {
@@ -122,8 +123,10 @@ export function useNativeCapabilities() {
 
     const { StatusBar } = await import('@capacitor/status-bar')
     await StatusBar.setOverlaysWebView({ overlay: true }).catch(() => undefined)
-    await syncStatusBarStyle()
     await StatusBar.show().catch(() => undefined)
+    // Showing a system bar can restore the platform foreground appearance.
+    // Apply app theme contrast last so resumed/restored bars cannot retain it.
+    await syncStatusBarStyle()
   }
 
   const hideSplashWhenReady = async () => {

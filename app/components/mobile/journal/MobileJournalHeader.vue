@@ -98,11 +98,13 @@ onBeforeUnmount(() => {
           :aria-label="`Go to day, currently showing ${props.label}`"
           @update:model-value="emit('goToDay', $event)"
         >
-          <template #trigger>
+          <template #trigger="{ open }">
             <button
               type="button"
-              class="flex min-w-0 items-center justify-center rounded-full px-0.5 text-[color:var(--mobile-ledger-header-text)] outline-none transition-colors active:text-[color:var(--mobile-ledger-header-muted)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+              class="flex min-w-0 items-center justify-center gap-1 rounded-full px-0.5 text-[color:var(--mobile-ledger-header-text)] outline-none transition-colors active:text-[color:var(--mobile-ledger-header-muted)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               :aria-label="`Go to day, currently showing ${props.label}`"
+              :aria-expanded="open"
+              aria-haspopup="dialog"
             >
               <span ref="periodLabelSlot" class="min-w-0 shrink overflow-visible">
                 <span
@@ -112,6 +114,11 @@ onBeforeUnmount(() => {
                   {{ props.label }}
                 </span>
               </span>
+              <UIcon
+                name="bi:caret-down-fill"
+                class="size-2.5 shrink-0 text-[color:var(--mobile-ledger-header-muted)]"
+                aria-hidden="true"
+              />
             </button>
           </template>
         </DatePopoverPicker>

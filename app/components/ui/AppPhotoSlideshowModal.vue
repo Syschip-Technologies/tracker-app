@@ -45,6 +45,7 @@ const modalOpen = computed({
 });
 
 const appApi = useAppApi();
+const native = useNativeCapabilities();
 const toast = useToast();
 const downloadBusy = ref(false);
 const downloadComplete = ref(false);
@@ -561,6 +562,7 @@ async function syncNativeStatusBar(hidden: boolean) {
     nativeStatusBarHidden = true;
     if (request !== statusBarRequest || !modalOpen.value || !props.mobile) {
       await StatusBar.show().catch(() => undefined);
+      await native.syncStatusBarStyle();
       nativeStatusBarHidden = false;
     }
     return;
@@ -568,6 +570,7 @@ async function syncNativeStatusBar(hidden: boolean) {
 
   if (!nativeStatusBarHidden) return;
   await StatusBar.show().catch(() => undefined);
+  await native.syncStatusBarStyle();
   nativeStatusBarHidden = false;
 }
 
@@ -710,7 +713,7 @@ onBeforeUnmount(() => {
   statusBarRequest += 1;
   adjacentPreloads.clear();
   if (!nativeStatusBarHidden || !isCapacitorNativeRuntime()) return;
-  void import('@capacitor/status-bar').then(({ StatusBar }) => StatusBar.show()).catch(() => undefined);
+  void native.configureStatusBar();
   nativeStatusBarHidden = false;
 });
 </script>

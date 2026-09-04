@@ -6,6 +6,7 @@ import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
+import { formatCalendarDateLabel } from '~/utils/dates'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
 type DayMediaItem = {
@@ -161,9 +162,9 @@ const resolvedTags = computed(() => resolveJournalTags(journalTags.value, tagIds
 const selectedTags = computed(() => tagIds.value.map(id => resolvedTags.value.find(tag => tag.id === id)).filter((tag): tag is JournalTag => Boolean(tag)))
 const primarySelectedTag = computed(() => selectedTags.value[0] ?? null)
 const dateValue = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
+const calendarDateLabel = computed(() => formatCalendarDateLabel(props.dateKey, { month: 'long', currentDateKey: todayKey.value }))
+const compactCalendarDateLabel = computed(() => formatCalendarDateLabel(props.dateKey, { month: 'short', currentDateKey: todayKey.value }))
 const weekdayLabel = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(dateValue.value))
-const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(dateValue.value))
-const compactCalendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(dateValue.value))
 const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.value}`)
 const canMoveNext = computed(() => props.dateKey < todayKey.value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
