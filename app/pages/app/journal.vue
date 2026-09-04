@@ -42,7 +42,49 @@ const {
   clearJournalDetailsDraft
 } = useHomeComposerDrafts();
 
-const { year, month, showMonths, setAvailableYears, setContentLoading } = useJournalScope();
+const {
+  year: persistedYear,
+  month: persistedMonth,
+  showMonths,
+  setAvailableYears,
+  setContentLoading
+} = useJournalScope();
+const {
+  listYear: mobileListYear,
+  listMonth: mobileListMonth,
+  calendarYear: mobileCalendarYear,
+  setListCursor: setMobileListCursor,
+  setCalendarYear: setMobileCalendarYear
+} = useMobileJournalBrowseScope();
+const year = computed<number>({
+  get: () => {
+    if (!useMobileShell.value) return persistedYear.value;
+    return journalMobileView.value === 'list' ? mobileListYear.value : mobileCalendarYear.value;
+  },
+  set: (value) => {
+    if (!useMobileShell.value) {
+      persistedYear.value = value;
+      return;
+    }
+    if (journalMobileView.value === 'list') {
+      setMobileListCursor(value, mobileListMonth.value);
+    } else {
+      setMobileCalendarYear(value);
+    }
+  }
+});
+const month = computed<number>({
+  get: () => useMobileShell.value ? mobileListMonth.value : persistedMonth.value,
+  set: (value) => {
+    if (!useMobileShell.value) {
+      persistedMonth.value = value;
+      return;
+    }
+    if (journalMobileView.value === 'list') {
+      setMobileListCursor(mobileListYear.value, value);
+    }
+  }
+});
 const editDayInput = useState<string>('journal.editDayInput', () => '');
 
 const today = useTodayKeyState().value;
@@ -1128,6 +1170,7 @@ const handleModalMediaCountChange = (payload: {
         @previous="moveMobilePeriod(-1)"
         @next="moveMobilePeriod(1)"
         @open="openMobileDay"
+        @go-to-day="openMobileDay"
         @open-search-result="openMobileSearchResult"
         @dismiss-entry="closeMobileEntry"
         @search="openMobileSearch"

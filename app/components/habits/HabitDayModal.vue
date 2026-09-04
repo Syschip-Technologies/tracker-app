@@ -4,7 +4,7 @@
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
-		import { getHabitDayTileState, getHabitPeriodStackState, type HabitPeriodStackState } from '~~/lib/domain/habitProgress';
+		import { formatSingleDayBinaryProgressLabel, getHabitDayTileState, getHabitPeriodStackState, type HabitPeriodStackState } from '~~/lib/domain/habitProgress';
 		import { formatHomeHabitProgressLabel } from '~~/lib/domain/homeHabits';
 		import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
@@ -543,14 +543,16 @@ const mobileCadenceSummary = computed(() => {
   if (!mobileCadenceDays.value.length) return '';
   const actual = Math.max(0, Math.round(mobileProgressState.value.actual));
   const required = Math.max(0, Math.round(mobileProgressState.value.required ?? 0));
-  if (mobileCadenceDays.value.length === 1) {
+  if (mobileCadenceDays.value.length === 1 && props.habit) {
     const hasReport = mobilePreviewEntries.value.some((entry) => (
       entry.entryDate === props.date
       && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null)
     ));
-    if (!hasReport) return '-';
-    if (isAvoidOncePerDay.value) return actual > 0 ? 'Not avoided' : 'Avoided';
-    return actual > 0 ? 'Done' : 'Not done';
+    return formatSingleDayBinaryProgressLabel(
+      props.habit,
+      Math.max(0, Math.round(mobileProgressState.value.actual)),
+      hasReport
+    ) ?? '';
   }
   if (goalDirection.value === 'at-most') {
     return `${actual}/${required} used`;

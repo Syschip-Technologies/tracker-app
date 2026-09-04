@@ -6,11 +6,15 @@ const props = defineProps<{
   view: JournalMobileView
   sortOrder: JournalSortOrder
   canMoveForward: boolean
+  pickerInitialDate: string
+  today: string
+  weekStartsOn: 0 | 1
 }>()
 
 const emit = defineEmits<{
   previous: []
   next: []
+  goToDay: [dateKey: string]
   search: []
   'update:view': [value: JournalMobileView]
   'update:sortOrder': [value: JournalSortOrder]
@@ -81,14 +85,36 @@ onBeforeUnmount(() => {
           aria-label="Previous period"
           @click="emit('previous')"
         />
-        <div ref="periodLabelSlot" class="min-w-0 shrink overflow-visible">
-          <h1
-            ref="periodLabelElement"
-            class="mobile-header-title max-w-none whitespace-nowrap text-center font-display text-xl font-black tracking-tight"
-          >
-            {{ props.label }}
-          </h1>
-        </div>
+        <DatePopoverPicker
+          model-value=""
+          fit-content
+          popover-align="center"
+          show-today-shortcut
+          :calendar-initial-date="props.pickerInitialDate"
+          :max="props.today"
+          :today-date="props.today"
+          :week-starts-on="props.weekStartsOn"
+          trigger-class="min-w-0 shrink"
+          :aria-label="`Go to day, currently showing ${props.label}`"
+          @update:model-value="emit('goToDay', $event)"
+        >
+          <template #trigger>
+            <button
+              type="button"
+              class="flex min-w-0 items-center justify-center rounded-full px-0.5 text-[color:var(--mobile-ledger-header-text)] outline-none transition-colors active:text-[color:var(--mobile-ledger-header-muted)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+              :aria-label="`Go to day, currently showing ${props.label}`"
+            >
+              <span ref="periodLabelSlot" class="min-w-0 shrink overflow-visible">
+                <span
+                  ref="periodLabelElement"
+                  class="mobile-header-title block max-w-none whitespace-nowrap text-center font-display text-xl font-black tracking-tight"
+                >
+                  {{ props.label }}
+                </span>
+              </span>
+            </button>
+          </template>
+        </DatePopoverPicker>
         <UButton
           icon="i-lucide-chevron-right"
           size="xs"

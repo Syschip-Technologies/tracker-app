@@ -47,10 +47,17 @@ export function useAppRouteWarmup(targetPath?: MaybeRefOrGetter<string | null | 
   const {
     journalYear,
     journalMonth,
+    journalMobileView,
     journalShowMonths,
     storyBirthDate,
     weekStartsOn
   } = useUserPreferences();
+  const { useMobileShell } = useMobileShellRuntime();
+  const {
+    listYear: mobileListYear,
+    listMonth: mobileListMonth,
+    calendarYear: mobileCalendarYear
+  } = useMobileJournalBrowseScope();
 
   const homeData = useHomeData();
   const journalData = useJournalData();
@@ -65,8 +72,25 @@ export function useAppRouteWarmup(targetPath?: MaybeRefOrGetter<string | null | 
   const currentView = computed<AppView | null>(() => resolveAppView(currentPath.value));
   const journalRange = computed(() => {
     const { year: todayYear, month: todayMonth } = parseTodayParts(todayKey.value);
-    const selectedYear = journalYear.value ?? todayYear;
-    const selectedMonth = journalMonth.value ?? todayMonth;
+    const selectedYear = useMobileShell.value
+      ? (journalMobileView.value === 'list' ? mobileListYear.value : mobileCalendarYear.value)
+      : (journalYear.value ?? todayYear);
+    const selectedMonth = useMobileShell.value ? mobileListMonth.value : (journalMonth.value ?? todayMonth);
+    if (useMobileShell.value) {
+      if (journalMobileView.value === 'calendar') {
+        const yearEnd = `${selectedYear}-12-31`;
+        return {
+          from: `${selectedYear}-01-01`,
+          to: yearEnd <= todayKey.value ? yearEnd : todayKey.value
+        };
+      }
+      return {
+        from: toMonthStart(selectedYear, selectedMonth),
+        to: toMonthEnd(selectedYear, selectedMonth) <= todayKey.value
+          ? toMonthEnd(selectedYear, selectedMonth)
+          : todayKey.value
+      };
+    }
     const showMonths = journalShowMonths.value ?? true;
 
     if (showMonths) {

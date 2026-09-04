@@ -72,7 +72,7 @@
 .mobile-habit-cadence > div > span[data-state="error"] { background: var(--habit-tile-error-bg); }
 .mobile-habit-cadence > div > span[data-current="true"] { border-color: var(--ui-primary); }
 .mobile-habit-cadence[data-days="1"] > div > span { width: 40px; min-width: 40px; flex: 0 0 40px; }
-.mobile-habit-cadence p { margin-top: 6px; text-align: center; font-size: 10px; font-weight: 650; color: var(--mobile-today-sheet-muted); }
+.mobile-habit-cadence p { margin-top: 8px; padding-inline: 12px; min-height: 14px; text-align: center; font-size: 10px; font-weight: 650; line-height: 1.35; letter-spacing: 0.02em; color: var(--mobile-today-sheet-muted); }
 .mobile-habit-cadence + .mobile-habit-boolean-options { margin-top: 16px; }
 
 .mobile-habit-entry-control { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: 44px; align-items: center; column-gap: 12px; margin-top: 16px; }
