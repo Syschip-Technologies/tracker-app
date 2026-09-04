@@ -60,9 +60,6 @@
   --app-primary-surface-text: #172b4b;
   --app-primary-surface-muted: #5c759b;
   --app-primary-action-hover: color-mix(in srgb, var(--ui-primary) 88%, black 12%);
-  --mobile-today-icon-active: var(--app-primary-surface);
-  --mobile-today-icon-inactive: color-mix(in srgb, var(--app-primary-surface) 64%, var(--mobile-ledger-card));
-  --mobile-today-icon-disabled: color-mix(in srgb, var(--app-primary-surface) 32%, var(--mobile-ledger-card));
   --mobile-reorder-active-bg: color-mix(in srgb, var(--app-primary-surface) 72%, var(--mobile-ledger-card));
   --mobile-surface-boundary: color-mix(in srgb, color-mix(in srgb, var(--mobile-ledger-border) 72%, var(--mobile-ledger-heading) 28%) 50%, color-mix(in srgb, var(--mobile-ledger-divider) 62%, transparent) 50%);
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card));
@@ -819,7 +816,7 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   height: 44px;
   display: grid;
   place-items: center;
-  color: var(--mobile-today-icon-inactive);
+  color: color-mix(in srgb, var(--ui-primary) 14%, var(--mobile-ledger-card));
   transform-origin: 50% 70%;
   transition: transform 160ms cubic-bezier(.2, .8, .2, 1), color 120ms ease-out;
 }
@@ -842,11 +839,11 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 }
 
 .mobile-tab-button-active .mobile-tab-primary-icon {
-  color: var(--mobile-today-icon-active);
+  color: var(--ui-primary);
 }
 
-.mobile-tab-button-primary:is(:disabled, [aria-disabled="true"], [data-disabled="true"]) .mobile-tab-primary-icon {
-  color: var(--mobile-today-icon-disabled);
+.dark .mobile-tab-button-primary:not(.mobile-tab-button-active) .mobile-tab-primary-icon {
+  color: color-mix(in srgb, var(--ui-primary) 30%, var(--mobile-ledger-card));
 }
 
 .mobile-scroll-surface {
@@ -1318,9 +1315,6 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --app-primary-surface-text: color-mix(in srgb, var(--color-slate-50) 94%, var(--color-blue-500));
   --app-primary-surface-muted: color-mix(in srgb, var(--app-primary-surface-text) 66%, var(--app-primary-surface));
   --app-primary-action-hover: color-mix(in srgb, var(--ui-primary) 88%, white 12%);
-  --mobile-today-icon-active: var(--app-primary-surface);
-  --mobile-today-icon-inactive: color-mix(in srgb, var(--app-primary-surface) 68%, var(--mobile-ledger-card));
-  --mobile-today-icon-disabled: color-mix(in srgb, var(--app-primary-surface) 36%, var(--mobile-ledger-card));
   --mobile-reorder-active-bg: color-mix(in srgb, var(--app-primary-surface) 76%, var(--mobile-ledger-card));
   --mobile-home-card-base: color-mix(in srgb, var(--ui-primary) 5%, var(--mobile-ledger-card));
   --mobile-ledger-header-solid: var(--app-primary-surface);
