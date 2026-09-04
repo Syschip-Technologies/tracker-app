@@ -308,7 +308,7 @@ const openHabit = (habitId: string) => {
         <p class="mt-0.5 text-xs">Add a habit to start tracking it here.</p>
       </div>
       <UButton color="primary" variant="soft" size="xs" label="Add habit" class="min-h-[38px] shrink-0 font-bold" @click="emit('addHabit')" />
-      <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-x" class="size-11 shrink-0 text-[var(--mobile-ledger-faint)]" aria-label="Dismiss" @click="emit('dismissEmpty')" />
+      <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-x" class="mobile-icon-button mobile-icon-button--close size-11 shrink-0" aria-label="Dismiss" @click="emit('dismissEmpty')" />
     </div>
   </MobileLedgerCard>
 </template>

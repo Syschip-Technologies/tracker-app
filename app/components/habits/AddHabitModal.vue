@@ -352,7 +352,7 @@ const measurementCategoryItems = [
   { label: 'Energy', value: 'energy' },
   { label: 'Money', value: 'money' },
   { type: 'separator' },
-  { label: 'Quantity', value: 'count' }
+  { label: 'Quantity (Custom)', value: 'count' }
 ] as any[];
 
 type QuantityPreset = 'steps' | 'reps' | 'pages' | 'servings' | 'custom';

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ModalHabit } from '~/composables/useHabitsApi'
-import { habitMeasuredUnitCatalog, type Habit } from '~~/lib/domain/habits'
+import { habitCountPresetCatalog, habitMeasuredUnitCatalog, type Habit } from '~~/lib/domain/habits'
 
 type TimeFormat = 'minutes' | 'hours' | 'hh:mm' | 'mm:ss' | 'hh:mm:ss'
 type TimeParts = { hh?: number; mm?: number; ss?: number }
 type StepSwipe = { pointerId: number; startX: number; startY: number; startedAt: number }
+type QuantityPreset = keyof typeof habitCountPresetCatalog | 'custom'
 
 const { isOpen, mode, targetHabit, hasEntries, requestRevision, close } = useAddHabit()
 const habitsApi = useHabitsApi()
@@ -36,6 +37,7 @@ const goalValue = ref(1)
 const goalUnit = ref('min')
 const countLabelSingular = ref('time')
 const countLabelPlural = ref('times')
+const quantityPreset = ref<QuantityPreset>('steps')
 const timeFormat = ref<TimeFormat>('minutes')
 const timeParts = ref<TimeParts>({ hh: 0, mm: 0, ss: 0 })
 const cadenceInterval = ref(1)
@@ -62,7 +64,20 @@ const measurementCategories = [
   { label: 'Weight', value: 'weight' },
   { label: 'Energy', value: 'energy' },
   { label: 'Money', value: 'money' },
-  { label: 'Quantity', value: 'count' }
+  { type: 'separator' },
+  { label: 'Quantity (Custom)', value: 'count' }
+] as any[]
+const quantityPresetOptions = [
+  { label: 'Steps', value: 'steps' },
+  { label: 'Reps', value: 'reps' },
+  { label: 'Pages', value: 'pages' },
+  { label: 'Servings', value: 'servings' },
+  { type: 'separator' },
+  { label: 'Custom', value: 'custom' }
+] as any[]
+const directionOptions = [
+  { label: 'At least', value: 'at-least' },
+  { label: 'At most', value: 'at-most' }
 ]
 const timeFormats = [
   { label: 'Minutes', value: 'minutes' },
@@ -108,6 +123,9 @@ const measuredGoalUnit = computed(() => {
   if (measurementCategory.value === 'count') return goalValue.value === 1 ? countLabelSingular.value : countLabelPlural.value
   return goalUnit.value
 })
+const directionHelp = computed(() => direction.value === 'at-least'
+  ? 'Aim to meet or exceed your target.'
+  : 'Stay at or below your target.')
 const cadenceLabel = (interval: number, unit: 'day' | 'week' | 'month') => interval === 1
   ? `per ${unit}`
   : `every ${interval} ${unit}s`
@@ -151,6 +169,7 @@ function reset() {
   goalUnit.value = 'min'
   countLabelSingular.value = 'time'
   countLabelPlural.value = 'times'
+  quantityPreset.value = 'steps'
   timeFormat.value = 'minutes'
   timeParts.value = { hh: 0, mm: 0, ss: 0 }
   cadenceInterval.value = 1
@@ -194,6 +213,11 @@ function hydrate(habit: Habit) {
       countLabelSingular.value = measured.countLabelSingular || 'time'
       countLabelPlural.value = measured.countLabelPlural || measured.countLabelSingular || 'times'
       goalUnit.value = countLabelPlural.value
+      const matchingPreset = Object.entries(habitCountPresetCatalog).find(([, labels]) => (
+        labels.singular === countLabelSingular.value.trim().toLowerCase()
+        && labels.plural === countLabelPlural.value.trim().toLowerCase()
+      ))?.[0] as keyof typeof habitCountPresetCatalog | undefined
+      quantityPreset.value = matchingPreset ?? 'custom'
     } else if (measured.category === 'time') {
       timeFormat.value = measured.timeFormat ?? 'minutes'
       goalValue.value = measured.goalValue ?? 1
@@ -224,14 +248,27 @@ watch(measurementCategory, (category) => {
   goalUnit.value = defaults[category] ?? ''
   goalValue.value = 1
   if (category === 'count') {
-    countLabelSingular.value = 'time'
-    countLabelPlural.value = 'times'
+    quantityPreset.value = 'steps'
+    countLabelSingular.value = habitCountPresetCatalog.steps.singular
+    countLabelPlural.value = habitCountPresetCatalog.steps.plural
   }
   if (category === 'time') {
     timeFormat.value = 'minutes'
     timeParts.value = { hh: 0, mm: 0, ss: 0 }
   }
 }, { flush: 'sync' })
+
+watch(quantityPreset, (preset) => {
+  if (hydrating.value || measurementCategory.value !== 'count') return
+  if (preset === 'custom') {
+    countLabelSingular.value = ''
+    countLabelPlural.value = ''
+    return
+  }
+  const labels = habitCountPresetCatalog[preset]
+  countLabelSingular.value = labels.singular
+  countLabelPlural.value = labels.plural
+})
 
 watch(timeFormat, (format) => {
   if (measurementCategory.value !== 'time' || hydrating.value) return
@@ -460,7 +497,6 @@ async function saveHabit() {
   >
     <template #header>
       <div class="mobile-habit-wizard-header mobile-surface-boundary-bottom">
-        <span class="mobile-habit-wizard-header-spacer" aria-hidden="true" />
         <nav
           class="mobile-habit-wizard-progress"
           aria-label="Habit setup steps"
@@ -480,7 +516,7 @@ async function saveHabit() {
             </button>
           </template>
         </nav>
-        <UButton class="mobile-icon-button" color="neutral" variant="soft" size="sm" square icon="i-lucide-x" aria-label="Close habit setup" :disabled="saving" @click="requestClose" />
+        <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" size="sm" square icon="i-lucide-x" aria-label="Close habit setup" :disabled="saving" @click="requestClose" />
       </div>
     </template>
 
@@ -497,12 +533,14 @@ async function saveHabit() {
     >
       <section v-if="step === 1" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><h2>Name your habit</h2><p>Give a short name, for reference.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
-        <UFormField label="Habit name" required :error="error">
-          <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
-        </UFormField>
-        <UFormField label="Description">
-          <UTextarea v-model="description" :rows="3" maxlength="240" class="w-full" placeholder="Optional notes…" />
-        </UFormField>
+        <div class="mobile-habit-form-card">
+          <UFormField label="Habit name" required :error="error">
+            <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
+          </UFormField>
+          <UFormField label="Description">
+            <UTextarea v-model="description" :rows="3" maxlength="240" class="w-full" placeholder="Optional notes…" />
+          </UFormField>
+        </div>
       </section>
 
       <section v-else-if="step === 2" class="mobile-habit-wizard-step">
@@ -517,27 +555,24 @@ async function saveHabit() {
 
       <section v-else-if="step === 3" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><h2>{{ trackingMode === 'boolean' ? 'At what frequency?' : 'What is the goal?' }}</h2><p>{{ trackingMode === 'boolean' ? 'Choose how many times and how often.' : 'Choose what to measure and the target to aim for.' }}</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
-        <MobileSegmentedControl
-          v-if="trackingMode === 'boolean'"
-          v-model="direction"
-          :items="[
-            { label: trackingMode === 'boolean' ? 'Do' : 'At least', value: 'at-least' },
-            {
-              label: trackingMode === 'boolean' ? 'Avoid' : 'At most',
-              value: 'at-most',
-              info: trackingMode === 'boolean' ? 'Habits you want to do less of, e.g. junk food.' : undefined
-            }
-          ]"
-          aria-label="Goal direction"
-          block
-        />
         <template v-if="trackingMode === 'boolean'">
-          <div class="mobile-habit-inline-fields">
-            <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
-            <span>{{ booleanCount === 1 ? 'time' : 'times' }} every</span>
-            <UInput v-model.number="booleanInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Interval" />
-            <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" aria-label="Period" />
-          </div>
+          <section class="mobile-habit-form-card">
+            <MobileSegmentedControl
+              v-model="direction"
+              :items="[
+                { label: 'Do', value: 'at-least' },
+                { label: 'Avoid', value: 'at-most', info: 'Habits you want to do less of, e.g. junk food.' }
+              ]"
+              aria-label="Goal direction"
+              block
+            />
+            <div class="mobile-habit-inline-fields mobile-habit-inline-fields--flat">
+              <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
+              <span>{{ booleanCount === 1 ? 'time' : 'times' }} every</span>
+              <UInput v-model.number="booleanInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Interval" />
+              <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" aria-label="Period" />
+            </div>
+          </section>
           <div class="mobile-habit-toggle-row"><div><strong>One check per day</strong><p>The day is marked as done or not done.</p><p>e.g. Sleep by 11</p></div><USwitch v-model="oncePerDay" aria-label="Use one check per day" /></div>
         </template>
         <template v-else>
@@ -548,6 +583,15 @@ async function saveHabit() {
                 <p>Choose the kind of progress you will enter.</p>
               </div>
               <USelect v-model="measurementCategory" :items="measurementCategories" value-key="value" label-key="label" class="mobile-habit-measure-field" aria-label="What will you measure?" />
+              <USelect
+                v-if="measurementCategory === 'count'"
+                v-model="quantityPreset"
+                :items="quantityPresetOptions"
+                value-key="value"
+                label-key="label"
+                class="mobile-habit-measure-field"
+                aria-label="Quantity type"
+              />
             </section>
 
             <section class="mobile-habit-measure-section">
@@ -559,42 +603,37 @@ async function saveHabit() {
                 <USelect v-model="timeFormat" :items="timeFormats" value-key="value" label-key="label" class="w-full" />
               </UFormField>
 
-              <MobileSegmentedControl
-                v-model="direction"
-                :items="[
-                  { label: 'At least', value: 'at-least', info: 'Aim to meet or exceed your target.' },
-                  { label: 'At most', value: 'at-most', info: 'Stay at or below your target.' }
-                ]"
-                aria-label="Goal direction"
-                block
-              />
-
-              <template v-if="measurementCategory === 'time'">
-                <UFormField v-if="usesTimeParts" label="Time target" class="mobile-habit-measure-field">
-                  <TimePartsInput v-model="timeParts" :format="timeFormat" align="center" block />
-                </UFormField>
-                <div v-else class="mobile-habit-measure-field">
-                  <div class="mobile-habit-goal-with-unit">
+              <div class="mobile-habit-target-sentence">
+                <USelect
+                  v-model="direction"
+                  :items="directionOptions"
+                  value-key="value"
+                  label-key="label"
+                  size="sm"
+                  class="min-w-[7.5rem]"
+                  aria-label="Goal direction"
+                />
+                <MobileSettingsInfoButton :text="directionHelp" label="About the target direction" plain />
+                <template v-if="measurementCategory === 'time'">
+                  <TimePartsInput v-if="usesTimeParts" v-model="timeParts" :format="timeFormat" align="center" block />
+                  <template v-else>
                     <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" :aria-label="`Goal value in ${timeUnitLabel}`" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
                     <span class="mobile-habit-goal-unit" aria-hidden="true">{{ timeUnitLabel }}</span>
-                  </div>
-                </div>
-              </template>
-
-              <div v-else-if="!usesTimeParts && measurementCategory !== 'count'" class="mobile-habit-measure-field">
-                <div class="mobile-habit-goal-with-unit">
+                  </template>
+                </template>
+                <template v-else-if="measurementCategory === 'count'">
+                  <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" :max="1000000000" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
+                  <span class="mobile-habit-goal-unit">{{ measuredGoalUnit || 'items' }}</span>
+                </template>
+                <template v-else>
                   <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
                   <USelect v-model="goalUnit" :items="measurementUnitOptions" value-key="value" label-key="label" size="sm" class="w-auto min-w-0" aria-label="Unit" />
-                </div>
+                </template>
               </div>
 
-              <UFormField v-else-if="!usesTimeParts && measurementCategory === 'count'" class="mobile-habit-measure-field">
-                <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" :max="1000000000" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
-              </UFormField>
-
-              <div v-if="measurementCategory === 'count'" class="mobile-habit-label-fields grid grid-cols-2 gap-4">
-                <UFormField><UInput v-model="countLabelSingular" maxlength="40" placeholder="step" aria-label="One item" /></UFormField>
-                <UFormField><UInput v-model="countLabelPlural" maxlength="40" placeholder="steps" aria-label="More than one" /></UFormField>
+              <div v-if="measurementCategory === 'count' && quantityPreset === 'custom'" class="mobile-habit-label-fields grid grid-cols-2 gap-4">
+                <UFormField><UInput v-model="countLabelSingular" maxlength="40" placeholder="item" aria-label="One item" /></UFormField>
+                <UFormField><UInput v-model="countLabelPlural" maxlength="40" placeholder="items" aria-label="More than one" /></UFormField>
               </div>
             </section>
 
@@ -616,48 +655,54 @@ async function saveHabit() {
 
       <section v-else-if="step === 4" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><h2>What happens when you miss a day?</h2><p>Choose what a blank day means.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
-        <UFormField label="If you do not log">
-          <MobileSegmentedControl
-            v-model="missedEntryMode"
-            :items="[
-              { label: 'Leave it neutral/unmarked', value: 'neutral' },
-              { label: 'Count as not done', value: 'not-done' }
-            ]"
-            aria-label="Missed entry behavior"
-            block
-          />
-        </UFormField>
-        <div class="mobile-habit-date-fields">
-          <UFormField label="Start date">
-            <DatePopoverPicker
-              v-model="startDate"
-              :week-starts-on="weekStartsOn"
-              size="sm"
-              aria-label="Select start date"
-            />
-          </UFormField>
-          <UFormField label="End date">
-            <DatePopoverPicker
-              v-model="endDate"
-              :week-starts-on="weekStartsOn"
-              size="sm"
-              :min="startDate || undefined"
-              placeholder="Never"
-              aria-label="Select end date (optional)"
+        <div class="mobile-habit-form-card">
+          <UFormField label="If you do not log">
+            <MobileSegmentedControl
+              v-model="missedEntryMode"
+              :items="[
+                { label: 'Leave it neutral/unmarked', value: 'neutral' },
+                { label: 'Count as not done', value: 'not-done' }
+              ]"
+              aria-label="Missed entry behavior"
+              block
             />
           </UFormField>
         </div>
-        <UFormField v-if="isEditMode && hasEntries" label="Which entries should use the new goal?">
-          <MobileSegmentedControl
-            v-model="applyScope"
-            :items="[
-              { label: 'From today', value: 'future' },
-              { label: 'All entries', value: 'history' }
-            ]"
-            aria-label="Goal change scope"
-            block
-          />
-        </UFormField>
+        <div class="mobile-habit-form-card">
+          <div class="mobile-habit-date-fields">
+            <UFormField label="Start date">
+              <DatePopoverPicker
+                v-model="startDate"
+                :week-starts-on="weekStartsOn"
+                size="sm"
+                aria-label="Select start date"
+              />
+            </UFormField>
+            <UFormField label="End date">
+              <DatePopoverPicker
+                v-model="endDate"
+                :week-starts-on="weekStartsOn"
+                size="sm"
+                :min="startDate || undefined"
+                placeholder="Never"
+                aria-label="Select end date (optional)"
+              />
+            </UFormField>
+          </div>
+        </div>
+        <div v-if="isEditMode && hasEntries" class="mobile-habit-form-card">
+          <UFormField label="Which entries should use the new goal?">
+            <MobileSegmentedControl
+              v-model="applyScope"
+              :items="[
+                { label: 'From today', value: 'future' },
+                { label: 'All entries', value: 'history' }
+              ]"
+              aria-label="Goal change scope"
+              block
+            />
+          </UFormField>
+        </div>
         <p v-if="error" class="mobile-habit-wizard-error">{{ error }}</p>
       </section>
 
@@ -665,7 +710,6 @@ async function saveHabit() {
         <div class="mobile-habit-wizard-copy"><h2>Almost Done!</h2><p>Check the details before {{ isEditMode ? 'saving your changes' : 'creating it' }}.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-review">
           <div class="mobile-habit-review__identity">
-            <span class="mobile-habit-review__icon"><UIcon :name="trackingMode === 'boolean' ? 'i-lucide-square-check-big' : 'i-lucide-ruler'" class="size-5" /></span>
             <div class="min-w-0">
               <h3>{{ title }}</h3>
               <p v-if="description">{{ description }}</p>

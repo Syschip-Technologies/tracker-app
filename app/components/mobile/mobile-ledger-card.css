@@ -115,17 +115,41 @@
 .mobile-ledger-card--today-journal > .mobile-ledger-card-header {
   min-height: 48px;
   padding: 4px 6px;
+  color: var(--mobile-today-journal-header-text);
+}
+
+.mobile-ledger-card--today-journal[data-swatch]:not([data-swatch="neutral"]) {
+  --mobile-today-journal-header-text: var(--mobile-today-ink);
+  --mobile-today-journal-header-icon: color-mix(
+    in srgb,
+    var(--mobile-today-journal-header-accent) var(--mobile-today-journal-header-icon-strength),
+    var(--mobile-today-ink)
+  );
+}
+
+.mobile-ledger-card--today-journal[data-swatch]:not([data-swatch="neutral"]) > .mobile-ledger-card-header {
   background: radial-gradient(
     var(--home-card-accent-radial-x) var(--home-card-accent-radial-y) at 50% var(--home-card-accent-radial-focus-y),
-    color-mix(in srgb, var(--mobile-today-journal-header-accent) var(--home-card-accent-top-strength), var(--mobile-ledger-header-solid)) 0%,
-    color-mix(in srgb, var(--mobile-today-journal-header-accent) var(--home-card-accent-bottom-strength), var(--mobile-ledger-header-solid)) var(--home-card-accent-radial-midpoint),
-    var(--mobile-ledger-header-solid) var(--home-card-accent-radial-end)
+    color-mix(
+      in srgb,
+      var(--mobile-today-journal-header-accent) var(--mobile-today-journal-header-accent-top-strength),
+      var(--mobile-today-journal-header-surface-anchor)
+    ) 0%,
+    color-mix(
+      in srgb,
+      var(--mobile-today-journal-header-accent) var(--mobile-today-journal-header-accent-bottom-strength),
+      var(--mobile-today-journal-header-surface-anchor)
+    ) var(--home-card-accent-radial-midpoint),
+    var(--mobile-today-journal-header-surface-anchor) var(--home-card-accent-radial-end)
   );
-  color: var(--mobile-ledger-header-text);
 }
 
 .mobile-ledger-card--today-journal > .mobile-ledger-card-header :is(.mobile-ledger-card-label, .mobile-ledger-card-label svg) {
-  color: var(--mobile-ledger-header-text);
+  color: var(--mobile-today-journal-header-text);
+}
+
+.mobile-ledger-card--today-journal[data-swatch]:not([data-swatch="neutral"]) > .mobile-ledger-card-header .mobile-ledger-card-label svg {
+  color: var(--mobile-today-journal-header-icon);
 }
 
 .mobile-ledger-card.mobile-ledger-card--today-resurfacing {

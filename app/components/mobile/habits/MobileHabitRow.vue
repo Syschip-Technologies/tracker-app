@@ -46,6 +46,9 @@ const rowStyle = computed(() => ({
     :style="rowStyle"
     :aria-label="`${displayTitle}. ${displayValue}${props.showCadence && presentation.cadenceLabel ? `. ${presentation.cadenceLabel}` : ''}`"
   >
+    <span v-if="showStreak && summary.streak > 0" class="mobile-habits-row-streak" aria-hidden="true">
+      <UIcon name="i-solar-flame-bold-duotone" class="text-orange-400 dark:text-orange-400" />{{ summary.streak }}
+    </span>
     <span class="mobile-habits-row-content">
       <span v-if="props.showIcon" class="mobile-habits-row-icon" aria-hidden="true">
         <UIcon :name="summary.iconName" :class="props.compact ? 'size-[17px]' : 'size-[18px]'" />
@@ -54,13 +57,10 @@ const rowStyle = computed(() => ({
         <span class="mobile-habits-row-heading">
           <span class="mobile-habits-row-title">{{ displayTitle }}</span>
           <span v-if="props.badge" class="mobile-habits-row-badge">{{ props.badge }}</span>
-          <span v-if="showStreak && summary.streak > 0" class="mobile-habits-row-streak">
-            <UIcon name="i-solar-flame-bold-duotone" class="size-3.5 text-orange-400 dark:text-orange-400" />{{ summary.streak }}
-          </span>
         </span>
       </span>
       <span v-if="props.showCompletionIcon && presentation.isComplete" class="mobile-habits-row-check" aria-hidden="true">
-        <UIcon name="i-lucide-check" class="size-3.5" />
+        <UIcon name="i-lucide-check" />
       </span>
       <span v-else class="mobile-habits-row-progress" aria-hidden="true">
         <svg viewBox="0 0 20 20" focusable="false">

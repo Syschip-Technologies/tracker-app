@@ -67,6 +67,7 @@ const chartHabit = ref<Habit | null>(null);
 const deleteConfirmOpen = ref(false);
 const deleteConfirmHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
+const deletedHabitId = ref<string | null>(null);
 const dueTodaySectionEl = ref<HTMLElement | null>(null);
 const inProgressSectionEl = ref<HTMLElement | null>(null);
 const completedSectionEl = ref<HTMLElement | null>(null);
@@ -1573,6 +1574,7 @@ function editHabit(habitId: string) {
 function queueDelete(habitId: string) {
   const habit = activeHabitsById.value[habitId];
   if (!habit) return;
+  deletedHabitId.value = null;
   deleteConfirmHabit.value = habit;
   deleteConfirmOpen.value = true;
 }
@@ -1582,6 +1584,7 @@ async function confirmDeleteHabit(habit: Habit) {
   deletingId.value = habit.id;
   try {
     await removeHabit(habit.id);
+    deletedHabitId.value = habit.id;
     deleteConfirmOpen.value = false;
     deleteConfirmHabit.value = null;
   } catch (error) {
@@ -1601,6 +1604,7 @@ function handleSaved() {
     <ClientOnly v-if="useMobileShell">
       <MobileHabitsView
         :sections="sectionCards"
+        :deleted-habit-id="deletedHabitId"
         :ordered-cards="snapshotCards"
         :divide-into-sections="mobileHabitsDivideIntoSections"
         :status-counts="bannerPills"

@@ -247,7 +247,7 @@ async function restore(habit: Habit) {
     <div class="grid gap-5 px-2.5 pb-6 pt-4 [&_section>h3]:mx-[3px] [&_section>h3]:mb-[7px] [&_section>h3]:text-center [&_section>h3]:text-[10px] [&_section>h3]:font-extrabold [&_section>h3]:uppercase [&_section>h3]:tracking-[.09em] [&_section>h3]:text-[var(--mobile-ledger-muted)]">
       <section>
         <h3>Active</h3>
-        <div ref="activeListEl" class="overflow-hidden rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <div ref="activeListEl" class="mobile-group">
           <div
             v-for="(habit, index) in draftOrder"
             :key="habit.id"
@@ -272,7 +272,7 @@ async function restore(habit: Habit) {
 
       <section v-if="manager.archivedHabits.value.length">
         <h3>Archived</h3>
-        <div class="overflow-hidden rounded-xl border border-[var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
+        <div class="mobile-group">
           <div v-for="habit in manager.archivedHabits.value" :key="habit.id" class="flex min-h-12 items-center gap-2 border-t border-[var(--mobile-ledger-divider)] py-[7px] pl-[42px] pr-2 opacity-70 first:border-t-0 [&>strong]:min-w-0 [&>strong]:flex-1 [&>strong]:truncate [&>strong]:text-[12.5px] [&>strong]:text-[var(--mobile-ledger-heading)]">
             <span class="mobile-habits-row-icon" aria-hidden="true"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-[18px]" /></span>
             <strong>{{ habit.title }}</strong>
