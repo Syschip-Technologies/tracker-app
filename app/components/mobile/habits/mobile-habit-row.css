@@ -98,19 +98,20 @@
   font-family: var(--font-display);
   white-space: nowrap;
 }
-.mobile-habits-row-value { width: 100%; overflow: hidden; font-size: 11.5px; font-weight: 750; line-height: 1; color: var(--mobile-ledger-muted); text-align: center; text-overflow: ellipsis; }
+.mobile-habits-row-value { width: 100%; overflow-x: hidden; font-size: 11.5px; font-weight: 750; line-height: 1.2; color: var(--mobile-ledger-muted); text-align: center; text-overflow: ellipsis; }
 .mobile-habits-row[data-emphasized="true"] .mobile-habits-row-value[data-tone="success"] { color: var(--habit-mark-success); }
 .mobile-habits-row[data-emphasized="true"] .mobile-habits-row-value[data-tone="warning"] { color: var(--habit-mark-warning); }
 .mobile-habits-row[data-emphasized="true"] .mobile-habits-row-value[data-tone="error"] { color: var(--habit-mark-error); }
 .mobile-habits-row-cadence { width: 100%; font-family: var(--font-sans); font-size: 8px; font-weight: 750; line-height: 1; letter-spacing: .055em; color: color-mix(in srgb, var(--mobile-ledger-muted) 76%, transparent); text-align: center; text-transform: uppercase; }
 .mobile-habits-row[data-compact="true"] { min-height: 43px; }
-.mobile-habits-row[data-compact="true"] .mobile-habits-row-content { min-height: 43px; gap: 7px; padding: 6px 9px; }
+.mobile-habits-row[data-compact="true"] .mobile-habits-row-content { min-height: 43px; gap: 7px; padding: 5px 9px; }
 .mobile-habits-row[data-compact="true"] .mobile-habits-row-icon { width: 26px; height: 26px; }
 .mobile-habits-row[data-compact="true"] .mobile-habits-row-title { font-size: 12.5px; }
 .mobile-habits-row[data-compact="true"] .mobile-habits-row-progress,
 .mobile-habits-row[data-compact="true"] .mobile-habits-row-check { width: 20px; height: 20px; min-width: 20px; }
 .mobile-habits-row[data-compact="true"] .mobile-habits-row-check :is(svg, .iconify) { width: 11px; height: 11px; }
 .mobile-habits-row[data-compact="true"] .mobile-habits-row-metric { padding-left: 7px; }
+.mobile-habits-row[data-show-icon="false"] .mobile-habits-row-content { padding-left: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .mobile-habits-row { transition-duration: .01ms; }
 }

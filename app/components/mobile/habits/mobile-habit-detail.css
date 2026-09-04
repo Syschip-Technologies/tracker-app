@@ -33,7 +33,6 @@
 .mobile-habit-detail-metric[data-size="xxs"] .mobile-habit-detail-metric-separator { font-size: clamp(15px, 4.7cqi, 18px); }
 .mobile-habit-detail-context { position: absolute; inset-inline: 12px; bottom: 8px; z-index: 1; min-height: 17px; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
 .mobile-habit-detail-context > span { min-width: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; line-height: 1.1; }
-.mobile-habit-detail-context-progress { overflow: hidden; font-weight: 650; color: var(--mobile-ledger-muted); text-overflow: ellipsis; white-space: nowrap; }
 .mobile-habit-detail-context-streak { margin-left: auto; flex: 0 0 auto; font-weight: 800; color: var(--habit-mark-warning); }
 .mobile-habit-day-detail { margin-top: 10px; padding: 12px; border: 1px solid var(--mobile-ledger-border); border-radius: var(--mobile-surface-radius); background: var(--mobile-ledger-card); box-shadow: var(--mobile-ledger-shadow); }
 .mobile-habit-day-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }

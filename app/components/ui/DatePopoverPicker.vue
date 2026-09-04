@@ -217,6 +217,8 @@ const monthItems = [
   { label: 'December', value: 12 }
 ]
 
+const compactMonthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
+
 const yearItems = computed(() => {
   const maxY = calendarMax.value?.year ?? Math.max(
     new Date().getFullYear(),
@@ -232,12 +234,20 @@ const yearItems = computed(() => {
 const { sizerText: monthSelectSizerText, labelForModelValue: monthLabelForModelValue } = useSelectWidestTrigger(monthItems)
 const { sizerText: yearSelectSizerText, labelForModelValue: yearLabelForModelValue } = useSelectWidestTrigger(yearItems)
 
-const selectUi = {
-  // Ensure nested dropdowns appear above popovers/modals.
-  content: 'min-w-fit z-[140]',
-  value: 'truncate pointer-events-none text-left',
-  placeholder: 'truncate text-dimmed text-left'
+const monthTriggerLabel = (modelValue: unknown) => {
+  const fullLabel = monthLabelForModelValue(modelValue)
+  if (!useMobileShell.value) return fullLabel
+  const month = Number(modelValue)
+  return compactMonthLabels[month - 1] ?? fullLabel
 }
+const monthTriggerSizerText = computed(() => useMobileShell.value ? 'Sep' : monthSelectSizerText.value)
+
+const selectUi = computed(() => ({
+  // Ensure nested dropdowns appear above popovers/modals.
+  content: 'z-[140] min-w-fit max-w-[calc(100vw-24px)]',
+  value: `${useMobileShell.value ? 'whitespace-nowrap text-xs' : 'truncate'} pointer-events-none text-left`,
+  placeholder: `${useMobileShell.value ? 'whitespace-nowrap text-xs' : 'truncate'} text-dimmed text-left`
+}))
 
 const selectContent = computed(() => ({
   side: 'bottom' as const,
@@ -351,12 +361,13 @@ const focusInput = async () => {
       <!-- Display layer: centered label + icon inside the input group -->
       <div
         v-if="!isEditing"
-        :class="['absolute inset-0 flex items-center justify-center', overlayGapClass]"
+        :class="['absolute inset-0 flex min-w-0 items-center justify-center px-2.5', overlayGapClass]"
       >
         <button
           type="button"
           :class="[
-            'max-w-[70%] truncate tabular-nums font-normal text-default',
+            useMobileShell ? 'min-w-0 whitespace-nowrap' : 'max-w-[70%] truncate',
+            'tabular-nums font-normal text-default',
             overlayTextClass,
             !displayLabel ? 'text-muted' : undefined
           ]"
@@ -414,13 +425,13 @@ const focusInput = async () => {
                   />
                 </div>
 
-                <div class="flex min-w-0 flex-1 items-center justify-center gap-2">
+                <div class="flex min-w-0 flex-1 items-center justify-center gap-1.5">
                   <USelect
                     v-model="calendarMonthModel"
                     :items="monthItems"
                     :size="selectSize"
                     :content="selectContent"
-                    class="w-fit min-w-0 font-medium"
+                    class="w-fit min-w-0 shrink-0 font-medium"
                     :ui="selectUi"
                   >
                     <template #default="{ modelValue: slotModelValue, ui }">
@@ -428,8 +439,8 @@ const focusInput = async () => {
                         :model-value="slotModelValue"
                         :ui="ui"
                         placeholder=""
-                        :label="monthLabelForModelValue(slotModelValue)"
-                        :sizer-text="monthSelectSizerText"
+                        :label="monthTriggerLabel(slotModelValue)"
+                        :sizer-text="monthTriggerSizerText"
                       />
                     </template>
                   </USelect>
@@ -439,7 +450,7 @@ const focusInput = async () => {
                     :items="yearItems"
                     :size="selectSize"
                     :content="selectContent"
-                    class="w-fit min-w-0 font-medium"
+                    class="w-fit min-w-0 shrink-0 font-medium"
                     :ui="selectUi"
                   >
                     <template #default="{ modelValue: slotModelValue, ui }">
@@ -481,7 +492,7 @@ const focusInput = async () => {
                 :max-value="calendarMax ?? undefined"
                 :month-controls="false"
                 :year-controls="false"
-                :fixed-weeks="false"
+                fixed-weeks
                 :size="calendarSize"
                 :week-starts-on="calendarWeekStartsOn"
                 :ui="{

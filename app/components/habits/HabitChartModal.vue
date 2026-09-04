@@ -1737,7 +1737,7 @@ const formatAxisValue = (value: number): string => {
   const mode = cfg?.trackingMode ?? 'boolean';
   if (mode === 'boolean') {
     if (isBooleanOncePerDayDaily.value) {
-      return value >= 1 ? 'Done' : 'Not done';
+      return formatSingleDayBinaryProgressLabel(habit, value, true) ?? formatNumberTrim(value);
     }
     return formatNumberTrim(value);
   }
@@ -1789,7 +1789,7 @@ const formatActual = (bar: ChartBar): string => {
   if (cfg?.trackingMode === 'boolean') {
     const once = Boolean(cfg.boolean?.oncePerDay);
     if (once && isBooleanOncePerDayDaily.value) {
-      return bar.actual >= 1 ? 'Done' : 'Not done';
+      return formatSingleDayBinaryProgressLabel({ currentConfig: cfg }, bar.actual, bar.hasReports) ?? formatNumberTrim(bar.actual);
     }
     return once ? `${formatNumberTrim(bar.actual)} day${bar.actual === 1 ? '' : 's'}` : formatNumberTrim(bar.actual);
   }

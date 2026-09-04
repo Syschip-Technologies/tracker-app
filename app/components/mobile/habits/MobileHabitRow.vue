@@ -43,6 +43,7 @@ const rowStyle = computed(() => ({
     :data-current="props.current ? 'true' : undefined"
     :data-compact="props.compact ? 'true' : undefined"
     :data-emphasized="summary.hasCurrentPeriodEntries || presentation.isComplete || summary.progress.ring.tone === 'error' ? 'true' : undefined"
+    :data-show-icon="props.showIcon ? 'true' : 'false'"
     :style="rowStyle"
     :aria-label="`${displayTitle}. ${displayValue}${props.showCadence && presentation.cadenceLabel ? `. ${presentation.cadenceLabel}` : ''}`"
   >

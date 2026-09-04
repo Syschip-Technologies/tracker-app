@@ -99,13 +99,11 @@ const cadenceUnits = [
 const oncePerDayToggleCopy = computed(() => oncePerDay.value
   ? {
       title: 'One check per day',
-      description: 'The day is marked as done or not done.',
-      example: 'e.g. Sleep by 11'
+      description: 'Choose one clear outcome for each day.'
     }
   : {
-      title: 'Count each time',
-      description: 'Each time you do it counts toward your goal.',
-      example: 'e.g. Drink water'
+      title: 'One check per day',
+      description: 'Off — add every time it happens toward the goal.'
     })
 const isDailyOncePerDay = computed(() => oncePerDay.value
   && booleanInterval.value === 1
@@ -114,11 +112,11 @@ const isDailyBinaryCheck = computed(() => isDailyOncePerDay.value && booleanCoun
 const booleanDirectionOptions = computed(() => isDailyBinaryCheck.value
   ? [
       { label: 'Do', value: 'at-least' },
-      { label: 'Avoid', value: 'at-most', info: 'Use this for something you want not to do, such as eating junk food.' }
+      { label: 'Avoid', value: 'at-most' }
     ]
   : [
       { label: 'At least', value: 'at-least' },
-      { label: 'Limit to', value: 'at-most', info: 'Stay at or below this number during the period.' }
+      { label: 'Limit to', value: 'at-most' }
     ])
 
 const isEditMode = computed(() => mode.value === 'edit' && Boolean(targetHabit.value))
@@ -600,23 +598,37 @@ async function saveHabit() {
       </section>
 
       <section v-else-if="step === 3" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>{{ trackingMode === 'boolean' ? 'At what frequency?' : 'What is the goal?' }}</h2><p>{{ trackingMode === 'boolean' ? 'Choose how many times and how often.' : 'Choose what to measure and the target.' }}</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
+        <div class="mobile-habit-wizard-copy"><h2>{{ trackingMode === 'boolean' ? 'How often?' : 'What is the goal?' }}</h2><p>{{ trackingMode === 'boolean' ? 'Choose one daily outcome or count toward a schedule.' : 'Choose what to measure and the target.' }}</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <template v-if="trackingMode === 'boolean'">
           <section class="mobile-habit-form-card">
-            <MobileSegmentedControl
-              v-model="direction"
-              :items="booleanDirectionOptions"
-              aria-label="Goal direction"
-              block
-            />
+            <div class="mobile-habit-daily-mode">
+              <div>
+                <strong>{{ oncePerDayToggleCopy.title }}</strong>
+                <p>{{ oncePerDayToggleCopy.description }}</p>
+              </div>
+              <USwitch v-model="oncePerDay" aria-label="Use one check per day" />
+            </div>
             <div class="mobile-habit-inline-fields mobile-habit-inline-fields--flat">
-              <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" :disabled="isDailyOncePerDay" />
-              <span>{{ booleanCount === 1 ? 'time' : 'times' }} every</span>
+              <USelect
+                v-model="direction"
+                :items="booleanDirectionOptions"
+                value-key="value"
+                label-key="label"
+                :content="mobileSelectContent"
+                class="mobile-habit-direction-select"
+                aria-label="Goal direction"
+              />
+              <template v-if="isDailyOncePerDay">
+                <span>this habit every</span>
+              </template>
+              <template v-else>
+                <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
+                <span>{{ booleanCount === 1 ? 'time' : 'times' }} every</span>
+              </template>
               <UInput v-model.number="booleanInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Interval" />
               <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" aria-label="Period" />
             </div>
           </section>
-          <div class="mobile-habit-toggle-row"><div><strong>{{ oncePerDayToggleCopy.title }}</strong><p>{{ oncePerDayToggleCopy.description }}</p><p>{{ oncePerDayToggleCopy.example }}</p></div><USwitch v-model="oncePerDay" :aria-label="oncePerDay ? 'Use one check per day' : 'Count each time you do it'" /></div>
         </template>
         <template v-else>
           <div class="mobile-habit-measure-panel">

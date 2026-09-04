@@ -59,7 +59,10 @@ const selectedProgress = computed(() => {
   if (!item || item.isCurrent) return props.summary?.progress ?? null
   return item.progress
 })
-const selectedActualLabel = computed(() => selectedItem.value?.actualLabel ?? '—')
+const selectedActualLabel = computed(() => {
+  const label = selectedItem.value?.actualLabel?.trim()
+  return label || '—'
+})
 const selectedGoalLabel = computed(() => selectedItem.value?.goalLabel ?? null)
 const selectedHasReports = computed(() => selectedItem.value?.hasReports ?? false)
 const selectedPercent = computed(() => {
@@ -69,11 +72,6 @@ const selectedPercent = computed(() => {
 const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
 const celebrateGoal = ref(false)
 let celebrateGoalTimer: ReturnType<typeof setTimeout> | null = null
-const currentProgressContext = computed(() => {
-  if (!selectedIsCurrent.value || selectedGoalMet.value) return null
-  const label = selectedProgress.value?.summaryLabel?.trim()
-  return label && /\b(?:to go|left)\b/i.test(label) ? label : null
-})
 const currentStreakLabel = computed(() => {
   if (!props.showStreakPill || !selectedIsCurrent.value) return null
   const streak = props.summary?.streak ?? 0
@@ -102,7 +100,7 @@ const selectedMarkerProgressLabel = computed(() => {
   const marker = selectedMarker.value
   if (!marker) return ''
   if (marker.goalLabel) return `${marker.actualLabel}/${marker.goalLabel}`
-  if (!marker.hasReport) return 'Not done'
+  if (!marker.hasReport) return 'Not logged'
   return marker.actualLabel || 'Done'
 })
 const dateLabelFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
@@ -130,7 +128,6 @@ const selectedLogLabel = computed(() => `${selectedDateHasReport.value ? 'Edit' 
 const selectedActionIcon = computed(() => selectedDateHasReport.value ? 'i-lucide-pencil' : 'i-lucide-plus')
 const metricAriaLabel = computed(() => [
   `${selectedActualLabel.value}${selectedGoalLabel.value ? ` of ${selectedGoalLabel.value}` : ''}`,
-  selectedProgress.value?.summaryLabel,
   selectedLogLabel.value
 ].filter(Boolean).join('. '))
 const recentItems = computed(() => historyItems.value
@@ -351,9 +348,8 @@ onBeforeUnmount(() => {
             <span v-if="selectedGoalLabel" class="mobile-habit-detail-metric-goal">{{ selectedGoalLabel }}</span>
           </span>
         </button>
-        <div v-if="currentProgressContext || currentStreakLabel" class="mobile-habit-detail-context">
-          <span v-if="currentProgressContext" class="mobile-habit-detail-context-progress">{{ currentProgressContext }}</span>
-          <span v-if="currentStreakLabel" class="mobile-habit-detail-context-streak">
+        <div v-if="currentStreakLabel" class="mobile-habit-detail-context">
+          <span class="mobile-habit-detail-context-streak">
             <UIcon name="i-solar-flame-bold-duotone" class="size-[1.05rem] text-orange-400 dark:text-orange-400" />
             {{ currentStreakLabel }}
           </span>

@@ -36,12 +36,17 @@ function segmentButtonClass(value: T) {
   return [
     'rounded-md transition-[background-color,color,box-shadow] duration-200 motion-reduce:transition-none',
     props.block
-      ? `min-h-9 min-w-0 flex-1 justify-center whitespace-normal px-2.5 py-2 text-center leading-snug ${props.compact ? 'text-[9px]' : 'text-xs'}`
+      ? 'min-h-9 min-w-0 flex-1 justify-center whitespace-normal px-2.5 py-2 text-center leading-snug'
       : 'min-h-8 min-w-0 whitespace-normal px-2.5 py-1.5 text-center text-[11px] leading-tight',
     selected
       ? 'bg-[var(--mobile-segmented-selected-bg)] text-[var(--mobile-segmented-selected-text)] shadow-xs hover:!bg-[var(--mobile-segmented-selected-bg)] active:!bg-[var(--mobile-segmented-selected-bg)]'
       : '!bg-transparent text-[color:var(--mobile-ledger-muted)] hover:!bg-[color-mix(in_srgb,var(--ui-primary)_8%,transparent)]'
   ]
+}
+
+function segmentButtonSize() {
+  if (!props.block) return 'xs'
+  return props.compact ? 'xs' : 'sm'
 }
 
 function itemRole() {
@@ -52,7 +57,10 @@ function itemRole() {
 <template>
   <div
     class="max-w-full items-stretch gap-0.5 overflow-hidden rounded-lg bg-[var(--mobile-segmented-bg)] p-1"
-    :class="props.block ? 'grid min-h-11 w-full' : 'flex min-h-10 w-fit'"
+    :class="[
+      props.block ? 'grid min-h-11 w-full' : 'flex min-h-10 w-fit',
+      props.compact ? 'mobile-segmented-control--compact' : ''
+    ]"
     :style="equalTrackStyle"
     :role="props.kind === 'tabs' ? 'tablist' : 'radiogroup'"
     :aria-label="props.ariaLabel"
@@ -67,7 +75,7 @@ function itemRole() {
           type="button"
           :color="isSelected(item.value) ? 'primary' : 'neutral'"
           :variant="isSelected(item.value) ? 'solid' : 'ghost'"
-          :size="props.block ? 'sm' : 'xs'"
+          :size="segmentButtonSize()"
           :aria-checked="props.kind === 'choice' ? isSelected(item.value) : undefined"
           :aria-selected="props.kind === 'tabs' ? isSelected(item.value) : undefined"
           :role="itemRole()"
@@ -99,7 +107,7 @@ function itemRole() {
         type="button"
         :color="isSelected(item.value) ? 'primary' : 'neutral'"
         :variant="isSelected(item.value) ? 'solid' : 'ghost'"
-        :size="props.block ? 'sm' : 'xs'"
+        :size="segmentButtonSize()"
         :aria-checked="props.kind === 'choice' ? isSelected(item.value) : undefined"
         :aria-selected="props.kind === 'tabs' ? isSelected(item.value) : undefined"
         :role="itemRole()"
@@ -116,3 +124,10 @@ function itemRole() {
     </template>
   </div>
 </template>
+
+<style scoped>
+.mobile-segmented-control--compact :deep([data-slot="base"]) {
+  font-size: 11px !important;
+  line-height: 1.3;
+}
+</style>
