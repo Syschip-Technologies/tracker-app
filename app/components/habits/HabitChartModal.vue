@@ -2,8 +2,9 @@
 import { useTodayKeyState } from '~/composables/useTodayState';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
-import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
-import { getHabitAggregateVisualColor, getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
+import { isSingleDayBinaryHabit, type Habit, type HabitConfigVersion, type HabitEntry } from '~~/lib/domain/habits';
+import { formatSingleDayBinaryProgressLabel, getHabitAggregateVisualColor, getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
+import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
@@ -1384,6 +1385,9 @@ const goalSummaryText = computed(() => {
   if (!habit || g == null) return null;
   const cfg = habit.currentConfig ?? null;
   const dir = (cfg?.direction ?? 'at-least') as 'at-least' | 'at-most';
+  if (isSingleDayBinaryHabit({ currentConfig: cfg }) && dir === 'at-most') {
+    return formatHabitGoalTooltip(cfg).goal?.replace(/^Goal:\s*/, '') ?? 'Avoid each day';
+  }
 
   const cadenceFromCfg = () => {
     const unit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
@@ -1451,6 +1455,9 @@ const formatGoalValueForConfig = (cfg: HabitConfigVersion | null, goalValue: num
 const goalSummaryTextForConfig = (cfg: HabitConfigVersion | null, goalValue: number | null): string | null => {
   if (goalValue == null || !Number.isFinite(goalValue) || !cfg) return null;
   const dir = (cfg?.direction ?? 'at-least') as 'at-least' | 'at-most';
+  if (isSingleDayBinaryHabit({ currentConfig: cfg }) && dir === 'at-most') {
+    return formatHabitGoalTooltip(cfg).goal?.replace(/^Goal:\s*/, '') ?? 'Avoid each day';
+  }
   const cadenceUnit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
   const cadenceInterval = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.interval : cfg?.measured?.cadenceInterval) ?? 1;
   const cadenceLabel = cadenceInterval === 1 ? `/ ${cadenceUnit}` : `/ ${cadenceInterval} ${cadenceUnit}s`;
@@ -1848,6 +1855,14 @@ const formatProgressScalar = (value: number, cfg: HabitConfigVersion | null): st
 };
 
 const barHoverText = (bar: ChartBar): string => {
+  const cfg = effectiveConfigFor(bar.start);
+  const binaryLabel = formatSingleDayBinaryProgressLabel(
+    { currentConfig: cfg },
+    bar.actual,
+    bar.hasReports
+  );
+  if (binaryLabel) return binaryLabel;
+
   // For cadence-period bars, show progress as actual/goal instead of
   // unit-suffixed values like "4 days".
   const isCadenceBar = bar.start !== bar.end;
@@ -1855,7 +1870,6 @@ const barHoverText = (bar: ChartBar): string => {
   if (!isCadenceBar || required == null || !Number.isFinite(required) || required <= 0) {
     return formatActual(bar);
   }
-  const cfg = effectiveConfigFor(bar.start);
   return `${formatProgressScalar(bar.actual, cfg)}/${formatProgressScalar(required, cfg)}`;
 };
 
@@ -3381,6 +3395,9 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
    deliberately opts these modal scrollers out of the app-wide transient
    scrollbar treatment without changing mobile scroll surfaces. */
 .web-habit-chart-scrollbar {
+  --app-scrollbar-size: 4px;
+  --app-scrollbar-padding: 1px;
+  --app-scrollbar-track-inset: 4px;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 

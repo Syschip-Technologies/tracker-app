@@ -49,7 +49,7 @@ function getCadenceLabel(summary: HabitCardSummary): string | null {
 }
 
 function getValueLabel(summary: HabitCardSummary, isComplete: boolean): string {
-  if (isSingleDayBinaryHabit(summary.habit)) return isComplete ? 'Done' : 'Not done'
+  if (isSingleDayBinaryHabit(summary.habit)) return summary.progress.summaryLabel
 
   const ring = summary.progress.ring
   if (ring.showCheck) return 'Done'

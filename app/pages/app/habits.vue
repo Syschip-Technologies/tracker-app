@@ -13,7 +13,7 @@ import type {
   HabitSectionKey
 } from '~/components/habits/habitCardModels';
 import { isSingleDayBinaryHabit, type Habit, type HabitEntry } from '~~/lib/domain/habits';
-import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
+import { formatSingleDayBinaryProgressLabel, getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
 import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
@@ -437,7 +437,9 @@ function formatScalarForHabit(habit: Habit, scalar: number): string {
   return formatNumberCompact(scalar);
 }
 
-function formatProgressSummary(habit: Habit, actual: number, required: number | null): string {
+function formatProgressSummary(habit: Habit, actual: number, required: number | null, hasReports: boolean): string {
+  const binaryLabel = formatSingleDayBinaryProgressLabel(habit, actual, hasReports);
+  if (binaryLabel) return binaryLabel;
   if (required == null) return formatScalarForHabit(habit, actual);
 
   const direction = normalizeDirection(habit.currentConfig?.direction);
@@ -527,7 +529,15 @@ function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null
   return { actual: 0, required: null };
 }
 
-function compactProgressTokensForHabit(habit: Habit, actual: number, required: number | null): { actualLabel: string; goalLabel: string | null } {
+function compactProgressTokensForHabit(
+  habit: Habit,
+  actual: number,
+  required: number | null,
+  hasReports: boolean
+): { actualLabel: string; goalLabel: string | null } {
+  const binaryLabel = formatSingleDayBinaryProgressLabel(habit, actual, hasReports);
+  if (binaryLabel) return { actualLabel: binaryLabel, goalLabel: null };
+
   const actualToken = compactValueTokenForHabit(habit, actual);
   const actualLabel = `${actualToken.text}${required == null && actualToken.hint ? actualToken.hint : ''}`;
   if (required == null) return { actualLabel, goalLabel: null };
@@ -537,16 +547,23 @@ function compactProgressTokensForHabit(habit: Habit, actual: number, required: n
   return { actualLabel: actualToken.text, goalLabel: goalLabel || null };
 }
 
-function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
-  const tokens = compactProgressTokensForHabit(habit, actual, required);
+function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null, hasReports: boolean): string {
+  const tokens = compactProgressTokensForHabit(habit, actual, required, hasReports);
   return tokens.goalLabel ? `${tokens.actualLabel}/${tokens.goalLabel}` : tokens.actualLabel;
 }
 
-function historySummaryForPeriod(habit: Habit, start: string, end: string, actual: number, required: number | null) {
-  const tokens = compactProgressTokensForHabit(habit, actual, required);
+function historySummaryForPeriod(
+  habit: Habit,
+  start: string,
+  end: string,
+  actual: number,
+  required: number | null,
+  hasReports: boolean
+) {
+  const tokens = compactProgressTokensForHabit(habit, actual, required, hasReports);
   return {
     title: formatHabitPeriodLabel(start, end),
-    detail: compactProgressSummaryForHabit(habit, actual, required),
+    detail: compactProgressSummaryForHabit(habit, actual, required, hasReports),
     ...tokens
   };
 }
@@ -728,7 +745,7 @@ function markerVisualForDay(
   const isInactive = (!canBackfillCurrentCadenceWindow && dateKey < habit.startDate) || !!(habit.endDate && dateKey > habit.endDate);
   const isFuture = dateKey > todayKey.value;
   const { actual, required } = dayActualAndRequired(dayHabit, entry);
-  const progressTokens = compactProgressTokensForHabit(dayHabit, actual, required);
+  const progressTokens = compactProgressTokensForHabit(dayHabit, actual, required, hasReport);
   const decision = getPeriodDecisionState(habit, periodStatus);
   const periodVisualTone = getHabitPeriodVisualState(
     habit,
@@ -827,7 +844,7 @@ function markerVisualForDay(
     key: dateKey,
     label: weekdayShortLabel(dateKey),
     dateLabel: String(parseDateKey(dateKey).getDate()),
-    tooltip: isInactive ? 'Outside schedule' : compactProgressSummaryForHabit(dayHabit, actual, required),
+    tooltip: isInactive ? 'Outside schedule' : compactProgressSummaryForHabit(dayHabit, actual, required, hasReport),
     actualLabel: progressTokens.actualLabel,
     goalLabel: progressTokens.goalLabel,
     hasReport,
@@ -916,7 +933,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[], limit: number
       status.hasReports,
       tone
     );
-    const tooltip = historySummaryForPeriod(periodHabit, bounds.start, bounds.end, status.actual, status.required);
+    const tooltip = historySummaryForPeriod(periodHabit, bounds.start, bounds.end, status.actual, status.required, status.hasReports);
 
     items.push({
       key: `${bounds.start}:${bounds.end}`,
@@ -940,7 +957,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[], limit: number
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
   const currentVisualTone = getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value, periodOptions.value).color;
-  const currentTooltip = historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required);
+  const currentTooltip = historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required, currentStatus.hasReports);
 
   items.push({
     key: `current:${currentBounds.start}:${currentBounds.end}`,
@@ -1013,9 +1030,21 @@ function progressDisplayForPeriod(
   let overRatio = 0;
   let isOverLimit = false;
 
-  if (required == null || required <= 0) {
+  if (required == null) {
     tone = actual > 0 ? 'success' : visualTone;
     ratio = actual > 0 || visualTone === 'error' ? 1 : 0;
+  } else if (required <= 0) {
+    if (direction === 'at-most' && actual > required) {
+      tone = 'error';
+      ratio = 1;
+      isOverLimit = true;
+    } else if (direction === 'at-most' && hasReports) {
+      tone = 'success';
+      ratio = 1;
+    } else {
+      tone = actual > 0 ? 'success' : visualTone;
+      ratio = actual > 0 || visualTone === 'error' ? 1 : 0;
+    }
   } else if (direction === 'at-most') {
     if (decision.failureDecided) {
       tone = 'error';
@@ -1063,7 +1092,7 @@ function progressDisplayForPeriod(
   return {
     layout,
     rangeLabel: formatHabitPeriodLabel(start, end),
-    summaryLabel: formatProgressSummary(habit, actual, required),
+    summaryLabel: formatProgressSummary(habit, actual, required, hasReports),
     ring: {
       centerText: ringDisplay.centerText,
       centerHint: ringDisplay.centerHint,
