@@ -1894,6 +1894,11 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     forDate,
     greetingName: resolvedPreferences.prefs.displayName,
     journal,
+    journalDisplay: {
+      statusSeries: resolvedPreferences.prefs.journalStatusSeries,
+      tintStatusSeriesId: resolvedPreferences.prefs.journalCardTintStatusSeriesId,
+      updatedAt: resolvedPreferences.updatedAt
+    },
     activePhases,
     habits: habitsSummary,
     resurfacing,

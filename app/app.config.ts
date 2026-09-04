@@ -46,6 +46,11 @@ export default defineAppConfig({
         color: 'primary'
       }
     },
+    switch: {
+      slots: {
+        base: 'data-[state=unchecked]:!bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:!bg-[var(--app-toggle-active-bg)]'
+      }
+    },
     authForm: {
       slots: {
         form: 'gap-4 [&_label]:font-semibold [&_label]:text-[var(--auth-text)]',

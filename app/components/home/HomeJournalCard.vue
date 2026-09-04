@@ -8,6 +8,8 @@ const props = defineProps<{
   journal: HomeJournalCardModel;
   summaryDraft: string;
   draftStatusSelections: JournalStatusSelections;
+  statusSeries: JournalStatusSeries[];
+  tintStatusSeriesId: string | null;
   visibleStatusSeries: JournalStatusSeries[];
   hiddenStatusSeriesCount: number;
   hasSavedCardState: boolean;
@@ -28,7 +30,6 @@ const statusGrid = ref<HTMLElement | null>(null);
 const statusGridHasPairedColumns = ref(false);
 let statusGridResizeObserver: ResizeObserver | null = null;
 
-const { journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
 const savedButtonClass = computed(() => {
   return props.isSaving
     ? 'text-[color:var(--home-journal-saving-text)]'
@@ -41,9 +42,9 @@ const canSaveQuickEntry = computed(() => {
 
 const activeStatusTint = computed(() => resolveHomeJournalAccent({
   color: props.journal.color,
-  statusSeries: journalStatusSeries.value,
+  statusSeries: props.statusSeries,
   statusSelections: props.draftStatusSelections,
-  preferredSeriesId: journalCardTintStatusSeriesId.value
+  preferredSeriesId: props.tintStatusSeriesId
 }));
 const journalAccent = computed(() => {
   return activeStatusTint.value?.colorValue ?? 'transparent';

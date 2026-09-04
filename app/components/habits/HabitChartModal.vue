@@ -2753,16 +2753,11 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           <div class="w-52 p-2.5">
             <section aria-labelledby="mobile-chart-range-title">
               <h3 id="mobile-chart-range-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Range</h3>
-              <UTabs
+              <MobileSegmentedControl
                 v-model="rangeMode"
                 :items="mobileRangeModes"
-                :content="false"
-                color="primary"
-                variant="pill"
-                size="xs"
-                class="mobile-chart-range-tabs"
-                :ui="{ list: 'w-full grid grid-cols-2', trigger: 'min-h-8 justify-center' }"
                 aria-label="Chart range type"
+                block
               />
             </section>
             <section class="mt-2 border-t border-default pt-2" aria-labelledby="mobile-chart-display-title">

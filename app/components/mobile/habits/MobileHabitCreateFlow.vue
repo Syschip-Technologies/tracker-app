@@ -77,7 +77,7 @@ const quantityPresetOptions = [
 ] as any[]
 const directionOptions = [
   { label: 'At least', value: 'at-least' },
-  { label: 'At most', value: 'at-most' }
+  { label: 'Limit to', value: 'at-most' }
 ]
 const timeFormats = [
   { label: 'Minutes', value: 'minutes' },
@@ -123,9 +123,6 @@ const measuredGoalUnit = computed(() => {
   if (measurementCategory.value === 'count') return goalValue.value === 1 ? countLabelSingular.value : countLabelPlural.value
   return goalUnit.value
 })
-const directionHelp = computed(() => direction.value === 'at-least'
-  ? 'Aim to meet or exceed your target.'
-  : 'Stay at or below your target.')
 const cadenceLabel = (interval: number, unit: 'day' | 'week' | 'month') => interval === 1
   ? `per ${unit}`
   : `every ${interval} ${unit}s`
@@ -137,7 +134,7 @@ const trackingSummary = computed(() => {
   const goal = measurementCategory.value === 'time'
     ? timeGoalLabel.value
     : `${goalValue.value} ${measuredGoalUnit.value || measurementCategory.value}`
-  return `${direction.value === 'at-most' ? 'At most' : 'At least'} ${goal} ${cadenceLabel(cadenceInterval.value, cadenceUnit.value)}`
+  return `${direction.value === 'at-most' ? 'Limit to' : 'At least'} ${goal} ${cadenceLabel(cadenceInterval.value, cadenceUnit.value)}`
 })
 const reviewBlankDays = computed(() => missedEntryMode.value === 'neutral'
   ? 'Stay neutral until you log them'
@@ -554,7 +551,7 @@ async function saveHabit() {
       </section>
 
       <section v-else-if="step === 3" class="mobile-habit-wizard-step">
-        <div class="mobile-habit-wizard-copy"><h2>{{ trackingMode === 'boolean' ? 'At what frequency?' : 'What is the goal?' }}</h2><p>{{ trackingMode === 'boolean' ? 'Choose how many times and how often.' : 'Choose what to measure and the target to aim for.' }}</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
+        <div class="mobile-habit-wizard-copy"><h2>{{ trackingMode === 'boolean' ? 'At what frequency?' : 'What is the goal?' }}</h2><p>{{ trackingMode === 'boolean' ? 'Choose how many times and how often.' : 'Choose what to measure and the target.' }}</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <template v-if="trackingMode === 'boolean'">
           <section class="mobile-habit-form-card">
             <MobileSegmentedControl
@@ -582,14 +579,15 @@ async function saveHabit() {
                 <strong>Measure</strong>
                 <p>Choose the kind of progress you will enter.</p>
               </div>
-              <USelect v-model="measurementCategory" :items="measurementCategories" value-key="value" label-key="label" class="mobile-habit-measure-field" aria-label="What will you measure?" />
+              <USelect v-model="measurementCategory" :items="measurementCategories" value-key="value" label-key="label" size="sm" class="mobile-habit-measure-field mobile-habit-measure-select" aria-label="What will you measure?" />
               <USelect
                 v-if="measurementCategory === 'count'"
                 v-model="quantityPreset"
                 :items="quantityPresetOptions"
                 value-key="value"
                 label-key="label"
-                class="mobile-habit-measure-field"
+                size="sm"
+                class="mobile-habit-measure-field mobile-habit-measure-select"
                 aria-label="Quantity type"
               />
             </section>
@@ -600,7 +598,7 @@ async function saveHabit() {
                 <p>The level to aim for or limit to.</p>
               </div>
               <UFormField v-if="measurementCategory === 'time'" label="Time format" class="mobile-habit-measure-field">
-                <USelect v-model="timeFormat" :items="timeFormats" value-key="value" label-key="label" class="w-full" />
+                <USelect v-model="timeFormat" :items="timeFormats" value-key="value" label-key="label" size="sm" class="mobile-habit-measure-select w-full" />
               </UFormField>
 
               <div class="mobile-habit-target-sentence">
@@ -610,10 +608,10 @@ async function saveHabit() {
                   value-key="value"
                   label-key="label"
                   size="sm"
-                  class="min-w-[7.5rem]"
+                  class="mobile-habit-measure-select w-auto min-w-0"
+                  :ui="{ item: 'items-center' }"
                   aria-label="Goal direction"
                 />
-                <MobileSettingsInfoButton :text="directionHelp" label="About the target direction" plain />
                 <template v-if="measurementCategory === 'time'">
                   <TimePartsInput v-if="usesTimeParts" v-model="timeParts" :format="timeFormat" align="center" block />
                   <template v-else>
@@ -627,7 +625,7 @@ async function saveHabit() {
                 </template>
                 <template v-else>
                   <UInput v-model.number="goalValue" type="number" size="sm" min="0.01" inputmode="decimal" aria-label="Target amount" class="mobile-habit-compact-input" :ui="{ base: 'mobile-habit-goal-input h-8 min-h-8' }" />
-                  <USelect v-model="goalUnit" :items="measurementUnitOptions" value-key="value" label-key="label" size="sm" class="w-auto min-w-0" aria-label="Unit" />
+                  <USelect v-model="goalUnit" :items="measurementUnitOptions" value-key="value" label-key="label" size="sm" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Unit" />
                 </template>
               </div>
 
@@ -645,7 +643,7 @@ async function saveHabit() {
               <div class="mobile-habit-schedule-fields">
                 <span>Every</span>
                 <UInput v-model.number="cadenceInterval" type="number" size="sm" min="1" max="365" inputmode="numeric" aria-label="Schedule interval" class="mobile-habit-compact-input" />
-                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" class="w-auto min-w-0" aria-label="Schedule period" />
+                <USelect v-model="cadenceUnit" :items="cadenceUnits" value-key="value" label-key="label" size="sm" class="mobile-habit-measure-select w-auto min-w-0" aria-label="Schedule period" />
               </div>
             </section>
           </div>

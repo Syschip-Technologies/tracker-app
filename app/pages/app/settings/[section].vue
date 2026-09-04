@@ -410,7 +410,7 @@ onMounted(() => {
           <MobileSettingsControlRow title="Divide into sections" description="Group the Habits list into Due today, In progress, Done, and Behind sections.">
             <USwitch :model-value="preferences.mobileHabitsDivideIntoSections.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setMobileHabitsDivideIntoSections(Boolean($event)))" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Streak pill" description="Show each current streak beside its habit in the Habits list.">
+          <MobileSettingsControlRow title="Streak pill" description="Show continuous streaks for habits.">
             <USwitch :model-value="preferences.habitsShowStreakPill.value" aria-label="Show streak pill" @update:model-value="commit(() => preferences.setHabitsShowStreakPill(Boolean($event)))" />
           </MobileSettingsControlRow>
         </MobileRowGroup>
