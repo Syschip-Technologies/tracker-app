@@ -20,15 +20,6 @@ const makeId = (prefix: string) => {
   return `${prefix}-${Date.now().toString(36)}-${Math.round(Math.random() * 1000)}`.slice(0, 48)
 }
 
-const reorder = <T>(items: T[], from: number, to: number) => {
-  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items
-  const next = [...items]
-  const [moved] = next.splice(from, 1)
-  if (moved === undefined) return items
-  next.splice(to, 0, moved)
-  return next
-}
-
 const normalizeSeries = (items: JournalStatusSeries[]) => items.map((series) => ({
   ...series,
   label: normalizeLabel(series.label),
@@ -110,7 +101,12 @@ export function useJournalStatusSettings() {
     }
   }
 
-  const moveGroup = async (from: number, to: number) => await commitSeries(reorder(preferences.journalStatusSeries.value, from, to))
+  const reorderGroups = async (items: JournalStatusSeries[]) => {
+    const previous = cloneJournalStatusSeries(preferences.journalStatusSeries.value)
+    const saved = await commitSeries(items)
+    if (!saved) preferences.setJournalStatusSeries(previous)
+    return saved
+  }
 
   const setEnabled = async (seriesId: string, enabled: boolean) => await commitSeries(
     preferences.journalStatusSeries.value.map((series) => series.id === seriesId ? { ...series, enabled } : series)
@@ -162,11 +158,6 @@ export function useJournalStatusSettings() {
     }
     draft.value = { ...draft.value, options: [...draft.value.options, option] }
     error.value = null
-  }
-
-  const moveDraftOption = (from: number, to: number) => {
-    if (!draft.value) return
-    draft.value = { ...draft.value, options: reorder(draft.value.options, from, to).map((option, index) => ({ ...option, sortOrder: index })) }
   }
 
   const requestOptionDelete = async (optionId: string) => {
@@ -270,12 +261,11 @@ export function useJournalStatusSettings() {
     saving: readonly(saving),
     maxOptions: JOURNAL_STATUS_MAX_OPTIONS,
     maxSeries: JOURNAL_STATUS_MAX_SERIES,
-    moveGroup,
+    reorderGroups,
     setEnabled,
     openDraft,
     createDraft,
     addDraftOption,
-    moveDraftOption,
     requestOptionDelete,
     saveDraft,
     requestGroupDelete,

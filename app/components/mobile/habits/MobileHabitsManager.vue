@@ -5,7 +5,6 @@ import { resolveHabitIcon } from '~~/lib/domain/habitIcons'
 const emit = defineEmits<{ add: [] }>()
 const manager = useHabitsManager()
 const habitsApi = useHabitsApi()
-const haptics = useNativeHaptics()
 const toast = useToast()
 const { openEdit: openEditHabit } = useAddHabit()
 
@@ -15,177 +14,27 @@ const deleteOpen = ref(false)
 const deleting = ref(false)
 const restoringId = ref<string | null>(null)
 const activeListEl = ref<HTMLElement | null>(null)
-const draggedHabitId = ref<string | null>(null)
-const dragging = ref(false)
-const savingOrder = ref(false)
-let longPressTimer: ReturnType<typeof setTimeout> | null = null
-let dragPointer: { pointerId: number; habitId: string; startX: number; startY: number } | null = null
-let dragInitialOrder: Habit[] | null = null
-let dragClientY: number | null = null
-let autoScrollFrame: number | null = null
 
 const open = computed({ get: () => manager.isOpen.value, set: (value) => value ? manager.open() : manager.close() })
 
-watch(manager.activeHabits, (habits) => {
-  if (!dragging.value && !savingOrder.value) draftOrder.value = habits.slice()
-}, { immediate: true, deep: true })
-
-function cancelLongPress() {
-  if (longPressTimer) clearTimeout(longPressTimer)
-  longPressTimer = null
-}
-
-function stopPointerTracking() {
-  window.removeEventListener('pointermove', handleDragPointerMove)
-  window.removeEventListener('pointerup', handleDragPointerUp)
-  window.removeEventListener('pointercancel', cancelDragInteraction)
-  window.removeEventListener('blur', cancelDragInteraction)
-  dragPointer = null
-}
-
-function resetDragState() {
-  cancelLongPress()
-  stopPointerTracking()
-  if (autoScrollFrame != null) cancelAnimationFrame(autoScrollFrame)
-  autoScrollFrame = null
-  dragClientY = null
-  dragInitialOrder = null
-  dragging.value = false
-  draggedHabitId.value = null
-}
-
-function cancelDragInteraction(event?: Event) {
-  if (event instanceof PointerEvent && dragPointer && event.pointerId !== dragPointer.pointerId) return
-  const initialOrder = dragInitialOrder
-  resetDragState()
-  if (initialOrder) draftOrder.value = initialOrder
-}
-
-function startDrag(event: PointerEvent, habitId: string) {
-  if (event.pointerType === 'mouse' && event.button !== 0) return
-  resetDragState()
-  dragPointer = {
-    pointerId: event.pointerId,
-    habitId,
-    startX: event.clientX,
-    startY: event.clientY
-  }
-  dragInitialOrder = draftOrder.value.slice()
-  window.addEventListener('pointermove', handleDragPointerMove, { passive: false })
-  window.addEventListener('pointerup', handleDragPointerUp)
-  window.addEventListener('pointercancel', cancelDragInteraction)
-  window.addEventListener('blur', cancelDragInteraction)
-  longPressTimer = setTimeout(() => {
-    if (!dragPointer || dragPointer.pointerId !== event.pointerId) return
-    draggedHabitId.value = habitId
-    dragging.value = true
-    void haptics.impact('light')
-  }, 220)
-}
-
-function reorderAtPointer(clientY: number) {
-  const habitId = draggedHabitId.value
-  const moved = draftOrder.value.find(habit => habit.id === habitId)
-  if (!habitId || !moved || !activeListEl.value) return
-
-  const rows = Array.from(activeListEl.value.querySelectorAll<HTMLElement>('[data-mobile-habit-id]'))
-    .filter(row => row.dataset.mobileHabitId !== habitId)
-  const insertionIndex = rows.findIndex((row) => {
-    const bounds = row.getBoundingClientRect()
-    return clientY < bounds.top + bounds.height / 2
-  })
-  const next = draftOrder.value.filter(habit => habit.id !== habitId)
-  next.splice(insertionIndex === -1 ? next.length : insertionIndex, 0, moved)
-  if (next.every((habit, index) => habit.id === draftOrder.value[index]?.id)) return
-  draftOrder.value = next
-  void haptics.selection()
-}
-
-function scrollOwnerForActiveList() {
-  let candidate = activeListEl.value?.parentElement ?? null
-  while (candidate && candidate !== document.body) {
-    const overflowY = getComputedStyle(candidate).overflowY
-    if (/(auto|scroll)/.test(overflowY) && candidate.scrollHeight > candidate.clientHeight) return candidate
-    candidate = candidate.parentElement
-  }
-  return null
-}
-
-function runDragAutoScroll() {
-  autoScrollFrame = null
-  if (!dragging.value || dragClientY == null) return
-  const scrollOwner = scrollOwnerForActiveList()
-  if (!scrollOwner) return
-
-  const bounds = scrollOwner.getBoundingClientRect()
-  const edgeSize = Math.min(56, bounds.height * 0.18)
-  const topPressure = Math.max(0, bounds.top + edgeSize - dragClientY)
-  const bottomPressure = Math.max(0, dragClientY - (bounds.bottom - edgeSize))
-  const direction = bottomPressure > 0 ? 1 : topPressure > 0 ? -1 : 0
-  if (!direction) return
-
-  const pressure = Math.max(topPressure, bottomPressure) / edgeSize
-  const previousScrollTop = scrollOwner.scrollTop
-  scrollOwner.scrollTop += direction * Math.max(2, pressure * 10)
-  if (scrollOwner.scrollTop === previousScrollTop) return
-  reorderAtPointer(dragClientY)
-  autoScrollFrame = requestAnimationFrame(runDragAutoScroll)
-}
-
-function scheduleDragAutoScroll() {
-  if (autoScrollFrame == null) autoScrollFrame = requestAnimationFrame(runDragAutoScroll)
-}
-
-function handleDragPointerMove(event: PointerEvent) {
-  if (!dragPointer || event.pointerId !== dragPointer.pointerId) return
-  if (!dragging.value) {
-    const distance = Math.hypot(event.clientX - dragPointer.startX, event.clientY - dragPointer.startY)
-    if (distance > 10) resetDragState()
-    return
-  }
-  if (event.cancelable) event.preventDefault()
-  dragClientY = event.clientY
-  reorderAtPointer(event.clientY)
-  scheduleDragAutoScroll()
-}
-
-function handleDragPointerUp(event: PointerEvent) {
-  if (!dragPointer || event.pointerId !== dragPointer.pointerId) return
-  const shouldSave = dragging.value
-  resetDragState()
-  if (shouldSave) void saveDraggedOrder()
-}
-
-async function saveDraggedOrder() {
-  savingOrder.value = true
-  const snapshot = habitsApi.items.value.slice()
-  const next = [...draftOrder.value, ...manager.archivedHabits.value]
-  try {
-    await habitsApi.reorderItems(next, snapshot)
-  } catch {
+const reorder = useMobileListReorder<Habit>({
+  items: () => draftOrder.value,
+  setItems: items => { draftOrder.value = items },
+  itemKey: habit => habit.id,
+  listElement: activeListEl,
+  onCommit: async (items) => {
+    const snapshot = habitsApi.items.value.slice()
+    await habitsApi.reorderItems([...items, ...manager.archivedHabits.value], snapshot)
+  },
+  onCommitError: () => {
     draftOrder.value = manager.activeHabits.value.slice()
     toast.add({ title: 'Order not saved', description: 'Your previous order was restored.', color: 'error' })
-  } finally {
-    savingOrder.value = false
   }
-}
+})
 
-onBeforeUnmount(resetDragState)
-
-function moveBy(index: number, direction: -1 | 1) {
-  const to = index + direction
-  if (to < 0 || to >= draftOrder.value.length) return
-  const next = draftOrder.value.slice()
-  const [moved] = next.splice(index, 1)
-  if (!moved) return
-  next.splice(to, 0, moved)
-  const snapshot = habitsApi.items.value.slice()
-  draftOrder.value = next
-  void habitsApi.reorderItems([...next, ...manager.archivedHabits.value], snapshot).catch(() => {
-    draftOrder.value = manager.activeHabits.value.slice()
-    toast.add({ title: 'Order not saved', color: 'error' })
-  })
-}
+watch(manager.activeHabits, (habits) => {
+  if (!reorder.dragging.value && !reorder.committing.value) draftOrder.value = habits.slice()
+}, { immediate: true, deep: true })
 
 function confirmDelete(habit: Habit) {
   deleteHabit.value = habit
@@ -251,18 +100,18 @@ async function restore(habit: Habit) {
           <div
             v-for="(habit, index) in draftOrder"
             :key="habit.id"
-            class="relative flex min-h-12 items-center gap-2 border-t border-[var(--mobile-ledger-divider)] px-2 py-[7px] transition-[transform,box-shadow,outline-color] duration-150 first:border-t-0 data-[dragging=true]:z-10 data-[dragging=true]:shadow-[0_7px_20px_rgb(15_23_42/.16)] data-[dragging=true]:outline data-[dragging=true]:-outline-offset-1 data-[dragging=true]:outline-[var(--ui-primary)] motion-reduce:transition-none [&>strong]:min-w-0 [&>strong]:flex-1 [&>strong]:truncate [&>strong]:text-[12.5px] [&>strong]:text-[var(--mobile-ledger-heading)]"
-            :data-mobile-habit-id="habit.id"
-            :data-dragging="dragging && draggedHabitId === habit.id"
+            class="mobile-reorder-row relative flex min-h-12 items-center gap-2 border-t border-[var(--mobile-ledger-divider)] px-2 py-[7px] first:border-t-0 [&>strong]:min-w-0 [&>strong]:flex-1 [&>strong]:truncate [&>strong]:text-[12.5px] [&>strong]:text-[var(--mobile-ledger-heading)]"
+            :data-mobile-reorder-id="habit.id"
+            :data-dragging="reorder.activeId.value === habit.id"
           >
-            <button type="button" class="inline-flex h-[38px] w-[26px] touch-none items-center justify-center text-[var(--mobile-ledger-faint)]" aria-label="Hold and drag to reorder" @pointerdown="startDrag($event, habit.id)">
+            <button type="button" class="inline-flex h-[38px] w-[26px] touch-none items-center justify-center text-[var(--mobile-ledger-faint)]" aria-label="Hold and drag to reorder" @pointerdown="reorder.start($event, habit.id)">
               <UIcon name="i-lucide-grip-vertical" class="size-4" />
             </button>
             <span class="mobile-habits-row-icon" aria-hidden="true"><UIcon :name="resolveHabitIcon(habit.title, habit.description)" class="size-[18px]" /></span>
             <strong>{{ habit.title }}</strong>
             <div class="flex shrink-0 items-center gap-0.5">
-              <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-arrow-up" :disabled="index === 0" :aria-label="`Move ${habit.title} up`" @click="moveBy(index, -1)" />
-              <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-arrow-down" :disabled="index === draftOrder.length - 1" :aria-label="`Move ${habit.title} down`" @click="moveBy(index, 1)" />
+              <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-arrow-up" :disabled="index === 0" :aria-label="`Move ${habit.title} up`" @click="reorder.move(habit.id, -1)" />
+              <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-arrow-down" :disabled="index === draftOrder.length - 1" :aria-label="`Move ${habit.title} down`" @click="reorder.move(habit.id, 1)" />
               <UButton color="primary" variant="ghost" size="xs" square icon="i-lucide-pencil" :aria-label="`Edit ${habit.title}`" @click="edit(habit)" />
               <UButton color="error" variant="ghost" size="xs" square icon="i-lucide-trash-2" :aria-label="`Delete ${habit.title}`" @click="confirmDelete(habit)" />
             </div>
