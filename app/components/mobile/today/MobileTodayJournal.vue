@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal'
+import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal'
 import type { HomeJournalAccent } from '~/utils/homeAccent'
-import { journalDotStyle, journalOutlineStyle, journalSelectedStyle } from '~/utils/journalUi'
 
 const props = defineProps<{
   summary: string
@@ -32,19 +31,10 @@ const selectedOption = (series: JournalStatusSeries) => (
   series.options.find((option) => option.id === props.selections[series.id]) ?? null
 )
 
-const statusSummaryStyle = (series: JournalStatusSeries) => {
-  const option = selectedOption(series)
-  return option ? journalSelectedStyle(option.swatch) : undefined
-}
-
 const journalCardStyle = computed(() => ({
   '--mobile-today-journal-accent': props.accent?.colorValue ?? 'transparent',
   '--mobile-today-journal-header-accent': props.accent?.colorValue ?? 'transparent'
 }))
-
-const statusOptionStyle = (swatch: JournalSwatch, selected: boolean) => (
-  selected ? journalSelectedStyle(swatch) : journalOutlineStyle(swatch)
-)
 
 const resizeSummaryTextarea = () => {
   if (!import.meta.client || !summaryTextarea.value) return
@@ -169,28 +159,18 @@ const chooseOption = (optionId: string) => {
           class="flex flex-wrap items-center gap-1"
           aria-label="Daily statuses"
         >
-          <button
+          <MobileJournalMetadataTrigger
             v-for="item in props.series"
             :key="item.id"
-            type="button"
-            class="relative inline-flex min-h-7 items-center justify-center gap-1 rounded-[7px] border-0 bg-[var(--mobile-today-field)] px-[9px] text-[10.5px] font-bold leading-none text-[var(--mobile-ledger-text)] data-[active=true]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_13%,transparent)]"
-            :class="{ 'text-[var(--mobile-ledger-muted)]': !selectedOption(item) }"
+            density="compact"
+            :label="item.label"
+            :value="selectedOption(item)?.label"
+            :swatch="selectedOption(item)?.swatch"
             :aria-expanded="activeSeries?.id === item.id"
             :aria-label="selectedOption(item) ? `${item.label}: ${selectedOption(item)?.label}` : `Choose ${item.label}`"
             :data-active="activeSeries?.id === item.id"
-            :style="statusSummaryStyle(item)"
             @click="chooseSeries(item.id)"
-          >
-            <span
-              v-if="selectedOption(item)"
-              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
-              :style="journalDotStyle(selectedOption(item)!.swatch)"
-              aria-hidden="true"
-            />
-            <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <span class="font-semibold text-[color-mix(in_srgb,currentColor_72%,var(--mobile-ledger-muted))]">{{ item.label }}</span>
-            <span v-if="selectedOption(item)" class="font-extrabold">· {{ selectedOption(item)?.label }}</span>
-          </button>
+          />
         </div>
         <Transition name="mobile-status-options">
           <div
@@ -199,20 +179,17 @@ const chooseOption = (optionId: string) => {
             role="radiogroup"
             :aria-label="`${activeSeries.label} value`"
           >
-            <button
+            <MobileJournalMetadataOption
               v-for="option in activeSeries.options.slice(0, 5)"
               :key="option.id"
-              type="button"
-              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-sm border border-[var(--mobile-ledger-border)] px-2.5 text-xs font-semibold leading-none max-[370px]:px-[11px]"
+              density="compact"
+              :label="option.label"
+              :swatch="option.swatch"
+              :selected="props.selections[activeSeries.id] === option.id"
               role="radio"
-              :data-swatch="option.swatch"
-              :data-selected="props.selections[activeSeries.id] === option.id"
               :aria-checked="props.selections[activeSeries.id] === option.id"
-              :style="statusOptionStyle(option.swatch, props.selections[activeSeries.id] === option.id)"
               @click="chooseOption(option.id)"
-            >
-              {{ option.label }}
-            </button>
+            />
           </div>
         </Transition>
       </div>

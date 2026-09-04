@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { countJournalSnippetMatches, parseJournalSnippetSegments } from '~/utils/journalSearchSnippet'
 import { JOURNAL_SEARCH_MIN_CHARS } from '~~/lib/constants/search'
+import type { JournalSearchResult } from '~/composables/useJournalSearch'
 
-const emit = defineEmits<{ close: []; select: [dateKey: string] }>()
+const emit = defineEmits<{ close: []; select: [result: JournalSearchResult] }>()
 const searchOpen = ref(true)
 useMobileOverlayBack(searchOpen, () => { searchOpen.value = false; emit('close') })
 useFullscreenViewportLock(searchOpen)
@@ -91,7 +92,7 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
               :key="`${result.date}-${result.snippet}`"
               type="button"
               class="block w-full min-w-0 max-w-none border-b border-[color:var(--mobile-ledger-divider)] px-3.5 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)]"
-              @click="emit('select', result.date)"
+              @click="emit('select', result)"
             >
               <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>
               <p class="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-[color:var(--mobile-ledger-text)]">

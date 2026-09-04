@@ -36,6 +36,7 @@ const props = defineProps<{
   entry?: DayEntry;
   example?: boolean;
   exampleMedia?: ExampleMedia[];
+  initialPanel?: 'overview' | 'journal' | 'memories' | null;
 }>();
 
 const emit = defineEmits<{
@@ -708,12 +709,21 @@ const openDefaultPanel = () => {
 const selectInitialPanel = () => {
   if (!props.isOpen || initialPanelUserInteracted.value) return;
 
+  const requestedPanel = props.initialPanel;
+  if (requestedPanel === 'overview') {
+    activePanel.value = null;
+    panelShellOpen.value = false;
+    panelLeaving.value = false;
+    initialPanelSelectionDateKey.value = props.dateKey;
+    return;
+  }
+
   const hasExtendedJournal = journalEntry.value.trim().length > 0;
   const hasExtendedMemories = expectedMediaCount.value > 0;
 
-  if (!hasExtendedJournal && !hasExtendedMemories) return;
+  if (!requestedPanel && !hasExtendedJournal && !hasExtendedMemories) return;
 
-  const targetPanel = hasExtendedMemories ? 'memories' : 'journal';
+  const targetPanel: 'journal' | 'memories' = requestedPanel ?? (hasExtendedMemories ? 'memories' : 'journal');
   if (
     initialPanelSelectionDateKey.value === props.dateKey
     && panelShellOpen.value

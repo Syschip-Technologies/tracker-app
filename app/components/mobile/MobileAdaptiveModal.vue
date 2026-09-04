@@ -14,12 +14,16 @@ const props = withDefaults(defineProps<{
   collapsedHeight?: string
   keyboardTop?: string
   preservePageHeaderOnKeyboard?: boolean
+  interactiveBackground?: boolean
+  layer?: 50 | 100
 }>(), {
   expanded: false,
   dismissible: true,
   collapsedHeight: 'min(56dvh,20.5rem)',
   keyboardTop: 'var(--native-safe-area-top)',
-  preservePageHeaderOnKeyboard: false
+  preservePageHeaderOnKeyboard: false,
+  interactiveBackground: false,
+  layer: 50
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile composer')
@@ -42,6 +46,11 @@ const requestDismiss = () => {
 useMobileOverlayBack(open, requestDismiss)
 
 const surfaceExpanded = computed(() => props.expanded)
+const interactiveCollapsed = computed(() => props.interactiveBackground && !surfaceExpanded.value)
+const handleRootOpenUpdate = (value: boolean) => {
+  if (!value && interactiveCollapsed.value) return
+  open.value = value
+}
 const shouldPreservePageHeader = computed(() => (
   open.value
   && keyboardVisible.value
@@ -98,6 +107,7 @@ onBeforeUnmount(() => {
 
 const contentClass = computed(() => [
   '!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden mobile-surface-boundary-top bg-[color:var(--mobile-ledger-page)] p-0 shadow-2xl sm:max-w-none',
+  props.layer === 100 ? 'z-[101]' : 'z-[51]',
   'transition-[height,border-radius] duration-300 ease-out motion-reduce:transition-none',
   surfaceExpanded.value
       ? '!bottom-0 !top-auto h-dvh max-h-dvh rounded-none'
@@ -138,6 +148,7 @@ const contentStyle = computed(() => {
 })
 const overlayClass = computed(() => [
   'bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
+  props.layer === 100 ? 'z-[100]' : 'z-[50]',
   shouldPreservePageHeader.value
     ? 'mobile-keyboard-page-header-overlay'
     : ''
@@ -146,16 +157,19 @@ const overlayClass = computed(() => [
 
 <template>
   <UModal
-    v-model:open="open"
+    :open="open"
     :title="accessibleTitle"
     :description="accessibleDescription"
-    :dismissible="props.dismissible"
+    :dismissible="interactiveCollapsed ? true : props.dismissible"
+    :modal="surfaceExpanded || !props.interactiveBackground"
+    :overlay="surfaceExpanded || !props.interactiveBackground"
     :close="false"
     :content="contentProps"
     :ui="{
       overlay: overlayClass,
       content: contentClass
     }"
+    @update:open="handleRootOpenUpdate"
     @close:prevent="emit('close:prevent')"
     @after:enter="emit('after:enter')"
   >

@@ -6,7 +6,8 @@ import { sql } from 'drizzle-orm';
 import {
   JOURNAL_SEARCH_MIN_CHARS,
   JOURNAL_SEARCH_DEFAULT_LIMIT,
-  JOURNAL_SEARCH_MAX_LIMIT
+  JOURNAL_SEARCH_MAX_LIMIT,
+  JOURNAL_SEARCH_SNIPPET_START
 } from '~~/lib/constants/search';
 
 const sanitizeToken = (token: string) => token
@@ -41,7 +42,8 @@ const toQueryTokens = (raw: string) =>
 
 type SearchRow = {
   date: string;
-  snippet: string | null;
+  summarySnippet: string | null;
+  journalSnippet: string | null;
   score: number;
   summary: string;
   journalEntry: string | null;
@@ -80,11 +82,12 @@ const normalizeSearchRow = (row: unknown): SearchRow | null => {
     if (!date) return null;
     return {
       date,
-      snippet: toNullableString(row[1]),
-      score: toNumberValue(row[2]),
-      summary: toStringValue(row[3]),
-      journalEntry: toNullableString(row[4]),
-      tagIdsJson: toNullableString(row[5])
+      summarySnippet: toNullableString(row[1]),
+      journalSnippet: toNullableString(row[2]),
+      score: toNumberValue(row[3]),
+      summary: toStringValue(row[4]),
+      journalEntry: toNullableString(row[5]),
+      tagIdsJson: toNullableString(row[6])
     };
   }
 
@@ -94,11 +97,12 @@ const normalizeSearchRow = (row: unknown): SearchRow | null => {
   if (!date) return null;
   return {
     date,
-    snippet: toNullableString(readField(source, ['snippet', 1])),
-    score: toNumberValue(readField(source, ['score', 2])),
-    summary: toStringValue(readField(source, ['summary', 3])),
-    journalEntry: toNullableString(readField(source, ['journal_entry', 'journalEntry', 4])),
-    tagIdsJson: toNullableString(readField(source, ['tag_ids_json', 'tagIdsJson', 5]))
+    summarySnippet: toNullableString(readField(source, ['summary_snippet', 'summarySnippet', 1])),
+    journalSnippet: toNullableString(readField(source, ['journal_snippet', 'journalSnippet', 2])),
+    score: toNumberValue(readField(source, ['score', 3])),
+    summary: toStringValue(readField(source, ['summary', 4])),
+    journalEntry: toNullableString(readField(source, ['journal_entry', 'journalEntry', 5])),
+    tagIdsJson: toNullableString(readField(source, ['tag_ids_json', 'tagIdsJson', 6]))
   };
 };
 
@@ -166,10 +170,8 @@ export default defineEventHandler(async (event) => {
         ? db.run(sql`
             SELECT
               d.date AS date,
-              COALESCE(
-                snippet(days_fts, -1, '[[__H__]]', '[[/__H__]]', '…', 24),
-                substr(d.summary, 1, 160)
-              ) AS snippet,
+              snippet(days_fts, 0, '[[__H__]]', '[[/__H__]]', '…', 24) AS summary_snippet,
+              snippet(days_fts, 1, '[[__H__]]', '[[/__H__]]', '…', 24) AS journal_snippet,
               bm25(days_fts) AS score,
               d.summary AS summary,
               d.journal_entry AS journal_entry,
@@ -186,7 +188,8 @@ export default defineEventHandler(async (event) => {
         ? db.run(sql`
             SELECT
               d.date AS date,
-              NULL AS snippet,
+              NULL AS summary_snippet,
+              NULL AS journal_snippet,
               0 AS score,
               d.summary AS summary,
               d.journal_entry AS journal_entry,
@@ -232,6 +235,8 @@ export default defineEventHandler(async (event) => {
 
     mergedByDate.set(normalized.date, {
       ...existing,
+      summarySnippet: existing.summarySnippet ?? normalized.summarySnippet,
+      journalSnippet: existing.journalSnippet ?? normalized.journalSnippet,
       summary: existing.summary || normalized.summary,
       journalEntry: existing.journalEntry ?? normalized.journalEntry,
       tagIdsJson: existing.tagIdsJson ?? normalized.tagIdsJson
@@ -252,10 +257,22 @@ export default defineEventHandler(async (event) => {
       label: tagsById.get(id) ?? id
     }));
     const matchedIds = tagIds.filter((id) => matchedTagIdSet.has(id));
+    const summaryMatched = row.summarySnippet?.includes(JOURNAL_SEARCH_SNIPPET_START) === true;
+    const journalMatched = row.journalSnippet?.includes(JOURNAL_SEARCH_SNIPPET_START) === true;
+    const matchKind = summaryMatched ? 'summary' : journalMatched ? 'journal' : 'tag';
+    const fallback = row.summary.trim()
+      ? row.summary.slice(0, 160)
+      : row.journalEntry?.slice(0, 160) ?? '';
+    const snippet = summaryMatched
+      ? row.summarySnippet
+      : journalMatched
+        ? row.journalSnippet
+        : row.summarySnippet ?? row.journalSnippet ?? fallback;
     return {
       date: row.date,
-      snippet: row.snippet ?? row.summary ?? '',
-      fallback: row.summary?.slice(0, 160) ?? row.journalEntry?.slice(0, 160) ?? '',
+      snippet: snippet ?? '',
+      fallback,
+      matchKind,
       tagIds,
       tags,
       matchedTagIds: matchedIds
