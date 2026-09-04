@@ -7,13 +7,19 @@ defineProps<{
 }>()
 
 const open = ref(false)
+const { content: tooltipContent } = useMobileFloatingContent({
+  side: 'top',
+  align: 'end',
+  sideOffset: 8,
+  mobile: true
+})
 </script>
 
 <template>
   <span class="inline-flex shrink-0">
     <UTooltip
       v-model:open="open"
-      :content="{ side: 'top', align: 'end', sideOffset: 8, collisionPadding: 12 }"
+      :content="tooltipContent"
       :ui="{ content: 'z-[90] h-auto min-w-0 w-max max-w-[calc(100vw-2rem)] px-3 py-2 text-center text-xs leading-relaxed sm:max-w-72' }"
     >
       <template #content>

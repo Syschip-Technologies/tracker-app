@@ -45,6 +45,13 @@ const props = withDefaults(defineProps<{
 
 const overlayGapClass = computed(() => props.overlayGapClass)
 const overlayTextClass = computed(() => props.overlayTextClass)
+const { useMobileShell } = useMobileShellRuntime()
+const { content: popoverContent, collisionPadding: floatingCollisionPadding } = useMobileFloatingContent({
+  side: 'bottom',
+  align: 'start',
+  sideOffset: 6,
+  mobile: useMobileShell
+})
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
@@ -232,6 +239,12 @@ const selectUi = {
   placeholder: 'truncate text-dimmed text-left'
 }
 
+const selectContent = computed(() => ({
+  side: 'bottom' as const,
+  sideOffset: 6,
+  collisionPadding: floatingCollisionPadding.value
+}))
+
 const calendarMonthModel = computed<number>({
   get: () => calendarPlaceholder.value.month,
   set: (m) => {
@@ -268,8 +281,9 @@ const stepCalendarYear = (delta: 1 | -1) => {
 }
 
 const triggerSize = computed(() => props.triggerSize ?? props.size)
-const selectSize = computed(() => props.size)
-const calendarButtonSize = computed(() => (triggerSize.value === 'sm' ? 'xs' : 'sm'))
+const selectSize = computed<'xs' | PickerSize>(() => useMobileShell.value ? 'xs' : props.size)
+const calendarSize = computed<'xs' | PickerSize>(() => useMobileShell.value ? 'xs' : props.size)
+const calendarButtonSize = computed(() => useMobileShell.value ? 'xs' : (triggerSize.value === 'sm' ? 'xs' : 'sm'))
 const widthClass = computed(() => (props.fitContent ? 'w-fit inline-block' : 'w-full'))
 
 const focusInput = async () => {
@@ -361,7 +375,7 @@ const focusInput = async () => {
         <UPopover
           v-model:open="open"
           :reference="anchorEl ?? undefined"
-          :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
+          :content="popoverContent"
           :ui="{
             // Ensure the calendar popover appears above modals (UModal uses z-[80]/z-[90]).
             content: 'z-[120]'
@@ -379,8 +393,8 @@ const focusInput = async () => {
           />
 
           <template #content>
-            <div class="w-fit">
-              <div class="flex items-center gap-2 p-2 pb-0">
+            <div :class="useMobileShell ? 'w-[min(calc(100vw-24px),18rem)] pb-1' : 'w-fit'">
+              <div :class="useMobileShell ? 'flex items-center gap-1.5 px-1.5 pt-1.5' : 'flex items-center gap-2 p-2 pb-0'">
                 <div class="flex shrink-0 items-center gap-1">
                   <UButton
                     icon="i-lucide-chevrons-left"
@@ -405,6 +419,7 @@ const focusInput = async () => {
                     v-model="calendarMonthModel"
                     :items="monthItems"
                     :size="selectSize"
+                    :content="selectContent"
                     class="w-fit min-w-0 font-medium"
                     :ui="selectUi"
                   >
@@ -423,6 +438,7 @@ const focusInput = async () => {
                     v-model="calendarYearModel"
                     :items="yearItems"
                     :size="selectSize"
+                    :content="selectContent"
                     class="w-fit min-w-0 font-medium"
                     :ui="selectUi"
                   >
@@ -466,12 +482,13 @@ const focusInput = async () => {
                 :month-controls="false"
                 :year-controls="false"
                 :fixed-weeks="false"
+                :size="calendarSize"
                 :week-starts-on="calendarWeekStartsOn"
                 :ui="{
                   header: 'hidden',
                   cellTrigger: 'data-[outside-view]:opacity-15'
                 }"
-                class="p-2 pt-1"
+                :class="useMobileShell ? 'p-1 pt-0.5' : 'p-2 pt-1'"
               >
                 <template #day="{ day }">
                   <span

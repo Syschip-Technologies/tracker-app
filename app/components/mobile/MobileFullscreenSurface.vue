@@ -12,16 +12,24 @@ const props = withDefaults(defineProps<{
   headerTone?: 'surface' | 'ledger'
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
+  layer?: 'default' | 'raised'
+  nativeBack?: () => void
 }>(), {
   footerVisible: true,
   headerTone: 'surface',
-  saveState: null
+  saveState: null,
+  layer: 'default',
+  nativeBack: undefined
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile page')
 const close = () => { open.value = false }
+const handleNativeBack = () => {
+  if (props.nativeBack) props.nativeBack()
+  else close()
+}
 
-useMobileOverlayBack(open, close)
+useMobileOverlayBack(open, handleNativeBack)
 useFullscreenViewportLock(open)
 </script>
 
@@ -37,7 +45,8 @@ useFullscreenViewportLock(open)
     >
       <section
         v-if="open"
-        class="fixed inset-0 z-[50] h-dvh max-h-dvh w-screen overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
+        class="fixed inset-0 h-dvh max-h-dvh w-screen overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
+        :class="props.layer === 'raised' ? 'z-[70]' : 'z-[50]'"
         :aria-label="accessibleTitle"
       >
         <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
