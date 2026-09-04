@@ -387,7 +387,7 @@ function handleRailDragOver(event: DragEvent) {
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
         <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
           <span>{{ title }}</span>
-          <span class="inline-flex size-6 items-center justify-center rounded-full border border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] text-[11px] font-semibold text-[var(--app-primary-surface-text)]">
+          <span class="inline-flex size-6 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary">
             {{ mediaCount }}
           </span>
         </div>

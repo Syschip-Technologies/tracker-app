@@ -402,7 +402,11 @@ const showDueTodayIconSignal = computed(() => (
   && (!activeHistoryItem.value || !!activeHistoryItem.value.isCurrent)
 ));
 
-const habitIconShellClass = 'bg-[color:var(--app-primary-surface)] text-[color:var(--app-primary-surface-text)] shadow-sm';
+const habitIconShellClass = computed(() => (
+  showDueTodayIconSignal.value
+    ? 'bg-[color:var(--habit-topline-attention-accent)] text-toned shadow-sm'
+    : 'text-toned'
+));
 
 const titleTooltip = computed(() => {
   const config = props.summary.habit.currentConfig;

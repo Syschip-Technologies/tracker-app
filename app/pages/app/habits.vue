@@ -1244,7 +1244,7 @@ function bannerCardToneClass(tone: HabitCardTone): string {
     return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-success-bg)_72%,var(--tracker-card-bg))]';
   }
   if (tone === 'warning') {
-    return 'border-transparent bg-[var(--app-primary-surface)] [--ui-text-highlighted:var(--app-primary-surface-text)] [--ui-text-muted:var(--app-primary-surface-muted)]';
+    return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-attention-bg)_84%,var(--tracker-card-bg))] dark:bg-[var(--habit-glass-attention-bg)]';
   }
   if (tone === 'error') {
     return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-error-bg)_72%,var(--tracker-card-bg))]';
@@ -1258,7 +1258,7 @@ function sectionHeaderClass(_tone: HabitCardTone): string {
 
 function sectionAccentClass(tone: HabitCardTone): string {
   if (tone === 'success') return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-success-bg)_64%,var(--tracker-card-bg))] text-[var(--habit-mark-success)]';
-  if (tone === 'warning') return 'border-transparent bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)]';
+  if (tone === 'warning') return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-attention-bg)_84%,var(--tracker-card-bg))] text-[var(--habit-count-attention-text)]';
   if (tone === 'error') return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-glass-error-bg)_64%,var(--tracker-card-bg))] text-[var(--habit-count-error-text)]';
   return 'border-transparent bg-[color:color-mix(in_srgb,var(--habit-in-progress-bg)_76%,var(--tracker-card-bg))] text-[var(--habit-in-progress-text)]';
 }
