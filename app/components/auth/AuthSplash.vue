@@ -9,11 +9,11 @@ const emit = defineEmits<{
   start: []
   signIn: []
 }>()
+const native = useNativeCapabilities()
 
 onMounted(async () => {
   if (!isCapacitorNativeRuntime()) return
-  const { StatusBar, Style } = await import('@capacitor/status-bar')
-  await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
+  await native.setStatusBarStyleForSurface('dark')
 })
 </script>
 

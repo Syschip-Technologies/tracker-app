@@ -19,8 +19,7 @@ const native = useNativeCapabilities()
 
 onMounted(async () => {
   if (!isCapacitorNativeRuntime()) return
-  const { StatusBar, Style } = await import('@capacitor/status-bar')
-  await StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined)
+  await native.setStatusBarStyleForSurface('light')
 })
 
 onBeforeUnmount(() => {

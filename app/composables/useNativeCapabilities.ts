@@ -15,6 +15,7 @@ export type PushRegistrationResult =
   | { ok: false; reason: 'not-native' | 'not-configured' | 'permission-denied' | 'registration-failed'; message?: string }
 
 export type NativeHapticImpactStyle = 'light' | 'medium' | 'heavy'
+export type NativeStatusBarSurfaceTone = 'light' | 'dark'
 
 const DEVICE_ID_KEY = 'tracker.native.device.id.v1'
 const PUSH_TOKEN_KEY = 'tracker.native.push.token.v1'
@@ -103,15 +104,22 @@ export function useNativeCapabilities() {
     return pushConfigured.value
   }
 
-  const syncStatusBarStyle = async () => {
+  const setStatusBarStyleForSurface = async (surface: NativeStatusBarSurfaceTone) => {
     if (!isNative()) return
 
     const { StatusBar, Style } = await import('@capacitor/status-bar')
+    // Capacitor's enum names describe the surface appearance: Style.Dark is
+    // light content for a dark surface; Style.Light is the inverse.
+    await StatusBar.setStyle({ style: surface === 'dark' ? Style.Dark : Style.Light }).catch(() => undefined)
+  }
+
+  const syncStatusBarStyle = async () => {
+    if (!isNative()) return
+
     const dark = colorMode.value === 'dark'
-    // Capacitor names the foreground style: Light is light status-bar content
-    // for a dark surface; Dark is dark content for a light surface.
-    await StatusBar.setStyle({ style: dark ? Style.Light : Style.Dark }).catch(() => undefined)
+    await setStatusBarStyleForSurface(dark ? 'dark' : 'light')
     if (getCapacitorNativePlatform() === 'android') {
+      const { StatusBar } = await import('@capacitor/status-bar')
       await StatusBar.setBackgroundColor({
         color: dark ? ANDROID_STATUS_BAR_SURFACE.dark : ANDROID_STATUS_BAR_SURFACE.light
       }).catch(() => undefined)
@@ -395,6 +403,7 @@ export function useNativeCapabilities() {
     keyboard: readonly(keyboard),
     attachSafeAreaClass,
     configureStatusBar,
+    setStatusBarStyleForSurface,
     syncStatusBarStyle,
     hideSplashWhenReady,
     setupKeyboard,
