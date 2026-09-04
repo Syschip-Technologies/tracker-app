@@ -333,6 +333,9 @@ EOF
 write_slot_override() {
   local slot="$1"
   local ticket_file="$2"
+  local execution_mode="${3:-standard}"
+  [[ "$execution_mode" == "standard" || "$execution_mode" == "goal" ]] \
+    || die "Invalid worker execution mode: $execution_mode"
   local slot_home="$CODEX_HOME_ROOT/$slot"
   local port base_url artifacts_dir pw_profile_dir
   port="$(slot_port "$slot")"
@@ -347,68 +350,51 @@ write_slot_override() {
   local tid
   tid="$(basename "$ticket_file" | grep -Eo '^T[0-9]{4}' || true)"
   local pw_out_dir="$OPS_DIR/artifacts/$slot/pw-cli/${tid:-unknown}"
+  local execution_guidance
+  if [[ "$execution_mode" == "goal" ]]; then
+    execution_guidance="$(cat <<'EOF'
+- Goal mode: continue autonomously across turns until the ticket implementation is complete.
+- Complete the goal only when every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Do not guess when a product decision or external prerequisite is required.
+EOF
+)"
+  else
+    execution_guidance="$(cat <<'EOF'
+- Standard mode: complete the implementation and proportionate ticket-scoped checks in the current turn where feasible.
+- Do not stop after analysis or a plan; diagnose and correct known ticket-scoped failures before reporting.
+EOF
+)"
+  fi
 
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
 
-You are a Worker agent running inside worktree slot: $slot
+You are the Worker in isolated clone slot $slot.
 
-## First reads (do once per slot session)
-- Read \`STRUCTURE.md\` once for the project map.
-- Follow \`AGENTS.md\` for philosophy, rules, and last-step checks.
-
-## Your ticket
-- Ticket file (MUST read first): $ticket_file
+## Assignment
+- Read \`STRUCTURE.md\` once, then follow \`AGENTS.md\` and the ticket.
+- Ticket (read before editing): $ticket_file
+- Execution mode: $execution_mode
+$execution_guidance
 
 ## Runtime
 - PORT=$port
 - BASE_URL=$base_url
-- Playwright CLI session name: $slot
-- Playwright CLI slot profile: $pw_profile_dir
-- Playwright CLI artifact dir (screenshots / notes): $pw_out_dir
+- Dev log: $OPS_DIR/dev_logs/$slot.log
+- Playwright session/profile: $slot / $pw_profile_dir
+- Playwright artifacts: $pw_out_dir
 
-## Definition of done
-- Non-UI tickets: \`./scripts/gate\` passes.
-- UI tickets: you ran a Playwright CLI verification loop to verify UI interactivity against the ticket acceptance criteria (headed, 1536×768 desktop, with fresh screenshots and console review).
-- Optional (only if the ticket explicitly requires it): \`pnpm -s gate <ticket> --ui-check --base-url "<slot base url>"\` passes.
+## Working contract
+- Inspect the relevant implementation, callers, tests, and conventions before editing. Resolve assumptions from the codebase; ask only when a decision would materially change behavior.
+- Prefer the smallest coherent production change. Preserve unrelated work and existing web/mobile contracts unless the ticket changes them.
+- Test in proportion to risk. Run focused checks during implementation, fix failures caused by the change, and state any check not run. Use browser/Playwright only when the ticket or user requests UI verification.
+- Do not run landing operations (\`pnpm -s gate\`, sync, or PR) until the user explicitly requests the end process or that specific operation.
+- Never merge directly to \`dev\`; land through a PR.
 
- ## Rules
-- Never merge to dev directly. Always open a PR.
-- Prefer repo scripts over ad-hoc commands.
-
-## During development turns (not landing)
-- Make a clear, complete plan first. Implement step by step rigorously to completion. Time is not a limitation; a robust and professional working implementation matters.
-- Do NOT run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) unless the user explicitly asks for end process / landing steps (or explicitly asks you to run gates).
-- For UI tickets OR if you touch UI code (anything under \`app/\`): keep the dev server and a headed Playwright CLI session running.
-  - Dev server: \`./scripts/agent dev $slot\` (URL: \`$base_url\`, logs: \`$OPS_DIR/dev_logs/$slot.log\`). Do not close the dev terminal.
-  - Launch/reuse the slot browser: \`./scripts/agent pw-open $slot\`
-  - If \`/login\` appears or the slot profile needs auth repair: \`./scripts/agent pw-login $slot\` (or \`./scripts/agent pw-reset $slot\` before re-login if the profile is corrupted)
-  - Run browser commands without remembering session flags: \`./scripts/agent pw $slot snapshot\`, \`./scripts/agent pw $slot console warning\`, \`./scripts/agent pw $slot screenshot --filename=$pw_out_dir/<name>.png\`
-- Take screenshots whenever useful while implementing UI changes.
-- Mandatory end-of-turn UI verification (for UI tickets / UI changes): take a fresh screenshot of the relevant route(s), inspect it with impartial “new eyes”, and check Playwright console errors/warnings. If anything looks wrong, fix in code and repeat screenshot + inspection until the UI looks clean and matches the ticket.
-  - Save screenshots into: \`$pw_out_dir\`
-  - Prefer explicit filenames in that directory so artifacts stay slot-scoped.
-
- ## End process (run only when the user says the ticket is ready to land)
- 1) Sync: \`./scripts/agent sync $slot\`
-    - If there are conflicts: resolve the simple ones, but if the correct resolution is ambiguous, stop and ask the user.
-
-2) Start runtime (keep it running for user visual review; DO NOT close the dev terminal)
-   - Start slot dev server in a new terminal: \`./scripts/agent dev $slot\`
-   - Dev URL: \`$base_url\`
-   - Dev log file: \`$OPS_DIR/dev_logs/$slot.log\`
-   - Wait ~60s before checking logs, then poll as needed (every ~15s) until the server is ready.
-
-3) Verify + iterate (max 2 fix-loops)
-   - Run verification streams in parallel (do not wait for \`pnpm -s gate\` build to finish before starting UI checks):
-     a) Start \`pnpm -s gate\`.
-     b) In parallel, run \`./scripts/agent pw-open $slot\`, then use \`./scripts/agent pw $slot console warning\` and fresh screenshots at \`$base_url/app\`.
-     c) In parallel, inspect dev logs: \`tail -n 200 "$OPS_DIR/dev_logs/$slot.log"\` (focus on NEW stack traces / ERROR lines / 5xx responses introduced by your change).
-   - If any stream reports failures, fix and rerun all three in parallel (up to 2 loops). Ignore unrelated baseline warnings unless they block the ticket.
-
-4) Open PR: \`./scripts/agent pr $slot\`
-
-5) Report back: post a concise summary + the PR link, mention the dev URL + dev log file path, and ask the user to review/merge.
+## End process (only when requested)
+1. Run \`./scripts/agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
+2. Run \`pnpm -s gate\`, diagnose failures, and rerun until green or genuinely blocked.
+3. Run requested runtime or UI checks, then \`./scripts/agent pr $slot\`.
+4. Report the PR, files changed, verification results, decisions, and remaining risks concisely.
 EOF
 }
 
@@ -417,8 +403,8 @@ usage() {
 Usage:
   ./scripts/agent init
   ./scripts/agent plan <ui|api|ui+api> "Title..."
-  ./scripts/agent start-worker <T0001> [w1..w5]
-  ./scripts/agent start <w1..w5> <T0001>
+  ./scripts/agent start-worker <T0001> [w1..w5] [--goal]
+  ./scripts/agent start <w1..w5> <T0001> [--goal]
   ./scripts/agent dev <root|w1..w5> [--force]
   ./scripts/agent mobile <w1..w5> [android-live|android-connect|android-bundled|status] [api-origin]
   ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]
@@ -440,6 +426,10 @@ Usage:
   ./scripts/agent pw-auth --status [root|w1..w5|all]
   ./scripts/agent pw-install [chromium|firefox|webkit]
   ./scripts/agent status
+
+Worker modes:
+  Standard is the default. Add --goal for a long-running ticket with clear,
+  verifiable completion criteria that may require autonomous work across turns.
 
 Env:
   SLOT_BASE=$SLOT_BASE
@@ -594,10 +584,28 @@ EOF
 
 cmd_start_worker() {
   need git
-  local tid="${1:-}"
-  local slot="${2:-}"
-  [[ -n "$tid" ]] || die "Usage: ./scripts/agent start-worker <T0001> [w1..w5]"
-  [[ "$tid" =~ ^T[0-9]{4}$ ]] || die "Invalid ticket id: $tid"
+  local tid=""
+  local slot=""
+  local execution_mode="standard"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --goal)
+        [[ "$execution_mode" == "standard" ]] || die "--goal specified more than once."
+        execution_mode="goal"
+        ;;
+      T[0-9][0-9][0-9][0-9])
+        [[ -z "$tid" ]] || die "Ticket specified more than once."
+        tid="$1"
+        ;;
+      w[1-5])
+        [[ -z "$slot" ]] || die "Slot specified more than once."
+        slot="$1"
+        ;;
+      *) die "Usage: ./scripts/agent start-worker <T0001> [w1..w5] [--goal]" ;;
+    esac
+    shift
+  done
+  [[ -n "$tid" ]] || die "Usage: ./scripts/agent start-worker <T0001> [w1..w5] [--goal]"
 
   # Ensure ticket exists (Planner may reserve ids without creating ticket files).
   resolve_ticket_file "$tid" >/dev/null
@@ -623,7 +631,7 @@ cmd_start_worker() {
   fi
 
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
-  [[ -d "$SLOT_BASE/$slot" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
+  [[ -d "$SLOT_BASE/$slot" ]] || die "Slot clone $slot does not exist. Run: ./scripts/agent init"
 
   persist_ticket_slot "$tid" "$slot"
 
@@ -635,13 +643,18 @@ cmd_start_worker() {
   cache_xdg="$cache_root/xdg"
 
   # Ensure worktree-local caches and disable jiti FS cache to avoid EACCES when node_modules is shared/symlinked.
-  run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; echo \"== slot: sanity ==\"; echo \"slot=$slot ticket=$tid\"; echo \"path=$wt_path\"; git -C \"$wt_path\" --no-pager log -1 --oneline 2>/dev/null || true; echo \"tsconfig: vueCompilerOptions\"; grep -nE \"vueCompilerOptions|globalTypesPath\" \"$wt_path/tsconfig.json\" 2>/dev/null || true; echo; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\""
+  local start_mode_arg=""
+  if [[ "$execution_mode" == "goal" ]]; then
+    start_mode_arg=" --goal"
+    title="${title}-goal"
+  fi
+  run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; echo \"== slot: sanity ==\"; echo \"slot=$slot ticket=$tid mode=$execution_mode\"; echo \"path=$wt_path\"; git -C \"$wt_path\" --no-pager log -1 --oneline 2>/dev/null || true; echo \"tsconfig: vueCompilerOptions\"; grep -nE \"vueCompilerOptions|globalTypesPath\" \"$wt_path/tsconfig.json\" 2>/dev/null || true; echo; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\"$start_mode_arg"
 
   # Keep the window open even if the worker process exits immediately (so failures are visible).
   local window_cmd
   window_cmd="$run_cmd; rc=\$?; echo; echo \"Worker exited (code=\$rc).\"; read -r -p \"Press Enter to close...\" _"
 
-  echo "Launching worker in new terminal: $slot ($tid)"
+  echo "Launching worker in new terminal: $slot ($tid, $execution_mode mode)"
   if ! open_in_new_terminal "$title" "$window_cmd"; then
     echo ""
     echo "Could not auto-open a terminal window."
@@ -799,8 +812,9 @@ If this is a UI (or ui+api) ticket:
   - Include a Playwright CLI verification checklist (navigation/clicks/expected behaviors, screenshots, console review).
   - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
 
-After you write the ticket file, immediately launch a Worker in a new terminal by running:
-- \`./scripts/agent start-worker $tid\`
+After writing the ticket, launch its Worker in a new terminal:
+- Default: \`./scripts/agent start-worker $tid\`
+- Use \`./scripts/agent start-worker $tid --goal\` only for a long-running migration, refactor, or debugging task with clear acceptance criteria and a verifiable stopping condition.
 
 EOF
   )
@@ -829,8 +843,21 @@ cmd_start() {
   need git
   need codex
   local slot="${1:-}"; local tid="${2:-}"
-  [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w5> <T0001>"
+  [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w5> <T0001> [--goal]"
+  shift 2
+  local execution_mode="standard"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --goal)
+        [[ "$execution_mode" == "standard" ]] || die "--goal specified more than once."
+        execution_mode="goal"
+        ;;
+      *) die "Usage: ./scripts/agent start <w1..w5> <T0001> [--goal]" ;;
+    esac
+    shift
+  done
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
+  [[ "$tid" =~ ^T[0-9]{4}$ ]] || die "Invalid ticket id: $tid"
 
   local model
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
@@ -842,7 +869,7 @@ cmd_start() {
   local ticket_file wt_path base branch
   ticket_file="$(resolve_ticket_file "$tid")"
   wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
+  [[ -d "$wt_path" ]] || die "Slot clone $slot does not exist. Run: ./scripts/agent init"
 
   # Slots are isolated clones. Always base ticket branches on the remote base branch
   # to avoid using a stale local `dev` in the slot clone.
@@ -863,7 +890,7 @@ cmd_start() {
   # Note: we DO NOT auto-sync the base branch on worker start.
   # Keep the start path fast; do sync at the end-process (or if the worker detects it is behind).
 
-  # Worktree slots do not include untracked/ignored files from the integration checkout.
+  # Slot clones do not include untracked/ignored files from the integration checkout.
   # Ensure agent instruction files exist in the slot checkout.
   if [[ -f "$REPO_ROOT/AGENTS.md" && ! -f "$wt_path/AGENTS.md" ]]; then
     cp "$REPO_ROOT/AGENTS.md" "$wt_path/AGENTS.md" 2>/dev/null || true
@@ -873,7 +900,7 @@ cmd_start() {
   fi
   ensure_slot_env_files "$wt_path"
 
-  write_slot_override "$slot" "$ticket_file"
+  write_slot_override "$slot" "$ticket_file" "$execution_mode"
 
   local port
   port="$(slot_port "$slot")"
@@ -912,38 +939,32 @@ cmd_start() {
   mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
 
   local worker_prompt
-  worker_prompt=$(
-    cat <<EOF
+  if [[ "$execution_mode" == "goal" ]]; then
+    worker_prompt="/goal Implement ticket $tid by reading and following $ticket_file, STRUCTURE.md, AGENTS.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
+  else
+    worker_prompt=$(
+      cat <<EOF
 You are the Worker for ticket $tid.
 
-First, open and read \`STRUCTURE.md\` once and follow \`AGENTS.md\`.
-Then open and follow the ticket file:
+Read \`STRUCTURE.md\` once, then follow \`AGENTS.md\`, the worker override, and the ticket:
 
 $ticket_file
 
-Make a clear, complete plan. Implement step by step rigorously to completion. Time is not a limitation; a robust and professional working implementation matters.
-
-Do NOT run \`pnpm -s gate\` yet. Only run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) when the user explicitly asks to land the ticket (end process), or explicitly asks you to run gates.
-
-If this is a UI ticket (or you touch anything under \`app/\`), keep the dev server and a headed Playwright CLI session live while iterating. Launch it with \`./scripts/agent pw-open $slot\`. If that lands on \`/login\`, authenticate that slot once with \`./scripts/agent pw-login $slot\`. Use the short wrappers so you do not need to remember session flags:
-- \`./scripts/agent pw $slot snapshot\`
-- \`./scripts/agent pw $slot console warning\`
-- \`./scripts/agent pw $slot screenshot --filename=$pw_out_dir/<name>.png\`
-At the end of every turn, take a fresh screenshot and check console warnings/errors; if anything looks wrong, fix and repeat until clean.
-
-  Do NOT merge to dev. When the user says the ticket is ready to land, follow the End process from your Worker override:
-  - \`./scripts/agent sync <slot>\`
-  - \`pnpm -s gate\` (and optionally \`pnpm -s gate <ticket> --ui-check --base-url "$base_url"\`)
-  - \`./scripts/agent pr <slot>\`
+Execute the ticket now. Inspect before editing, make the smallest coherent production change, run proportionate focused checks, and correct ticket-scoped failures. Do not run landing operations until requested.
 
 EOF
-  )
+    )
+  fi
+  local codex_mode_args=()
+  if [[ "$execution_mode" == "goal" ]]; then
+    codex_mode_args=(--enable goals)
+  fi
   if is_valid_reasoning_effort "$effort"; then
     CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path" "$worker_prompt"
+      codex "${codex_mode_args[@]}" -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path" "$worker_prompt"
   else
     CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex -m "$model" --cd "$wt_path" "$worker_prompt"
+      codex "${codex_mode_args[@]}" -m "$model" --cd "$wt_path" "$worker_prompt"
   fi
 }
 
