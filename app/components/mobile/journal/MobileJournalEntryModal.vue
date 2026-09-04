@@ -1012,9 +1012,9 @@ watch(metadataControls, (element) => {
         <UButton
           icon="i-lucide-x"
           size="xs"
-          color="neutral"
+          color="error"
           variant="soft"
-          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header justify-self-end"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-icon-button--close justify-self-end"
           :loading="uploading"
           aria-label="Close journal entry"
           @click="close"

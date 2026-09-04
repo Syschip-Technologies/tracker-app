@@ -89,6 +89,8 @@
   --mobile-habit-detail-fill-success: var(--habit-history-fill-success);
   --mobile-habit-detail-fill-warning: var(--habit-history-fill-warning);
   --mobile-habit-detail-fill-error: var(--habit-history-fill-error);
+  --mobile-habit-streak-bg-source: var(--habit-fill-warning-bg);
+  --mobile-habit-streak-bg-strength: 40%;
   --mobile-today-journal-field: var(--mobile-ledger-field);
   --mobile-today-journal-accent: transparent;
   --home-resurfacing-accent-journal: var(--resurface-journal-accent);
@@ -861,6 +863,11 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   --mobile-today-muted: var(--ui-text-muted);
   --mobile-today-journal-field-border: color-mix(in srgb, var(--mobile-today-muted) 26%, var(--mobile-today-border));
   --mobile-today-accent: var(--ui-primary);
+  --mobile-today-journal-header-text: var(--mobile-ledger-header-text);
+  --mobile-today-journal-header-surface-anchor: var(--mobile-today-card);
+  --mobile-today-journal-header-accent-top-strength: 24%;
+  --mobile-today-journal-header-accent-bottom-strength: 16%;
+  --mobile-today-journal-header-icon-strength: 62%;
   --mobile-today-card-shadow: 0 2px 8px rgb(33 72 131 / 0.09), 0 8px 22px -14px rgb(30 65 120 / 0.28);
   min-height: calc(100% + var(--native-safe-area-top));
   margin-top: calc(-1 * var(--native-safe-area-top));
@@ -879,6 +886,11 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   --mobile-today-muted: var(--ui-text-muted);
   --mobile-today-journal-field-border: color-mix(in srgb, var(--ui-text-muted) 30%, var(--ui-border));
   --mobile-today-accent: color-mix(in srgb, var(--ui-primary) 82%, white);
+  --mobile-today-journal-header-text: var(--mobile-ledger-header-text);
+  --mobile-today-journal-header-surface-anchor: var(--mobile-today-card);
+  --mobile-today-journal-header-accent-top-strength: 40%;
+  --mobile-today-journal-header-accent-bottom-strength: 26%;
+  --mobile-today-journal-header-icon-strength: 74%;
   --mobile-today-card-shadow: 0 2px 8px rgb(0 0 0 / .48), 0 12px 28px -16px rgb(0 0 0 / .8);
 }
 
@@ -1014,8 +1026,8 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   border-radius: 999px !important;
 }
 
-/* Journal page period chevrons match the drawer disclosure pill size while
-   keeping the header soft surface instead of the drawer's transparent ghost. */
+/* Journal page period chevrons match the drawer disclosure pill size and use
+   the shared transparent date-chevron ghost contract on the header surface. */
 .mobile-icon-button.mobile-journal-period-chevron-button {
   width: 26px !important;
   height: 26px !important;
@@ -1023,8 +1035,8 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   min-height: 26px !important;
 }
 .mobile-journal-period-chevron-button :is(svg, .iconify) {
-  width: 16px !important;
-  height: 16px !important;
+  width: 18px !important;
+  height: 18px !important;
 }
 
 .mobile-icon-button:hover {
@@ -1035,6 +1047,40 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 .mobile-icon-button:active { background: color-mix(in srgb, var(--mobile-ledger-heading) 15%, var(--mobile-ledger-card)) !important; transform: scale(.96); }
 .mobile-icon-button:disabled { border-color: transparent !important; background: color-mix(in srgb, var(--mobile-ledger-heading) 3%, var(--mobile-ledger-card)) !important; color: color-mix(in srgb, var(--mobile-ledger-heading) 30%, var(--mobile-ledger-card)) !important; opacity: 1 !important; }
 .mobile-icon-button:focus-visible { outline: 2px solid color-mix(in srgb, var(--ui-primary) 54%, transparent); outline-offset: 2px; }
+
+.mobile-icon-button--close {
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--ui-error) 10%, var(--mobile-ledger-card)) !important;
+  color: var(--ui-error) !important;
+}
+.mobile-icon-button--close:hover {
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--ui-error) 16%, var(--mobile-ledger-card)) !important;
+}
+.mobile-icon-button--close:active {
+  background: color-mix(in srgb, var(--ui-error) 22%, var(--mobile-ledger-card)) !important;
+}
+.mobile-icon-button--close:disabled {
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--ui-error) 4%, var(--mobile-ledger-card)) !important;
+  color: color-mix(in srgb, var(--ui-error) 36%, var(--mobile-ledger-card)) !important;
+}
+.mobile-icon-button--close:focus-visible { outline-color: color-mix(in srgb, var(--ui-error) 54%, transparent); }
+.mobile-icon-button--close.mobile-icon-button--header {
+  background: color-mix(in srgb, var(--ui-error) 12%, var(--mobile-ledger-header)) !important;
+  color: var(--ui-error) !important;
+}
+.mobile-icon-button--close.mobile-icon-button--header:hover {
+  background: color-mix(in srgb, var(--ui-error) 18%, var(--mobile-ledger-header)) !important;
+}
+.mobile-icon-button--close.mobile-icon-button--header:active {
+  background: color-mix(in srgb, var(--ui-error) 24%, var(--mobile-ledger-header)) !important;
+}
+.mobile-icon-button--close.mobile-icon-button--header:disabled {
+  background: color-mix(in srgb, var(--ui-error) 5%, var(--mobile-ledger-header)) !important;
+  color: color-mix(in srgb, var(--ui-error) 36%, var(--mobile-ledger-header)) !important;
+}
+.mobile-icon-button--close.mobile-icon-button--header:focus-visible { outline-color: color-mix(in srgb, var(--ui-error) 54%, transparent); }
 
 .mobile-icon-button--header {
   border-color: transparent !important;
@@ -1243,6 +1289,8 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --mobile-habit-detail-fill-success: var(--habit-history-fill-success);
   --mobile-habit-detail-fill-warning: var(--habit-history-fill-warning);
   --mobile-habit-detail-fill-error: var(--habit-history-fill-error);
+  --mobile-habit-streak-bg-source: var(--habit-fill-warning-bg);
+  --mobile-habit-streak-bg-strength: 36%;
   --mobile-today-sheet-bg: var(--ui-color-neutral-800);
   --mobile-today-sheet-text: var(--color-neutral-50);
   --mobile-today-sheet-muted: var(--ui-color-neutral-300);

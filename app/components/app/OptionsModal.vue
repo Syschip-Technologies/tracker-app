@@ -231,7 +231,7 @@ const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCar
   { label: 'Dots', value: 'dots' },
   { label: 'Tint', value: 'tint' },
   { label: 'Dots + Tint', value: 'both' },
-  { label: 'Neither', value: 'none' }
+  { label: 'None', value: 'none' }
 ];
 
 const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
@@ -1367,7 +1367,7 @@ const sendNativePushTest = async () => {
                 <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Divide Into Sections</label>
-                    <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
+                    <UTooltip text="Split habits into sections based on their completion status." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>

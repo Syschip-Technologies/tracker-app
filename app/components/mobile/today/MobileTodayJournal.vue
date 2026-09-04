@@ -39,7 +39,7 @@ const statusSummaryStyle = (series: JournalStatusSeries) => {
 
 const journalCardStyle = computed(() => ({
   '--mobile-today-journal-accent': props.accent?.colorValue ?? 'transparent',
-  '--mobile-today-journal-header-accent': props.accent?.colorValue ?? 'var(--mobile-ledger-header-solid)'
+  '--mobile-today-journal-header-accent': props.accent?.colorValue ?? 'transparent'
 }))
 
 const statusOptionStyle = (swatch: JournalSwatch, selected: boolean) => (
@@ -140,7 +140,7 @@ const chooseOption = (optionId: string) => {
       <div class="flex min-h-10 items-center justify-end gap-1">
         <button
           type="button"
-          class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+          class="inline-flex size-10 items-center justify-center rounded-lg text-[color:var(--mobile-today-journal-header-icon,var(--mobile-today-accent))] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           aria-label="Add journal details"
           title="Add journal details"
           @click="emit('openDetails')"

@@ -87,7 +87,7 @@ const coloringItems = [
   { label: 'Dots', value: 'dots' },
   { label: 'Tint', value: 'tint' },
   { label: 'Dots + Tint', value: 'both' },
-  { label: 'Neither', value: 'none' }
+  { label: 'None', value: 'none' }
 ]
 const descriptionItems = [
   { label: 'Events + Phases', value: 'both' },
@@ -359,7 +359,7 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <MobileRowGroup label="Status colouring">
-          <MobileSettingsControlRow title="Display" description="Choose whether journal cards show status dots, a status-based card tint, both, or neither.">
+          <MobileSettingsControlRow title="Status Coloring" description="Choose whether journal cards show status dots, a status-based card tint, both, or neither.">
             <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Tint source" description="This status sets the tint color for the Today journal card and tinted cards in Journal.">
@@ -420,7 +420,7 @@ onMounted(() => {
 
       <template v-else-if="section === 'habits'">
         <MobileRowGroup label="Habit rows">
-          <MobileSettingsControlRow title="Divide into sections" description="Split habits into Due Today, Current, and Behind sections.">
+          <MobileSettingsControlRow title="Divide into sections" description="Split habits into sections based on their completion status.">
             <USwitch :model-value="preferences.mobileHabitsDivideIntoSections.value" aria-label="Divide habits into sections" @update:model-value="commit(() => preferences.setMobileHabitsDivideIntoSections(Boolean($event)))" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Streak pill" description="Show the streak indicator on habit cards.">

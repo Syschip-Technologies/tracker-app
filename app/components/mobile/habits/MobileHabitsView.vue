@@ -29,6 +29,7 @@ const props = withDefaults(defineProps<{
   historyErrorByHabit?: Record<string, string | null>
   historyVisibleCountByHabit?: Record<string, number>
   initialHistoryVisibleCount?: number
+  deletedHabitId?: string | null
 }>(), {
   divideIntoSections: true
 })
@@ -48,7 +49,6 @@ const emit = defineEmits<{
 const selectedSnapshot = ref<HabitCardSummary | null>(null)
 const selectedHabitId = ref<string | null>(null)
 const detailOpen = ref(false)
-const pendingDeleteHabitId = ref<string | null>(null)
 const { openEdit: openEditHabit } = useAddHabit()
 const mobileHabitDetailRequest = useMobileHabitDetailRequest()
 const expanded = reactive<Record<HabitSectionKey, boolean>>({
@@ -103,27 +103,24 @@ watch(
 
 function editSelectedHabit(habitId: string) {
   const habit = selected.value?.habit
-  if (!habit || habit.id !== habitId || pendingDeleteHabitId.value) return
+  if (!habit || habit.id !== habitId) return
   openEditHabit(habit, { hasEntries: !!habit.hasEntries })
 }
 
 function requestDeleteHabit(habitId: string) {
-  if (pendingDeleteHabitId.value) return
-  pendingDeleteHabitId.value = habitId
-  detailOpen.value = false
+  emit('delete', habitId)
 }
 
 function handleDetailAfterLeave() {
   const habitId = selectedHabitId.value
-  if (!pendingDeleteHabitId.value) {
-    if (habitId) emit('resetHistory', habitId)
-    return
-  }
-  const deletedHabitId = pendingDeleteHabitId.value
-  pendingDeleteHabitId.value = null
-  emit('resetHistory', deletedHabitId)
-  emit('delete', deletedHabitId)
+  if (habitId) emit('resetHistory', habitId)
 }
+
+watch(() => props.deletedHabitId, (deletedHabitId) => {
+  if (!deletedHabitId || selectedHabitId.value !== deletedHabitId) return
+  detailOpen.value = false
+  selectedSnapshot.value = null
+})
 </script>
 
 <template>

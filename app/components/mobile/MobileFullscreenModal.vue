@@ -54,11 +54,11 @@ useFullscreenViewportLock(open)
             <template #leading>
               <slot name="close">
                 <UButton
-                  color="neutral"
+                  color="error"
                   variant="soft"
                   square
                   icon="i-lucide-x"
-                  class="mobile-icon-button"
+                  class="mobile-icon-button mobile-icon-button--close"
                   aria-label="Close"
                   @click="open = false"
                 />

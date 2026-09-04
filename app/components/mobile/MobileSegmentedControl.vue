@@ -12,6 +12,10 @@ const emit = defineEmits<{
   'update:modelValue': [value: T]
 }>()
 
+const equalTrackStyle = computed(() => props.block
+  ? { gridTemplateColumns: `repeat(${props.items.length}, minmax(0, 1fr))` }
+  : undefined)
+
 function isSelected(value: T) {
   return props.modelValue === value
 }
@@ -32,8 +36,9 @@ function segmentButtonClass(value: T) {
 
 <template>
   <div
-    class="flex max-w-full items-stretch gap-0.5 overflow-hidden rounded-[9px] bg-[var(--mobile-segmented-bg)]"
-    :class="props.block ? 'min-h-10 w-full' : 'min-h-8 w-fit'"
+    class="max-w-full items-stretch gap-0.5 overflow-hidden rounded-[9px] bg-[var(--mobile-segmented-bg)]"
+    :class="props.block ? 'grid min-h-10 w-full' : 'flex min-h-8 w-fit'"
+    :style="equalTrackStyle"
     role="radiogroup"
     :aria-label="props.ariaLabel"
   >
@@ -41,7 +46,7 @@ function segmentButtonClass(value: T) {
       <div
         v-if="item.info"
         class="relative flex min-w-0 items-stretch"
-        :class="props.block ? 'min-h-10 flex-1' : 'min-h-8'"
+        :class="props.block ? 'min-h-10 w-full' : 'min-h-8'"
       >
         <UButton
           type="button"
@@ -55,7 +60,11 @@ function segmentButtonClass(value: T) {
         >
           {{ item.label }}
         </UButton>
-        <span class="absolute right-1 top-1/2 z-[1] flex -translate-y-1/2 items-center">
+        <span
+          class="absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center"
+          @pointerdown.stop
+          @click.stop
+        >
           <MobileSettingsInfoButton
             :text="item.info"
             :label="`About ${item.label.toLowerCase()}`"
@@ -72,7 +81,7 @@ function segmentButtonClass(value: T) {
         :size="props.block ? 'sm' : 'xs'"
         :aria-checked="isSelected(item.value)"
         role="radio"
-        :class="segmentButtonClass(item.value)"
+        :class="[segmentButtonClass(item.value), props.block ? 'w-full' : '']"
         @click="emit('update:modelValue', item.value)"
       >
         {{ item.label }}
