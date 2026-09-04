@@ -484,7 +484,7 @@ const mobilePreviewEntries = computed<HabitEntry[]>(() => {
 const mobileProgressState = computed<HabitPeriodStackState>(() => {
   if (!props.habit || !props.date) {
     const date = props.date || today.value;
-    return { start: date, end: date, fill: 0, actual: 0, required: null, color: 'neutral' };
+    return { start: date, end: date, fill: 0, actual: 0, required: null, hasReports: false, color: 'neutral' };
   }
   return getHabitPeriodStackState(
     props.habit,
@@ -501,7 +501,8 @@ const mobileProgressLabel = computed(() => {
   return formatHomeHabitProgressLabel(
     props.habit,
     mobileProgressState.value.actual,
-    mobileProgressState.value.required
+    mobileProgressState.value.required,
+    mobileProgressState.value.hasReports
   );
 });
 const mobileProgressTitle = computed(() => goalDirection.value === 'at-most' ? 'Limit Goal' : 'Goal progress');

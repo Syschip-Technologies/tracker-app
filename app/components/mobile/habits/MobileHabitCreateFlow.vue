@@ -44,7 +44,7 @@ const timeFormat = ref<TimeFormat>('minutes')
 const timeParts = ref<TimeParts>({ hh: 0, mm: 0, ss: 0 })
 const cadenceInterval = ref(1)
 const cadenceUnit = ref<'day' | 'week' | 'month'>('day')
-const missedEntryMode = ref<'neutral' | 'not-done'>('neutral')
+const missedEntryMode = ref<'neutral' | 'not-done'>('not-done')
 const startDate = ref(today.value)
 const endDate = ref('')
 const saving = ref(false)
@@ -96,6 +96,20 @@ const cadenceUnits = [
   { label: 'month', value: 'month' }
 ]
 
+const isDailyOncePerDay = computed(() => oncePerDay.value
+  && booleanInterval.value === 1
+  && booleanUnit.value === 'day')
+const isDailyBinaryCheck = computed(() => isDailyOncePerDay.value && booleanCount.value === 1)
+const booleanDirectionOptions = computed(() => isDailyBinaryCheck.value
+  ? [
+      { label: 'Do', value: 'at-least' },
+      { label: 'Avoid', value: 'at-most', info: 'Use this for something you want not to do, such as eating junk food.' }
+    ]
+  : [
+      { label: 'At least', value: 'at-least' },
+      { label: 'Limit to', value: 'at-most', info: 'Stay at or below this number during the period.' }
+    ])
+
 const isEditMode = computed(() => mode.value === 'edit' && Boolean(targetHabit.value))
 const isDirty = computed(() => {
   if (!flowOpen.value) return false
@@ -132,8 +146,9 @@ const cadenceLabel = (interval: number, unit: 'day' | 'week' | 'month') => inter
   : `every ${interval} ${unit}s`
 const trackingSummary = computed(() => {
   if (trackingMode.value === 'boolean') {
+    if (isDailyBinaryCheck.value) return direction.value === 'at-most' ? 'Avoid each day' : 'Do each day'
     const frequency = booleanCount.value === 1 ? 'once' : `${booleanCount.value} times`
-    return `${direction.value === 'at-most' ? 'Avoid' : 'Do'} ${frequency} ${cadenceLabel(booleanInterval.value, booleanUnit.value)}`
+    return `${direction.value === 'at-most' ? 'Limit to' : 'At least'} ${frequency} ${cadenceLabel(booleanInterval.value, booleanUnit.value)}`
   }
   const goal = measurementCategory.value === 'time'
     ? timeGoalLabel.value
@@ -175,7 +190,7 @@ function reset() {
   timeParts.value = { hh: 0, mm: 0, ss: 0 }
   cadenceInterval.value = 1
   cadenceUnit.value = 'day'
-  missedEntryMode.value = 'neutral'
+  missedEntryMode.value = 'not-done'
   startDate.value = today.value
   endDate.value = ''
   error.value = null
@@ -274,6 +289,16 @@ watch(quantityPreset, (preset) => {
 watch(timeFormat, (format) => {
   if (measurementCategory.value !== 'time' || hydrating.value) return
   goalUnit.value = format === 'hours' ? 'hr' : 'min'
+})
+
+watch(isDailyOncePerDay, (enabled) => {
+  if (!enabled || hydrating.value) return
+  booleanCount.value = 1
+})
+
+watch(direction, (value) => {
+  if (hydrating.value || isEditMode.value) return
+  missedEntryMode.value = value === 'at-most' ? 'neutral' : 'not-done'
 })
 
 function requestClose() {
@@ -569,15 +594,12 @@ async function saveHabit() {
           <section class="mobile-habit-form-card">
             <MobileSegmentedControl
               v-model="direction"
-              :items="[
-                { label: 'Do', value: 'at-least' },
-                { label: 'Avoid', value: 'at-most', info: 'Habits you want to do less of, e.g. junk food.' }
-              ]"
+              :items="booleanDirectionOptions"
               aria-label="Goal direction"
               block
             />
             <div class="mobile-habit-inline-fields mobile-habit-inline-fields--flat">
-              <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" />
+              <UInput v-model.number="booleanCount" type="number" min="1" max="100" inputmode="numeric" aria-label="Times" :disabled="isDailyOncePerDay" />
               <span>{{ booleanCount === 1 ? 'time' : 'times' }} every</span>
               <UInput v-model.number="booleanInterval" type="number" min="1" max="365" inputmode="numeric" aria-label="Interval" />
               <USelect v-model="booleanUnit" :items="cadenceUnits" value-key="value" label-key="label" :content="mobileSelectContent" aria-label="Period" />

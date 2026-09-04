@@ -1,4 +1,4 @@
-import type { HabitEntry, HabitGoalDirection, Habit } from './habits';
+import { isSingleDayBinaryHabit, type HabitEntry, type HabitGoalDirection, type Habit } from './habits';
 import { normalizeWeekStartsOn, startOfWeekDateUTC } from './weekStart';
 
 export type HabitTileColor = 'success' | 'warning' | 'error' | 'neutral';
@@ -52,6 +52,24 @@ function hasHabitEntryReport(entry: HabitEntry | undefined): boolean {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 }
 
+/**
+ * Daily one-check habits record a binary outcome, not progress toward a
+ * numeric target. An "Avoid" check has an effective cap of zero for goal
+ * evaluation, but that internal value must not surface as a 1/0 fraction.
+ */
+export function formatSingleDayBinaryProgressLabel(
+  habit: Pick<Habit, 'currentConfig'>,
+  actual: number,
+  hasReports: boolean
+): string | null {
+  if (!isSingleDayBinaryHabit(habit)) return null;
+
+  const direction = normalizeDirection(habit.currentConfig?.direction as HabitGoalDirection);
+  if (!hasReports) return direction === 'at-most' ? 'Not logged' : 'Not done';
+  if (direction === 'at-most') return actual > 0 ? 'Did it' : 'Avoided';
+  return actual > 0 ? 'Done' : 'Not done';
+}
+
 export type HabitPeriodStackState = {
   start: string;
   end: string;
@@ -63,6 +81,7 @@ export type HabitPeriodStackState = {
   fill: number;
   actual: number;
   required: number | null;
+  hasReports: boolean;
   exceeded?: boolean;
 };
 
@@ -186,15 +205,15 @@ export function getHabitDayTileState(
       }
     }
 
-	    if (oncePerDay) {
-	      // Binary daily report:
-        // - at-least: any non-zero means success, 0 means failure
-        // - at-most (avoid): 0 means success, any non-zero means failure
-        if (direction === 'at-most') {
-          return val > 0 ? { color: 'error', badge: null } : { color: 'success', badge: null };
-        }
-	      return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
-	    }
+    if (oncePerDay && direction === 'at-least') {
+      return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
+    }
+
+    if (oncePerDay && direction === 'at-most' && isSingleDayBinaryHabit(habit)) {
+      // A daily "Avoid" check is the one zero-target binary case: explicitly
+      // avoiding is success, while reporting that it happened is failure.
+      return val > 0 ? { color: 'error', badge: null } : { color: 'success', badge: null };
+    }
 
     // Now we have an effective value to evaluate.
     if (direction === 'at-least') {
@@ -607,7 +626,7 @@ export function getHabitPeriodStackState(
   }
 
   const exceeded = direction === 'at-least' && required != null && actual > required;
-  return { ...visual, fill, actual, required, exceeded };
+  return { ...visual, fill, actual, required, hasReports: status.hasReports, exceeded };
 }
 
 /**
