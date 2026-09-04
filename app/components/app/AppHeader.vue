@@ -301,10 +301,10 @@ const journalControlsStyle = computed(() => ({
           :key="routePath"
           :items="breadcrumbItems"
           class="min-w-0 font-display text-base"
-          :ui="{ root: 'min-w-0', list: 'flex min-w-0 items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight min-w-0', linkLabel: 'truncate text-base leading-tight' }"
+          :ui="{ root: 'min-w-0', list: 'flex min-w-0 items-center gap-1.5', link: 'flex min-w-0 items-center gap-1 text-base leading-tight !text-[color:var(--app-primary-surface-text)]', linkLabel: 'truncate text-base leading-tight' }"
         >
           <template #separator>
-            <UIcon name="i-lucide-chevron-right" class="mx-1 h-3.5 w-3.5 text-muted" />
+            <UIcon name="i-lucide-chevron-right" class="mx-1 h-3.5 w-3.5 text-[color:var(--app-primary-surface-muted)]" />
           </template>
         </UBreadcrumb>
       </div>

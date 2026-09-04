@@ -277,7 +277,7 @@ const centerDisplay = computed(() => {
   if (singleCheck) {
     if (direction === 'at-most') {
       if (activeProgress.value.ring.isOverLimit || activeProgress.value.ring.tone === 'error') {
-        return { primary: 'Violated', secondary: null, compact: true };
+        return { primary: 'Not done', secondary: null, compact: true };
       }
       if (activeProgress.value.ring.tone === 'success') {
         return { primary: 'Clear', secondary: null, compact: true };
@@ -402,11 +402,7 @@ const showDueTodayIconSignal = computed(() => (
   && (!activeHistoryItem.value || !!activeHistoryItem.value.isCurrent)
 ));
 
-const habitIconShellClass = computed(() => (
-  showDueTodayIconSignal.value
-    ? 'bg-[color:var(--habit-topline-attention-accent)] text-toned shadow-sm'
-    : 'text-toned'
-));
+const habitIconShellClass = 'bg-[color:var(--app-primary-surface)] text-[color:var(--app-primary-surface-text)] shadow-sm';
 
 const titleTooltip = computed(() => {
   const config = props.summary.habit.currentConfig;

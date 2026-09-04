@@ -1238,7 +1238,7 @@ onMounted(() => {
                         :disabled="isEditMode"
                         class="w-auto min-w-0 shrink-0"
                       />
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
+                    <span class="ml-1.5 inline-flex shrink-0 items-center rounded-full border border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] px-2 py-0.5 text-xs font-medium text-[var(--app-primary-surface-text)]">
                       {{ booleanFrequencyBadge }}
                     </span>
                   </div>
