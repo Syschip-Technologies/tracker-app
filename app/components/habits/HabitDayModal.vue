@@ -548,7 +548,7 @@ const mobileCadenceSummary = computed(() => {
       entry.entryDate === props.date
       && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null)
     ));
-    if (!hasReport) return 'Not logged';
+    if (!hasReport) return '-';
     if (isAvoidOncePerDay.value) return actual > 0 ? 'Not avoided' : 'Avoided';
     return actual > 0 ? 'Done' : 'Not done';
   }

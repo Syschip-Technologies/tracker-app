@@ -939,10 +939,15 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   box-sizing: border-box;
   height: var(--mobile-page-header-height);
   min-height: var(--mobile-page-header-height);
-  padding-top: 11px;
-  padding-bottom: 11px;
+  padding-top: 10px;
+  padding-bottom: 12px;
   padding-left: max(var(--mobile-page-x), var(--native-safe-area-left));
   padding-right: max(var(--mobile-page-x), var(--native-safe-area-right));
+}
+
+.mobile-header-title {
+  line-height: 1.25;
+  padding-bottom: 2px;
 }
 
 /* Shared shell boundary — secondary header bottoms, footer tops, drawer tops. */
@@ -971,9 +976,9 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
 .mobile-secondary-header-inner {
   box-sizing: border-box;
   min-height: calc(var(--mobile-page-header-height) + var(--native-safe-area-top));
-  padding-top: calc(var(--native-safe-area-top) + 11px);
+  padding-top: calc(var(--native-safe-area-top) + 10px);
   padding-right: max(var(--mobile-page-x), var(--native-safe-area-right));
-  padding-bottom: 11px;
+  padding-bottom: 12px;
   padding-left: max(var(--mobile-page-x), var(--native-safe-area-left));
 }
 

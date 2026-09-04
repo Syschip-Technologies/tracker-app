@@ -282,7 +282,7 @@ const centerDisplay = computed(() => {
       if (activeProgress.value.ring.tone === 'success') {
         return { primary: 'Clear', secondary: null, compact: true };
       }
-      return { primary: 'Not logged', secondary: null, compact: true };
+      return { primary: '-', secondary: null, compact: true };
     }
 
     if (activeProgress.value.ring.tone === 'success') {
@@ -291,7 +291,7 @@ const centerDisplay = computed(() => {
     if (activeHistoryItem.value && activeProgress.value.ring.tone === 'error') {
       return { primary: 'Missed', secondary: null, compact: true };
     }
-    return { primary: 'Not logged', secondary: null, compact: true };
+    return { primary: '-', secondary: null, compact: true };
   }
 
   return {

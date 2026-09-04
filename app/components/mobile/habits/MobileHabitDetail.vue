@@ -100,7 +100,7 @@ const selectedMarkerProgressLabel = computed(() => {
   const marker = selectedMarker.value
   if (!marker) return ''
   if (marker.goalLabel) return `${marker.actualLabel}/${marker.goalLabel}`
-  if (!marker.hasReport) return 'Not logged'
+  if (!marker.hasReport) return '-'
   return marker.actualLabel || 'Done'
 })
 const dateLabelFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })

@@ -55,7 +55,6 @@ function getValueLabel(summary: HabitCardSummary, isComplete: boolean): string {
   if (ring.showCheck) return 'Done'
 
   const label = [ring.centerText, ring.centerHint].filter(Boolean).join('')
-  if (label === '-') return '—'
   if (label) return label
   return isComplete ? 'Done' : summary.statusLabel
 }

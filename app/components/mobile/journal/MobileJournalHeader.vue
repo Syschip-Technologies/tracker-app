@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
         <div ref="periodLabelSlot" class="min-w-0 shrink overflow-visible">
           <h1
             ref="periodLabelElement"
-            class="max-w-none whitespace-nowrap text-center font-display text-xl font-black leading-tight tracking-tight"
+            class="mobile-header-title max-w-none whitespace-nowrap text-center font-display text-xl font-black tracking-tight"
           >
             {{ props.label }}
           </h1>
