@@ -28,7 +28,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Route and orchestration: `app/pages/app/journal.vue`
 - Web day/editor owners: `app/components/journal/JournalCard.vue`, `JournalModal.vue`
-- Mobile owners: `app/components/mobile/journal/MobileJournalView.vue`, `MobileJournalEntryModal.vue`
+- Mobile owners: `app/components/mobile/journal/MobileJournalView.vue`, `MobileJournalEntryModal.vue`; local month disclosure state: `app/composables/useMobileJournalMonthDisclosure.ts`
 - Client data/cache: `app/composables/useDiaryData.ts`; search: `useJournalSearch.ts`
 - Shared journal rules: `lib/domain/journal.ts`, `lib/domain/appData.ts`
 - Day and media APIs: `server/api/day/`; search and metadata: `server/api/search/journal.get.ts`, `server/api/journal/`

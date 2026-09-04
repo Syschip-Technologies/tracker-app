@@ -6,7 +6,7 @@ import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
-import { journalDotStyle, journalSelectedStyle } from '~/utils/journalUi'
+import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
 type DayMediaItem = {
   id: string
@@ -75,12 +75,18 @@ const props = defineProps<{
   dateKey: string
   entry?: DayEntry
   example?: boolean
+  loading?: boolean
+  presentation: MobileJournalEntryPresentation
+  tab: MobileJournalEntryTab
   saveEntry: (patch: Partial<DayEntry>) => Promise<void>
 }>()
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
   navigate: [direction: -1 | 1]
+  requestPage: [tab: MobileJournalEntryTab]
+  requestDrawer: []
+  requestTab: [tab: MobileJournalEntryTab]
   'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
 }>()
 
@@ -94,7 +100,6 @@ const summary = ref('')
 const journalEntry = ref('')
 const statusSelections = ref<JournalStatusSelections>({})
 const tagIds = ref<string[]>([])
-const activeWorkspace = ref<'journal' | 'media' | null>(null)
 const picker = ref<{ type: 'status'; seriesId: string } | { type: 'tags' } | null>(null)
 const saveState = ref<'saving' | 'failed' | null>(null)
 const saveError = ref('')
@@ -111,7 +116,6 @@ const summaryHeight = ref(SUMMARY_BASE_HEIGHT_PX)
 const metadataControls = ref<HTMLElement | null>(null)
 const METADATA_SINGLE_ROW_HEIGHT_PX = 36
 const metadataControlsHeight = ref(METADATA_SINGLE_ROW_HEIGHT_PX)
-const lastWorkspace = ref<'journal' | 'media'>('journal')
 const mediaDragId = ref<string | null>(null)
 const mediaDragPreview = ref<{ item: DayMediaItem; x: number; y: number } | null>(null)
 const mediaDragSnapshot = ref<DayMediaItem[] | null>(null)
@@ -163,7 +167,8 @@ const compactCalendarDateLabel = computed(() => new Intl.DateTimeFormat(undefine
 const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.value}`)
 const canMoveNext = computed(() => props.dateKey < todayKey.value)
 const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
-const composerExpanded = computed(() => activeWorkspace.value !== null)
+const composerExpanded = computed(() => props.presentation === 'page')
+const activeWorkspace = computed(() => composerExpanded.value ? props.tab : null)
 const summaryDrawerHeight = computed(() => {
   const summaryGrowth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
   const metadataGrowth = Math.max(0, metadataControlsHeight.value - METADATA_SINGLE_ROW_HEIGHT_PX)
@@ -171,9 +176,10 @@ const summaryDrawerHeight = computed(() => {
 })
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
+  { label: 'Summary', value: 'summary', icon: 'i-lucide-align-left' },
   { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
   { label: 'Media', value: 'media', icon: 'i-lucide-images' }
-] satisfies Array<{ label: string; value: 'journal' | 'media'; icon: string }>
+] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
 const journalLauncherDescription = 'Write a diary entry'
 const mediaLauncherDescription = computed(() => {
   if (mediaLoading.value) return 'Loading media…'
@@ -247,13 +253,12 @@ const scheduleSave = () => {
 }
 watch([summary, journalEntry, statusSelections, tagIds], scheduleSave, { deep: true })
 
-const syncFromEntry = async (resetWorkspace: boolean) => {
+const syncFromEntry = async () => {
   syncDraft = true
   summary.value = props.entry?.text ?? ''
   journalEntry.value = props.entry?.journalEntry ?? ''
   statusSelections.value = { ...(props.entry?.statusSelections ?? {}) }
   tagIds.value = [...(props.entry?.tagIds ?? [])]
-  if (resetWorkspace) activeWorkspace.value = null
   picker.value = null
   if (props.example) mediaItems.value = []
   mediaError.value = ''
@@ -286,22 +291,42 @@ const loadMedia = async () => {
   }
 }
 watch(
-  () => ({ open: props.open, dateKey: props.dateKey }),
-  async (current, previous) => {
+  () => ({ open: props.open, dateKey: props.dateKey, loading: props.loading }),
+  async (current) => {
     if (!current.open) {
       mediaLoadRevision += 1
       mediaLoading.value = false
       failedUploadFiles.value = []
       return
     }
-    await syncFromEntry(previous?.open !== true)
+    if (current.loading) {
+      mediaLoadRevision += 1
+      mediaLoading.value = false
+      return
+    }
+    await syncFromEntry()
     await loadMedia()
   },
   { immediate: true }
 )
 
-const close = async () => { if (uploading.value) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('update:open', false) }
-const navigate = async (direction: -1 | 1) => { if (uploading.value || (direction === 1 && !canMoveNext.value)) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('navigate', direction) }
+const prepareForDateChange = async () => {
+  if (uploading.value) return false
+  if (autosaveTimer) clearTimeout(autosaveTimer)
+  await persistDraft().catch(() => undefined)
+  return saveState.value !== 'failed'
+}
+defineExpose({ prepareForDateChange })
+
+const close = async () => {
+  if (!await prepareForDateChange()) return
+  emit('update:open', false)
+}
+const navigate = async (direction: -1 | 1) => {
+  if (direction === 1 && !canMoveNext.value) return
+  if (!await prepareForDateChange()) return
+  emit('navigate', direction)
+}
 
 const emitMediaSummary = () => emit('media-change', { count: mediaItems.value.length, firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null, firstThumbKind: mediaItems.value[0]?.mediaKind ?? null, firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null })
 const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await $fetch(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
@@ -715,20 +740,19 @@ const selectedOption = (seriesId: string) => findJournalStatusOption(
   statusSelections.value[seriesId]
 )
 const openWorkspace = async (tab: 'journal' | 'media') => {
-  activeWorkspace.value = tab
+  emit('requestPage', tab)
   if (tab === 'media' && mediaError.value && !mediaItems.value.length) void loadMedia()
   await nextTick()
   workspaceNav.value?.focus()
 }
-const selectContentTab = (tab: 'journal' | 'media') => {
-  activeWorkspace.value = tab
-  lastWorkspace.value = tab
+const selectContentTab = (tab: MobileJournalEntryTab) => {
+  emit('requestTab', tab)
 }
 const expandLastWorkspace = () => {
-  activeWorkspace.value = lastWorkspace.value
+  emit('requestPage', 'summary')
 }
 const returnToOverview = async () => {
-  activeWorkspace.value = null
+  emit('requestDrawer')
   await nextTick()
   scheduleSummaryResize()
   overviewPanel.value?.focus()
@@ -938,6 +962,8 @@ watch(metadataControls, (element) => {
     :collapsed-height="summaryDrawerHeight"
     keyboard-top="calc(var(--native-safe-area-top) + var(--mobile-page-header-height))"
     preserve-page-header-on-keyboard
+    interactive-background
+    :layer="100"
     :dismissible="false"
     :title="dateLabel"
     description="Edit this day."
@@ -1028,7 +1054,7 @@ watch(metadataControls, (element) => {
       tabindex="-1"
     >
         <MobileSegmentedControl
-          :model-value="activeWorkspace ?? 'journal'"
+          :model-value="activeWorkspace ?? 'summary'"
           :items="workspaceOptions"
           aria-label="Choose entry workspace"
           kind="tabs"
@@ -1049,7 +1075,7 @@ watch(metadataControls, (element) => {
               />
             </span>
             <span
-              v-else-if="mediaItems.length"
+              v-else-if="option.value === 'media' && mediaItems.length"
               class="flex h-5 min-w-5 items-center justify-center rounded-full bg-black/15 px-1 text-[9px] font-extrabold leading-none text-current tabular-nums ring-1 ring-inset ring-black/10"
               aria-hidden="true"
             >
@@ -1072,8 +1098,14 @@ watch(metadataControls, (element) => {
         @click="persistDraft().catch(() => undefined)"
       />
     </div>
+    <div v-if="props.loading" class="flex min-h-0 flex-1 flex-col gap-3 px-[var(--mobile-page-x)] py-4" role="status" aria-live="polite">
+      <span class="sr-only">Loading this journal day</span>
+      <USkeleton class="app-skeleton h-20 w-full rounded-md" />
+      <USkeleton class="app-skeleton h-11 w-full rounded-md" />
+      <USkeleton class="app-skeleton h-16 w-full rounded-md" />
+    </div>
     <div
-      v-if="!composerExpanded"
+      v-else-if="!composerExpanded || activeWorkspace === 'summary'"
       ref="overviewPanel"
       class="mobile-journal-overview flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
       tabindex="-1"
@@ -1097,48 +1129,28 @@ watch(metadataControls, (element) => {
 
         <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
           <div ref="metadataControls" class="flex flex-wrap items-center justify-center gap-2">
-            <UButton
+            <MobileJournalMetadataTrigger
               v-for="series in enabledSeries"
               :key="series.id"
-              size="sm"
-              color="neutral"
-              variant="soft"
-              class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
-              :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
+              :label="series.label"
+              :value="selectedOption(series.id)?.label"
+              :swatch="selectedOption(series.id)?.swatch"
               :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
               @click="picker = { type: 'status', seriesId: series.id }"
-            >
-              <span
-                v-if="selectedOption(series.id)"
-                class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
-                :style="journalDotStyle(selectedOption(series.id)!.swatch)"
-              />
-              <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
-              <span>{{ series.label }}</span>
-              <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
-            </UButton>
-            <UButton
-              size="sm"
-              color="neutral"
-              variant="soft"
-              class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
+            />
+            <MobileJournalMetadataTrigger
+              label="Tags"
+              :value="selectedTags.length ? tagControlLabel : null"
+              :swatch="primarySelectedTag?.swatch"
+              empty-icon="i-lucide-tags"
               :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
               @click="picker = { type: 'tags' }"
-            >
-              <span
-                v-if="primarySelectedTag"
-                class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
-                :style="journalDotStyle(primarySelectedTag.swatch)"
-              />
-              <UIcon v-else name="i-lucide-tags" class="size-3.5 shrink-0 text-primary" />
-              <span>Tags</span>
-              <span v-if="selectedTags.length" class="min-w-0 truncate font-extrabold">· {{ tagControlLabel }}</span>
-            </UButton>
+            />
           </div>
         </section>
       </div>
 
-      <section class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
+      <section v-if="!composerExpanded" class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
         <div
           class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
         >
@@ -1192,7 +1204,7 @@ watch(metadataControls, (element) => {
           v-model="journalEntry"
           content-type="markdown"
           :editable="!props.example"
-                :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+          :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
           class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
           :ui="{
             root: 'flex min-h-0 flex-1 flex-col',

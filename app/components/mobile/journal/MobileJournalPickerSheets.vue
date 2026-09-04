@@ -7,7 +7,7 @@ import {
   cloneJournalTags,
   pickAutoJournalTagSwatch
 } from '~~/lib/domain/journal'
-import { journalDotStyle, journalSelectedStyle, journalSwatchColorValue } from '~/utils/journalUi'
+import { journalSwatchColorValue } from '~/utils/journalUi'
 
 type JournalPicker = { type: 'status'; seriesId: string } | { type: 'tags' }
 type MetadataDraftItem = JournalStatusOption | JournalTag
@@ -54,11 +54,7 @@ const activeSeries = computed(() => {
   if (picker?.type !== 'status') return null
   return enabledSeries.value.find(series => series.id === picker.seriesId) ?? null
 })
-const pickerOptionClass = 'flex min-h-11 min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold transition-transform active:scale-[0.98]'
 const pickerEditButtonClass = 'mobile-icon-button--header h-8 min-h-0 justify-center rounded-lg border-transparent px-3 py-1 text-xs font-bold'
-const pickerOptionStateClass = (selected: boolean) => selected
-  ? 'text-[color:var(--mobile-ledger-heading)]'
-  : 'border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-text)]'
 const withoutStatusSelection = (selections: JournalStatusSelections, seriesId: string) => Object.fromEntries(
   Object.entries(selections).filter(([key]) => key !== seriesId)
 ) as JournalStatusSelections
@@ -314,34 +310,28 @@ watch(manager, (value) => {
     </template>
 
     <div v-if="activeSeries" class="grid grid-cols-2 gap-2 pt-2">
-      <button
+      <MobileJournalMetadataOption
         v-for="option in activeSeries.options"
         :key="option.id"
-        type="button"
-        :class="[pickerOptionClass, pickerOptionStateClass(props.statusSelections[activeSeries.id] === option.id)]"
-        :style="props.statusSelections[activeSeries.id] === option.id ? journalSelectedStyle(option.swatch) : undefined"
+        :label="option.label"
+        :swatch="option.swatch"
+        :selected="props.statusSelections[activeSeries.id] === option.id"
         :aria-pressed="props.statusSelections[activeSeries.id] === option.id"
         @click="selectStatus(activeSeries.id, option.id)"
-      >
-        <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :style="journalDotStyle(option.swatch)" />
-        <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
-      </button>
+      />
     </div>
 
     <div v-else-if="props.picker?.type === 'tags'" class="pt-2">
       <div v-if="enabledTags.length" class="grid grid-cols-2 gap-2">
-        <button
+        <MobileJournalMetadataOption
           v-for="tag in enabledTags"
           :key="tag.id"
-          type="button"
-          :class="[pickerOptionClass, pickerOptionStateClass(props.tagIds.includes(tag.id))]"
-          :style="props.tagIds.includes(tag.id) ? journalSelectedStyle(tag.swatch) : undefined"
+          :label="tag.label"
+          :swatch="tag.swatch"
+          :selected="props.tagIds.includes(tag.id)"
           :aria-pressed="props.tagIds.includes(tag.id)"
           @click="toggleTag(tag.id)"
-        >
-          <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
-          <span class="min-w-0 flex-1 truncate">{{ tag.label }}</span>
-        </button>
+        />
       </div>
       <button
         v-else

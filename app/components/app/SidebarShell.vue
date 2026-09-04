@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { resolveThemeMode } from '~~/lib/utils/themePreferences';
+import type { JournalSearchResult } from '~/composables/useJournalSearch';
 
 withDefaults(defineProps<{
   // start expanded as per spec
@@ -31,9 +32,14 @@ const openSearchModal = () => {
   searchModalOpen.value = true;
 };
 
-const handleSearchSelect = (dateKey: string) => {
-  if (!dateKey) return;
-  window.dispatchEvent(new CustomEvent('journal:go-to-day', { detail: dateKey }));
+const handleSearchSelect = (result: JournalSearchResult) => {
+  if (!result.date) return;
+  window.dispatchEvent(new CustomEvent('journal:go-to-day', {
+    detail: {
+      date: result.date,
+      panel: result.matchKind === 'journal' ? 'journal' : 'overview'
+    }
+  }));
 };
 
 // Sidebar behavior (derive from persisted preference)

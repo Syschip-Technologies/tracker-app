@@ -11,7 +11,7 @@ Read [DESIGN.md](DESIGN.md) first. For web work, find the closest pattern below 
 | Dashboard journal | `app/components/home/HomeJournalCard.vue` | Accepted journal hierarchy and status-derived accent behavior. Resolve tint through `app/utils/homeAccent.ts`; never flatten it to a palette color. |
 | Dashboard habits | `app/components/home/HomeHabitsCard.vue` | Accepted compact habit summary, progress, and action hierarchy. |
 | Dashboard resurfacing | `app/components/home/HomeResurfacingCard.vue` | Source accent is fixed by journal/story/phase/habit semantics. Media orientation may change composition, not semantic color. |
-| Journal day card/editor | `app/components/journal/JournalCard.vue`, `app/components/journal/JournalModal.vue` | Preserve day-summary/journal/media hierarchy and shared journal swatch behavior. |
+| Journal day card/editor | `app/components/journal/JournalCard.vue`, `app/components/journal/JournalModal.vue` | Preserve day-summary/journal/media hierarchy and shared journal swatch behavior. Search and resurfacing links open the matching overview, journal, or media panel rather than an inferred default. |
 | Journal month/list layout | `app/components/journal/MonthFlowRows.vue`, `app/components/journal/WeekFlowRow.vue`, `app/components/journal/MonthAccordionHeader.vue` | Reuse established calendar/list grouping, loading structure, and month disclosure behavior. |
 | Journal status UI | `app/utils/journalUi.ts`, `app/utils/homeAccent.ts` | Use shared dot, outline, selected, radial modal, and card-tint resolvers. |
 | Habit summary | `app/components/habits/HabitSummaryCard.vue` | Canonical desktop summary density and semantic progress states. |

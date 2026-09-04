@@ -3,14 +3,16 @@ import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
 import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
 import { startOfWeekKeyUTC } from '~~/lib/domain/weekStart'
-import type { MobileJournalDay, MobileJournalMonth } from '~/types/mobileJournal'
+import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalMonth } from '~/types/mobileJournal'
+import type { JournalSearchResult } from '~/composables/useJournalSearch'
 
 const props = defineProps<{
   ready: boolean
   periodLoading: boolean
   view: JournalMobileView
   sortOrder: JournalSortOrder
-  currentMonthSummaryOpen: boolean
+  entryOpen: boolean
+  entryPresentation: MobileJournalEntryPresentation
   periodLabel: string
   canMoveForward: boolean
   currentMonth: MobileJournalMonth | null
@@ -28,12 +30,27 @@ const emit = defineEmits<{
   previous: []
   next: []
   open: [dateKey: string]
+  openSearchResult: [result: JournalSearchResult]
   search: []
   closeSearch: []
   'update:view': [value: JournalMobileView]
   'update:sortOrder': [value: JournalSortOrder]
-  'update:currentMonthSummaryOpen': [value: boolean]
+  dismissEntry: []
 }>()
+
+const {
+  ready: monthDisclosureReady,
+  isOpen: isMonthSummaryOpen,
+  setOpen: setMonthSummaryOpen
+} = useMobileJournalMonthDisclosure()
+
+const handlePageClick = (event: MouseEvent) => {
+  if (!props.entryOpen || props.entryPresentation !== 'drawer') return
+  if (event.target instanceof Element && event.target.closest('[data-journal-day]')) return
+  event.preventDefault()
+  event.stopPropagation()
+  emit('dismissEntry')
+}
 
 const weekGroups = computed(() => {
   const groups: MobileJournalDay[][] = []
@@ -67,7 +84,7 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
 </script>
 
 <template>
-  <div class="min-h-full bg-[color:var(--mobile-ledger-page)] pb-5">
+  <div class="min-h-full bg-[color:var(--mobile-ledger-page)] pb-5" @click.capture="handlePageClick">
     <MobileJournalHeader
       :label="props.periodLabel"
       :view="props.view"
@@ -85,8 +102,8 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
       <USkeleton v-for="index in 4" :key="index" class="h-20 rounded-md" />
     </div>
 
-    <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading">
-      <div v-if="props.periodLoading" class="space-y-4" role="status" aria-live="polite">
+    <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading || !monthDisclosureReady">
+      <div v-if="props.periodLoading || (props.view === 'calendar' && !monthDisclosureReady)" class="space-y-4" role="status" aria-live="polite">
         <span class="sr-only">Loading {{ props.periodLabel }}</span>
         <template v-if="props.view === 'calendar'">
           <div v-for="index in 2" :key="index" class="space-y-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]">
@@ -144,14 +161,14 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
           :status-series="props.statusSeries"
           :today="props.today"
           :week-starts-on="props.weekStartsOn"
-          :current-month-summary-open="props.currentMonthSummaryOpen"
+          :summary-open="isMonthSummaryOpen(month.key, month.isCurrent)"
           @open="emit('open', $event)"
-          @update:current-month-summary-open="emit('update:currentMonthSummaryOpen', $event)"
+          @update:summary-open="setMonthSummaryOpen(month.key, month.isCurrent, $event)"
         />
         <MobileEmptyState v-if="!props.calendarMonths.length" icon="i-lucide-calendar-heart" title="A fresh year" description="No journal entries were captured this year." />
       </div>
     </main>
 
-    <MobileJournalSearch v-if="props.searchOpen" @close="emit('closeSearch')" @select="emit('open', $event)" />
+    <MobileJournalSearch v-if="props.searchOpen" @close="emit('closeSearch')" @select="emit('openSearchResult', $event)" />
   </div>
 </template>

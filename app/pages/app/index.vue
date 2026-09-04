@@ -573,12 +573,9 @@ const openJournalDetails = async () => {
 
   await navigateTo({
     path: '/app/journal',
-    query: {
-      ...mobilePreviewQuery(),
-      compose: 'home',
-      modal: 'journal',
-      date: todayKey
-    }
+    query: useMobileShell.value
+      ? { ...mobilePreviewQuery(), entry: 'drawer', date: todayKey }
+      : { compose: 'home', modal: 'journal', date: todayKey }
   });
 };
 
@@ -752,12 +749,19 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
 
   await navigateTo({
     path: '/app/journal',
-    query: {
-      ...mobilePreviewQuery(),
-      compose: 'home',
-      modal: 'journal',
-      date: card.sourceDate
-    }
+    query: useMobileShell.value
+      ? {
+          ...mobilePreviewQuery(),
+          entry: 'page',
+          tab: card.sourceKind === 'media-day' ? 'media' : 'journal',
+          date: card.sourceDate
+        }
+      : {
+          compose: 'home',
+          modal: 'journal',
+          panel: card.sourceKind === 'media-day' ? 'memories' : 'journal',
+          date: card.sourceDate
+        }
   });
 };
 

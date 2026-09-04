@@ -78,6 +78,7 @@ const visibleTags = computed(() => {
   <div :class="props.compact ? 'min-w-0 flex-1' : undefined">
     <button
       type="button"
+      data-journal-day
       class="relative flex w-full items-center overflow-hidden active:bg-[color:var(--mobile-ledger-field)]"
       :class="[
         props.compact ? 'min-h-14 justify-center px-1 py-2 text-center' : 'min-h-[78px] gap-3 px-3.5 py-3 text-left',

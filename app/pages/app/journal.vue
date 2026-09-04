@@ -5,7 +5,8 @@ import { buildJournalExample, buildJournalExampleDayEntry } from '~~/lib/domain/
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
 import { addDaysKeyUTC, getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
-import type { MobileJournalDay, MobileJournalMonth } from '~/types/mobileJournal';
+import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalEntryTab, MobileJournalMonth } from '~/types/mobileJournal';
+import type { JournalSearchResult } from '~/composables/useJournalSearch';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -20,10 +21,8 @@ const {
   journalLayout,
   journalMobileView,
   journalSortOrder,
-  journalCurrentMonthSummaryOpen,
   setJournalMobileView,
   setJournalSortOrder,
-  setJournalCurrentMonthSummaryOpen,
   expandMonthsWithData,
   weekStartsOn,
   journalStatusSeries,
@@ -49,8 +48,43 @@ const editDayInput = useState<string>('journal.editDayInput', () => '');
 const today = useTodayKeyState().value;
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
-const handledHomeComposeKey = ref<string | null>(null);
+const webInitialPanel = ref<'overview' | 'journal' | 'memories' | null>(null);
 const mobileSearchOpen = computed(() => useMobileShell.value && route.query.search === '1');
+const mobileEntryModal = ref<{ prepareForDateChange: () => Promise<boolean> } | null>(null);
+
+const firstQueryValue = (value: unknown) => Array.isArray(value) ? value[0] : value;
+const queryString = (value: unknown) => {
+  const candidate = firstQueryValue(value);
+  return typeof candidate === 'string' ? candidate : '';
+};
+const mobileEntryDate = computed(() => {
+  const value = queryString(route.query.date);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && value <= today ? value : null;
+});
+const mobileEntryPresentation = computed<MobileJournalEntryPresentation>(() => (
+  queryString(route.query.entry) === 'page' ? 'page' : 'drawer'
+));
+const mobileEntryTab = computed<MobileJournalEntryTab>(() => {
+  const value = queryString(route.query.tab);
+  return value === 'journal' || value === 'media' ? value : 'summary';
+});
+const mobileEntryOpen = computed(() => (
+  useMobileShell.value
+  && mobileEntryDate.value !== null
+  && ['drawer', 'page'].includes(queryString(route.query.entry))
+));
+
+const withoutMobileEntryQuery = () => {
+  const query = { ...route.query };
+  delete query.entry;
+  delete query.tab;
+  delete query.entryReturn;
+  delete query.date;
+  delete query.compose;
+  delete query.modal;
+  delete query.panel;
+  return query;
+};
 
 // Accordion expansion state keyed by YYYY-MM
 const expandedMonths = ref<Set<string>>(new Set());
@@ -122,6 +156,76 @@ const handleCardClick = (dateKey: string) => {
   modalOpen.value = true;
 };
 
+const setMobileEntryRoute = async (options: {
+  dateKey: string;
+  presentation: MobileJournalEntryPresentation;
+  tab?: MobileJournalEntryTab;
+  returnToDrawer?: boolean;
+  replace?: boolean;
+}) => {
+  const query = {
+    ...route.query,
+    date: options.dateKey,
+    entry: options.presentation,
+    ...(options.presentation === 'page' ? { tab: options.tab ?? 'summary' } : {}),
+    ...(options.returnToDrawer ? { entryReturn: 'drawer' } : {})
+  };
+  delete query.compose;
+  delete query.modal;
+  delete query.panel;
+  if (options.presentation === 'drawer') {
+    delete query.tab;
+    delete query.entryReturn;
+  }
+  if (options.replace) {
+    await router.replace({ query });
+    return;
+  }
+  await router.push({ query });
+};
+
+const closeMobileEntry = async () => {
+  if (import.meta.client && window.history.state?.back) {
+    router.back();
+    return;
+  }
+  await router.replace({ query: withoutMobileEntryQuery() });
+};
+
+const requestMobileEntryPage = async (tab: MobileJournalEntryTab) => {
+  if (!mobileEntryDate.value) return;
+  await setMobileEntryRoute({
+    dateKey: mobileEntryDate.value,
+    presentation: 'page',
+    tab,
+    returnToDrawer: mobileEntryPresentation.value === 'drawer',
+    replace: mobileEntryPresentation.value === 'drawer'
+  });
+};
+
+const requestMobileEntryDrawer = async () => {
+  if (queryString(route.query.entryReturn) === 'drawer' && mobileEntryDate.value) {
+    await setMobileEntryRoute({
+      dateKey: mobileEntryDate.value,
+      presentation: 'drawer',
+      replace: true
+    });
+    return;
+  }
+  await closeMobileEntry();
+};
+
+const requestMobileEntryTab = async (tab: MobileJournalEntryTab) => {
+  if (!mobileEntryDate.value || mobileEntryPresentation.value !== 'page') return;
+  await setMobileEntryRoute({
+    dateKey: mobileEntryDate.value,
+    presentation: 'page',
+    tab,
+    returnToDrawer: queryString(route.query.entryReturn) === 'drawer',
+    replace: true
+  });
+};
+
 const modalEntry = computed<DayEntry | undefined>(() => {
   if (!selectedEntry.value) return undefined;
 
@@ -184,7 +288,11 @@ const openDayFromSidebar = (dateKey: string) => {
     }
   }
 
-  handleCardClick(normalized);
+  if (useMobileShell.value) {
+    void setMobileEntryRoute({ dateKey: normalized, presentation: 'drawer' });
+  } else {
+    handleCardClick(normalized);
+  }
 
   if (!rangeToLoad) {
     return;
@@ -196,9 +304,14 @@ const openDayFromSidebar = (dateKey: string) => {
 };
 
 const handleGoToDayEvent = (event: Event) => {
-  const detail = (event as CustomEvent<string>).detail;
+  const detail = (event as CustomEvent<string | { date: string; panel?: 'overview' | 'journal' | 'memories' | null }>).detail;
   if (typeof detail === 'string') {
     openDayFromSidebar(detail);
+    return;
+  }
+  if (detail?.date) {
+    webInitialPanel.value = detail.panel ?? null;
+    openDayFromSidebar(detail.date);
   }
 };
 
@@ -243,7 +356,8 @@ const openTodayEntry = () => {
 const clearJournalExample = () => {
   dismissExample('journal');
   if (isSelectedEntryExample.value) {
-    modalOpen.value = false;
+    if (useMobileShell.value) void closeMobileEntry();
+    else modalOpen.value = false;
     selectedEntry.value = null;
   }
 };
@@ -457,6 +571,7 @@ const earlierMobileMonthsRange = (y: number, m: number) => {
 };
 
 const periodLoading = ref(false);
+const mobileEntryLoading = computed(() => mobileEntryOpen.value && (!dataReady.value || periodLoading.value));
 let periodLoadSequence = 0;
 
 watch([dataReady, periodLoading], ([ready, loadingPeriod]) => {
@@ -759,11 +874,25 @@ const closeMobileSearch = async () => {
 };
 const openMobileDay = async (dateKey: string) => {
   if (dateKey > today) return;
+  if (mobileEntryOpen.value && dateKey !== mobileEntryDate.value) {
+    const ready = await mobileEntryModal.value?.prepareForDateChange();
+    if (ready === false) return;
+  }
   const [targetYear, targetMonth] = dateKey.split('-').map(Number);
   if (Number.isFinite(targetYear)) year.value = targetYear;
   if (Number.isFinite(targetMonth)) month.value = targetMonth;
-  if (mobileSearchOpen.value) await closeMobileSearch();
-  handleCardClick(dateKey);
+  await setMobileEntryRoute({
+    dateKey,
+    presentation: mobileEntryOpen.value ? mobileEntryPresentation.value : 'drawer',
+    tab: mobileEntryTab.value,
+    returnToDrawer: queryString(route.query.entryReturn) === 'drawer',
+    replace: mobileEntryOpen.value
+  });
+};
+
+const openMobileSearchResult = async (result: JournalSearchResult) => {
+  const tab: MobileJournalEntryTab = result.matchKind === 'journal' ? 'journal' : 'summary';
+  await setMobileEntryRoute({ dateKey: result.date, presentation: 'page', tab });
 };
 
 // Load data on mount
@@ -780,31 +909,43 @@ onBeforeUnmount(() => {
   setContentLoading(false);
 });
 
-const clearHomeComposeQuery = async () => {
-  const nextQuery = { ...route.query };
-  delete nextQuery.compose;
-  delete nextQuery.modal;
-  delete nextQuery.date;
-  await router.replace({ query: nextQuery });
-};
-
 watch(
-  () => [route.query.compose, route.query.modal, route.query.date] as const,
-  async ([compose, modal, date]) => {
-    if (compose !== 'home' || modal !== 'journal' || typeof date !== 'string' || !date) {
-      handledHomeComposeKey.value = null;
+  () => [useMobileShell.value, route.query.compose, route.query.modal, route.query.date, route.query.entry, route.query.panel] as const,
+  async ([mobile, compose, modal, date, entry, panel]) => {
+    if (entry || compose !== 'home' || modal !== 'journal' || typeof date !== 'string' || !date) return;
+    if (mobile) {
+      await setMobileEntryRoute({ dateKey: date, presentation: 'drawer', replace: true });
       return;
     }
-
-    const key = `${compose}:${modal}:${date}`;
-    if (handledHomeComposeKey.value === key) return;
-    handledHomeComposeKey.value = key;
-
+    webInitialPanel.value = panel === 'journal' || panel === 'memories' ? panel : null;
     openDayFromSidebar(date);
-    await clearHomeComposeQuery();
+    const query = { ...route.query };
+    delete query.compose;
+    delete query.modal;
+    delete query.date;
+    delete query.panel;
+    await router.replace({ query });
   },
   { immediate: true }
 );
+
+watch(
+  () => [mobileEntryOpen.value, mobileEntryDate.value] as const,
+  async ([open, dateKey]) => {
+    if (!open || !dateKey) return;
+    selectedEntry.value = dateKey;
+    const [targetYear, targetMonth] = dateKey.split('-').map(Number);
+    if (Number.isFinite(targetYear)) year.value = targetYear;
+    if (Number.isFinite(targetMonth)) month.value = targetMonth;
+  },
+  { immediate: true }
+);
+
+watch(mobileEntryOpen, (open, wasOpen) => {
+  if (open || !wasOpen) return;
+  clearJournalDetailsDraft();
+  selectedEntry.value = null;
+});
 
 // Watch for layout changes and scroll to bottom if mode is 'recent'
 watch(journalLayout, async () => {
@@ -830,6 +971,7 @@ watch(dataReady, async (ready) => {
 
 const handleModalClose = () => {
   modalOpen.value = false;
+  webInitialPanel.value = null;
   clearJournalDetailsDraft();
 };
 
@@ -858,7 +1000,13 @@ const navigateMobileEntry = async (direction: -1 | 1) => {
   if (!selectedEntry.value) return;
   const target = addDaysKeyUTC(selectedEntry.value, direction);
   if (target > today) return;
-  await openMobileDay(target);
+  await setMobileEntryRoute({
+    dateKey: target,
+    presentation: mobileEntryPresentation.value,
+    tab: mobileEntryTab.value,
+    returnToDrawer: queryString(route.query.entryReturn) === 'drawer',
+    replace: true
+  });
 };
 
 const handleModalMediaCountChange = (payload: {
@@ -964,7 +1112,8 @@ const handleModalMediaCountChange = (payload: {
         :period-loading="periodLoading"
         :view="journalMobileView"
         :sort-order="journalSortOrder"
-        :current-month-summary-open="journalCurrentMonthSummaryOpen"
+        :entry-open="mobileEntryOpen"
+        :entry-presentation="mobileEntryPresentation"
         :period-label="mobilePeriodLabel"
         :can-move-forward="mobileCanMoveForward"
         :current-month="mobileCurrentMonth"
@@ -979,11 +1128,12 @@ const handleModalMediaCountChange = (payload: {
         @previous="moveMobilePeriod(-1)"
         @next="moveMobilePeriod(1)"
         @open="openMobileDay"
+        @open-search-result="openMobileSearchResult"
+        @dismiss-entry="closeMobileEntry"
         @search="openMobileSearch"
         @close-search="closeMobileSearch"
         @update:view="setJournalMobileView"
         @update:sort-order="setJournalSortOrder"
-        @update:current-month-summary-open="setJournalCurrentMonthSummaryOpen"
       />
 
       <template v-else>
@@ -1167,6 +1317,7 @@ const handleModalMediaCountChange = (payload: {
         :entry="modalEntry"
         :example="isSelectedEntryExample"
         :example-media="journalExample?.media ?? []"
+        :initial-panel="webInitialPanel"
         @close="handleModalClose"
         @clear-example="clearJournalExample"
         @media-count-change="handleModalMediaCountChange"
@@ -1176,12 +1327,20 @@ const handleModalMediaCountChange = (payload: {
 
       <MobileJournalEntryModal
         v-if="useMobileShell"
-        v-model:open="modalOpen"
+        ref="mobileEntryModal"
+        :open="mobileEntryOpen"
         :date-key="selectedEntry || today"
         :entry="modalEntry"
         :example="isSelectedEntryExample"
+        :loading="mobileEntryLoading"
+        :presentation="mobileEntryPresentation"
+        :tab="mobileEntryTab"
         :save-entry="saveMobileEntry"
+        @update:open="value => { if (!value) closeMobileEntry() }"
         @navigate="navigateMobileEntry"
+        @request-page="requestMobileEntryPage"
+        @request-drawer="requestMobileEntryDrawer"
+        @request-tab="requestMobileEntryTab"
         @media-change="handleModalMediaCountChange"
       />
 

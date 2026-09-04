@@ -12,27 +12,16 @@ const props = defineProps<{
   statusSeries: JournalStatusSeries[]
   today: string
   weekStartsOn: 0 | 1
-  currentMonthSummaryOpen: boolean
+  summaryOpen: boolean
 }>()
 
 const emit = defineEmits<{
   open: [dateKey: string]
-  'update:currentMonthSummaryOpen': [value: boolean]
+  'update:summaryOpen': [value: boolean]
 }>()
 const { journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
 const showStatusDots = computed(() => ['dots', 'both'].includes(journalCardStatusColoringMode.value))
 const useStatusTint = computed(() => ['tint', 'both'].includes(journalCardStatusColoringMode.value))
-const historicalSummaryOpen = ref(false)
-const summaryOpen = computed({
-  get: () => props.month.isCurrent ? props.currentMonthSummaryOpen : historicalSummaryOpen.value,
-  set: (value: boolean) => {
-    if (props.month.isCurrent) {
-      emit('update:currentMonthSummaryOpen', value)
-      return
-    }
-    historicalSummaryOpen.value = value
-  }
-})
 const weekdays = computed(() => orderWeekdayLabels(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], props.weekStartsOn).map(label => label.slice(0, 1)))
 const leadingSlots = computed(() => props.month.days[0] ? weekdayIndexUTC(props.month.days[0], props.weekStartsOn) : 0)
 const cells = computed(() => [
@@ -111,19 +100,19 @@ const dayAriaLabel = (dateKey: string) => {
       <h2 class="font-display text-lg font-black tracking-tight text-[color:var(--mobile-ledger-heading)]">{{ props.month.label }}</h2>
       <UButton
         v-if="props.month.isCurrent || !props.month.isEmpty"
-        :icon="summaryOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+        :icon="props.summaryOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
         size="xs"
         color="neutral"
         variant="soft"
         class="mobile-icon-button mobile-icon-button--small mobile-vertical-chevron-button mobile-journal-month-toggle"
         :ui="{ base: 'items-center justify-center', leadingIcon: 'shrink-0' }"
-        :aria-label="summaryOpen ? `Collapse ${props.month.label} summary` : `Expand ${props.month.label} summary`"
-        :aria-expanded="summaryOpen"
-        @click="summaryOpen = !summaryOpen"
+        :aria-label="props.summaryOpen ? `Collapse ${props.month.label} summary` : `Expand ${props.month.label} summary`"
+        :aria-expanded="props.summaryOpen"
+        @click="emit('update:summaryOpen', !props.summaryOpen)"
       />
     </div>
 
-    <MobileJournalMonthSummary v-if="summaryOpen" :overview="props.month.overview" />
+    <MobileJournalMonthSummary v-if="props.summaryOpen" :overview="props.month.overview" />
 
     <div class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-2.5 shadow-[var(--mobile-ledger-shadow)]">
       <div class="grid grid-cols-7 pb-1.5">
@@ -135,6 +124,7 @@ const dayAriaLabel = (dateKey: string) => {
           <button
             v-else
             type="button"
+            data-journal-day
             class="relative flex aspect-square items-center justify-center rounded-md text-xs font-bold text-[color:var(--mobile-ledger-text)] transition-[box-shadow,transform] hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary active:scale-95 disabled:opacity-45"
             :class="dateKey === props.today ? 'border-2 border-primary' : 'border border-[color:var(--mobile-ledger-border)]'"
             :style="cellStyle(dateKey)"
