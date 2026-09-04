@@ -325,7 +325,7 @@ You only write or update ticket files under `tickets/`.
 Hard rules:
 - Do not implement code.
 - Do not edit app source files.
-- First read `STRUCTURE.md` once (project map), and use `AGENTS.md` for philosophy/style.
+- Read `STRUCTURE.md` once as a navigation map; use `AGENTS.md` for working rules. Do not update the map for routine feature changes.
 - Ask up to 3 clarifying questions if needed.
 EOF
 }
@@ -354,7 +354,7 @@ write_slot_override() {
 You are a Worker agent running inside worktree slot: $slot
 
 ## First reads (do once per slot session)
-- Read \`STRUCTURE.md\` once for the project map.
+- Read \`STRUCTURE.md\` once as a navigation map; update it only if architectural ownership, routing, or persistence boundaries change.
 - Follow \`AGENTS.md\` for philosophy, rules, and last-step checks.
 
 ## Your ticket
@@ -753,7 +753,7 @@ cmd_plan() {
   prompt=$(
     cat <<EOF
 You are the Planner.
-First, open and read \`STRUCTURE.md\` (project map) and \`AGENTS.md\` (philosophy/rules). Do not edit either file.
+First, read \`STRUCTURE.md\` as a navigation map and \`AGENTS.md\` for working rules. Do not edit either file while planning.
 
 You are a senior engineer and product-minded mentor. Clarify intent, propose better approaches when appropriate, then turn the finalized plan into an executable ticket.
 
@@ -895,7 +895,7 @@ cmd_start() {
     cat <<EOF
 You are the Worker for ticket $tid.
 
-First, open and read \`STRUCTURE.md\` once and follow \`AGENTS.md\`.
+First, read \`STRUCTURE.md\` once as a navigation map and follow \`AGENTS.md\`. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
 Then open and follow the ticket file:
 
 $ticket_file
