@@ -232,7 +232,7 @@ const defaultEndDateForStart = (startKey: string) => {
 };
 const ongoingAllowedForStart = (startKey: string) => {
   if (!dateKeySchema.safeParse(startKey).success) return false;
-  return todayKey() < addYearsToKey(startKey, 1);
+  return startKey <= todayKey();
 };
 const setAutoEndDateForStart = (startKey: string) => {
   const nextEndDate = defaultEndDateForStart(startKey);

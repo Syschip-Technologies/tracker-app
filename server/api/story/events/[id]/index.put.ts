@@ -2,6 +2,7 @@ import { createError, readBody } from 'h3';
 import { updateEvent } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { storyEventUpdateSchema } from '~~/lib/domain/story';
+import { invalidateStoryCaches } from '~~/server/utils/storyCache';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -14,6 +15,7 @@ export default defineEventHandler(async (event) => {
 
   const body = await readBody(event);
   const payload = storyEventUpdateSchema.parse(body ?? {});
-  return await updateEvent(userId, eventId, payload);
+  const updated = await updateEvent(userId, eventId, payload);
+  await invalidateStoryCaches(userId);
+  return updated;
 });
-
