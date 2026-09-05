@@ -69,6 +69,7 @@ const {
   storyBirthDate,
   storyTimeZone,
   storyDescriptionDisplayMode,
+  storyCardAccentMode,
   storyCategories,
   storyLifeExpectancyYears,
   storyShowStats,
@@ -746,6 +747,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :birth-date="storyBirthDate"
         :lifespan-years="storyLifeExpectancyYears"
         :show-stats="storyShowStats"
+        :card-accent-mode="storyCardAccentMode"
         :week-starts-on="weekStartsOn"
         :loading="prefsLoading || storyLoading || storyWaitingForData"
         :error="storyLoadError"
@@ -888,6 +890,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
             :phases="storyCanvasPhases"
             :events="storyCanvasEvents"
             :description-display-mode="storyDescriptionDisplayMode"
+            :card-accent-mode="storyCardAccentMode"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
             :section-mode="sectionMode"

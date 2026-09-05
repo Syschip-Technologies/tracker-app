@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
+import type { StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story'
 import { buildMobileStoryTimeline, type StoryTimelineDensity } from '~~/lib/domain/storyMobileTimeline'
 import { buildStoryLifeArc } from '~~/lib/domain/storyLifeArc'
@@ -16,6 +17,7 @@ const props = withDefaults(defineProps<{
   error?: string | null
   example?: boolean
   showStats?: boolean
+  cardAccentMode?: StoryCardAccentMode
   initialKind?: 'memory' | 'phase' | null
   initialId?: string | null
   initialCompose?: MobileStoryEditorKind | null
@@ -30,6 +32,7 @@ const props = withDefaults(defineProps<{
   error: null,
   example: false,
   showStats: true,
+  cardAccentMode: 'tint',
   initialKind: null,
   initialId: null,
   initialCompose: null,
@@ -38,7 +41,6 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ dismissExample: []; clearEntry: []; returnExternal: [] }>()
 
 const today = computed(() => todayKey())
-const rootMenuOpen = ref(false)
 const addSheetOpen = ref(false)
 const searchSheetOpen = ref(false)
 const yearSheetOpen = ref(false)
@@ -69,6 +71,7 @@ const setupError = ref('')
 const toast = useToast()
 const loadSentinel = ref<HTMLElement | null>(null)
 let loadObserver: IntersectionObserver | null = null
+let yearScrollRevision = 0
 
 const account = useSupabaseUser()
 const accountKey = computed(() => {
@@ -76,13 +79,20 @@ const accountKey = computed(() => {
   return value?.id ?? value?.sub ?? 'anonymous'
 })
 const densityStorageKey = computed(() => `all-my-days:story-density:${accountKey.value}`)
+const densityHydrated = ref(false)
 
-onMounted(() => {
+function hydrateDensity() {
   const stored = localStorage.getItem(densityStorageKey.value)
-  if (stored === 'compact' || stored === 'expanded') density.value = stored
+  density.value = stored === 'compact' || stored === 'expanded' ? stored : 'compact'
+  densityHydrated.value = true
+}
+
+onMounted(hydrateDensity)
+watch(densityStorageKey, () => {
+  if (import.meta.client) hydrateDensity()
 })
 watch(density, value => {
-  if (import.meta.client) localStorage.setItem(densityStorageKey.value, value)
+  if (import.meta.client && densityHydrated.value) localStorage.setItem(densityStorageKey.value, value)
 })
 
 async function setDensity(value: StoryTimelineDensity) {
@@ -194,14 +204,21 @@ function toggleGap(key: string) {
   expandedGapKeys.value = next
 }
 
-async function goToYear() {
-  const gap = timeline.value.rows.find(row => row.kind === 'gap' && row.years.includes(jumpYear.value))
+async function scrollToYear(year: number, behavior: ScrollBehavior) {
+  const revision = ++yearScrollRevision
+  const gap = timeline.value.rows.find(row => row.kind === 'gap' && row.years.includes(year))
   if (gap?.kind === 'gap') toggleGap(gap.key)
   await nextTick()
-  const targetIndex = timeline.value.rows.findIndex(row => row.key === `year:${jumpYear.value}`)
+  if (revision !== yearScrollRevision) return
+  const targetIndex = timeline.value.rows.findIndex(row => row.key === `year:${year}`)
   if (targetIndex >= 0) visibleRows.value = Math.max(visibleRows.value, targetIndex + 1)
   await nextTick()
-  document.querySelector(`[data-story-row-key="year:${jumpYear.value}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  if (revision !== yearScrollRevision) return
+  document.querySelector(`[data-story-row-key="year:${year}"]`)?.scrollIntoView({ behavior, block: 'center' })
+}
+
+async function goToYear() {
+  await scrollToYear(jumpYear.value, 'smooth')
   yearSheetOpen.value = false
 }
 
@@ -270,7 +287,15 @@ onBeforeUnmount(() => loadObserver?.disconnect())
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)]">
-    <MobileStoryHeader :loading="loading" @life="lifeArcOpen = true" @menu="rootMenuOpen = true" />
+    <MobileStoryHeader
+      :loading="loading"
+      :density="density"
+      @density="setDensity(density === 'compact' ? 'expanded' : 'compact')"
+      @add="addSheetOpen = true"
+      @search="searchSheetOpen = true"
+      @year="yearSheetOpen = true"
+      @life="lifeArcOpen = true"
+    />
 
     <div v-if="!birthDate && !loading" class="mobile-page flex min-h-0 flex-1 items-center justify-center py-6">
       <section class="w-full rounded-md bg-[color:var(--mobile-ledger-card)] p-5 text-center">
@@ -310,7 +335,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
           <p class="min-w-0 flex-1 text-xs leading-relaxed text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
           <UButton color="neutral" variant="ghost" size="xs" label="Hide example" @click="emit('dismissExample')" />
         </div>
-        <MobileStoryTimeline v-if="rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" @gap="toggleGap" />
+        <MobileStoryTimeline v-if="rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" @gap="toggleGap" />
         <div v-else class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center text-center">
           <UIcon name="i-lucide-waypoints" class="size-8 text-primary" />
           <h2 class="mt-3 font-display text-lg font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
@@ -321,8 +346,8 @@ onBeforeUnmount(() => loadObserver?.disconnect())
           <UButton color="neutral" variant="soft" icon="i-lucide-chevron-down" label="Load more" class="rounded-full" @click="visibleRows += 100" />
         </div>
       </main>
+      <MobileStoryScrollAssist v-if="rows.length" :years="yearOptions.map(option => option.value)" @select="scrollToYear($event, 'auto')" />
 
-      <UButton v-if="rows.length" color="primary" variant="solid" size="xl" square icon="i-lucide-plus" class="fixed bottom-[calc(var(--mobile-tabbar-height)+var(--native-safe-area-bottom)+12px)] right-[var(--mobile-page-x)] z-30 size-14 rounded-full shadow-lg" aria-label="Add to My Story" @click="addSheetOpen = true" />
     </template>
 
     <MobileBottomSheet v-model:open="addSheetOpen" title="Add to My Story" description="Choose what you want to remember.">
@@ -337,15 +362,6 @@ onBeforeUnmount(() => loadObserver?.disconnect())
           <span class="mt-2 font-display text-base font-extrabold text-[color:var(--mobile-ledger-heading)]">Phase</span>
           <span class="mt-1 text-xs text-[color:var(--mobile-ledger-muted)]">A chapter over time</span>
         </button>
-      </div>
-    </MobileBottomSheet>
-
-    <MobileBottomSheet v-model:open="rootMenuOpen" title="My Story">
-      <div class="space-y-1 py-2">
-        <MobileActionRow icon="i-lucide-search" label="Search" @click="rootMenuOpen = false; searchSheetOpen = true" />
-        <MobileActionRow icon="i-lucide-calendar-search" label="Jump to year" @click="rootMenuOpen = false; yearSheetOpen = true" />
-        <MobileActionRow icon="i-lucide-chart-no-axes-column-increasing" label="Open Life Arc" @click="rootMenuOpen = false; lifeArcOpen = true" />
-        <MobileActionRow :icon="density === 'compact' ? 'i-lucide-align-justify' : 'i-lucide-rows-3'" :label="density === 'compact' ? 'Use expanded timeline' : 'Use compact timeline'" @click="setDensity(density === 'compact' ? 'expanded' : 'compact'); rootMenuOpen = false" />
       </div>
     </MobileBottomSheet>
 

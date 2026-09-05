@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { storyCategoryColorKey } from '~~/lib/domain/story'
+import type { StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import type { StoryTimelineDensity, StoryTimelineRow } from '~~/lib/domain/storyMobileTimeline'
 import { formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
 
@@ -9,6 +10,7 @@ const props = defineProps<{
   phases: StoryPhase[]
   categories: StoryCategory[]
   density: StoryTimelineDensity
+  cardAccentMode: StoryCardAccentMode
 }>()
 
 const emit = defineEmits<{
@@ -33,6 +35,11 @@ const mediaPreview = (item: StoryEvent | StoryPhase) => item.media.slice(0, 3)
 const hiddenMediaCount = (item: StoryEvent | StoryPhase) => Math.max(0, item.media.length - 3)
 const visibleLanes = (row: StoryTimelineRow) => row.lanes.filter(lane => lane.lane < 3)
 const hiddenLaneCount = (row: StoryTimelineRow) => row.lanes.filter(lane => lane.lane >= 3).length
+const cardSurfaceStyle = (item: StoryEvent | StoryPhase) => ({
+  background: props.cardAccentMode === 'tint'
+    ? `color-mix(in srgb, ${itemColor(item)} var(--story-category-card-tint), var(--mobile-ledger-card))`
+    : 'var(--mobile-ledger-card)'
+})
 </script>
 
 <template>
@@ -41,8 +48,9 @@ const hiddenLaneCount = (row: StoryTimelineRow) => row.lanes.filter(lane => lane
       v-for="row in rows"
       :key="row.key"
       :data-story-row-key="row.key"
+      :data-story-year="row.kind === 'year' ? row.year : undefined"
       class="grid min-w-0 grid-cols-[52px_minmax(0,1fr)] px-[var(--mobile-page-x)]"
-      :class="row.kind === 'year' ? 'min-h-9' : row.kind === 'gap' ? 'min-h-14' : 'min-h-[58px] pb-2'"
+      :class="row.kind === 'year' ? 'min-h-7' : row.kind === 'gap' ? 'min-h-14' : 'min-h-[58px] pb-2'"
     >
       <div class="relative min-h-full" aria-hidden="true">
         <span class="absolute inset-y-0 left-[25px] w-px bg-[color:var(--mobile-ledger-divider)]" />
@@ -55,11 +63,11 @@ const hiddenLaneCount = (row: StoryTimelineRow) => row.lanes.filter(lane => lane
         <span v-if="hiddenLaneCount(row)" class="absolute left-0 top-1 z-10 rounded-full bg-[color:var(--mobile-ledger-card)] px-1 text-[8px] font-black text-[color:var(--mobile-ledger-muted)]" :aria-label="`${hiddenLaneCount(row)} more overlapping phases`">+{{ hiddenLaneCount(row) }}</span>
         <span v-if="row.kind === 'memory'" class="absolute left-[20px] top-4 size-[11px] rounded-full border-2 border-[color:var(--mobile-ledger-page)] ring-1 ring-current" :style="{ color: itemColor(row.event), backgroundColor: itemColor(row.event) }" />
         <span v-else-if="row.kind === 'phase-start' || row.kind === 'phase-end'" class="absolute left-[20px] top-4 size-[11px] rounded-full border-2 border-[color:var(--mobile-ledger-page)]" :style="{ backgroundColor: itemColor(row.phase) }" />
-        <span v-else-if="row.kind === 'year'" class="absolute left-[22px] top-3 size-[7px] rounded-full bg-[color:var(--mobile-ledger-border)]" />
+        <span v-else-if="row.kind === 'year'" class="absolute left-[22px] top-2.5 size-[7px] rounded-full bg-[color:var(--mobile-ledger-border)]" />
       </div>
 
-      <div v-if="row.kind === 'year'" class="flex min-h-9 items-center">
-        <h2 class="font-display text-[11px] font-extrabold tracking-[0.12em] text-[color:var(--mobile-ledger-muted)]">{{ row.year }}</h2>
+      <div v-if="row.kind === 'year'" class="flex min-h-7 items-center">
+        <h2 class="text-[10px] font-bold tracking-[0.08em] text-[color:var(--mobile-ledger-muted)] opacity-75">{{ row.year }}</h2>
       </div>
 
       <button v-else-if="row.kind === 'gap'" type="button" class="my-1 flex min-h-12 w-full items-center justify-center gap-3 rounded-md text-[color:var(--mobile-ledger-muted)] active:bg-[color:var(--mobile-ledger-field)]" :aria-label="`Show years ${row.oldestYear} to ${row.newestYear}`" @click="emit('gap', row.key)">
@@ -67,13 +75,13 @@ const hiddenLaneCount = (row: StoryTimelineRow) => row.lanes.filter(lane => lane
         <span class="text-xs font-semibold tabular-nums">{{ row.oldestYear }}–{{ row.newestYear }}</span>
       </button>
 
-      <button v-else-if="row.kind === 'memory'" type="button" class="min-w-0 rounded-md bg-[color:var(--mobile-ledger-card)] px-3 py-2.5 text-left shadow-sm active:translate-y-px" @click="emit('memory', row.event)">
+      <button v-else-if="row.kind === 'memory'" type="button" class="min-w-0 rounded-md px-3 py-2.5 text-left shadow-sm active:translate-y-px" :style="cardSurfaceStyle(row.event)" @click="emit('memory', row.event)">
         <div class="flex min-w-0 items-start justify-between gap-3">
           <div class="min-w-0">
             <h3 class="font-display text-sm font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ row.event.title }}</h3>
             <p class="mt-0.5 text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">{{ formatDate(row.event.eventDate) }}</p>
           </div>
-          <span class="mt-1 size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: itemColor(row.event) }" />
+          <span v-if="cardAccentMode === 'dots'" class="mt-1 size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: itemColor(row.event) }" />
         </div>
         <p v-if="density === 'expanded' && row.event.description" class="mt-2 line-clamp-3 text-[13px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ row.event.description }}</p>
         <div v-if="density === 'expanded' && row.event.media.length" class="mt-2 grid grid-cols-3 gap-1.5 overflow-hidden rounded-md">
@@ -85,16 +93,15 @@ const hiddenLaneCount = (row: StoryTimelineRow) => row.lanes.filter(lane => lane
         </div>
       </button>
 
-      <button v-else type="button" class="min-w-0 rounded-md px-3 py-2 text-left active:bg-[color:var(--mobile-ledger-field)]" @click="emit('phase', row.phase)">
+      <button v-else type="button" class="min-w-0 rounded-md px-3 py-2 text-left shadow-sm active:translate-y-px" :style="cardSurfaceStyle(row.phase)" @click="emit('phase', row.phase)">
         <div class="flex min-w-0 items-start justify-between gap-3">
           <div class="min-w-0">
             <h3 class="font-display text-sm font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ row.phase.title }}</h3>
-            <p class="mt-0.5 text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">{{ formatStoryPhaseRangeLabel(row.phase.startDate, row.phase.endDate) }}</p>
+            <p class="mt-0.5 text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">
+              {{ row.kind === 'phase-start' ? 'Started' : 'Ended' }} · {{ formatStoryPhaseRangeLabel(row.phase.startDate, row.phase.endDate) }}
+            </p>
           </div>
-          <span
-            class="mt-0.5 shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide"
-            :style="{ color: itemColor(row.phase), backgroundColor: `color-mix(in srgb, ${itemColor(row.phase)} 13%, transparent)` }"
-          >{{ row.kind === 'phase-start' ? 'Began' : 'Ended' }}</span>
+          <span v-if="cardAccentMode === 'dots'" class="mt-1 size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: itemColor(row.phase) }" />
         </div>
         <p v-if="density === 'expanded' && row.phase.description" class="mt-2 line-clamp-3 text-[13px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ row.phase.description }}</p>
         <div v-if="density === 'expanded' && row.phase.media.length" class="mt-2 grid grid-cols-3 gap-1.5 overflow-hidden rounded-md">
