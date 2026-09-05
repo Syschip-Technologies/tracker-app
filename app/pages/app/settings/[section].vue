@@ -356,10 +356,9 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
-          <div class="flex min-h-7 items-center justify-center gap-1">
-            <p class="mobile-section-label !mb-0">Status groups</p>
-            <MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
-          </div>
+          <p class="mobile-settings-inline-label mobile-section-label !mb-0">
+            Status groups<MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
+          </p>
           <div ref="statusListEl" class="mobile-group">
             <div v-for="series in statusSeriesOrder" :key="series.id" class="mobile-reorder-row flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0" :data-mobile-reorder-id="series.id" :data-dragging="statusReorder.activeId.value === series.id">
               <div class="shrink-0" aria-label="Reorder status group">
