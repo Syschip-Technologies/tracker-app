@@ -2,6 +2,7 @@
 import type {
   BodyFont,
   NeutralPalette,
+  StoryCardAccentMode,
   StoryDescriptionDisplayMode,
   ThemePreference,
   TitleFont,
@@ -96,7 +97,6 @@ const descriptionItems = [
   { label: 'Phases only', value: 'phases' },
   { label: 'None', value: 'neither' }
 ]
-
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
 const tintSourceModel = computed(() => {
@@ -117,6 +117,7 @@ const updateTitleFont = (value: unknown) => void commit(() => preferences.setTit
 const updateColoring = (value: unknown) => void commit(() => preferences.setMobileJournalCardStatusColoringMode(value as 'dots' | 'tint' | 'none'))
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
+const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
 
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
 const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
@@ -419,6 +420,9 @@ onMounted(() => {
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
+          <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
+            <USelect :model-value="preferences.storyCardAccentMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
+          </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Show life progress" description="Show the life progress bar in My Story. Phase and memory counts remain visible.">
             <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
           </MobileSettingsControlRow>

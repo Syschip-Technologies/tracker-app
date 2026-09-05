@@ -2,7 +2,7 @@
 import type { CSSProperties } from 'vue';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
-import type { StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
+import type { StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import {
   buildStoryTimelineRows,
   buildStoryTimelineSections,
@@ -223,6 +223,7 @@ const props = defineProps<{
   phases: StoryPhase[];
   events: StoryEvent[];
   descriptionDisplayMode: StoryDescriptionDisplayMode;
+  cardAccentMode: StoryCardAccentMode;
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
@@ -247,6 +248,8 @@ const showEventDescriptions = computed(() => (
 const showPhaseDescriptions = computed(() => (
   props.descriptionDisplayMode === 'both' || props.descriptionDisplayMode === 'phases'
 ));
+const showCardDots = computed(() => props.cardAccentMode === 'dots');
+const showCardTint = computed(() => props.cardAccentMode === 'tint');
 
 const EVENT_ROW_HEIGHT = 248;
 const MARKER_ROW_HEIGHT = 92;
@@ -1704,18 +1707,20 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
 };
 const phaseMarkerColorSurfaceStyle = (marker: PhaseStartMarkerLayout) => ({
   background: 'var(--story-event-card-body-bg)',
-  '--story-event-card-local-divider': `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
+  '--story-event-card-local-divider': showCardTint.value
+    ? `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
+    : 'var(--story-event-card-divider)'
 });
 const phaseMarkerColorOverlayStyle = (marker: PhaseStartMarkerLayout, options: { hoverReactive: boolean } = { hoverReactive: false }) => {
   const active = highlightedPhaseId.value === marker.phase.id;
   return {
     backgroundColor: phaseDisplayColor(marker.phase.id),
-    opacity: 'var(--story-category-card-overlay-opacity)',
+    opacity: showCardTint.value ? 'var(--story-category-card-overlay-opacity)' : '0',
     filter: options.hoverReactive && active ? 'var(--story-phase-hover-filter)' : undefined
   };
 };
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
-  if (!event.categoryId) {
+  if (!event.categoryId || !showCardTint.value) {
     return {
       background: 'var(--story-event-card-body-bg)',
       '--story-event-card-local-title': 'var(--story-event-card-title)',
@@ -2448,6 +2453,7 @@ watch(viewportDateKey, (dateKey) => {
             />
             <div class="flex items-center justify-between gap-3">
               <h3 class="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
+                <span v-if="showCardDots && eventCategoryColor(layout.entry.event)" class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: eventCategoryColor(layout.entry.event) }" aria-hidden="true" />
                 <template
                   v-for="(segment, segmentIndex) in storyTitleSegments(layout.entry.event.title)"
                   :key="`event-title-${layout.entry.event.id}-${segmentIndex}`"
@@ -2581,6 +2587,7 @@ watch(viewportDateKey, (dateKey) => {
             />
             <div class="relative flex min-w-0 items-center justify-center">
               <span class="inline-flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
+                <span v-if="showCardDots" class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: phaseDisplayColor(marker.phase.id) }" aria-hidden="true" />
                 <template
                   v-for="(segment, segmentIndex) in storyTitleSegments(marker.phase.title)"
                   :key="`phase-title-${marker.phase.id}-${segmentIndex}`"

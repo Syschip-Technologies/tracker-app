@@ -4,6 +4,7 @@ import type { StoryEvent, StoryPhase } from '../lib/domain/story.ts'
 import { buildStoryLifeArc } from '../lib/domain/storyLifeArc.ts'
 import { assignStoryPhaseLanes, buildMobileStoryTimeline } from '../lib/domain/storyMobileTimeline.ts'
 import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules.ts'
+import { userPreferencesSchema } from '../lib/domain/userPreferences.ts'
 
 const shared = {
   categoryId: null,
@@ -143,4 +144,10 @@ test('blocks a fourth overlapping phase', () => {
   })
 
   assert.match(result.blockingMessage ?? '', /more than 3 overlapping phases/i)
+})
+
+test('keeps story card tint as the compatibility default', () => {
+  const preferences = userPreferencesSchema.parse({})
+  assert.equal(preferences.storyCardAccentMode, 'tint')
+  assert.equal(userPreferencesSchema.parse({ storyCardAccentMode: 'dots' }).storyCardAccentMode, 'dots')
 })

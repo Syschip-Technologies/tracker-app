@@ -17,6 +17,7 @@ import {
   type WeekStartsOn,
   type JournalCardStatusColoringMode,
   type StoryDescriptionDisplayMode,
+  type StoryCardAccentMode,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
 import type { ExampleVisibilityKey } from '~~/lib/domain/firstLoadExamples';
@@ -1031,6 +1032,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, storyDescriptionDisplayMode: value };
   };
 
+  const setStoryCardAccentMode = (value: StoryCardAccentMode) => {
+    if (!['dots', 'tint', 'none'].includes(value) || state.value.storyCardAccentMode === value) return;
+    state.value = { ...state.value, storyCardAccentMode: value };
+  };
+
   const setTheme = (value: ThemePreference) => {
     if (state.value.theme === value) return;
     state.value = { ...state.value, theme: value };
@@ -1304,6 +1310,7 @@ export function useUserPreferences() {
     storyShowStats: computed(() => state.value.storyShowStats !== false),
     storyLifeExpectancyYears: computed(() => state.value.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears),
     storyDescriptionDisplayMode: computed(() => state.value.storyDescriptionDisplayMode ?? schemaDefaults.storyDescriptionDisplayMode),
+    storyCardAccentMode: computed(() => state.value.storyCardAccentMode ?? schemaDefaults.storyCardAccentMode),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
@@ -1355,6 +1362,7 @@ export function useUserPreferences() {
     setStoryShowStats,
     setStoryLifeExpectancyYears,
     setStoryDescriptionDisplayMode,
+    setStoryCardAccentMode,
     setTheme,
     setBodyFont,
     setTitleFont,
