@@ -71,6 +71,7 @@ For responsive work, inspect the closest accepted component with long real conte
 
 ## Mobile rules
 
+- Journal status display has its own persisted mobile preference: tint by default, with dots/tint/none choices. Web keeps its separate dots default and combined option. List status dots sit before the date pill.
 - Keep persistent page chrome and the focused field visible when the keyboard changes available height. Translate/resize only the active overlay as its owner defines; do not rearrange unrelated content.
 - Bottom-tab, Android navigation, iOS home-indicator, and keyboard clearance belong to the shell/surface owner, not page-local padding.
 - Outside interaction dismisses the topmost dismissible overlay before content beneath can receive the event. Back returns to the exact launching surface.

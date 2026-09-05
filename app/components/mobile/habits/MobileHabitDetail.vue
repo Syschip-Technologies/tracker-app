@@ -73,6 +73,7 @@ const selectedPercent = computed(() => {
 })
 const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
 const resolutionFeedback = ref<'completed' | 'behind' | null>(null)
+const fillFeedback = ref<HabitResolutionMotion | null>(null)
 let resolutionFeedbackTimer: ReturnType<typeof setTimeout> | null = null
 const haptics = useNativeHaptics()
 const usedResolutionTokens = new Map<string, number>()
@@ -95,7 +96,8 @@ const metricSize = computed(() => (
           : 'lg'
 ))
 const tideFillStyle = computed(() => ({
-  '--mobile-habit-fill-scale': selectedHasReports.value ? selectedPercent.value / 100 : 0
+  '--mobile-habit-fill-scale': selectedHasReports.value ? selectedPercent.value / 100 : 0,
+  '--mobile-habit-fill-from': (fillFeedback.value?.fromProgress ?? selectedPercent.value) / 100
 }))
 const selectedDayKey = ref<string | null>(null)
 const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
@@ -260,17 +262,21 @@ watch(
   () => props.resolutionMotion,
   (motion) => {
     const habitId = props.summary?.habit.id
-    if (!open.value || !habitId || !motion || motion.outcome === 'progress') return
+    if (!open.value || !habitId || !motion) return
     if (motion.token <= (usedResolutionTokens.get(habitId) ?? 0)) return
     if (motion.outcome === 'completed' && !selectedGoalMet.value) return
     if (motion.outcome === 'behind' && selectedProgress.value?.ring.tone !== 'error') return
     usedResolutionTokens.set(habitId, motion.token)
+    fillFeedback.value = motion
     resolutionFeedback.value = null
     void nextTick(() => {
-      resolutionFeedback.value = motion.outcome
+      resolutionFeedback.value = motion.outcome === 'progress' ? null : motion.outcome
       if (motion.outcome === 'completed') void haptics.success()
       if (resolutionFeedbackTimer) clearTimeout(resolutionFeedbackTimer)
-      resolutionFeedbackTimer = setTimeout(() => { resolutionFeedback.value = null }, 760)
+      resolutionFeedbackTimer = setTimeout(() => {
+        resolutionFeedback.value = null
+        fillFeedback.value = null
+      }, 1060)
     })
   },
   { flush: 'post' }
@@ -282,6 +288,7 @@ watch(open, value => {
     selectedDayKey.value = null
     pendingOlderPeriodStart.value = null
     resolutionFeedback.value = null
+    fillFeedback.value = null
   }
 })
 onBeforeUnmount(() => {
@@ -354,7 +361,7 @@ onBeforeUnmount(() => {
         :data-tone="selectedProgress.ring.tone"
         :data-resolution="resolutionFeedback ?? undefined"
       >
-        <div class="mobile-habit-detail-tide" :style="tideFillStyle" aria-hidden="true" />
+        <div :key="fillFeedback?.token ?? 0" class="mobile-habit-detail-tide" :class="{ 'mobile-habit-detail-tide--feedback': fillFeedback }" :style="tideFillStyle" aria-hidden="true" />
         <span v-if="resolutionFeedback === 'completed'" class="mobile-habit-detail-completion-seal" aria-hidden="true">
           <UIcon name="i-lucide-check" class="size-3" />
         </span>

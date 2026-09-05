@@ -10,14 +10,17 @@ defineProps<{
   <div class="mobile-settings-control-row-container border-b border-[var(--mobile-ledger-divider)] last:border-b-0">
     <div class="mobile-settings-control-row grid min-h-[62px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 px-3.5 py-3">
       <div class="mobile-settings-control-row__label min-w-0 flex-1">
-        <p class="mobile-settings-inline-label text-sm font-semibold leading-tight text-[var(--mobile-ledger-heading)]">
-          {{ title }}<MobileSettingsInfoButton
+        <div class="mobile-settings-label-with-info">
+          <p class="mobile-settings-label-with-info__text text-sm font-semibold leading-tight text-[var(--mobile-ledger-heading)]">
+            {{ title }}
+          </p>
+          <MobileSettingsInfoButton
             v-if="description"
             plain
             :text="description"
             :label="`About ${title}`"
           />
-        </p>
+        </div>
         <p v-if="detail" class="mt-1 text-xs leading-snug text-[var(--mobile-ledger-muted)]">{{ detail }}</p>
       </div>
       <div class="mobile-settings-control-row__control flex min-w-0 items-center justify-end">

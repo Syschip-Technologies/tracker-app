@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../client';
 import { userPreferences as userPreferencesTable } from '../schema';
 import {
@@ -102,6 +102,17 @@ export async function upsertUserPreferences(
   const updatedAt = nowIso();
   const payload = toPersistablePrefsPayload(rawExisting, merged);
 
+  // Dismissals are irreversible per account. Merge against the row at write time,
+  // so an older device snapshot or concurrent preferences write cannot restore examples.
+  let persistedPayload = sql`${payload}`;
+  for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
+    const path = `$.examplesDismissed.${key}`;
+    persistedPayload = sql`json_set(${persistedPayload}, ${path}, json(CASE
+      WHEN json_extract(${userPreferencesTable.prefs}, ${path}) = 1
+        OR ${merged.examplesDismissed[key] ? 1 : 0} = 1
+      THEN 'true' ELSE 'false' END))`;
+  }
+
   await db
     .insert(userPreferencesTable)
     .values({
@@ -112,14 +123,12 @@ export async function upsertUserPreferences(
     .onConflictDoUpdate({
       target: userPreferencesTable.userId,
       set: {
-        prefs: payload,
+        prefs: persistedPayload,
         updatedAt
       }
     })
     .run();
 
-  return {
-    prefs: merged,
-    updatedAt
-  };
+  const saved = await fetchUserPreferences(userId);
+  return { prefs: saved.prefs, updatedAt: saved.updatedAt ?? updatedAt };
 }
