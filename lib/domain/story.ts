@@ -15,7 +15,7 @@ export const storyBucketItemStatusSchema = z.enum(['planned', 'done', 'dropped']
 
 export const storyCategorySchema = z.object({
   id: storyCategoryIdSchema,
-  label: z.string().min(1).max(40),
+  label: z.string().trim().min(1).max(40),
   swatch: journalPresetSwatchSchema,
   enabled: z.boolean().default(true),
   sortOrder: z.number().int().min(0)
@@ -84,7 +84,7 @@ export const storyEventMediaItemSchema = z.object({
 
 export const storyPhaseSchema = z.object({
   id: storyPhaseIdSchema,
-  title: z.string().min(1).max(120),
+  title: z.string().trim().min(1).max(120),
   startDate: dateKeySchema,
   endDate: dateKeySchema.nullable(),
   categoryId: storyCategoryIdSchema.nullable().default(null),
@@ -99,7 +99,7 @@ export const storyPhaseSchema = z.object({
 
 export const storyEventSchema = z.object({
   id: storyEventIdSchema,
-  title: z.string().min(1).max(120),
+  title: z.string().trim().min(1).max(120),
   eventDate: dateKeySchema,
   categoryId: storyCategoryIdSchema.nullable().default(null),
   colorKey: storyColorKeySchema.optional().default('violet'),
@@ -123,7 +123,7 @@ export const storyBucketItemSchema = z.object({
 
 export const storyPhaseCreateSchema = z.object({
   id: z.string().uuid().optional(),
-  title: z.string().min(1).max(120),
+  title: z.string().trim().min(1).max(120),
   startDate: dateKeySchema,
   endDate: dateKeySchema.nullable().optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
@@ -134,7 +134,7 @@ export const storyPhaseCreateSchema = z.object({
 
 export const storyPhaseUpdateSchema = z.object({
   expectedRevision: z.number().int().min(1).optional(),
-  title: z.string().min(1).max(120).optional(),
+  title: z.string().trim().min(1).max(120).optional(),
   startDate: dateKeySchema.optional(),
   endDate: dateKeySchema.nullable().optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
@@ -145,7 +145,7 @@ export const storyPhaseUpdateSchema = z.object({
 
 export const storyEventCreateSchema = z.object({
   id: z.string().uuid().optional(),
-  title: z.string().min(1).max(120),
+  title: z.string().trim().min(1).max(120),
   eventDate: dateKeySchema,
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
@@ -154,7 +154,7 @@ export const storyEventCreateSchema = z.object({
 
 export const storyEventUpdateSchema = z.object({
   expectedRevision: z.number().int().min(1).optional(),
-  title: z.string().min(1).max(120).optional(),
+  title: z.string().trim().min(1).max(120).optional(),
   eventDate: dateKeySchema.optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),

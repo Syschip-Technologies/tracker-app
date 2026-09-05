@@ -43,6 +43,17 @@ const todayDateKey = () => new Date().toISOString().slice(0, 10);
 
 type DeletedMediaPaths = { originalPathname: string; thumbPathname: string } | null;
 
+export async function clearStoryCategoryReferences(userId: string, categoryIds: string[]) {
+  const ids = [...new Set(categoryIds.map(id => id.trim()).filter(Boolean))];
+  if (!ids.length) return;
+  const db = getDb();
+  const phaseWhere = and(eq(storyPhases.userId, userId), inArray(storyPhases.categoryId, ids));
+  const eventWhere = and(eq(storyEvents.userId, userId), inArray(storyEvents.categoryId, ids));
+
+  await db.update(storyPhases).set({ categoryId: null, colorKey: 'neutral', revision: sql`${storyPhases.revision} + 1`, updatedAt: nowIso() }).where(phaseWhere).run();
+  await db.update(storyEvents).set({ categoryId: null, colorKey: 'neutral', revision: sql`${storyEvents.revision} + 1`, updatedAt: nowIso() }).where(eventWhere).run();
+}
+
 type AttachStoryEventMediaInput = {
   mediaId: string;
   mediaKind: MediaKind;

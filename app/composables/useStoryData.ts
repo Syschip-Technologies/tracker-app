@@ -33,6 +33,7 @@ type StoryEventMediaResponse = { items: StoryEventMediaItem[] };
 export function useStoryData() {
   const nuxtApp = useNuxtApp();
   const appApi = useAppApi();
+  const user = useSupabaseUser();
   const phases = useState<StoryPhase[]>('story.phases', () => []);
   const events = useState<StoryEvent[]>('story.events', () => []);
   const isLoading = useState<boolean>('story.loading', () => false);
@@ -40,13 +41,33 @@ export function useStoryData() {
   const error = useState<string | null>('story.error', () => null);
   const lastFetchedAt = useState<number | null>('story.lastFetchedAt', () => null);
   const mutationRevision = useState<number>('story.mutationRevision', () => 0);
-  const inflightKey = '__trackerStoryInFlight';
+  const loadedAccountKey = useState<string>('story.accountKey', () => '');
+  const accountKey = computed(() => {
+    const value = user.value as { id?: string; sub?: string } | null;
+    return value?.id ?? value?.sub ?? 'anonymous';
+  });
+  const inflightKey = '__trackerStoryInFlightByAccount';
 
-  const getInFlight = (): Promise<StoryPayload | null> | null =>
-    ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<StoryPayload | null> | null) ?? null;
-  const setInFlight = (next: Promise<StoryPayload | null> | null) => {
-    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = next;
+  const inFlightByAccount = () => {
+    const app = nuxtApp as unknown as Record<string, unknown>;
+    if (!(app[inflightKey] instanceof Map)) app[inflightKey] = new Map<string, Promise<StoryPayload | null>>();
+    return app[inflightKey] as Map<string, Promise<StoryPayload | null>>;
   };
+
+  const resetForAccount = (nextAccountKey: string) => {
+    if (loadedAccountKey.value === nextAccountKey) return;
+    phases.value = [];
+    events.value = [];
+    isLoading.value = false;
+    isReady.value = false;
+    error.value = null;
+    lastFetchedAt.value = null;
+    mutationRevision.value += 1;
+    loadedAccountKey.value = nextAccountKey;
+  };
+
+  resetForAccount(accountKey.value);
+  watch(accountKey, resetForAccount);
 
   const isStale = (now = Date.now()) => {
     const ts = lastFetchedAt.value ?? 0;
@@ -85,7 +106,10 @@ export function useStoryData() {
   };
 
   const load = async (options: LoadOptions = {}) => {
-    const existing = getInFlight();
+    const requestAccountKey = accountKey.value;
+    resetForAccount(requestAccountKey);
+    const requests = inFlightByAccount();
+    const existing = requests.get(requestAccountKey);
     if (existing) return existing;
 
     const mustFetch = options.force || !isReady.value || isStale();
@@ -104,23 +128,25 @@ export function useStoryData() {
       try {
         const payload = await appApi.fetchApi('/api/story');
         const parsed = storyPayloadSchema.parse(payload ?? {});
-        if (!isReady.value || revisionAtRequest === mutationRevision.value) setPayload(parsed);
+        if (accountKey.value === requestAccountKey && (!isReady.value || revisionAtRequest === mutationRevision.value)) setPayload(parsed);
         return parsed;
       } catch (err: any) {
-        error.value = err?.message ? String(err.message) : 'Failed to load My Story';
+        if (accountKey.value === requestAccountKey) {
+          error.value = err?.message ? String(err.message) : 'Failed to load My Story';
+        }
         if (options.throwOnError) {
           throw err;
         }
         return null;
       } finally {
-        if (!silent) {
+        if (!silent && accountKey.value === requestAccountKey) {
           isLoading.value = false;
         }
-        setInFlight(null);
+        if (requests.get(requestAccountKey) === request) requests.delete(requestAccountKey);
       }
     })();
 
-    setInFlight(request);
+    requests.set(requestAccountKey, request);
     return request;
   };
 
@@ -383,6 +409,19 @@ export function useStoryData() {
     return items;
   };
 
+  const clearCategoryReferences = async (categoryIds: string[]) => {
+    const ids = new Set(categoryIds);
+    if (!ids.size) return;
+    await appApi.fetchApi('/api/story/categories/references', { method: 'DELETE', body: { categoryIds: [...ids] } });
+    phases.value = phases.value.map(phase => phase.categoryId && ids.has(phase.categoryId)
+      ? { ...phase, categoryId: null, colorKey: 'neutral', revision: phase.revision + 1 }
+      : phase);
+    events.value = events.value.map(event => event.categoryId && ids.has(event.categoryId)
+      ? { ...event, categoryId: null, colorKey: 'neutral', revision: event.revision + 1 }
+      : event);
+    mutationRevision.value += 1;
+  };
+
   return {
     phases,
     events,
@@ -405,6 +444,7 @@ export function useStoryData() {
     listPhaseMedia,
     attachPhaseMedia,
     detachPhaseMedia,
-    reorderPhaseMedia
+    reorderPhaseMedia,
+    clearCategoryReferences
   };
 }

@@ -283,11 +283,11 @@ watch(
     phoneNowTick.value = Date.now();
 
     if (props.mode === 'edit' && props.phase) {
-      const phaseStartDate = clampDateKeyToToday(props.phase.startDate) || todayKey();
+      const phaseStartDate = dateKeySchema.safeParse(props.phase.startDate).success ? props.phase.startDate : todayKey();
       title.value = props.phase.title;
       startDate.value = phaseStartDate;
       if (props.phase.endDate) {
-        endDate.value = clampDateKeyToToday(props.phase.endDate);
+        endDate.value = props.phase.endDate;
         isOngoing.value = false;
       } else {
         endDate.value = defaultEndDateForStart(phaseStartDate);
@@ -753,6 +753,7 @@ watch(startDate, (value, previousValue) => {
 });
 
 watch(endDate, (value) => {
+  if (isApplyingPhaseState) return;
   const clampedValue = clampDateKeyToToday(value);
   if (clampedValue && clampedValue !== value) {
     endDate.value = clampedValue;
