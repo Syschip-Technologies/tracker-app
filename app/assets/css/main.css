@@ -66,7 +66,7 @@
   --mobile-ledger-header-solid: var(--app-primary-surface);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: var(--app-primary-surface-border);
-  --mobile-ledger-header-shadow: 0 3px 12px -8px rgb(34 73 132 / 0.28);
+  --mobile-ledger-header-shadow: none;
   --mobile-ledger-header-text: var(--app-primary-surface-text);
   --mobile-ledger-header-muted: var(--app-primary-surface-muted);
   --mobile-journal-summary-status-text-strength: 58%;
@@ -1192,16 +1192,24 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   color: var(--ui-text-muted);
 }
 
-.mobile-settings-inline-label {
+.mobile-settings-label-with-info {
+  --mobile-settings-info-slot: 1.75rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
+}
+
+.mobile-settings-label-with-info__text {
+  min-width: 0;
+  width: fit-content;
+  max-width: calc(100% - var(--mobile-settings-info-slot));
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 
-.mobile-settings-inline-label .mobile-settings-info-button {
-  display: inline-flex;
-  margin-inline-start: 2px;
-  vertical-align: -0.15em;
+.mobile-settings-label-with-info:not(:has(.mobile-settings-info-button)) .mobile-settings-label-with-info__text {
+  max-width: 100%;
 }
 
 .mobile-group {
@@ -1352,7 +1360,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --mobile-ledger-header-solid: var(--app-primary-surface);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: var(--app-primary-surface-border);
-  --mobile-ledger-header-shadow: 0 5px 16px -10px rgb(0 0 0 / 0.88);
+  --mobile-ledger-header-shadow: none;
   --mobile-ledger-header-text: var(--app-primary-surface-text);
   --mobile-ledger-header-muted: var(--app-primary-surface-muted);
   --mobile-journal-summary-status-text-strength: 62%;

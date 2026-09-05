@@ -61,6 +61,12 @@ const todayKey = useTodayKeyState();
 const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
 
 const modalOpen = ref(false);
+const habitLogClosing = ref(false);
+let habitLogFeedbackPending = false;
+watch(modalOpen, (open, wasOpen) => {
+  if (open) habitLogClosing.value = false;
+  else if (wasOpen && useMobileShell.value) habitLogClosing.value = true;
+}, { flush: 'sync' });
 const modalHabit = ref<Habit | null>(null);
 const modalDate = ref<string | null>(null);
 const modalResolutionBaseline = ref<HabitCardSummary | null>(null);
@@ -1642,6 +1648,10 @@ function progressForDate(card: HabitCardSummary, dateKey: string | null) {
 }
 
 function handleSaved() {
+  if (useMobileShell.value && (modalOpen.value || habitLogClosing.value)) {
+    habitLogFeedbackPending = true;
+    return;
+  }
   // HabitDayModal has already committed the authoritative entry to the shared cache.
   const habitId = modalHabit.value?.id
   if (!habitId) return
@@ -1674,6 +1684,13 @@ function handleSaved() {
     }
   }
   modalResolutionBaseline.value = nextCard
+}
+
+function handleHabitLogClosed() {
+  habitLogClosing.value = false;
+  if (!habitLogFeedbackPending) return;
+  habitLogFeedbackPending = false;
+  handleSaved();
 }
 </script>
 
@@ -2030,13 +2047,14 @@ function handleSaved() {
       />
 
       <HabitDayModal
-        v-if="modalOpen && !!modalHabit && !!modalDate"
+        v-if="!!modalHabit && !!modalDate"
         v-model:open="modalOpen"
         :habit="modalHabit"
         :date="modalDate"
         :mobile="useMobileShell"
         @update:date="updateModalDate"
         @saved="handleSaved"
+        @closed="handleHabitLogClosed"
       />
 
       <HabitChartModal

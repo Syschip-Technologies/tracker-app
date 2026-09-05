@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type {
   BodyFont,
-  JournalCardStatusColoringMode,
   NeutralPalette,
   StoryDescriptionDisplayMode,
   ThemePreference,
@@ -88,10 +87,9 @@ const fontItems = [
 const coloringItems = [
   { label: 'Dots', value: 'dots' },
   { label: 'Tint', value: 'tint' },
-  { label: 'Dots + tint', value: 'both' },
   { label: 'None', value: 'none' }
 ]
-const journalCardUsesTint = computed(() => ['tint', 'both'].includes(preferences.journalCardStatusColoringMode.value))
+const journalCardUsesTint = computed(() => preferences.mobileJournalCardStatusColoringMode.value === 'tint')
 const descriptionItems = [
   { label: 'Events + phases', value: 'both' },
   { label: 'Events only', value: 'events' },
@@ -116,7 +114,7 @@ const updatePalette = (value: unknown) => {
 }
 const updateBodyFont = (value: unknown) => void commit(() => preferences.setBodyFont(value as BodyFont))
 const updateTitleFont = (value: unknown) => void commit(() => preferences.setTitleFont(value as TitleFont))
-const updateColoring = (value: unknown) => void commit(() => preferences.setJournalCardStatusColoringMode(value as JournalCardStatusColoringMode))
+const updateColoring = (value: unknown) => void commit(() => preferences.setMobileJournalCardStatusColoringMode(value as 'dots' | 'tint' | 'none'))
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
 
@@ -348,7 +346,7 @@ onMounted(() => {
         </MobileRowGroup>
         <MobileRowGroup label="Status coloring">
           <MobileSettingsControlRow title="Status coloring" description="Choose whether saved statuses appear in Journal as dots, a tinted day, both, or neither.">
-            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
+            <USelect :model-value="preferences.mobileJournalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow v-if="journalCardUsesTint" title="Tint source" description="Choose which status group colors tinted days in Journal and the journal card on Today.">
             <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
@@ -356,9 +354,12 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
-          <p class="mobile-settings-inline-label mobile-section-label !mb-0">
-            Status groups<MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
-          </p>
+          <div class="flex min-h-7 justify-center">
+            <div class="mobile-settings-label-with-info">
+              <p class="mobile-settings-label-with-info__text mobile-section-label !mb-0">Status groups</p>
+              <MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
+            </div>
+          </div>
           <div ref="statusListEl" class="mobile-group">
             <div v-for="series in statusSeriesOrder" :key="series.id" class="mobile-reorder-row flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0" :data-mobile-reorder-id="series.id" :data-dragging="statusReorder.activeId.value === series.id">
               <div class="shrink-0" aria-label="Reorder status group">

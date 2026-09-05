@@ -189,6 +189,7 @@ const userPreferencesShape = z.object({
   titleFont: titleFontSchema.default('outfit'),
   neutralPalette: neutralPaletteSchema.default('neutral'),
   journalCardStatusColoringMode: journalCardStatusColoringModeSchema.default('dots'),
+  mobileJournalCardStatusColoringMode: z.enum(['dots', 'tint', 'none']).default('tint'),
   journalCardTintStatusSeriesId: z.string().min(1).max(48).nullable().default(JOURNAL_MOOD_SERIES_ID),
   journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
   journalTags: z.array(journalTagSchema).default(createDefaultJournalTags()),

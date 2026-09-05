@@ -425,10 +425,16 @@ export function useUserPreferences() {
 
   const applyPreferences = (prefs: Partial<UserPreferences>, options: { updatedAt?: string | null } = {}) => {
     isApplying.value = true;
+    const cachedDismissals = import.meta.client ? readLocalCache(authUserId.value)?.prefs.examplesDismissed : null;
+    const dismissals = { ...(prefs.examplesDismissed ?? state.value.examplesDismissed) };
+    for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
+      dismissals[key] = Boolean(dismissals[key] || cachedDismissals?.[key]);
+    }
     const merged = userPreferencesSchema.parse({
       ...baseDefaults,
       ...state.value,
-      ...prefs
+      ...prefs,
+      examplesDismissed: dismissals
     });
 
     state.value = merged;
@@ -557,6 +563,13 @@ export function useUserPreferences() {
         return true;
       }
       // Trust local state as source of truth; only update server timestamp and cache
+      const dismissals = { ...state.value.examplesDismissed };
+      for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
+        dismissals[key] ||= response.prefs.examplesDismissed[key];
+      }
+      if (JSON.stringify(dismissals) !== JSON.stringify(state.value.examplesDismissed)) {
+        state.value = { ...state.value, examplesDismissed: dismissals };
+      }
       manualUpdatedAt.value = response.updatedAt;
       isDirty.value = false;
       if (import.meta.client) {
@@ -678,15 +691,22 @@ export function useUserPreferences() {
 
         const responseUpdatedAt = response.updatedAt;
         const localUpdatedAt = manualUpdatedAt.value;
+        const missingDismissals = (['journal', 'story', 'habits', 'resurfacing'] as const)
+          .some(key => state.value.examplesDismissed[key] && !response.prefs.examplesDismissed[key]);
         // If server snapshot is older than our local edits, prefer local and optionally re-push
         if (responseUpdatedAt && localUpdatedAt && responseUpdatedAt < localUpdatedAt) {
-          if (user.value && isDirty.value) {
+          if (missingDismissals) {
+            await pushPreferences({ examplesDismissed: state.value.examplesDismissed });
+          } else if (user.value && isDirty.value) {
             await pushPreferences(state.value);
           }
           return;
         }
 
         applyPreferences(response.prefs, { updatedAt: response.updatedAt });
+        if (missingDismissals) {
+          await pushPreferences({ examplesDismissed: state.value.examplesDismissed });
+        }
       } catch (error) {
         console.error('[useUserPreferences] Failed to load preferences', error);
         captureHandledError(error, {
@@ -1061,6 +1081,11 @@ export function useUserPreferences() {
     };
   };
 
+  const setMobileJournalCardStatusColoringMode = (value: 'dots' | 'tint' | 'none') => {
+    if (!['dots', 'tint', 'none'].includes(value)) return;
+    state.value = { ...state.value, mobileJournalCardStatusColoringMode: value };
+  };
+
   const setJournalCardTintStatusSeriesId = (value: string | null) => {
     const next = value && value.trim().length > 0 ? value.trim() : null;
     if (state.value.journalCardTintStatusSeriesId === next) return;
@@ -1205,6 +1230,8 @@ export function useUserPreferences() {
         [key]: true
       }
     };
+    // Persist this permanent choice immediately; local cache covers offline retry.
+    void persistNow();
   };
 
   const persistNow = async (patch?: Partial<UserPreferences>) => {
@@ -1284,6 +1311,8 @@ export function useUserPreferences() {
     neutralPalette: computed(() => state.value.neutralPalette),
     tintJournalCards: computed(() => state.value.journalCardStatusColoringMode === 'tint' || state.value.journalCardStatusColoringMode === 'both'),
     journalCardStatusColoringMode: computed(() => state.value.journalCardStatusColoringMode),
+    mobileJournalCardStatusColoringMode: computed(() => state.value.mobileJournalCardStatusColoringMode),
+    setMobileJournalCardStatusColoringMode,
     journalCardTintStatusSeriesId: computed(() => state.value.journalCardTintStatusSeriesId),
     journalStatusSeries: computed(() => state.value.journalStatusSeries),
     journalTags: computed(() => state.value.journalTags),

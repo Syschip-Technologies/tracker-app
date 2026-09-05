@@ -19,9 +19,9 @@ const emit = defineEmits<{
   open: [dateKey: string]
   'update:summaryOpen': [value: boolean]
 }>()
-const { journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
-const showStatusDots = computed(() => ['dots', 'both'].includes(journalCardStatusColoringMode.value))
-const useStatusTint = computed(() => ['tint', 'both'].includes(journalCardStatusColoringMode.value))
+const { mobileJournalCardStatusColoringMode: journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
+const showStatusDots = computed(() => journalCardStatusColoringMode.value === 'dots')
+const useStatusTint = computed(() => journalCardStatusColoringMode.value === 'tint')
 const weekdays = computed(() => orderWeekdayLabels(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], props.weekStartsOn).map(label => label.slice(0, 1)))
 const leadingSlots = computed(() => props.month.days[0] ? weekdayIndexUTC(props.month.days[0], props.weekStartsOn) : 0)
 const cells = computed(() => [
