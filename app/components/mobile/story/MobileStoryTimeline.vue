@@ -30,6 +30,9 @@ const phaseColor = (phaseId: string) => {
   return phase ? itemColor(phase) : safeColorKey('neutral')
 }
 const mediaPreview = (item: StoryEvent | StoryPhase) => item.media.slice(0, 3)
+const hiddenMediaCount = (item: StoryEvent | StoryPhase) => Math.max(0, item.media.length - 3)
+const visibleLanes = (row: StoryTimelineRow) => row.lanes.filter(lane => lane.lane < 3)
+const hiddenLaneCount = (row: StoryTimelineRow) => row.lanes.filter(lane => lane.lane >= 3).length
 </script>
 
 <template>
@@ -44,11 +47,12 @@ const mediaPreview = (item: StoryEvent | StoryPhase) => item.media.slice(0, 3)
       <div class="relative min-h-full" aria-hidden="true">
         <span class="absolute inset-y-0 left-[25px] w-px bg-[color:var(--mobile-ledger-divider)]" />
         <span
-          v-for="lane in row.lanes"
+          v-for="lane in visibleLanes(row)"
           :key="`${row.key}:${lane.phaseId}`"
-          class="absolute inset-y-0 w-[5px] rounded-full opacity-90"
-          :style="{ left: `${12 + Math.min(lane.lane, 2) * 9}px`, backgroundColor: phaseColor(lane.phaseId) }"
+          class="absolute inset-y-0 w-[6px] rounded-full opacity-90"
+          :style="{ left: `${10 + lane.lane * 9}px`, backgroundColor: phaseColor(lane.phaseId) }"
         />
+        <span v-if="hiddenLaneCount(row)" class="absolute left-0 top-1 z-10 rounded-full bg-[color:var(--mobile-ledger-card)] px-1 text-[8px] font-black text-[color:var(--mobile-ledger-muted)]" :aria-label="`${hiddenLaneCount(row)} more overlapping phases`">+{{ hiddenLaneCount(row) }}</span>
         <span v-if="row.kind === 'memory'" class="absolute left-[20px] top-4 size-[11px] rounded-full border-2 border-[color:var(--mobile-ledger-page)] ring-1 ring-current" :style="{ color: itemColor(row.event), backgroundColor: itemColor(row.event) }" />
         <span v-else-if="row.kind === 'phase-start' || row.kind === 'phase-end'" class="absolute left-[20px] top-4 size-[11px] rounded-full border-2 border-[color:var(--mobile-ledger-page)]" :style="{ backgroundColor: itemColor(row.phase) }" />
         <span v-else-if="row.kind === 'year'" class="absolute left-[22px] top-3 size-[7px] rounded-full bg-[color:var(--mobile-ledger-border)]" />
@@ -73,9 +77,10 @@ const mediaPreview = (item: StoryEvent | StoryPhase) => item.media.slice(0, 3)
         </div>
         <p v-if="density === 'expanded' && row.event.description" class="mt-2 line-clamp-3 text-[13px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ row.event.description }}</p>
         <div v-if="density === 'expanded' && row.event.media.length" class="mt-2 grid grid-cols-3 gap-1.5 overflow-hidden rounded-md">
-          <div v-for="media in mediaPreview(row.event)" :key="media.id" class="relative aspect-[4/3] overflow-hidden bg-[color:var(--mobile-ledger-field)]">
+          <div v-for="(media, index) in mediaPreview(row.event)" :key="media.id" class="relative aspect-[4/3] overflow-hidden bg-[color:var(--mobile-ledger-field)]">
             <img :src="media.thumbUrl" class="size-full object-cover" alt="" loading="lazy">
             <UIcon v-if="media.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-5 text-white drop-shadow" />
+            <span v-if="index === 2 && hiddenMediaCount(row.event)" class="absolute inset-0 grid place-items-center bg-black/55 text-xs font-black text-white">+{{ hiddenMediaCount(row.event) }}</span>
           </div>
         </div>
       </button>
@@ -86,9 +91,19 @@ const mediaPreview = (item: StoryEvent | StoryPhase) => item.media.slice(0, 3)
             <h3 class="font-display text-sm font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ row.phase.title }}</h3>
             <p class="mt-0.5 text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">{{ formatStoryPhaseRangeLabel(row.phase.startDate, row.phase.endDate) }}</p>
           </div>
-          <span class="mt-0.5 shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide" :style="{ color: itemColor(row.phase), backgroundColor: `color-mix(in srgb, ${itemColor(row.phase)} 13%, transparent)` }">{{ row.kind === 'phase-start' ? 'Began' : 'Ended' }}</span>
+          <span
+            class="mt-0.5 shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide"
+            :style="{ color: itemColor(row.phase), backgroundColor: `color-mix(in srgb, ${itemColor(row.phase)} 13%, transparent)` }"
+          >{{ row.kind === 'phase-start' ? 'Began' : 'Ended' }}</span>
         </div>
         <p v-if="density === 'expanded' && row.phase.description" class="mt-2 line-clamp-3 text-[13px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ row.phase.description }}</p>
+        <div v-if="density === 'expanded' && row.phase.media.length" class="mt-2 grid grid-cols-3 gap-1.5 overflow-hidden rounded-md">
+          <div v-for="(media, index) in mediaPreview(row.phase)" :key="media.id" class="relative aspect-[4/3] overflow-hidden bg-[color:var(--mobile-ledger-field)]">
+            <img :src="media.thumbUrl" class="size-full object-cover" alt="" loading="lazy">
+            <UIcon v-if="media.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-5 text-white drop-shadow" />
+            <span v-if="index === 2 && hiddenMediaCount(row.phase)" class="absolute inset-0 grid place-items-center bg-black/55 text-xs font-black text-white">+{{ hiddenMediaCount(row.phase) }}</span>
+          </div>
+        </div>
       </button>
     </article>
   </div>

@@ -83,7 +83,8 @@ test('builds a life arc with current and estimated years', () => {
     birthDate: '1990-09-05',
     todayDate: '2026-09-05',
     lifespanYears: 80,
-    phases: [phase('school', '2000-01-01', '2005-12-31')]
+    phases: [phase('school', '2000-01-01', '2005-12-31')],
+    events: [memory('birthday', '2000-09-05')]
   })
 
   assert.equal(result.currentAge, 36)
@@ -91,6 +92,20 @@ test('builds a life arc with current and estimated years', () => {
   assert.equal(result.years[36]?.state, 'current')
   assert.equal(result.years[37]?.state, 'estimated')
   assert.ok(result.years[10]?.phases.some(item => item.id === 'school'))
+  assert.ok(result.years[10]?.events.some(item => item.id === 'birthday'))
+})
+
+test('keeps the current year available after the lifespan estimate is exceeded', () => {
+  const result = buildStoryLifeArc({
+    birthDate: '1900-01-01',
+    todayDate: '2000-01-01',
+    lifespanYears: 80,
+    phases: []
+  })
+
+  assert.equal(result.percent, 100)
+  assert.equal(result.daysAhead, 0)
+  assert.equal(result.years.at(-1)?.state, 'current')
 })
 
 test('allows old ongoing phases but rejects invalid future boundaries', () => {

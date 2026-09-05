@@ -6,7 +6,6 @@ import { dateKeySchema } from '~~/lib/domain/appData';
 import { buildStoryExampleEvent, buildStoryExamplePhase } from '~~/lib/domain/firstLoadExamples';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
-import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
 import type { MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory';
 
 type EventModalSavePayload = {
@@ -72,6 +71,7 @@ const {
   storyDescriptionDisplayMode,
   storyCategories,
   storyLifeExpectancyYears,
+  storyShowStats,
   weekStartsOn,
   examplesDismissed,
   dismissExample,
@@ -80,10 +80,8 @@ const {
   loading: prefsLoading
 } = useUserPreferences();
 const { useMobileShell } = useMobileShellRuntime();
-const supabaseUser = useSupabaseUser();
 const toast = useToast();
 const appApi = useAppApi();
-const createMultipartUploader = useAppMultipartUpload();
 
 const {
   phases,
@@ -103,8 +101,10 @@ const {
   detachEventMedia,
   detachPhaseMedia,
   reorderEventMedia,
-  reorderPhaseMedia
+  reorderPhaseMedia,
+  clearCategoryReferences
 } = useStoryData();
+const { uploadAndAttachStoryMedia } = useStoryMediaUpload({ attachEventMedia, attachPhaseMedia });
 const route = useRoute();
 const router = useRouter();
 const firstQueryValue = (value: unknown) => Array.isArray(value) ? value[0] : value;
@@ -368,14 +368,7 @@ const handleAttachEventMedia = async (eventId: string, files: File[]) => {
 };
 
 const handleStoryCategoryDeleted = async (categoryId: string) => {
-  const phaseUpdates = phases.value
-    .filter((phase) => phase.categoryId === categoryId)
-    .map((phase) => updatePhase(phase.id, { categoryId: null, colorKey: 'neutral' }));
-  const eventUpdates = events.value
-    .filter((event) => event.categoryId === categoryId)
-    .map((event) => updateEvent(event.id, { categoryId: null, colorKey: 'neutral' }));
-
-  await Promise.allSettled([...phaseUpdates, ...eventUpdates]);
+  await clearCategoryReferences([categoryId]);
 };
 
 watch(phaseModalOpen, (isOpen) => {
@@ -474,101 +467,6 @@ watch(
   },
   { immediate: true, flush: 'post' }
 );
-
-const authUserId = computed<string | null>(() => {
-  const user = supabaseUser.value as any;
-  const id = (user?.sub ?? user?.id ?? null) as string | null;
-  return typeof id === 'string' && id.length > 0 ? id : null;
-});
-
-const encodePathForApi = (pathname: string) => {
-  return pathname
-    .split('/')
-    .filter((segment) => segment.length > 0)
-    .map((segment) => encodeURIComponent(segment))
-    .join('/');
-};
-
-const cleanupUploadedPaths = async (pathnames: Array<string | null | undefined>) => {
-  const unique = Array.from(new Set(pathnames.filter((pathname): pathname is string => !!pathname)));
-  if (!unique.length) return;
-
-  await Promise.all(unique.map(async (pathname) => {
-    try {
-      await appApi.fetchApi(`/api/media/blob/remove/${encodePathForApi(pathname)}`, { method: 'DELETE' });
-    } catch {
-      // Best-effort blob cleanup.
-    }
-  }));
-};
-
-const uploadAndAttachStoryMedia = async (args: {
-  target: 'event' | 'phase';
-  targetId: string;
-  file: File;
-  mediaId?: string;
-}): Promise<StoryEventMediaItem[]> => {
-  const userId = authUserId.value;
-  if (!userId) {
-    throw new Error('Uploads are unavailable. Please sign in again.');
-  }
-
-  const normalized = await normalizeMediaFile(args.file);
-  const mediaId = args.mediaId ?? globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
-
-  const originalExt = extForType(normalized.originalFile.type || (normalized.mediaKind === 'video' ? 'video/mp4' : 'image/jpeg'));
-  const originalFile = new File([normalized.originalFile], `original.${originalExt}`, {
-    type: normalized.originalFile.type || (normalized.mediaKind === 'video' ? 'video/mp4' : 'image/jpeg'),
-    lastModified: normalized.originalFile.lastModified
-  });
-  const thumbExt = extForType(normalized.previewFile.type || 'image/jpeg');
-  const thumbFile = new File([normalized.previewFile], `thumb.${thumbExt}`, {
-    type: normalized.previewFile.type || 'image/jpeg',
-    lastModified: normalized.previewFile.lastModified || Date.now()
-  });
-
-  const prefix = `users/${userId}/media/${mediaId}`;
-  const uploader = createMultipartUploader('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
-
-  let originalPathname: string | null = null;
-  let thumbPathname: string | null = null;
-  let attachmentStarted = false;
-
-  try {
-    const [originalRes, thumbRes] = await Promise.all([
-      uploader(originalFile).completed,
-      uploader(thumbFile).completed
-    ]);
-    originalPathname = originalRes?.pathname ?? null;
-    thumbPathname = thumbRes?.pathname ?? null;
-    if (!originalPathname || !thumbPathname) {
-      throw new Error('Media upload failed');
-    }
-
-    const payload = {
-      mediaId,
-      mediaKind: normalized.mediaKind,
-      originalPathname,
-      thumbPathname,
-      originalWidth: normalized.originalWidth,
-      originalHeight: normalized.originalHeight,
-      thumbWidth: normalized.previewWidth,
-      thumbHeight: normalized.previewHeight,
-      durationMs: normalized.durationMs,
-      posterTimeMs: normalized.posterTimeMs,
-      originalFilename: args.file.name || null,
-      source: useMobileShell.value ? 'phone' as const : 'desktop' as const
-    };
-    attachmentStarted = true;
-    if (args.target === 'event') {
-      return await attachEventMedia(args.targetId, payload);
-    }
-    return await attachPhaseMedia(args.targetId, payload);
-  } catch (error) {
-    if (!attachmentStarted) await cleanupUploadedPaths([originalPathname, thumbPathname]);
-    throw error;
-  }
-};
 
 const handleSaveEvent = async (payload: EventModalSavePayload) => {
   try {
@@ -731,13 +629,17 @@ const clearMobileStoryQuery = async () => {
   clearMemoryDetailsDraft();
   await router.replace({ query });
 };
+const returnFromMobileStoryExternal = () => {
+  router.back();
+};
+const uploadedMobileStoryMedia = new Map<string, Set<string>>();
 
-const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (current: number, total: number) => void): Promise<StoryEvent | StoryPhase> => {
+const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (current: number, total: number, failedMediaIds?: string[]) => void): Promise<StoryEvent | StoryPhase> => {
   const values = payload.values;
   let saved: StoryEvent | StoryPhase;
-  const totalSteps = 1 + payload.removedMediaIds.length + payload.files.length + (payload.mediaOrderIds.length ? 1 : 0);
-  let completedSteps = 0;
-  onProgress(completedSteps, totalSteps);
+  const previouslyUploaded = uploadedMobileStoryMedia.get(payload.clientId) ?? new Set<string>();
+  let uploadedFiles = payload.files.filter(file => previouslyUploaded.has(file.id)).length;
+  const failedMediaIds: string[] = [];
 
   if (payload.kind === 'memory') {
     if (!values.eventDate) throw new Error('Choose a date for this memory.');
@@ -778,32 +680,42 @@ const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (
           description: values.description
         });
   }
-  completedSteps += 1;
-  onProgress(completedSteps, totalSteps);
+  if (payload.files.length) onProgress(uploadedFiles, payload.files.length);
 
   const targetId = saved.id;
   try {
-    for (const mediaId of payload.removedMediaIds) {
+    const removedMediaIds = [...new Set([
+      ...payload.removedMediaIds,
+      ...[...previouslyUploaded].filter(mediaId => !payload.mediaOrderIds.includes(mediaId))
+    ])];
+    for (const mediaId of removedMediaIds) {
       if (payload.kind === 'memory') await detachEventMedia(targetId, mediaId);
       else await detachPhaseMedia(targetId, mediaId);
-      completedSteps += 1;
-      onProgress(completedSteps, totalSteps);
+      previouslyUploaded.delete(mediaId);
     }
     for (const staged of payload.files) {
-      await uploadAndAttachStoryMedia({ target: payload.kind === 'memory' ? 'event' : 'phase', targetId, file: staged.file, mediaId: staged.id });
-      completedSteps += 1;
-      onProgress(completedSteps, totalSteps);
+      if (previouslyUploaded.has(staged.id)) continue;
+      try {
+        await uploadAndAttachStoryMedia({ target: payload.kind === 'memory' ? 'event' : 'phase', targetId, file: staged.file, mediaId: staged.id });
+        previouslyUploaded.add(staged.id);
+        uploadedFiles += 1;
+      } catch {
+        failedMediaIds.push(staged.id);
+      }
+      onProgress(uploadedFiles, payload.files.length, failedMediaIds);
     }
 
     if (payload.mediaOrderIds.length) {
       if (payload.kind === 'memory') await reorderEventMedia(targetId, payload.mediaOrderIds);
       else await reorderPhaseMedia(targetId, payload.mediaOrderIds);
-      completedSteps += 1;
-      onProgress(completedSteps, totalSteps);
     }
+    if (failedMediaIds.length) throw new Error(`${failedMediaIds.length} media item${failedMediaIds.length === 1 ? '' : 's'} still need to be uploaded.`);
   } catch (error: any) {
+    uploadedMobileStoryMedia.set(payload.clientId, previouslyUploaded);
     throw new Error(`Your ${payload.kind} was saved, but some media changes did not finish. Retry to continue safely. ${error?.message ?? ''}`.trim());
   }
+
+  uploadedMobileStoryMedia.delete(payload.clientId);
 
   return payload.kind === 'memory'
     ? events.value.find(item => item.id === targetId) ?? saved
@@ -820,11 +732,7 @@ const saveMobileBirthDate = async (date: string) => {
   await persistNow();
 };
 const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
-  const targets = new Set(categoryIds);
-  await Promise.all([
-    ...phases.value.filter(phase => phase.categoryId && targets.has(phase.categoryId)).map(phase => updatePhase(phase.id, { categoryId: null, colorKey: 'neutral' })),
-    ...events.value.filter(event => event.categoryId && targets.has(event.categoryId)).map(event => updateEvent(event.id, { categoryId: null, colorKey: 'neutral' }))
-  ]);
+  await clearCategoryReferences(categoryIds);
 };
 </script>
 
@@ -837,6 +745,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :categories="storyCategories"
         :birth-date="storyBirthDate"
         :lifespan-years="storyLifeExpectancyYears"
+        :show-stats="storyShowStats"
         :week-starts-on="weekStartsOn"
         :loading="prefsLoading || storyLoading || storyWaitingForData"
         :error="storyLoadError"
@@ -852,6 +761,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :clear-category-references="clearMobileStoryCategoryReferences"
         @dismiss-example="dismissExample('story')"
         @clear-entry="clearMobileStoryQuery"
+        @return-external="returnFromMobileStoryExternal"
       />
       <template #fallback>
         <div class="mobile-page space-y-3 py-4">

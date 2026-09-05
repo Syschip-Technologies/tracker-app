@@ -97,18 +97,18 @@ async function save() {
 </script>
 
 <template>
-  <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-left" @click="open = true">
-    <span class="flex min-w-0 items-center gap-2">
-      <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :class="selected ? '' : 'border-dashed bg-transparent'" :style="selected ? { backgroundColor: swatchColor(selected.swatch) } : undefined" />
-      <span class="min-w-0 flex-1 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">{{ selected?.label ?? 'None' }}</span>
-    </span>
-    <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
-  </button>
+  <div class="flex items-stretch gap-2">
+    <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-left" @click="open = true">
+      <span class="flex min-w-0 items-center gap-2">
+        <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :class="selected ? '' : 'border-dashed bg-transparent'" :style="selected ? { backgroundColor: swatchColor(selected.swatch) } : undefined" />
+        <span class="min-w-0 flex-1 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">{{ selected?.label ?? 'None' }}</span>
+      </span>
+      <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
+    </button>
+    <UButton color="neutral" variant="soft" label="Edit" class="shrink-0 rounded-full px-3" aria-label="Edit story categories" @click="beginEdit" />
+  </div>
 
   <MobileBottomSheet v-model:open="open" title="Category" :avoid-tab-bar="false" header-tone="ledger" roomy-bottom>
-    <template #actions>
-      <UButton color="neutral" variant="soft" size="xs" label="Edit" class="rounded-full px-3" @click="beginEdit" />
-    </template>
     <div class="grid grid-cols-2 gap-2 pt-2">
       <button v-for="category in categories.filter(item => item.enabled)" :key="category.id" type="button" class="flex min-h-11 items-center gap-2 rounded-md bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm font-bold" @click="choose(category.id)">
         <span class="size-3 shrink-0 rounded-full" :style="{ backgroundColor: swatchColor(category.swatch) }" />

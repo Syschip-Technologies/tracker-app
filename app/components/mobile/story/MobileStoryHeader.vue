@@ -13,7 +13,7 @@ const emit = defineEmits<{ life: []; menu: [] }>()
       </template>
       <template v-else>
         <h1 class="mobile-header-title min-w-0 flex-1 font-display text-xl font-black tracking-tight">My Story</h1>
-        <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-chart-no-axes-column-increasing" aria-label="Open Life Arc" @click="emit('life')" />
+        <UButton class="mobile-icon-button--header rounded-full px-2.5" color="neutral" variant="soft" size="sm" icon="i-lucide-chart-no-axes-column-increasing" label="Life Arc" aria-label="Open Life Arc" @click="emit('life')" />
         <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-ellipsis-vertical" aria-label="Story options" @click="emit('menu')" />
       </template>
     </div>
