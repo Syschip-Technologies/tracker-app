@@ -152,6 +152,7 @@ export const storyPhases = sqliteTable('story_phases', {
   colorKey: text('color_key').notNull().default('violet'),
   description: text('description'),
   sortOrder: integer('sort_order').notNull().default(0),
+  revision: integer('revision').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
@@ -170,6 +171,7 @@ export const storyEvents = sqliteTable('story_events', {
   colorKey: text('color_key'),
   description: text('description'),
   phaseId: text('phase_id'),
+  revision: integer('revision').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({

@@ -3,6 +3,7 @@ import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { buildStoryTimelineSections, type StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
+import { buildStoryLifeArc } from '~~/lib/domain/storyLifeArc';
 
 const props = defineProps<{
   phases: StoryPhase[];
@@ -379,25 +380,17 @@ const lifeProgress = computed(() => {
   const birthDate = storyBirthDate.value;
   if (!birthDate) return null;
 
-  const birth = parseDateKeyToUTC(birthDate);
-  const today = parseDateKeyToUTC(todayDateKey.value);
-  if (today.getTime() < birth.getTime()) return null;
-
-  const livedDays = Math.max(0, Math.floor((today.getTime() - birth.getTime()) / MS_PER_DAY));
   const expectedYears = storyLifeExpectancyYears.value ?? 80;
-  const expectedDays = expectedYears * 365.2425;
-  const percent = Math.min(100, Math.max(0, Math.round((livedDays / expectedDays) * 100)));
-  const daysAhead = Math.max(0, Math.round(expectedDays - livedDays));
-  const daysLivedPercent = Math.min(100, Math.max(0, Math.round((livedDays / expectedDays) * 100)));
-  const daysAheadPercent = Math.max(0, 100 - daysLivedPercent);
+  const arc = buildStoryLifeArc({ birthDate, todayDate: todayDateKey.value, lifespanYears: expectedYears, phases: props.phases });
+  const daysLivedPercent = arc.percent;
 
   return {
-    percent,
+    percent: arc.percent,
     expectedYears,
-    livedDays,
-    daysAhead,
+    livedDays: arc.livedDays,
+    daysAhead: arc.daysAhead,
     daysLivedPercent,
-    daysAheadPercent
+    daysAheadPercent: Math.max(0, 100 - daysLivedPercent)
   };
 });
 

@@ -4,9 +4,10 @@ import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { buildStoryExampleEvent, buildStoryExamplePhase } from '~~/lib/domain/firstLoadExamples';
-import type { StoryEventMediaItem } from '~~/lib/domain/story';
+import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
+import type { MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory';
 
 type EventModalSavePayload = {
   id?: string;
@@ -69,6 +70,8 @@ const {
   storyBirthDate,
   storyTimeZone,
   storyDescriptionDisplayMode,
+  storyCategories,
+  storyLifeExpectancyYears,
   weekStartsOn,
   examplesDismissed,
   dismissExample,
@@ -76,6 +79,7 @@ const {
   persistNow,
   loading: prefsLoading
 } = useUserPreferences();
+const { useMobileShell } = useMobileShellRuntime();
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 const appApi = useAppApi();
@@ -86,6 +90,8 @@ const {
   events,
   loading: storyStoreLoading,
   dataReady,
+  error: storyStoreError,
+  load: loadStory,
   createPhase,
   updatePhase,
   deletePhase,
@@ -93,7 +99,11 @@ const {
   updateEvent,
   deleteEvent,
   attachEventMedia,
-  attachPhaseMedia
+  attachPhaseMedia,
+  detachEventMedia,
+  detachPhaseMedia,
+  reorderEventMedia,
+  reorderPhaseMedia
 } = useStoryData();
 const route = useRoute();
 const router = useRouter();
@@ -116,7 +126,7 @@ const storyLoadError = computed(() => {
       ? pageError.message
       : String((pageError as { message?: string })?.message ?? pageError);
   }
-  return null;
+  return storyStoreError.value;
 });
 const storyCanvasReady = computed(() => birthDateReady.value && dataReady.value && !storyLoading.value);
 const storyWaitingForData = computed(() => birthDateReady.value && !dataReady.value && !storyLoadError.value);
@@ -405,6 +415,7 @@ const clearResurfacingSourceQuery = async () => {
 watch(
   () => [route.query.compose, route.query.modal] as const,
   async ([compose, modal]) => {
+    if (useMobileShell.value) return;
     if (compose !== 'home' || (modal !== 'event' && modal !== 'phase')) {
       handledHomeComposeKey.value = null;
       return;
@@ -438,6 +449,7 @@ watch(
 watch(
   () => [route.query.source, route.query.sourceId, dataReady.value] as const,
   async ([source, sourceId, ready]) => {
+    if (useMobileShell.value) return;
     if (!ready || (source !== 'event' && source !== 'phase') || typeof sourceId !== 'string' || !sourceId) {
       if (!source || !sourceId) handledResurfacingSourceKey.value = null;
       return;
@@ -493,6 +505,7 @@ const uploadAndAttachStoryMedia = async (args: {
   target: 'event' | 'phase';
   targetId: string;
   file: File;
+  mediaId?: string;
 }): Promise<StoryEventMediaItem[]> => {
   const userId = authUserId.value;
   if (!userId) {
@@ -500,7 +513,7 @@ const uploadAndAttachStoryMedia = async (args: {
   }
 
   const normalized = await normalizeMediaFile(args.file);
-  const mediaId = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
+  const mediaId = args.mediaId ?? globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
 
   const originalExt = extForType(normalized.originalFile.type || (normalized.mediaKind === 'video' ? 'video/mp4' : 'image/jpeg'));
   const originalFile = new File([normalized.originalFile], `original.${originalExt}`, {
@@ -518,6 +531,7 @@ const uploadAndAttachStoryMedia = async (args: {
 
   let originalPathname: string | null = null;
   let thumbPathname: string | null = null;
+  let attachmentStarted = false;
 
   try {
     const [originalRes, thumbRes] = await Promise.all([
@@ -542,14 +556,15 @@ const uploadAndAttachStoryMedia = async (args: {
       durationMs: normalized.durationMs,
       posterTimeMs: normalized.posterTimeMs,
       originalFilename: args.file.name || null,
-      source: 'desktop' as const
+      source: useMobileShell.value ? 'phone' as const : 'desktop' as const
     };
+    attachmentStarted = true;
     if (args.target === 'event') {
       return await attachEventMedia(args.targetId, payload);
     }
     return await attachPhaseMedia(args.targetId, payload);
   } catch (error) {
-    await cleanupUploadedPaths([originalPathname, thumbPathname]);
+    if (!attachmentStarted) await cleanupUploadedPaths([originalPathname, thumbPathname]);
     throw error;
   }
 };
@@ -692,11 +707,159 @@ const handleConfirm = () => {
   setStoryBirthDate(parsed.data.birthDate);
   void persistNow();
 };
+
+const mobileInitialKind = computed<'memory' | 'phase' | null>(() => {
+  const source = firstQueryValue(route.query.source);
+  return source === 'event' ? 'memory' : source === 'phase' ? 'phase' : null;
+});
+const mobileInitialId = computed(() => {
+  const sourceId = firstQueryValue(route.query.sourceId);
+  return typeof sourceId === 'string' && sourceId ? sourceId : null;
+});
+const mobileInitialCompose = computed<'memory' | 'phase' | null>(() => {
+  if (firstQueryValue(route.query.compose) !== 'home') return null;
+  const modal = firstQueryValue(route.query.modal);
+  return modal === 'event' ? 'memory' : modal === 'phase' ? 'phase' : null;
+});
+const clearMobileStoryQuery = async () => {
+  const query = { ...route.query };
+  delete query.source;
+  delete query.sourceId;
+  delete query.compose;
+  delete query.modal;
+  clearMemoryDetailsDraft();
+  await router.replace({ query });
+};
+
+const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (current: number, total: number) => void): Promise<StoryEvent | StoryPhase> => {
+  const values = payload.values;
+  let saved: StoryEvent | StoryPhase;
+  const totalSteps = 1 + payload.removedMediaIds.length + payload.files.length + (payload.mediaOrderIds.length ? 1 : 0);
+  let completedSteps = 0;
+  onProgress(completedSteps, totalSteps);
+
+  if (payload.kind === 'memory') {
+    if (!values.eventDate) throw new Error('Choose a date for this memory.');
+    saved = payload.id
+      ? await updateEvent(payload.id, {
+          title: values.title,
+          eventDate: values.eventDate,
+          categoryId: values.categoryId,
+          colorKey: values.colorKey,
+          description: values.description
+        }) as StoryEvent
+      : await createEvent({
+          id: payload.clientId,
+          title: values.title,
+          eventDate: values.eventDate,
+          categoryId: values.categoryId,
+          colorKey: values.colorKey,
+          description: values.description
+        });
+  } else {
+    if (!values.startDate) throw new Error('Choose when this phase began.');
+    saved = payload.id
+      ? await updatePhase(payload.id, {
+          title: values.title,
+          startDate: values.startDate,
+          endDate: values.endDate ?? null,
+          categoryId: values.categoryId,
+          colorKey: values.colorKey,
+          description: values.description
+        }) as StoryPhase
+      : await createPhase({
+          id: payload.clientId,
+          title: values.title,
+          startDate: values.startDate,
+          endDate: values.endDate ?? null,
+          categoryId: values.categoryId,
+          colorKey: values.colorKey,
+          description: values.description
+        });
+  }
+  completedSteps += 1;
+  onProgress(completedSteps, totalSteps);
+
+  const targetId = saved.id;
+  try {
+    for (const mediaId of payload.removedMediaIds) {
+      if (payload.kind === 'memory') await detachEventMedia(targetId, mediaId);
+      else await detachPhaseMedia(targetId, mediaId);
+      completedSteps += 1;
+      onProgress(completedSteps, totalSteps);
+    }
+    for (const staged of payload.files) {
+      await uploadAndAttachStoryMedia({ target: payload.kind === 'memory' ? 'event' : 'phase', targetId, file: staged.file, mediaId: staged.id });
+      completedSteps += 1;
+      onProgress(completedSteps, totalSteps);
+    }
+
+    if (payload.mediaOrderIds.length) {
+      if (payload.kind === 'memory') await reorderEventMedia(targetId, payload.mediaOrderIds);
+      else await reorderPhaseMedia(targetId, payload.mediaOrderIds);
+      completedSteps += 1;
+      onProgress(completedSteps, totalSteps);
+    }
+  } catch (error: any) {
+    throw new Error(`Your ${payload.kind} was saved, but some media changes did not finish. Retry to continue safely. ${error?.message ?? ''}`.trim());
+  }
+
+  return payload.kind === 'memory'
+    ? events.value.find(item => item.id === targetId) ?? saved
+    : phases.value.find(item => item.id === targetId) ?? saved;
+};
+
+const deleteMobileStoryItem = async (selection: Exclude<MobileStorySelection, null>) => {
+  if (selection.kind === 'memory') await deleteEvent(selection.item.id);
+  else await deletePhase(selection.item.id);
+};
+
+const saveMobileBirthDate = async (date: string) => {
+  setStoryBirthDate(date);
+  await persistNow();
+};
+const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
+  const targets = new Set(categoryIds);
+  await Promise.all([
+    ...phases.value.filter(phase => phase.categoryId && targets.has(phase.categoryId)).map(phase => updatePhase(phase.id, { categoryId: null, colorKey: 'neutral' })),
+    ...events.value.filter(event => event.categoryId && targets.has(event.categoryId)).map(event => updateEvent(event.id, { categoryId: null, colorKey: 'neutral' }))
+  ]);
+};
 </script>
 
 <template>
   <section>
-    <ClientOnly>
+    <ClientOnly v-if="useMobileShell">
+      <MobileStoryView
+        :phases="storyCanvasPhases"
+        :events="storyCanvasEvents"
+        :categories="storyCategories"
+        :birth-date="storyBirthDate"
+        :lifespan-years="storyLifeExpectancyYears"
+        :week-starts-on="weekStartsOn"
+        :loading="prefsLoading || storyLoading || storyWaitingForData"
+        :error="storyLoadError"
+        :example="!!storyExample"
+        :initial-kind="mobileInitialKind"
+        :initial-id="mobileInitialId"
+        :initial-compose="mobileInitialCompose"
+        :compose-draft="memoryDetailsDraft"
+        :save-item="saveMobileStoryItem"
+        :delete-item="deleteMobileStoryItem"
+        :save-birth-date="saveMobileBirthDate"
+        :retry="() => loadStory({ force: true })"
+        :clear-category-references="clearMobileStoryCategoryReferences"
+        @dismiss-example="dismissExample('story')"
+        @clear-entry="clearMobileStoryQuery"
+      />
+      <template #fallback>
+        <div class="mobile-page space-y-3 py-4">
+          <USkeleton v-for="index in 4" :key="index" class="app-skeleton h-20 rounded-md" />
+        </div>
+      </template>
+    </ClientOnly>
+
+    <ClientOnly v-else>
       <template #fallback>
         <div class="px-4 sm:px-6 lg:px-8 py-8">
           <div class="space-y-4">

@@ -48,8 +48,9 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Route and orchestration: `app/pages/app/story.vue`
 - Web owners: `app/components/story/StoryCanvas.vue`, `StoryRightPanel.vue`
+- Mobile owners: `app/components/mobile/story/MobileStoryView.vue`, `MobileStoryTimeline.vue`, `MobileStoryDetail.vue`, `MobileStoryEditor.vue`, `MobileStoryLifeArc.vue`
 - Client data boundary: `app/composables/useStoryPageData.ts`, `useStoryData.ts`
-- Shared rules/layout: `lib/domain/story.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`
+- Shared rules/layout: `lib/domain/story.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`, `storyMobileTimeline.ts`, `storyLifeArc.ts`
 - APIs: `server/api/story/`; persistence: `server/db/repositories/story.ts`
 
 ## Settings and preferences

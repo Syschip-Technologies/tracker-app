@@ -2,6 +2,7 @@ import { createError } from 'h3';
 import { blob } from 'hub:blob';
 import { detachMediaFromPhase } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { invalidateStoryCaches } from '~~/server/utils/storyCache';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -21,6 +22,7 @@ export default defineEventHandler(async (event) => {
   if (deleted) {
     await blob.delete([deleted.originalPathname, deleted.thumbPathname]).catch(() => {});
   }
+  await invalidateStoryCaches(userId);
 
   return { items };
 });

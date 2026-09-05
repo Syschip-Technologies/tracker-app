@@ -275,6 +275,7 @@ export function buildStoryExamplePhase(): StoryPhase {
     description: phase.description,
     media: phase.media.map(toExampleStoryMediaItem),
     sortOrder: 0,
+    revision: 1,
     createdAt: EXAMPLE_CREATED_AT,
     updatedAt: EXAMPLE_CREATED_AT
   };
@@ -290,6 +291,7 @@ export function buildStoryExampleEvent(): StoryEvent {
     colorKey: event.colorKey,
     description: event.description,
     media: event.media.map(toExampleStoryMediaItem),
+    revision: 1,
     createdAt: EXAMPLE_CREATED_AT,
     updatedAt: EXAMPLE_CREATED_AT
   };
