@@ -1193,23 +1193,26 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
 }
 
 .mobile-settings-label-with-info {
-  --mobile-settings-info-slot: 1.75rem;
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
+  width: fit-content;
+}
+
+.mobile-settings-label-with-info.is-measuring {
+  width: 100%;
+}
+
+.mobile-settings-label-with-info.is-measuring .mobile-settings-label-with-info__text {
+  flex: 1 1 auto;
 }
 
 .mobile-settings-label-with-info__text {
   min-width: 0;
-  width: fit-content;
-  max-width: calc(100% - var(--mobile-settings-info-slot));
   overflow-wrap: anywhere;
   text-wrap: pretty;
-}
-
-.mobile-settings-label-with-info:not(:has(.mobile-settings-info-button)) .mobile-settings-label-with-info__text {
-  max-width: 100%;
 }
 
 .mobile-group {
