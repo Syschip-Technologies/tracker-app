@@ -107,6 +107,7 @@ const {
 } = useStoryData();
 const route = useRoute();
 const router = useRouter();
+const firstQueryValue = (value: unknown) => Array.isArray(value) ? value[0] : value;
 const {
   memoryDetailsDraft,
   clearMemoryDetailsDraft
