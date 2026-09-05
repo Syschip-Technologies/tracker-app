@@ -1192,6 +1192,18 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   color: var(--ui-text-muted);
 }
 
+.mobile-settings-inline-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.mobile-settings-inline-label .mobile-settings-info-button {
+  display: inline-flex;
+  margin-inline-start: 2px;
+  vertical-align: -0.15em;
+}
+
 .mobile-group {
   overflow: hidden;
   border: 1px solid var(--mobile-ledger-border);
