@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { useTodayKeyState } from '~/composables/useTodayState';
-import { ref, computed, watch, watchEffect, nextTick } from 'vue';
+import { ref, computed, watch, watchEffect, nextTick, onMounted } from 'vue';
 import { z } from 'zod';
 import { habitCountPresetCatalog, habitMeasuredUnitCatalog } from '~~/lib/domain/habits';
 
@@ -9,6 +9,7 @@ defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 const { weekStartsOn } = useUserPreferences();
+const { useMobileShell } = useMobileShellRuntime();
 
 // Safer modal model: simple mirror
 const modalOpen = computed({
@@ -106,7 +107,7 @@ const hydrateFromHabit = (habit: any) => {
 
 };
 
-watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
+const syncEditForm = async (m: 'create' | 'edit', habit: any, open: boolean) => {
   if (open && m === 'edit' && habit) {
     hydrateFromHabit(habit);
     await nextTick();
@@ -127,7 +128,9 @@ watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
   if (m !== 'edit') {
     entryStatsLoaded.value = false;
   }
-});
+};
+
+watch([mode, targetHabit, isOpen], ([m, habit, open]) => syncEditForm(m, habit, open));
 
 const isEditMode = computed(() => mode.value === 'edit');
 const initialHabit = ref<any | null>(null);
@@ -349,7 +352,7 @@ const measurementCategoryItems = [
   { label: 'Energy', value: 'energy' },
   { label: 'Money', value: 'money' },
   { type: 'separator' },
-  { label: 'Quantity', value: 'count' }
+  { label: 'Quantity (Custom)', value: 'count' }
 ] as any[];
 
 type QuantityPreset = 'steps' | 'reps' | 'pages' | 'servings' | 'custom';
@@ -1034,19 +1037,32 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
 		  focusedField.value = null;
     duplicateTitleError.value = null;
 		}
+
+onMounted(() => {
+  void syncEditForm(mode.value, targetHabit.value, isOpen.value);
+});
 </script>
 
 <template>
   <UModal
     v-model:open="modalOpen"
+    :fullscreen="useMobileShell"
     size="lg"
     :title="isEditMode ? 'Edit Habit' : 'New Habit'"
     :description="isEditMode ? 'Update habit details and tracking settings.' : 'Create a habit and choose how progress should be tracked.'"
-    :ui="{ overlay: 'z-[80]', content: 'max-w-2xl z-[90] border-0 ring-0 shadow-none' }"
+    :ui="{
+      overlay: 'z-[80]',
+      content: useMobileShell
+        ? '!fixed !inset-0 h-dvh max-h-dvh w-screen max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-none z-[90] border-0 ring-0 shadow-none sm:rounded-none'
+        : 'max-w-2xl z-[90] border-0 ring-0 shadow-none'
+    }"
   >
     <template #content>
-      <UCard :ui="{ root: 'min-h-0 max-h-[calc(100dvh-4rem)] overflow-y-auto border-0 ring-0 shadow-none' }">
-        <div class="space-y-4 tracking-tight">
+      <UCard :ui="{
+        root: useMobileShell ? 'h-dvh min-h-0 overflow-y-auto rounded-none border-0 ring-0 shadow-none' : 'min-h-0 max-h-[calc(100dvh-4rem)] overflow-y-auto border-0 ring-0 shadow-none',
+        body: useMobileShell ? 'min-h-dvh flex flex-col px-4 py-4' : undefined
+      }">
+        <div :class="useMobileShell ? 'flex min-h-[calc(100dvh-2rem)] flex-1 flex-col gap-4 tracking-tight' : 'space-y-4 tracking-tight'">
           <!-- Header -->
           <div>
             <div class="flex items-start justify-between gap-3">
@@ -1139,7 +1155,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
 
 	              <div class="space-y-3">
 	                <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
-	                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
+	                  <div class="flex w-full flex-wrap items-center gap-1.5 sm:gap-2">
                         <UFieldGroup v-if="showBinaryPolarity" size="md" class="w-auto min-w-0 shrink-0">
                           <UButton
                             type="button"
@@ -1295,7 +1311,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
                   </div>
 
                   <!-- Row 2: Remaining selectors based on dimension -->
-                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
+                  <div class="flex w-full flex-wrap items-center gap-1.5 sm:gap-2">
                     <USelectMenu
                       v-model="goalDirection"
                       :items="directionOptions"
@@ -1503,20 +1519,19 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
           </section>
 
             <!-- Actions -->
-            <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
-              <UButton
+            <div :class="useMobileShell ? 'sticky bottom-0 z-10 -mx-4 mt-auto flex justify-end border-t border-default/40 bg-default px-4 py-3' : 'flex justify-end gap-3 pt-6 border-t border-default/40'">
+              <AppButton
                 type="button"
-                color="neutral"
-                variant="outline"
                 size="md"
-                class="app-soft-primary-action"
+                :block="useMobileShell"
+                :class="useMobileShell ? 'min-h-11 w-full' : undefined"
                 :disabled="saving"
                 :aria-disabled="!canSave"
-                :class="!canSave ? 'app-soft-primary-action opacity-70 cursor-not-allowed' : 'app-soft-primary-action'"
+                :ui="{ base: !canSave ? 'opacity-70 cursor-not-allowed' : '' }"
                 @click.prevent="handleSave"
               >
                 {{ primaryButtonLabel }}
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </UCard>

@@ -41,6 +41,9 @@ export const habitChartModalPreferenceSchema = z.object({
   mode: habitChartRangeModeSchema.default('recent'),
   recentPreset: habitChartRecentPresetSchema.default('3m'),
   calendarYear: z.number().int().min(1900).max(3000).nullable().default(null),
+  mobileMode: habitChartRangeModeSchema.default('recent'),
+  mobileRecentPreset: habitChartRecentPresetSchema.default('1m'),
+  mobileCalendarYear: z.number().int().min(1900).max(3000).nullable().default(null),
   showGoalLine: z.boolean().default(true),
   showBarColors: z.boolean().default(true)
 });
@@ -70,6 +73,12 @@ export function coerceJournalCardStatusColoringMode(value: unknown): typeof JOUR
 const normalizeLegacyStoryPreferences = (raw: unknown) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
   const value = { ...(raw as Record<string, unknown>) };
+
+  const legacyJournalSortOrder = journalSortOrderSchema.safeParse(value.journalSortOrder);
+  if (legacyJournalSortOrder.success) {
+    value.journalListSortOrder ??= legacyJournalSortOrder.data;
+    value.journalCalendarSortOrder ??= legacyJournalSortOrder.data;
+  }
 
   if (value.storyBirthDate == null && value.milestonesBirthDate != null) {
     value.storyBirthDate = value.milestonesBirthDate;
@@ -154,6 +163,9 @@ const userPreferencesShape = z.object({
   displayName: displayNameSchema,
   journalLayout: journalLayoutSchema.default('calendar'),
   journalMobileView: journalMobileViewSchema.default('list'),
+  journalListSortOrder: journalSortOrderSchema.default('desc'),
+  journalCalendarSortOrder: journalSortOrderSchema.default('desc'),
+  // Kept for older clients; current mobile clients store an order per view.
   journalSortOrder: journalSortOrderSchema.default('desc'),
   journalCurrentMonthSummaryOpen: z.boolean().default(true),
   mode: viewModeSchema.default('recent'),
@@ -162,7 +174,8 @@ const userPreferencesShape = z.object({
   expandMonthsWithData: z.boolean().default(false),
   habitsShowHistoryFooter: z.boolean().default(true),
   habitsSectionCollapse: z.boolean().default(false),
-  habitsShowStreakPill: z.boolean().default(false),
+  mobileHabitsDivideIntoSections: z.boolean().default(true),
+  habitsShowStreakPill: z.boolean().default(true),
   habitsUsePartialFill: z.boolean().default(false),
   homeHabitsShowStatusFilters: z.boolean().default(true),
   storyBirthDate: dateKeySchema.nullable().default(null),

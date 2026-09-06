@@ -9,6 +9,7 @@ import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 
 const appApi = useAppApi();
+const runtimeConfig = useRuntimeConfig();
 
 type DraftMediaFile = {
   id: string;
@@ -464,10 +465,9 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
       }
     });
 
-    const cfg = useRuntimeConfig();
     const configuredBase =
-      (typeof cfg.public?.phoneUploadBaseUrl === 'string' && cfg.public.phoneUploadBaseUrl.trim())
-        ? cfg.public.phoneUploadBaseUrl.trim()
+      (typeof runtimeConfig.public?.phoneUploadBaseUrl === 'string' && runtimeConfig.public.phoneUploadBaseUrl.trim())
+        ? runtimeConfig.public.phoneUploadBaseUrl.trim()
         : '';
 
     if (!configuredBase && !phoneLocalhostHintShown) {
@@ -832,14 +832,11 @@ watch(
 
                 <div class="flex justify-center">
                   <UPopover :content="{ side: 'bottom', align: 'center', sideOffset: 6 }">
-                    <UButton
-                      color="neutral"
-                      variant="outline"
+                    <AppButton
                       trailing-icon="i-lucide-chevron-down"
-                      class="app-soft-primary-action"
                     >
                       Add media
-                    </UButton>
+                    </AppButton>
                     <template #content>
                       <div class="w-44 space-y-1 p-1.5">
                         <button
@@ -871,9 +868,9 @@ watch(
                 <div v-else />
                 <div class="flex items-center gap-2">
                   <UButton v-if="mode !== 'edit'" variant="ghost" color="neutral" @click="handleClose">Cancel</UButton>
-                  <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
+                  <AppButton @click="handleSave">
                     {{ mode === 'edit' ? 'Done' : 'Create' }}
-                  </UButton>
+                  </AppButton>
                 </div>
               </div>
             </div>

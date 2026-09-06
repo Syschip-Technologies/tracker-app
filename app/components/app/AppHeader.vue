@@ -317,7 +317,7 @@ const journalControlsStyle = computed(() => ({
         <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
           <UButton
             icon="i-lucide-chevron-left"
-            variant="subtle"
+            variant="soft"
             color="neutral"
             size="xs"
             :disabled="prevDisabled"
@@ -353,7 +353,7 @@ const journalControlsStyle = computed(() => ({
           />
           <UButton
             icon="i-lucide-chevron-right"
-            variant="subtle"
+            variant="soft"
             color="neutral"
             size="xs"
             :disabled="nextDisabled"
@@ -362,7 +362,7 @@ const journalControlsStyle = computed(() => ({
           <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
             <UButton
               icon="i-lucide-chevron-down"
-              variant="subtle"
+              variant="soft"
               color="neutral"
               size="xs"
               :aria-expanded="showMonthsPopover"
@@ -380,18 +380,15 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div class="col-start-3 flex items-center justify-self-end gap-2">
-        <UButton
+        <AppButton
           v-if="isDemoMode"
-          variant="outline"
-          color="neutral"
           size="sm"
           icon="i-lucide-flask-conical"
-          class="app-soft-primary-action"
           :loading="exitingDemo"
           @click="handleExitDemoButton"
         >
           Exit Demo
-        </UButton>
+        </AppButton>
 
         <UButton
           v-if="currentView === 'story'"
@@ -470,3 +467,13 @@ const journalControlsStyle = computed(() => ({
     </div>
   </header>
 </template>
+
+<style scoped>
+.app-header-shell {
+  background: var(--app-header-bg) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  opacity: 1 !important;
+}
+</style>

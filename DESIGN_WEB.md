@@ -1,0 +1,29 @@
+# Web Design
+
+Read [DESIGN.md](DESIGN.md) first. For web work, find the closest pattern below and inspect its owner before creating a variant.
+
+## Pattern index
+
+| Pattern | Canonical owner | Contract |
+| --- | --- | --- |
+| Authenticated shell | `app/components/app/AppHeader.vue`, `app/components/app/SidebarShell.vue` | Own desktop chrome, navigation spacing, and content bounds. Do not recreate shell geometry in pages. |
+| Ordinary buttons/cards | `app/app.config.ts`; `app/components/ui/AppButton.vue` | Use Nuxt UI for ordinary controls. Use `AppButton` only for its established semantic tones. Keep variant and dimensions stable across state. |
+| Dashboard journal | `app/components/home/HomeJournalCard.vue` | Accepted journal hierarchy and status-derived accent behavior. Resolve tint through `app/utils/homeAccent.ts`; never flatten it to a palette color. |
+| Dashboard habits | `app/components/home/HomeHabitsCard.vue` | Accepted compact habit summary, progress, and action hierarchy. |
+| Dashboard resurfacing | `app/components/home/HomeResurfacingCard.vue` | Source accent is fixed by journal/story/phase/habit semantics. Media orientation may change composition, not semantic color. |
+| Journal day card/editor | `app/components/journal/JournalCard.vue`, `app/components/journal/JournalModal.vue` | Preserve day-summary/journal/media hierarchy and shared journal swatch behavior. Search and resurfacing links open the matching overview, journal, or media panel rather than an inferred default. |
+| Journal month/list layout | `app/components/journal/MonthFlowRows.vue`, `app/components/journal/WeekFlowRow.vue`, `app/components/journal/MonthAccordionHeader.vue` | Reuse established calendar/list grouping, loading structure, and month disclosure behavior. |
+| Journal status UI | `app/utils/journalUi.ts`, `app/utils/homeAccent.ts` | Use shared dot, outline, selected, radial modal, and card-tint resolvers. |
+| Habit summary | `app/components/habits/HabitSummaryCard.vue` | Canonical desktop summary density and semantic progress states. |
+| Habit log/edit/manage/chart | `HabitDayModal.vue`, `AddHabitModal.vue`, `HabitsManagerModal.vue`, `HabitChartModal.vue` in `app/components/habits/` | Extend the existing flow for the same task. Do not introduce a second modal/control language. |
+| Story workspace | `app/components/story/StoryCanvas.vue`, `app/components/story/StoryRightPanel.vue`, story modals | Canvas is primary; supporting panels and editors remain subordinate and preserve story semantics. |
+| Authentication | `app/components/auth/AuthShell.vue`, `app/components/auth/AuthCard.vue`; `app/utils/authUi.ts`; auth slots in `app/app.config.ts` | Outfit throughout, low color load, one clear primary action, and shared semantic action/error/success styling across every auth route. |
+| Settings and form rows | `app/components/app/OptionsModal.vue`, `app/components/habits/AddHabitModal.vue` | Label/control grids stack when the modal is narrow. Sentence-like control groups wrap instead of forcing horizontal overflow. |
+
+## Web rules
+
+- Use width to add useful context, not to stretch prose or multiply cards. Set meaningful minimum column widths before adding columns.
+- Prefer responsive recomposition. Collapse persistent controls before the content becomes cramped; prevent page-level horizontal overflow.
+- Hover may reveal secondary utilities, but every action remains visible or discoverable by keyboard/focus and understandable without hover.
+- Use popovers for short contextual choices and modals for protected focus or multi-step work. Ordinary navigation remains `NuxtLink`/Nuxt UI `to`.
+- Keep SSR output independent of browser measurements, random/current-time drift, and client-only preferences before hydration.

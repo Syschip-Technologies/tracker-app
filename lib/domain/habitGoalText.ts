@@ -170,6 +170,12 @@ export const formatHabitGoalTooltip = (config: HabitConfigVersion | null | undef
 
   if (config.trackingMode === 'boolean' && config.boolean) {
     const count = config.boolean.count || 1;
+    const isDailyBinaryAvoid = normalizeDirection(config.direction) === 'at-most'
+      && Boolean(config.boolean.oncePerDay)
+      && count === 1
+      && (config.boolean.interval || 1) === 1
+      && config.boolean.unit === 'day';
+    if (isDailyBinaryAvoid) return { goal: 'Goal: Avoid each day' };
     target = config.boolean.oncePerDay && count === 1
       ? 'once'
       : formatQuantity(count, 'times');

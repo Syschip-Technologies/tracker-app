@@ -2,11 +2,9 @@
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
-import { coerceJournalSwatch } from '~~/lib/domain/journal'
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
-import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
 import { cacheBlobForSharing, downloadBlob } from '~/utils/fileDownload'
@@ -27,11 +25,16 @@ const emit = defineEmits<{
 
 const cardMediaIndex = ref(0)
 const cardShell = ref<HTMLElement | null>(null)
+const { markSeen: markResurfacingSeen } = useMeaningfulVisibility(
+  cardShell,
+  () => props.example ? null : props.card.resurfacingKey,
+  () => emit('seen', props.card)
+)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 const exportingCard = ref(false)
 const sharing = ref(false)
-const downloadConfirmation = ref<string | null>(null)
+const downloadConfirmation = ref(false)
 const journalQuoteElement = ref<HTMLElement | null>(null)
 const displayedJournalQuote = ref('')
 const toast = useToast()
@@ -51,15 +54,6 @@ const isMediaDay = computed(() => props.card.sourceKind === 'media-day')
 const isStoryEvent = computed(() => props.card.sourceKind === 'story-event')
 const isPhaseMemory = computed(() => props.card.sourceKind === 'phase-start')
 const isHabitAchievement = computed(() => props.card.sourceKind === 'habit-milestone')
-const categoryAccent = computed(() => {
-  if (!isStoryEvent.value && !isPhaseMemory.value) return null
-  const colorKey = props.card.accentColorKey?.trim().toLowerCase().replace(/-\d+$/, '')
-  if (!colorKey || colorKey === 'neutral' || colorKey === 'default-time') return null
-  return journalSwatchColorValue(coerceJournalSwatch(colorKey, 'violet'))
-})
-const cardAccentStyle = computed(() => categoryAccent.value
-  ? { '--mobile-resurface-accent': categoryAccent.value }
-  : undefined)
 const storyDetails = computed(() => props.card.storyDetails)
 const sourceDateLabel = computed(() => {
   const details = storyDetails.value
@@ -143,16 +137,16 @@ const openSlideshow = (index: number) => {
   if (!slideshowItems.value.length) return
   slideshowIndex.value = Math.min(Math.max(index, 0), slideshowItems.value.length - 1)
   slideshowOpen.value = true
-  if (!props.example) emit('seen', props.card)
+  markResurfacingSeen()
 }
 
-const showDownloadConfirmation = (displayPath: string) => {
+const showDownloadConfirmation = () => {
   if (downloadConfirmationTimer) clearTimeout(downloadConfirmationTimer)
-  downloadConfirmation.value = displayPath
+  downloadConfirmation.value = true
   downloadConfirmationTimer = setTimeout(() => {
-    downloadConfirmation.value = null
+    downloadConfirmation.value = false
     downloadConfirmationTimer = null
-  }, 2600)
+  }, 1400)
 }
 
 const renderBrandedCardImage = async () => {
@@ -207,12 +201,12 @@ const renderBrandedCardImage = async () => {
 const downloadCardImage = async () => {
   if (!import.meta.client || cardImageBusy.value) return
   exportingCard.value = true
-  emit('seen', props.card)
+  markResurfacingSeen()
 
   try {
     const blob = await renderBrandedCardImage()
-    const download = await downloadBlob(blob, exportFileName.value)
-    if (download.destination === 'documents') showDownloadConfirmation(download.displayPath)
+    await downloadBlob(blob, exportFileName.value)
+    showDownloadConfirmation()
   } catch (error) {
     toast.add({
       title: 'Download failed',
@@ -227,7 +221,7 @@ const downloadCardImage = async () => {
 const shareMemory = async () => {
   if (!import.meta.client || cardImageBusy.value) return
   sharing.value = true
-  emit('seen', props.card)
+  markResurfacingSeen()
 
   try {
     const blob = await renderBrandedCardImage()
@@ -317,23 +311,24 @@ onBeforeUnmount(() => {
       <p class="min-w-0 flex-1 text-xs leading-relaxed text-toned">
         This is an example "From Your Journey" card. <br> As you add entries, this space resurfaces your memories and achievements.
       </p>
-      <button
+      <AppButton
+        tone="example"
         type="button"
-        class="app-soft-neutral-action inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-2.5 py-2 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-2.5 py-2 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         @click="emit('hideExample')"
       >
         <span>Hide<br>Example</span>
-      </button>
+      </AppButton>
     </div>
 
     <MobileLedgerCard
       label="From Your Journey"
       tone="resurfacing"
+      context="today-resurfacing"
       class="mobile-today-resurfacing home-dashboard-card"
       :class="props.example ? '!rounded-t-none' : ''"
       :data-source-tone="tone"
       :data-source-kind="props.card.sourceKind"
-      :style="cardAccentStyle"
       data-resurface-export-root="true"
     >
       <template #icon>
@@ -344,7 +339,7 @@ onBeforeUnmount(() => {
         <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
           <button
             type="button"
-            class="mobile-flat-icon-button"
+            class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
             :disabled="cardImageBusy"
             aria-label="Download resurfacing memory"
             title="Download memory"
@@ -354,7 +349,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="mobile-flat-icon-button"
+            class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
             :disabled="cardImageBusy"
             aria-label="Share resurfacing memory"
             title="Share memory"
@@ -369,13 +364,13 @@ onBeforeUnmount(() => {
         <button
           v-if="!props.example"
           type="button"
-          class="mobile-flat-icon-button mobile-today-resurfacing-source-action"
+          class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           :aria-label="sourceActionLabel"
           :title="sourceActionLabel"
           data-export-ignore="true"
           @click="emit('openSource', card)"
         >
-          <UIcon name="i-lucide-arrow-up-right" class="size-4.5" />
+          <UIcon name="i-lucide-arrow-up-right" class="size-5" />
         </button>
       </template>
 
@@ -398,7 +393,7 @@ onBeforeUnmount(() => {
 
         <div v-else-if="isHabitAchievement" class="mobile-today-habit-achievement">
           <div class="mobile-today-habit-achievement-head">
-            <span class="mobile-today-habit-star" role="img" aria-label="Achievement">&#127775;</span>
+            <UIcon name="i-noto:glowing-star" class="mobile-today-habit-star size-6" aria-hidden="true" />
             <h3 class="line-clamp-2">{{ supportingCopy || 'Habit achievement' }}</h3>
           </div>
           <div class="mobile-today-habit-metric">
@@ -417,7 +412,8 @@ onBeforeUnmount(() => {
               v-model:index="cardMediaIndex"
               :count="mediaItems.length"
               dots-below
-              class="mobile-today-resurfacing-media mobile-today-resurfacing-media-wide"
+              wide
+              class="mobile-today-resurfacing-media"
             >
               <button
                 v-for="(item, index) in mediaItems"
@@ -451,7 +447,8 @@ onBeforeUnmount(() => {
               v-model:index="cardMediaIndex"
               :count="mediaItems.length"
               dots-below
-              class="mobile-today-resurfacing-media mobile-today-resurfacing-media-wide"
+              wide
+              class="mobile-today-resurfacing-media"
             >
               <button
                 v-for="(item, index) in mediaItems"
@@ -519,7 +516,7 @@ onBeforeUnmount(() => {
       </article>
     </MobileLedgerCard>
 
-    <Transition name="mobile-download-confirmation">
+    <Transition name="mobile-download-preparing">
       <div v-if="cardImageBusy" class="mobile-resurfacing-export-cover" role="status" aria-live="polite">
         <div class="mobile-download-preparing-card">
           <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />
@@ -535,14 +532,11 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <Transition name="mobile-download-confirmation">
       <div v-if="downloadConfirmation" class="mobile-download-confirmation-layer" role="status" aria-live="polite">
-        <div class="mobile-download-confirmation-card">
+        <div class="mobile-download-confirmation-pill">
           <span class="mobile-download-confirmation-icon" aria-hidden="true">
             <UIcon name="i-lucide-check" />
           </span>
-          <span class="mobile-download-confirmation-copy">
-            <strong>Downloaded</strong>
-            <span>Saved in Documents / All My Days</span>
-          </span>
+          <span class="mobile-download-confirmation-label">Download complete</span>
         </div>
       </div>
     </Transition>
@@ -557,3 +551,5 @@ onBeforeUnmount(() => {
     description="Browse media from this memory."
   />
 </template>
+
+<style scoped src="./mobile-today-resurfacing.css"></style>

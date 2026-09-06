@@ -2409,7 +2409,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="eventMediaCanGoPrevious(layout)"
               type="button"
-              class="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="directional-chevron-button absolute left-3 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
               :style="mediaControlStyle"
               aria-label="Previous photo"
               @click.stop="scrollEventMedia(layout.entry.event.id, 'previous')"
@@ -2419,7 +2419,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="eventMediaCanGoNext(layout)"
               type="button"
-              class="absolute right-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
+              class="directional-chevron-button absolute right-3 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/card:opacity-100"
               :style="mediaControlStyle"
               aria-label="Next photo"
               @click.stop="scrollEventMedia(layout.entry.event.id, 'next')"
@@ -2500,24 +2500,19 @@ watch(viewportDateKey, (dateKey) => {
             </p>
             <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
             <div class="flex flex-wrap justify-center gap-2">
-              <UButton
-                color="neutral"
-                variant="ghost"
+              <AppButton
                 size="sm"
-                class="app-soft-primary-action"
                 @click.stop="emit('create-event', nowKey)"
               >
                 Add Memory
-              </UButton>
-              <UButton
-                color="neutral"
-                variant="ghost"
+              </AppButton>
+              <AppButton
+                tone="example"
                 size="sm"
-                class="app-soft-neutral-action"
                 @click.stop="emit('hide-example')"
               >
                 Hide Example
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </div>
@@ -2638,7 +2633,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="mediaStripCanGoPrevious(phaseMediaStripModel(marker))"
               type="button"
-              class="absolute left-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              class="directional-chevron-button absolute left-3 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
               :style="mediaControlStyle"
               aria-label="Previous phase media"
               @click.stop="scrollMediaStrip(phaseMediaStripModel(marker), 'previous')"
@@ -2648,7 +2643,7 @@ watch(viewportDateKey, (dateKey) => {
             <button
               v-if="mediaStripCanGoNext(phaseMediaStripModel(marker))"
               type="button"
-              class="absolute right-3 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
+              class="directional-chevron-button absolute right-3 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover/phase-card:opacity-100"
               :style="mediaControlStyle"
               aria-label="Next phase media"
               @click.stop="scrollMediaStrip(phaseMediaStripModel(marker), 'next')"
@@ -2705,24 +2700,19 @@ watch(viewportDateKey, (dateKey) => {
             </p>
             <div class="my-2.5 h-px bg-[color:var(--home-panel-divider)]" />
             <div class="flex flex-wrap justify-center gap-2">
-              <UButton
-                color="neutral"
-                variant="ghost"
+              <AppButton
                 size="sm"
-                class="app-soft-primary-action"
                 @click.stop="emit('create-phase', nowKey)"
               >
                 Add Phase
-              </UButton>
-              <UButton
-                color="neutral"
-                variant="ghost"
+              </AppButton>
+              <AppButton
+                tone="example"
                 size="sm"
-                class="app-soft-neutral-action"
                 @click.stop="emit('hide-example')"
               >
                 Hide Example
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </div>
@@ -2843,3 +2833,24 @@ watch(viewportDateKey, (dateKey) => {
     />
   </div>
 </template>
+
+<style scoped>
+.story-event-media-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.story-event-media-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.story-event-media-edge-shade {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.2),
+    transparent 18%,
+    transparent 82%,
+    rgba(0, 0, 0, 0.2)
+  );
+}
+</style>

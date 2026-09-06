@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
 import { firstLoadExamplesObjectSchema } from './firstLoadExamples';
-import { journalStatusSelectionsSchema, journalTagIdsSchema } from './journal';
+import { journalStatusSelectionsSchema, journalStatusSeriesSchema, journalTagIdsSchema } from './journal';
 import { MEDIA_KIND_VALUES } from './media';
 
 export const homeToneSchema = z.enum(['success', 'warning', 'error', 'neutral']);
@@ -44,6 +44,12 @@ export const homeJournalCardSchema = z.object({
   tagIds: journalTagIdsSchema.default([]),
   mediaCount: z.number().int().nonnegative().default(0),
   hasJournalEntry: z.boolean().default(false)
+});
+
+export const homeJournalDisplaySchema = z.object({
+  statusSeries: z.array(journalStatusSeriesSchema),
+  tintStatusSeriesId: z.string().min(1).nullable(),
+  updatedAt: z.string().nullable()
 });
 
 export const homeActivePhaseSchema = z.object({
@@ -170,6 +176,8 @@ export const homePayloadSchema = z.object({
   forDate: dateKeySchema,
   greetingName: z.string().nullable(),
   journal: homeJournalCardSchema,
+  // Optional for version tolerance while native clients and the server roll out independently.
+  journalDisplay: homeJournalDisplaySchema.optional(),
   activePhases: z.array(homeActivePhaseSchema).default([]),
   habits: homeHabitsSummarySchema,
   resurfacing: resurfacingCardPayloadSchema.nullable(),
@@ -195,6 +203,7 @@ export type HomeHabitBucket = z.infer<typeof homeHabitBucketSchema>;
 export type HomeHabitSummaryItem = z.infer<typeof homeHabitSummaryItemSchema>;
 export type HomeHabitsSummary = z.infer<typeof homeHabitsSummarySchema>;
 export type HomeJournalCard = z.infer<typeof homeJournalCardSchema>;
+export type HomeJournalDisplay = z.infer<typeof homeJournalDisplaySchema>;
 export type HomeActivePhase = z.infer<typeof homeActivePhaseSchema>;
 export type ResurfacingSourceKind = z.infer<typeof resurfacingSourceKindSchema>;
 export type ResurfacingLookbackKind = z.infer<typeof resurfacingLookbackKindSchema>;

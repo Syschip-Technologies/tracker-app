@@ -2,13 +2,16 @@
 import { useTodayKeyState } from '~/composables/useTodayState';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
-import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
-import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
+import { isSingleDayBinaryHabit, type Habit, type HabitConfigVersion, type HabitEntry } from '~~/lib/domain/habits';
+import { formatSingleDayBinaryProgressLabel, getHabitAggregateVisualColor, getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
+import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { useHabitEntries } from '~/composables/useHabitEntries';
 import { useHabitChartCache } from '~/composables/useHabitChartCache';
+import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
+import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
 
 type ChartMeta = {
   minEntryDate: DateKey | null;
@@ -35,9 +38,14 @@ type ChartBar = {
   clipped?: boolean;
 };
 
+type MobileChartBar = ChartBar & {
+  sourceCount: number;
+};
+
 const props = defineProps<{
   open: boolean;
   habit: Habit | null;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -73,7 +81,7 @@ const configs = computed<HabitConfigVersion[]>(() => {
 const loading = ref(false);
 const error = ref<string | null>(null);
 
-const range = ref<ChartRange>({ kind: 'recent', preset: '3m' });
+const range = ref<ChartRange>({ kind: 'recent', preset: props.embedded ? '1m' : '3m' });
 const offset = ref(0);
 
 const scrollEl = ref<HTMLElement | null>(null);
@@ -81,7 +89,10 @@ const xAxisTrackGridEl = ref<HTMLElement | null>(null);
 const plotTrackGridEl = ref<HTMLElement | null>(null);
 const plotColumnEl = ref<HTMLElement | null>(null);
 const plotEl = ref<HTMLElement | null>(null);
+const mobilePlotEl = ref<HTMLElement | null>(null);
 const hoveredBarIndex = ref<number | null>(null);
+const selectedMobileBarIndex = ref<number | null>(null);
+const mobileRangePopoverOpen = ref(false);
 
 const close = () => {
   isOpen.value = false;
@@ -106,47 +117,9 @@ const minEntryDateFromCache = computed<DateKey | null>(() => {
   return min;
 });
 
-const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => {
-  const list = configs.value;
-  if (!list.length) return activeHabit.value?.currentConfig ?? null;
-  const activationKeyFor = (cfg: HabitConfigVersion): DateKey => {
-    const effectiveKey = cfg.effectiveFrom as DateKey;
-    const createdKey = (cfg.createdAt?.slice(0, 10) || effectiveKey) as DateKey;
-    return createdKey > effectiveKey ? createdKey : effectiveKey;
-  };
-
-  let found: HabitConfigVersion | null = null;
-  let foundActivationKey: DateKey | null = null;
-
-  for (const cfg of list) {
-    const effectiveKey = cfg.effectiveFrom as DateKey;
-    const activationKey = activationKeyFor(cfg);
-    if (effectiveKey > dateKey || activationKey > dateKey) continue;
-
-    if (!found) {
-      found = cfg;
-      foundActivationKey = activationKey;
-      continue;
-    }
-
-    const foundEffectiveKey = found.effectiveFrom as DateKey;
-    if (
-      activationKey > (foundActivationKey as DateKey)
-      || (activationKey === foundActivationKey && cfg.createdAt > found.createdAt)
-      || (activationKey === foundActivationKey && cfg.createdAt === found.createdAt && effectiveKey > foundEffectiveKey)
-    ) {
-      found = cfg;
-      foundActivationKey = activationKey;
-    }
-  }
-
-  return found ?? activeHabit.value?.currentConfig ?? list[list.length - 1] ?? null;
-};
-
-const habitWithConfig = (habit: Habit, cfg: HabitConfigVersion | null): Habit => ({
-  ...habit,
-  currentConfig: cfg
-});
+const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => (
+  resolveHabitConfigForDate(configs.value, dateKey, activeHabit.value?.currentConfig ?? null)
+);
 
 const clampToHabitWindow = (habit: Habit, from: DateKey, to: DateKey): { from: DateKey; to: DateKey } => {
   const min = habit.startDate as DateKey;
@@ -157,9 +130,20 @@ const clampToHabitWindow = (habit: Habit, from: DateKey, to: DateKey): { from: D
 };
 
 const yearListDesc = computed(() => {
-  const years = (meta.value?.years ?? []).slice().filter((y) => Number.isFinite(y));
-  years.sort((a, b) => b - a);
-  return years;
+  const habit = activeHabit.value;
+  const currentYear = yearFromDateKey(today.value);
+  const years = new Set((meta.value?.years ?? []).filter((year) => Number.isFinite(year)));
+
+  if (habit) {
+    const startYear = yearFromDateKey(habit.startDate as DateKey);
+    const configuredEndYear = habit.endDate ? yearFromDateKey(habit.endDate as DateKey) : currentYear;
+    const endYear = Math.max(startYear, Math.min(currentYear, configuredEndYear));
+    for (let year = startYear; year <= endYear; year += 1) years.add(year);
+  } else {
+    years.add(currentYear);
+  }
+
+  return [...years].sort((a, b) => b - a);
 });
 
 const userTouchedRange = ref(false);
@@ -175,14 +159,18 @@ const rangeMode = computed<'recent' | 'calendar'>({
   set: (mode) => {
     userTouchedRange.value = true;
     if (mode === 'recent') {
-      range.value = { kind: 'recent', preset: defaultPreset.value };
+      const savedPreset = props.embedded
+        ? savedChartPreference.value?.mobileRecentPreset
+        : savedChartPreference.value?.recentPreset;
+      range.value = { kind: 'recent', preset: savedPreset ?? pickSurfaceDefaultRecentPreset() };
       offset.value = 0;
       return;
     }
 
-    const curYear = yearFromDateKey(today.value);
-    const years = yearListDesc.value;
-    const pick = years.includes(curYear) ? curYear : (years[0] ?? curYear);
+    const savedYear = props.embedded
+      ? savedChartPreference.value?.mobileCalendarYear
+      : savedChartPreference.value?.calendarYear;
+    const pick = pickCalendarYearPreference(savedYear);
     range.value = { kind: 'calendar', preset: 'year', year: pick };
     offset.value = 0;
   }
@@ -266,6 +254,10 @@ const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean =
   return recentPresetOrder[preset] > recentPresetOrder[fit];
 };
 
+const isMobileRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean => (
+  presetMinSpanDays(preset) < cadenceSpanDays.value
+);
+
 const pickSelectableRecentPreset = (): RecentPreset => {
   const preferred = defaultPreset.value;
   if (preferred === 'all') return preferred;
@@ -279,6 +271,19 @@ const pickSelectableRecentPreset = (): RecentPreset => {
   return 'all';
 };
 
+const pickMobileDefaultRecentPreset = (): RecentPreset => {
+  if (!isMobileRecentPresetDisabled('1m')) return '1m';
+  const candidates: RecentPreset[] = ['1w', '3m', '6m', '1y', 'all'];
+  for (const preset of candidates) {
+    if (preset === 'all' || !isMobileRecentPresetDisabled(preset)) return preset;
+  }
+  return 'all';
+};
+
+const pickSurfaceDefaultRecentPreset = (): RecentPreset => (
+  props.embedded ? pickMobileDefaultRecentPreset() : pickSelectableRecentPreset()
+);
+
 const normalizeRecentRangeSelection = () => {
   if (range.value.kind !== 'recent') return;
   const preset = range.value.preset;
@@ -289,10 +294,14 @@ const normalizeRecentRangeSelection = () => {
   // matches the visible clamped window), falling back to the best selectable
   // preset.
   if (presetMinSpanDays(preset) < cadenceSpanDays.value) {
-    range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
+    range.value = { kind: 'recent', preset: pickSurfaceDefaultRecentPreset() };
     offset.value = 0;
     return;
   }
+
+  // Mobile keeps the chosen time scale even when a new habit has less history;
+  // the data window can still clamp safely to the habit's actual lifetime.
+  if (props.embedded) return;
 
   const fit = smallestFullFitPreset.value;
   if (fit && recentPresetOrder[preset] > recentPresetOrder[fit]) {
@@ -302,7 +311,7 @@ const normalizeRecentRangeSelection = () => {
   }
 
   if (!isRecentPresetDisabled(preset)) return;
-  range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
+  range.value = { kind: 'recent', preset: pickSurfaceDefaultRecentPreset() };
   offset.value = 0;
 };
 
@@ -318,6 +327,42 @@ const selectCalendarYear = (year: number) => {
   range.value = { kind: 'calendar', preset: 'year', year };
   offset.value = 0;
 };
+
+const mobileRecentRangeItems = computed(() => ([
+  { label: '1W', value: '1w', disabled: isMobileRecentPresetDisabled('1w') },
+  { label: '1M', value: '1m', disabled: isMobileRecentPresetDisabled('1m') },
+  { label: '3M', value: '3m', disabled: isMobileRecentPresetDisabled('3m') },
+  { label: '6M', value: '6m', disabled: isMobileRecentPresetDisabled('6m') },
+  { label: '1Y', value: '1y', disabled: isMobileRecentPresetDisabled('1y') },
+  { label: 'All', value: 'all', disabled: false }
+]));
+
+const mobileCalendarYearItems = computed(() => yearListDesc.value.map(year => ({
+  label: String(year),
+  value: year,
+  disabled: false
+})));
+
+const mobileRangeModeLabel = computed(() => range.value.kind === 'recent' ? 'Range' : 'Year');
+const mobileRangeModes: Array<{ label: string; value: 'recent' | 'calendar' }> = [
+  { label: 'Range', value: 'recent' },
+  { label: 'Year', value: 'calendar' }
+];
+
+function selectMobileRecentRange(value: unknown) {
+  if (typeof value !== 'string') return;
+  if (!['1w', '1m', '3m', '6m', '1y', 'all'].includes(value)) return;
+  const preset = value as RecentPreset;
+  if (preset !== 'all' && isMobileRecentPresetDisabled(preset)) return;
+  userTouchedRange.value = true;
+  range.value = { kind: 'recent', preset };
+  offset.value = 0;
+}
+
+function selectMobileCalendarYear(value: unknown) {
+  const year = Number(value);
+  if (Number.isFinite(year)) selectCalendarYear(year);
+}
 
 const recentPresetStep = (preset: RecentPreset): { months: number; days: number } => {
   if (preset === '1w') return { months: 0, days: 7 };
@@ -395,12 +440,15 @@ const applySavedChartPreference = () => {
   const saved = savedChartPreference.value;
   showGoalLine.value = saved?.showGoalLine ?? true;
   showBarColors.value = saved?.showBarColors ?? true;
+  const savedMode = props.embedded ? saved?.mobileMode : saved?.mode;
+  const savedRecentPreset = props.embedded ? saved?.mobileRecentPreset : saved?.recentPreset;
+  const savedCalendarYear = props.embedded ? saved?.mobileCalendarYear : saved?.calendarYear;
 
-  if (saved?.mode === 'calendar') {
+  if (savedMode === 'calendar') {
     range.value = {
       kind: 'calendar',
       preset: 'year',
-      year: pickCalendarYearPreference(saved.calendarYear)
+      year: pickCalendarYearPreference(savedCalendarYear)
     };
     offset.value = 0;
     userTouchedRange.value = true;
@@ -409,7 +457,7 @@ const applySavedChartPreference = () => {
 
   range.value = {
     kind: 'recent',
-    preset: saved?.recentPreset ?? pickSelectableRecentPreset()
+    preset: savedRecentPreset ?? pickSurfaceDefaultRecentPreset()
   };
   offset.value = 0;
   userTouchedRange.value = !!saved;
@@ -419,15 +467,23 @@ const persistChartPreference = () => {
   const habitId = activeHabit.value?.id?.trim();
   if (!habitId) return;
   const saved = savedChartPreference.value;
+  const currentMode = range.value.kind === 'calendar' ? 'calendar' : 'recent';
 
   setHabitChartModalPreference(habitId, {
-    mode: range.value.kind === 'calendar' ? 'calendar' : 'recent',
-    recentPreset: range.value.kind === 'recent'
+    mode: props.embedded ? (saved?.mode ?? 'recent') : currentMode,
+    recentPreset: !props.embedded && range.value.kind === 'recent'
       ? range.value.preset
       : (saved?.recentPreset ?? defaultPreset.value),
-    calendarYear: range.value.kind === 'calendar'
+    calendarYear: !props.embedded && range.value.kind === 'calendar'
       ? range.value.year
       : (saved?.calendarYear ?? pickCalendarYearPreference(null)),
+    mobileMode: props.embedded ? currentMode : (saved?.mobileMode ?? 'recent'),
+    mobileRecentPreset: props.embedded && range.value.kind === 'recent'
+      ? range.value.preset
+      : (saved?.mobileRecentPreset ?? pickMobileDefaultRecentPreset()),
+    mobileCalendarYear: props.embedded && range.value.kind === 'calendar'
+      ? range.value.year
+      : (saved?.mobileCalendarYear ?? pickCalendarYearPreference(null)),
     showGoalLine: showGoalLine.value,
     showBarColors: showBarColors.value
   });
@@ -440,10 +496,7 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
   const t = today.value;
   const r = range.value;
 
-  const fmtRangeLabel = (from: DateKey, to: DateKey) => {
-    if (from === to) return formatDateCompact(from);
-    return `${formatDateCompact(from)} – ${formatDateCompact(to)}`;
-  };
+  const fmtRangeLabel = (from: DateKey, to: DateKey) => formatHabitPeriodLabel(from, to);
 
   if (r.kind === 'recent') {
     if (r.preset === 'all') {
@@ -587,6 +640,59 @@ const stepForward = () => {
   offset.value = Math.max(0, offset.value - 1);
 };
 
+let mobileChartSwipeStart: { pointerId: number; x: number; y: number } | null = null;
+
+function startMobileChartSwipe(event: PointerEvent) {
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  mobileChartSwipeStart = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+}
+
+function finishMobileChartSwipe(event: PointerEvent) {
+  const start = mobileChartSwipeStart;
+  mobileChartSwipeStart = null;
+  if (!start || start.pointerId !== event.pointerId) return;
+
+  const deltaX = event.clientX - start.x;
+  const deltaY = event.clientY - start.y;
+  if (Math.abs(deltaX) <= 10 && Math.abs(deltaY) <= 10) {
+    selectMobileBarAt(event.clientX, event.clientY);
+    return;
+  }
+  if (Math.abs(deltaX) < 42 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.25) return;
+
+  if (deltaX > 0 && canStepBack.value) stepBack();
+  if (deltaX < 0 && canStepForward.value) stepForward();
+}
+
+function selectMobileBarAt(clientX: number, clientY: number) {
+  const plot = mobilePlotEl.value;
+  const count = mobileBars.value.length;
+  if (!plot || !count) return;
+  const drawable = plot.querySelector<HTMLElement>('.mobile-embedded-chart-drawable');
+  const rect = (drawable ?? plot).getBoundingClientRect();
+  if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
+  const position = Math.min(.999999, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
+  const nextIndex = Math.min(count - 1, Math.floor(position * count));
+  selectedMobileBarIndex.value = selectedMobileBarIndex.value === nextIndex ? null : nextIndex;
+}
+
+function stepSelectedMobileBar(direction: -1 | 1) {
+  const count = mobileBars.value.length;
+  if (!count) return;
+  const current = selectedMobileBarIndex.value ?? (direction > 0 ? -1 : count);
+  selectedMobileBarIndex.value = Math.min(count - 1, Math.max(0, current + direction));
+}
+
+function onMobilePlotKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  stepSelectedMobileBar(event.key === 'ArrowLeft' ? -1 : 1);
+}
+
+function cancelMobileChartSwipe() {
+  mobileChartSwipeStart = null;
+}
+
 const bars = computed<ChartBar[]>(() => {
   const habit = activeHabit.value;
   const win = windowFromTo.value;
@@ -634,7 +740,7 @@ const bars = computed<ChartBar[]>(() => {
         : (() => {
             // "Resolved" means the cadence outcome is decided:
             // - at-least: resolved as soon as satisfied, otherwise only once the period is in the past
-            // - at-most: resolved as soon as violated, otherwise only once the period is in the past
+            // - at-most: resolved as soon as over limit, otherwise only once the period is in the past
             const isResolved =
               satisfiedForResolution == null
                 ? false
@@ -664,6 +770,127 @@ const bars = computed<ChartBar[]>(() => {
   }
 
   return out;
+});
+
+const MOBILE_MAX_CHART_COLUMNS = 56;
+
+const mobileBars = computed<MobileChartBar[]>(() => {
+  const source = bars.value;
+  if (source.length <= MOBILE_MAX_CHART_COLUMNS) {
+    return source.map(bar => ({ ...bar, sourceCount: 1 }));
+  }
+
+  const bucketSize = Math.ceil(source.length / MOBILE_MAX_CHART_COLUMNS);
+  const grouped: MobileChartBar[] = [];
+  for (let index = 0; index < source.length; index += bucketSize) {
+    const bucket = source.slice(index, index + bucketSize);
+    const first = bucket[0];
+    const last = bucket.at(-1);
+    if (!first || !last) continue;
+
+    const goalValues = bucket
+      .map(bar => bar.required)
+      .filter((value): value is number => value != null && Number.isFinite(value));
+    const actual = bucket.reduce((total, bar) => total + bar.actual, 0) / bucket.length;
+    const required = goalValues.length
+      ? goalValues.reduce((total, value) => total + value, 0) / goalValues.length
+      : null;
+    const directions = new Set(bucket.map((bar) => (
+      effectiveConfigFor(bar.start)?.direction ?? activeHabit.value?.currentConfig?.direction ?? 'at-least'
+    )));
+    const sourceTones = bucket.map(bar => bar.color).filter(tone => tone !== 'neutral');
+    const color: HabitTileColor = directions.size === 1
+      ? getHabitAggregateVisualColor({
+          start: first.start,
+          end: last.end,
+          actual,
+          required,
+          hasReports: bucket.some(bar => bar.hasReports),
+          direction: directions.values().next().value,
+          missedEntryMode: activeHabit.value?.missedEntryMode ?? 'neutral',
+          todayKey: today.value
+        })
+      : !sourceTones.length
+        ? 'neutral'
+        : sourceTones.every(tone => tone === sourceTones[0])
+          ? sourceTones[0]!
+          : 'warning';
+
+    grouped.push({
+      index: grouped.length,
+      start: first.start,
+      end: last.end,
+      color,
+      actual,
+      required,
+      satisfied: null,
+      hasReports: bucket.some(bar => bar.hasReports),
+      exceeded: bucket.some(bar => bar.exceeded),
+      sourceCount: bucket.length
+    });
+  }
+  return grouped;
+});
+const mobileAggregationLabel = computed(() => {
+  const largestBucket = Math.max(1, ...mobileBars.value.map(bar => bar.sourceCount));
+  if (largestBucket <= 1) return null;
+  const cadence = cadenceUnitForToday.value;
+  const unit = cadence.interval === 1 ? cadence.unit : 'period';
+  return `Each bar averages up to ${largestBucket} ${unit}${largestBucket === 1 ? '' : 's'}`;
+});
+const mobileChartDense = computed(() => mobileBars.value.length > 31);
+const mobileLabelStride = computed(() => Math.max(1, Math.ceil(mobileBars.value.length / 7)));
+const mobileLabelIndices = computed(() => {
+  const count = mobileBars.value.length;
+  if (!count) return new Set<number>();
+  const minGap = Math.max(2, Math.ceil(mobileBars.value.length / 8));
+  const last = count - 1;
+  const selected: number[] = [0];
+
+  for (let index = mobileLabelStride.value; index < last; index += mobileLabelStride.value) {
+    if (index - selected[selected.length - 1]! >= minGap && last - index >= minGap) selected.push(index);
+  }
+  if (last > 0) selected.push(last);
+
+  const currentIndex = mobileBars.value.findIndex((bar) => bar.start <= today.value && bar.end >= today.value);
+  if (currentIndex > 0 && currentIndex < last && !selected.includes(currentIndex)) {
+    const conflictsWithEndpoint = currentIndex < minGap || last - currentIndex < minGap;
+    if (!conflictsWithEndpoint) {
+      for (let index = selected.length - 2; index >= 1; index -= 1) {
+        if (Math.abs(selected[index]! - currentIndex) < minGap) selected.splice(index, 1);
+      }
+      selected.push(currentIndex);
+    }
+  }
+  return new Set(selected.sort((a, b) => a - b));
+});
+const showMobileBarLabel = (index: number) => mobileLabelIndices.value.has(index);
+const mobileChartMaximum = computed(() => Math.max(1, yMax.value));
+const mobileBarHeight = (bar: ChartBar) => `${Math.max(bar.actual > 0 ? 4 : 1, (bar.actual / mobileChartMaximum.value) * 100)}%`;
+const mobileGoalRatio = computed(() => {
+  const goal = goalValue.value;
+  return goal == null ? null : Math.min(1, Math.max(0, goal / mobileChartMaximum.value));
+});
+const mobileGoalHeight = computed(() => {
+  const ratio = mobileGoalRatio.value;
+  return ratio == null ? null : `${ratio * 100}%`;
+});
+const mobileGoalLabelEdge = computed(() => {
+  const ratio = mobileGoalRatio.value;
+  if (ratio == null) return undefined;
+  if (ratio >= .96) return 'top';
+  if (ratio <= .04) return 'bottom';
+  return undefined;
+});
+const mobileAxisTicks = computed(() => {
+  const ticks = yTicks.value;
+  if (!ticks.length) return [];
+  const top = ticks.at(-1) ?? 0;
+  const middle = ticks[Math.floor((ticks.length - 1) / 2)] ?? 0;
+  return [...new Set([top, middle, ticks[0] ?? 0])].map(value => ({
+    value,
+    label: formatAxisValue(value)
+  }));
 });
 
 const chartHeight = ref(320);
@@ -978,7 +1205,8 @@ const recomputeChartHeight = () => {
 };
 
 const robustMax = (values: number[]) => {
-  // Use the actual max value in-range so the top tick is always above the data.
+  // Use the actual in-range maximum; the scale builder rounds only as far as
+  // needed to cover it and allows an exact value to sit on the top tick.
   let max = 0;
   for (const value of values) {
     if (!Number.isFinite(value) || value < 0) continue;
@@ -987,48 +1215,37 @@ const robustMax = (values: number[]) => {
   return Math.max(1, max);
 };
 
-const numericStep = (max: number, targetTicks = 4) => {
+const naturalNumericStep = (max: number, targetIntervals = 5, integerOnly = false) => {
   if (!Number.isFinite(max) || max <= 0) return 1;
-  if (max <= 12) return 1;
-
-  const raw = max / targetTicks;
-  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step10 = 10 * pow;
-  const step5 = 5 * pow;
-  const ticks10 = Math.floor(max / step10) + 1;
-  // Prefer 10; use 5 only when 10 yields too few tick marks.
-  return ticks10 >= 4 ? step10 : step5;
+  const raw = max / Math.max(1, targetIntervals);
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const multiples = integerOnly ? [1, 2, 3, 5, 10] : [1, 2, 2.5, 5, 10];
+  const normalized = raw / magnitude;
+  const multiple = multiples.find(candidate => candidate >= normalized) ?? 10;
+  return Math.max(integerOnly ? 1 : Number.EPSILON, multiple * magnitude);
 };
 
-const niceTimeStepSeconds = (maxSeconds: number, targetTicks = 4) => {
+const naturalTimeStepSeconds = (maxSeconds: number, targetIntervals = 5) => {
   if (!Number.isFinite(maxSeconds) || maxSeconds <= 0) return 5 * 60;
-  const raw = Math.max(1, maxSeconds / targetTicks);
-
-  // Prefer 10-minute multiples; fall back to 5-minute multiples if needed.
-  const preferred: number[] = [
-    10 * 60,
-    20 * 60,
-    30 * 60,
-    60 * 60,
-    2 * 60 * 60,
-    4 * 60 * 60,
-    8 * 60 * 60,
-    12 * 60 * 60,
-    24 * 60 * 60
+  const raw = Math.max(1, maxSeconds / Math.max(1, targetIntervals));
+  const naturalSteps = [
+    1, 2, 5, 10, 15, 30,
+    ...[1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1080, 1440]
+      .map(minutes => minutes * 60)
   ];
-  const fallback: number[] = [
-    5 * 60,
-    15 * 60,
-    25 * 60,
-    35 * 60,
-    45 * 60,
-    90 * 60,
-    3 * 60 * 60,
-    6 * 60 * 60,
-    18 * 60 * 60
-  ];
+  return naturalSteps.find(step => step >= raw)
+    ?? naturalNumericStep(maxSeconds / 3600, targetIntervals) * 3600;
+};
 
-  return preferred.find((s) => s >= raw) ?? fallback.find((s) => s >= raw) ?? 24 * 60 * 60;
+const ticksForScale = (highestValue: number, step: number) => {
+  const safeStep = Math.max(Number.EPSILON, step);
+  const intervals = Math.max(1, Math.ceil((highestValue / safeStep) - 1e-9));
+  const max = intervals * safeStep;
+  const precision = Math.max(0, -Math.floor(Math.log10(safeStep)) + 2);
+  const ticks = Array.from({ length: intervals + 1 }, (_, index) => (
+    Number((index * safeStep).toFixed(precision))
+  ));
+  return { max, ticks };
 };
 
 const isBooleanOncePerDayDaily = computed(() => {
@@ -1098,13 +1315,27 @@ const goalLineGoalValues = computed(() => (
   })
 ));
 
+const goalValue = computed(() => {
+  const habit = activeHabit.value;
+  if (!habit) return null;
+
+  // The mobile chart renders one stable goal line from the current config.
+  const cfg = habit.currentConfig ?? null;
+  const effective = habitWithConfig(habit, cfg);
+  const all = entriesMap.value[habit.id] ?? [];
+  return getHabitPeriodStatus(effective, all, today.value, periodOptions.value).required;
+});
+
 const yScale = computed(() => {
-  const maxData = robustMax(bars.value.map((b) => b.actual));
+  const displayedBars = props.embedded ? mobileBars.value : bars.value;
+  const maxData = robustMax(displayedBars.map((b) => b.actual));
   const maxGoal = robustMax([
-    ...bars.value.map((b) => b.required ?? 0),
-    ...goalLineGoalValues.value
+    ...displayedBars.map((b) => b.required ?? 0),
+    ...(props.embedded
+      ? [goalValue.value ?? 0]
+      : goalLineGoalValues.value)
   ]);
-  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal)));
+  const highestValue = Math.max(1, maxData, maxGoal);
 
   const habit = activeHabit.value;
   const cfg = habit?.currentConfig ?? null;
@@ -1121,30 +1352,14 @@ const yScale = computed(() => {
   }
 
   if (once) {
-    const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
-    let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    // Ensure the top tick is strictly above the highest value.
-    if (max === rawMax) max += step;
-    const ticks: number[] = [];
-    for (let v = 0; v <= max; v += step) ticks.push(v);
-    return { max, ticks };
+    return ticksForScale(highestValue, naturalNumericStep(highestValue, 5, true));
   }
 
   if (isTime) {
-    const step = niceTimeStepSeconds(rawMax, 4);
-    let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    if (max === rawMax) max += step;
-    const ticks: number[] = [];
-    for (let v = 0; v <= max; v += step) ticks.push(v);
-    return { max, ticks };
+    return ticksForScale(highestValue, naturalTimeStepSeconds(highestValue, 5));
   }
 
-  const step = numericStep(rawMax, 4);
-  let max = Math.max(step, Math.ceil(rawMax / step) * step);
-  if (max === rawMax) max += step;
-  const ticks: number[] = [];
-  for (let v = 0; v <= max; v += step) ticks.push(v);
-  return { max, ticks };
+  return ticksForScale(highestValue, naturalNumericStep(highestValue, 5));
 });
 
 const yMax = computed(() => yScale.value.max);
@@ -1164,26 +1379,15 @@ const barHeight = (value: number) => {
   return (clamped / max) * drawable;
 };
 
-const goalValue = computed(() => {
-  const habit = activeHabit.value;
-  if (!habit) return null;
-
-  // Goal line is intentionally tied to the habit's *current* config so it
-  // stays stable even when historical config versions differ, and so it
-  // doesn't flip to an older goal due to effectiveFrom (UTC vs local day-key)
-  // edge cases.
-  const cfg = habit.currentConfig ?? null;
-  const effective = habitWithConfig(habit, cfg);
-  const all = entriesMap.value[habit.id] ?? [];
-  return getHabitPeriodStatus(effective, all, today.value, periodOptions.value).required;
-});
-
 const goalSummaryText = computed(() => {
   const habit = activeHabit.value;
   const g = goalValue.value;
   if (!habit || g == null) return null;
   const cfg = habit.currentConfig ?? null;
   const dir = (cfg?.direction ?? 'at-least') as 'at-least' | 'at-most';
+  if (isSingleDayBinaryHabit({ currentConfig: cfg }) && dir === 'at-most') {
+    return formatHabitGoalTooltip(cfg).goal?.replace(/^Goal:\s*/, '') ?? 'Avoid each day';
+  }
 
   const cadenceFromCfg = () => {
     const unit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
@@ -1251,6 +1455,9 @@ const formatGoalValueForConfig = (cfg: HabitConfigVersion | null, goalValue: num
 const goalSummaryTextForConfig = (cfg: HabitConfigVersion | null, goalValue: number | null): string | null => {
   if (goalValue == null || !Number.isFinite(goalValue) || !cfg) return null;
   const dir = (cfg?.direction ?? 'at-least') as 'at-least' | 'at-most';
+  if (isSingleDayBinaryHabit({ currentConfig: cfg }) && dir === 'at-most') {
+    return formatHabitGoalTooltip(cfg).goal?.replace(/^Goal:\s*/, '') ?? 'Avoid each day';
+  }
   const cadenceUnit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
   const cadenceInterval = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.interval : cfg?.measured?.cadenceInterval) ?? 1;
   const cadenceLabel = cadenceInterval === 1 ? `/ ${cadenceUnit}` : `/ ${cadenceInterval} ${cadenceUnit}s`;
@@ -1530,7 +1737,7 @@ const formatAxisValue = (value: number): string => {
   const mode = cfg?.trackingMode ?? 'boolean';
   if (mode === 'boolean') {
     if (isBooleanOncePerDayDaily.value) {
-      return value >= 1 ? 'Done' : 'Not done';
+      return formatSingleDayBinaryProgressLabel(habit, value, true) ?? formatNumberTrim(value);
     }
     return formatNumberTrim(value);
   }
@@ -1582,7 +1789,7 @@ const formatActual = (bar: ChartBar): string => {
   if (cfg?.trackingMode === 'boolean') {
     const once = Boolean(cfg.boolean?.oncePerDay);
     if (once && isBooleanOncePerDayDaily.value) {
-      return bar.actual >= 1 ? 'Done' : 'Not done';
+      return formatSingleDayBinaryProgressLabel({ currentConfig: cfg }, bar.actual, bar.hasReports) ?? formatNumberTrim(bar.actual);
     }
     return once ? `${formatNumberTrim(bar.actual)} day${bar.actual === 1 ? '' : 's'}` : formatNumberTrim(bar.actual);
   }
@@ -1648,6 +1855,14 @@ const formatProgressScalar = (value: number, cfg: HabitConfigVersion | null): st
 };
 
 const barHoverText = (bar: ChartBar): string => {
+  const cfg = effectiveConfigFor(bar.start);
+  const binaryLabel = formatSingleDayBinaryProgressLabel(
+    { currentConfig: cfg },
+    bar.actual,
+    bar.hasReports
+  );
+  if (binaryLabel) return binaryLabel;
+
   // For cadence-period bars, show progress as actual/goal instead of
   // unit-suffixed values like "4 days".
   const isCadenceBar = bar.start !== bar.end;
@@ -1655,9 +1870,128 @@ const barHoverText = (bar: ChartBar): string => {
   if (!isCadenceBar || required == null || !Number.isFinite(required) || required <= 0) {
     return formatActual(bar);
   }
-  const cfg = effectiveConfigFor(bar.start);
   return `${formatProgressScalar(bar.actual, cfg)}/${formatProgressScalar(required, cfg)}`;
 };
+
+const selectedMobileBar = computed<MobileChartBar | null>(() => {
+  const index = selectedMobileBarIndex.value;
+  return index == null ? null : mobileBars.value[index] ?? null;
+});
+const selectedMobileBarDate = computed(() => {
+  const bar = selectedMobileBar.value;
+  if (!bar) return '';
+  return bar.start === bar.end
+    ? formatDateCompact(bar.start)
+    : `${formatDateCompact(bar.start)} – ${formatDateCompact(bar.end)}`;
+});
+const selectedMobileBarValue = computed(() => {
+  const bar = selectedMobileBar.value;
+  if (!bar) return '';
+  const value = barHoverText(bar);
+  return bar.sourceCount > 1 ? `Avg ${value}` : value;
+});
+const selectedMobileBarLabelSize = computed(() => {
+  const units = selectedMobileBarValue.value.length + (selectedMobileBarDate.value.length * 0.65);
+  return units > 32 ? 'xs' : units > 24 ? 'sm' : 'md';
+});
+const MOBILE_VALUE_LABEL_GAP_PX = 5;
+const mobileValueLabelHeightPx = (size: 'md' | 'sm' | 'xs') => (size === 'xs' ? 26 : size === 'sm' ? 30 : 34);
+const estimateMobileValueLabelWidth = (size: 'md' | 'sm' | 'xs', date: string, value: string) => {
+  const charW = size === 'xs' ? 5.2 : size === 'sm' ? 5.6 : 6;
+  const longest = Math.max(date.length, value.length);
+  return Math.min(128, Math.max(50, longest * charW + 14));
+};
+const readMobileValueLabelSize = (
+  column: HTMLElement,
+  size: 'md' | 'sm' | 'xs',
+  date: string,
+  value: string,
+) => {
+  const label = column.querySelector('.mobile-embedded-chart-value-label');
+  if (label) {
+    const rect = label.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      return { width: rect.width, height: rect.height };
+    }
+  }
+  return {
+    width: estimateMobileValueLabelWidth(size, date, value),
+    height: mobileValueLabelHeightPx(size),
+  };
+};
+const pickMobileBarLabelPlacement = (index: number): 'above' | 'left' | 'right' => {
+  const plot = mobilePlotEl.value;
+  if (!plot) return 'above';
+
+  const drawable = plot.querySelector('.mobile-embedded-chart-drawable');
+  const column = plot.querySelectorAll('.mobile-embedded-chart-column')[index] as HTMLElement | undefined;
+  const barEl = column?.querySelector('.mobile-embedded-chart-bar');
+  if (!drawable || !column || !barEl) return 'above';
+
+  const drawableRect = drawable.getBoundingClientRect();
+  const columnRect = column.getBoundingClientRect();
+  const barRect = barEl.getBoundingClientRect();
+  const labelSize = selectedMobileBarLabelSize.value;
+  const { width: labelWidth, height: labelHeight } = readMobileValueLabelSize(
+    column,
+    labelSize,
+    selectedMobileBarDate.value,
+    selectedMobileBarValue.value,
+  );
+  const gap = MOBILE_VALUE_LABEL_GAP_PX;
+
+  const aboveFitsVertically = (barRect.top - drawableRect.top) >= (labelHeight + gap);
+  const columnCenter = columnRect.left + (columnRect.width / 2);
+  const aboveLeft = columnCenter - (labelWidth / 2);
+  const aboveRight = columnCenter + (labelWidth / 2);
+  const aboveFitsHorizontally = aboveLeft >= drawableRect.left && aboveRight <= drawableRect.right;
+  if (aboveFitsVertically && aboveFitsHorizontally) return 'above';
+
+  const rightSpace = drawableRect.right - columnRect.right;
+  const leftSpace = columnRect.left - drawableRect.left;
+  const sideNeeded = labelWidth + gap;
+  const fitsRight = rightSpace >= sideNeeded;
+  const fitsLeft = leftSpace >= sideNeeded;
+
+  if (fitsRight && fitsLeft) return rightSpace >= leftSpace ? 'right' : 'left';
+  if (fitsRight) return 'right';
+  if (fitsLeft) return 'left';
+  if (aboveFitsVertically) return 'above';
+
+  return rightSpace >= leftSpace ? 'right' : 'left';
+};
+const selectedMobileBarLabelPlacement = ref<'above' | 'left' | 'right'>('above');
+const refreshMobileBarLabelPlacement = async () => {
+  const index = selectedMobileBarIndex.value;
+  if (index == null) {
+    selectedMobileBarLabelPlacement.value = 'above';
+    return;
+  }
+  selectedMobileBarLabelPlacement.value = pickMobileBarLabelPlacement(index);
+  await nextTick();
+  selectedMobileBarLabelPlacement.value = pickMobileBarLabelPlacement(index);
+};
+watch(selectedMobileBarIndex, () => { void refreshMobileBarLabelPlacement(); });
+watch([selectedMobileBarLabelSize, selectedMobileBarValue, selectedMobileBarDate], () => {
+  if (selectedMobileBarIndex.value != null) void refreshMobileBarLabelPlacement();
+});
+watch([mobileBars, yScale], () => {
+  if (selectedMobileBarIndex.value != null) void refreshMobileBarLabelPlacement();
+}, { flush: 'post' });
+watchEffect((onCleanup) => {
+  if (!import.meta.client || selectedMobileBarIndex.value == null) return;
+  const dismissOutsidePlot = (event: PointerEvent) => {
+    const target = event.target;
+    if (target instanceof Node && mobilePlotEl.value?.contains(target)) return;
+    selectedMobileBarIndex.value = null;
+  };
+  document.addEventListener('pointerdown', dismissOutsidePlot, { capture: true });
+  onCleanup(() => document.removeEventListener('pointerdown', dismissOutsidePlot, { capture: true }));
+});
+watch(
+  [() => activeHabit.value?.id, () => windowFromTo.value?.from, () => windowFromTo.value?.to],
+  () => { selectedMobileBarIndex.value = null; }
+);
 
 const hoveredBar = computed<ChartBar | null>(() => {
   const i = hoveredBarIndex.value;
@@ -1722,17 +2056,20 @@ const barClass = (color: HabitTileColor) => {
 
 const gridLineClass = 'bg-default/20';
 
-const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
+function hasEntryReport(entry: HabitEntry | undefined | null): boolean {
   if (!entry) return false;
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
-};
+}
 
-const dayEntriesFor = (dateKey: DateKey): HabitEntry[] =>
-  habitEntriesAll.value.filter((e) => e.entryDate === dateKey);
+function dayEntriesFor(dateKey: DateKey): HabitEntry[] {
+  return habitEntriesAll.value.filter((e) => e.entryDate === dateKey);
+}
 
-const dayHasReports = (dateKey: DateKey): boolean => dayEntriesFor(dateKey).some((e) => hasEntryReport(e));
+function dayHasReports(dateKey: DateKey): boolean {
+  return dayEntriesFor(dateKey).some((e) => hasEntryReport(e));
+}
 
-const aggregatedEntryForDay = (dateKey: DateKey): HabitEntry | undefined => {
+function aggregatedEntryForDay(dateKey: DateKey): HabitEntry | undefined {
   const habit = activeHabit.value;
   if (!habit) return undefined;
   const cfg = effectiveConfigFor(dateKey) ?? habit.currentConfig;
@@ -1779,7 +2116,7 @@ const aggregatedEntryForDay = (dateKey: DateKey): HabitEntry | undefined => {
 
   const valueNumber = list.reduce((acc, e) => acc + (e.valueNumber ?? 0), 0);
   return { entryDate: dateKey, valueNumber } as HabitEntry;
-};
+}
 
 const dayActualValue = (dateKey: DateKey): number => {
   const habit = activeHabit.value;
@@ -2086,6 +2423,13 @@ const statsTooltipContent = {
   class: 'z-[200]'
 } as const;
 
+const { content: mobileRangePopoverContent } = useMobileFloatingContent({
+  side: 'bottom',
+  align: 'start',
+  sideOffset: 6,
+  mobile: computed(() => props.embedded)
+});
+
 const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary: StatChip[] } | null => {
   const habit = activeHabit.value;
   const s = chartStats.value;
@@ -2119,7 +2463,7 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
   const bestStreakValue = formatNumberTrim(s.bestStreak);
 
   const streak: StatChip[] = [
-    { key: 'currentStreak', label: 'Streak', value: currentStreakValue },
+    { key: 'currentStreak', label: 'Current Streak', value: currentStreakValue },
     ...(isCadence
       ? [{
           key: 'periodStreak',
@@ -2160,6 +2504,12 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
   return { streak, best, summary };
 });
 
+const mobileStatItems = computed(() => {
+  const groups = statsGroups.value;
+  if (!groups) return [];
+  return [...groups.streak, ...groups.best, ...groups.summary].slice(0, 4);
+});
+
 const initializing = ref(false);
 
 const ensureWindowEntriesLoaded = async (habit: Habit, window: { from: DateKey; to: DateKey } | null) => {
@@ -2191,7 +2541,7 @@ watch(
     // previous habit's calendar/rolling selection) while we hydrate meta/cache.
     // This uses the best-available default (falls back to habit.startDate until
     // meta is loaded), and may be refined later in this open() flow.
-    range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
+    range.value = { kind: 'recent', preset: pickSurfaceDefaultRecentPreset() };
     offset.value = 0;
     try {
       await nextTick();
@@ -2247,7 +2597,7 @@ watch(
 );
 
 watch(
-  defaultPreset,
+  () => props.embedded ? pickMobileDefaultRecentPreset() : defaultPreset.value,
   (next) => {
     if (!isOpen.value) return;
     if (initializing.value) return;
@@ -2352,6 +2702,15 @@ function formatDateCompact(key: DateKey): string {
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
+function formatMobileAxisDateParts(key: DateKey): { day: string; month: string } {
+  const [y = 1970, m = 1, d = 1] = key.split('-').map((part) => parseInt(part, 10));
+  const date = new Date(y, (m || 1) - 1, d || 1);
+  return {
+    day: String(date.getDate()),
+    month: date.toLocaleDateString('en-GB', { month: 'short' })
+  };
+}
+
 function formatMonthShort(key: DateKey): string {
   const [y = 1970, m = 1] = key.split('-').map((p) => parseInt(p, 10));
   return new Date(y, (m || 1) - 1, 1).toLocaleDateString(undefined, { month: 'short' });
@@ -2389,7 +2748,153 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 </script>
 
 <template>
+  <div v-if="props.embedded" class="mobile-embedded-habit-chart">
+    <MobileHabitPeriodNavigator
+      :label="windowFromTo?.label ?? ''"
+      :previous-disabled="!canStepBack"
+      :next-disabled="!canStepForward"
+      @previous="stepBack"
+      @next="stepForward"
+    />
+    <div class="mobile-chart-range-controls">
+      <UPopover
+        v-model:open="mobileRangePopoverOpen"
+        :content="mobileRangePopoverContent"
+        :ui="{ content: 'z-[95] w-52 p-0' }"
+      >
+        <UButton
+          :label="mobileRangeModeLabel"
+          trailing-icon="i-lucide-chevron-down"
+          color="neutral"
+          variant="outline"
+          size="xs"
+          class="mobile-chart-range-menu-trigger"
+        />
+        <template #content>
+          <div class="w-52 p-2.5">
+            <section aria-labelledby="mobile-chart-range-title">
+              <h3 id="mobile-chart-range-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Range</h3>
+              <MobileSegmentedControl
+                v-model="rangeMode"
+                :items="mobileRangeModes"
+                aria-label="Chart range type"
+                block
+              />
+            </section>
+            <section class="mt-2 border-t border-default pt-2" aria-labelledby="mobile-chart-display-title">
+              <h3 id="mobile-chart-display-title" class="px-1 pb-1.5 text-[9px] font-extrabold uppercase tracking-[0.11em] text-muted">Display</h3>
+              <div class="grid gap-1 px-1 py-0.5">
+                <UCheckbox
+                  v-model="showGoalLine"
+                  label="Goal line"
+                  color="primary"
+                  variant="list"
+                  size="sm"
+                  class="min-h-7 items-center"
+                />
+                <UCheckbox
+                  v-model="showBarColors"
+                  label="Status colors"
+                  color="primary"
+                  variant="list"
+                  size="sm"
+                  class="min-h-7 items-center"
+                />
+              </div>
+            </section>
+          </div>
+        </template>
+      </UPopover>
+      <div class="mobile-chart-window-pills" :aria-label="rangeMode === 'recent' ? 'Rolling period' : 'Calendar year'">
+        <UButton
+          v-for="item in rangeMode === 'recent' ? mobileRecentRangeItems : mobileCalendarYearItems"
+          :key="item.value"
+          :label="item.label"
+          :disabled="item.disabled"
+          :color="(range.kind === 'recent' ? range.preset : range.year) === item.value ? 'primary' : 'neutral'"
+          :variant="(range.kind === 'recent' ? range.preset : range.year) === item.value ? 'solid' : 'soft'"
+          size="xs"
+          class="mobile-chart-window-pill"
+          @click="rangeMode === 'recent' ? selectMobileRecentRange(item.value) : selectMobileCalendarYear(item.value)"
+        />
+      </div>
+    </div>
+
+    <div v-if="error" class="mobile-embedded-chart-error">{{ error }}</div>
+    <div
+      v-else
+      class="mobile-embedded-chart-card"
+      @pointerdown="startMobileChartSwipe"
+      @pointerup="finishMobileChartSwipe"
+      @pointercancel="cancelMobileChartSwipe"
+    >
+      <div v-if="initializing || loading" class="mobile-embedded-chart-loading">
+        <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin motion-reduce:animate-none" />
+        <span>Loading chart</span>
+      </div>
+      <div class="mobile-embedded-chart-frame">
+        <div class="mobile-embedded-chart-y-axis" aria-hidden="true">
+          <div class="mobile-embedded-chart-y-scale">
+            <span v-for="tick in mobileAxisTicks" :key="tick.value">{{ tick.label }}</span>
+            <strong
+              v-if="showGoalLine && mobileGoalHeight"
+              class="mobile-embedded-chart-goal-label"
+              :data-edge="mobileGoalLabelEdge"
+              :style="{ bottom: mobileGoalHeight }"
+            >{{ goalValue == null ? 'Goal' : formatAxisValue(goalValue) }}</strong>
+          </div>
+        </div>
+        <div
+          ref="mobilePlotEl"
+          class="mobile-embedded-chart-plot min-w-0 flex-1"
+          :class="{ 'opacity-40': initializing, 'is-dense': mobileChartDense }"
+          :style="{ '--mobile-chart-columns': mobileBars.length }"
+          :tabindex="mobileBars.length ? 0 : -1"
+          role="group"
+          :aria-label="selectedMobileBar ? `${selectedMobileBarDate}, ${selectedMobileBarValue}` : 'Habit chart. Tap a bar to inspect its value.'"
+          @keydown="onMobilePlotKeydown"
+        >
+          <div class="mobile-embedded-chart-drawable" :style="{ '--mobile-chart-columns': mobileBars.length }">
+            <span v-if="showGoalLine && mobileGoalHeight" class="mobile-embedded-chart-goal" :style="{ bottom: mobileGoalHeight }" />
+            <div
+              v-for="(bar, index) in mobileBars"
+              :key="`${bar.start}:${bar.end}`"
+              class="mobile-embedded-chart-column"
+              :data-selected="selectedMobileBarIndex === index ? 'true' : undefined"
+              :data-edge="index === 0 ? 'start' : index === mobileBars.length - 1 ? 'end' : undefined"
+              :style="{ '--mobile-chart-bar-height': mobileBarHeight(bar) }"
+            >
+              <span
+                v-if="selectedMobileBarIndex === index"
+                class="mobile-embedded-chart-value-label"
+                :data-tone="showBarColors ? bar.color : 'neutral'"
+                :data-size="selectedMobileBarLabelSize"
+                :data-placement="selectedMobileBarLabelPlacement"
+                aria-hidden="true"
+              >
+                <small>{{ selectedMobileBarDate }}</small>
+                <strong>{{ selectedMobileBarValue }}</strong>
+              </span>
+              <span class="mobile-embedded-chart-bar" :data-tone="showBarColors ? bar.color : 'neutral'" :style="{ height: 'var(--mobile-chart-bar-height)' }" />
+              <small v-if="showMobileBarLabel(index)" class="mobile-embedded-chart-x-label">
+                <span>{{ formatMobileAxisDateParts(bar.start).day }}</span>
+                <span>{{ formatMobileAxisDateParts(bar.start).month }}</span>
+              </small>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p v-if="mobileAggregationLabel" class="mobile-embedded-chart-aggregation">{{ mobileAggregationLabel }}</p>
+    </div>
+
+    <div v-if="mobileStatItems.length" class="mobile-embedded-chart-stats" aria-label="Chart summary">
+      <div v-for="item in mobileStatItems" :key="item.key"><strong>{{ item.value }}</strong><span>{{ item.label }}</span></div>
+    </div>
+
+  </div>
+
   <UModal
+    v-else
     v-model:open="isOpen"
     :dismissible="true"
     :close="false"
@@ -2402,7 +2907,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
       <UCard
         :ui="{
           root: 'h-full min-h-0 overflow-hidden flex flex-col border-0 ring-0 shadow-none',
-          body: 'flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto px-4 py-3'
+          body: 'web-habit-chart-scrollbar flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto px-4 py-3'
         }"
       >
         <div class="relative pt-1">
@@ -2445,9 +2950,10 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
             <UButton
               icon="i-lucide-chevron-left"
               color="neutral"
-              variant="outline"
-              size="xs"
-              class="app-soft-primary-action"
+              variant="ghost"
+              size="sm"
+              square
+              class="justify-center"
               :disabled="!canStepBack"
               @click="stepBack"
             />
@@ -2457,9 +2963,10 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
             <UButton
               icon="i-lucide-chevron-right"
               color="neutral"
-              variant="outline"
-              size="xs"
-              class="app-soft-primary-action"
+              variant="ghost"
+              size="sm"
+              square
+              class="justify-center"
               :disabled="!canStepForward"
               @click="stepForward"
             />
@@ -2521,11 +3028,8 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               </div>
               <div v-else>
                 <UDropdownMenu :items="calendarDropdownItems">
-                  <UButton
-                    color="neutral"
-                    variant="outline"
+                  <AppButton
                     size="sm"
-                    class="app-soft-primary-action"
                     :label="calendarDropdownLabel"
                     trailing-icon="i-lucide-chevron-down"
                   />
@@ -2555,9 +3059,9 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
         <div class="border-b border-default" />
 
-        <div v-if="statsGroups" class="flex items-center justify-center overflow-x-auto pb-1">
+        <div v-if="statsGroups" class="web-habit-chart-scrollbar flex items-center justify-center overflow-x-auto pb-1">
           <div class="flex h-full items-center justify-center gap-4 w-max px-1">
-            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] px-4 py-1.5 whitespace-nowrap">
               <template v-for="(item, idx) in statsGroups.streak" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
@@ -2569,12 +3073,12 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
                 <div
                   v-if="idx === 0 && statsGroups.streak.length > 1 && statsGroups.streak[1]?.key === 'periodStreak'"
-                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-px bg-[var(--app-primary-surface-border)]"
                 />
               </template>
             </div>
 
-            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] px-4 py-1.5 whitespace-nowrap">
               <template v-for="(item, idx) in statsGroups.best" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
@@ -2586,12 +3090,12 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
                 <div
                   v-if="idx === 0 && statsGroups.best.length > 1"
-                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-px bg-[var(--app-primary-surface-border)]"
                 />
               </template>
             </div>
 
-            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface)] px-4 py-1.5 whitespace-nowrap">
               <template v-for="(item, idx) in statsGroups.summary" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
@@ -2603,7 +3107,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
 
                 <div
                   v-if="idx === 0 && statsGroups.summary.length > 1"
-                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-px bg-[var(--app-primary-surface-border)]"
                 />
               </template>
             </div>
@@ -2803,7 +3307,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               <!-- X axis labels + scrollbar -->
               <div
                 ref="scrollEl"
-                class="shrink-0 overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable]"
+                class="web-habit-chart-scrollbar shrink-0 overflow-x-auto overflow-y-hidden"
                 :style="{ height: `${X_AXIS_LABELS_PX}px` }"
               >
                 <div
@@ -2883,3 +3387,25 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     </template>
   </UModal>
 </template>
+
+<style scoped src="./habit-chart-mobile.css"></style>
+
+<style>
+/* Desktop chart inspection benefits from a persistent position cue. This
+   deliberately opts these modal scrollers out of the app-wide transient
+   scrollbar treatment without changing mobile scroll surfaces. */
+.web-habit-chart-scrollbar {
+  --app-scrollbar-size: 4px;
+  --app-scrollbar-padding: 1px;
+  --app-scrollbar-track-inset: 4px;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
+}
+
+.web-habit-chart-scrollbar::-webkit-scrollbar-thumb,
+.web-habit-chart-scrollbar::-webkit-scrollbar-thumb:hover {
+  border: var(--app-scrollbar-padding) solid transparent;
+  border-radius: 999px;
+  background: var(--app-scrollbar-thumb);
+  background-clip: content-box;
+}
+</style>

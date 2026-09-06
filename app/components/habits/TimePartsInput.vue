@@ -6,6 +6,7 @@ const props = defineProps<{
   format: string | null | undefined;
   placeholder?: string;
   align?: 'left' | 'center' | 'right';
+  block?: boolean;
 }>();
 
 const model = defineModel<TimePartsModel>({ default: () => ({}) });
@@ -25,8 +26,9 @@ const inputBaseClass = computed(() => {
   // - hh:mm => 999:59 (6 chars)
   // - mm:ss => 9999:59 (7 chars)
   // - hh:mm:ss => 999:59:59 (10 chars)
-  const width =
-    formatLower.value === 'hh:mm:ss'
+  const width = props.block
+    ? 'w-full min-w-0'
+    : formatLower.value === 'hh:mm:ss'
       ? 'w-[13ch]'
       : formatLower.value === 'mm:ss'
         ? 'w-[10ch]'
@@ -200,7 +202,8 @@ const display = computed<string>({
     inputmode="numeric"
     pattern="[0-9:]*"
     :placeholder="placeholder"
-    :ui="{ base: inputBaseClass }"
+    :class="block ? 'w-full' : undefined"
+    :ui="{ root: block ? 'w-full' : undefined, base: inputBaseClass }"
     @focus="onFocus"
     @keydown="onKeydown"
     @paste="onPaste"

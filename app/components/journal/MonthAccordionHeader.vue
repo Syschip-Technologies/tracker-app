@@ -57,7 +57,7 @@ const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((s
 const canShowDetails = computed(() => !props.isEmpty && props.expanded);
 
 const statusCountStyle = (swatch: JournalSwatch) => ({
-  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 88%, var(--home-panel-elevated-bg))`,
+  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-summary-status-accent-strength), var(--home-panel-elevated-bg))`,
   color: 'white'
 });
 
@@ -124,7 +124,7 @@ watch(() => props.expanded, (expanded) => {
         <button
           v-if="!props.disabled"
           type="button"
-          class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-transparent text-muted transition-colors duration-200 hover:bg-muted/20 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           :aria-expanded="expanded"
           :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
           @click.stop="handleClick"
@@ -152,7 +152,7 @@ watch(() => props.expanded, (expanded) => {
               <button
                 v-if="!props.disabled"
                 type="button"
-                class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-transparent text-muted transition-colors duration-200 hover:bg-muted/20 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 :aria-expanded="expanded"
                 :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
                 @click.stop="handleClick"
@@ -232,7 +232,7 @@ watch(() => props.expanded, (expanded) => {
       <button
         v-if="!props.disabled"
         type="button"
-        class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-transparent text-muted transition-colors duration-200 hover:bg-muted/20 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         :aria-expanded="expanded"
         :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
         @click.stop="handleClick"

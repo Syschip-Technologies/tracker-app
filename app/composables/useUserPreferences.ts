@@ -1,4 +1,3 @@
-import { useDebounceFn } from '@vueuse/core';
 import { useTodayDateParts } from '~/composables/useTodayState';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 import {
@@ -180,6 +179,7 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
 export function useUserPreferences() {
   const nuxtApp = useNuxtApp();
   const appApi = useAppApi();
+  const appConfig = useAppConfig() as { ui?: { colors?: Record<string, string> } };
   const normalizeThemeMode = (value: string | null | undefined): 'light' | 'dark' | null => {
     return value === 'light' || value === 'dark' ? value : null;
   };
@@ -396,13 +396,12 @@ export function useUserPreferences() {
 
   const getCurrentConfiguredNeutral = () => {
     if (!import.meta.client) return null;
-    const app = useAppConfig() as { ui?: { colors?: Record<string, string> } };
-    return typeof app.ui?.colors?.neutral === 'string' ? app.ui.colors.neutral : null;
+    return typeof appConfig.ui?.colors?.neutral === 'string' ? appConfig.ui.colors.neutral : null;
   };
 
   const applyNeutralPalette = (palette: NeutralPalette) => {
     if (!import.meta.client) return;
-    const app = useAppConfig() as any;
+    const app = appConfig;
     if (!app.ui) app.ui = {};
     const effectivePalette = resolveNeutralPalette(palette);
     const currentConfiguredNeutral = getCurrentConfiguredNeutral();
@@ -538,10 +537,10 @@ export function useUserPreferences() {
 
   let fetchPromise: Promise<void> | null = null;
 
-  const pushPreferences = async (prefs: UserPreferences) => {
+  const pushPreferences = async (prefs: Partial<UserPreferences>) => {
     const uid = authUserId.value;
     if (!uid) {
-      return;
+      return false;
     }
     // Capture sequence for this request and mark saving state for the latest write
     const seq = ++writeSeq.value;
@@ -553,7 +552,9 @@ export function useUserPreferences() {
       });
       // Ignore stale/out-of-order responses
       if (seq !== writeSeq.value) {
-        return;
+        // The request still reached the server successfully. A newer write now owns
+        // the shared state, so this is superseded work rather than a save failure.
+        return true;
       }
       // Trust local state as source of truth; only update server timestamp and cache
       manualUpdatedAt.value = response.updatedAt;
@@ -561,6 +562,7 @@ export function useUserPreferences() {
       if (import.meta.client) {
         writeLocalCache(uid, state.value, manualUpdatedAt.value);
       }
+      return true;
     } catch (error) {
       console.error('[useUserPreferences] Failed to persist preferences', error);
       captureHandledError(error, {
@@ -569,6 +571,7 @@ export function useUserPreferences() {
         level: 'error',
         statusCode: extractStatusCode(error)
       })
+      return false;
     } finally {
       // Only clear saving if this was the latest write
       if (seq === writeSeq.value) {
@@ -701,6 +704,36 @@ export function useUserPreferences() {
     return fetchPromise;
   };
 
+  let scheduledPersistTimer: ReturnType<typeof setTimeout> | null = null;
+  const cancelScheduledPersist = () => {
+    if (!scheduledPersistTimer) return;
+    clearTimeout(scheduledPersistTimer);
+    scheduledPersistTimer = null;
+  };
+  const runScheduledPersist = () => {
+    scheduledPersistTimer = null;
+    if (!import.meta.client) {
+      return;
+    }
+    const stamp = manualUpdatedAt.value ?? new Date().toISOString();
+    manualUpdatedAt.value = stamp;
+
+    const uid = authUserId.value;
+    if (!uid || isDemoMode.value) {
+      // During hydration/auth transitions (or demo mode), user can be temporarily unavailable.
+      // Keep local state and push to server once we have a real user session.
+      pendingServerPush.value = true;
+      return;
+    }
+
+    writeLocalCache(uid, state.value, stamp);
+    void pushPreferences(state.value);
+  };
+  const schedulePersist = () => {
+    cancelScheduledPersist();
+    scheduledPersistTimer = setTimeout(runScheduledPersist, 600);
+  };
+
   const sideEffectsKey = '__trackerUserPreferencesSideEffectsAttached';
   const shouldAttachSideEffects = import.meta.client && !(nuxtApp as any)[sideEffectsKey];
   if (shouldAttachSideEffects) {
@@ -756,26 +789,31 @@ export function useUserPreferences() {
       },
       { immediate: true }
     );
+
+    const refreshWhenActive = () => {
+      if (document.visibilityState !== 'visible' || isDemoMode.value || isDirty.value || isSaving.value) return;
+      void loadFromServer();
+    };
+    const syncFromAnotherTab = (event: StorageEvent) => {
+      const uid = authUserId.value;
+      if (!uid || event.key !== localCacheKeyForUser(uid) || isDirty.value || isSaving.value) return;
+      const cached = readLocalCache(uid);
+      if (!cached) return;
+      if (cached.updatedAt && manualUpdatedAt.value && cached.updatedAt <= manualUpdatedAt.value) return;
+      applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
+    };
+
+    window.addEventListener('focus', refreshWhenActive);
+    document.addEventListener('visibilitychange', refreshWhenActive);
+    window.addEventListener('storage', syncFromAnotherTab);
+    const removeBrowserSyncListeners = () => {
+      cancelScheduledPersist();
+      window.removeEventListener('focus', refreshWhenActive);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+      window.removeEventListener('storage', syncFromAnotherTab);
+    };
+    import.meta.hot?.dispose(removeBrowserSyncListeners);
   }
-
-  const schedulePersist = useDebounceFn(() => {
-    if (!import.meta.client) {
-      return;
-    }
-    const stamp = manualUpdatedAt.value ?? new Date().toISOString();
-    manualUpdatedAt.value = stamp;
-
-    const uid = authUserId.value;
-    if (!uid || isDemoMode.value) {
-      // During hydration/auth transitions (or demo mode), user can be temporarily unavailable.
-      // Keep local state and push to server once we have a real user session.
-      pendingServerPush.value = true;
-      return;
-    }
-
-    writeLocalCache(uid, state.value, stamp);
-    pushPreferences(state.value);
-  }, 600);
 
   if (shouldAttachSideEffects) {
     watch(
@@ -866,8 +904,11 @@ export function useUserPreferences() {
   };
 
   const setJournalSortOrder = (value: JournalSortOrder) => {
-    if (state.value.journalSortOrder === value) return;
-    state.value = { ...state.value, journalSortOrder: value };
+    const key = state.value.journalMobileView === 'calendar'
+      ? 'journalCalendarSortOrder'
+      : 'journalListSortOrder';
+    if (state.value[key] === value && state.value.journalSortOrder === value) return;
+    state.value = { ...state.value, [key]: value, journalSortOrder: value };
   };
 
   const setJournalCurrentMonthSummaryOpen = (value: boolean) => {
@@ -913,6 +954,11 @@ export function useUserPreferences() {
   const setHabitsSectionCollapse = (value: boolean) => {
     if (state.value.habitsSectionCollapse === value) return;
     state.value = { ...state.value, habitsSectionCollapse: value };
+  };
+
+  const setMobileHabitsDivideIntoSections = (value: boolean) => {
+    if (state.value.mobileHabitsDivideIntoSections === value) return;
+    state.value = { ...state.value, mobileHabitsDivideIntoSections: value };
   };
 
   const setHabitsShowStreakPill = (value: boolean) => {
@@ -1117,6 +1163,9 @@ export function useUserPreferences() {
       && currentValue.mode === nextValue.mode
       && currentValue.recentPreset === nextValue.recentPreset
       && currentValue.calendarYear === nextValue.calendarYear
+      && currentValue.mobileMode === nextValue.mobileMode
+      && currentValue.mobileRecentPreset === nextValue.mobileRecentPreset
+      && currentValue.mobileCalendarYear === nextValue.mobileCalendarYear
       && currentValue.showGoalLine === nextValue.showGoalLine
       && currentValue.showBarColors === nextValue.showBarColors
     ) {
@@ -1159,20 +1208,21 @@ export function useUserPreferences() {
     };
   };
 
-  const persistNow = async () => {
-    if (!import.meta.client) return;
+  const persistNow = async (patch?: Partial<UserPreferences>) => {
+    if (!import.meta.client) return false;
+    cancelScheduledPersist();
     const uid = authUserId.value;
     const stamp = new Date().toISOString();
     manualUpdatedAt.value = stamp;
 
     if (!uid || isDemoMode.value) {
       pendingServerPush.value = true;
-      return;
+      return true;
     }
 
     pendingServerPush.value = false;
     writeLocalCache(uid, state.value, stamp);
-    await pushPreferences(state.value);
+    return await pushPreferences(patch ?? state.value);
   };
 
   if (shouldAttachSideEffects) {
@@ -1208,13 +1258,18 @@ export function useUserPreferences() {
     displayName: computed(() => state.value.displayName),
     journalLayout: computed(() => state.value.journalLayout),
     journalMobileView: computed(() => state.value.journalMobileView),
-    journalSortOrder: computed(() => state.value.journalSortOrder),
+    journalListSortOrder: computed(() => state.value.journalListSortOrder),
+    journalCalendarSortOrder: computed(() => state.value.journalCalendarSortOrder),
+    journalSortOrder: computed(() => state.value.journalMobileView === 'calendar'
+      ? state.value.journalCalendarSortOrder
+      : state.value.journalListSortOrder),
     journalCurrentMonthSummaryOpen: computed(() => state.value.journalCurrentMonthSummaryOpen),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     weekStartsOn: computed(() => state.value.weekStartsOn),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
     habitsShowHistoryFooter: computed(() => state.value.habitsShowHistoryFooter),
     habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
+    mobileHabitsDivideIntoSections: computed(() => state.value.mobileHabitsDivideIntoSections),
     habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
     homeHabitsShowStatusFilters: computed(() => state.value.homeHabitsShowStatusFilters),
@@ -1263,6 +1318,7 @@ export function useUserPreferences() {
     setExpandMonthsWithData,
     setHabitsShowHistoryFooter,
     setHabitsSectionCollapse,
+    setMobileHabitsDivideIntoSections,
     setHabitsShowStreakPill,
     setHabitsUsePartialFill,
     setHomeHabitsShowStatusFilters,

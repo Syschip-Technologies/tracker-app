@@ -93,3 +93,14 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - For one-off component adjustments, set the `ui` prop directly or extend a slot class rather than adding new CSS.
 - Layouts/components should expose props for state (e.g., save indicator, active tab) and rely on Nuxt UI + tokens for appearance.
 - Keep `main.css` for tokens and shell/layout utilities: sticky header container, grid scaffolding, reusable utility classes. Add CSS there only when Nuxt UI props and inline Tailwind classes are not viable.
+
+## OMP agent orchestration
+
+- The root owns requirements, architecture, integration, and final review. Optimize for speed and root-token efficiency without compromising correctness.
+- Delegate early. Do only enough reconnaissance to identify a safe, well-scoped slice; do not fully analyze or plan the whole issue first.
+- Workers own implementation, focused testing, debugging, and correction of their slice. Skip project-wide formatters, linters, and tests unless necessary.
+- Use rolling asynchronous delegation: launch workers as soon as their scope is clear, then continue useful root work or identify the next slice. Do not wait to form batches.
+- Give workers only the context they need: objective, relevant paths/context, constraints/interfaces and acceptance criteria. Let workers determine implementation details. 
+- Review/integrate worker results as they arrive. Run final cross-cutting review and applicable project-level verification once in a token efficient manner.
+- Keep ambiguous decisions and shared integration boundaries with the root. Avoid overlapping file ownership where practical.
+- Do not poll or wait while useful root work remains. Reuse an existing worker via `hub` when follow-up belongs to its context.

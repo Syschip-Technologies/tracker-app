@@ -1,16 +1,125 @@
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
 
+const emit = defineEmits<{
+  'close:prevent': []
+}>()
+
 const props = withDefaults(defineProps<{
   title?: string
   description?: string
   dismissible?: boolean
+  layer?: number
+  avoidTabBar?: boolean
+  headerTone?: 'surface' | 'ledger'
+  roomyBottom?: boolean
 }>(), {
-  dismissible: true
+  dismissible: true,
+  layer: 100,
+  avoidTabBar: true,
+  headerTone: 'surface',
+  roomyBottom: false
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile sheet')
 const accessibleDescription = computed(() => props.description || 'Bottom sheet dialog')
+const { visible: keyboardVisible } = useNativeKeyboardState()
+const nativePlatform = getCapacitorNativePlatform()
+const gestureSurface = ref<HTMLElement | null>(null)
+let pendingOutsideDismissal = false
+let outsideDismissTimer: number | undefined
+let outsideClickListener: ((event: MouseEvent) => void) | undefined
+
+const clearOutsideDismissal = () => {
+  if (outsideDismissTimer !== undefined) {
+    window.clearTimeout(outsideDismissTimer)
+    outsideDismissTimer = undefined
+  }
+  if (outsideClickListener) {
+    document.removeEventListener('click', outsideClickListener, true)
+    outsideClickListener = undefined
+  }
+  pendingOutsideDismissal = false
+}
+
+const requestDismiss = () => {
+  if (props.dismissible) {
+    open.value = false
+    return
+  }
+  emit('close:prevent')
+}
+
+const completeOutsideDismissal = () => {
+  clearOutsideDismissal()
+  if (open.value) requestDismiss()
+}
+
+const consumeOutsideClick = () => {
+  outsideClickListener = (event) => {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    completeOutsideDismissal()
+  }
+  document.addEventListener('click', outsideClickListener, { capture: true, once: true })
+}
+
+const onPointerDownOutside = (event: CustomEvent<{ originalEvent: PointerEvent }>) => {
+  event.preventDefault()
+  if (pendingOutsideDismissal) return
+  const originalEvent = event.detail.originalEvent
+  originalEvent.preventDefault()
+  originalEvent.stopPropagation()
+  originalEvent.stopImmediatePropagation()
+  pendingOutsideDismissal = true
+  consumeOutsideClick()
+  outsideDismissTimer = window.setTimeout(completeOutsideDismissal, 350)
+}
+
+const onClosePrevent = () => {
+  if (pendingOutsideDismissal) return
+  requestDismiss()
+}
+
+watch(open, (isOpen) => {
+  if (!isOpen) clearOutsideDismissal()
+})
+onBeforeUnmount(clearOutsideDismissal)
+
+useMobileOverlayBack(open, requestDismiss)
+const { direction: gestureDirection, offset: gestureOffset } = useVerticalSheetGesture({
+  surface: gestureSurface,
+  enabled: computed(() => open.value && props.dismissible && !keyboardVisible.value),
+  allowedDirections: ['down'],
+  exclude: 'input, textarea, select, video, [contenteditable="true"], [role="slider"], [data-reorder-handle]',
+  onCommit: requestDismiss
+})
+
+const keyboardHeight = computed(() => nativePlatform === 'ios'
+  ? 'calc(100dvh - var(--native-safe-area-top) - var(--native-keyboard-height))'
+  : 'calc(100dvh - var(--native-safe-area-top))')
+const contentStyle = computed(() => keyboardVisible.value
+  ? { height: keyboardHeight.value }
+  : undefined)
+const sheetMaxHeightClass = computed(() => props.avoidTabBar
+  ? '!max-h-[calc(100dvh-var(--mobile-tabbar-height)-var(--mobile-tabbar-overhang)-var(--mobile-home-indicator-height)-var(--native-safe-area-bottom))]'
+  : '!max-h-[calc(100dvh-var(--native-safe-area-top))]')
+const sheetUi = computed(() => {
+  const zIndex = props.layer >= 120
+    ? { overlay: 'z-[120]', content: 'z-[121]' }
+    : props.layer >= 110
+      ? { overlay: 'z-[110]', content: 'z-[111]' }
+      : { overlay: 'z-[100]', content: 'z-[101]' }
+  const position = keyboardVisible.value
+    ? '!top-[var(--native-safe-area-top)] !bottom-auto h-auto min-h-0 max-h-none rounded-none'
+    : props.avoidTabBar
+      ? '!bottom-[calc(var(--mobile-tabbar-height)+var(--mobile-tabbar-overhang)+var(--mobile-home-indicator-height)+var(--native-safe-area-bottom))] !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+      : '!bottom-0 !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+  return {
+    overlay: `bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px] ${zIndex.overlay}`,
+    content: `!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden mobile-surface-boundary-top bg-[color:var(--mobile-ledger-card)] p-0 sm:max-w-none ${position} ${keyboardVisible.value ? '' : sheetMaxHeightClass.value} ${zIndex.content}`
+  }
+})
 </script>
 
 <template>
@@ -18,36 +127,79 @@ const accessibleDescription = computed(() => props.description || 'Bottom sheet 
     v-model:open="open"
     :title="accessibleTitle"
     :description="accessibleDescription"
-    :dismissible="props.dismissible"
+    :dismissible="false"
     :close="false"
-    :ui="{
-      overlay: 'bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
-      content: '!fixed !bottom-0 !left-0 !right-0 !top-auto max-h-[88dvh] w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-b-none rounded-t-[var(--mobile-sheet-radius)] border-t border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-0 sm:max-w-none'
-    }"
+    :content="{ onPointerDownOutside }"
+    :ui="sheetUi"
+    @close:prevent="onClosePrevent"
   >
     <template #content>
-      <div class="flex max-h-[88dvh] flex-col">
-        <div class="mx-auto mt-2 h-1 w-10 rounded-full bg-[color:var(--mobile-ledger-border)]" aria-hidden="true" />
-        <div v-if="props.title || props.description || $slots.actions" class="px-[var(--mobile-page-x)] pt-3">
-          <div class="flex min-h-11 items-start gap-3">
-            <div class="min-w-0 flex-1">
-              <h2 v-if="props.title" class="font-display text-lg font-extrabold text-[color:var(--mobile-ledger-heading)]">
-                {{ props.title }}
-              </h2>
-              <p v-if="props.description" class="mt-1 text-sm text-[color:var(--mobile-ledger-text)]">
-                {{ props.description }}
-              </p>
+      <div
+        ref="gestureSurface"
+        class="flex h-full w-full min-h-0 flex-col"
+        :class="[
+          keyboardVisible ? '' : sheetMaxHeightClass,
+          gestureDirection ? 'transition-none' : 'transition-transform duration-200 ease-out motion-reduce:transition-none'
+        ]"
+        :style="[
+          contentStyle,
+          gestureOffset ? { transform: `translateY(${gestureOffset}px)` } : undefined
+        ]"
+      >
+        <div
+          class="shrink-0"
+          :class="props.headerTone === 'ledger' ? 'border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]' : ''"
+        >
+          <div class="pt-2">
+            <div
+              class="mx-auto h-1 w-10 rounded-full"
+              :class="props.headerTone === 'ledger' ? 'bg-[color:var(--mobile-ledger-header-muted)] opacity-50' : 'bg-[color:var(--mobile-ledger-border)]'"
+              aria-hidden="true"
+            />
+          </div>
+          <div
+            v-if="props.title || props.description || $slots.actions"
+            class="relative px-[var(--mobile-page-x)] pb-3 pt-2"
+          >
+            <div class="flex min-h-9 items-center gap-3">
+              <div class="min-w-0 flex-1">
+                <h2
+                  v-if="props.title"
+                  class="font-display text-base font-extrabold"
+                  :class="props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-text)]' : 'text-[color:var(--mobile-ledger-heading)]'"
+                >
+                  {{ props.title }}
+                </h2>
+                <p
+                  v-if="props.description"
+                  class="mt-1 text-sm"
+                  :class="props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-muted)]' : 'text-[color:var(--mobile-ledger-text)]'"
+                >
+                  {{ props.description }}
+                </p>
+              </div>
+              <div v-if="$slots.actions" class="shrink-0"><slot name="actions" /></div>
             </div>
-            <slot name="actions" />
           </div>
         </div>
-        <div class="min-h-0 flex-1 overflow-y-auto px-[var(--mobile-page-x)] pb-4">
-          <slot />
+        <div class="relative min-h-0 flex-1">
+          <div
+            class="mobile-bottom-sheet-scroll h-full min-h-0 overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
+            :class="$slots.footer
+              ? (props.roomyBottom ? 'pb-3' : 'pb-4')
+              : (props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]' : 'pb-[max(1rem,var(--native-safe-area-bottom))]')"
+          >
+            <slot />
+          </div>
         </div>
-        <div v-if="$slots.footer" class="shrink-0 px-[var(--mobile-page-x)] pb-[max(1rem,var(--native-safe-area-bottom))]">
+        <div
+          v-if="$slots.footer"
+          class="mobile-surface-footer shrink-0 px-[var(--mobile-page-x)] pt-3 text-[color:var(--mobile-ledger-text)]"
+          :class="props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]' : 'pb-[max(1rem,var(--native-safe-area-bottom))]'"
+        >
           <slot name="footer" />
         </div>
       </div>
     </template>
   </UModal>
-</template>
+ </template>

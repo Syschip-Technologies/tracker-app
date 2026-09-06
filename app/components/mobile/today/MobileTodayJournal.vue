@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal'
+import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal'
 import type { HomeJournalAccent } from '~/utils/homeAccent'
-import { journalOutlineStyle, journalSelectedStyle } from '~/utils/journalUi'
 
 const props = defineProps<{
   summary: string
@@ -17,6 +16,7 @@ const emit = defineEmits<{
 }>()
 
 const activeSeriesId = ref('')
+const haptics = useNativeHaptics()
 const summaryTextarea = useTemplateRef<HTMLTextAreaElement>('summary-textarea')
 let summaryResizeObserver: ResizeObserver | null = null
 let summaryResizeFrame: number | null = null
@@ -31,19 +31,10 @@ const selectedOption = (series: JournalStatusSeries) => (
   series.options.find((option) => option.id === props.selections[series.id]) ?? null
 )
 
-const statusSummaryStyle = (series: JournalStatusSeries) => {
-  const option = selectedOption(series)
-  return option ? journalSelectedStyle(option.swatch) : undefined
-}
-
 const journalCardStyle = computed(() => ({
   '--mobile-today-journal-accent': props.accent?.colorValue ?? 'transparent',
-  '--mobile-today-journal-header-accent': props.accent?.colorValue ?? 'var(--mobile-today-card-header)'
+  '--mobile-today-journal-header-accent': props.accent?.colorValue ?? 'transparent'
 }))
-
-const statusOptionStyle = (swatch: JournalSwatch, selected: boolean) => (
-  selected ? journalSelectedStyle(swatch) : journalOutlineStyle(swatch)
-)
 
 const resizeSummaryTextarea = () => {
   if (!import.meta.client || !summaryTextarea.value) return
@@ -114,7 +105,7 @@ onBeforeUnmount(() => {
 
 const chooseSeries = (seriesId: string) => {
   activeSeriesId.value = activeSeriesId.value === seriesId ? '' : seriesId
-  void useNativeHaptics().selection()
+  void haptics.selection()
 }
 
 const chooseOption = (optionId: string) => {
@@ -122,7 +113,7 @@ const chooseOption = (optionId: string) => {
   const nextOptionId = props.selections[activeSeries.value.id] === optionId ? null : optionId
   emit('selectStatus', activeSeries.value.id, nextOptionId)
   activeSeriesId.value = ''
-  void useNativeHaptics().selection()
+  void haptics.selection()
 }
 </script>
 
@@ -130,15 +121,16 @@ const chooseOption = (optionId: string) => {
   <MobileLedgerCard
     label="Journal"
     icon="i-lucide-notebook-pen"
-    class="mobile-today-journal home-dashboard-card"
+    context="today-journal"
+    class="home-dashboard-card"
     :data-swatch="props.accent?.swatch ?? 'neutral'"
     :style="journalCardStyle"
   >
     <template #action>
-      <div class="mobile-today-journal-actions">
+      <div class="flex min-h-10 items-center justify-end gap-1">
         <button
           type="button"
-          class="mobile-today-card-action"
+          class="inline-flex size-10 items-center justify-center rounded-lg text-[color:var(--mobile-today-journal-header-icon,var(--mobile-today-accent))] focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
           aria-label="Add journal details"
           title="Add journal details"
           @click="emit('openDetails')"
@@ -148,66 +140,66 @@ const chooseOption = (optionId: string) => {
       </div>
     </template>
 
-    <textarea
-      ref="summary-textarea"
-      :value="props.summary"
-      class="mobile-today-summary"
-      rows="2"
-      maxlength="500"
-      placeholder="What's on your mind..."
-      aria-label="Today summary"
-      @input="handleSummaryInput"
-    />
+    <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-transparent">
+      <textarea
+        ref="summary-textarea"
+        :value="props.summary"
+        class="mobile-day-summary-input block w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2.5 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+        rows="1"
+        maxlength="500"
+        placeholder="How was your day?"
+        aria-label="Today summary"
+        @input="handleSummaryInput"
+      />
+    </section>
 
     <ClientOnly>
-      <div v-if="props.series.length" class="mobile-today-statuses">
+      <div v-if="props.series.length" class="px-3 pb-[11px] pt-[9px]">
         <div
-          class="mobile-today-status-summaries"
+          class="flex flex-wrap items-center gap-1"
           aria-label="Daily statuses"
         >
-          <button
+          <MobileJournalMetadataTrigger
             v-for="item in props.series"
             :key="item.id"
-            type="button"
-            class="mobile-today-status-summary"
-            :class="{ 'mobile-today-status-summary-unset': !selectedOption(item) }"
+            density="compact"
+            :label="item.label"
+            :value="selectedOption(item)?.label"
+            :swatch="selectedOption(item)?.swatch"
             :aria-expanded="activeSeries?.id === item.id"
+            :aria-label="selectedOption(item) ? `${item.label}: ${selectedOption(item)?.label}` : `Choose ${item.label}`"
             :data-active="activeSeries?.id === item.id"
-            :style="statusSummaryStyle(item)"
             @click="chooseSeries(item.id)"
-          >
-            <span class="mobile-today-status-kind">{{ item.label }}</span>
-            <template v-if="selectedOption(item)">
-              <span class="mobile-today-set-dot" aria-hidden="true" />
-              <span>{{ selectedOption(item)?.label }}</span>
-            </template>
-            <UIcon v-else name="i-lucide-plus" class="size-3" aria-hidden="true" />
-          </button>
+          />
         </div>
         <Transition name="mobile-status-options">
           <div
             v-if="activeSeries"
-            class="mobile-today-status-options"
+            class="flex min-h-[34px] flex-wrap items-center justify-start gap-1.5 pt-2"
             role="radiogroup"
             :aria-label="`${activeSeries.label} value`"
           >
-            <button
+            <MobileJournalMetadataOption
               v-for="option in activeSeries.options.slice(0, 5)"
               :key="option.id"
-              type="button"
-              class="rounded-sm"
+              density="compact"
+              :label="option.label"
+              :swatch="option.swatch"
+              :selected="props.selections[activeSeries.id] === option.id"
               role="radio"
-              :data-swatch="option.swatch"
-              :data-selected="props.selections[activeSeries.id] === option.id"
               :aria-checked="props.selections[activeSeries.id] === option.id"
-              :style="statusOptionStyle(option.swatch, props.selections[activeSeries.id] === option.id)"
               @click="chooseOption(option.id)"
-            >
-              {{ option.label }}
-            </button>
+            />
           </div>
         </Transition>
       </div>
     </ClientOnly>
   </MobileLedgerCard>
 </template>
+
+<style scoped>
+.mobile-status-options-enter-active,
+.mobile-status-options-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
+.mobile-status-options-enter-from,
+.mobile-status-options-leave-to { opacity: 0; transform: translateY(-3px); }
+</style>

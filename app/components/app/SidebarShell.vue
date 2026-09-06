@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { resolveThemeMode } from '~~/lib/utils/themePreferences';
+import type { JournalSearchResult } from '~/composables/useJournalSearch';
 
 withDefaults(defineProps<{
   // start expanded as per spec
@@ -31,9 +32,14 @@ const openSearchModal = () => {
   searchModalOpen.value = true;
 };
 
-const handleSearchSelect = (dateKey: string) => {
-  if (!dateKey) return;
-  window.dispatchEvent(new CustomEvent('journal:go-to-day', { detail: dateKey }));
+const handleSearchSelect = (result: JournalSearchResult) => {
+  if (!result.date) return;
+  window.dispatchEvent(new CustomEvent('journal:go-to-day', {
+    detail: {
+      date: result.date,
+      panel: result.matchKind === 'journal' ? 'journal' : 'overview'
+    }
+  }));
 };
 
 // Sidebar behavior (derive from persisted preference)
@@ -436,11 +442,9 @@ watch(sidebarWidth, () => {
 	                    :max="todayIso"
 	                    aria-label="Select day to edit"
 	                  />
-                  <UButton
+                  <AppButton
                     icon="i-lucide-arrow-right"
-                    class="app-soft-primary-action w-full justify-center rounded-full border"
-                    color="neutral"
-                    variant="outline"
+                    class="w-full justify-center rounded-full"
                     size="xs"
                     :disabled="!editDayInput"
                     @click="submitEditDay"
@@ -661,3 +665,18 @@ watch(sidebarWidth, () => {
 
   <JournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
 </template>
+
+<style src="./sidebar-shell.css"></style>
+
+<style scoped>
+/* Sidebar shell slide / fade transition */
+.sidebar-fade-enter-active,
+.sidebar-fade-leave-active {
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.sidebar-fade-enter-from,
+.sidebar-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+</style>

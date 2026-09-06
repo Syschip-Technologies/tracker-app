@@ -1,5 +1,5 @@
-import type { Habit, HabitEntry } from './habits';
-import { getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from './habitProgress';
+import { isSingleDayBinaryHabit, type Habit, type HabitEntry } from './habits';
+import { formatSingleDayBinaryProgressLabel, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from './habitProgress';
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeTone } from './home';
 import { formatNumberTrim, formatTimeProgressDuration } from './timeDisplay';
 
@@ -68,19 +68,6 @@ function formatCompactNumber(value: number): string {
   return formatNumberTrim(value, 1);
 }
 
-function isSingleCheckAvoidHabit(habit: Habit): boolean {
-  const config = habit.currentConfig;
-  return Boolean(
-    config?.trackingMode === 'boolean'
-    && config.boolean
-    && config.boolean.oncePerDay
-    && (config.boolean.count || 1) === 1
-    && (config.boolean.interval || 1) === 1
-    && config.boolean.unit === 'day'
-    && normalizeHabitDirection(config.direction) === 'at-most'
-  );
-}
-
 function compactValueTokenForHabit(habit: Habit, value: number): CompactValueToken {
   const config = habit.currentConfig;
   if (!config) {
@@ -120,7 +107,15 @@ function formatCompactToken(token: CompactValueToken, includeHint = true): strin
   return `${token.text}${hint.length <= 1 ? '' : ' '}${hint}`;
 }
 
-export function formatHomeHabitProgressLabel(habit: Habit, actual: number, required: number | null): string {
+export function formatHomeHabitProgressLabel(
+  habit: Habit,
+  actual: number,
+  required: number | null,
+  hasReports: boolean
+): string {
+  const binaryLabel = formatSingleDayBinaryProgressLabel(habit, actual, hasReports);
+  if (binaryLabel) return binaryLabel;
+
   const direction = normalizeHabitDirection(habit.currentConfig?.direction);
 
   if (required == null) {
@@ -128,9 +123,6 @@ export function formatHomeHabitProgressLabel(habit: Habit, actual: number, requi
   }
 
   if (direction === 'at-most' && required <= 0) {
-    if (isSingleCheckAvoidHabit(habit)) {
-      return actual > 0 ? 'Logged' : 'Clear';
-    }
     return formatCompactToken(compactValueTokenForHabit(habit, actual));
   }
 
@@ -176,8 +168,8 @@ function isBoundedAtLeastBinaryGoal(habit: Habit): boolean {
 function isBoundedAtMostBinaryGoal(habit: Habit): boolean {
   const config = habit.currentConfig;
   if (!config || config.trackingMode !== 'boolean' || !config.boolean) return false;
-  if (!config.boolean.oncePerDay) return false;
-  return normalizeHabitDirection(config.direction) === 'at-most';
+  return isSingleDayBinaryHabit(habit)
+    && normalizeHabitDirection(config.direction) === 'at-most';
 }
 
 export function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
@@ -544,7 +536,7 @@ export function toHomeHabitSummaryItem(
     bucket: status.bucket,
     outlineTone: outlineToneForHabit(status),
     progressFill: progress.fill,
-    progressLabel: formatHomeHabitProgressLabel(habit, progress.actual, progress.required),
+    progressLabel: formatHomeHabitProgressLabel(habit, progress.actual, progress.required, progress.hasReports),
     progressTone: progressToneForHabit(habit, progress.actual, progress.color)
   };
 }

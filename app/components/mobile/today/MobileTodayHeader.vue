@@ -37,28 +37,32 @@ const phaseColor = (colorKey: string) => {
 </script>
 
 <template>
-  <header class="mobile-today-header" :data-has-phases="props.phases.length > 0">
-    <h1 class="mobile-today-date-block" :data-layout="dateLayout" :aria-label="`${props.weekday}, ${props.date}`">
-      <span>{{ props.weekday }}</span>
-      <time>{{ compactDate }}</time>
-    </h1>
-    <nav
-      v-if="props.phases.length"
-      class="mobile-today-phases"
-      :data-layout="phaseGridMode"
-      aria-label="Active phases"
-    >
-      <NuxtLink
-        v-for="phase in props.phases"
-        :key="phase.id"
-        :to="storyDestination"
-        class="mobile-today-phase"
-        :data-long="isLongPhase(phase.title)"
-        :style="{ '--mobile-phase-color': phaseColor(phase.colorKey) }"
+  <header class="mobile-today-header mobile-root-tab-header mobile-root-tab-header--edge" :data-has-phases="props.phases.length > 0">
+    <div class="mobile-today-header-inner mobile-root-tab-header-inner">
+      <h1 class="mobile-today-date-block" :data-layout="dateLayout" :aria-label="`${props.weekday}, ${props.date}`">
+        <span>{{ props.weekday }}</span>
+        <time>{{ compactDate }}</time>
+      </h1>
+      <nav
+        v-if="props.phases.length"
+        class="mobile-today-phases"
+        :data-layout="phaseGridMode"
+        aria-label="Active phases"
       >
-        <span class="mobile-today-phase-marker" aria-hidden="true" />
-        <span>{{ phase.title }}</span>
-      </NuxtLink>
-    </nav>
+        <NuxtLink
+          v-for="phase in props.phases"
+          :key="phase.id"
+          :to="storyDestination"
+          class="mobile-today-phase"
+          :data-long="isLongPhase(phase.title)"
+          :style="{ '--mobile-phase-color': phaseColor(phase.colorKey) }"
+        >
+          <span class="mobile-today-phase-marker" aria-hidden="true" />
+          <span>{{ phase.title }}</span>
+        </NuxtLink>
+      </nav>
+    </div>
   </header>
 </template>
+
+<style scoped src="./mobile-today-header.css"></style>

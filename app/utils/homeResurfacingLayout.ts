@@ -94,6 +94,10 @@ export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | nul
           : frameRatio > 1.35
             ? 54
             : 42;
+  // A height-derived maximum makes portrait cards collapse too narrowly on
+  // ordinary desktop viewports. Preserve a readable photo column and let the
+  // home container query stack the dashboard before this minimum can collide.
+  const targetMinRem = presentation.mode === 'single' && frameRatio < 0.9 ? 28 : 24;
 
   return {
     '--resurface-frame-ratio': String(frameRatio),
@@ -105,9 +109,9 @@ export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | nul
     '--resurface-feature-col': `${firstRatio}fr`,
     '--resurface-side-col': `${Math.max(0.7, ((secondRatio + thirdRatio) / 2) / 2)}fr`,
     '--resurface-photo-chrome': `${chromeRem}rem`,
-    '--resurface-card-min-width': 'min(100%, 22rem)',
+    '--resurface-card-min-width': `${targetMinRem}rem`,
     '--resurface-card-target-max': `${targetMaxRem}rem`,
     '--resurface-media-max-height': 'calc(100svh - var(--app-header-h, 56px) - var(--resurface-photo-chrome))',
-    '--resurface-card-max-width': `min(100%, var(--resurface-card-target-max), calc((100svh - var(--app-header-h, 56px) - var(--resurface-photo-chrome)) * ${frameRatio}))`
+    '--resurface-card-max-width': `max(min(100%, var(--resurface-card-min-width)), min(100%, var(--resurface-card-target-max), calc((100svh - var(--app-header-h, 56px) - var(--resurface-photo-chrome)) * ${frameRatio})))`
   };
 }

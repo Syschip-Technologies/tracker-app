@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DayEntry } from '~~/lib/domain/appData'
-import type { JournalStatusSeries, JournalTag, JournalSwatch } from '~~/lib/domain/journal'
-import { findJournalStatusOption } from '~~/lib/domain/journal'
+import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
+import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
 import { journalSwatchColorValue } from '~/utils/journalUi'
 
 const props = defineProps<{
@@ -14,6 +14,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ open: [dateKey: string] }>()
+const { journalCardStatusColoringMode, journalCardTintStatusSeriesId } = useUserPreferences()
 
 const date = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
 const weekday = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' }).format(date.value))
@@ -27,23 +28,22 @@ const accessibleDate = computed(() => new Intl.DateTimeFormat(undefined, {
   timeZone: 'UTC'
 }).format(date.value))
 
-const selectedStatus = computed(() => {
-  for (const series of props.statusSeries) {
-    const optionId = props.entry?.statusSelections?.[series.id]
-    if (!optionId) continue
-    const option = findJournalStatusOption(props.statusSeries, series.id, optionId)
-    if (option) return option
-  }
-  return null
-})
-
-const legacySwatch = computed<JournalSwatch | null>(() => {
-  if (props.entry?.color === 'green') return 'green'
-  if (props.entry?.color === 'yellow') return 'amber'
-  if (props.entry?.color === 'red') return 'rose'
-  return null
-})
-const badgeSwatch = computed(() => selectedStatus.value?.swatch ?? legacySwatch.value)
+const showStatusDots = computed(() => ['dots', 'both'].includes(journalCardStatusColoringMode.value))
+const useStatusTint = computed(() => ['tint', 'both'].includes(journalCardStatusColoringMode.value))
+const tintStatus = computed(() => resolveJournalStatusTint({
+  color: props.entry?.color,
+  statusSeries: props.statusSeries,
+  statusSelections: props.entry?.statusSelections,
+  preferredSeriesId: journalCardTintStatusSeriesId.value
+}))
+const statusDots = computed(() => getJournalMetadataItems({
+  color: props.entry?.color,
+  statusSeries: props.statusSeries,
+  tags: [],
+  statusSelections: props.entry?.statusSelections,
+  tagIds: []
+}).filter(item => item.kind === 'status'))
+const badgeSwatch = computed(() => useStatusTint.value ? tintStatus.value?.swatch ?? null : null)
 const badgeStyle = computed(() => {
   if (!badgeSwatch.value) {
     return {
@@ -78,6 +78,7 @@ const visibleTags = computed(() => {
   <div :class="props.compact ? 'min-w-0 flex-1' : undefined">
     <button
       type="button"
+      data-journal-day
       class="relative flex w-full items-center overflow-hidden active:bg-[color:var(--mobile-ledger-field)]"
       :class="[
         props.compact ? 'min-h-14 justify-center px-1 py-2 text-center' : 'min-h-[78px] gap-3 px-3.5 py-3 text-left',
@@ -110,7 +111,20 @@ const visibleTags = computed(() => {
             <span v-else>{{ summaryText }}</span>
             <span v-if="isPlaceholder" class="sr-only">No entry</span>
           </p>
-          <div v-if="visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
+          <div v-if="(showStatusDots && statusDots.length) || visibleTags.length || (props.entry?.mediaCount ?? 0)" class="mt-1.5 flex items-center gap-1.5">
+            <span
+              v-if="showStatusDots && statusDots.length"
+              class="inline-flex items-center gap-0.5"
+              :aria-label="statusDots.map(item => item.label).join(', ')"
+            >
+              <span
+                v-for="item in statusDots.slice(0, 3)"
+                :key="item.id"
+                class="size-1.5 rounded-full"
+                :style="{ backgroundColor: journalSwatchColorValue(item.swatch) }"
+                aria-hidden="true"
+              />
+            </span>
             <span
               v-for="tag in visibleTags"
               :key="tag.id"
@@ -120,7 +134,7 @@ const visibleTags = computed(() => {
               {{ tag.label }}
             </span>
             <span v-if="(props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
-              <UIcon name="i-lucide-images" class="size-3" />{{ props.entry?.mediaCount }}
+              <UIcon name="i-lucide-camera" class="size-3" />{{ props.entry?.mediaCount }}
             </span>
           </div>
         </div>

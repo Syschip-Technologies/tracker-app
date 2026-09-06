@@ -8,6 +8,8 @@ const props = defineProps<{
   journal: HomeJournalCardModel;
   summaryDraft: string;
   draftStatusSelections: JournalStatusSelections;
+  statusSeries: JournalStatusSeries[];
+  tintStatusSeriesId: string | null;
   visibleStatusSeries: JournalStatusSeries[];
   hiddenStatusSeriesCount: number;
   hasSavedCardState: boolean;
@@ -28,11 +30,10 @@ const statusGrid = ref<HTMLElement | null>(null);
 const statusGridHasPairedColumns = ref(false);
 let statusGridResizeObserver: ResizeObserver | null = null;
 
-const { journalCardStatusColoringMode, journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
 const savedButtonClass = computed(() => {
   return props.isSaving
-    ? 'home-journal-save-state-action--saving'
-    : 'home-journal-save-state-action--saved';
+    ? 'text-[color:var(--home-journal-saving-text)]'
+    : 'text-[color:var(--home-journal-saved-text)]';
 });
 
 const canSaveQuickEntry = computed(() => {
@@ -41,14 +42,11 @@ const canSaveQuickEntry = computed(() => {
 
 const activeStatusTint = computed(() => resolveHomeJournalAccent({
   color: props.journal.color,
-  statusSeries: journalStatusSeries.value,
+  statusSeries: props.statusSeries,
   statusSelections: props.draftStatusSelections,
-  preferredSeriesId: journalCardTintStatusSeriesId.value
+  preferredSeriesId: props.tintStatusSeriesId
 }));
 const journalAccent = computed(() => {
-  if (journalCardStatusColoringMode.value !== 'tint' && journalCardStatusColoringMode.value !== 'both') {
-    return 'transparent';
-  }
   return activeStatusTint.value?.colorValue ?? 'transparent';
 });
 const journalCardStyle = computed<Record<string, string>>(() => {
@@ -113,7 +111,7 @@ onBeforeUnmount(() => {
     <template #header>
       <NuxtLink
         :to="pageTo"
-        class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="-ml-1 inline-flex min-h-6 items-center gap-1.5 rounded-full px-1 py-0.5 text-left align-middle transition-colors duration-150 hover:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus:outline-none focus-visible:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Journal page"
       >
         <UIcon name="i-lucide-book-marked" class="size-4 mr-1" />
@@ -128,8 +126,8 @@ onBeforeUnmount(() => {
         :model-value="summaryDraft"
         :rows="2"
         autoresize
-        placeholder="What's on your mind..."
-        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-sm px-4 py-3 text-base leading-relaxed !border-transparent !ring-0 shadow-none focus:!ring-0 focus-visible:!ring-0' }"
+        placeholder="How was your day?"
+        :ui="{ base: 'min-h-[3.5rem] w-full rounded-sm border-transparent bg-[color:var(--home-panel-input-bg)] px-4 py-3 text-base leading-relaxed shadow-none outline-none ring-0 focus:border-transparent focus:outline-none focus:ring-0 focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
@@ -191,7 +189,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             disabled
-            class="home-journal-save-state-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none opacity-100 shadow-none outline-none sm:min-w-[6.9rem]"
             :class="savedButtonClass"
           >
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
@@ -208,8 +206,8 @@ onBeforeUnmount(() => {
             color="neutral"
             variant="ghost"
             size="sm"
-            class="home-journal-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-            :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-muted shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-default focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-default focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-default focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+            :ui="{ trailingIcon: 'shrink-0' }"
             trailing-icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
             @click="emit('reset')"
@@ -223,9 +221,8 @@ onBeforeUnmount(() => {
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-journal-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-          :class="{ 'home-journal-primary-action--saving': isSaving }"
-          :ui="{ base: '!ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none' }"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-[color:var(--home-journal-save-text)] shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-[color:var(--home-journal-save-text)] focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-[color:var(--home-journal-save-text)] focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-[color:var(--home-journal-save-text)] focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+          :class="{ 'text-[color:var(--home-journal-saving-text)] hover:text-[color:var(--home-journal-saving-text)] focus:text-[color:var(--home-journal-saving-text)] focus-visible:text-[color:var(--home-journal-saving-text)]': isSaving }"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >
@@ -237,8 +234,8 @@ onBeforeUnmount(() => {
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-journal-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-md px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-          :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center whitespace-nowrap rounded-md border-0 bg-[color:var(--home-panel-secondary-action-bg)] px-4 text-xs font-semibold leading-none text-muted shadow-none outline-none transition-colors duration-[160ms] hover:bg-[color:var(--home-panel-secondary-action-hover)] hover:text-default focus:bg-[color:var(--home-panel-secondary-action-hover)] focus:text-default focus:outline-none focus-visible:bg-[color:var(--home-panel-secondary-action-hover)] focus-visible:text-default focus-visible:outline-none focus-visible:ring-0 sm:min-w-[6.9rem]"
+          :ui="{ trailingIcon: 'shrink-0' }"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"

@@ -1,0 +1,229 @@
+.mobile-ledger-card {
+  overflow: hidden;
+  border: 1px solid var(--mobile-ledger-border);
+  border-radius: var(--mobile-surface-radius);
+  background: var(--mobile-ledger-card);
+  box-shadow: var(--mobile-ledger-shadow);
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.mobile-ledger-card-header {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 8px;
+}
+
+.mobile-ledger-card-label {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--mobile-ledger-heading);
+}
+
+.mobile-ledger-card-label svg {
+  color: var(--ui-primary);
+}
+
+.mobile-ledger-card-action {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-primary);
+}
+
+.mobile-ledger-card-start-action {
+  flex: 0 0 auto;
+}
+
+.mobile-ledger-card-body {
+  padding: 0 12px 12px;
+}
+
+/* Explicit Today contexts keep this component's internal layout under its
+   own API instead of allowing a page stylesheet to reach into its slots. */
+.mobile-ledger-card.mobile-ledger-card--today,
+.mobile-ledger-card.mobile-ledger-card--today-journal {
+  --home-panel-bg: var(--mobile-today-card);
+  --home-panel-elevated-bg: var(--mobile-today-field);
+  --home-panel-input-bg: var(--mobile-today-field);
+  --home-story-tile-bg: var(--mobile-today-field);
+  --mobile-ledger-heading: var(--mobile-today-ink);
+  --mobile-ledger-text: var(--mobile-today-copy);
+  --mobile-ledger-muted: var(--mobile-today-muted);
+  --mobile-ledger-faint: color-mix(in srgb, var(--mobile-today-muted) 76%, white);
+  border-color: transparent;
+  background: var(--mobile-today-card);
+  box-shadow: var(--mobile-today-card-shadow);
+}
+
+.mobile-ledger-card--today > .mobile-ledger-card-header,
+.mobile-ledger-card--today-journal > .mobile-ledger-card-header {
+  min-height: 42px;
+  display: grid;
+  grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr);
+  gap: 6px;
+  padding: 1px 6px 0;
+  border-bottom: 0;
+  background: var(--mobile-today-card-header);
+}
+
+.mobile-ledger-card--today > .mobile-ledger-card-header > .mobile-ledger-card-label,
+.mobile-ledger-card--today-journal > .mobile-ledger-card-header > .mobile-ledger-card-label {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.mobile-ledger-card--today > .mobile-ledger-card-header > .mobile-ledger-card-action,
+.mobile-ledger-card--today-journal > .mobile-ledger-card-header > .mobile-ledger-card-action {
+  grid-column: 3;
+  justify-self: end;
+}
+
+:is(.mobile-ledger-card--today, .mobile-ledger-card--today-journal) .mobile-ledger-card-label {
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:is(.mobile-ledger-card--today, .mobile-ledger-card--today-journal) .mobile-ledger-card-label svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mobile-today-accent);
+}
+
+:is(.mobile-ledger-card--today, .mobile-ledger-card--today-journal) > .mobile-ledger-card-body {
+  padding: 0;
+}
+
+.mobile-ledger-card.mobile-ledger-card--today-journal {
+  --mobile-card-accent: var(--mobile-today-journal-accent);
+  --home-card-accent: var(--mobile-today-journal-accent);
+}
+
+.mobile-ledger-card--today-journal > .mobile-ledger-card-header {
+  min-height: 48px;
+  padding: 4px 6px;
+  color: var(--mobile-today-journal-header-text);
+}
+
+.mobile-ledger-card--today-journal[data-swatch]:not([data-swatch="neutral"]) {
+  --mobile-today-journal-header-text: var(--mobile-today-ink);
+  --mobile-today-journal-header-icon: color-mix(
+    in srgb,
+    var(--mobile-today-journal-header-accent) var(--mobile-today-journal-header-icon-strength),
+    var(--mobile-today-ink)
+  );
+}
+
+.mobile-ledger-card--today-journal[data-swatch]:not([data-swatch="neutral"]) > .mobile-ledger-card-header {
+  background: radial-gradient(
+    var(--home-card-accent-radial-x) var(--home-card-accent-radial-y) at 50% var(--home-card-accent-radial-focus-y),
+    color-mix(
+      in srgb,
+      var(--mobile-today-journal-header-accent) var(--mobile-today-journal-header-accent-top-strength),
+      var(--mobile-today-journal-header-surface-anchor)
+    ) 0%,
+    color-mix(
+      in srgb,
+      var(--mobile-today-journal-header-accent) var(--mobile-today-journal-header-accent-bottom-strength),
+      var(--mobile-today-journal-header-surface-anchor)
+    ) var(--home-card-accent-radial-midpoint),
+    var(--mobile-today-journal-header-surface-anchor) var(--home-card-accent-radial-end)
+  );
+}
+
+.mobile-ledger-card--today-journal > .mobile-ledger-card-header :is(.mobile-ledger-card-label, .mobile-ledger-card-label svg) {
+  color: var(--mobile-today-journal-header-text);
+}
+
+.mobile-ledger-card--today-journal[data-swatch]:not([data-swatch="neutral"]) > .mobile-ledger-card-header .mobile-ledger-card-label svg {
+  color: var(--mobile-today-journal-header-icon);
+}
+
+.mobile-ledger-card.mobile-ledger-card--today-resurfacing {
+  --home-panel-bg: var(--home-resurfacing-panel-bg);
+  --home-panel-elevated-bg: var(--home-resurfacing-panel-elevated-bg);
+  --home-panel-shadow: var(--home-resurfacing-panel-shadow);
+  --home-panel-highlight: var(--home-resurfacing-panel-highlight);
+  --home-panel-glass-top: var(--home-resurfacing-panel-glass-top);
+  --home-panel-glass-mid: var(--home-resurfacing-panel-glass-mid);
+  --home-panel-glass-bottom: var(--home-resurfacing-panel-glass-bottom);
+  border-color: transparent;
+  background: var(--home-dashboard-card-background);
+  box-shadow: var(--mobile-ledger-shadow), inset 0 1px 0 var(--home-panel-highlight), inset 0 -18px 28px -28px color-mix(in srgb, var(--home-panel-glass-bottom) 72%, transparent);
+}
+
+.mobile-ledger-card--today-resurfacing > .mobile-ledger-card-header {
+  min-height: 45px;
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) auto minmax(72px, 1fr);
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 0;
+}
+.mobile-ledger-card--today-resurfacing > .mobile-ledger-card-header > .mobile-ledger-card-label { grid-column: 2; justify-self: center; }
+.mobile-ledger-card--today-resurfacing > .mobile-ledger-card-header > .mobile-ledger-card-start-action { grid-column: 1; justify-self: start; }
+.mobile-ledger-card--today-resurfacing > .mobile-ledger-card-header > .mobile-ledger-card-action { grid-column: 3; justify-self: end; }
+.mobile-ledger-card--today-resurfacing .mobile-ledger-card-label {
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--mobile-ledger-heading);
+}
+.mobile-ledger-card--today-resurfacing .mobile-ledger-card-label svg { color: var(--mobile-ledger-heading); }
+.mobile-ledger-card--today-resurfacing > .mobile-ledger-card-body { padding: 13px; }
+.mobile-ledger-card--today-resurfacing[data-source-kind="journal-day"] > .mobile-ledger-card-body { padding-bottom: 17px; }
+@media (max-width: 380px) {
+  .mobile-ledger-card--today-resurfacing > .mobile-ledger-card-body { padding: 11px; }
+}
+
+html:not(.dark) :is(.mobile-ledger-card--today, .mobile-ledger-card--today-journal, .mobile-ledger-card--today-resurfacing) {
+  border-width: 0;
+}
+
+.mobile-ledger-card .mobile-state {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mobile-ledger-card-status {
+  --mobile-card-accent: var(--color-green-500);
+  border-color: color-mix(in srgb, var(--mobile-card-accent) 24%, var(--mobile-ledger-border));
+  background: radial-gradient(130% 125% at 50% 42%, color-mix(in srgb, var(--mobile-card-accent) 15%, var(--mobile-ledger-card)) 0%, color-mix(in srgb, var(--mobile-card-accent) 6%, var(--mobile-ledger-card)) 58%, var(--mobile-ledger-card) 100%);
+}
+
+.mobile-ledger-card-status[data-tone="okay"] {
+  --mobile-card-accent: var(--color-amber-400);
+}
+
+.mobile-ledger-card-status[data-tone="hard"] {
+  --mobile-card-accent: var(--color-red-500);
+}
+
+.mobile-ledger-card-resurfacing {
+  border-color: color-mix(in srgb, var(--ui-primary) 24%, var(--mobile-ledger-border));
+  background: radial-gradient(135% 130% at 50% 42%, color-mix(in srgb, var(--ui-primary) 20%, var(--mobile-ledger-card)) 0%, color-mix(in srgb, var(--ui-primary) 9%, var(--mobile-ledger-card)) 55%, color-mix(in srgb, var(--ui-primary) 4%, var(--mobile-ledger-card)) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-ledger-card {
+    transition-duration: 0.01ms;
+  }
+}

@@ -88,7 +88,6 @@ const HOME_RESURFACING_MAX_SOURCE_MEDIA = 4;
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
 type HistoryRow = InferSelectModel<typeof homeResurfacingHistory>;
-type SeenRow = InferSelectModel<typeof homeResurfacingSeen>;
 type DayMemorySource = {
   sourceId: string;
   sourceKind: 'journal-day' | 'media-day';
@@ -1621,36 +1620,7 @@ export async function markResurfacingSeen(userId: string, marker: SeenMarker, fo
 
   try {
     const db = getDb();
-    const existing = await db
-      .select()
-      .from(homeResurfacingSeen)
-      .where(
-        and(
-          eq(homeResurfacingSeen.userId, userId),
-          eq(homeResurfacingSeen.resurfacingKey, marker.resurfacingKey)
-        )
-      )
-      .get() as SeenRow | undefined;
-
     const nowIso = new Date().toISOString();
-    if (existing) {
-      await db.update(homeResurfacingSeen)
-        .set({
-          sourceKind: marker.sourceKind,
-          sourceId: marker.sourceId,
-          lastSeenDate: forDate,
-          lastSeenAt: nowIso
-        })
-        .where(
-          and(
-            eq(homeResurfacingSeen.userId, userId),
-            eq(homeResurfacingSeen.resurfacingKey, marker.resurfacingKey)
-          )
-        )
-        .run();
-      return;
-    }
-
     await db.insert(homeResurfacingSeen)
       .values({
         userId,
@@ -1661,6 +1631,15 @@ export async function markResurfacingSeen(userId: string, marker: SeenMarker, fo
         firstSeenAt: nowIso,
         lastSeenDate: forDate,
         lastSeenAt: nowIso
+      })
+      .onConflictDoUpdate({
+        target: [homeResurfacingSeen.userId, homeResurfacingSeen.resurfacingKey],
+        set: {
+          sourceKind: marker.sourceKind,
+          sourceId: marker.sourceId,
+          lastSeenDate: forDate,
+          lastSeenAt: nowIso
+        }
       })
       .run();
   } catch (error) {
@@ -1915,6 +1894,11 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     forDate,
     greetingName: resolvedPreferences.prefs.displayName,
     journal,
+    journalDisplay: {
+      statusSeries: resolvedPreferences.prefs.journalStatusSeries,
+      tintStatusSeriesId: resolvedPreferences.prefs.journalCardTintStatusSeriesId,
+      updatedAt: resolvedPreferences.updatedAt
+    },
     activePhases,
     habits: habitsSummary,
     resurfacing,

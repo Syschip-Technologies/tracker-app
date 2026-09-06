@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import type { MediaKind } from '~~/lib/domain/media';
+import type { ComponentPublicInstance } from 'vue';
+import { extForMediaContentType, type MediaKind } from '~~/lib/domain/media';
+import { downloadBlob, safeDownloadFileName } from '~/utils/fileDownload';
 
 export type AppPhotoSlideshowItem = {
   id: string;
@@ -7,6 +9,7 @@ export type AppPhotoSlideshowItem = {
   posterUrl?: string;
   kind?: MediaKind;
   contentType?: string | null;
+  downloadName?: string | null;
   durationMs?: number | null;
   alt?: string;
 };
@@ -42,6 +45,13 @@ const modalOpen = computed({
   set: (value: boolean) => emit('update:open', value)
 });
 
+const appApi = useAppApi();
+const native = useNativeCapabilities();
+const toast = useToast();
+const downloadBusy = ref(false);
+const downloadComplete = ref(false);
+let downloadCompleteTimer: ReturnType<typeof setTimeout> | null = null;
+
 useFullscreenViewportLock(modalOpen);
 
 const itemCount = computed(() => props.items.length);
@@ -58,10 +68,51 @@ const renderedRetainedVideoIndices = computed(() =>
 );
 const slideshowShell = ref<HTMLElement | null>(null);
 const retainedVideoPlayers = new Map<number, RetainedVideoPlayer>();
-const swipeOrigin = ref<{ x: number; y: number; playbackPaused: boolean } | null>(null);
 const adjacentPreloads = new Map<string, HTMLImageElement>();
 let statusBarRequest = 0;
 let nativeStatusBarHidden = false;
+const mediaViewport = ref<HTMLElement | null>(null);
+const activeImage = ref<HTMLImageElement | null>(null);
+const zoomScale = ref(1);
+const zoomPanX = ref(0);
+const zoomPanY = ref(0);
+const zoomTransitioning = ref(false);
+const zoomPointers = new Map<number, { x: number; y: number }>();
+const zoomed = computed(() => zoomScale.value > 1);
+const mobileStillImage = computed(() => (
+  props.mobile
+  && activeItemKind.value === 'image'
+  && Boolean(activeItem.value)
+));
+const imageZoomStyle = computed(() => {
+  if (!mobileStillImage.value) return undefined;
+  return {
+    transform: `translate3d(${zoomPanX.value}px, ${zoomPanY.value}px, 0) scale(${zoomScale.value})`,
+    transformOrigin: 'center center',
+    willChange: zoomed.value ? 'transform' : undefined
+  };
+});
+type PointerStart = {
+  id: number;
+  x: number;
+  y: number;
+  panX: number;
+  panY: number;
+  scale: number;
+  playbackPaused: boolean;
+};
+let pointerStart: PointerStart | null = null;
+let gestureMode: 'tap' | 'swipe' | 'pan' | 'pinch' | 'move' | null = null;
+let pinchDistance = 0;
+let chromeTapTimer: ReturnType<typeof setTimeout> | null = null;
+let lastStillTap: { x: number; y: number; time: number } | null = null;
+let suppressMediaClickUntil = 0;
+let viewportResizeFrame: number | null = null;
+let zoomTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+const pinchMaximumScale = 4;
+const doubleTapScale = 2.5;
+const doubleTapInterval = 280;
+const doubleTapDistance = 28;
 
 type SlideshowMediaPlayer = HTMLElement & {
   autoplay?: boolean;
@@ -86,8 +137,39 @@ const viewerChromeLabelClass = 'flex items-center justify-center text-[color:rgb
 const viewerChromeIconButtonClass = 'flex items-center justify-center rounded-[4px] bg-transparent text-zinc-400 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] transition-colors duration-150 hover:bg-[color:var(--ui-primary)]/60 active:bg-[color:var(--ui-primary)] focus:outline-none';
 
 function closeSlideshow() {
+  resetZoom(false);
   pauseActiveVideo();
   modalOpen.value = false;
+}
+
+async function downloadActiveMedia() {
+  const item = activeItem.value;
+  if (!item || downloadBusy.value) return;
+
+  downloadBusy.value = true;
+  try {
+    const response = item.url.startsWith('/api/')
+      ? await appApi.fetchApi<Blob>(item.url, { responseType: 'blob' })
+      : await fetch(item.url, { credentials: 'include' }).then(async (result) => {
+          if (!result.ok) throw new Error('Could not download this media.')
+          return await result.blob()
+        });
+    const extension = extForMediaContentType(item.contentType || response.type || (item.kind === 'video' ? 'video/mp4' : 'image/jpeg'));
+    const fallback = `all-my-days-media-${item.id.slice(0, 8)}.${extension}`;
+    const baseName = safeDownloadFileName(item.downloadName, fallback.replace(/\.[^.]+$/, ''));
+    const fileName = /\.[a-z0-9]{2,5}$/i.test(baseName) ? baseName : `${baseName}.${extension}`;
+    await downloadBlob(response, fileName);
+    downloadComplete.value = true;
+    if (downloadCompleteTimer) clearTimeout(downloadCompleteTimer);
+    downloadCompleteTimer = setTimeout(() => {
+      downloadComplete.value = false;
+      downloadCompleteTimer = null;
+    }, 1400);
+  } catch (error) {
+    toast.add({ title: 'Download failed', description: error instanceof Error ? error.message : 'Could not download this media.', color: 'error' });
+  } finally {
+    downloadBusy.value = false;
+  }
 }
 
 function handleVideoControlsChange(visible: boolean) {
@@ -111,15 +193,138 @@ function retainActiveVideo() {
   ].slice(-2);
 }
 
+function isGestureControlTarget(event: PointerEvent | MouseEvent) {
+  return event.composedPath().some((node) => node instanceof HTMLElement && node.matches(
+    'button, a, [role="button"], input, select, textarea, media-control-bar, media-control-button, media-time-range, media-volume-range, media-play-button, media-mute-button, media-fullscreen-button, media-plyr-control, media-plyr-play-button, media-plyr-progress, media-plyr-volume, media-plyr-settings, media-plyr-captions, media-plyr-menu, [data-media-control]'
+  ));
+}
+
+function setZoomTransition(enabled: boolean) {
+  if (zoomTransitionTimer) clearTimeout(zoomTransitionTimer);
+  zoomTransitioning.value = enabled;
+  if (!enabled) return;
+  zoomTransitionTimer = setTimeout(() => {
+    zoomTransitioning.value = false;
+    zoomTransitionTimer = null;
+  }, 200);
+}
+
+function cancelChromeTap() {
+  if (chromeTapTimer) clearTimeout(chromeTapTimer);
+  chromeTapTimer = null;
+  lastStillTap = null;
+}
+
+function clearGesturePointers() {
+  zoomPointers.clear();
+  pointerStart = null;
+  gestureMode = null;
+  pinchDistance = 0;
+}
+
+function imageContainBounds(scale = zoomScale.value) {
+  const viewport = mediaViewport.value?.getBoundingClientRect();
+  const image = activeImage.value;
+  if (!viewport || !image?.naturalWidth || !image.naturalHeight) return { x: 0, y: 0 };
+
+  const containScale = Math.min(viewport.width / image.naturalWidth, viewport.height / image.naturalHeight);
+  const renderedWidth = image.naturalWidth * containScale;
+  const renderedHeight = image.naturalHeight * containScale;
+  return {
+    x: Math.max(0, (renderedWidth * scale - viewport.width) / 2),
+    y: Math.max(0, (renderedHeight * scale - viewport.height) / 2)
+  };
+}
+
+function clampZoomPan(x = zoomPanX.value, y = zoomPanY.value, scale = zoomScale.value) {
+  const bounds = imageContainBounds(scale);
+  zoomPanX.value = Math.min(bounds.x, Math.max(-bounds.x, x));
+  zoomPanY.value = Math.min(bounds.y, Math.max(-bounds.y, y));
+}
+
+function updateZoomAround(scale: number, clientX: number, clientY: number, animate = false) {
+  const viewport = mediaViewport.value?.getBoundingClientRect();
+  const nextScale = Math.min(pinchMaximumScale, Math.max(1, scale));
+  if (!viewport) {
+    zoomScale.value = nextScale;
+    clampZoomPan();
+    return;
+  }
+
+  setZoomTransition(animate);
+  const previousScale = zoomScale.value;
+  const focalX = clientX - viewport.left - viewport.width / 2;
+  const focalY = clientY - viewport.top - viewport.height / 2;
+  const ratio = nextScale / previousScale;
+  zoomScale.value = nextScale;
+  clampZoomPan(
+    focalX - (focalX - zoomPanX.value) * ratio,
+    focalY - (focalY - zoomPanY.value) * ratio,
+    nextScale
+  );
+}
+
+function resetZoom(animate = true) {
+  cancelChromeTap();
+  clearGesturePointers();
+  setZoomTransition(animate);
+  zoomScale.value = 1;
+  zoomPanX.value = 0;
+  zoomPanY.value = 0;
+}
+
+function clampZoomForViewport() {
+  if (!mobileStillImage.value || !zoomed.value) return;
+  clampZoomPan();
+}
+
+function handleImageLoad() {
+  clampZoomForViewport();
+}
+
+function setActiveImage(image: Element | ComponentPublicInstance | null) {
+  activeImage.value = image as HTMLImageElement | null;
+}
+
+function toggleStillZoom(clientX: number, clientY: number) {
+  if (zoomed.value) {
+    resetZoom();
+    return;
+  }
+  updateZoomAround(doubleTapScale, clientX, clientY, true);
+}
+
+function handleStillTap(clientX: number, clientY: number) {
+  const now = Date.now();
+  const previousTap = lastStillTap;
+  const isDoubleTap = previousTap
+    && now - previousTap.time <= doubleTapInterval
+    && Math.hypot(clientX - previousTap.x, clientY - previousTap.y) <= doubleTapDistance;
+
+  if (isDoubleTap) {
+    cancelChromeTap();
+    suppressMediaClickUntil = now + 500;
+    toggleStillZoom(clientX, clientY);
+    return;
+  }
+
+  lastStillTap = { x: clientX, y: clientY, time: now };
+  if (chromeTapTimer) clearTimeout(chromeTapTimer);
+  chromeTapTimer = setTimeout(() => {
+    mobileChromeVisible.value = !mobileChromeVisible.value;
+    chromeTapTimer = null;
+    lastStillTap = null;
+  }, doubleTapInterval);
+}
+
 function handleMediaTap(event: MouseEvent) {
-  if (!props.mobile) return;
-  const target = event.target as HTMLElement | null;
-  if (target?.closest('button, a, [role="button"], media-control-bar')) return;
+  if (!props.mobile || Date.now() < suppressMediaClickUntil || isGestureControlTarget(event)) return;
+  if (mobileStillImage.value) return;
   mobileChromeVisible.value = !mobileChromeVisible.value;
 }
 
 function preloadAdjacentItems() {
-  if (!props.mobile || itemCount.value < 2) return;
+  if (!import.meta.client || !props.mobile || itemCount.value < 2) return;
   for (const index of [activeIndex.value - 1, activeIndex.value + 1]) {
     const item = props.items[Math.min(Math.max(index, 0), itemCount.value - 1)];
     if (!item || item.kind === 'video' || adjacentPreloads.has(item.url)) continue;
@@ -174,6 +379,7 @@ function showIndex(index: number) {
   if (itemCount.value <= 0) return;
   const nextIndex = wrappedIndex(index);
   if (nextIndex === activeIndex.value) return;
+  resetZoom(false);
   pauseActiveVideo();
   emit('update:index', nextIndex);
 }
@@ -190,51 +396,159 @@ function showSwipeIndex(index: number) {
   if (itemCount.value <= 0) return;
   const nextIndex = Math.min(Math.max(index, 0), itemCount.value - 1);
   if (nextIndex === activeIndex.value) return;
+  resetZoom(false);
   pauseActiveVideo();
   emit('update:index', nextIndex);
 }
 
-function handleTouchStart(event: TouchEvent) {
-  if (!props.mobile || itemCount.value <= 1 || event.touches.length !== 1) return;
-  const touch = event.touches[0];
-  if (!touch) return;
-  swipeOrigin.value = { x: touch.clientX, y: touch.clientY, playbackPaused: false };
-}
+function handlePointerDown(event: PointerEvent) {
+  if (!props.mobile || isGestureControlTarget(event)) return;
+  const canZoom = mobileStillImage.value;
+  if (!canZoom && activeItemKind.value !== 'video') return;
 
-function handleTouchMove(event: TouchEvent) {
-  const origin = swipeOrigin.value;
-  if (!props.mobile || !origin || origin.playbackPaused) return;
-  const touch = event.touches[0];
-  if (!touch) return;
-  const deltaX = touch.clientX - origin.x;
-  const deltaY = touch.clientY - origin.y;
-  if (Math.abs(deltaX) < 16 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) return;
-  origin.playbackPaused = true;
-  pauseActiveVideo();
-}
+  if (canZoom) event.preventDefault();
+  zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  try {
+    mediaViewport.value?.setPointerCapture(event.pointerId);
+  } catch {
+    // Pointer capture is unavailable for some embedded media controls.
+  }
 
-function handleTouchEnd(event: TouchEvent) {
-  const origin = swipeOrigin.value;
-  swipeOrigin.value = null;
-  if (!props.mobile || !origin) return;
-
-  const touch = event.changedTouches[0];
-  if (!touch) return;
-  const deltaX = touch.clientX - origin.x;
-  const deltaY = touch.clientY - origin.y;
-  const threshold = Math.max(44, window.innerWidth * 0.12);
-  if (Math.abs(deltaX) < threshold || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) {
-    if (origin.playbackPaused) resumeActiveVideo();
+  if (canZoom && zoomPointers.size >= 2) {
+    const pointers = [...zoomPointers.values()];
+    const first = pointers[0];
+    const second = pointers[1];
+    if (!first || !second) return;
+    cancelChromeTap();
+    gestureMode = 'pinch';
+    pinchDistance = Math.hypot(second.x - first.x, second.y - first.y);
+    suppressMediaClickUntil = Date.now() + 500;
     return;
   }
 
-  showSwipeIndex(activeIndex.value + (deltaX < 0 ? 1 : -1));
+  pointerStart = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    panX: zoomPanX.value,
+    panY: zoomPanY.value,
+    scale: zoomScale.value,
+    playbackPaused: false
+  };
+  gestureMode = 'tap';
+  setZoomTransition(false);
 }
 
-function handleTouchCancel() {
-  const origin = swipeOrigin.value;
-  swipeOrigin.value = null;
-  if (origin?.playbackPaused) resumeActiveVideo();
+function handlePointerMove(event: PointerEvent) {
+  const position = zoomPointers.get(event.pointerId);
+  if (!props.mobile || !position || !pointerStart) return;
+  position.x = event.clientX;
+  position.y = event.clientY;
+
+  const canZoom = mobileStillImage.value;
+  if (canZoom && zoomPointers.size >= 2 && gestureMode === 'pinch') {
+    const pointers = [...zoomPointers.values()];
+    const first = pointers[0];
+    const second = pointers[1];
+    if (!first || !second || !pinchDistance) return;
+    event.preventDefault();
+    const midpointX = (first.x + second.x) / 2;
+    const midpointY = (first.y + second.y) / 2;
+    const distance = Math.hypot(second.x - first.x, second.y - first.y);
+    updateZoomAround(zoomScale.value * distance / pinchDistance, midpointX, midpointY);
+    pinchDistance = distance;
+    suppressMediaClickUntil = Date.now() + 500;
+    return;
+  }
+
+  if (event.pointerId !== pointerStart.id) return;
+  const deltaX = event.clientX - pointerStart.x;
+  const deltaY = event.clientY - pointerStart.y;
+  const moved = Math.hypot(deltaX, deltaY) > 8;
+
+  if (canZoom && pointerStart.scale > 1) {
+    event.preventDefault();
+    if (moved) {
+      gestureMode = 'pan';
+      suppressMediaClickUntil = Date.now() + 500;
+    }
+    clampZoomPan(pointerStart.panX + deltaX, pointerStart.panY + deltaY, pointerStart.scale);
+    return;
+  }
+
+  if (moved && gestureMode === 'tap' && (Math.abs(deltaX) < 16 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15)) {
+    gestureMode = 'move';
+    suppressMediaClickUntil = Date.now() + 500;
+    return;
+  }
+  if (gestureMode === 'move' || itemCount.value <= 1) return;
+  if (Math.abs(deltaX) < 16 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.15) return;
+
+  gestureMode = 'swipe';
+  suppressMediaClickUntil = Date.now() + 500;
+  pointerStart.playbackPaused = true;
+  pauseActiveVideo();
+}
+
+function handlePointerUp(event: PointerEvent) {
+  const position = zoomPointers.get(event.pointerId);
+  const wasPinching = mobileStillImage.value && (gestureMode === 'pinch' || zoomPointers.size >= 2);
+  zoomPointers.delete(event.pointerId);
+  try {
+    mediaViewport.value?.releasePointerCapture(event.pointerId);
+  } catch {
+    // The pointer can already be released by the browser.
+  }
+
+  if (!props.mobile || !position) return;
+  if (wasPinching) {
+    suppressMediaClickUntil = Date.now() + 500;
+    const remainingPointer = [...zoomPointers.entries()][0];
+    if (remainingPointer) {
+      const [id, remaining] = remainingPointer;
+      pointerStart = {
+        id,
+        x: remaining.x,
+        y: remaining.y,
+        panX: zoomPanX.value,
+        panY: zoomPanY.value,
+        scale: zoomScale.value,
+        playbackPaused: false
+      };
+      gestureMode = 'pan';
+    } else {
+      clearGesturePointers();
+    }
+    return;
+  }
+
+  const start = pointerStart;
+  const mode = gestureMode;
+  if (!start || start.id !== event.pointerId) return;
+  pointerStart = null;
+  gestureMode = null;
+  const deltaX = event.clientX - start.x;
+  const deltaY = event.clientY - start.y;
+
+  if (mode === 'swipe') {
+    if (Math.abs(deltaX) >= Math.max(44, window.innerWidth * 0.12) && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
+      showSwipeIndex(activeIndex.value + (deltaX < 0 ? 1 : -1));
+    } else if (start.playbackPaused) {
+      resumeActiveVideo();
+    }
+    return;
+  }
+  if (Math.hypot(deltaX, deltaY) > 8) suppressMediaClickUntil = Date.now() + 500;
+  if (mode === 'pan' || mode === 'move') return;
+  if (mobileStillImage.value && Math.hypot(deltaX, deltaY) <= 8) handleStillTap(event.clientX, event.clientY);
+}
+
+function handlePointerCancel() {
+  const playbackPaused = pointerStart?.playbackPaused;
+  const hadGesture = gestureMode && gestureMode !== 'tap';
+  clearGesturePointers();
+  if (hadGesture) suppressMediaClickUntil = Date.now() + 500;
+  if (playbackPaused) resumeActiveVideo();
 }
 
 async function syncNativeStatusBar(hidden: boolean) {
@@ -249,6 +563,7 @@ async function syncNativeStatusBar(hidden: boolean) {
     nativeStatusBarHidden = true;
     if (request !== statusBarRequest || !modalOpen.value || !props.mobile) {
       await StatusBar.show().catch(() => undefined);
+      await native.syncStatusBarStyle();
       nativeStatusBarHidden = false;
     }
     return;
@@ -256,6 +571,7 @@ async function syncNativeStatusBar(hidden: boolean) {
 
   if (!nativeStatusBarHidden) return;
   await StatusBar.show().catch(() => undefined);
+  await native.syncStatusBarStyle();
   nativeStatusBarHidden = false;
 }
 
@@ -269,18 +585,51 @@ function toggleActiveVideoPlayback() {
   }
 }
 
+function panZoomHorizontally(direction: -1 | 1) {
+  const viewport = mediaViewport.value?.getBoundingClientRect();
+  if (!viewport) return;
+  const step = Math.min(96, Math.max(44, viewport.width * 0.15));
+  clampZoomPan(zoomPanX.value + direction * step, zoomPanY.value);
+}
+
+function handleViewportResize() {
+  if (viewportResizeFrame !== null) return;
+  viewportResizeFrame = window.requestAnimationFrame(() => {
+    viewportResizeFrame = null;
+    clampZoomForViewport();
+  });
+}
+
 function handleViewerKeydown(event: KeyboardEvent) {
   if (!modalOpen.value) return;
+  if (event.key === 'Escape' && props.mobile) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (zoomed.value) {
+      resetZoom();
+    } else {
+      closeSlideshow();
+    }
+    return;
+  }
   if (event.key === 'ArrowLeft') {
     event.preventDefault();
     event.stopPropagation();
-    showPrevious();
+    if (mobileStillImage.value && zoomed.value) {
+      panZoomHorizontally(-1);
+    } else {
+      showPrevious();
+    }
     return;
   }
   if (event.key === 'ArrowRight') {
     event.preventDefault();
     event.stopPropagation();
-    showNext();
+    if (mobileStillImage.value && zoomed.value) {
+      panZoomHorizontally(1);
+    } else {
+      showNext();
+    }
     return;
   }
   if (event.key === ' ' || event.key === 'Spacebar') {
@@ -307,9 +656,32 @@ watch(
   { immediate: true, flush: 'sync' }
 );
 
+
+onMounted(() => {
+  window.addEventListener('resize', handleViewportResize);
+  window.addEventListener('orientationchange', handleViewportResize);
+  window.visualViewport?.addEventListener('resize', handleViewportResize);
+});
+
+onBeforeUnmount(() => {
+  if (downloadCompleteTimer) clearTimeout(downloadCompleteTimer);
+  if (zoomTransitionTimer) clearTimeout(zoomTransitionTimer);
+  cancelChromeTap();
+  if (viewportResizeFrame !== null) {
+    window.cancelAnimationFrame(viewportResizeFrame);
+    viewportResizeFrame = null;
+  }
+  window.removeEventListener('resize', handleViewportResize);
+  window.removeEventListener('orientationchange', handleViewportResize);
+  window.visualViewport?.removeEventListener('resize', handleViewportResize);
+});
+
 watch(
   [modalOpen, activeIndex, activeItemKind],
   () => {
+    resetZoom(false);
+    downloadBusy.value = false;
+    downloadComplete.value = false;
     activeVideoControlsVisible.value = true;
     retainActiveVideo();
     mobileChromeVisible.value = true;
@@ -320,6 +692,7 @@ watch(
 
 watch(modalOpen, (open) => {
   if (open) return;
+  resetZoom(false);
   retainedVideoIndices.value = [];
   videoPendingById.clear();
 });
@@ -341,7 +714,7 @@ onBeforeUnmount(() => {
   statusBarRequest += 1;
   adjacentPreloads.clear();
   if (!nativeStatusBarHidden || !isCapacitorNativeRuntime()) return;
-  void import('@capacitor/status-bar').then(({ StatusBar }) => StatusBar.show()).catch(() => undefined);
+  void native.configureStatusBar();
   nativeStatusBarHidden = false;
 });
 </script>
@@ -363,12 +736,9 @@ onBeforeUnmount(() => {
         :data-mobile="props.mobile"
         tabindex="-1"
         @keydown.capture="handleViewerKeydown"
-        @touchstart.passive="handleTouchStart"
-        @touchmove.passive="handleTouchMove"
-        @touchend.passive="handleTouchEnd"
-        @touchcancel="handleTouchCancel"
       >
         <div class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
+
 
         <div
           class="pointer-events-none absolute left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] top-[var(--slideshow-safe-y)] z-20 flex items-start justify-between gap-3 transition-[opacity,transform] duration-200 ease-out"
@@ -383,15 +753,30 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <button
-            type="button"
-            class="pointer-events-auto h-8.5 w-8.5"
-            :class="viewerChromeIconButtonClass"
-            aria-label="Close viewer"
-            @click="closeSlideshow"
-          >
-            <UIcon name="i-solar-close-circle-bold" class="h-6 w-6" />
-          </button>
+          <div class="pointer-events-auto flex items-center gap-2">
+            <UButton
+              icon="i-lucide-download"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              class="h-9 w-9 justify-center rounded-full text-zinc-300 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              :loading="downloadBusy"
+              :disabled="downloadBusy"
+              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-4 shrink-0' }"
+              aria-label="Download media"
+              @click="downloadActiveMedia"
+            />
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              class="h-9 w-9 justify-center rounded-full text-zinc-300 drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.7)] hover:bg-[color:var(--ui-primary)]/60 hover:text-white"
+              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-4 shrink-0' }"
+              aria-label="Close viewer"
+              @click="closeSlideshow"
+            />
+          </div>
         </div>
 
         <div
@@ -401,7 +786,7 @@ onBeforeUnmount(() => {
         >
           <button
             type="button"
-            class="pointer-events-auto h-8.5 w-8.5"
+            class="directional-chevron-button pointer-events-auto"
             :class="viewerChromeIconButtonClass"
             aria-label="Previous media"
             @click="showPrevious"
@@ -411,7 +796,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            class="pointer-events-auto h-8.5 w-8.5"
+            class="directional-chevron-button pointer-events-auto"
             :class="viewerChromeIconButtonClass"
             aria-label="Next media"
             @click="showNext"
@@ -420,7 +805,16 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="relative h-full w-full overflow-hidden" @click="handleMediaTap">
+        <div
+          ref="mediaViewport"
+          class="relative h-full w-full overflow-hidden"
+          :class="{ 'touch-none': mobileStillImage }"
+          @click="handleMediaTap"
+          @pointerdown="handlePointerDown"
+          @pointermove="handlePointerMove"
+          @pointerup="handlePointerUp"
+          @pointercancel="handlePointerCancel"
+        >
           <div
             v-for="videoIndex in renderedRetainedVideoIndices"
             :key="items[videoIndex]?.id ?? videoIndex"
@@ -449,27 +843,31 @@ onBeforeUnmount(() => {
             :key="activeViewerKey"
             :src="activeItem.url"
             :alt="activeItem.alt ?? ''"
+            :ref="setActiveImage"
+            :style="imageZoomStyle"
             class="absolute inset-0 z-[1] h-full w-full object-contain object-center"
+            :class="{ 'transition-transform duration-200 ease-out motion-reduce:transition-none': zoomTransitioning }"
             loading="eager"
             decoding="async"
+            @load="handleImageLoad"
           >
         </div>
 
-        <div
-          v-if="props.mobile && itemCount > 1"
-          class="pointer-events-none absolute bottom-[max(18px,var(--native-safe-area-bottom))] left-0 right-0 z-20 flex justify-center gap-1.5 transition-opacity duration-200"
-          :class="mobileChromeVisible ? 'opacity-100' : 'opacity-0'"
-        >
-          <span
-            v-for="index in itemCount"
-            :key="index"
-            class="h-1.5 rounded-full bg-white/45 transition-[width,background-color]"
-            :class="index - 1 === activeIndex ? 'w-4 bg-white' : 'w-1.5'"
-          />
-        </div>
       </div>
     </template>
   </UModal>
+  <Teleport to="body">
+    <Transition name="mobile-download-confirmation">
+      <div v-if="downloadComplete" class="mobile-download-confirmation-layer" role="status" aria-live="polite">
+        <div class="mobile-download-confirmation-pill">
+          <span class="mobile-download-confirmation-icon" aria-hidden="true">
+            <UIcon name="i-lucide-check" />
+          </span>
+          <span class="mobile-download-confirmation-label">Download complete</span>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>

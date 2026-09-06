@@ -1,4 +1,4 @@
-import type { HabitEntry, HabitGoalDirection, Habit } from './habits';
+import { isSingleDayBinaryHabit, type HabitEntry, type HabitGoalDirection, type Habit } from './habits';
 import { normalizeWeekStartsOn, startOfWeekDateUTC } from './weekStart';
 
 export type HabitTileColor = 'success' | 'warning' | 'error' | 'neutral';
@@ -52,6 +52,24 @@ function hasHabitEntryReport(entry: HabitEntry | undefined): boolean {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 }
 
+/**
+ * Daily one-check habits record a binary outcome, not progress toward a
+ * numeric target. An "Avoid" check has an effective cap of zero for goal
+ * evaluation, but that internal value must not surface as a 1/0 fraction.
+ */
+export function formatSingleDayBinaryProgressLabel(
+  habit: Pick<Habit, 'currentConfig'>,
+  actual: number,
+  hasReports: boolean
+): string | null {
+  if (!isSingleDayBinaryHabit(habit)) return null;
+
+  const direction = normalizeDirection(habit.currentConfig?.direction as HabitGoalDirection);
+  if (!hasReports) return 'Not logged';
+  if (direction === 'at-most') return actual > 0 ? 'Not avoided' : 'Avoided';
+  return actual > 0 ? 'Done' : 'Not done';
+}
+
 export type HabitPeriodStackState = {
   start: string;
   end: string;
@@ -63,7 +81,19 @@ export type HabitPeriodStackState = {
   fill: number;
   actual: number;
   required: number | null;
+  hasReports: boolean;
   exceeded?: boolean;
+};
+
+export type HabitAggregateVisualInput = {
+  start: string;
+  end: string;
+  actual: number;
+  required: number | null;
+  hasReports: boolean;
+  direction: HabitGoalDirection | string | undefined | null;
+  missedEntryMode: Habit['missedEntryMode'];
+  todayKey: string;
 };
 
 type HabitPeriodOptions = {
@@ -175,15 +205,15 @@ export function getHabitDayTileState(
       }
     }
 
-	    if (oncePerDay) {
-	      // Binary daily report:
-        // - at-least: any non-zero means success, 0 means failure
-        // - at-most (avoid): 0 means success, any non-zero means failure
-        if (direction === 'at-most') {
-          return val > 0 ? { color: 'error', badge: null } : { color: 'success', badge: null };
-        }
-	      return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
-	    }
+    if (oncePerDay && direction === 'at-least') {
+      return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
+    }
+
+    if (oncePerDay && direction === 'at-most' && isSingleDayBinaryHabit(habit)) {
+      // A daily "Avoid" check is the one zero-target binary case: explicitly
+      // avoiding is success, while reporting that it happened is failure.
+      return val > 0 ? { color: 'error', badge: null } : { color: 'success', badge: null };
+    }
 
     // Now we have an effective value to evaluate.
     if (direction === 'at-least') {
@@ -473,58 +503,83 @@ export function getHabitPeriodVisualState(
     return { start, end, color: 'neutral' };
   }
 
-  const direction = normalizeDirection(config.direction as HabitGoalDirection);
+  return {
+    start,
+    end,
+    color: getHabitAggregateVisualColor({
+      start,
+      end,
+      actual,
+      required,
+      hasReports,
+      direction: config.direction,
+      missedEntryMode: habit.missedEntryMode,
+      todayKey
+    })
+  };
+}
+
+/**
+ * Resolve the visual tone for already-aggregated progress. Keeping this rule
+ * independent from entry aggregation lets charts evaluate averaged buckets
+ * against their averaged goal without voting over the source bars' colors.
+ */
+export function getHabitAggregateVisualColor(input: HabitAggregateVisualInput): HabitTileColor {
+  const { start, end, actual, required, hasReports, missedEntryMode, todayKey } = input;
+  if (required == null || !Number.isFinite(required)) return 'neutral';
+
+  const direction = normalizeDirection(input.direction);
   const isFuture = start > todayKey;
   const isStrictPast = end < todayKey;
 
   if (isFuture) {
-    return { start, end, color: 'neutral' };
+    return 'neutral';
   }
 
   if (direction === 'at-most') {
     if (actual > required) {
       // Over the limit → fail fast (even if the window isn't complete yet).
-      return { start, end, color: 'error' };
+      return 'error';
     }
 
     // For avoid goals, an explicit in-range report is already "safe" and should
     // read as success even before the period fully closes.
     if (hasReports) {
-      return { start, end, color: 'success' };
+      return 'success';
     }
 
     // Without an explicit report, keep the current/future period neutral until
     // the window fully closes.
     if (!isStrictPast) {
-      return { start, end, color: 'neutral' };
+      return 'neutral';
     }
 
-    return { start, end, color: habit.missedEntryMode === 'not-done' ? 'success' : 'neutral' };
+    return missedEntryMode === 'not-done' ? 'success' : 'neutral';
   }
 
   // direction === 'at-least'
   if (actual >= required) {
     // Met or exceeded: succeed immediately, even if window isn't complete yet.
-    return { start, end, color: 'success' };
+    return 'success';
   }
 
   if (hasReports) {
     if (actual > 0) {
-      return { start, end, color: 'warning' };
+      return 'warning';
     }
-    return { start, end, color: 'error' };
+    return 'error';
   }
 
   // Without an explicit report, keep the current period neutral until it is fully behind today.
   if (!isStrictPast) {
-    return { start, end, color: 'neutral' };
+    return 'neutral';
   }
 
   // No explicit reports in this period → defer to neutral behavior, but only once it's in the past.
-  if (habit.missedEntryMode === 'not-done') {
-    return { start, end, color: 'error' };
+  if (missedEntryMode === 'not-done') {
+    return 'error';
   }
-  return { start, end, color: 'neutral' };
+  return 'neutral';
 }
 
 /**
@@ -571,7 +626,7 @@ export function getHabitPeriodStackState(
   }
 
   const exceeded = direction === 'at-least' && required != null && actual > required;
-  return { ...visual, fill, actual, required, exceeded };
+  return { ...visual, fill, actual, required, hasReports: status.hasReports, exceeded };
 }
 
 /**

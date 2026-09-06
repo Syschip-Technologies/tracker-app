@@ -15,6 +15,7 @@ export type DayMediaItem = {
   source: MediaSource;
   createdAt: string;
   originalContentType: string;
+  originalFilename: string | null;
   thumbContentType: string;
   originalUrl: string;
   thumbUrl: string;
@@ -64,6 +65,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
       source: media.source,
       createdAt: dayMedia.createdAt,
       originalContentType: media.originalContentType,
+      originalFilename: media.originalFilename,
       thumbContentType: media.thumbContentType,
       originalWidth: media.originalWidth,
       originalHeight: media.originalHeight,
@@ -80,6 +82,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
     source: MediaSource;
     createdAt: string;
     originalContentType: string;
+    originalFilename: string | null;
     thumbContentType: string;
     originalWidth: number | null;
     originalHeight: number | null;
@@ -96,6 +99,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
       source: row.source,
       createdAt: row.createdAt,
       originalContentType: row.originalContentType,
+      originalFilename: row.originalFilename ?? null,
       thumbContentType: row.thumbContentType,
       originalUrl: `/api/media/${row.id}`,
       thumbUrl: `/api/media/${row.id}/thumb`,

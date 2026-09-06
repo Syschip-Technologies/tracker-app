@@ -3,13 +3,16 @@ import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
 import type { JournalMobileView, JournalSortOrder } from '~~/lib/domain/userPreferences'
 import { startOfWeekKeyUTC } from '~~/lib/domain/weekStart'
-import type { MobileJournalDay, MobileJournalMonth } from '~/types/mobileJournal'
+import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalMonth } from '~/types/mobileJournal'
+import type { JournalSearchResult } from '~/composables/useJournalSearch'
 
 const props = defineProps<{
   ready: boolean
+  periodLoading: boolean
   view: JournalMobileView
   sortOrder: JournalSortOrder
-  currentMonthSummaryOpen: boolean
+  entryOpen: boolean
+  entryPresentation: MobileJournalEntryPresentation
   periodLabel: string
   canMoveForward: boolean
   currentMonth: MobileJournalMonth | null
@@ -26,13 +29,38 @@ const props = defineProps<{
 const emit = defineEmits<{
   previous: []
   next: []
+  goToDay: [dateKey: string]
   open: [dateKey: string]
+  openSearchResult: [result: JournalSearchResult]
   search: []
   closeSearch: []
   'update:view': [value: JournalMobileView]
   'update:sortOrder': [value: JournalSortOrder]
-  'update:currentMonthSummaryOpen': [value: boolean]
+  dismissEntry: []
 }>()
+
+const goToDayInitialDate = computed(() => {
+  if (props.view === 'list' && props.currentMonth) return `${props.currentMonth.key}-01`
+  const visibleYear = Number.parseInt(props.periodLabel, 10)
+  if (!Number.isFinite(visibleYear)) return props.today
+  return visibleYear === Number.parseInt(props.today.slice(0, 4), 10)
+    ? props.today
+    : `${visibleYear}-01-01`
+})
+
+const {
+  ready: monthDisclosureReady,
+  isOpen: isMonthSummaryOpen,
+  setOpen: setMonthSummaryOpen
+} = useMobileJournalMonthDisclosure()
+
+const handlePageClick = (event: MouseEvent) => {
+  if (!props.entryOpen || props.entryPresentation !== 'drawer') return
+  if (event.target instanceof Element && event.target.closest('[data-journal-day]')) return
+  event.preventDefault()
+  event.stopPropagation()
+  emit('dismissEntry')
+}
 
 const weekGroups = computed(() => {
   const groups: MobileJournalDay[][] = []
@@ -66,14 +94,18 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
 </script>
 
 <template>
-  <div class="min-h-full bg-[color:var(--mobile-ledger-page)] pb-5">
+  <div class="min-h-full bg-[color:var(--mobile-ledger-page)] pb-5" @click.capture="handlePageClick">
     <MobileJournalHeader
       :label="props.periodLabel"
       :view="props.view"
       :sort-order="props.sortOrder"
       :can-move-forward="props.canMoveForward"
+      :picker-initial-date="goToDayInitialDate"
+      :today="props.today"
+      :week-starts-on="props.weekStartsOn"
       @previous="emit('previous')"
       @next="emit('next')"
+      @go-to-day="emit('goToDay', $event)"
       @search="emit('search')"
       @update:view="emit('update:view', $event)"
       @update:sort-order="emit('update:sortOrder', $event)"
@@ -84,12 +116,26 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
       <USkeleton v-for="index in 4" :key="index" class="h-20 rounded-md" />
     </div>
 
-    <main v-else class="px-[var(--mobile-page-x)] py-4">
-      <template v-if="props.view === 'list'">
+    <main v-else class="px-[var(--mobile-page-x)] py-4" :aria-busy="props.periodLoading || !monthDisclosureReady">
+      <div v-if="props.periodLoading || (props.view === 'calendar' && !monthDisclosureReady)" class="space-y-4" role="status" aria-live="polite">
+        <span class="sr-only">Loading {{ props.periodLabel }}</span>
+        <template v-if="props.view === 'calendar'">
+          <div v-for="index in 2" :key="index" class="space-y-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]">
+            <USkeleton class="mx-auto h-5 w-24" />
+            <USkeleton class="h-40 w-full rounded-md" />
+          </div>
+        </template>
+        <template v-else>
+          <USkeleton class="h-24 w-full rounded-md" />
+          <USkeleton v-for="index in 4" :key="index" class="h-20 w-full rounded-md" />
+        </template>
+      </div>
+
+      <template v-else-if="props.view === 'list'">
         <MobileJournalMonthSummary v-if="props.currentMonth" :overview="props.currentMonth.overview" />
         <div v-if="props.listDays.length" class="mt-4 space-y-2.5">
           <div v-for="(week, weekIndex) in weekGroups" :key="week[0]?.dateKey || weekIndex" class="overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-[var(--mobile-ledger-shadow)]">
-            <div v-if="isCompactWeek(week)" class="flex items-stretch px-1.5">
+            <div v-if="isCompactWeek(week)" class="flex items-stretch">
               <MobileJournalDayRow
                 v-for="day in week"
                 :key="day.dateKey"
@@ -129,14 +175,15 @@ const isCompactWeek = (week: MobileJournalDay[]) => (
           :status-series="props.statusSeries"
           :today="props.today"
           :week-starts-on="props.weekStartsOn"
-          :current-month-summary-open="props.currentMonthSummaryOpen"
+          :summary-open="isMonthSummaryOpen(month.key, month.isCurrent)"
           @open="emit('open', $event)"
-          @update:current-month-summary-open="emit('update:currentMonthSummaryOpen', $event)"
+          @update:summary-open="setMonthSummaryOpen(month.key, month.isCurrent, $event)"
         />
-        <MobileEmptyState v-if="!props.calendarMonths.length" icon="i-lucide-calendar-heart" title="A fresh year" description="Your current month will appear here when data finishes loading." />
+        <MobileEmptyState v-if="!props.calendarMonths.length" icon="i-lucide-calendar-heart" title="A fresh year" description="No journal entries were captured this year." />
       </div>
     </main>
 
-    <MobileJournalSearch v-if="props.searchOpen" @close="emit('closeSearch')" @select="emit('open', $event)" />
+    <MobileJournalSearch v-if="props.searchOpen" @close="emit('closeSearch')" @select="emit('openSearchResult', $event)" />
+
   </div>
 </template>
