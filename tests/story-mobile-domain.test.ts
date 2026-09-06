@@ -5,6 +5,7 @@ import { buildStoryLifeArc } from '../lib/domain/storyLifeArc.ts'
 import { assignStoryPhaseLanes, buildMobileStoryTimeline } from '../lib/domain/storyMobileTimeline.ts'
 import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules.ts'
 import { userPreferencesSchema } from '../lib/domain/userPreferences.ts'
+import { buildMobileStoryRibbons, MOBILE_STORY_RIBBON_SCALE } from '../lib/domain/storyMobileRibbons.ts'
 
 const shared = {
   categoryId: null,
@@ -30,6 +31,28 @@ const memory = (id: string, eventDate: string): StoryEvent => ({
   id,
   title: id,
   eventDate
+})
+
+test('mobile ribbons preserve overlapping phases across compressed years at mobile scale', () => {
+  const phases = [phase('a', '2020-01-01', '2025-01-01'), phase('b', '2021-01-01', null)]
+  const timeline = buildMobileStoryTimeline({ phases, events: [memory('m', '2025-06-01')], birthDate: '2019-01-01', todayDate: '2026-09-06' })
+  const measured = timeline.rows.map((row, index) => ({ row, top: index * 80, height: 80 }))
+  const result = buildMobileStoryRibbons(measured, phases, '2019-01-01', '2026-09-06')
+  assert.equal(result.model.bandThickness * MOBILE_STORY_RIBBON_SCALE, 4)
+  assert.ok(result.breaks.length)
+  for (const id of ['a', 'b']) assert.ok(result.model.fillPaths.some(path => path.phaseId === id))
+  assert.ok(result.model.fillPaths.every(path => !/NaN|Infinity/.test(path.d)))
+  assert.ok(result.anchors.every((anchor, index) => !index || anchor.y >= result.anchors[index - 1]!.y))
+})
+
+test('same-date mobile cards share one anchor and partial rendering stays bounded', () => {
+  const phases = [phase('ongoing', '2020-01-01', null)]
+  const timeline = buildMobileStoryTimeline({ phases, events: [memory('one', '2025-06-01'), memory('two', '2025-06-01')], birthDate: '2019-01-01', todayDate: '2026-09-06' })
+  const rows = timeline.rows.slice(0, 5).map((row, index) => ({ row, top: index * 80, height: 80 }))
+  const result = buildMobileStoryRibbons(rows, phases, '2019-01-01', '2026-09-06')
+  assert.equal(result.anchors.filter(anchor => anchor.dateKey === '2025-06-01').length, 1)
+  assert.ok(result.model.routeEndY * MOBILE_STORY_RIBBON_SCALE <= 400)
+  assert.equal(result.model.phaseStartAnchors.some(anchor => anchor.phaseId === 'ongoing'), false)
 })
 
 test('assigns stable parallel lanes to overlapping phases', () => {

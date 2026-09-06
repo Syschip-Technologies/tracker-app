@@ -11,6 +11,8 @@ const props = defineProps<{
   categories: StoryCategory[]
   density: StoryTimelineDensity
   cardAccentMode: StoryCardAccentMode
+  birthDate: string
+  todayDate: string
 }>()
 
 const emit = defineEmits<{
@@ -19,7 +21,6 @@ const emit = defineEmits<{
   gap: [key: string]
 }>()
 
-const phaseById = computed(() => new Map(props.phases.map(phase => [phase.id, phase])))
 const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const formatDate = (dateKey: string) => dateFormatter.format(new Date(`${dateKey}T00:00:00.000Z`))
 const safeColorKey = (value: string | null | undefined) => {
@@ -27,14 +28,8 @@ const safeColorKey = (value: string | null | undefined) => {
   return `var(--story-phase-${family}-500, var(--story-phase-neutral-500))`
 }
 const itemColor = (item: StoryEvent | StoryPhase) => safeColorKey(storyCategoryColorKey(props.categories, item.categoryId, item.colorKey))
-const phaseColor = (phaseId: string) => {
-  const phase = phaseById.value.get(phaseId)
-  return phase ? itemColor(phase) : safeColorKey('neutral')
-}
 const mediaPreview = (item: StoryEvent | StoryPhase) => item.media.slice(0, 3)
 const hiddenMediaCount = (item: StoryEvent | StoryPhase) => Math.max(0, item.media.length - 3)
-const visibleLanes = (row: StoryTimelineRow) => row.lanes.filter(lane => lane.lane < 3)
-const hiddenLaneCount = (row: StoryTimelineRow) => row.lanes.filter(lane => lane.lane >= 3).length
 const cardSurfaceStyle = (item: StoryEvent | StoryPhase) => ({
   background: props.cardAccentMode === 'tint'
     ? `color-mix(in srgb, ${itemColor(item)} var(--story-category-card-tint), var(--mobile-ledger-card))`
@@ -43,7 +38,8 @@ const cardSurfaceStyle = (item: StoryEvent | StoryPhase) => ({
 </script>
 
 <template>
-  <div class="pb-24 pt-3">
+  <div class="relative pb-24 pt-3">
+    <MobileStoryRibbons :rows="rows" :phases="phases" :categories="categories" :birth-date="birthDate" :today-date="todayDate" />
     <article
       v-for="row in rows"
       :key="row.key"
@@ -53,16 +49,7 @@ const cardSurfaceStyle = (item: StoryEvent | StoryPhase) => ({
       :class="row.kind === 'year' ? 'min-h-7' : row.kind === 'gap' ? 'min-h-14' : 'min-h-[58px] pb-2'"
     >
       <div class="relative min-h-full" aria-hidden="true">
-        <span class="absolute inset-y-0 left-[25px] w-px bg-[color:var(--mobile-ledger-divider)]" />
-        <span
-          v-for="lane in visibleLanes(row)"
-          :key="`${row.key}:${lane.phaseId}`"
-          class="absolute inset-y-0 w-[6px] rounded-full opacity-90"
-          :style="{ left: `${10 + lane.lane * 9}px`, backgroundColor: phaseColor(lane.phaseId) }"
-        />
-        <span v-if="hiddenLaneCount(row)" class="absolute left-0 top-1 z-10 rounded-full bg-[color:var(--mobile-ledger-card)] px-1 text-[8px] font-black text-[color:var(--mobile-ledger-muted)]" :aria-label="`${hiddenLaneCount(row)} more overlapping phases`">+{{ hiddenLaneCount(row) }}</span>
-        <span v-if="row.kind === 'memory'" class="absolute left-[20px] top-4 size-[11px] rounded-full border-2 border-[color:var(--mobile-ledger-page)] ring-1 ring-current" :style="{ color: itemColor(row.event), backgroundColor: itemColor(row.event) }" />
-        <span v-else-if="row.kind === 'phase-start' || row.kind === 'phase-end'" class="absolute left-[20px] top-4 size-[11px] rounded-full border-2 border-[color:var(--mobile-ledger-page)]" :style="{ backgroundColor: itemColor(row.phase) }" />
+        <span v-if="row.kind === 'memory'" class="absolute left-[20px] top-[15px] size-2.5 rounded-full border-2 border-[color:var(--mobile-ledger-page)] ring-1 ring-current" :style="{ color: itemColor(row.event), backgroundColor: itemColor(row.event) }" />
         <span v-else-if="row.kind === 'year'" class="absolute left-[22px] top-2.5 size-[7px] rounded-full bg-[color:var(--mobile-ledger-border)]" />
       </div>
 
