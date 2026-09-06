@@ -30,7 +30,8 @@ const confirmSignOut = async () => {
 </script>
 
 <template>
-  <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
+  <div class="contents">
+    <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
     <MobileSettingsHeader title="Settings" />
     <div class="min-h-full flex flex-col gap-5 px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
@@ -60,16 +61,17 @@ const confirmSignOut = async () => {
         <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>
     </div>
-  </MobileScrollSurface>
+    </MobileScrollSurface>
 
-  <MobileConfirmDialog
-    v-model:open="signOutConfirmOpen"
-    :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"
-    :description="isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access your days.'"
-    :confirm-label="isDemoMode ? 'Exit demo' : 'Sign out'"
-    confirm-icon="i-lucide-log-out"
-    :confirm-color="isDemoMode ? 'primary' : 'error'"
-    :loading="isDemoMode ? exitingDemo : signingOut"
-    @confirm="confirmSignOut"
-  />
+    <MobileConfirmDialog
+      v-model:open="signOutConfirmOpen"
+      :title="isDemoMode ? 'Exit demo?' : 'Sign out?'"
+      :description="isDemoMode ? 'Return to the sign-in screen and leave sample data behind.' : 'You will need to sign in again to access your days.'"
+      :confirm-label="isDemoMode ? 'Exit demo' : 'Sign out'"
+      confirm-icon="i-lucide-log-out"
+      :confirm-color="isDemoMode ? 'primary' : 'error'"
+      :loading="isDemoMode ? exitingDemo : signingOut"
+      @confirm="confirmSignOut"
+    />
+  </div>
 </template>
