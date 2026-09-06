@@ -36,7 +36,7 @@ GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 AGENT_PLANNER_MODEL_DEFAULT="gpt-5.6-sol"
 AGENT_WORKER_MODEL_DEFAULT="gpt-5.6-sol"
 AGENT_PLANNER_REASONING_EFFORT_DEFAULT="high"
-AGENT_WORKER_REASONING_EFFORT_DEFAULT="high"
+AGENT_WORKER_REASONING_EFFORT_DEFAULT="medium"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
