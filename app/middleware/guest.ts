@@ -1,0 +1,37 @@
+export default defineNuxtRouteMiddleware((to) => {
+  const user = useSupabaseUser()
+  const session = useSupabaseSession()
+  const {
+    ready: authBootstrapReady,
+    resolving: authResolving,
+    ssrPending
+  } = useAuthBootstrap()
+  const redirectTarget = sanitizeAuthRedirect(to.query.redirect)
+
+  if (user.value || session.value) {
+    authBootstrapReady.value = true
+    authResolving.value = false
+    if (import.meta.server || !useNuxtApp().isHydrating) {
+      ssrPending.value = false
+    }
+    return navigateTo(redirectTarget, { replace: true })
+  }
+
+  if (import.meta.server) {
+    const hasAuthCookie = hasSupabaseAuthCookie()
+    authBootstrapReady.value = !hasAuthCookie
+    authResolving.value = hasAuthCookie
+    ssrPending.value = hasAuthCookie
+    return
+  }
+
+  if (!authBootstrapReady.value) {
+    authResolving.value = true
+    return
+  }
+
+  authResolving.value = false
+  if (!useNuxtApp().isHydrating) {
+    ssrPending.value = false
+  }
+})
