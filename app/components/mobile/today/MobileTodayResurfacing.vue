@@ -9,7 +9,8 @@ import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
 import { journalSwatchColorValue } from '~/utils/journalUi'
 import { formatStoryResurfacingRangeLabel } from '~/utils/storyPhaseDateDisplay'
 import { fitTextToLineCountAtWordBoundary } from '~/utils/textMeasurement'
-import { downloadBlob } from '~/utils/fileDownload'
+import { cacheBlobForSharing, downloadBlob } from '~/utils/fileDownload'
+import { isCapacitorNativeRuntime } from '~/utils/capacitorRuntime'
 
 const props = withDefaults(defineProps<{
   card: ResurfacingCardPayload
@@ -85,6 +86,7 @@ const exportFileName = computed(() => {
   const sourcePart = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
   return `from-your-journey-${sourcePart}-${datePart}.png`
 })
+const cardImageBusy = computed(() => exportingCard.value || sharing.value)
 
 const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   id: item.mediaId,
@@ -153,19 +155,16 @@ const showDownloadConfirmation = (displayPath: string) => {
   }, 2600)
 }
 
-const downloadCardImage = async () => {
-  if (!import.meta.client || exportingCard.value) return
+const renderBrandedCardImage = async () => {
+  if (!import.meta.client) throw new Error('Card export is only available in the app.')
   const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null
   const exportShell = cardShell.value
-  if (!exportRoot || !exportShell) return
+  if (!exportRoot || !exportShell) throw new Error('The memory card is not ready yet.')
 
   const previousShellHeight = exportShell.style.height
   const previousShellOverflow = exportShell.style.overflow
   exportShell.style.height = `${Math.ceil(exportShell.getBoundingClientRect().height)}px`
   exportShell.style.overflow = 'hidden'
-
-  exportingCard.value = true
-  emit('seen', props.card)
 
   try {
     await nextTick()
@@ -196,11 +195,24 @@ const downloadCardImage = async () => {
       ))
     })
     if (!blob) throw new Error('Failed to render card image')
+    return blob
+  } finally {
+    delete exportRoot.dataset.exportSnapshot
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    exportShell.style.height = previousShellHeight
+    exportShell.style.overflow = previousShellOverflow
+  }
+}
 
+const downloadCardImage = async () => {
+  if (!import.meta.client || cardImageBusy.value) return
+  exportingCard.value = true
+  emit('seen', props.card)
+
+  try {
+    const blob = await renderBrandedCardImage()
     const download = await downloadBlob(blob, exportFileName.value)
-    if (download.destination === 'documents') {
-      showDownloadConfirmation(download.displayPath)
-    }
+    if (download.destination === 'documents') showDownloadConfirmation(download.displayPath)
   } catch (error) {
     toast.add({
       title: 'Download failed',
@@ -208,41 +220,43 @@ const downloadCardImage = async () => {
       color: 'error'
     })
   } finally {
-    delete exportRoot.dataset.exportSnapshot
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    exportShell.style.height = previousShellHeight
-    exportShell.style.overflow = previousShellOverflow
     exportingCard.value = false
   }
 }
 
 const shareMemory = async () => {
-  if (!import.meta.client || sharing.value) return
+  if (!import.meta.client || cardImageBusy.value) return
   sharing.value = true
   emit('seen', props.card)
 
   try {
-    const shareText = [sourceTheme.value.label, sourceLookbackLabel.value, sourceDateLabel.value, props.card.headline, mediaCaption.value, supportingCopy.value]
-      .filter(Boolean)
-      .join('\n')
-
-    const shareSupport = await Share.canShare()
-    if (shareSupport.value) {
+    const blob = await renderBrandedCardImage()
+    if (isCapacitorNativeRuntime()) {
+      const shareableFile = await cacheBlobForSharing(blob, exportFileName.value)
       await Share.share({
         title: 'From Your Journey',
-        text: shareText,
+        files: [shareableFile.uri],
         dialogTitle: 'Share this memory'
       })
       return
     }
 
-    await navigator.clipboard.writeText(shareText)
-    toast.add({ title: 'Memory copied', description: 'Share it from any app.' })
+    const file = new File([blob], exportFileName.value, { type: blob.type || 'image/png' })
+    if (typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ title: 'From Your Journey', files: [file] })
+      return
+    }
+
+    throw new Error('Image sharing is not supported in this browser.')
   } catch (error) {
     const canceled = (error instanceof DOMException && error.name === 'AbortError')
-      || (error instanceof Error && /share canceled/i.test(error.message))
+      || (error instanceof Error && /share cancelle?d/i.test(error.message))
     if (canceled) return
-    toast.add({ title: 'Share failed', description: 'This memory could not be shared.', color: 'error' })
+    toast.add({
+      title: 'Share failed',
+      description: error instanceof Error ? error.message : 'This memory could not be shared.',
+      color: 'error'
+    })
   } finally {
     sharing.value = false
   }
@@ -331,7 +345,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="mobile-flat-icon-button"
-            :disabled="exportingCard"
+            :disabled="cardImageBusy"
             aria-label="Download resurfacing memory"
             title="Download memory"
             @click="downloadCardImage"
@@ -341,12 +355,12 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="mobile-flat-icon-button"
-            :disabled="sharing"
+            :disabled="cardImageBusy"
             aria-label="Share resurfacing memory"
             title="Share memory"
             @click="shareMemory"
           >
-            <UIcon name="i-lucide-share-2" class="size-4.5" />
+            <UIcon :name="sharing ? 'i-lucide-loader-circle' : 'i-lucide-share-2'" class="size-4.5" :class="sharing ? 'animate-spin' : ''" />
           </button>
         </div>
       </template>
@@ -506,11 +520,11 @@ onBeforeUnmount(() => {
     </MobileLedgerCard>
 
     <Transition name="mobile-download-confirmation">
-      <div v-if="exportingCard" class="mobile-resurfacing-export-cover" role="status" aria-live="polite">
+      <div v-if="cardImageBusy" class="mobile-resurfacing-export-cover" role="status" aria-live="polite">
         <div class="mobile-download-preparing-card">
           <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />
           <span>
-            <strong>Preparing download</strong>
+            <strong>{{ sharing ? 'Preparing share' : 'Preparing download' }}</strong>
             <span>Creating your memory card</span>
           </span>
         </div>
