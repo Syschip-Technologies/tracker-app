@@ -7,8 +7,16 @@ export default defineNuxtPlugin(async () => {
     const supabase = useSupabaseClient();
     const currentSession = useSupabaseSession();
     const currentUser = useSupabaseUser();
-    const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap();
-    authBootstrapReady.value = false;
+    const {
+      ready: authBootstrapReady,
+      resolving: authResolving,
+      ssrPending,
+      serviceUnavailable
+    } = useAuthBootstrap();
+
+    onNuxtReady(() => {
+      ssrPending.value = false;
+    });
 
     const isAbortSessionError = (value: unknown) => {
       const msg = String((value as any)?.message || value || '');
@@ -70,36 +78,51 @@ export default defineNuxtPlugin(async () => {
       }
     };
 
-    try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error && isAbortSessionError(error)) {
-        serviceUnavailable.value = false;
-      } else if (error && isNetworkSessionError(error)) {
-        serviceUnavailable.value = true;
-      } else {
-        serviceUnavailable.value = false;
-        await syncAuthState(data.session);
-      }
-    } catch (e: any) {
-      if (isAbortSessionError(e)) {
-        serviceUnavailable.value = false;
-      } else if (isNetworkSessionError(e)) {
-        serviceUnavailable.value = true;
-        currentSession.value = null;
-        currentUser.value = null;
-      } else {
-        serviceUnavailable.value = false;
-        currentSession.value = null;
-        currentUser.value = null;
-      }
-    } finally {
+    const hydratedSession = currentSession.value as Session | null;
+    if (hydratedSession || currentUser.value) {
       authBootstrapReady.value = true;
+      authResolving.value = false;
+      serviceUnavailable.value = false;
+      if (hydratedSession?.user) {
+        void refreshClaims(hydratedSession);
+      }
+    } else {
+      authBootstrapReady.value = false;
+      authResolving.value = true;
+
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error && isAbortSessionError(error)) {
+          serviceUnavailable.value = false;
+        } else if (error && isNetworkSessionError(error)) {
+          serviceUnavailable.value = true;
+        } else {
+          serviceUnavailable.value = false;
+          await syncAuthState(data.session);
+        }
+      } catch (e: any) {
+        if (isAbortSessionError(e)) {
+          serviceUnavailable.value = false;
+        } else if (isNetworkSessionError(e)) {
+          serviceUnavailable.value = true;
+          currentSession.value = null;
+          currentUser.value = null;
+        } else {
+          serviceUnavailable.value = false;
+          currentSession.value = null;
+          currentUser.value = null;
+        }
+      } finally {
+        authBootstrapReady.value = true;
+        authResolving.value = false;
+      }
     }
 
     supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         applySessionState(session);
         authBootstrapReady.value = true;
+        authResolving.value = false;
         serviceUnavailable.value = false;
         if (session?.user) {
           void refreshClaims(session);
@@ -108,6 +131,7 @@ export default defineNuxtPlugin(async () => {
         currentSession.value = null;
         currentUser.value = null;
         authBootstrapReady.value = true;
+        authResolving.value = false;
         serviceUnavailable.value = false;
       }
     });
