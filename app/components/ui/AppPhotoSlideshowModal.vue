@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import { extForMediaContentType, type MediaKind } from '~~/lib/domain/media';
 import { downloadBlob, safeDownloadFileName } from '~/utils/fileDownload';
 
@@ -281,7 +282,7 @@ function handleImageLoad() {
   clampZoomForViewport();
 }
 
-function setActiveImage(image: Element | null) {
+function setActiveImage(image: Element | ComponentPublicInstance | null) {
   activeImage.value = image as HTMLImageElement | null;
 }
 

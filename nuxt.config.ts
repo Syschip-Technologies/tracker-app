@@ -423,10 +423,11 @@ export default defineNuxtConfig({
         return
       }
 
-      config.server ??= {}
       // Vite 7's server environment creates a WebSocket even though Nuxt
       // disables its HMR. Client HMR already uses Nuxt's HTTP server.
-      config.server.ws = false
+      Object.assign(config, {
+        server: { ...config.server, ws: false }
+      })
     }
   },
   security: {

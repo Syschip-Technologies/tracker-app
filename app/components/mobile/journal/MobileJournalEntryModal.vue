@@ -746,8 +746,10 @@ const openWorkspace = async (tab: 'journal' | 'media') => {
   await nextTick()
   workspaceNav.value?.focus()
 }
-const selectContentTab = (tab: MobileJournalEntryTab) => {
-  emit('requestTab', tab)
+const selectContentTab = (tab: string | number) => {
+  if (tab === 'summary' || tab === 'journal' || tab === 'media') {
+    emit('requestTab', tab)
+  }
 }
 const expandLastWorkspace = () => {
   emit('requestPage', 'summary')

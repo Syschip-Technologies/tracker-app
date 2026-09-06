@@ -806,12 +806,13 @@ export function useUserPreferences() {
     window.addEventListener('focus', refreshWhenActive);
     document.addEventListener('visibilitychange', refreshWhenActive);
     window.addEventListener('storage', syncFromAnotherTab);
-    nuxtApp.hook('app:beforeUnmount', () => {
+    const removeBrowserSyncListeners = () => {
       cancelScheduledPersist();
       window.removeEventListener('focus', refreshWhenActive);
       document.removeEventListener('visibilitychange', refreshWhenActive);
       window.removeEventListener('storage', syncFromAnotherTab);
-    });
+    };
+    import.meta.hot?.dispose(removeBrowserSyncListeners);
   }
 
   if (shouldAttachSideEffects) {

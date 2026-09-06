@@ -1,8 +1,23 @@
 import { ofetch, type FetchOptions } from 'ofetch'
-import { joinURL } from 'ufo'
 import { readonly, ref, type Ref } from 'vue'
-import type { SerializeObject } from 'nitropack'
-import type { BlobObject } from '@nuxthub/core/blob'
+
+type MultipartState = {
+  pathname: string
+  uploadId: string
+}
+
+type MultipartResult = {
+  pathname: string
+}
+
+const joinPath = (...parts: Array<string | undefined>) => {
+  const joined = parts
+    .filter((part): part is string => !!part)
+    .map(part => part.replace(/^\/+|\/+$/g, ''))
+    .filter(Boolean)
+    .join('/')
+  return `/${joined}`
+}
 
 type MultipartUploadOptions = {
   partSize?: number
@@ -13,7 +28,7 @@ type MultipartUploadOptions = {
 }
 
 type MultipartUploader = (file: File) => {
-  completed: Promise<SerializeObject<BlobObject> | undefined>
+  completed: Promise<MultipartResult | undefined>
   progress: Readonly<Ref<number>>
   abort: () => Promise<void>
 }
@@ -30,19 +45,19 @@ export function useAppMultipartUpload() {
     const queryOptions = options.fetchOptions?.query ?? {}
     const request = ofetch.create({ baseURL, ...options.fetchOptions })
 
-    const create = (file: File) => request<SerializeObject<BlobObject>>(
-      prefix ? joinURL('/create', prefix, file.name) : joinURL('/create', file.name),
+    const create = (file: File) => request<MultipartState>(
+      joinPath('/create', prefix, file.name),
       { method: 'POST', headers: { 'x-nuxthub-file-content-type': file.type } }
     )
-    const upload = (part: { partNumber: number, chunkBody: Blob }, state: { pathname: string, uploadId: string }) => request<unknown>(
+    const upload = (part: { partNumber: number, chunkBody: Blob }, state: MultipartState) => request<unknown>(
       `/upload/${state.pathname}`,
       { method: 'PUT', query: { ...queryOptions, uploadId: state.uploadId, partNumber: part.partNumber }, body: part.chunkBody }
     )
-    const complete = (parts: unknown[], state: { pathname: string, uploadId: string }) => request<SerializeObject<BlobObject>>(
+    const complete = (parts: unknown[], state: MultipartState) => request<MultipartResult>(
       `/complete/${state.pathname}`,
       { method: 'POST', query: { ...queryOptions, uploadId: state.uploadId }, body: { parts } }
     )
-    const abort = (state: { pathname: string, uploadId: string }) => request<unknown>(`/abort/${state.pathname}`, {
+    const abort = (state: MultipartState) => request<unknown>(`/abort/${state.pathname}`, {
       method: 'DELETE',
       query: { ...queryOptions, uploadId: state.uploadId }
     })
@@ -87,7 +102,7 @@ export function useAppMultipartUpload() {
           return await import('@vercel/blob/client').then(({ upload }) => upload(file.name, file, {
             access: 'public',
             multipart: true,
-            handleUploadUrl: joinURL(baseURL, 'multipart', file.name || ''),
+            handleUploadUrl: joinPath(baseURL, 'multipart', file.name || ''),
             onUploadProgress: uploadProgress => { progress.value = uploadProgress.percentage }
           }))
         }

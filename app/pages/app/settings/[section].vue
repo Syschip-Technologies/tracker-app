@@ -102,7 +102,7 @@ const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(prefere
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
 const tintSourceModel = computed(() => {
   const selected = preferences.journalCardTintStatusSeriesId.value
-  return enabledStatusSeries.value.some(series => series.id === selected)
+  return typeof selected === 'string' && enabledStatusSeries.value.some(series => series.id === selected)
     ? selected
     : enabledStatusSeries.value[0]?.id
 })

@@ -7,6 +7,8 @@ import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/j
 import { addDaysKeyUTC, getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
 import type { MobileJournalDay, MobileJournalEntryPresentation, MobileJournalEntryTab, MobileJournalMonth } from '~/types/mobileJournal';
 import type { JournalSearchResult } from '~/composables/useJournalSearch';
+import type { LocationQueryRaw } from 'vue-router';
+import { monthLabel } from '~/utils/dates';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -205,7 +207,7 @@ const setMobileEntryRoute = async (options: {
   returnToDrawer?: boolean;
   replace?: boolean;
 }) => {
-  const query = {
+  const query: LocationQueryRaw = {
     ...route.query,
     date: options.dateKey,
     entry: options.presentation,
