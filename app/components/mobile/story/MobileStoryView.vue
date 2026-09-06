@@ -335,7 +335,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
           <p class="min-w-0 flex-1 text-xs leading-relaxed text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
           <UButton color="neutral" variant="ghost" size="xs" label="Hide example" @click="emit('dismissExample')" />
         </div>
-        <MobileStoryTimeline v-if="rows.length" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" @gap="toggleGap" />
+        <MobileStoryTimeline v-if="rows.length && birthDate" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="birthDate" :today-date="today" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" @gap="toggleGap" />
         <div v-else class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center text-center">
           <UIcon name="i-lucide-waypoints" class="size-8 text-primary" />
           <h2 class="mt-3 font-display text-lg font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
