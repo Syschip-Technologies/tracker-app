@@ -12,8 +12,7 @@ import { dateKeySchema } from '~~/lib/domain/appData'
 import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
-const sectionNames = ['appearance', 'journal', 'habits', 'story', 'profile', 'notifications'] as const
-type SettingsSection = typeof sectionNames[number]
+type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'notifications'
 
 definePageMeta({
   appView: 'settings',
@@ -313,7 +312,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
+  <div class="contents">
+    <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
     <MobileSettingsHeader :title="title" :back-to="backTo">
       <template #actions>
         <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile()">Save</UButton>
@@ -487,9 +487,10 @@ onMounted(() => {
         </template>
       </template>
     </div>
-  </MobileScrollSurface>
+    </MobileScrollSurface>
 
-  <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />
-  <MobileConfirmDialog v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" :description="statusDeleteDescription" @confirm="statusSettings.confirmDelete()" />
-  <MobileConfirmDialog v-model:open="birthDateConfirmOpen" title="Change birth date?" description="This re-anchors your My Story timeline without deleting existing memories." confirm-label="Save changes" confirm-icon="i-lucide-check" confirm-color="primary" :loading="profileSaving" @confirm="saveProfile(true)" />
+    <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />
+    <MobileConfirmDialog v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" :description="statusDeleteDescription" @confirm="statusSettings.confirmDelete()" />
+    <MobileConfirmDialog v-model:open="birthDateConfirmOpen" title="Change birth date?" description="This re-anchors your My Story timeline without deleting existing memories." confirm-label="Save changes" confirm-icon="i-lucide-check" confirm-color="primary" :loading="profileSaving" @confirm="saveProfile(true)" />
+  </div>
 </template>

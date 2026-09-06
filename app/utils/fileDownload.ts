@@ -13,7 +13,10 @@ export type ShareableFile = {
 export function safeDownloadFileName(value: string | null | undefined, fallback = 'all-my-days-media') {
   const raw = String(value ?? '').trim()
   const safe = raw
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .split('')
+    .map(character => character.charCodeAt(0) <= 0x1f ? '-' : character)
+    .join('')
     .replace(/\s+/g, ' ')
     .replace(/^\.+|\.+$/g, '')
     .slice(0, 160)

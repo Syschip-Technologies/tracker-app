@@ -68,7 +68,8 @@ const optionReorder = useMobileListReorder({
 </script>
 
 <template>
-  <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
+  <div class="contents">
+    <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
     <MobileSettingsHeader :title="isNew ? 'New Status Group' : 'Edit Status Group'" back-to="/app/settings/journal">
       <template #actions>
         <UButton color="primary" variant="ghost" :loading="status.saving.value" :disabled="!dirty" @click="save">Save</UButton>
@@ -124,7 +125,8 @@ const optionReorder = useMobileListReorder({
         <UButton :to="destination('/app/settings/journal')" color="primary" variant="soft">Back to journal</UButton>
       </MobileErrorState>
     </div>
-  </MobileScrollSurface>
+    </MobileScrollSurface>
 
-  <MobileConfirmDialog v-model:open="deleteConfirmOpen" title="Delete status option?" :description="deleteDescription" @confirm="status.confirmDelete()" />
+    <MobileConfirmDialog v-model:open="deleteConfirmOpen" title="Delete status option?" :description="deleteDescription" @confirm="status.confirmDelete()" />
+  </div>
 </template>
