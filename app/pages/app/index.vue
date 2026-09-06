@@ -9,10 +9,13 @@ import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain
 import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeJournalAccent } from '~/utils/homeAccent';
+import { todayKey as resolveTodayKey } from '~/utils/dates';
+import type { HabitResolutionMotion } from '~/types/habitMotion';
 
 definePageMeta({ appView: 'home' });
 
-const todayKey = useTodayKeyState().value;
+const todayKeyState = useTodayKeyState();
+const todayKey = todayKeyState.value;
 const { isPreview, useMobileShell } = useMobileShellRuntime();
 const mobilePreviewQuery = () => isPreview.value ? { mobileShell: '1' } : {};
 const nativeLifecycle = useNativeLifecycle();
@@ -39,6 +42,7 @@ const {
   displayName,
   journalCardTintStatusSeriesId,
   journalStatusSeries,
+  lastSyncedAt: preferencesLastSyncedAt,
   homeHabitsShowStatusFilters,
   weekStartsOn,
   examplesDismissed,
@@ -70,7 +74,7 @@ const habitDayModalOpen = ref(false);
 const habitDayOpeningId = ref<string | null>(null);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
-const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
+const homeHabitResolutionMotions = ref<Record<string, HabitResolutionMotion>>({});
 const pendingMobileHabitReconciliations = new Set<string>();
 const habitDayModalClosing = ref(false);
 const closingHabitDayId = ref<string | null>(null);
@@ -143,12 +147,7 @@ const homePageError = computed(() => {
 const greetingName = computed(() => {
   const preferredName = displayName.value?.trim() || homePayload.value?.greetingName?.trim();
   if (preferredName) return preferredName;
-  const user = supabaseUser.value as any;
-  const fullName = String(user?.user_metadata?.full_name || user?.user_metadata?.name || '').trim();
-  if (fullName) return fullName.split(/\s+/)[0];
-  const email = String(user?.email || '').trim();
-  if (email.includes('@')) return email.split('@')[0];
-  return 'there';
+  return resolveAccountDisplayName(supabaseUser.value);
 });
 
 const greetingMessages = [
@@ -175,8 +174,8 @@ const greetingPhrase = computed(() => {
 const headerDate = computed(() => new Date(`${todayKey}T00:00:00`));
 
 const headerWeekdayLabel = computed(() => {
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long'
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short'
   }).format(headerDate.value);
 });
 
@@ -198,7 +197,26 @@ const mobileHeaderDateLabel = computed(() => {
 });
 
 const journalDayEntry = computed(() => getDay(todayKey));
-const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const useLiveJournalDisplay = computed(() => {
+  const snapshot = homePayload.value?.journalDisplay;
+  if (!snapshot) return true;
+  if (!preferencesLastSyncedAt.value) return false;
+  if (!snapshot.updatedAt) return true;
+  return Date.parse(preferencesLastSyncedAt.value) >= Date.parse(snapshot.updatedAt);
+});
+const homeJournalStatusSeries = computed(() => {
+  const snapshot = homePayload.value?.journalDisplay;
+  return useLiveJournalDisplay.value || !snapshot
+    ? journalStatusSeries.value
+    : snapshot.statusSeries;
+});
+const homeJournalTintStatusSeriesId = computed(() => {
+  const snapshot = homePayload.value?.journalDisplay;
+  return useLiveJournalDisplay.value || !snapshot
+    ? journalCardTintStatusSeriesId.value
+    : snapshot.tintStatusSeriesId;
+});
+const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(homeJournalStatusSeries.value));
 const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
 const mobileHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 5));
 const hiddenHomeStatusSeriesCount = computed(() => Math.max(0, enabledHomeStatusSeries.value.length - visibleHomeStatusSeries.value.length));
@@ -209,7 +227,7 @@ const todayJournalAccent = computed(() => {
     color: journal.color,
     statusSeries: enabledHomeStatusSeries.value,
     statusSelections: statusSelectionsDraft.value,
-    preferredSeriesId: journalCardTintStatusSeriesId.value
+    preferredSeriesId: homeJournalTintStatusSeriesId.value
   });
 });
 const activePhases = computed(() => homePayload.value?.activePhases ?? []);
@@ -315,9 +333,9 @@ const homeStoryLayoutKey = computed(() => JSON.stringify({
 }));
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
-let resurfacingSeenTimer: ReturnType<typeof setTimeout> | null = null;
-
-const HOME_RESURFACING_SEEN_DELAY_MS = 1800;
+const resurfacingSeenRequests = new Map<string, Promise<void>>();
+let lastMeaningfullySeenResurfacingCard: ResurfacingCardPayload | null = null;
+const HOME_RESURFACING_SEEN_RETRY_DELAYS_MS = [0, 600, 1800] as const;
 
 function defaultStoryDesktopColumn(): 'left' | 'right' {
   if (hasResurfacing.value) {
@@ -436,15 +454,31 @@ const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: H
     ...previousSummary.completed,
     ...previousSummary.behind
   ].find((item) => item.habitId === habitId);
-  const nextItem = [...nextSummary.completed, ...nextSummary.behind]
+  const nextItem = [
+    ...nextSummary.dueToday,
+    ...nextSummary.inProgress,
+    ...nextSummary.completed,
+    ...nextSummary.behind
+  ]
     .find((item) => item.habitId === habitId);
 
   if (!previousItem || !nextItem) return;
-  if (previousItem.bucket === nextItem.bucket) return;
+  const progressChanged = Math.abs(previousItem.progressFill - nextItem.progressFill) > 0.001;
+  if (previousItem.bucket === nextItem.bucket && (!useMobileShell.value || !progressChanged)) return;
 
-  homeHabitCompletionAnimationTokens.value = {
-    ...homeHabitCompletionAnimationTokens.value,
-    [habitId]: (homeHabitCompletionAnimationTokens.value[habitId] ?? 0) + 1
+  const previousMotion = homeHabitResolutionMotions.value[habitId];
+  homeHabitResolutionMotions.value = {
+    ...homeHabitResolutionMotions.value,
+    [habitId]: {
+      token: (previousMotion?.token ?? 0) + 1,
+      fromProgress: previousItem.progressFill * 100,
+      toProgress: nextItem.progressFill * 100,
+      outcome: nextItem.bucket === 'completed'
+        ? 'completed'
+        : nextItem.bucket === 'behind'
+          ? 'behind'
+          : 'progress'
+    }
   };
 };
 
@@ -556,20 +590,19 @@ const openJournalDetails = async () => {
 
   await navigateTo({
     path: '/app/journal',
-    query: {
-      ...mobilePreviewQuery(),
-      compose: 'home',
-      modal: 'journal',
-      date: todayKey
-    }
+    query: useMobileShell.value
+      ? { ...mobilePreviewQuery(), entry: 'drawer', date: todayKey }
+      : { compose: 'home', modal: 'journal', date: todayKey }
   });
 };
 
 async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undefined) {
   if (!card?.resurfacingKey) return;
   if (card.resurfacingKey !== homePayload.value?.resurfacing?.resurfacingKey) return;
+  lastMeaningfullySeenResurfacingCard = card;
   if (markedSeenResurfacingCandidateKeys.has(card.resurfacingKey)) return;
-  markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
+  const existingRequest = resurfacingSeenRequests.get(card.resurfacingKey);
+  if (existingRequest) return existingRequest;
 
   if (!viewedResurfacingCandidateKeys.has(card.candidateKey)) {
     viewedResurfacingCandidateKeys.add(card.candidateKey);
@@ -577,53 +610,56 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
   }
 
   if (isDemoMode.value) {
+    markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
     return;
   }
 
-  try {
-    await appApi.fetchApi('/api/home/resurfacing/seen', {
-      method: 'POST',
-      body: {
-        resurfacingKey: card.resurfacingKey,
-        sourceKind: card.sourceKind,
-        sourceId: card.sourceId,
-        forDate: homePayload.value?.forDate ?? todayKey
+  const seenForDate = homePayload.value?.forDate ?? todayKey;
+  const request = (async () => {
+    for (const [attempt, retryDelay] of HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.entries()) {
+      if (retryDelay > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, retryDelay));
       }
-    });
-  } catch {
-    console.warn('[home] failed to mark resurfacing card seen', card.resurfacingKey);
-    markedSeenResurfacingCandidateKeys.delete(card.resurfacingKey);
+
+      try {
+        await appApi.fetchApi('/api/home/resurfacing/seen', {
+          method: 'POST',
+          body: {
+            resurfacingKey: card.resurfacingKey,
+            sourceKind: card.sourceKind,
+            sourceId: card.sourceId,
+            forDate: seenForDate
+          }
+        });
+        markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
+        return;
+      } catch {
+        if (attempt < HOME_RESURFACING_SEEN_RETRY_DELAYS_MS.length - 1) continue;
+        console.warn('[home] failed to mark resurfacing card seen', card.resurfacingKey);
+      }
+    }
+  })();
+  resurfacingSeenRequests.set(card.resurfacingKey, request);
+
+  try {
+    await request;
+  } finally {
+    if (resurfacingSeenRequests.get(card.resurfacingKey) === request) {
+      resurfacingSeenRequests.delete(card.resurfacingKey);
+    }
   }
 }
-
-function clearResurfacingSeenTimer() {
-  if (!resurfacingSeenTimer) return;
-  clearTimeout(resurfacingSeenTimer);
-  resurfacingSeenTimer = null;
-}
-
-watch(
-  () => visibleRealResurfacingCard.value?.resurfacingKey ?? null,
-  (resurfacingKey) => {
-    clearResurfacingSeenTimer();
-    if (!import.meta.client || !resurfacingKey) return;
-
-    resurfacingSeenTimer = setTimeout(() => {
-      resurfacingSeenTimer = null;
-      void handleResurfacingSeen(visibleRealResurfacingCard.value);
-    }, HOME_RESURFACING_SEEN_DELAY_MS);
-  },
-  { immediate: true }
-);
-
 const refreshTodayAcrossDevices = async () => {
   if (!useMobileShell.value) return;
+  await handleResurfacingSeen(lastMeaningfullySeenResurfacingCard);
   await habitsApi.refresh({ force: true, silent: true });
+  const currentTodayKey = resolveTodayKey();
+  todayKeyState.value = currentTodayKey;
   const habitIds = activeHabits.value.map((habit) => habit.id);
   await Promise.allSettled([
-    refreshHome({ force: true, silent: true, forDate: todayKey }),
+    refreshHome({ force: true, silent: true, forDate: currentTodayKey }),
     habitIds.length
-      ? fetchHabitEntries(habitIds, { from: todayKey, to: todayKey }, { force: true })
+      ? fetchHabitEntries(habitIds, { from: currentTodayKey, to: currentTodayKey }, { force: true })
       : Promise.resolve()
   ]);
 };
@@ -650,7 +686,6 @@ onBeforeUnmount(() => {
   homePageUnmounted = true;
   removeNativeResumeListener?.();
   removeNativeResumeListener = null;
-  clearResurfacingSeenTimer();
   resetQuickJournalAutosave();
 });
 
@@ -704,7 +739,7 @@ const resurfacingStoryRecordId = (card: ResurfacingCardPayload) => {
 };
 
 const openResurfacingSource = async (card: ResurfacingCardPayload) => {
-  await handleResurfacingSeen(card);
+  void handleResurfacingSeen(card);
   captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
 
   if (card.sourceKind === 'habit-milestone') {
@@ -731,12 +766,19 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
 
   await navigateTo({
     path: '/app/journal',
-    query: {
-      ...mobilePreviewQuery(),
-      compose: 'home',
-      modal: 'journal',
-      date: card.sourceDate
-    }
+    query: useMobileShell.value
+      ? {
+          ...mobilePreviewQuery(),
+          entry: 'page',
+          tab: card.sourceKind === 'media-day' ? 'media' : 'journal',
+          date: card.sourceDate
+        }
+      : {
+          compose: 'home',
+          modal: 'journal',
+          panel: card.sourceKind === 'media-day' ? 'memories' : 'journal',
+          date: card.sourceDate
+        }
   });
 };
 
@@ -859,7 +901,7 @@ const handleHabitDayClosed = () => {
     <div v-if="homePageError && !homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
-        <div class="mobile-today-flow">
+        <div class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]">
           <MobileErrorState title="Today could not load" :message="homePageError" />
         </div>
       </template>
@@ -869,10 +911,10 @@ const handleHabitDayClosed = () => {
     <div v-else-if="!homePayload" class="w-full">
       <template v-if="useMobileShell">
         <MobileTodayHeader :weekday="headerWeekdayLabel" :date="mobileHeaderDateLabel" :phases="[]" />
-        <div class="mobile-today-flow" aria-label="Loading Today">
-          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-36" /><div class="mobile-skeleton mt-3 h-40 w-full" /></div>
-          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-24" /><div class="mobile-skeleton mt-3 h-28 w-full" /></div>
-          <div class="mobile-ledger-card p-3"><div class="mobile-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="mobile-skeleton h-14" /><div class="mobile-skeleton h-14" /></div></div>
+        <div class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]" aria-label="Loading Today">
+          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-36" /><div class="app-skeleton mt-3 h-40 w-full" /></div>
+          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-24" /><div class="app-skeleton mt-3 h-28 w-full" /></div>
+          <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3 shadow-[var(--mobile-ledger-shadow)]"><div class="app-skeleton h-5 w-28" /><div class="mt-3 grid grid-cols-2 gap-2"><div class="app-skeleton h-14" /><div class="app-skeleton h-14" /></div></div>
         </div>
       </template>
       <template v-else>
@@ -904,7 +946,7 @@ const handleHabitDayClosed = () => {
             <NuxtLink
               v-if="activePhases.length"
               to="/app/story"
-              class="home-active-phase-pill inline-flex min-h-9 items-center rounded-sm px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-colors"
+              class="inline-flex min-h-9 items-center rounded-sm border border-[color:var(--home-active-phase-pill-border)] bg-[color:var(--home-active-phase-pill-bg)] px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] text-[color:var(--home-active-phase-pill-text)] transition-colors hover:bg-[color:var(--home-active-phase-pill-hover-bg)]"
             >
               <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <template v-for="(phase, index) in activePhases" :key="phase.id">
@@ -933,7 +975,7 @@ const handleHabitDayClosed = () => {
         </div>
       </header>
 
-      <div v-if="useMobileShell" class="mobile-today-flow">
+      <div v-if="useMobileShell" class="mobile-today-flow flex flex-col gap-[14px] px-[10px] py-[14px]">
         <MobileTodayResurfacing
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
@@ -957,7 +999,7 @@ const handleHabitDayClosed = () => {
           v-if="showHomeHabitsCard"
           :summary="homePayload.habits"
           :empty-dismissed="zeroHabitsPromptDismissed"
-          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :resolution-motions="homeHabitResolutionMotions"
           :show-status-filters="homeHabitsShowStatusFilters"
           @open-habit="openHabitDayForToday"
           @add-habit="openHabitComposer"
@@ -975,6 +1017,8 @@ const handleHabitDayClosed = () => {
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
           :draft-status-selections="statusSelectionsDraft"
+          :status-series="enabledHomeStatusSeries"
+          :tint-status-series-id="homeJournalTintStatusSeriesId"
           :visible-status-series="visibleHomeStatusSeries"
           :hidden-status-series-count="hiddenHomeStatusSeriesCount"
           :has-saved-card-state="hasSavedJournalCardState"
@@ -1000,7 +1044,7 @@ const handleHabitDayClosed = () => {
         <HomeHabitsCard
           v-if="hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
-          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :resolution-motions="homeHabitResolutionMotions"
           :empty-dismissed="zeroHabitsPromptDismissed"
           :show-status-filters="homeHabitsShowStatusFilters"
           page-to="/app/habits"
@@ -1012,7 +1056,7 @@ const handleHabitDayClosed = () => {
         <HomeHabitsCard
           v-if="!hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
-          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :resolution-motions="homeHabitResolutionMotions"
           :empty-dismissed="zeroHabitsPromptDismissed"
           :show-status-filters="homeHabitsShowStatusFilters"
           page-to="/app/habits"
@@ -1041,6 +1085,8 @@ const handleHabitDayClosed = () => {
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
               :draft-status-selections="statusSelectionsDraft"
+              :status-series="enabledHomeStatusSeries"
+              :tint-status-series-id="homeJournalTintStatusSeriesId"
               :visible-status-series="visibleHomeStatusSeries"
               :hidden-status-series-count="hiddenHomeStatusSeriesCount"
               :has-saved-card-state="hasSavedJournalCardState"
@@ -1058,7 +1104,7 @@ const handleHabitDayClosed = () => {
               v-if="hasResurfacing && showHomeHabitsCard"
               class="home-dashboard-order-habits"
               :summary="homePayload.habits"
-              :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+              :resolution-motions="homeHabitResolutionMotions"
               :empty-dismissed="zeroHabitsPromptDismissed"
               :show-status-filters="homeHabitsShowStatusFilters"
               page-to="/app/habits"
@@ -1102,7 +1148,7 @@ const handleHabitDayClosed = () => {
               v-else-if="showHomeHabitsCard"
               class="home-dashboard-order-habits"
               :summary="homePayload.habits"
-              :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+              :resolution-motions="homeHabitResolutionMotions"
               :empty-dismissed="zeroHabitsPromptDismissed"
               :show-status-filters="homeHabitsShowStatusFilters"
               page-to="/app/habits"
@@ -1151,7 +1197,7 @@ const handleHabitDayClosed = () => {
 
 .home-dashboard-resurfacing-column {
   width: 100%;
-  min-width: 22rem;
+  min-width: min(100%, var(--resurface-card-min-width, 24rem));
   max-width: var(--resurface-card-max-width, 100%);
   margin-inline: auto 0;
 }
@@ -1162,7 +1208,7 @@ const handleHabitDayClosed = () => {
   margin-inline: 0;
 }
 
-@container home-dashboard (max-width: 47.99rem) {
+@container home-dashboard (max-width: 55.99rem) {
   .home-dashboard-grid--resurfacing {
     grid-template-columns: minmax(0, 1fr);
   }

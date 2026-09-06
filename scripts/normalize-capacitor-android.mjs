@@ -7,6 +7,7 @@ const generatedBuildFile = path.join(
   'capacitor-cordova-android-plugins',
   'build.gradle',
 )
+const generatedSettingsFile = path.join(androidDir, 'capacitor.settings.gradle')
 const localLibraryDirs = [
   path.join(androidDir, 'app', 'libs'),
   path.join(androidDir, 'capacitor-cordova-android-plugins', 'src', 'main', 'libs'),
@@ -35,34 +36,61 @@ async function listLocalAndroidLibraries(directory) {
   }
 }
 
-const localLibraries = (await Promise.all(
-  localLibraryDirs.map(listLocalAndroidLibraries),
-)).flat()
+async function normalizeGeneratedSettings() {
+  let settingsFile
+  try {
+    settingsFile = await readFile(generatedSettingsFile, 'utf8')
+  } catch (error) {
+    if (error?.code === 'ENOENT') return
+    throw error
+  }
 
-if (localLibraries.length > 0) {
-  console.log('Keeping Capacitor flatDir repositories for local Android libraries:')
-  for (const library of localLibraries) console.log(`  ${path.relative(androidDir, library)}`)
-  process.exit(0)
-}
-
-let buildFile
-try {
-  buildFile = await readFile(generatedBuildFile, 'utf8')
-} catch (error) {
-  if (error?.code === 'ENOENT') process.exit(0)
-  throw error
-}
-
-const generatedFlatDir = /\n\s*flatDir\s*\{\s*\n\s*dirs\s+['"]src\/main\/libs['"]\s*,\s*['"]libs['"]\s*\n\s*\}/
-const normalizedBuildFile = buildFile.replace(generatedFlatDir, '')
-
-if (normalizedBuildFile.includes('flatDir')) {
-  throw new Error(
-    `Unrecognized flatDir declaration in ${generatedBuildFile}; refusing to modify generated Gradle configuration.`,
+  const normalizedSettingsFile = settingsFile.replaceAll(
+    /new File\(['"](?:\.\.\/){2,}node_modules\//g,
+    "new File('../node_modules/",
   )
+
+  if (normalizedSettingsFile !== settingsFile) {
+    await writeFile(generatedSettingsFile, normalizedSettingsFile)
+    console.log('Normalized generated Capacitor dependency paths for portable worktrees.')
+  }
 }
 
-if (normalizedBuildFile !== buildFile) {
-  await writeFile(generatedBuildFile, normalizedBuildFile)
-  console.log('Removed unused flatDir repository from generated Capacitor Android configuration.')
+async function normalizeGeneratedBuild() {
+  const localLibraries = (await Promise.all(
+    localLibraryDirs.map(listLocalAndroidLibraries),
+  )).flat()
+
+  if (localLibraries.length > 0) {
+    console.log('Keeping Capacitor flatDir repositories for local Android libraries:')
+    for (const library of localLibraries) console.log(`  ${path.relative(androidDir, library)}`)
+    return
+  }
+
+  let buildFile
+  try {
+    buildFile = await readFile(generatedBuildFile, 'utf8')
+  } catch (error) {
+    if (error?.code === 'ENOENT') return
+    throw error
+  }
+
+  const generatedFlatDir = /\n\s*flatDir\s*\{\s*\n\s*dirs\s+['"]src\/main\/libs['"]\s*,\s*['"]libs['"]\s*\n\s*\}/
+  const normalizedBuildFile = buildFile.replace(generatedFlatDir, '')
+
+  if (normalizedBuildFile.includes('flatDir')) {
+    throw new Error(
+      `Unrecognized flatDir declaration in ${generatedBuildFile}; refusing to modify generated Gradle configuration.`,
+    )
+  }
+
+  if (normalizedBuildFile !== buildFile) {
+    await writeFile(generatedBuildFile, normalizedBuildFile)
+    console.log('Removed unused flatDir repository from generated Capacitor Android configuration.')
+  }
 }
+
+await Promise.all([
+  normalizeGeneratedSettings(),
+  normalizeGeneratedBuild(),
+])

@@ -27,6 +27,8 @@ const MEDIA_STORAGE_KEY_PREFIX = 'tracker.media.v1';
 const SLIDESHOW_PRELOAD_LIMIT = 48;
 const SLIDESHOW_VIDEO_PRELOAD_LIMIT = 4;
 const appApi = useAppApi();
+const runtimeConfig = useRuntimeConfig();
+const createMultipartUploader = useAppMultipartUpload();
 
 const props = defineProps<{
   isOpen: boolean;
@@ -34,6 +36,7 @@ const props = defineProps<{
   entry?: DayEntry;
   example?: boolean;
   exampleMedia?: ExampleMedia[];
+  initialPanel?: 'overview' | 'journal' | 'memories' | null;
 }>();
 
 const emit = defineEmits<{
@@ -70,6 +73,7 @@ type DayMediaItem = {
   source: 'desktop' | 'phone';
   createdAt: string;
   originalContentType: string;
+  originalFilename?: string | null;
   originalUrl: string;
   thumbUrl: string;
   width: number | null;
@@ -85,6 +89,7 @@ type CachedDayMedia = {
 };
 
 type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'attaching' | 'done' | 'failed';
+type UploadFailureStage = 'preparation' | 'transfer';
 
 type UploadItem = {
   localId: string;
@@ -95,6 +100,7 @@ type UploadItem = {
   mediaKind: MediaKind | null;
   status: UploadStatus;
   error: string | null;
+  failureStage: UploadFailureStage | null;
   progressOriginal: number;
   progressThumb: number;
   originalPathname: string | null;
@@ -218,6 +224,7 @@ const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   posterUrl: withCacheVersion(item.thumbUrl, item.createdAt),
   kind: item.mediaKind,
   contentType: item.originalContentType,
+  downloadName: item.originalFilename,
   durationMs: item.durationMs,
   alt: ''
 })));
@@ -230,9 +237,9 @@ const modalContentClass = computed(() => (
 ));
 const modalViewportClass = computed(() => 'w-full overflow-visible');
 const modalShellClass = computed(() => (
-  'grid w-full grid-cols-1 gap-0 md:grid-cols-[26.5rem_minmax(0,1fr)] md:items-start'
+  'grid w-full grid-cols-1 gap-0 md:grid-cols-[minmax(22rem,26.5rem)_minmax(18rem,1fr)] md:items-start'
 ));
-const corePaneClass = computed(() => 'relative w-full md:w-[26.5rem] md:self-start');
+const corePaneClass = computed(() => 'relative w-full md:self-start');
 const coreSurfaceClass = computed(() => (
   panelShellActive.value
     ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
@@ -702,12 +709,21 @@ const openDefaultPanel = () => {
 const selectInitialPanel = () => {
   if (!props.isOpen || initialPanelUserInteracted.value) return;
 
+  const requestedPanel = props.initialPanel;
+  if (requestedPanel === 'overview') {
+    activePanel.value = null;
+    panelShellOpen.value = false;
+    panelLeaving.value = false;
+    initialPanelSelectionDateKey.value = props.dateKey;
+    return;
+  }
+
   const hasExtendedJournal = journalEntry.value.trim().length > 0;
   const hasExtendedMemories = expectedMediaCount.value > 0;
 
-  if (!hasExtendedJournal && !hasExtendedMemories) return;
+  if (!requestedPanel && !hasExtendedJournal && !hasExtendedMemories) return;
 
-  const targetPanel = hasExtendedMemories ? 'memories' : 'journal';
+  const targetPanel: 'journal' | 'memories' = requestedPanel ?? (hasExtendedMemories ? 'memories' : 'journal');
   if (
     initialPanelSelectionDateKey.value === props.dateKey
     && panelShellOpen.value
@@ -756,9 +772,10 @@ const dateInfo = computed(() => {
 const STATUS_NONE_VALUE = '__journal-status-none__';
 const INLINE_STATUS_MAX_OPTIONS = JOURNAL_STATUS_MAX_OPTIONS;
 
-type InlineDeleteTarget =
+type InlineDeleteCandidate =
   | { kind: 'status'; seriesId: string; optionId: string; label: string }
   | { kind: 'tag'; tagId: string; label: string };
+type InlineDeleteTarget = InlineDeleteCandidate & { used: boolean };
 
 const statusPickerOpenSeriesId = ref<string | null>(null);
 const statusEditSeriesId = ref<string | null>(null);
@@ -872,7 +889,7 @@ const addTagDraft = () => {
   inlineEditorError.value = null;
 };
 
-const applyMetadataDraftDeletion = (target: InlineDeleteTarget) => {
+const applyMetadataDraftDeletion = (target: InlineDeleteCandidate) => {
   if (target.kind === 'status' && statusSeriesDraft.value?.id === target.seriesId) {
     statusSeriesDraft.value.options = statusSeriesDraft.value.options.filter((option) => option.id !== target.optionId);
     if (!deletedStatusOptions.value.some((item) => item.seriesId === target.seriesId && item.optionId === target.optionId)) {
@@ -890,14 +907,14 @@ const applyMetadataDraftDeletion = (target: InlineDeleteTarget) => {
   inlineEditorError.value = null;
 };
 
-const hasLoadedMetadataUsage = (target: InlineDeleteTarget) => journalData.value.days.some((day) => {
+const hasLoadedMetadataUsage = (target: InlineDeleteCandidate) => journalData.value.days.some((day) => {
   if (target.kind === 'status') {
     return day.statusSelections?.[target.seriesId] === target.optionId;
   }
   return Array.isArray(day.tagIds) && day.tagIds.includes(target.tagId);
 });
 
-const hasConfirmedMetadataUsage = async (target: InlineDeleteTarget) => {
+const hasConfirmedMetadataUsage = async (target: InlineDeleteCandidate) => {
   try {
     const query = target.kind === 'status'
       ? { kind: target.kind, seriesId: target.seriesId, optionId: target.optionId }
@@ -909,9 +926,12 @@ const hasConfirmedMetadataUsage = async (target: InlineDeleteTarget) => {
   }
 };
 
-const requestMetadataDelete = async (target: InlineDeleteTarget) => {
-  if (await hasConfirmedMetadataUsage(target)) {
-    pendingMetadataDelete.value = target;
+const requestMetadataDelete = async (target: InlineDeleteCandidate) => {
+  const persisted = target.kind === 'status'
+    ? journalStatusSeries.value.some((series) => series.id === target.seriesId && series.options.some((option) => option.id === target.optionId))
+    : journalTags.value.some((tag) => tag.id === target.tagId);
+  if (persisted) {
+    pendingMetadataDelete.value = { ...target, used: await hasConfirmedMetadataUsage(target) };
     return;
   }
   applyMetadataDraftDeletion(target);
@@ -1258,12 +1278,13 @@ function withCacheVersion(url: string, version: string) {
 
 function uploadStatusLabel(item: UploadItem) {
   if (item.status === 'queued') return 'Queued';
-  if (item.status === 'preparing') return 'Preparing';
-  if (item.status === 'ready') return 'Ready';
+  if (item.status === 'preparing') return 'Preparing media';
+  if (item.status === 'ready') return 'Ready to upload';
   if (item.status === 'uploading') return `Uploading (attempt ${item.attemptCount}/${item.maxAttempts})`;
-  if (item.status === 'attaching') return 'Saving';
-  if (item.status === 'done') return 'Done';
-  return `Failed (${item.attemptCount}/${item.maxAttempts})`;
+  if (item.status === 'attaching') return 'Saving to journal';
+  if (item.status === 'done') return 'Uploaded';
+  if (item.failureStage === 'preparation') return 'Preparation failed';
+  return `Transfer failed after ${item.attemptCount} ${item.attemptCount === 1 ? 'attempt' : 'attempts'}`;
 }
 
 function uploadStatusColor(item: UploadItem) {
@@ -1367,6 +1388,16 @@ function enqueueDesktopFiles(files: File[]) {
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - expectedMediaCount.value - uploadItems.value.filter(item => item.status !== 'failed' && item.status !== 'done').length);
   const picked = files.slice(0, remaining);
 
+  if (files.length > picked.length) {
+    toast.add({
+      title: 'Some files were not added',
+      description: remaining > 0
+        ? `Only ${remaining} media slot${remaining === 1 ? '' : 's'} remaining for this day.`
+        : 'This day has reached its media limit.',
+      color: 'warning'
+    });
+  }
+
   for (const file of picked) {
     uploadItems.value.push({
       localId: crypto.randomUUID(),
@@ -1377,6 +1408,7 @@ function enqueueDesktopFiles(files: File[]) {
       mediaKind: null,
       status: 'queued',
       error: null,
+      failureStage: null,
       progressOriginal: 0,
       progressThumb: 0,
       originalPathname: null,
@@ -1416,6 +1448,14 @@ function uploadRetryDelay(attempt: number) {
   return Math.min(2800, exponential + jitter);
 }
 
+function isTransientUploadError(err: unknown) {
+  const detail = err as { status?: unknown; statusCode?: unknown; response?: { status?: unknown }; message?: unknown };
+  const status = Number(detail?.status ?? detail?.statusCode ?? detail?.response?.status);
+  if (Number.isFinite(status)) return status === 0 || status === 408 || status === 429 || status >= 500;
+  const message = String(detail?.message ?? err ?? '').toLowerCase();
+  return /network|timed out|timeout|failed to fetch|connection/.test(message);
+}
+
 function encodePathForApi(pathname: string) {
   return pathname
     .split('/')
@@ -1440,12 +1480,14 @@ async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>)
 
 async function prepareUploadItem(item: UploadItem): Promise<boolean> {
   if (item.preparedOriginal && item.preparedThumb) {
+    item.failureStage = null;
     item.status = 'ready';
     return true;
   }
 
   item.status = 'preparing';
   item.error = null;
+  item.failureStage = null;
   item.progressOriginal = 0;
   item.progressThumb = 0;
 
@@ -1471,6 +1513,7 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
     return true;
   } catch (err: any) {
     item.status = 'failed';
+    item.failureStage = 'preparation';
     item.error = err?.statusMessage ?? err?.message ?? 'Failed to prepare media';
     return false;
   }
@@ -1486,9 +1529,9 @@ async function uploadPreparedOnce(item: UploadItem) {
   }
 
   const prefix = `users/${userId}/media/${item.mediaId}`;
-  const uploader = useMultipartUpload('/api/media/blob', {
+  const uploader = createMultipartUploader('/api/media/blob', {
     concurrent: item.mediaKind === 'video' ? 1 : 2,
-    maxRetry: 3,
+    maxRetry: 0,
     prefix
   });
 
@@ -1519,6 +1562,7 @@ async function uploadPreparedOnce(item: UploadItem) {
       body: {
         mediaId: item.mediaId,
         mediaKind: item.mediaKind,
+        originalFilename: item.originalName || null,
         originalPathname,
         thumbPathname,
         originalWidth: item.originalWidth,
@@ -1538,6 +1582,7 @@ async function uploadPreparedOnce(item: UploadItem) {
     item.progressThumb = 100;
     item.status = 'done';
     item.error = null;
+    item.failureStage = null;
     scheduleUploadItemClear(item.localId);
     return true;
   } catch (err) {
@@ -1558,8 +1603,9 @@ async function uploadWithRetry(item: UploadItem) {
       await uploadPreparedOnce(item);
       return true;
     } catch (err: any) {
+      item.failureStage = 'transfer';
       item.error = err?.statusMessage ?? err?.message ?? 'Upload failed';
-      if (attempt >= item.maxAttempts) {
+      if (attempt >= item.maxAttempts || !isTransientUploadError(err)) {
         item.status = 'failed';
         return false;
       }
@@ -1603,13 +1649,9 @@ async function runUploadQueue() {
 function retryUpload(item: UploadItem) {
   if (item.status !== 'failed') return;
   item.error = null;
-  if (!item.preparedOriginal || !item.preparedThumb) {
-    item.status = 'queued';
-    item.attemptCount = 0;
-  } else {
-    item.status = 'ready';
-    item.attemptCount = 0;
-  }
+  item.failureStage = null;
+  item.attemptCount = 0;
+  item.status = item.preparedOriginal && item.preparedThumb ? 'ready' : 'queued';
   void runUploadQueue();
 }
 
@@ -1619,14 +1661,24 @@ function retryFailedUploads() {
     if (item.status !== 'failed') continue;
     any = true;
     item.error = null;
+    item.failureStage = null;
     item.attemptCount = 0;
     item.status = item.preparedOriginal && item.preparedThumb ? 'ready' : 'queued';
   }
   if (any) void runUploadQueue();
 }
 
+function removeUploadItem(localId: string) {
+  const timer = clearUploadTimers.get(localId);
+  if (timer) clearTimeout(timer);
+  clearUploadTimers.delete(localId);
+  uploadItems.value = uploadItems.value.filter((item) => item.localId !== localId);
+}
+
 function dismissCompletedUploads() {
-  uploadItems.value = uploadItems.value.filter((item) => item.status !== 'done');
+  for (const item of uploadItems.value) {
+    if (item.status === 'done') removeUploadItem(item.localId);
+  }
 }
 
 async function removeMedia(id: string) {
@@ -1829,10 +1881,9 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
       }
     });
 
-    const cfg = useRuntimeConfig();
     const configuredBase =
-      (typeof cfg.public?.phoneUploadBaseUrl === 'string' && cfg.public.phoneUploadBaseUrl.trim())
-        ? cfg.public.phoneUploadBaseUrl.trim()
+      (typeof runtimeConfig.public?.phoneUploadBaseUrl === 'string' && runtimeConfig.public.phoneUploadBaseUrl.trim())
+        ? runtimeConfig.public.phoneUploadBaseUrl.trim()
         : '';
 
     if (!configuredBase && !phoneLocalhostHintShown) {
@@ -2268,7 +2319,7 @@ onBeforeUnmount(() => {
               <div class="relative overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="flex min-w-0 items-center gap-3">
-                    <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] text-base font-semibold text-[color:var(--app-soft-primary-text)] shadow-none">
                       {{ dateInfo.dayNum }}
                     </div>
                     <div class="min-w-0">
@@ -2608,14 +2659,14 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('memories')"
                   >
                     <span>Media</span>
 	                    <span
 	                      v-if="expectedMediaCount > 0"
 	                      class="flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold"
-                        :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                        :class="footerActivePanel === 'memories' ? 'border-[var(--app-primary-surface-border)] bg-[var(--app-primary-surface-hover)] text-[var(--app-primary-surface-text)]' : 'border-default/70 text-muted'"
 	                    >
 	                      {{ expectedMediaCount }}
 	                    </span>
@@ -2624,7 +2675,7 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-[var(--app-primary-surface)] text-[var(--app-primary-surface-text)] ring-1 ring-[var(--app-primary-surface-border)] shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('journal')"
                   >
                     <span>Journal</span>
@@ -2638,14 +2689,12 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
 
-                  <UButton
-                    color="neutral"
-                    variant="outline"
-                    class="app-soft-primary-action absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2 !border !border-[color:var(--app-soft-primary-border)] dark:!border-transparent"
+                  <AppButton
+                    class="absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2 dark:border-transparent"
                     @click="handleDone"
                   >
                     Done
-                  </UButton>
+                  </AppButton>
                 </section>
               </div>
             </div>
@@ -2731,15 +2780,12 @@ onBeforeUnmount(() => {
 
                 <div class="flex min-w-[8rem] justify-end">
                   <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
-                    <UButton
-                      color="neutral"
-                      variant="outline"
+                    <AppButton
                       trailing-icon="i-lucide-chevron-down"
-                      class="app-soft-primary-action"
                       :disabled="!canUpload"
                     >
                       Add
-                    </UButton>
+                    </AppButton>
                     <template #content>
                       <div class="w-44 space-y-1 p-1.5">
                         <button
@@ -2770,7 +2816,7 @@ onBeforeUnmount(() => {
                   {{ isReadonlyExample ? 'Example media is read-only.' : 'Uploads are disabled in demo mode.' }}
                 </div>
 
-                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3">
+                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3" role="status" aria-live="polite">
                   <div class="flex items-center justify-between gap-3">
                     <div class="text-sm font-medium text-default">{{ uploadSummaryText }}</div>
                     <div class="flex items-center gap-2">
@@ -2780,9 +2826,10 @@ onBeforeUnmount(() => {
                         color="neutral"
                         variant="soft"
                         icon="i-lucide-rotate-cw"
+                        class="min-h-11"
                         @click="retryFailedUploads"
                       >
-                        Retry
+                        Retry all
                       </UButton>
                       <UButton
                         v-if="uploadCounters.done > 0"
@@ -2790,6 +2837,7 @@ onBeforeUnmount(() => {
                         color="neutral"
                         variant="ghost"
                         icon="i-lucide-check-check"
+                        class="min-h-11"
                         @click="dismissCompletedUploads"
                       >
                         Clear
@@ -2813,10 +2861,13 @@ onBeforeUnmount(() => {
                         <UProgress :value="Math.round((u.progressOriginal + u.progressThumb) / 2)" />
                       </div>
 
-                      <div v-if="u.error" class="mt-2 text-xs text-red-500">{{ u.error }}</div>
-                      <div v-if="u.status === 'failed'" class="mt-2">
-                        <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" @click="retryUpload(u)">
+                      <div v-if="u.error" class="mt-2 break-words text-xs text-red-500">{{ u.error }}</div>
+                      <div v-if="u.status === 'failed'" class="mt-2 flex flex-wrap gap-2">
+                        <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" class="min-h-11" @click="retryUpload(u)">
                           Retry
+                        </UButton>
+                        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" class="min-h-11" @click="removeUploadItem(u.localId)">
+                          Remove
                         </UButton>
                       </div>
                     </div>
@@ -2968,10 +3019,10 @@ onBeforeUnmount(() => {
             <div class="flex-1 space-y-2">
               <UInput :model-value="phoneSession.absoluteUrl" readonly size="sm" />
               <div class="flex flex-wrap gap-2">
-                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-copy" @click="copyPhoneLink">
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-copy" :disabled="phoneSessionExpired" @click="copyPhoneLink">
                   Copy
                 </UButton>
-                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-external-link" :to="phoneSession.absoluteUrl" target="_blank">
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-external-link" :to="phoneSessionExpired ? undefined : phoneSession.absoluteUrl" :disabled="phoneSessionExpired" target="_blank">
                   Open
                 </UButton>
                 <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
@@ -2983,9 +3034,9 @@ onBeforeUnmount(() => {
         </template>
 
         <div class="flex justify-end">
-          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="phoneDialogOpen = false">
+          <AppButton tone="secondary" @click="phoneDialogOpen = false">
             Close
-          </UButton>
+          </AppButton>
         </div>
       </div>
     </template>
@@ -3016,15 +3067,19 @@ onBeforeUnmount(() => {
         </template>
 
         <p class="text-sm leading-6 text-muted">
-          This {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }} has been used in previous entries.
-          Deleting it will remove it from all those entries. Do you wish to continue?
+          <template v-if="pendingMetadataDelete?.used">
+            This {{ pendingMetadataDelete.kind === 'tag' ? 'tag' : 'status' }} is used in previous entries. Deleting it will also remove it from those entries.
+          </template>
+          <template v-else>
+            Delete this {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}? This cannot be undone.
+          </template>
         </p>
 
         <template #footer>
           <div class="flex items-center justify-end gap-2">
-            <UButton color="neutral" variant="ghost" class="app-soft-secondary-action" @click="pendingMetadataDelete = null">
+            <AppButton tone="secondary" @click="pendingMetadataDelete = null">
               Cancel
-            </UButton>
+            </AppButton>
             <UButton color="error" variant="soft" icon="i-lucide-trash-2" @click="confirmDeleteMetadata">
               Delete
             </UButton>

@@ -142,7 +142,7 @@ const armTooltips = () => {
     </button>
 
     <template #content>
-      <div class="w-[20rem] space-y-3 p-3">
+      <div class="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-3">
         <div class="grid grid-cols-6 gap-2" @pointermove="armTooltips" @keydown="armTooltips">
           <UTooltip
             v-for="option in PRESET_SWATCH_GRID"
@@ -217,16 +217,16 @@ const armTooltips = () => {
 
         <template #footer>
           <div class="flex items-center justify-between gap-2">
-            <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="resetCustomColorDraft">
+            <AppButton tone="secondary" @click="resetCustomColorDraft">
               Reset
-            </UButton>
+            </AppButton>
             <div class="flex items-center gap-2">
-              <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="closeCustomPicker">
+              <AppButton tone="secondary" @click="closeCustomPicker">
                 Cancel
-              </UButton>
-              <UButton color="primary" variant="solid" class="app-soft-primary-action" @click="saveCustomColor">
+              </AppButton>
+              <AppButton @click="saveCustomColor">
                 Save
-              </UButton>
+              </AppButton>
             </div>
           </div>
         </template>

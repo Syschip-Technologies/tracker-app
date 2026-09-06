@@ -21,3 +21,5 @@ defineProps<{
     </div>
   </header>
 </template>
+
+<style src="./mobile-brand-header.css"></style>

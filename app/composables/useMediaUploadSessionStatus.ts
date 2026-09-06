@@ -21,6 +21,8 @@ export type JournalUploadSessionStatus = {
   dayDate: string;
   mediaDayDate: string;
   items: UploadSessionDayMediaItem[];
+  maxItems: number;
+  remainingItems: number;
   maxDayDate: string;
   expiresAt: number;
   uploadPrefix: string;

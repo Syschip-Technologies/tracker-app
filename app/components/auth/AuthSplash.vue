@@ -1,0 +1,112 @@
+<script setup lang="ts">
+const props = withDefaults(defineProps<{
+  loading?: boolean
+}>(), {
+  loading: false
+})
+
+const emit = defineEmits<{
+  start: []
+  signIn: []
+}>()
+const native = useNativeCapabilities()
+
+onMounted(async () => {
+  if (!isCapacitorNativeRuntime()) return
+  await native.setStatusBarStyleForSurface('dark')
+})
+</script>
+
+<template>
+  <Transition name="auth-splash-fade" appear>
+    <div class="auth-splash-surface native-safe-area-inset relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[linear-gradient(152deg,var(--color-blue-950)_0%,var(--color-blue-700)_54%,var(--color-teal-600)_118%)] px-5 pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-8 font-['Outfit',var(--font-display),sans-serif] text-white">
+      <div aria-hidden="true" class="auth-splash-orb -right-28 -top-20 size-72" />
+      <div aria-hidden="true" class="auth-splash-orb auth-splash-orb-delayed bottom-28 -left-[5.5rem] size-52" />
+
+      <div class="mt-auto text-center">
+        <div class="auth-splash-logo-wrap relative mx-auto mb-7 grid size-[7.5rem] place-items-center [@media(max-height:680px)]:mb-[1.4rem] [@media(max-height:680px)]:size-[6.75rem]">
+          <Logo class="relative z-[1] size-[5.25rem] rounded-[1.25rem] [filter:drop-shadow(0_0_0.85rem_rgb(255_255_255/0.2))_drop-shadow(0_0.75rem_1rem_rgb(30_64_175/0.28))] [@media(max-height:680px)]:size-[4.75rem]" />
+        </div>
+        <h1 class="auth-splash-rise font-display text-[2.125rem] font-extrabold leading-[1.05] tracking-[0.025em]">All My Days</h1>
+        <p class="auth-splash-rise-delayed mt-3.5 text-[15px] leading-[1.65] tracking-[0.035em] text-white/75">Build a joyful daily record<br>in under 20 seconds</p>
+      </div>
+
+      <div v-if="props.loading" class="mb-auto mt-5 flex min-h-8 w-[min(100%,24rem)] flex-col items-center justify-start gap-3.5 text-center text-[0] text-white/75" role="status" aria-live="polite">
+        <div aria-hidden="true" class="flex gap-1.5">
+          <span class="auth-loading-dot" /><span class="auth-loading-dot" /><span class="auth-loading-dot" />
+        </div>
+      </div>
+
+      <div v-else class="auth-splash-actions mt-auto w-[min(100%,24rem)] text-center">
+        <UButton
+          block
+          color="neutral"
+          variant="solid"
+          size="xl"
+          class="min-h-[3.25rem] rounded-[0.9rem] !bg-white font-bold !text-blue-800"
+          @click="emit('start')"
+        >
+          Get Started
+        </UButton>
+        <p class="mt-[0.7rem] text-sm text-white/70">
+          Already have an account?
+          <UButton color="neutral" variant="link" class="-ml-1.5 min-h-11 !px-1.5 font-bold !text-white" @click="emit('signIn')">
+            Sign in
+          </UButton>
+        </p>
+      </div>
+    </div>
+  </Transition>
+</template>
+
+<style scoped>
+.auth-splash-surface { color-scheme: dark; }
+.auth-splash-orb {
+  position: absolute;
+  z-index: -1;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.09);
+  filter: blur(1px);
+  animation: auth-orb-breathe 7s ease-in-out infinite;
+}
+.auth-splash-orb-delayed { animation-delay: -3.5s; }
+.auth-splash-logo-wrap { animation: auth-logo-arrive 520ms cubic-bezier(.2,.85,.3,1.35) both; }
+.auth-splash-rise { animation: auth-rise-in 420ms 100ms ease-out both; }
+.auth-splash-rise-delayed { animation: auth-rise-in 420ms 160ms ease-out both; }
+.auth-splash-actions { animation: auth-rise-in 440ms 220ms ease-out both; }
+.auth-loading-dot {
+  width: .42rem;
+  height: .42rem;
+  border-radius: 999px;
+  background: white;
+  animation: auth-dot-wave 1.2s ease-in-out infinite;
+}
+.auth-loading-dot:nth-child(2) { animation-delay: 160ms; }
+.auth-loading-dot:nth-child(3) { animation-delay: 320ms; }
+@keyframes auth-logo-arrive {
+  from { opacity: 0; transform: scale(.76); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes auth-rise-in {
+  from { opacity: 0; transform: translateY(.65rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes auth-orb-breathe {
+  0%, 100% { transform: scale(1); opacity: .72; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes auth-dot-wave {
+  0%, 60%, 100% { opacity: .3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-.25rem); }
+}
+.auth-splash-fade-leave-active { transition: opacity 220ms ease; }
+.auth-splash-fade-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-splash-orb,
+  .auth-splash-logo-wrap,
+  .auth-splash-rise,
+  .auth-splash-rise-delayed,
+  .auth-splash-actions,
+  .auth-loading-dot { animation: none !important; }
+}
+</style>

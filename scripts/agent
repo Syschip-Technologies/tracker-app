@@ -325,7 +325,7 @@ You only write or update ticket files under `tickets/`.
 Hard rules:
 - Do not implement code.
 - Do not edit app source files.
-- First read `STRUCTURE.md` once (project map), and use `AGENTS.md` for philosophy/style.
+- Read `STRUCTURE.md` once as a navigation map; use `AGENTS.md` for working rules. Do not update the map for routine feature changes.
 - Ask up to 3 clarifying questions if needed.
 EOF
 }
@@ -438,6 +438,7 @@ Env:
   BASE_BRANCH=$(base_branch)
   ANDROID_ADB_EXE=/path/to/adb.exe
   ANDROID_DEV_HOME=$HOME/.local/android-dev
+  ANDROID_BUILD_TIMEOUT=15m
   MOBILE_GATE_API_ORIGIN=https://preview.allmydays.co
 EOF
 }
@@ -789,7 +790,7 @@ cmd_plan() {
   prompt=$(
     cat <<EOF
 You are the Planner.
-First, open and read \`STRUCTURE.md\` (project map) and \`AGENTS.md\` (philosophy/rules). Do not edit either file.
+First, read \`STRUCTURE.md\` as a navigation map and \`AGENTS.md\` for working rules. Do not edit either file while planning.
 
 You are a senior engineer and product-minded mentor. Clarify intent, propose better approaches when appropriate, then turn the finalized plan into an executable ticket.
 
@@ -810,7 +811,8 @@ Hard format requirements for the ticket:
 - Worker Instructions must include: scope (things to do), acceptance criteria, a step plan, and commands to run.
 
 If this is a UI (or ui+api) ticket:
-  - Include a Playwright CLI verification checklist (navigation/clicks/expected behaviors, screenshots, console review).
+  - Reference \`DESIGN.md\` and the relevant platform supplement.
+  - Include a Playwright CLI verification checklist only when the user explicitly requests browser verification.
   - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
 
 After writing the ticket, launch its Worker in a new terminal:
@@ -1311,8 +1313,14 @@ mobile_android_status() {
   fi
 
   local dev_state="not reachable"
+  local dev_api_state="not inspected"
   if dev_server_running "$port" "$base_url"; then
     dev_state="reachable"
+    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url"; then
+      dev_api_state="configured for $phone_base_url"
+    else
+      dev_api_state="stale or unverifiable"
+    fi
   fi
 
   if [[ "$mode" == "live" && "$server_url" == "$phone_base_url"* ]]; then
@@ -1329,6 +1337,7 @@ mobile_android_status() {
   echo "  APK config: ${server_url:-bundled assets (no server.url)}"
   echo "  ADB reverse: $reverse_state"
   echo "  Dev server: $dev_state at $base_url"
+  echo "  Mobile API env: $dev_api_state"
   echo "  Dev log: $dev_log_file"
 
   if [[ "$mode" == "live" && "$reverse_state" != "active for tcp:$port" ]]; then
@@ -1336,6 +1345,9 @@ mobile_android_status() {
   fi
   if [[ "$mode" == "live" && "$dev_state" != "reachable" ]]; then
     echo "  Warning: live APK is installed but the slot dev server is not reachable."
+  fi
+  if [[ "$mode" == "live" && "$dev_state" == "reachable" && "$dev_api_state" == "stale or unverifiable" ]]; then
+    echo "  Warning: the slot dev server is not confirmed to have the expected mobile API origin."
   fi
   if [[ "$mode" == "bundled" && "$reverse_state" == "active for tcp:$port" ]]; then
     echo "  Note: bundled APK is installed, but adb reverse is still active from an earlier live session."
@@ -1384,13 +1396,50 @@ mobile_android_connect() {
   "$adb" -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
 
   echo "Launching $package_name..."
-  "$adb" -s "$serial" shell monkey -p "$package_name" 1 >/dev/null
+  android_launch_package "$adb" "$serial" "$package_name"
 
   echo ""
   echo "Mobile live connection is ready."
   echo "  Slot: $slot"
   echo "  Nuxt: $base_url"
   echo "  Phone URL via adb reverse: $phone_base_url"
+}
+
+mobile_dev_server_matches_api_origin() {
+  local port="$1"
+  local expected_api_origin="$2"
+  local pid
+
+  command -v fuser >/dev/null 2>&1 || return 1
+  for pid in $(fuser -n tcp "$port" 2>/dev/null || true); do
+    [[ -r "/proc/$pid/environ" ]] || continue
+    if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null \
+      | grep -Fxq "NUXT_PUBLIC_MOBILE_API_ORIGIN=$expected_api_origin"; then
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+mobile_stop_dev_server_on_port() {
+  local port="$1"
+  local base_url="$2"
+  local waited=0
+  local pids
+
+  command -v fuser >/dev/null 2>&1 || die "Cannot replace the incompatible dev server on port $port because fuser is unavailable."
+  pids="$(fuser -n tcp "$port" 2>/dev/null || true)"
+  [[ -n "$pids" ]] || return 0
+
+  kill $pids >/dev/null 2>&1 || true
+  while dev_server_running "$port" "$base_url"; do
+    if [[ "$waited" -ge 10 ]]; then
+      die "Could not stop the incompatible dev server on port $port."
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
 }
 
 mobile_start_or_reuse_dev_server() {
@@ -1402,9 +1451,13 @@ mobile_start_or_reuse_dev_server() {
   local dev_log_file="$6"
 
   if dev_server_running "$port" "$base_url"; then
-    echo "Dev server already running for $slot at $base_url."
-    echo "Reusing it. If native API calls fail, restart through this command so mobile env is injected."
-    return 0
+    if mobile_dev_server_matches_api_origin "$port" "$phone_base_url"; then
+      echo "Dev server already running with the correct mobile environment for $slot at $base_url."
+      return 0
+    fi
+
+    echo "Replacing the dev server on $base_url because its mobile environment is missing or stale."
+    mobile_stop_dev_server_on_port "$port" "$base_url"
   fi
 
   mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
@@ -1427,6 +1480,42 @@ if [[ -z \"\${NUXT_HUB_CLOUDFLARE_ACCOUNT_ID:-}\" || -z \"\${NUXT_HUB_CLOUDFLARE
 fi; \
 echo \"== mobile dev ($slot) ==\"; echo \"Browser URL: $base_url\"; echo \"Phone URL: $phone_base_url\"; echo \"LOG: $dev_log_file\"; echo; \
 pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
+
+  if [[ "$adb" != *.exe ]]; then
+    echo "Launching mobile dev server in WSL background: $slot ($base_url)"
+    if command -v setsid >/dev/null 2>&1; then
+      nohup setsid bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
+    else
+      nohup bash --noprofile --norc -c "$cmd" </dev/null >/dev/null 2>&1 &
+    fi
+    local dev_pid=$!
+    disown "$dev_pid" 2>/dev/null || true
+
+    local waited=0
+    while ! dev_server_running "$port" "$base_url"; do
+      if ! kill -0 "$dev_pid" >/dev/null 2>&1; then
+        echo "Mobile dev server exited before becoming reachable." >&2
+        echo "Dev log: $dev_log_file" >&2
+        tail -n 40 "$dev_log_file" >&2 2>/dev/null || true
+        return 1
+      fi
+      if [[ "$waited" -ge 90 ]]; then
+        break
+      fi
+      sleep 2
+      waited=$((waited + 2))
+    done
+
+    if ! dev_server_running "$port" "$base_url"; then
+      echo "Mobile dev server did not become reachable within 90 seconds." >&2
+      echo "Dev log: $dev_log_file" >&2
+      tail -n 40 "$dev_log_file" >&2 2>/dev/null || true
+      return 1
+    fi
+
+    mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
+    return 0
+  fi
 
   echo "Launching mobile dev server in new terminal: $slot ($base_url)"
   if ! open_in_new_terminal "${slot}-mobile-dev" "$cmd"; then
@@ -1516,6 +1605,10 @@ cmd_mobile() {
         export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
         export CAPACITOR_DEV_SERVER_URL="$phone_base_url"
         export NUXT_PUBLIC_MOBILE_API_ORIGIN="$phone_base_url"
+        if [[ ! -f .output/public/index.html ]]; then
+          echo "Generating the missing Capacitor web shell for this clean worktree..."
+          pnpm mobile:generate
+        fi
         pnpm exec cap sync android
         node scripts/normalize-capacitor-android.mjs android
       )
@@ -1558,7 +1651,11 @@ cmd_mobile() {
     export ANDROID_HOME="$android_home"
     export ANDROID_SDK_ROOT="$android_home"
     export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
-    ./gradlew installDebug
+    if command -v timeout >/dev/null 2>&1; then
+      timeout --foreground "${ANDROID_BUILD_TIMEOUT:-15m}" ./gradlew installDebug
+    else
+      ./gradlew installDebug
+    fi
   )
 
   echo "Launching co.allmydays.app on device..."
@@ -1701,7 +1798,11 @@ NODE
     export ANDROID_HOME="$android_home"
     export ANDROID_SDK_ROOT="$android_home"
     export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
-    ./gradlew :app:lintDebug :app:installDebug
+    if command -v timeout >/dev/null 2>&1; then
+      timeout --foreground "${ANDROID_BUILD_TIMEOUT:-15m}" ./gradlew :app:lintDebug :app:installDebug
+    else
+      ./gradlew :app:lintDebug :app:installDebug
+    fi
   )
 
   local artifact_dir="$OPS_DIR/artifacts/$target/mobile-gate"

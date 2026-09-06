@@ -37,7 +37,7 @@ export default defineNuxtRouteMiddleware((to) => {
   authResolving.value = false
   ssrPending.value = false
   return navigateTo({
-    path: '/login',
+    path: isCapacitorNativeRuntime() ? '/native-launch' : '/login',
     query: { redirect: sanitizeAuthRedirect(to.fullPath) }
   })
 })

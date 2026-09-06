@@ -19,6 +19,7 @@ import { disableCache, requireUserId } from '~~/server/utils/auth';
 const BodySchema = z.object({
   mediaId: z.string().min(1),
   mediaKind: z.enum(MEDIA_KIND_VALUES),
+  originalFilename: z.string().max(512).nullable().optional(),
   originalPathname: z.string().min(1),
   thumbPathname: z.string().min(1),
   originalWidth: z.number().int().positive().max(MEDIA_MAX_DIMENSION_PX).nullable().optional(),
@@ -116,6 +117,7 @@ export default defineEventHandler(async (event) => {
     await attachMediaToDay(userId, date, {
       mediaId: parsed.mediaId,
       mediaKind: parsed.mediaKind,
+      originalFilename: parsed.originalFilename ?? null,
       originalPathname: parsed.originalPathname,
       thumbPathname: parsed.thumbPathname,
       originalContentType: originalType,
@@ -128,7 +130,7 @@ export default defineEventHandler(async (event) => {
       thumbHeight: parsed.thumbHeight ?? null,
       durationMs: parsed.mediaKind === 'video' ? parsed.durationMs ?? null : null,
       posterTimeMs: parsed.mediaKind === 'video' ? parsed.posterTimeMs ?? null : null,
-      source: 'desktop'
+      source: 'phone'
     });
   } catch (error) {
     await cleanupUploads();

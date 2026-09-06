@@ -7,6 +7,27 @@ type ChartMeta = {
 };
 
 const CHART_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const CHART_NETWORK_RETRY_DELAY_MS = 280;
+
+function chartLoadErrorMessage(cause: unknown) {
+  const error = cause as { data?: { message?: string }; message?: string } | null;
+  return error?.data?.message || error?.message || 'Failed to load chart data';
+}
+
+function isTransientChartNetworkError(cause: unknown) {
+  const message = chartLoadErrorMessage(cause);
+  return cause instanceof TypeError || /failed to fetch|networkerror|load failed|no response/i.test(message);
+}
+
+async function fetchChartResource<T>(request: () => Promise<T>) {
+  try {
+    return await request();
+  } catch (cause) {
+    if (!isTransientChartNetworkError(cause)) throw cause;
+    await new Promise(resolve => setTimeout(resolve, CHART_NETWORK_RETRY_DELAY_MS));
+    return await request();
+  }
+}
 
 export function useHabitChartCache() {
   const nuxtApp = useNuxtApp();
@@ -59,7 +80,9 @@ export function useHabitChartCache() {
 
     const metaOk = hasMeta && isFresh(metaFetchedAt.value[habitId]);
     const cfgOk = hasConfigs && isFresh(configsFetchedAt.value[habitId]);
-    const mustFetch = !!opts.force || !metaOk || !cfgOk;
+    const fetchMeta = !!opts.force || !metaOk;
+    const fetchConfigs = !!opts.force || !cfgOk;
+    const mustFetch = fetchMeta || fetchConfigs;
 
     if (!mustFetch) return;
 
@@ -67,20 +90,40 @@ export function useHabitChartCache() {
 
     const p = (async () => {
       try {
-        const [metaRes, cfgRes] = await Promise.all([
-          appApi.fetchApi<ChartMeta>(`/api/habits/${habitId}/chart-meta`),
-          appApi.fetchApi<HabitConfigVersion[]>(`/api/habits/${habitId}/configs`)
-        ]);
-
-        metaByHabitId.value = { ...metaByHabitId.value, [habitId]: metaRes };
-        configsByHabitId.value = { ...configsByHabitId.value, [habitId]: cfgRes ?? [] };
+        const [metaResult, configsResult] = await Promise.allSettled([
+          fetchMeta
+            ? fetchChartResource(() => appApi.fetchApi<ChartMeta>(`/api/habits/${habitId}/chart-meta`))
+            : Promise.resolve(metaByHabitId.value[habitId]!),
+          fetchConfigs
+            ? fetchChartResource(() => appApi.fetchApi<HabitConfigVersion[]>(`/api/habits/${habitId}/configs`))
+            : Promise.resolve(configsByHabitId.value[habitId] ?? [])
+        ] as const);
 
         const now = Date.now();
-        metaFetchedAt.value = { ...metaFetchedAt.value, [habitId]: now };
-        configsFetchedAt.value = { ...configsFetchedAt.value, [habitId]: now };
-      } catch (e: any) {
-        const msg = (e?.data as any)?.message || e?.message || 'Failed to load chart data';
-        errorByHabitId.value = { ...errorByHabitId.value, [habitId]: msg };
+        const errors: string[] = [];
+
+        if (metaResult.status === 'fulfilled') {
+          if (fetchMeta) {
+            metaByHabitId.value = { ...metaByHabitId.value, [habitId]: metaResult.value };
+            metaFetchedAt.value = { ...metaFetchedAt.value, [habitId]: now };
+          }
+        } else {
+          errors.push(chartLoadErrorMessage(metaResult.reason));
+        }
+
+        if (configsResult.status === 'fulfilled') {
+          if (fetchConfigs) {
+            configsByHabitId.value = { ...configsByHabitId.value, [habitId]: configsResult.value ?? [] };
+            configsFetchedAt.value = { ...configsFetchedAt.value, [habitId]: now };
+          }
+        } else {
+          errors.push(chartLoadErrorMessage(configsResult.reason));
+        }
+
+        errorByHabitId.value = {
+          ...errorByHabitId.value,
+          [habitId]: errors.length ? [...new Set(errors)].join(' ') : null
+        };
       } finally {
         setInFlight(habitId, null);
       }

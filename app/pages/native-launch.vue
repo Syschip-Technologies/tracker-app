@@ -6,26 +6,40 @@ definePageMeta({
 const nativeUser = useSupabaseUser()
 const nativeSession = useSupabaseSession()
 const { ready: nativeAuthReady } = useAuthBootstrap()
+const hasMounted = ref(false)
+const showLaunchLoading = computed(() =>
+  !hasMounted.value || !nativeAuthReady.value || !!nativeUser.value || !!nativeSession.value
+)
 
 const routeNativeLaunch = () => {
   if (import.meta.server || !nativeAuthReady.value) {
     return
   }
 
-  void navigateTo(nativeUser.value || nativeSession.value ? '/app' : '/login', { replace: true })
+  if (nativeUser.value || nativeSession.value) {
+    void navigateTo('/app', { replace: true })
+  }
 }
 
 watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })
 
-onMounted(routeNativeLaunch)
+onMounted(() => {
+  hasMounted.value = true
+  routeNativeLaunch()
+})
+
+const openAuth = (tab: 'signin' | 'signup' = 'signin') => {
+  void navigateTo({
+    path: '/login',
+    query: tab === 'signup' ? { tab: 'signup' } : undefined
+  })
+}
 </script>
 
 <template>
-  <div class="min-h-screen bg-default text-default flex items-center justify-center p-6">
-    <div class="flex flex-col items-center gap-3 text-center">
-      <Logo class="h-10 w-10" />
-      <div class="text-base font-semibold">All My Days</div>
-      <UIcon name="i-lucide-loader-circle" class="h-6 w-6 animate-spin text-primary" />
-    </div>
-  </div>
+  <AuthSplash
+    :loading="showLaunchLoading"
+    @start="openAuth('signup')"
+    @sign-in="openAuth('signin')"
+  />
 </template>

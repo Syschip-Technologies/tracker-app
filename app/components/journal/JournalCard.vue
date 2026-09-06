@@ -307,20 +307,15 @@ const handleClick = () => {
         </p>
         <div class="my-2.5 h-px bg-[color:var(--ui-border)]" />
         <div class="flex flex-wrap justify-center gap-2">
-          <UButton
+          <AppButton
             label="Add Today's Entry"
-            color="neutral"
-            variant="ghost"
             size="xs"
-            class="app-soft-primary-action"
             @click.stop="emit('addTodayEntry')"
           />
-          <UButton
+          <AppButton
+            tone="example"
             label="Hide Example"
-            color="neutral"
-            variant="ghost"
             size="xs"
-            class="app-soft-neutral-action"
             @click.stop="emit('clearExample')"
           />
         </div>

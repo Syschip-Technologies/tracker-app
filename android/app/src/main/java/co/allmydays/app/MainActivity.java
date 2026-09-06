@@ -33,8 +33,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NativeConfigPlugin.class);
         super.onCreate(savedInstanceState);
-        applySurfaceFallbacks();
+        applySurfaceFallbacks(true);
         configureWebViewHardening();
         ensureResumeSnapshotOverlay();
     }
@@ -42,14 +43,14 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStart() {
         super.onStart();
-        applySurfaceFallbacks();
+        applySurfaceFallbacks(false);
         configureWebViewHardening();
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        applySurfaceFallbacks();
+        applySurfaceFallbacks(false);
         hideResumeSnapshotWhenWebViewIsReady();
     }
 
@@ -63,7 +64,7 @@ public class MainActivity extends BridgeActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            applySurfaceFallbacks();
+            applySurfaceFallbacks(false);
         }
     }
 
@@ -74,16 +75,23 @@ public class MainActivity extends BridgeActivity {
         super.onDestroy();
     }
 
-    private void applySurfaceFallbacks() {
+    private void applySurfaceFallbacks(boolean includeSystemBars) {
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
-        applySurfaceFallbacks(webView);
+        applySurfaceFallbacks(webView, includeSystemBars);
     }
 
-    private void applySurfaceFallbacks(WebView webView) {
+    @SuppressWarnings("deprecation") // System bar colors remain required on Android 14 and earlier.
+    private void applySurfaceFallbacks(WebView webView, boolean includeSystemBars) {
         int backgroundColor = getColor(R.color.app_window_background);
         getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
-        getWindow().setStatusBarColor(backgroundColor);
-        getWindow().setNavigationBarColor(backgroundColor);
+        // Resource colors cover the launch window only. Once the WebView is
+        // running, useNativeCapabilities owns status-bar color and foreground;
+        // reapplying the OS day/night resource on focus can invert app-selected
+        // themes until the next JavaScript lifecycle event.
+        if (includeSystemBars && Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            getWindow().setStatusBarColor(getColor(R.color.status_bar_background));
+            getWindow().setNavigationBarColor(backgroundColor);
+        }
         getWindow().getDecorView().setBackgroundColor(backgroundColor);
         if (webView != null) {
             webView.setBackgroundColor(backgroundColor);
@@ -96,7 +104,11 @@ public class MainActivity extends BridgeActivity {
             return;
         }
 
-        applySurfaceFallbacks(webView);
+        applySurfaceFallbacks(webView, false);
+        // The mobile shell renders its own transient scroll indicator. Keeping the
+        // WebView indicators enabled would render a second thumb for the same scroll.
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             webView.getSettings().setOffscreenPreRaster(false);
         }

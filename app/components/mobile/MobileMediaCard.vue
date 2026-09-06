@@ -9,7 +9,7 @@ withDefaults(defineProps<{
 
 <template>
   <figure
-    class="mobile-media-card relative"
+    class="relative size-[72px] shrink-0 overflow-hidden rounded-lg border bg-[color:var(--ui-bg-muted)]"
     :class="selected ? 'border-primary' : 'border-[color:var(--ui-border)]'"
   >
     <slot />

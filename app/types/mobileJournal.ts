@@ -1,6 +1,9 @@
 import type { DayEntry } from '~~/lib/domain/appData';
 import type { JournalSwatch } from '~~/lib/domain/journal';
 
+export type MobileJournalEntryPresentation = 'drawer' | 'page';
+export type MobileJournalEntryTab = 'summary' | 'journal' | 'media';
+
 export type MobileJournalTagCount = {
   id: string;
   label: string;

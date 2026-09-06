@@ -22,6 +22,40 @@ export function getMonthLength(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
 
+export function formatShortYearSuffix(year: number): string {
+  return `’${String(year).slice(-2)}`;
+}
+
+function parseUtcDateKey(dateKey: string): Date | null {
+  const [year, month, day] = dateKey.split('-').map(value => Number.parseInt(value, 10));
+  if (!year || !month || !day) return null;
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+export function formatCalendarDateLabel(
+  dateKey: string,
+  options: {
+    month?: 'long' | 'short'
+    currentDateKey?: string
+  } = {}
+): string {
+  const date = parseUtcDateKey(dateKey);
+  if (!date) return dateKey;
+
+  const base = new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: options.month ?? 'long',
+    timeZone: 'UTC'
+  }).format(date);
+
+  const currentYear = options.currentDateKey
+    ? Number.parseInt(options.currentDateKey.slice(0, 4), 10)
+    : new Date().getFullYear();
+  if (date.getUTCFullYear() === currentYear) return base;
+
+  return `${base} ${formatShortYearSuffix(date.getUTCFullYear())}`;
+}
+
 export function getMonthDays(year: number, month: number): DateKey[] {
   const len = getMonthLength(year, month);
   const arr: DateKey[] = [];

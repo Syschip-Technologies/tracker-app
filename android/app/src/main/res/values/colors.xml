@@ -4,4 +4,5 @@
     <color name="colorPrimaryDark">#34348F</color>
     <color name="colorAccent">#5B5BD6</color>
     <color name="app_window_background">#F8FAFC</color>
+    <color name="status_bar_background">#ABC4FA</color>
 </resources>

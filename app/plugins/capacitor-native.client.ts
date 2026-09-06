@@ -1,4 +1,5 @@
 import { App } from '@capacitor/app'
+import { todayKey as resolveTodayKey } from '~/utils/dates'
 
 export default defineNuxtPlugin(async () => {
   if (!isCapacitorNativeRuntime()) {
@@ -11,6 +12,7 @@ export default defineNuxtPlugin(async () => {
   const supabase = useSupabaseClient()
   const toast = useToast()
   const homeData = useHomeData()
+  const preferences = useUserPreferences()
   const todayKey = useTodayKeyState()
   const listenerHandles: Array<{ remove: () => Promise<void> }> = []
   let resumeRefreshTimer: number | null = null
@@ -81,8 +83,10 @@ export default defineNuxtPlugin(async () => {
     listenerHandles.push(networkHandle)
   }
   await native.hideSplashWhenReady()
-  listenerHandles.push(...await setupPushNotificationListeners())
-  void native.registerPushIfAlreadyPermitted()
+  if (await native.isPushNotificationsConfigured()) {
+    listenerHandles.push(...await setupPushNotificationListeners())
+    void native.registerPushIfAlreadyPermitted()
+  }
 
   const appStateHandle = await App.addListener('appStateChange', ({ isActive }) => {
     if (!isActive) {
@@ -90,6 +94,8 @@ export default defineNuxtPlugin(async () => {
       return
     }
 
+    todayKey.value = resolveTodayKey()
+    void preferences.refresh()
     void native.syncStatusBarStyle()
     if (router.currentRoute.value.path === '/app') {
       scheduleResumeRefresh()

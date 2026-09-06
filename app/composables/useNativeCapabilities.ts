@@ -1,4 +1,4 @@
-import type { PluginListenerHandle } from '@capacitor/core'
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
 export type NativeNetworkState = {
   connected: boolean
@@ -12,13 +12,29 @@ export type NativeKeyboardState = {
 
 export type PushRegistrationResult =
   | { ok: true; token: string }
-  | { ok: false; reason: 'not-native' | 'permission-denied' | 'registration-failed'; message?: string }
+  | { ok: false; reason: 'not-native' | 'not-configured' | 'permission-denied' | 'registration-failed'; message?: string }
 
 export type NativeHapticImpactStyle = 'light' | 'medium' | 'heavy'
+export type NativeStatusBarSurfaceTone = 'light' | 'dark'
 
 const DEVICE_ID_KEY = 'tracker.native.device.id.v1'
 const PUSH_TOKEN_KEY = 'tracker.native.push.token.v1'
 const DEVICE_ID_FALLBACK_KEY = 'tracker.native.device.id.fallback.v1'
+// Launch/non-overlay fallbacks for the CSS header surfaces in main.css.
+const ANDROID_STATUS_BAR_SURFACE = {
+  light: '#ABC4FA',
+  dark: '#214884'
+} as const
+
+type NativeConfigCapabilities = {
+  pushNotificationsConfigured: boolean
+}
+
+type NativeConfigPlugin = {
+  getCapabilities: () => Promise<NativeConfigCapabilities>
+}
+
+const nativeConfigPlugin = registerPlugin<NativeConfigPlugin>('AllMyDaysNativeConfig')
 
 const defaultNetworkState = (): NativeNetworkState => ({
   connected: true,
@@ -67,17 +83,47 @@ async function getNativeAppDeviceId() {
 export function useNativeCapabilities() {
   const network = useState<NativeNetworkState>('native.network.state', defaultNetworkState)
   const keyboard = useState<NativeKeyboardState>('native.keyboard.state', defaultKeyboardState)
+  const pushConfigured = useState<boolean | null>('native.push.configured', () => null)
   const api = useAppApi()
   const colorMode = useColorMode()
 
   const isNative = () => isCapacitorNativeRuntime()
 
-  const syncStatusBarStyle = async () => {
+  const isPushNotificationsConfigured = async () => {
+    if (!isNative()) return false
+    if (getCapacitorNativePlatform() !== 'android') return true
+    if (pushConfigured.value !== null) return pushConfigured.value
+
+    try {
+      const capabilities = await nativeConfigPlugin.getCapabilities()
+      pushConfigured.value = capabilities.pushNotificationsConfigured === true
+    } catch (error) {
+      console.warn('[native] could not read native capabilities', error)
+      pushConfigured.value = false
+    }
+    return pushConfigured.value
+  }
+
+  const setStatusBarStyleForSurface = async (surface: NativeStatusBarSurfaceTone) => {
     if (!isNative()) return
 
     const { StatusBar, Style } = await import('@capacitor/status-bar')
+    // Capacitor's enum names describe the surface appearance: Style.Dark is
+    // light content for a dark surface; Style.Light is the inverse.
+    await StatusBar.setStyle({ style: surface === 'dark' ? Style.Dark : Style.Light }).catch(() => undefined)
+  }
+
+  const syncStatusBarStyle = async () => {
+    if (!isNative()) return
+
     const dark = colorMode.value === 'dark'
-    await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => undefined)
+    await setStatusBarStyleForSurface(dark ? 'dark' : 'light')
+    if (getCapacitorNativePlatform() === 'android') {
+      const { StatusBar } = await import('@capacitor/status-bar')
+      await StatusBar.setBackgroundColor({
+        color: dark ? ANDROID_STATUS_BAR_SURFACE.dark : ANDROID_STATUS_BAR_SURFACE.light
+      }).catch(() => undefined)
+    }
   }
 
   const configureStatusBar = async () => {
@@ -85,8 +131,10 @@ export function useNativeCapabilities() {
 
     const { StatusBar } = await import('@capacitor/status-bar')
     await StatusBar.setOverlaysWebView({ overlay: true }).catch(() => undefined)
-    await syncStatusBarStyle()
     await StatusBar.show().catch(() => undefined)
+    // Showing a system bar can restore the platform foreground appearance.
+    // Apply app theme contrast last so resumed/restored bars cannot retain it.
+    await syncStatusBarStyle()
   }
 
   const hideSplashWhenReady = async () => {
@@ -189,7 +237,7 @@ export function useNativeCapabilities() {
   }
 
   const checkPushPermissions = async () => {
-    if (!isNative()) {
+    if (!isNative() || !(await isPushNotificationsConfigured())) {
       return { receive: 'denied' } as const
     }
 
@@ -235,14 +283,23 @@ export function useNativeCapabilities() {
       console.warn('[native] failed to revoke push token', error)
     } finally {
       await nativeSecureRemove(PUSH_TOKEN_KEY)
-      const { PushNotifications } = await import('@capacitor/push-notifications')
-      await PushNotifications.unregister().catch(() => undefined)
+      if (await isPushNotificationsConfigured()) {
+        const { PushNotifications } = await import('@capacitor/push-notifications')
+        await PushNotifications.unregister().catch(() => undefined)
+      }
     }
   }
 
   const registerCurrentPushDevice = async (): Promise<PushRegistrationResult> => {
     if (!isNative()) {
       return { ok: false, reason: 'not-native' }
+    }
+    if (!(await isPushNotificationsConfigured())) {
+      return {
+        ok: false,
+        reason: 'not-configured',
+        message: 'Push notifications are not configured for this app build'
+      }
     }
 
     const { PushNotifications } = await import('@capacitor/push-notifications')
@@ -311,6 +368,13 @@ export function useNativeCapabilities() {
     if (!isNative()) {
       return { ok: false, reason: 'not-native' }
     }
+    if (!(await isPushNotificationsConfigured())) {
+      return {
+        ok: false,
+        reason: 'not-configured',
+        message: 'Push notifications are not configured for this app build'
+      }
+    }
 
     const { PushNotifications } = await import('@capacitor/push-notifications')
     const permission = await PushNotifications.requestPermissions()
@@ -322,7 +386,7 @@ export function useNativeCapabilities() {
   }
 
   const registerPushIfAlreadyPermitted = async () => {
-    if (!isNative()) return
+    if (!isNative() || !(await isPushNotificationsConfigured())) return
 
     const { PushNotifications } = await import('@capacitor/push-notifications')
     const permission = await PushNotifications.checkPermissions()
@@ -339,6 +403,7 @@ export function useNativeCapabilities() {
     keyboard: readonly(keyboard),
     attachSafeAreaClass,
     configureStatusBar,
+    setStatusBarStyleForSurface,
     syncStatusBarStyle,
     hideSplashWhenReady,
     setupKeyboard,
@@ -351,6 +416,7 @@ export function useNativeCapabilities() {
     checkCameraPermissions,
     checkLocalNotificationPermissions,
     checkPushPermissions,
+    isPushNotificationsConfigured,
     requestAndRegisterPushDevice,
     registerPushIfAlreadyPermitted,
     revokeDeviceToken

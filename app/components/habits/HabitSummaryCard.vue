@@ -3,6 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
+import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -207,6 +208,9 @@ const currentMarkers = computed<HabitPeriodMarker[]>(() => {
     label: weekday,
     dateLabel: activeProgress.value.rangeLabel,
     tooltip: activeProgress.value.summaryLabel,
+    actualLabel: activeHistoryItem.value?.actualLabel ?? activeProgress.value.ring.centerText ?? '—',
+    goalLabel: activeHistoryItem.value?.goalLabel ?? null,
+    hasReport: activeHistoryItem.value?.hasReports ?? props.summary.hasCurrentPeriodEntries,
     tone: activeProgress.value.ring.tone,
     fill: 1,
     overFill: 0,
@@ -258,17 +262,7 @@ const currentRangeShort = computed(() => {
   const endKey = markers[markers.length - 1]?.key;
   if (!startKey || !endKey) return '';
 
-  const start = parseDateKey(startKey);
-  const end = parseDateKey(endKey);
-  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
-  const endMonth = formatUpperMonthShort(end);
-  const startDay = start.getDate();
-  const endDay = end.getDate();
-
-  if (sameMonth) return `${startDay}-${endDay} ${endMonth}`;
-
-  const startMonth = formatUpperMonthShort(start);
-  return `${startDay} ${startMonth} -\n${endDay} ${endMonth}`;
+  return formatHabitPeriodLabel(startKey, endKey, { uppercaseMonth: true, multiline: true });
 });
 
 const centerDisplay = computed(() => {
@@ -283,12 +277,12 @@ const centerDisplay = computed(() => {
   if (singleCheck) {
     if (direction === 'at-most') {
       if (activeProgress.value.ring.isOverLimit || activeProgress.value.ring.tone === 'error') {
-        return { primary: 'Violated', secondary: null, compact: true };
+        return { primary: 'Not avoided', secondary: null, compact: true };
       }
       if (activeProgress.value.ring.tone === 'success') {
         return { primary: 'Clear', secondary: null, compact: true };
       }
-      return { primary: 'Open', secondary: null, compact: true };
+      return { primary: '-', secondary: null, compact: true };
     }
 
     if (activeProgress.value.ring.tone === 'success') {
@@ -297,7 +291,7 @@ const centerDisplay = computed(() => {
     if (activeHistoryItem.value && activeProgress.value.ring.tone === 'error') {
       return { primary: 'Missed', secondary: null, compact: true };
     }
-    return { primary: 'Pending', secondary: null, compact: true };
+    return { primary: '-', secondary: null, compact: true };
   }
 
   return {
@@ -716,11 +710,9 @@ const activeSingleDayChipClass = computed(() => {
 	            </div>
 	
 	            <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition duration-350 ease-out group-hover/status:opacity-100 group-hover/status:translate-y-0 group-focus-within/status:opacity-100">
-	              <UButton
-	                color="neutral"
-	                variant="outline"
+	              <AppButton
 	                size="sm"
-	                class="app-soft-primary-action pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full p-1 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
+	                class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full p-1 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
 	                @click="openActiveDate"
 	              >
 	                <span class="block text-[0.95rem] leading-none">
@@ -729,7 +721,7 @@ const activeSingleDayChipClass = computed(() => {
 	                <span class="block text-[11px] font-semibold leading-none opacity-95 tabular-nums">
 	                  {{ actionDateLabel }}
 	                </span>
-	              </UButton>
+	              </AppButton>
 	            </div>
 	          </div>
 	        </div>

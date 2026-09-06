@@ -1,61 +1,93 @@
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{
+  'after:enter': []
+  'after:leave': []
+}>()
 
 const props = withDefaults(defineProps<{
   title?: string
   description?: string
   dismissible?: boolean
+  layer?: 'default' | 'raised'
+  headerTone?: 'surface' | 'ledger'
   saveState?: 'saving' | 'saved' | 'failed' | null
+  footerVisible?: boolean
 }>(), {
   dismissible: true,
+  layer: 'default',
+  headerTone: 'surface',
+  footerVisible: true,
   saveState: null
 })
 
 const accessibleTitle = computed(() => props.title || 'Mobile dialog')
 const accessibleDescription = computed(() => props.description || 'Full screen mobile dialog')
+const modalUi = computed(() => ({
+  overlay: props.layer === 'raised' ? 'z-[60]' : undefined,
+  content: [
+    '!fixed !inset-0 h-dvh max-h-dvh w-screen max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none',
+    props.layer === 'raised' ? 'z-[70]' : undefined
+  ]
+}))
+useMobileOverlayBack(open, () => { open.value = false })
+useFullscreenViewportLock(open)
 </script>
 
 <template>
   <UModal
     v-model:open="open"
     fullscreen
-    scrollable
     :title="accessibleTitle"
     :description="accessibleDescription"
     :dismissible="props.dismissible"
-    :ui="{
-      content: '!fixed !inset-0 h-dvh max-h-dvh w-screen max-w-none !translate-x-0 !translate-y-0 overflow-hidden rounded-none bg-[color:var(--ui-bg)] p-0 sm:rounded-none'
-    }"
+    @after:enter="emit('after:enter')"
+    @after:leave="emit('after:leave')"
+    :ui="modalUi"
   >
     <slot name="trigger" />
 
     <template #content>
-      <div class="flex min-h-dvh flex-col bg-[color:var(--mobile-ledger-page)] text-default">
+      <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
         <slot name="header">
-          <div class="flex min-h-[58px] shrink-0 items-center gap-2 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-3.5 pt-[var(--native-safe-area-top)]">
-            <slot name="close">
-              <button type="button" class="mobile-flat-icon-button" aria-label="Close" @click="open = false">
-                <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
-              </button>
-            </slot>
-            <div class="min-w-0 flex-1 text-center">
-              <h2 class="truncate font-display text-[15px] font-extrabold text-[color:var(--mobile-ledger-heading)]">{{ accessibleTitle }}</h2>
-              <p v-if="props.description" class="truncate text-[11px] text-[color:var(--mobile-ledger-muted)]">{{ props.description }}</p>
-            </div>
-            <slot name="done">
-              <button type="button" class="min-h-11 min-w-11 text-sm font-bold text-primary" @click="open = false">
-                Done
-              </button>
-            </slot>
-          </div>
+          <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :tone="props.headerTone">
+            <template #leading>
+              <slot name="close">
+                <UButton
+                  color="error"
+                  variant="soft"
+                  square
+                  icon="i-lucide-x"
+                  class="mobile-icon-button mobile-icon-button--close"
+                  aria-label="Close"
+                  @click="open = false"
+                />
+              </slot>
+            </template>
+            <template #actions>
+              <slot name="done">
+                <UButton color="primary" variant="ghost" label="Done" class="min-h-11 min-w-11 font-bold" @click="open = false" />
+              </slot>
+            </template>
+          </MobileFullscreenHeader>
         </slot>
         <div v-if="props.saveState" class="flex h-8 shrink-0 items-center border-b border-[color:var(--mobile-ledger-divider)] px-3.5">
           <MobileSavingState :state="props.saveState" inline />
         </div>
-        <div class="min-h-0 flex-1 overflow-y-auto">
-          <slot />
+        <div class="flex min-h-0 flex-1 flex-col">
+          <div v-if="$slots['content-header']" class="shrink-0">
+            <slot name="content-header" />
+          </div>
+          <div class="relative min-h-0 flex-1">
+            <div
+              class="h-full min-h-0 overflow-x-clip overflow-y-auto overscroll-y-contain"
+              :class="$slots.footer && props.footerVisible ? '' : 'pb-[var(--native-safe-area-bottom)]'"
+            >
+              <slot />
+            </div>
+          </div>
         </div>
-        <div v-if="$slots.footer" class="shrink-0 border-t border-[color:var(--ui-border)] px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
+        <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer shrink-0 px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
           <slot name="footer" />
         </div>
       </div>

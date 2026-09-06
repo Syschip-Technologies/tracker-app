@@ -1,0 +1,7 @@
+{
+  "servers": {
+    "vue-language-server": {
+      "args": ["--stdio"]
+    }
+  }
+}

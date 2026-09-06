@@ -395,14 +395,11 @@ function handleRailDragOver(event: DragEvent) {
 
       <div class="flex min-w-[8rem] justify-end">
         <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
-          <UButton
-            color="neutral"
-            variant="outline"
+          <AppButton
             trailing-icon="i-lucide-chevron-down"
-            class="app-soft-primary-action"
           >
             Add
-          </UButton>
+          </AppButton>
           <template #content>
             <div class="w-44 space-y-1 p-1.5">
               <button

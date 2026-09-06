@@ -417,6 +417,17 @@ export default defineNuxtConfig({
       if (isCapacitorTarget) {
         routes.clear()
       }
+    },
+    'vite:extendConfig'(config, { isClient }) {
+      if (!isLocalDev || isClient) {
+        return
+      }
+
+      // Vite 7's server environment creates a WebSocket even though Nuxt
+      // disables its HMR. Client HMR already uses Nuxt's HTTP server.
+      Object.assign(config, {
+        server: { ...config.server, ws: false }
+      })
     }
   },
   security: {
@@ -663,7 +674,7 @@ export default defineNuxtConfig({
         { find: /^vidstack\/player\/layouts\/plyr$/, replacement: vidstackProdPlyrLayout },
       ],
     },
-    server: disableHmr ? { hmr: false } : undefined,
+    server: disableHmr ? { hmr: false, ws: false } : undefined,
     optimizeDeps: {
       include: VITE_OPTIMIZE_DEPS_INCLUDE,
     },

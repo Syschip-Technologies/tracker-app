@@ -79,6 +79,7 @@ const {
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 const appApi = useAppApi();
+const createMultipartUploader = useAppMultipartUpload();
 
 const {
   phases,
@@ -513,7 +514,7 @@ const uploadAndAttachStoryMedia = async (args: {
   });
 
   const prefix = `users/${userId}/media/${mediaId}`;
-  const uploader = useMultipartUpload('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
+  const uploader = createMultipartUploader('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
 
   let originalPathname: string | null = null;
   let thumbPathname: string | null = null;
@@ -766,9 +767,9 @@ const handleConfirm = () => {
 
             <template #footer>
               <div class="flex min-h-10 items-center justify-center">
-                <UButton color="neutral" variant="outline" class="app-soft-primary-action px-6" @click="handleConfirm">
+                <AppButton class="px-6" @click="handleConfirm">
                   Confirm
-                </UButton>
+                </AppButton>
               </div>
             </template>
           </UCard>
@@ -908,3 +909,16 @@ const handleConfirm = () => {
     </ClientOnly>
   </section>
 </template>
+
+<style scoped>
+/* Sidebar-like panel slide (right) */
+.sidebar-slide-right-enter-active,
+.sidebar-slide-right-leave-active {
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.sidebar-slide-right-enter-from,
+.sidebar-slide-right-leave-to {
+  opacity: 0;
+  transform: translateX(8px);
+}
+</style>

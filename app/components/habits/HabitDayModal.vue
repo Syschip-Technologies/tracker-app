@@ -4,8 +4,9 @@
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
-		import { getHabitDayTileState, getHabitPeriodStackState, type HabitPeriodStackState } from '~~/lib/domain/habitProgress';
+		import { formatSingleDayBinaryProgressLabel, getHabitDayTileState, getHabitPeriodStackState, type HabitPeriodStackState } from '~~/lib/domain/habitProgress';
 		import { formatHomeHabitProgressLabel } from '~~/lib/domain/homeHabits';
+		import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
 
@@ -36,6 +37,8 @@ const { weekStartsOn } = useUserPreferences();
 const mobileSheetElement = ref<HTMLElement | null>(null);
 let mobileSheetPreviousFocus: HTMLElement | null = null;
 const mobileSheetDragY = ref(0);
+const mobileOverlayOpen = computed(() => Boolean(props.mobile && props.open));
+useFullscreenViewportLock(mobileOverlayOpen);
 let mobileSheetDragStartY: number | null = null;
 let mobileStepDelay: ReturnType<typeof setTimeout> | null = null;
 let mobileStepInterval: ReturnType<typeof setInterval> | null = null;
@@ -96,24 +99,23 @@ const modalDescription = computed(() => {
   return `Update ${habitTitle.value} for ${label}.`;
 });
 
-const mobileDateLabel = computed(() => {
-  if (!props.date) return '';
-  const [year, month, day] = props.date.split('-').map((value) => Number.parseInt(value, 10));
-  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(date);
-  const calendarDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(date);
-  return `${weekday}, ${calendarDate}`;
-});
+const mobileDateValue = computed(() => props.date ? new Date(`${props.date}T12:00:00Z`) : null);
+const mobileWeekdayLabel = computed(() => mobileDateValue.value
+  ? new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(mobileDateValue.value)
+  : '');
+const mobileCalendarDateLabel = computed(() => mobileDateValue.value
+  ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(mobileDateValue.value)
+  : '');
 
+const canMoveBackward = computed(() => Boolean(props.date && (!props.habit?.startDate || props.date > props.habit.startDate)));
 const canMoveForward = computed(() => Boolean(props.date && props.date < today.value));
 
 function moveDate(days: number) {
-  if (!props.date || (days > 0 && !canMoveForward.value)) return;
-  const [year, month, day] = props.date.split('-').map((value) => Number.parseInt(value, 10));
-  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  date.setDate(date.getDate() + days);
-  const next = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-  if (next > today.value) return;
+  if (!props.date || (days < 0 && !canMoveBackward.value) || (days > 0 && !canMoveForward.value)) return;
+  const date = new Date(`${props.date}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  const next = date.toISOString().slice(0, 10);
+  if (next > today.value || (props.habit?.startDate && next < props.habit.startDate)) return;
   flushMobileAutosave();
   emit('update:date', next);
   void haptics.selection();
@@ -123,6 +125,7 @@ function closeMobileSheet() {
   flushMobileAutosave();
   emit('update:open', false);
 }
+useMobileOverlayBack(mobileOverlayOpen, closeMobileSheet);
 
 function startMobileSheetDrag(event: PointerEvent) {
   mobileSheetDragStartY = event.clientY;
@@ -149,7 +152,7 @@ const isOncePerDay = computed(() => {
 const isAvoidOncePerDay = computed(() => isOncePerDay.value && goalDirection.value === 'at-most');
 const oncePerDayUiLabel = computed(() => (
   isAvoidOncePerDay.value
-    ? (oncePerDayDone.value ? 'Did it' : 'Avoided')
+    ? (oncePerDayDone.value ? 'Not avoided' : 'Avoided')
     : (oncePerDayDone.value ? 'Done' : 'Not done')
 ));
 const oncePerDayIcon = computed(() => (
@@ -246,7 +249,7 @@ const recordedDidText = computed(() => {
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
     if (cfg.boolean.oncePerDay) {
       if (isAvoidOncePerDay.value) {
-        if (oncePerDayStatus.value === 'done') return 'Did it';
+        if (oncePerDayStatus.value === 'done') return 'Not avoided';
         if (oncePerDayStatus.value === 'not-done') return 'Avoided';
       } else {
         if (oncePerDayStatus.value === 'done') return 'Done';
@@ -439,16 +442,6 @@ const total = computed(() => {
   return entries.value.reduce((a, b) => a + (Number(b) || 0), 0);
 });
 
-const mobileMeasuredGoal = computed(() => {
-  const boolean = props.habit?.currentConfig?.boolean;
-  if (trackingMode.value === 'boolean' && boolean) return Number(boolean.count ?? 1);
-  const measured = props.habit?.currentConfig?.measured;
-  if (!measured) return 0;
-  if (measured.category === 'count') return Number(measured.everyCount ?? 0);
-  if (measured.category === 'time' && measured.goalParts) return partsToSeconds(measured.goalParts, measured.timeFormat);
-  return Number(measured.goalValue ?? 0);
-});
-
 const mobilePreviewEntries = computed<HabitEntry[]>(() => {
   const habit = props.habit;
   const date = props.date;
@@ -491,7 +484,7 @@ const mobilePreviewEntries = computed<HabitEntry[]>(() => {
 const mobileProgressState = computed<HabitPeriodStackState>(() => {
   if (!props.habit || !props.date) {
     const date = props.date || today.value;
-    return { start: date, end: date, fill: 0, actual: 0, required: null, color: 'neutral' };
+    return { start: date, end: date, fill: 0, actual: 0, required: null, hasReports: false, color: 'neutral' };
   }
   return getHabitPeriodStackState(
     props.habit,
@@ -508,53 +501,16 @@ const mobileProgressLabel = computed(() => {
   return formatHomeHabitProgressLabel(
     props.habit,
     mobileProgressState.value.actual,
-    mobileProgressState.value.required
+    mobileProgressState.value.required,
+    mobileProgressState.value.hasReports
   );
 });
 const mobileProgressTitle = computed(() => goalDirection.value === 'at-most' ? 'Limit Goal' : 'Goal progress');
 
-const mobileGoalLabel = computed(() => {
-  if (!mobileMeasuredGoal.value) return goalSummary.value;
-  if (trackingMode.value === 'boolean') return `${mobileMeasuredGoal.value} ${mobileMeasuredGoal.value === 1 ? 'time' : 'times'}`;
-  const measured = props.habit?.currentConfig?.measured;
-  if (measured?.category === 'count') {
-    return `${formatNumberTrim(mobileMeasuredGoal.value, 0)} ${countLabelFor(mobileMeasuredGoal.value)}`;
-  }
-  if (measured?.category === 'time' && isTimePartsFormat.value) {
-    return formatTimeSecondsSmart(mobileMeasuredGoal.value, measured.timeFormat);
-  }
-  return formatTimeValueShort(mobileMeasuredGoal.value, measuredUnit.value);
-});
-
 const mobileGoalSummary = computed(() => {
   const config = props.habit?.currentConfig;
   if (!config) return '';
-  const cadenceUnit = config.trackingMode === 'boolean'
-    ? config.boolean?.unit
-    : config.measured?.cadenceUnit;
-  const cadenceInterval = config.trackingMode === 'boolean'
-    ? config.boolean?.interval
-    : config.measured?.cadenceInterval;
-  const cadence = cadenceInterval === 1
-    ? cadenceUnit === 'week' ? 'Weekly' : cadenceUnit === 'month' ? 'Monthly' : 'Daily'
-    : cadenceInterval === 2 && cadenceUnit === 'week' ? 'Biweekly'
-    : `Every ${cadenceInterval || 1} ${cadenceUnit || 'day'}s`;
-
-  if (config.trackingMode === 'boolean' && config.boolean) {
-    const count = Number(config.boolean.count ?? 1);
-    if (config.boolean.oncePerDay) {
-      if (goalDirection.value === 'at-most') {
-        return cadence === 'Daily' && count === 1
-          ? 'Daily goal · Avoid'
-          : `${cadence} limit · Up to ${count} ${count === 1 ? 'day' : 'days'}`;
-      }
-      return cadence === 'Daily' && count === 1
-        ? 'Daily goal · Mark done'
-        : `${cadence} goal · ${count} ${count === 1 ? 'day' : 'days'}`;
-    }
-    return `${cadence} ${goalDirection.value === 'at-most' ? 'limit' : 'goal'} · ${goalDirection.value === 'at-most' ? 'Up to ' : ''}${count} ${count === 1 ? 'time' : 'times'}`;
-  }
-  return `${cadence} goal · ${mobileGoalLabel.value}`;
+  return formatHabitGoalTooltip(config).goal?.replace(/^Goal:\s*/, '') ?? '';
 });
 
 type MobileCadenceDayState = 'empty' | 'success' | 'warning' | 'error';
@@ -587,14 +543,16 @@ const mobileCadenceSummary = computed(() => {
   if (!mobileCadenceDays.value.length) return '';
   const actual = Math.max(0, Math.round(mobileProgressState.value.actual));
   const required = Math.max(0, Math.round(mobileProgressState.value.required ?? 0));
-  if (mobileCadenceDays.value.length === 1) {
+  if (mobileCadenceDays.value.length === 1 && props.habit) {
     const hasReport = mobilePreviewEntries.value.some((entry) => (
       entry.entryDate === props.date
       && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null)
     ));
-    if (!hasReport) return 'Not logged';
-    if (isAvoidOncePerDay.value) return actual > 0 ? 'Did it' : 'Avoided';
-    return actual > 0 ? 'Done' : 'Not done';
+    return formatSingleDayBinaryProgressLabel(
+      props.habit,
+      Math.max(0, Math.round(mobileProgressState.value.actual)),
+      hasReport
+    ) ?? '';
   }
   if (goalDirection.value === 'at-most') {
     return `${actual}/${required} used`;
@@ -606,7 +564,7 @@ const mobileBooleanChoices = computed(() => (
   isAvoidOncePerDay.value
     ? [
         { value: 'not-done' as const, label: 'Avoided', icon: 'i-lucide-shield-check', tone: 'success' },
-        { value: 'done' as const, label: 'Did it', icon: 'i-lucide-circle-x', tone: 'error' }
+        { value: 'done' as const, label: 'Not avoided', icon: 'i-lucide-circle-x', tone: 'error' }
       ]
     : [
         { value: 'not-done' as const, label: 'Not done', icon: 'i-lucide-circle-x', tone: 'error' },
@@ -676,7 +634,6 @@ async function clearMobileDay() {
 watch(() => [props.open, props.mobile] as const, ([open, mobile], [wasOpen]) => {
   if (!import.meta.client || !mobile) return;
   if (wasOpen && !open) flushMobileAutosave();
-  document.body.style.overflow = open ? 'hidden' : '';
   if (open) {
     mobileSheetPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     void nextTick(() => mobileSheetElement.value?.focus({ preventScroll: true }));
@@ -689,7 +646,6 @@ watch(() => [props.open, props.mobile] as const, ([open, mobile], [wasOpen]) => 
 onBeforeUnmount(() => {
   stopMobileStep();
   flushMobileAutosave();
-  if (import.meta.client) document.body.style.overflow = '';
 });
 
 function handleMobileEscape(event: KeyboardEvent) {
@@ -999,41 +955,66 @@ watch(total, (value, previous) => {
 <template>
   <Teleport v-if="props.mobile" to="body">
     <Transition name="mobile-habit-sheet" @after-leave="emit('closed')">
-      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self="closeMobileSheet">
+      <div v-if="props.open" class="mobile-habit-sheet-layer" role="presentation" @click.self.stop.prevent="closeMobileSheet">
         <section
           ref="mobileSheetElement"
-          class="mobile-habit-sheet"
+          class="mobile-habit-sheet mobile-surface-boundary-top"
           role="dialog"
           aria-modal="true"
           :aria-label="modalDescription"
           tabindex="-1"
           :style="{ '--mobile-sheet-drag-y': `${mobileSheetDragY}px` }"
         >
-          <div
-            class="mobile-habit-sheet-handle"
-            aria-hidden="true"
-            @pointerdown="startMobileSheetDrag"
-            @pointermove="moveMobileSheetDrag"
-            @pointerup="finishMobileSheetDrag"
-            @pointercancel="finishMobileSheetDrag"
-          />
-          <div class="mobile-habit-date-stepper">
-            <button type="button" aria-label="Previous day" @click="moveDate(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button>
-            <div><strong>{{ mobileDateLabel }}</strong></div>
-            <button type="button" aria-label="Next day" :disabled="!canMoveForward" @click="moveDate(1)"><UIcon name="i-lucide-chevron-right" class="size-4" /></button>
-          </div>
+          <header class="mobile-habit-sheet-header">
+            <div
+              class="mobile-habit-sheet-handle"
+              aria-hidden="true"
+              @pointerdown="startMobileSheetDrag"
+              @pointermove="moveMobileSheetDrag"
+              @pointerup="finishMobileSheetDrag"
+              @pointercancel="finishMobileSheetDrag"
+            />
+            <div class="flex min-h-12 items-center justify-center">
+              <div class="flex min-w-0 touch-pan-x items-center justify-center gap-2">
+                <UButton
+                  icon="i-lucide-chevron-left"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
+                  aria-label="Previous day"
+                  :disabled="!canMoveBackward"
+                  @click="moveDate(-1)"
+                />
+                <div class="min-w-0 text-center">
+                  <p class="whitespace-nowrap text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ mobileWeekdayLabel }}</p>
+                  <h2 class="text-balance font-display text-[15px] font-extrabold leading-tight text-white">{{ mobileCalendarDateLabel }}</h2>
+                </div>
+                <UButton
+                  icon="i-lucide-chevron-right"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
+                  aria-label="Next day"
+                  :disabled="!canMoveForward"
+                  @click="moveDate(1)"
+                />
+              </div>
+            </div>
+          </header>
 
           <div class="mobile-habit-sheet-heading">
             <h2>{{ habitTitle }}</h2>
             <p>{{ mobileGoalSummary }}</p>
             <button
               type="button"
-              class="mobile-habit-clear-entry"
+              class="mobile-habit-clear-entry min-h-11 min-w-11"
               :disabled="saving || !currentEntry"
               aria-label="Clear entry"
               title="Clear entry"
               @click="clearMobileDay"
-            ><UIcon name="i-lucide-circle-x" class="size-6" /></button>
+            ><UIcon name="i-solar-backspace-linear" class="size-6" /></button>
           </div>
 
           <template v-if="trackingMode === 'boolean' && isOncePerDay">
@@ -1141,7 +1122,7 @@ watch(total, (value, previous) => {
 	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
 	          <div class="flex items-center gap-4 min-w-0">
 	            <div class="flex flex-col items-center justify-center shrink-0 self-stretch">
-	              <div class="app-soft-primary-surface inline-flex h-full flex-col items-center justify-center rounded-lg font-semibold tracking-tight px-4 py-4 h-full">
+	              <div class="inline-flex h-full flex-col items-center justify-center rounded-lg border border-[color:var(--app-soft-primary-border)] bg-[color:var(--app-soft-primary-bg)] px-4 py-4 font-semibold tracking-tight text-[color:var(--app-soft-primary-text)] shadow-none">
 	                <div class="text-lg sm:text-xl leading-none">
 	                  {{ dayMonthPillLabel || '--' }}
 	                </div>
@@ -1333,14 +1314,16 @@ watch(total, (value, previous) => {
 	        </div>
 
 	        <div class="flex items-center justify-end gap-2 pt-3">
-	          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" :disabled="saving" @click="reset">
+	          <AppButton tone="secondary" :disabled="saving" @click="reset">
 	            Reset
-	          </UButton>
-	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" :disabled="saving" @click="confirm">
+	          </AppButton>
+	          <AppButton :disabled="saving" @click="confirm">
 	            Confirm
-	          </UButton>
+	          </AppButton>
 	        </div>
       </UCard>
     </template>
   </UModal>
 </template>
+
+<style src="./mobile-habit-day-sheet.css"></style>

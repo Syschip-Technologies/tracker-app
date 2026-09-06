@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { useJournalSearch } from '~/composables/useJournalSearch';
+import { useJournalSearch, type JournalSearchResult } from '~/composables/useJournalSearch';
 import {
   countJournalSnippetMatches,
   parseJournalSnippetSegments
@@ -11,7 +11,7 @@ import {
 } from '~~/lib/constants/search';
 
 const open = defineModel<boolean>('open', { default: false });
-const emit = defineEmits<{ select: [date: string] }>();
+const emit = defineEmits<{ select: [result: JournalSearchResult] }>();
 
 const searchField = ref('');
 const searchInputRef = useTemplateRef<any>('journal-search-input');
@@ -109,8 +109,8 @@ const decoratedResults = computed(() =>
 
 const hitsCapReached = computed(() => decoratedResults.value.length >= JOURNAL_SEARCH_DEFAULT_LIMIT);
 
-const handleSelect = (date: string) => {
-  emit('select', date);
+const handleSelect = (result: JournalSearchResult) => {
+  emit('select', result);
   open.value = false;
 };
 </script>
@@ -135,7 +135,8 @@ const handleSelect = (date: string) => {
             ref="journal-search-input"
             v-model="searchField"
             placeholder="Search Entries..."
-            class="w-full"
+            class="min-w-0 flex-1"
+            :ui="{ root: 'min-w-0 flex-1', base: 'min-w-0' }"
             autofocus
           />
           <UButton
@@ -184,7 +185,7 @@ const handleSelect = (date: string) => {
                   v-for="result in decoratedResults"
                   :key="result.date + result.snippet"
                   class="w-full text-left rounded-md border border-transparent hover:border-primary/30 hover:bg-muted/40 transition-colors p-3"
-                  @click="handleSelect(result.date)"
+                  @click="handleSelect(result)"
                 >
                   <div class="flex items-center justify-between text-xs font-medium text-default">
                     <span>{{ formatDate(result.date) }}</span>

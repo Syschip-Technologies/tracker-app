@@ -3,8 +3,10 @@ const props = withDefaults(defineProps<{
   label?: string
   icon?: string
   tone?: 'default' | 'great' | 'okay' | 'hard' | 'resurfacing'
+  context?: 'default' | 'today' | 'today-journal' | 'today-resurfacing'
 }>(), {
-  tone: 'default'
+  tone: 'default',
+  context: 'default'
 })
 
 const toneClass = computed(() => {
@@ -15,7 +17,7 @@ const toneClass = computed(() => {
 </script>
 
 <template>
-  <section class="mobile-ledger-card" :class="toneClass" :data-tone="props.tone">
+  <section class="mobile-ledger-card" :class="[toneClass, `mobile-ledger-card--${props.context}`]" :data-tone="props.tone">
     <header v-if="props.label || $slots['start-action'] || $slots.action" class="mobile-ledger-card-header">
       <div v-if="$slots['start-action']" class="mobile-ledger-card-start-action">
         <slot name="start-action" />
@@ -35,3 +37,5 @@ const toneClass = computed(() => {
     </div>
   </section>
 </template>
+
+<style src="./mobile-ledger-card.css"></style>

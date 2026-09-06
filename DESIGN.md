@@ -1,0 +1,58 @@
+# Design System
+
+Use this as the shared contract for frontend work, then read only [DESIGN_WEB.md](DESIGN_WEB.md) or [DESIGN_MOBILE.md](DESIGN_MOBILE.md). The platform files are indexes to accepted implementations, not alternate design systems.
+
+## Authority and lookup
+
+Use the first applicable source:
+
+1. Latest explicit user direction.
+2. The relevant pattern row in these design docs.
+3. The canonical component or token owner named by that row.
+4. The nearest accepted component on the same platform.
+
+Mockups and old commits are references only unless the user explicitly asks to restore them. Keep exact mutable values in source; do not create a second token catalog here.
+
+## Shared contracts
+
+| Concern | Contract | Canonical owner |
+| --- | --- | --- |
+| Typography | Use `font-sans` for prose and operational UI and `font-display` for titles, dates, and compact metrics. Defaults are Source Sans 3 and Outfit; auth and launch use Outfit throughout. | `app/assets/css/main.css` theme tokens; `app/composables/useUserPreferences.ts` |
+| Responsive resilience | Preserve information and controls when available space shrinks or text enlarges. Reflow, wrap, or recompose before reducing ordinary type; do not put variable text in a fixed-height box. Critical content must not depend on truncation. | Relevant platform guide and owning component |
+| Neutral themes | Theme and neutral-palette preferences may change canvas, surface, border, divider, field, and text tones. Every such surface must remain coherent in light/dark and supported palettes. | `app/assets/css/main.css` `--ui-*`, `--app-*`, `--mobile-ledger-*` families |
+| Semantic color | The accepted mobile header/card-header color is the shared primary surface for large or soft fills on web and mobile; `--ui-primary` is its stronger action/accent companion. Journal, habit, story, error, warning, success, and resurfacing colors retain their fixed meanings across neutral palettes. Never rely on color alone. | `--app-primary-surface*`, `--ui-primary*`, and feature token families in `app/assets/css/main.css` |
+| Journal color | Status dots, selected states, modal fills, and status-derived card accents resolve from the user swatch through the shared utilities. Do not reproduce their `color-mix` or radial logic in components. | `app/utils/journalUi.ts`; `app/utils/homeAccent.ts`; journal tokens in `app/assets/css/main.css` |
+| Resurfacing color | Source kind selects a fixed semantic accent and a matching tinted surface; neutral palettes must not replace either. Web and mobile use the same source-color pathway and intensity model. | `app/utils/homeAccent.ts`; `--home-resurfacing-*` tokens |
+| Shape | Grouped cards use the established medium radius. Pills are for compact controls, tags, counters, and icon actions—not large containers. | `app/app.config.ts`; platform geometry tokens in `app/assets/css/main.css` |
+| Controls | Use Nuxt UI defaults for ordinary controls. Preserve geometry and action family across availability, loading, and historical/current states. A selected-choice group may use its canonical filled treatment while keeping the same dimensions. | `app/app.config.ts`; accepted component named by the platform guide |
+| Settings copy | Use sentence case for setting sections, field labels, choices, and actions. Preserve product names, proper nouns, and acronyms. | Web/mobile settings owners named by the platform guides |
+| Date picker states | Current-month future dates remain selectable unless the field has a real domain maximum. Show them with dimmed text only: quieter than ordinary current-month dates but clearer than adjacent-month dates; selection overrides the muted state. | `app/components/ui/DatePopoverPicker.vue` |
+| Destructive actions | Confirm deletion of persisted user data before applying it. Use stronger copy when deletion also removes references from history; newly added unsaved draft items may be removed directly. | Platform confirmation primitive and feature data owner |
+| Loading | Preserve the eventual layout while unresolved and never flash an empty state first. Use `USkeleton` (globally themed with the quiet `app-skeleton` treatment) or the same class for manual geometry; do not create feature/platform shimmer variants. | `app/app.config.ts`; `.app-skeleton` in `app/assets/css/main.css`; owning layout |
+| Habit resolution motion | A successful log drives one calm sequence on existing progress UI: fill, brief semantic outline/check, then any section movement. Trigger it from the mutation event, never from mount, refresh, or historical navigation; reduced motion keeps the final semantic state without spatial effects. | `app/types/habitMotion.ts`; Today and habit-detail owners named by the platform guides |
+
+## Styling ownership
+
+Use the strongest existing owner that fits:
+
+1. Existing accepted component or app primitive.
+2. Nuxt UI defaults in `app/app.config.ts` for app-wide component behavior.
+3. Semantic token in `main.css` for a repeated role that varies by theme/palette. Tailwind-exposed values use `@theme`; runtime semantic values use `:root`, `.dark`, or the relevant palette scope.
+4. Tailwind classes or a component `ui` prop for normal local layout, spacing, type, and state.
+5. Scoped component CSS for pseudo-elements, calculated geometry, complex selectors, or animation.
+6. Prefixed unscoped component CSS only when the owner must reach slotted, teleported, or third-party DOM.
+7. Global CSS only for tokens, base behavior, native shell geometry, or a truly app-wide primitive.
+
+Do not leave competing ownership after moving a rule. Abstract only a repeated, stable structure or behavior; keep incidental visual similarity local.
+
+## Design ratchet
+
+Promote a decision when the user explicitly asks to keep/standardize it, later feedback clearly retains it as the accepted base, it gains a legitimate second use, or it fixes recurring drift. Silence after one local change is not acceptance.
+
+Put the standard in the strongest useful owner first (shared component/config, then semantic token), and add or update one concise row in the relevant design doc only when an agent needs that usage rule to apply it correctly. Replace stale guidance; do not record task history or one-off pixel adjustments.
+
+## Risk-based review
+
+For routine frontend edits, inspect the changed hunks only enough to confirm the named owner was reused, no duplicate styling system was introduced, and there is no obvious theme or state regression.
+
+Do a fuller design review only for substantial UI work, a new/reworked pattern, shared component or token changes, complex responsive/state behavior, unresolved uncertainty, or recurring visual drift. Then also check light/dark/palettes, invariant geometry, real-content overflow, accessibility, and platform interaction rules. Visual/browser verification remains user-gated.

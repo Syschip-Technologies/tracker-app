@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
+import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
   JOURNAL_PRESET_SWATCH_VALUES,
   JOURNAL_STATUS_MAX_OPTIONS,
+  JOURNAL_STATUS_MAX_SERIES,
   JOURNAL_MOOD_SERIES_ID,
   cloneJournalStatusSeries,
   createDefaultJournalStatusSeries,
@@ -124,6 +126,7 @@ const {
   journalStatusSeries,
   setJournalStatusSeries,
   setNeutralPalette,
+  refresh: refreshPreferences,
   persistNow
 } = useUserPreferences();
 const { removeMetadataReferences } = useJournalData();
@@ -145,8 +148,8 @@ const showDevelopmentOptions = import.meta.dev;
 const hideHomeResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
 
 type StatusDeleteTarget =
-  | { kind: 'option'; seriesId: string; optionId: string; label: string }
-  | { kind: 'group'; seriesId: string; label: string; optionIds: string[] };
+  | { kind: 'option'; seriesId: string; optionId: string; label: string; used: boolean }
+  | { kind: 'group'; seriesId: string; label: string; optionIds: string[]; used: boolean };
 
 const pendingStatusDelete = ref<StatusDeleteTarget | null>(null);
 
@@ -227,14 +230,18 @@ const weekStartsOnModel = computed<WeekStartsOn>({
 const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCardStatusColoringMode }> = [
   { label: 'Dots', value: 'dots' },
   { label: 'Tint', value: 'tint' },
-  { label: 'Dots + Tint', value: 'both' },
-  { label: 'Neither', value: 'none' }
+  { label: 'Dots + tint', value: 'both' },
+  { label: 'None', value: 'none' }
 ];
 
 const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
   get: () => journalCardStatusColoringMode.value as JournalCardStatusColoringMode,
   set: (value) => commitOption(() => setJournalCardStatusColoringMode(value))
 });
+const journalCardUsesTint = computed(() => (
+  journalCardStatusColoringMode.value === 'tint'
+  || journalCardStatusColoringMode.value === 'both'
+));
 
 const enabledJournalStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const journalTintStatusOptions = computed(() => enabledJournalStatusSeries.value.map((series) => ({
@@ -254,7 +261,7 @@ const journalTintStatusSeriesModel = computed<string>({
 });
 
 const storyDescriptionDisplayOptions: Array<{ label: string; value: StoryDescriptionDisplayMode }> = [
-  { label: 'Events + Phases', value: 'both' },
+  { label: 'Events + phases', value: 'both' },
   { label: 'Events only', value: 'events' },
   { label: 'Phases only', value: 'phases' },
   { label: 'Neither', value: 'neither' }
@@ -311,31 +318,7 @@ const buildDefaultStatusOption = (
   sortOrder
 });
 
-const validateStatusSeries = (nextSeries: JournalStatusSeries[]) => {
-  const groupLabels = new Set<string>();
-  for (const series of nextSeries) {
-    const groupLabel = normalizeStatusGroupLabel(series.label);
-    if (!groupLabel) return 'Status group names cannot be empty.';
-    const groupKey = groupLabel.toLocaleLowerCase();
-    if (groupLabels.has(groupKey)) return `A status group named ${groupLabel} already exists.`;
-    groupLabels.add(groupKey);
-
-    if (series.options.length < 2) return `${groupLabel} needs at least two options.`;
-    if (series.options.length > JOURNAL_STATUS_MAX_OPTIONS) {
-      return `${groupLabel} can have at most ${JOURNAL_STATUS_MAX_OPTIONS} options.`;
-    }
-
-    const optionLabels = new Set<string>();
-    for (const option of series.options) {
-      const optionLabel = normalizeStatusOptionLabel(option.label);
-      if (!optionLabel) return `${groupLabel} has an empty status option.`;
-      const optionKey = optionLabel.toLocaleLowerCase();
-      if (optionLabels.has(optionKey)) return `${groupLabel} already has a status named ${optionLabel}.`;
-      optionLabels.add(optionKey);
-    }
-  }
-  return null;
-};
+const validateStatusSeries = validateJournalStatusSeries;
 
 const normalizeStatusSeriesForCommit = (nextSeries: JournalStatusSeries[]) => nextSeries.map((series) => ({
   ...series,
@@ -439,6 +422,10 @@ const commitStatusGroupEnabled = (seriesId: string, enabled: boolean) => {
 };
 
 const addStatusGroup = () => {
+  if (journalStatusSeries.value.length >= JOURNAL_STATUS_MAX_SERIES) {
+    statusGroupError.value = `You can have up to ${JOURNAL_STATUS_MAX_SERIES} status groups.`;
+    return;
+  }
   const label = uniqueStatusGroupLabel();
 
   const nextGroup: JournalStatusSeries = {
@@ -472,16 +459,13 @@ const applyDeleteStatusGroup = async (seriesId: string, cleanupExistingEntries =
 const deleteStatusGroup = async (seriesId: string) => {
   const target = journalStatusSeries.value.find((series) => series.id === seriesId);
   if (!target) return;
-  if (await hasConfirmedStatusGroupUsage(target)) {
-    pendingStatusDelete.value = {
-      kind: 'group',
-      seriesId,
-      label: target.label,
-      optionIds: target.options.map((option) => option.id)
-    };
-    return;
-  }
-  await applyDeleteStatusGroup(seriesId);
+  pendingStatusDelete.value = {
+    kind: 'group',
+    seriesId,
+    label: target.label,
+    optionIds: target.options.map((option) => option.id),
+    used: await hasConfirmedStatusGroupUsage(target)
+  };
 };
 
 const applyDeleteStatusOption = async (seriesId: string, optionId: string, cleanupExistingEntries = false) => {
@@ -514,8 +498,17 @@ const deleteDraftStatusOption = async (seriesId: string, optionId: string) => {
   }
   const option = draft.options.find((item) => item.id === optionId);
   if (!option) return;
-  if (await hasConfirmedStatusUsage(seriesId, optionId)) {
-    pendingStatusDelete.value = { kind: 'option', seriesId, optionId, label: option.label };
+  const persisted = journalStatusSeries.value
+    .find((series) => series.id === seriesId)
+    ?.options.some((item) => item.id === optionId) ?? false;
+  if (persisted) {
+    pendingStatusDelete.value = {
+      kind: 'option',
+      seriesId,
+      optionId,
+      label: option.label,
+      used: await hasConfirmedStatusUsage(seriesId, optionId)
+    };
     return;
   }
   applyDeleteDraftStatusOption(seriesId, optionId);
@@ -526,14 +519,14 @@ const confirmDeleteStatusTarget = async () => {
   if (!target) return;
   pendingStatusDelete.value = null;
   if (target.kind === 'group') {
-    await applyDeleteStatusGroup(target.seriesId, true);
+    await applyDeleteStatusGroup(target.seriesId, target.used);
     return;
   }
   if (statusGroupDraft.value?.id === target.seriesId) {
     applyDeleteDraftStatusOption(target.seriesId, target.optionId);
     return;
   }
-  await applyDeleteStatusOption(target.seriesId, target.optionId, true);
+  await applyDeleteStatusOption(target.seriesId, target.optionId, target.used);
 };
 
 const startStatusGroupDrag = (index: number, event: DragEvent) => {
@@ -653,12 +646,7 @@ const commitStoryLifeExpectancyYears = (value: number | string) => {
   commitOption(() => setStoryLifeExpectancyYears(parsed));
 };
 const loginDefaultDisplayName = computed(() => {
-  const currentUser = user.value as any;
-  const fullName = String(currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim();
-  if (fullName) return fullName.split(/\s+/)[0];
-  const email = String(currentUser?.email || '').trim();
-  if (email.includes('@')) return email.split('@')[0];
-  return 'there';
+  return resolveAccountDisplayName(user.value);
 });
 const currentDisplayName = computed(() => displayName.value ?? loginDefaultDisplayName.value);
 const displayNameDraft = ref('');
@@ -688,7 +676,7 @@ const saveDisplayName = async () => {
   }
   displayNameSaveState.value = 'saving';
   setDisplayName(savedName);
-  await persistNow();
+  await persistNow({ displayName: savedName });
   displayNameDraft.value = savedName;
   displayNameSaveState.value = 'saved';
   displayNameSavedTimer = setTimeout(() => {
@@ -696,6 +684,13 @@ const saveDisplayName = async () => {
     displayNameSavedTimer = null;
   }, 1600);
 };
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) void refreshPreferences();
+  }
+);
 
 watch(
   () => [props.open, activeSection.value, currentDisplayName.value] as const,
@@ -1012,7 +1007,7 @@ const sendNativePushTest = async () => {
           <div class="flex-1 h-full overflow-y-auto pl-8 pr-2 pt-2 min-h-0" :class="{ 'options-page-content': props.pageMode }">
             <div v-if="activeSection === 'appearance'">
               <div class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Theme</label>
                   <URadioGroup
                     :model-value="theme"
@@ -1027,8 +1022,8 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
-                  <label class="pt-2 text-sm font-medium">Base Palette</label>
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
+                  <label class="pt-2 text-sm font-medium">Base palette</label>
                   <USelect
                     v-model="neutralPaletteModel"
                     :items="neutralPaletteOptions"
@@ -1038,8 +1033,8 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                  <label class="text-sm font-medium">Body Font</label>
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                  <label class="text-sm font-medium">Body font</label>
                   <USelect
                     v-model="bodyFontModel"
                     :items="bodyFontOptions"
@@ -1049,8 +1044,8 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                  <label class="text-sm font-medium">Title Font</label>
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                  <label class="text-sm font-medium">Title font</label>
                   <USelect
                     v-model="titleFontModel"
                     :items="titleFontOptions"
@@ -1062,10 +1057,10 @@ const sendNativePushTest = async () => {
 
                 <div
                   v-if="showDevelopmentOptions"
-                  class="grid grid-cols-[160px_1fr] items-center gap-4 border-t border-default pt-5"
+                  class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4 border-t border-default pt-5"
                 >
                   <div>
-                    <label class="text-sm font-medium">Hide Resurfacing</label>
+                    <label class="text-sm font-medium">Hide resurfacing</label>
                     <p class="mt-0.5 text-xs text-muted">Development only</p>
                   </div>
                   <USwitch
@@ -1078,21 +1073,21 @@ const sendNativePushTest = async () => {
 
             <div v-else-if="activeSection === 'views'">
               <div v-if="activeViewSection === 'journal'" class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                  <label class="text-sm font-medium">Default Scroll</label>
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                  <label class="text-sm font-medium">Default scroll</label>
                   <URadioGroup
                     :model-value="mode"
                     orientation="horizontal"
                     :items="[
-                      { label: 'Most Recent', value: 'recent' },
-                      { label: 'No Scroll', value: 'none' }
+                      { label: 'Most recent', value: 'recent' },
+                      { label: 'No scroll', value: 'none' }
                     ]"
                     :ui="{ wrapper: 'flex gap-4' }"
                     @update:model-value="(val) => commitMode(val as ViewMode)"
                   />
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                  <label class="text-sm font-medium">Week Starts On</label>
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                  <label class="text-sm font-medium">Week starts on</label>
                   <URadioGroup
                     v-model="weekStartsOnModel"
                     orientation="horizontal"
@@ -1103,9 +1098,9 @@ const sendNativePushTest = async () => {
                     :ui="{ wrapper: 'flex gap-4' }"
                   />
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Status Coloring</label>
+                    <label class="text-sm font-medium">Status coloring</label>
                     <UTooltip text="Choose whether journal cards show status dots, a status-based card tint, both, or neither." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
@@ -1118,10 +1113,10 @@ const sendNativePushTest = async () => {
                     class="w-fit min-w-0"
                   />
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div v-if="journalCardUsesTint" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Tint Source</label>
-                    <UTooltip text="This status determines the tint color for the mobile Today journal card and for tinted journal cards on web." :content="{ side: 'top' }">
+                    <label class="text-sm font-medium">Tint source</label>
+                    <UTooltip text="This status determines the tint color for the Today journal card and for tinted cards in Journal." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>
@@ -1135,9 +1130,9 @@ const sendNativePushTest = async () => {
                   />
                   <span v-else class="text-sm text-muted">Enable a journal status to use card tinting.</span>
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5 pt-2">
-                    <label class="text-sm font-medium">Status Groups</label>
+                    <label class="text-sm font-medium">Status groups</label>
                     <UTooltip text="Enable, reorder, and edit the status groups used by Journal and Home." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
@@ -1276,7 +1271,7 @@ const sendNativePushTest = async () => {
                                         :disabled="(statusGroupDraft?.id === series.id ? statusGroupDraft.options.length : 0) >= JOURNAL_STATUS_MAX_OPTIONS"
                                         @click="addDraftStatusOption"
                                       >
-                                        Add Option
+                                        Add option
                                       </UButton>
                                     </span>
                                   </UTooltip>
@@ -1305,10 +1300,10 @@ const sendNativePushTest = async () => {
 
                     <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
                       <UButton color="neutral" variant="outline" size="md" @click="resetJournalMetadataOpen = true">
-                        Reset to Defaults
+                        Reset to defaults
                       </UButton>
-                      <UButton color="primary" variant="soft" size="md" @click="addStatusGroup">
-                        Add Status Group
+                      <UButton color="primary" variant="soft" size="md" :disabled="journalStatusSeries.length >= JOURNAL_STATUS_MAX_SERIES" @click="addStatusGroup">
+                        Add status group
                       </UButton>
                     </div>
                     <UAlert v-if="statusGroupError && !expandedStatusGroupId" color="error" variant="soft" :title="statusGroupError" />
@@ -1317,9 +1312,9 @@ const sendNativePushTest = async () => {
               </div>
 
               <div v-else-if="activeViewSection === 'habits'" class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Home Status Filters</label>
+                    <label class="text-sm font-medium">Home status filters</label>
                     <UTooltip text="Show Due, Active, Done, and Behind filters above habits on Today" :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
@@ -1331,9 +1326,9 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Partial Fill</label>
+                    <label class="text-sm font-medium">Partial fill</label>
                     <UTooltip text="Use proportional fill in cadence/day tiles. Turn off for simpler full-fill states." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
@@ -1345,10 +1340,10 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Streak Pill</label>
-                    <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
+                    <label class="text-sm font-medium">Streak pill</label>
+                    <UTooltip text="Show continuous streaks for habits." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>
@@ -1359,9 +1354,9 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Card Footer</label>
+                    <label class="text-sm font-medium">Card footer</label>
                     <UTooltip text="Show the history footer at the bottom of each habit card" :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
@@ -1373,10 +1368,10 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Divide Into Sections</label>
-                    <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
+                    <label class="text-sm font-medium">Divide into sections</label>
+                    <UTooltip text="Split habits into sections based on their completion status." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>
@@ -1389,9 +1384,9 @@ const sendNativePushTest = async () => {
               </div>
 
               <div v-else-if="activeViewSection === 'story'" class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Life Progress Bar</label>
+                    <label class="text-sm font-medium">Life progress bar</label>
                     <UTooltip text="Show the progress bar under Life So Far. Phase and memory counts stay visible." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
@@ -1403,7 +1398,7 @@ const sendNativePushTest = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Descriptions</label>
                     <UTooltip text="Choose which My Story cards show description snippets" :content="{ side: 'top' }">
@@ -1423,8 +1418,8 @@ const sendNativePushTest = async () => {
 
             <div v-else-if="activeSection === 'profile'" class="max-w-5xl">
               <div class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
-                  <label class="pt-2 text-sm font-medium">Display Name</label>
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
+                  <label class="pt-2 text-sm font-medium">Display name</label>
                   <div class="flex max-w-xl flex-col gap-2">
                     <UInput
                       v-model="displayNameDraft"
@@ -1433,36 +1428,32 @@ const sendNativePushTest = async () => {
                       @keydown.enter.prevent="saveDisplayName"
                     />
                     <div class="flex items-center justify-end gap-2">
-                      <UButton
+                      <AppButton
+                        tone="secondary"
                         size="sm"
-                        variant="outline"
-                        color="neutral"
-                        class="app-soft-secondary-action"
                         :disabled="!displayNameHasChanges || displayNameSaveState === 'saving'"
                         @click="resetDisplayNameDraft"
                       >
                         Reset
-                      </UButton>
-                      <UButton
+                      </AppButton>
+                      <AppButton
                         size="sm"
-                        color="neutral"
-                        variant="outline"
-                        class="app-soft-primary-action min-w-20 justify-center"
+                        class="min-w-20 justify-center"
                         :loading="displayNameSaveState === 'saving'"
                         :icon="displayNameSaveButtonIcon"
                         :disabled="!displayNameCanSave"
                         @click="saveDisplayName"
                       >
                         {{ displayNameSaveButtonLabel }}
-                      </UButton>
+                      </AppButton>
                     </div>
                   </div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] gap-2 sm:gap-4">
                   <div class="space-y-1">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Birth Date</label>
+                      <label class="text-sm font-medium">Birth date</label>
                     </div>
                     <div class="text-xs text-muted">
                       Current: {{ storyBirthDate || 'Not set' }}
@@ -1491,32 +1482,32 @@ const sendNativePushTest = async () => {
                           This will re-anchor the life-weeks grid. Existing story data is not deleted.
                         </div>
                         <div class="flex items-center gap-2">
-                          <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmStoryDobEditor">
+                          <AppButton size="sm" @click="confirmStoryDobEditor">
                             Confirm change
-                          </UButton>
-                          <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="backStoryDobEditor">
+                          </AppButton>
+                          <AppButton tone="secondary" size="sm" @click="backStoryDobEditor">
                             Back
-                          </UButton>
+                          </AppButton>
                         </div>
                       </div>
 
                       <div v-else class="flex items-center gap-2">
-                        <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="startConfirmStoryDobEditor">
+                        <AppButton size="sm" @click="startConfirmStoryDobEditor">
                           Continue
-                        </UButton>
-                        <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="cancelStoryDobEditor">
+                        </AppButton>
+                        <AppButton tone="secondary" size="sm" @click="cancelStoryDobEditor">
                           Cancel
-                        </UButton>
+                        </AppButton>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="space-y-1">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Life Span Estimate</label>
-                      <UTooltip text="Used only for the optional Life Progress Bar in My Story." :content="{ side: 'top' }">
+                      <label class="text-sm font-medium">Life span estimate</label>
+                    <UTooltip text="Used only for the optional life progress bar in My Story." :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
@@ -1544,12 +1535,12 @@ const sendNativePushTest = async () => {
 
             <div v-else-if="activeSection === 'account'" class="max-w-5xl">
               <div class="space-y-6">
-                <div v-if="user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-center gap-4">
+                <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Email</label>
                   <div class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</div>
                 </div>
 
-                <div v-if="nativePushAvailable && user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-start gap-4">
+                <div v-if="nativePushAvailable && user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-start gap-2 sm:gap-4">
                   <label class="pt-2 text-sm font-medium">Notifications</label>
                   <div class="space-y-2">
                     <div class="flex flex-wrap gap-2">
@@ -1578,8 +1569,8 @@ const sendNativePushTest = async () => {
                   </div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                  <label class="text-sm font-medium">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</label>
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                  <label class="text-sm font-medium">{{ isDemoMode ? 'Exit demo' : 'Sign out' }}</label>
                   <div class="flex justify-start">
                     <UButton
                       :color="isDemoMode ? 'primary' : 'error'"
@@ -1587,7 +1578,7 @@ const sendNativePushTest = async () => {
                       :loading="isDemoMode ? exitingDemo : signingOut"
                       @click="handleSignOut"
                     >
-                      {{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}
+                      {{ isDemoMode ? 'Exit demo' : 'Sign out' }}
                     </UButton>
                   </div>
                 </div>
@@ -1613,13 +1604,17 @@ const sendNativePushTest = async () => {
   >
     <template #body>
       <p class="text-sm leading-6 text-muted">
-        <template v-if="pendingStatusDelete?.kind === 'group'">
-          The {{ pendingStatusDelete.label }} status group has been used in previous entries.
-          Deleting it will remove its options from those entries.
+        <template v-if="pendingStatusDelete?.kind === 'group' && pendingStatusDelete.used">
+          The {{ pendingStatusDelete.label }} status group is used in previous entries. Deleting it will also remove its options from those entries.
+        </template>
+        <template v-else-if="pendingStatusDelete?.kind === 'group'">
+          Delete the {{ pendingStatusDelete.label }} status group? This cannot be undone.
+        </template>
+        <template v-else-if="pendingStatusDelete?.used">
+          The {{ pendingStatusDelete?.label }} option is used in previous entries. Deleting it will also remove it from those entries.
         </template>
         <template v-else>
-          The {{ pendingStatusDelete?.label }} option has been used in previous entries.
-          Deleting it will remove it from those entries.
+          Delete the {{ pendingStatusDelete?.label }} option? This cannot be undone.
         </template>
       </p>
     </template>
@@ -1664,3 +1659,5 @@ const sendNativePushTest = async () => {
     </template>
   </UModal>
 </template>
+
+<style src="./options-modal.css"></style>

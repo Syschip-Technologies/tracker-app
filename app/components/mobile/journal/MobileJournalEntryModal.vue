@@ -6,7 +6,8 @@ import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
-import { journalDotStyle, journalSelectedStyle } from '~/utils/journalUi'
+import { formatCalendarDateLabel } from '~/utils/dates'
+import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
 
 type DayMediaItem = {
   id: string
@@ -14,6 +15,7 @@ type DayMediaItem = {
   source: 'desktop' | 'phone'
   createdAt: string
   originalContentType: string
+  originalFilename?: string | null
   originalUrl: string
   thumbUrl: string
   width: number | null
@@ -22,28 +24,83 @@ type DayMediaItem = {
   durationMs: number | null
   posterTimeMs: number | null
 }
+type UploadFailureStage = 'preparation' | 'upload' | 'attach'
+
+type UploadFailure = {
+  file: File
+  stage: UploadFailureStage
+  reason: string
+}
+
+type PreparedMediaUpload = {
+  index: number
+  file: File
+  mediaId: string
+  mediaKind: MediaKind
+  original: File
+  preview: File
+  originalWidth: number | null
+  originalHeight: number | null
+  previewWidth: number | null
+  previewHeight: number | null
+  durationMs: number | null
+  posterTimeMs: number | null
+  prefix: string
+}
+
+type UploadedMediaBlobs = PreparedMediaUpload & {
+  originalPathname: string
+  thumbPathname: string
+}
+type BlobUploadResult =
+  | { status: 'success', uploaded: UploadedMediaBlobs }
+  | { status: 'failure', failure: PreparedMediaUpload }
+
+type MediaDragPoint = {
+  x: number
+  y: number
+}
+
+type HeaderSwipeDirection = 'up' | 'down'
+
+type HeaderSwipeStart = {
+  x: number
+  y: number
+  id: number
+  scrollContainer: HTMLElement | null
+  previewMovement: boolean
+}
 
 const props = defineProps<{
   open: boolean
   dateKey: string
   entry?: DayEntry
   example?: boolean
+  loading?: boolean
+  presentation: MobileJournalEntryPresentation
+  tab: MobileJournalEntryTab
   saveEntry: (patch: Partial<DayEntry>) => Promise<void>
 }>()
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
   navigate: [direction: -1 | 1]
+  requestPage: [tab: MobileJournalEntryTab]
+  requestDrawer: []
+  requestTab: [tab: MobileJournalEntryTab]
   'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
 }>()
 
 const { journalStatusSeries, journalTags } = useUserPreferences()
 const supabaseUser = useSupabaseUser()
+const todayKey = useTodayKeyState()
+const createMultipartUploader = useAppMultipartUpload()
+const { visible: keyboardVisible } = useNativeKeyboardState()
+const haptics = useNativeHaptics()
 const summary = ref('')
 const journalEntry = ref('')
 const statusSelections = ref<JournalStatusSelections>({})
 const tagIds = ref<string[]>([])
-const activeWorkspace = ref<'journal' | 'media' | null>(null)
 const picker = ref<{ type: 'status'; seriesId: string } | { type: 'tags' } | null>(null)
 const saveState = ref<'saving' | 'failed' | null>(null)
 const saveError = ref('')
@@ -51,9 +108,23 @@ const mediaItems = ref<DayMediaItem[]>([])
 const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
+const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
+const failedUploadFiles = ref<UploadFailure[]>([])
 const fileInput = ref<HTMLInputElement | null>(null)
+const summaryInput = ref<HTMLTextAreaElement | null>(null)
+const SUMMARY_BASE_HEIGHT_PX = 36
+const summaryHeight = ref(SUMMARY_BASE_HEIGHT_PX)
+const metadataControls = ref<HTMLElement | null>(null)
+const METADATA_SINGLE_ROW_HEIGHT_PX = 36
+const metadataControlsHeight = ref(METADATA_SINGLE_ROW_HEIGHT_PX)
+const mediaDragId = ref<string | null>(null)
+const mediaDragPreview = ref<{ item: DayMediaItem; x: number; y: number } | null>(null)
+const mediaDragSnapshot = ref<DayMediaItem[] | null>(null)
 const overviewPanel = ref<HTMLElement | null>(null)
 const workspaceNav = ref<HTMLElement | null>(null)
+const gestureSurface = ref<HTMLElement | null>(null)
+const toolbarScrollActive = ref(false)
+let toolbarScrollTimer: ReturnType<typeof setTimeout> | null = null
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
@@ -62,6 +133,25 @@ let draftRevision = 0
 let savedRevision = 0
 let savePromise: Promise<void> | null = null
 let mediaLoadRevision = 0
+let mediaLongPressTimer: ReturnType<typeof setTimeout> | null = null
+let mediaPointerStart: { x: number; y: number; id: number } | null = null
+let mediaDragPointerId: number | null = null
+let mediaDragHitTestFrame: number | null = null
+let mediaDragPoint: MediaDragPoint | null = null
+let mediaDragTargetId: string | null = null
+let summaryResizeFrame: number | null = null
+let metadataResizeObserver: ResizeObserver | null = null
+let suppressMediaClick = false
+let suppressMediaClickTimer: ReturnType<typeof setTimeout> | null = null
+let mediaDragUsesTouchFallback = false
+let mediaDragTouchId: number | null = null
+let headerSwipeStart: HeaderSwipeStart | null = null
+let headerSwipeLocked = false
+let suppressHeaderClick = false
+let suppressHeaderClickTimer: ReturnType<typeof setTimeout> | null = null
+let headerSwipeCaptureTarget: HTMLElement | null = null
+const headerSwipeDirection = ref<HeaderSwipeDirection | null>(null)
+const headerSwipeOffset = ref(0)
 
 const authUserId = computed(() => {
   const user = supabaseUser.value as { sub?: string; id?: string } | null
@@ -72,17 +162,25 @@ const resolvedTags = computed(() => resolveJournalTags(journalTags.value, tagIds
 const selectedTags = computed(() => tagIds.value.map(id => resolvedTags.value.find(tag => tag.id === id)).filter((tag): tag is JournalTag => Boolean(tag)))
 const primarySelectedTag = computed(() => selectedTags.value[0] ?? null)
 const dateValue = computed(() => new Date(`${props.dateKey}T12:00:00Z`))
+const calendarDateLabel = computed(() => formatCalendarDateLabel(props.dateKey, { month: 'long', currentDateKey: todayKey.value }))
+const compactCalendarDateLabel = computed(() => formatCalendarDateLabel(props.dateKey, { month: 'short', currentDateKey: todayKey.value }))
 const weekdayLabel = computed(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(dateValue.value))
-const calendarDateLabel = computed(() => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(dateValue.value))
 const dateLabel = computed(() => `${weekdayLabel.value}, ${calendarDateLabel.value}`)
-const canMoveNext = computed(() => props.dateKey < useTodayKeyState().value)
-const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
-const composerExpanded = computed(() => activeWorkspace.value !== null)
+const canMoveNext = computed(() => props.dateKey < todayKey.value)
+const slideshowItems = computed(() => mediaItems.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `Media from ${dateLabel.value}` })))
+const composerExpanded = computed(() => props.presentation === 'page')
+const activeWorkspace = computed(() => composerExpanded.value ? props.tab : null)
+const summaryDrawerHeight = computed(() => {
+  const summaryGrowth = Math.max(0, summaryHeight.value - SUMMARY_BASE_HEIGHT_PX)
+  const metadataGrowth = Math.max(0, metadataControlsHeight.value - METADATA_SINGLE_ROW_HEIGHT_PX)
+  return `calc(18rem + ${summaryGrowth}px + ${metadataGrowth}px + var(--native-safe-area-bottom))`
+})
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
+  { label: 'Summary', value: 'summary', icon: 'i-lucide-align-left' },
   { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
   { label: 'Media', value: 'media', icon: 'i-lucide-images' }
-] satisfies Array<{ label: string; value: 'journal' | 'media'; icon: string }>
+] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
 const journalLauncherDescription = 'Write a diary entry'
 const mediaLauncherDescription = computed(() => {
   if (mediaLoading.value) return 'Loading media…'
@@ -96,7 +194,10 @@ const mediaLauncherDescription = computed(() => {
   ].filter(Boolean)
   return labels.join(' · ')
 })
-const headerButtonClass = 'border !border-white/15 !bg-white/10 !text-white hover:!border-white/20 hover:!bg-white/15 active:!bg-white/20 disabled:!border-white/[0.06] disabled:!bg-white/[0.04] disabled:!text-white/30 disabled:!opacity-100'
+const uploadFailureSummary = computed(() => {
+  const count = failedUploadFiles.value.length
+  return count === 1 ? 'One upload could not be added.' : `${count} uploads could not be added.`
+})
 const tagControlLabel = computed(() => {
   if (!selectedTags.value.length) {
     return journalTags.value.some(tag => tag.enabled) ? 'Add tags' : 'Create tags'
@@ -153,21 +254,22 @@ const scheduleSave = () => {
 }
 watch([summary, journalEntry, statusSelections, tagIds], scheduleSave, { deep: true })
 
-const syncFromEntry = async (resetWorkspace: boolean) => {
+const syncFromEntry = async () => {
   syncDraft = true
   summary.value = props.entry?.text ?? ''
   journalEntry.value = props.entry?.journalEntry ?? ''
   statusSelections.value = { ...(props.entry?.statusSelections ?? {}) }
   tagIds.value = [...(props.entry?.tagIds ?? [])]
-  if (resetWorkspace) activeWorkspace.value = null
   picker.value = null
   if (props.example) mediaItems.value = []
   mediaError.value = ''
+  failedUploadFiles.value = []
   saveState.value = null
   saveError.value = ''
   draftRevision = 0
   savedRevision = 0
   await nextTick()
+  scheduleSummaryResize()
   syncDraft = false
 }
 const loadMedia = async () => {
@@ -190,60 +292,447 @@ const loadMedia = async () => {
   }
 }
 watch(
-  () => ({ open: props.open, dateKey: props.dateKey }),
-  async (current, previous) => {
+  () => ({ open: props.open, dateKey: props.dateKey, loading: props.loading }),
+  async (current) => {
     if (!current.open) {
+      mediaLoadRevision += 1
+      mediaLoading.value = false
+      failedUploadFiles.value = []
+      return
+    }
+    if (current.loading) {
       mediaLoadRevision += 1
       mediaLoading.value = false
       return
     }
-    await syncFromEntry(previous?.open !== true)
+    await syncFromEntry()
     await loadMedia()
   },
   { immediate: true }
 )
 
-const close = async () => { if (uploading.value) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('update:open', false) }
-const navigate = async (direction: -1 | 1) => { if (uploading.value || (direction === 1 && !canMoveNext.value)) return; if (autosaveTimer) clearTimeout(autosaveTimer); await persistDraft().catch(() => undefined); if (saveState.value !== 'failed') emit('navigate', direction) }
+const prepareForDateChange = async () => {
+  if (uploading.value) return false
+  if (autosaveTimer) clearTimeout(autosaveTimer)
+  await persistDraft().catch(() => undefined)
+  return saveState.value !== 'failed'
+}
+defineExpose({ prepareForDateChange })
+
+const close = async () => {
+  if (!await prepareForDateChange()) return
+  emit('update:open', false)
+}
+const navigate = async (direction: -1 | 1) => {
+  if (direction === 1 && !canMoveNext.value) return
+  if (!await prepareForDateChange()) return
+  emit('navigate', direction)
+}
 
 const emitMediaSummary = () => emit('media-change', { count: mediaItems.value.length, firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null, firstThumbKind: mediaItems.value[0]?.mediaKind ?? null, firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null })
 const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await $fetch(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
-const uploadFile = async (file: File) => {
+const friendlyUploadFailure = (stage: UploadFailureStage) => {
+  if (stage === 'preparation') return 'This file could not be prepared. Try a different photo or video.'
+  if (stage === 'upload') return 'This media could not be uploaded. Check your connection and try again.'
+  return 'This uploaded media could not be added to this day. Please try again.'
+}
+
+const prepareMediaUpload = async (file: File, index: number): Promise<PreparedMediaUpload> => {
   if (!authUserId.value) throw new Error('Uploads are unavailable.')
-  const prepared = await normalizeMediaFile(file)
+  const normalized = await normalizeMediaFile(file)
   const mediaId = crypto.randomUUID()
-  const prefix = `users/${authUserId.value}/media/${mediaId}`
-  const original = new File([prepared.originalFile], `original.${extForType(prepared.originalFile.type || 'image/jpeg')}`, { type: prepared.originalFile.type || 'image/jpeg' })
-  const preview = new File([prepared.previewFile], 'thumb.jpg', { type: 'image/jpeg' })
-  const uploader = useMultipartUpload('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix })
-  const [originalResult, thumbResult] = await Promise.all([uploader(original).completed, uploader(preview).completed])
-  const originalPathname = originalResult?.pathname ?? null
-  const thumbPathname = thumbResult?.pathname ?? null
+  const originalType = normalized.originalFile.type || 'image/jpeg'
+  return {
+    index,
+    file,
+    mediaId,
+    mediaKind: normalized.mediaKind,
+    original: new File([normalized.originalFile], `original.${extForType(originalType)}`, { type: originalType }),
+    preview: new File([normalized.previewFile], 'thumb.jpg', { type: 'image/jpeg' }),
+    originalWidth: normalized.originalWidth,
+    originalHeight: normalized.originalHeight,
+    previewWidth: normalized.previewWidth,
+    previewHeight: normalized.previewHeight,
+    durationMs: normalized.durationMs,
+    posterTimeMs: normalized.posterTimeMs,
+    prefix: `users/${authUserId.value}/media/${mediaId}`
+  }
+}
+
+const uploadMediaBlobs = async (prepared: PreparedMediaUpload): Promise<UploadedMediaBlobs> => {
+  const uploader = createMultipartUploader('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix: prepared.prefix })
+  const [originalResult, thumbResult] = await Promise.allSettled([
+    uploader(prepared.original).completed,
+    uploader(prepared.preview).completed
+  ])
+  const originalPathname = originalResult.status === 'fulfilled' ? originalResult.value?.pathname ?? null : null
+  const thumbPathname = thumbResult.status === 'fulfilled' ? thumbResult.value?.pathname ?? null : null
   if (!originalPathname || !thumbPathname) {
     await Promise.all([cleanupBlob(originalPathname), cleanupBlob(thumbPathname)])
-    throw new Error('Media upload failed.')
+    if (originalResult.status === 'rejected') throw originalResult.reason
+    if (thumbResult.status === 'rejected') throw thumbResult.reason
+    throw new Error('Media upload did not complete.')
   }
-  try {
-    mediaItems.value = (await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, { method: 'POST', body: { mediaId, mediaKind: prepared.mediaKind, originalPathname, thumbPathname, originalWidth: prepared.originalWidth, originalHeight: prepared.originalHeight, thumbWidth: prepared.previewWidth, thumbHeight: prepared.previewHeight, durationMs: prepared.durationMs, posterTimeMs: prepared.posterTimeMs } })).items ?? []
-    emitMediaSummary()
-  } catch (cause) { await Promise.all([cleanupBlob(originalPathname), cleanupBlob(thumbPathname)]); throw cause }
+  return { ...prepared, originalPathname, thumbPathname }
 }
+
+const mapWithConcurrency = async <Input, Output>(items: Input[], concurrency: number, operation: (item: Input) => Promise<Output>) => {
+  const results = new Array<Output>(items.length)
+  let nextIndex = 0
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++
+      results[index] = await operation(items[index]!)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker))
+  return results
+}
+
+const refreshCanonicalMedia = async () => {
+  const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
+  mediaItems.value = response.items ?? []
+  emitMediaSummary()
+}
+
+const uploadFiles = async (files: File[]) => {
+  const failures: UploadFailure[] = []
+  const prepared: PreparedMediaUpload[] = []
+  const recordFailure = (file: File, stage: UploadFailureStage) => {
+    failures.push({ file, stage, reason: friendlyUploadFailure(stage) })
+    uploadProgress.value.failed += 1
+    uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
+  }
+
+  for (const [index, file] of files.entries()) {
+    try {
+      prepared.push(await prepareMediaUpload(file, index))
+    } catch {
+      recordFailure(file, 'preparation')
+    }
+  }
+
+  const blobConcurrency = prepared.every(item => item.mediaKind === 'image') ? 2 : 1
+  const blobResults = await mapWithConcurrency<PreparedMediaUpload, BlobUploadResult>(prepared, blobConcurrency, async (item): Promise<BlobUploadResult> => {
+    try {
+      return { status: 'success', uploaded: await uploadMediaBlobs(item) }
+    } catch {
+      return { status: 'failure', failure: item }
+    }
+  })
+  const uploaded: UploadedMediaBlobs[] = []
+  for (const result of blobResults) {
+    if (result.status === 'success') uploaded.push(result.uploaded)
+    else recordFailure(result.failure.file, 'upload')
+  }
+
+  for (const item of uploaded.sort((left, right) => left.index - right.index)) {
+    try {
+      await $fetch(`/api/day/${props.dateKey}/media`, {
+        method: 'POST',
+        body: {
+          mediaId: item.mediaId,
+          mediaKind: item.mediaKind,
+          originalFilename: item.file.name || null,
+          originalPathname: item.originalPathname,
+          thumbPathname: item.thumbPathname,
+          originalWidth: item.originalWidth,
+          originalHeight: item.originalHeight,
+          thumbWidth: item.previewWidth,
+          thumbHeight: item.previewHeight,
+          durationMs: item.durationMs,
+          posterTimeMs: item.posterTimeMs
+        }
+      })
+      uploadProgress.value.completed += 1
+      uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
+    } catch {
+      try {
+        const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
+        if ((response.items ?? []).some(candidate => candidate.id === item.mediaId)) {
+          uploadProgress.value.completed += 1
+          uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
+          continue
+        }
+      } catch {
+        continue
+      }
+      await Promise.all([cleanupBlob(item.originalPathname), cleanupBlob(item.thumbPathname)])
+      recordFailure(item.file, 'attach')
+    }
+  }
+
+  try {
+    await refreshCanonicalMedia()
+  } catch {
+    mediaError.value = 'Media was uploaded, but the updated media list could not be refreshed.'
+  }
+  return failures
+}
+
+const runUploads = async (files: File[], retainedFailures: UploadFailure[] = []) => {
+  if (!files.length || uploading.value) return
+  uploading.value = true
+  mediaError.value = ''
+  failedUploadFiles.value = retainedFailures
+  uploadProgress.value = { current: 0, total: files.length, completed: 0, failed: 0 }
+  try {
+    failedUploadFiles.value = [...retainedFailures, ...await uploadFiles(files)]
+  } finally {
+    uploading.value = false
+    uploadProgress.value.current = 0
+  }
+}
+
 const handleFiles = async (event: Event) => {
   const input = event.target as HTMLInputElement
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
   const files = Array.from(input.files ?? []).slice(0, remaining)
   input.value = ''
-  if (!remaining) return
-  uploading.value = true; mediaError.value = ''
-  try { for (const file of files) await uploadFile(file) }
-  catch (cause) { mediaError.value = cause instanceof Error ? cause.message : 'Could not upload this media.' }
-  finally { uploading.value = false }
+  if (!files.length) return
+  await runUploads(files)
+}
+
+const retryFailedUploads = async () => {
+  if (!failedUploadFiles.value.length || uploading.value) return
+  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
+  const retryFailures = failedUploadFiles.value.slice(0, remaining)
+  if (!retryFailures.length) return
+  await runUploads(retryFailures.map(failure => failure.file), failedUploadFiles.value.slice(retryFailures.length))
+}
+
+const clearUploadFailures = () => {
+  failedUploadFiles.value = []
 }
 const removeMedia = async (item: DayMediaItem) => {
   const previous = mediaItems.value
   mediaItems.value = previous.filter(candidate => candidate.id !== item.id); emitMediaSummary()
   try { await $fetch(`/api/day/${props.dateKey}/media/${item.id}`, { method: 'DELETE' }) }
   catch (cause) { mediaItems.value = previous; emitMediaSummary(); mediaError.value = cause instanceof Error ? cause.message : 'Could not remove this media.' }
+}
+
+const persistMediaOrder = async (previous: DayMediaItem[]) => {
+  const next = [...mediaItems.value]
+  if (next.every((item, index) => item.id === previous[index]?.id)) return
+  emitMediaSummary()
+  try {
+    const response = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media/order`, {
+      method: 'PUT',
+      body: { mediaIds: next.map(item => item.id) }
+    })
+    mediaItems.value = response.items ?? next
+    emitMediaSummary()
+  } catch (cause) {
+    mediaItems.value = previous
+    emitMediaSummary()
+    mediaError.value = cause instanceof Error ? cause.message : 'Could not save media order. Your previous order was restored.'
+  }
+}
+
+const reorderMedia = async (fromId: string, toId: string) => {
+  if (fromId === toId) return
+  const fromIndex = mediaItems.value.findIndex(item => item.id === fromId)
+  const toIndex = mediaItems.value.findIndex(item => item.id === toId)
+  if (fromIndex < 0 || toIndex < 0) return
+  const previous = [...mediaItems.value]
+  const next = [...mediaItems.value]
+  const [moved] = next.splice(fromIndex, 1)
+  if (!moved) return
+  next.splice(toIndex, 0, moved)
+  mediaItems.value = next
+  await persistMediaOrder(previous)
+}
+
+const moveDraggedMediaTo = (targetId: string | null) => {
+  const fromId = mediaDragId.value
+  if (!fromId || !targetId || targetId === fromId) {
+    mediaDragTargetId = null
+    return
+  }
+  if (targetId === mediaDragTargetId) return
+  const fromIndex = mediaItems.value.findIndex(item => item.id === fromId)
+  const toIndex = mediaItems.value.findIndex(item => item.id === targetId)
+  if (fromIndex < 0 || toIndex < 0) return
+  const next = [...mediaItems.value]
+  const [moved] = next.splice(fromIndex, 1)
+  if (moved) next.splice(toIndex, 0, moved)
+  mediaItems.value = next
+  mediaDragTargetId = targetId
+}
+
+const queueMediaDragHitTest = (point: MediaDragPoint) => {
+  mediaDragPoint = point
+  if (mediaDragHitTestFrame !== null) return
+  mediaDragHitTestFrame = requestAnimationFrame(() => {
+    mediaDragHitTestFrame = null
+    const currentPoint = mediaDragPoint
+    mediaDragPoint = null
+    if (!currentPoint || !mediaDragId.value) return
+    const target = document.elementFromPoint(currentPoint.x, currentPoint.y)?.closest<HTMLElement>('[data-media-id]')
+    moveDraggedMediaTo(target?.dataset.mediaId ?? null)
+  })
+}
+
+const updateMediaDragAt = (x: number, y: number) => {
+  mediaDragPreview.value = mediaDragPreview.value ? { ...mediaDragPreview.value, x, y } : null
+  queueMediaDragHitTest({ x, y })
+}
+
+const touchForMediaDrag = (event: TouchEvent, includeChanged = false) => {
+  const touches = [...Array.from(event.touches), ...(includeChanged ? Array.from(event.changedTouches) : [])]
+  return mediaDragTouchId === null
+    ? touches[0] ?? null
+    : touches.find(touch => touch.identifier === mediaDragTouchId) ?? null
+}
+
+const updateMediaDragOver = (event: PointerEvent) => {
+  if (!mediaDragId.value || event.pointerId !== mediaDragPointerId) return
+  event.preventDefault()
+  updateMediaDragAt(event.clientX, event.clientY)
+}
+
+const updateMediaDragTouch = (event: TouchEvent) => {
+  if (!mediaDragId.value || !mediaDragUsesTouchFallback) return
+  const touch = touchForMediaDrag(event)
+  if (!touch) return
+  mediaDragTouchId ??= touch.identifier
+  event.preventDefault()
+  updateMediaDragAt(touch.clientX, touch.clientY)
+}
+
+const endMediaDragTouch = (event: TouchEvent) => {
+  if (!mediaDragId.value || !mediaDragUsesTouchFallback) return
+  const touch = touchForMediaDrag(event, true)
+  if (mediaDragTouchId !== null && touch?.identifier !== mediaDragTouchId) return
+  event.preventDefault()
+  clearMediaDrag(true)
+}
+
+const cancelMediaDragTouch = (event: TouchEvent) => {
+  if (!mediaDragId.value || !mediaDragUsesTouchFallback) return
+  const touch = touchForMediaDrag(event, true)
+  if (mediaDragTouchId !== null && touch?.identifier !== mediaDragTouchId) return
+  clearMediaDrag(false)
+}
+
+const clearMediaDrag = (commit: boolean) => {
+  const previous = mediaDragSnapshot.value
+  if (mediaDragHitTestFrame !== null) cancelAnimationFrame(mediaDragHitTestFrame)
+  mediaDragHitTestFrame = null
+  mediaDragPoint = null
+  mediaDragTargetId = null
+  window.removeEventListener('touchmove', updateMediaDragTouch)
+  window.removeEventListener('touchend', endMediaDragTouch)
+  window.removeEventListener('touchcancel', cancelMediaDragTouch)
+  mediaDragId.value = null
+  mediaDragPreview.value = null
+  mediaDragSnapshot.value = null
+  mediaPointerStart = null
+  mediaDragPointerId = null
+  mediaDragUsesTouchFallback = false
+  mediaDragTouchId = null
+  if (!commit && previous) mediaItems.value = previous
+  if (commit && previous) {
+    if (suppressMediaClickTimer) clearTimeout(suppressMediaClickTimer)
+    suppressMediaClick = true
+    suppressMediaClickTimer = setTimeout(() => { suppressMediaClick = false }, 0)
+    void persistMediaOrder(previous)
+  }
+}
+
+const activateMediaDrag = (event: PointerEvent, id: string) => {
+  const item = mediaItems.value.find(candidate => candidate.id === id)
+  if (!item || mediaPointerStart?.id !== event.pointerId) return
+  mediaLongPressTimer = null
+  mediaDragId.value = id
+  mediaDragTargetId = id
+  mediaDragSnapshot.value = [...mediaItems.value]
+  mediaDragPreview.value = { item, x: event.clientX, y: event.clientY }
+  mediaDragUsesTouchFallback = event.pointerType === 'touch'
+  if (mediaDragUsesTouchFallback) {
+    window.addEventListener('touchmove', updateMediaDragTouch, { passive: false })
+    window.addEventListener('touchend', endMediaDragTouch, { passive: false })
+    window.addEventListener('touchcancel', cancelMediaDragTouch, { passive: false })
+  }
+  void haptics.impact('light')
+}
+
+const startMediaPress = (event: PointerEvent, id: string) => {
+  if (mediaPointerStart || uploading.value || mediaItems.value.length < 2 || event.button > 0) return
+  mediaPointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
+  mediaDragPointerId = event.pointerId
+  mediaLongPressTimer = setTimeout(() => activateMediaDrag(event, id), 360)
+}
+
+const moveMediaPress = (event: PointerEvent) => {
+  if (mediaDragId.value) {
+    updateMediaDragOver(event)
+    return
+  }
+  const start = mediaPointerStart
+  if (!start || start.id !== event.pointerId) return
+  if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 9 && mediaLongPressTimer) {
+    clearTimeout(mediaLongPressTimer)
+    mediaLongPressTimer = null
+  }
+}
+
+const endMediaPress = (event: PointerEvent) => {
+  if (mediaLongPressTimer) clearTimeout(mediaLongPressTimer)
+  mediaLongPressTimer = null
+  if (mediaDragId.value && event.pointerId === mediaDragPointerId) clearMediaDrag(true)
+  else if (mediaPointerStart?.id === event.pointerId) {
+    mediaPointerStart = null
+    mediaDragPointerId = null
+  }
+}
+
+const cancelMediaPress = (event: PointerEvent) => {
+  if (mediaLongPressTimer) clearTimeout(mediaLongPressTimer)
+  mediaLongPressTimer = null
+  if (mediaDragId.value && event.pointerId === mediaDragPointerId) {
+    if (!mediaDragUsesTouchFallback) clearMediaDrag(false)
+  } else if (mediaPointerStart?.id === event.pointerId) {
+    mediaPointerStart = null
+    mediaDragPointerId = null
+  }
+}
+
+const openMediaFromTile = (index: number) => {
+  if (suppressMediaClick) {
+    suppressMediaClick = false
+    return
+  }
+  openViewer(index)
+}
+
+const keyboardReorderMedia = (event: KeyboardEvent, id: string) => {
+  if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) return
+  event.preventDefault()
+  const index = mediaItems.value.findIndex(item => item.id === id)
+  const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1
+  const target = mediaItems.value[index + delta]
+  if (target) void reorderMedia(id, target.id)
+}
+
+onBeforeUnmount(() => {
+  if (mediaLongPressTimer) clearTimeout(mediaLongPressTimer)
+  if (mediaDragId.value) clearMediaDrag(false)
+  if (mediaDragHitTestFrame !== null) cancelAnimationFrame(mediaDragHitTestFrame)
+  if (summaryResizeFrame !== null) cancelAnimationFrame(summaryResizeFrame)
+  metadataResizeObserver?.disconnect()
+  window.removeEventListener('touchmove', updateMediaDragTouch)
+  window.removeEventListener('touchend', endMediaDragTouch)
+  window.removeEventListener('touchcancel', cancelMediaDragTouch)
+  if (toolbarScrollTimer) clearTimeout(toolbarScrollTimer)
+  if (suppressMediaClickTimer) clearTimeout(suppressMediaClickTimer)
+  if (suppressHeaderClickTimer) clearTimeout(suppressHeaderClickTimer)
+})
+
+const revealToolbarScrollbar = () => {
+  toolbarScrollActive.value = true
+  if (toolbarScrollTimer) clearTimeout(toolbarScrollTimer)
+  toolbarScrollTimer = setTimeout(() => { toolbarScrollActive.value = false }, 1100)
 }
 const openViewer = (index: number) => { slideshowIndex.value = index; slideshowOpen.value = true }
 const selectedOption = (seriesId: string) => findJournalStatusOption(
@@ -252,68 +741,298 @@ const selectedOption = (seriesId: string) => findJournalStatusOption(
   statusSelections.value[seriesId]
 )
 const openWorkspace = async (tab: 'journal' | 'media') => {
-  activeWorkspace.value = tab
+  emit('requestPage', tab)
   if (tab === 'media' && mediaError.value && !mediaItems.value.length) void loadMedia()
   await nextTick()
   workspaceNav.value?.focus()
 }
-const selectContentTab = (tab: 'journal' | 'media') => {
-  activeWorkspace.value = tab
+const selectContentTab = (tab: string | number) => {
+  if (tab === 'summary' || tab === 'journal' || tab === 'media') {
+    emit('requestTab', tab)
+  }
+}
+const expandLastWorkspace = () => {
+  emit('requestPage', 'summary')
 }
 const returnToOverview = async () => {
-  activeWorkspace.value = null
+  emit('requestDrawer')
   await nextTick()
+  scheduleSummaryResize()
   overviewPanel.value?.focus()
 }
+
+const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
+const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id]'
+const stationaryGestureSelector = '[data-drawer-gesture-stationary]'
+const findGestureScrollContainer = (target: EventTarget | null) => {
+  const boundary = gestureSurface.value
+  let element = target instanceof HTMLElement ? target : null
+  while (element && element !== boundary) {
+    const overflowY = window.getComputedStyle(element).overflowY
+    if ((overflowY === 'auto' || overflowY === 'scroll') && element.scrollHeight > element.clientHeight + 1) return element
+    element = element.parentElement
+  }
+  return null
+}
+const resetHeaderSwipe = () => {
+  const captureTarget = headerSwipeCaptureTarget
+  const pointerId = headerSwipeStart?.id
+  headerSwipeCaptureTarget = null
+  headerSwipeStart = null
+  headerSwipeLocked = false
+  headerSwipeDirection.value = null
+  headerSwipeOffset.value = 0
+  if (captureTarget && pointerId !== undefined && captureTarget.hasPointerCapture(pointerId)) {
+    try {
+      captureTarget.releasePointerCapture(pointerId)
+    } catch {
+      // The browser already released the captured pointer.
+    }
+  }
+}
+const cancelHeaderSwipe = () => {
+  resetHeaderSwipe()
+}
+const startHeaderSwipe = (event: PointerEvent) => {
+  if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || !canSwipeEntryHeader()) return
+  if (event.target instanceof Element && event.target.closest(gestureControlSelector)) return
+  headerSwipeStart = {
+    x: event.clientX,
+    y: event.clientY,
+    id: event.pointerId,
+    scrollContainer: findGestureScrollContainer(event.target),
+    previewMovement: !(event.target instanceof Element && event.target.closest(stationaryGestureSelector))
+  }
+  const captureTarget = event.currentTarget
+  if (captureTarget instanceof HTMLElement) {
+    try {
+      captureTarget.setPointerCapture(event.pointerId)
+      headerSwipeCaptureTarget = captureTarget
+    } catch {
+      headerSwipeCaptureTarget = null
+    }
+  }
+}
+const moveHeaderSwipe = (event: PointerEvent) => {
+  const start = headerSwipeStart
+  if (!start || start.id !== event.pointerId) return
+  if (!canSwipeEntryHeader()) {
+    resetHeaderSwipe()
+    return
+  }
+  const x = event.clientX - start.x
+  const y = event.clientY - start.y
+  if (!headerSwipeLocked) {
+    if (Math.hypot(x, y) < 10) return
+    if (Math.abs(y) <= Math.abs(x) * 1.25) {
+      resetHeaderSwipe()
+      return
+    }
+    const direction: HeaderSwipeDirection = y < 0 ? 'up' : 'down'
+    if (direction === 'up' && composerExpanded.value) {
+      resetHeaderSwipe()
+      return
+    }
+    const scrollContainer = start.scrollContainer
+    const scrollCanConsumeGesture = scrollContainer && (direction === 'down'
+      ? scrollContainer.scrollTop > 1
+      : scrollContainer.scrollTop + scrollContainer.clientHeight < scrollContainer.scrollHeight - 1)
+    if (scrollCanConsumeGesture) {
+      resetHeaderSwipe()
+      return
+    }
+    headerSwipeLocked = true
+    headerSwipeDirection.value = direction
+  }
+  if ((headerSwipeDirection.value === 'up' && y >= 0) || (headerSwipeDirection.value === 'down' && y <= 0)) {
+    resetHeaderSwipe()
+    return
+  }
+  event.preventDefault()
+  headerSwipeOffset.value = !start.previewMovement || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 0
+    : Math.max(-18, Math.min(18, y * 0.22))
+}
+const endHeaderSwipe = (event: PointerEvent) => {
+  const start = headerSwipeStart
+  if (!start || start.id !== event.pointerId) return
+  if (!canSwipeEntryHeader()) {
+    resetHeaderSwipe()
+    return
+  }
+  const direction = headerSwipeDirection.value
+  const distance = event.clientY - start.y
+  const shouldChangeWorkspace = headerSwipeLocked && direction
+    && Math.abs(distance) >= 48
+    && (direction === 'down' || !composerExpanded.value)
+  const wasExpanded = composerExpanded.value
+  resetHeaderSwipe()
+  if (!shouldChangeWorkspace) return
+  if (suppressHeaderClickTimer) clearTimeout(suppressHeaderClickTimer)
+  suppressHeaderClick = true
+  suppressHeaderClickTimer = setTimeout(() => { suppressHeaderClick = false }, 250)
+  if (direction === 'up') expandLastWorkspace()
+  else if (wasExpanded) void returnToOverview()
+  else void close()
+}
+const suppressHeaderClickAfterSwipe = (event: MouseEvent) => {
+  if (!suppressHeaderClick) return
+  event.preventDefault()
+  event.stopPropagation()
+  suppressHeaderClick = false
+}
+const commitTouchEntryGesture = (direction: HeaderSwipeDirection) => {
+  if (direction === 'up') {
+    expandLastWorkspace()
+    return
+  }
+  if (composerExpanded.value) void returnToOverview()
+  else void close()
+}
+const { direction: touchSwipeDirection, offset: touchSwipeOffset } = useVerticalSheetGesture({
+  surface: gestureSurface,
+  enabled: computed(canSwipeEntryHeader),
+  allowedDirections: computed<HeaderSwipeDirection[]>(() => composerExpanded.value ? ['down'] : ['up', 'down']),
+  exclude: gestureControlSelector,
+  stationary: stationaryGestureSelector,
+  onCommit: commitTouchEntryGesture
+})
+const entryGestureDirection = computed(() => touchSwipeDirection.value ?? headerSwipeDirection.value)
+const entryGestureOffset = computed(() => touchSwipeDirection.value ? touchSwipeOffset.value : headerSwipeOffset.value)
+
+const handleClosePrevent = () => {
+  if (picker.value) {
+    picker.value = null
+    return
+  }
+  if (slideshowOpen.value) {
+    slideshowOpen.value = false
+    return
+  }
+  if (composerExpanded.value) {
+    void returnToOverview()
+    return
+  }
+  void close()
+}
+
+function resizeSummary() {
+  const input = summaryInput.value
+  if (!input) return
+  input.style.height = 'auto'
+  const styles = window.getComputedStyle(input)
+  const lineHeight = Number.parseFloat(styles.lineHeight) || 20
+  const padding = (Number.parseFloat(styles.paddingTop) || 0) + (Number.parseFloat(styles.paddingBottom) || 0)
+  const maxHeight = lineHeight * 5 + padding
+  const contentHeight = Math.max(lineHeight, input.scrollHeight - padding)
+  const nextHeight = Math.min(Math.max(lineHeight + padding, Math.ceil(contentHeight / lineHeight) * lineHeight + padding), maxHeight)
+  input.style.height = `${nextHeight}px`
+  input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden'
+  summaryHeight.value = nextHeight
+}
+
+function scheduleSummaryResize() {
+  if (summaryResizeFrame !== null) return
+  summaryResizeFrame = requestAnimationFrame(() => {
+    summaryResizeFrame = null
+    resizeSummary()
+  })
+}
+
+watch(summaryInput, scheduleSummaryResize, { flush: 'post' })
+watch(summary, scheduleSummaryResize, { flush: 'post' })
+watch(metadataControls, (element) => {
+  metadataResizeObserver?.disconnect()
+  metadataResizeObserver = null
+  if (!element || !import.meta.client) return
+
+  const measure = () => {
+    metadataControlsHeight.value = Math.max(
+      METADATA_SINGLE_ROW_HEIGHT_PX,
+      Math.ceil(element.scrollHeight)
+    )
+  }
+  measure()
+  metadataResizeObserver = new ResizeObserver(measure)
+  metadataResizeObserver.observe(element)
+}, { flush: 'post' })
 </script>
 
 <template>
   <MobileAdaptiveModal
     :open="props.open"
     :expanded="composerExpanded"
+    :collapsed-height="summaryDrawerHeight"
+    keyboard-top="calc(var(--native-safe-area-top) + var(--mobile-page-header-height))"
+    preserve-page-header-on-keyboard
+    interactive-background
+    :layer="100"
+    :dismissible="false"
     :title="dateLabel"
     description="Edit this day."
-    @update:open="value => { if (!value) close() }"
-    @close:prevent="composerExpanded ? returnToOverview() : close()"
+    @update:open="value => { if (!value) handleClosePrevent() }"
+    @close:prevent="handleClosePrevent"
+    @after:enter="scheduleSummaryResize"
   >
-    <header
-      class="shrink-0 border-b border-white/10 text-[color:var(--mobile-ledger-header-text)] shadow-[0_8px_22px_rgba(15,23,42,0.14)]"
-      :class="composerExpanded ? 'pt-[var(--native-safe-area-top)]' : ''"
-      style="background: var(--mobile-ledger-header)"
+    <div
+      ref="gestureSurface"
+      class="flex h-full min-h-0 w-full flex-col touch-pan-y"
+      :class="entryGestureDirection ? 'transition-none' : 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none'"
+      :style="entryGestureOffset ? { transform: `translateY(${entryGestureOffset}px)`, opacity: `${1 - Math.abs(entryGestureOffset) / 220}` } : undefined"
+      @pointerdown.capture="startHeaderSwipe"
+      @pointermove.capture="moveHeaderSwipe"
+      @pointerup.capture="endHeaderSwipe"
+      @pointercancel.capture="cancelHeaderSwipe"
+      @lostpointercapture.capture="cancelHeaderSwipe"
+      @click.capture="suppressHeaderClickAfterSwipe"
     >
-      <div class="grid h-16 grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center px-2">
+    <header
+      class="mobile-journal-entry-header shrink-0 bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)]"
+      :class="[
+        composerExpanded ? 'pt-[var(--native-safe-area-top)]' : 'border-b border-[color:var(--mobile-ledger-header-border)] shadow-[var(--mobile-ledger-header-shadow)]'
+      ]"
+    >
+      <div
+        class="mobile-journal-entry-header-grid grid h-[var(--mobile-page-header-height)] grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-[var(--mobile-page-x)]"
+      >
         <UButton
-          v-if="composerExpanded"
-          icon="i-lucide-chevron-down"
+          :icon="entryGestureDirection === 'up' ? 'i-lucide-chevron-up' : entryGestureDirection === 'down' ? 'i-lucide-chevron-down' : composerExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
           size="xs"
           color="neutral"
           variant="soft"
-          :class="[headerButtonClass, 'justify-self-start rounded-lg']"
-          aria-label="Back to day overview"
-          @click="returnToOverview"
+          :class="['mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-journal-entry-toggle mobile-vertical-chevron-button justify-self-start transition-transform duration-150 motion-reduce:transition-none', entryGestureDirection ? 'scale-105' : '']"
+          :aria-label="composerExpanded ? 'Back to day overview' : 'Open journal workspace'"
+          @click="composerExpanded ? returnToOverview() : expandLastWorkspace()"
         />
-        <span v-else aria-hidden="true" />
-        <div class="mx-auto flex min-w-0 max-w-full items-center justify-center gap-1">
+        <div
+          class="flex min-w-0 touch-pan-x items-center justify-center gap-2"
+        >
           <UButton
             icon="i-lucide-chevron-left"
             size="xs"
             color="neutral"
-            variant="soft"
-            :class="[headerButtonClass, 'shrink-0 justify-center rounded-lg']"
+            variant="ghost"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
             :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
-          <div class="w-[clamp(7rem,34vw,8.5rem)] min-w-0 text-center">
-            <p class="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--mobile-ledger-header-muted)]">{{ weekdayLabel }}</p>
-            <h2 class="truncate font-display text-[15px] font-extrabold leading-tight text-white">{{ calendarDateLabel }}</h2>
+          <div class="mobile-journal-entry-header-date flex h-[var(--mobile-page-header-height)] min-w-0 shrink-0 flex-col text-center">
+            <span class="min-h-0 flex-1" aria-hidden="true" />
+            <p class="mobile-journal-entry-weekday whitespace-nowrap text-[10px] font-bold uppercase leading-none text-[color:var(--mobile-ledger-header-muted)]"><span>{{ weekdayLabel }}</span></p>
+            <span class="min-h-0 flex-[0.5] shrink-0" aria-hidden="true" />
+            <h2 class="font-display text-[15px] font-extrabold leading-none text-[color:var(--mobile-ledger-header-text)]" :aria-label="calendarDateLabel">
+              <span class="mobile-journal-entry-date-long" aria-hidden="true">{{ calendarDateLabel }}</span>
+              <span class="mobile-journal-entry-date-compact" aria-hidden="true">{{ compactCalendarDateLabel }}</span>
+            </h2>
+            <span class="min-h-0 flex-1" aria-hidden="true" />
           </div>
           <UButton
             icon="i-lucide-chevron-right"
             size="xs"
             color="neutral"
-            variant="soft"
-            :class="[headerButtonClass, 'shrink-0 justify-center rounded-lg']"
+            variant="ghost"
+            class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button shrink-0"
             :disabled="uploading || !canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
@@ -322,64 +1041,53 @@ const returnToOverview = async () => {
         <UButton
           icon="i-lucide-x"
           size="xs"
-          color="neutral"
+          color="error"
           variant="soft"
-          :class="[headerButtonClass, 'justify-self-end rounded-lg']"
+          class="mobile-icon-button mobile-icon-button--compact mobile-icon-button--header mobile-icon-button--close justify-self-end"
           :loading="uploading"
           aria-label="Close journal entry"
           @click="close"
         />
       </div>
-      <div
-        v-if="composerExpanded"
-        ref="workspaceNav"
-        class="px-[var(--mobile-page-x)] py-3 outline-none"
-        tabindex="-1"
-        aria-label="Journal entry workspace"
-      >
-        <div
-          class="mx-auto grid w-full max-w-[17rem] grid-cols-2 gap-1 rounded-full bg-primary/15 p-1 ring-1 ring-inset ring-primary/25"
-          role="group"
+    </header>
+    <div
+      v-if="composerExpanded"
+      ref="workspaceNav"
+      class="shrink-0 border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] px-[var(--mobile-page-x)] py-3 shadow-[var(--mobile-ledger-header-shadow)] outline-none"
+      tabindex="-1"
+    >
+        <MobileSegmentedControl
+          :model-value="activeWorkspace ?? 'summary'"
+          :items="workspaceOptions"
           aria-label="Choose entry workspace"
+          kind="tabs"
+          block
+          class="mx-auto w-full max-w-[17rem]"
+          @update:model-value="selectContentTab"
         >
-          <UButton
-            v-for="option in workspaceOptions"
-            :key="option.value"
-            size="xs"
-            color="neutral"
-            variant="ghost"
-            class="min-h-8 w-full justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150"
-            :class="activeWorkspace === option.value
-              ? '!bg-primary text-[color:var(--ui-primary-foreground)] shadow-sm hover:!bg-primary active:!bg-primary/90'
-              : '!bg-transparent text-[color:var(--mobile-ledger-header-muted)] hover:!bg-primary/20 hover:text-white active:!bg-primary/25'"
-            :aria-label="option.value === 'media' && mediaItems.length ? `Show Media, ${mediaItems.length} items` : `Show ${option.label}`"
-            :aria-pressed="activeWorkspace === option.value"
-            @click="selectContentTab(option.value)"
-          >
-            <span v-if="option.value === 'journal'" class="relative flex size-4 items-center justify-center">
+          <template #leading="{ item: option, selected }">
+            <span v-if="option.value === 'journal'" class="relative flex size-4 shrink-0 items-center justify-center">
               <UIcon :name="option.icon" class="size-4" aria-hidden="true" />
               <span
                 v-if="hasJournalContent"
                 class="absolute -right-1 -top-1 size-1.5 rounded-full ring-2"
-                :class="activeWorkspace === 'journal'
-                  ? 'bg-[color:var(--ui-primary-foreground)] ring-primary'
-                  : 'bg-primary ring-[color:var(--mobile-ledger-header-solid)]'"
+                :class="selected
+                  ? 'bg-[var(--mobile-segmented-selected-text)] ring-[var(--mobile-segmented-selected-bg)]'
+                  : 'bg-primary ring-[var(--mobile-segmented-bg)]'"
                 aria-hidden="true"
               />
             </span>
             <span
-              v-else-if="mediaItems.length"
+              v-else-if="option.value === 'media' && mediaItems.length"
               class="flex h-5 min-w-5 items-center justify-center rounded-full bg-black/15 px-1 text-[9px] font-extrabold leading-none text-current tabular-nums ring-1 ring-inset ring-black/10"
               aria-hidden="true"
             >
               {{ mediaItems.length }}
             </span>
             <UIcon v-else :name="option.icon" class="size-4" aria-hidden="true" />
-            <span>{{ option.label }}</span>
-          </UButton>
-        </div>
+          </template>
+        </MobileSegmentedControl>
       </div>
-    </header>
 
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-3.5 py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
@@ -393,72 +1101,65 @@ const returnToOverview = async () => {
         @click="persistDraft().catch(() => undefined)"
       />
     </div>
+    <div v-if="props.loading" class="flex min-h-0 flex-1 flex-col gap-3 px-[var(--mobile-page-x)] py-4" role="status" aria-live="polite">
+      <span class="sr-only">Loading this journal day</span>
+      <USkeleton class="app-skeleton h-20 w-full rounded-md" />
+      <USkeleton class="app-skeleton h-11 w-full rounded-md" />
+      <USkeleton class="app-skeleton h-16 w-full rounded-md" />
+    </div>
     <div
-      v-if="!composerExpanded"
+      v-else-if="!composerExpanded || activeWorkspace === 'summary'"
       ref="overviewPanel"
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
+      class="mobile-journal-overview flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
       tabindex="-1"
       aria-label="Day overview"
+      data-drawer-gesture-stationary
     >
-      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
-        <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
-          <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Day summary</h3>
-        </div>
-        <textarea
-          v-model="summary"
-          maxlength="500"
-          class="mobile-journal-summary h-14 w-full resize-none bg-transparent px-[var(--mobile-page-x)] py-2 text-base font-medium leading-6 text-[color:var(--mobile-ledger-heading)] outline-none"
-          placeholder="How was your day?"
-        />
-      </section>
+      <div class="mobile-scroll-surface min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]">
+          <div class="px-[var(--mobile-page-x)] pb-0.5 pt-3 text-center">
+            <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Day summary</h3>
+          </div>
+          <textarea
+            ref="summaryInput"
+            v-model="summary"
+            rows="1"
+            maxlength="500"
+            class="mobile-day-summary-input w-full resize-none overflow-hidden bg-transparent px-[var(--mobile-page-x)] py-2 text-sm font-medium leading-5 text-[color:var(--mobile-ledger-heading)] outline-none"
+            placeholder="How was your day?"
+          />
+        </section>
 
-      <section class="border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
-        <div class="flex flex-wrap items-center justify-center gap-2">
-          <UButton
-            v-for="series in enabledSeries"
-            :key="series.id"
-            size="sm"
-            color="neutral"
-            variant="soft"
-            class="min-h-9 rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-150"
-            :style="selectedOption(series.id) ? journalSelectedStyle(selectedOption(series.id)!.swatch) : undefined"
-            :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
-            @click="picker = { type: 'status', seriesId: series.id }"
-          >
-            <span
-              v-if="selectedOption(series.id)"
-              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
-              :style="journalDotStyle(selectedOption(series.id)!.swatch)"
+        <section class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-3">
+          <div ref="metadataControls" class="flex flex-wrap items-center justify-center gap-2">
+            <MobileJournalMetadataTrigger
+              v-for="series in enabledSeries"
+              :key="series.id"
+              :label="series.label"
+              :value="selectedOption(series.id)?.label"
+              :swatch="selectedOption(series.id)?.swatch"
+              :aria-label="selectedOption(series.id) ? `${series.label}: ${selectedOption(series.id)!.label}` : `Choose ${series.label}`"
+              @click="picker = { type: 'status', seriesId: series.id }"
             />
-            <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
-            <span>{{ series.label }}</span>
-            <span v-if="selectedOption(series.id)" class="font-extrabold">· {{ selectedOption(series.id)!.label }}</span>
-          </UButton>
-          <UButton
-            size="sm"
-            color="neutral"
-            variant="soft"
-            class="min-h-9 max-w-full rounded-full border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-[11px] font-extrabold text-[color:var(--mobile-ledger-heading)] shadow-none"
-            :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
-            @click="picker = { type: 'tags' }"
-          >
-            <span
-              v-if="primarySelectedTag"
-              class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15"
-              :style="journalDotStyle(primarySelectedTag.swatch)"
+            <MobileJournalMetadataTrigger
+              label="Tags"
+              :value="selectedTags.length ? tagControlLabel : null"
+              :swatch="primarySelectedTag?.swatch"
+              empty-icon="i-lucide-tags"
+              :aria-label="selectedTags.length ? `Tags: ${selectedTags.map(tag => tag.label).join(', ')}` : tagControlLabel"
+              @click="picker = { type: 'tags' }"
             />
-            <UIcon v-else name="i-lucide-plus" class="size-3.5 shrink-0 text-primary" />
-            <span>Tags</span>
-            <span v-if="selectedTags.length" class="min-w-0 truncate font-extrabold">· {{ tagControlLabel }}</span>
-          </UButton>
-        </div>
-      </section>
+          </div>
+        </section>
+      </div>
 
-      <section class="flex min-h-[5rem] flex-1 px-[var(--mobile-page-x)] pb-[max(0.75rem,var(--native-safe-area-bottom))] pt-3">
-        <div class="grid min-h-0 w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm">
+      <section v-if="!composerExpanded" class="flex h-[calc(5.5rem+var(--native-safe-area-bottom))] shrink-0 items-center justify-center px-[var(--mobile-page-x)] pb-[calc(0.5rem+var(--native-safe-area-bottom))] pt-2">
+        <div
+          class="grid h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
+        >
           <button
             type="button"
-            class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="hasJournalContent ? 'Open journal workspace, entry added' : 'Open journal workspace'"
             @click="openWorkspace('journal')"
           >
@@ -473,12 +1174,12 @@ const returnToOverview = async () => {
               </span>
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Journal</span>
             </span>
-            <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ journalLauncherDescription }}</span>
           </button>
 
           <button
             type="button"
-            class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 p-1.5 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             :aria-label="mediaItems.length ? `Open media workspace, ${mediaItems.length} items added` : 'Open media workspace'"
             @click="openWorkspace('media')"
           >
@@ -493,7 +1194,7 @@ const returnToOverview = async () => {
               <UIcon v-else name="i-lucide-images" class="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
-            <span class="block w-full truncate text-center text-[11.5px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
+            <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
           </button>
         </div>
       </section>
@@ -506,7 +1207,7 @@ const returnToOverview = async () => {
           v-model="journalEntry"
           content-type="markdown"
           :editable="!props.example"
-                :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
+          :placeholder="{ placeholder: 'What do you want to remember?', mode: 'firstLine' }"
           class="mobile-journal-editor flex min-h-0 flex-1 flex-col bg-[color:var(--mobile-ledger-card)]"
           :ui="{
             root: 'flex min-h-0 flex-1 flex-col',
@@ -514,35 +1215,65 @@ const returnToOverview = async () => {
             base: 'min-h-full px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))] text-base leading-7 text-[color:var(--mobile-ledger-text)] outline-none'
           }"
         >
-          <UEditorToolbar
-            :editor="editor"
-            :items="editorToolbarItems"
-            size="sm"
-            variant="ghost"
-            class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)] px-2 py-2"
-            :ui="{ base: 'flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain touch-pan-x' }"
-          />
+          <div
+            class="mobile-editor-toolbar-scroll shrink-0 overflow-x-auto border-b border-[color:var(--mobile-ledger-divider)] bg-[color:var(--mobile-ledger-card)]"
+            :data-scroll-active="toolbarScrollActive"
+            @pointerdown="revealToolbarScrollbar"
+            @focusin="revealToolbarScrollbar"
+            @scroll="revealToolbarScrollbar"
+          >
+            <UEditorToolbar
+              :editor="editor"
+              :items="editorToolbarItems"
+              size="sm"
+              variant="ghost"
+              class="min-w-max px-2 py-2"
+              :ui="{ base: 'w-max min-w-full flex-nowrap justify-start gap-1 overscroll-x-contain touch-pan-x' }"
+            />
+          </div>
         </UEditor>
       </ClientOnly>
 
       <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
         <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
         <div v-if="uploading" class="mb-3 flex justify-center">
-          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-primary" aria-live="polite">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary" aria-live="polite">
             <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-            Uploading
+            <span>Uploading {{ uploadProgress.current }}/{{ uploadProgress.total }}</span>
           </span>
+        </div>
+        <div v-if="failedUploadFiles.length" class="mb-3 flex items-start gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="status" aria-live="polite">
+          <UIcon name="i-lucide-alert-circle" class="mt-0.5 size-4 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <p>{{ uploadFailureSummary }}</p>
+            <ul class="mt-1 space-y-0.5 font-medium">
+              <li v-for="(failure, index) in failedUploadFiles" :key="`${failure.file.name}-${failure.stage}-${index}`" class="break-words">
+                {{ failure.file.name || 'Unnamed file' }}: {{ failure.reason }}
+              </li>
+            </ul>
+          </div>
+          <div class="flex shrink-0 items-center gap-1">
+            <UButton label="Retry" size="xs" color="error" variant="ghost" class="font-extrabold" @click="retryFailedUploads" />
+            <UButton label="Clear" size="xs" color="error" variant="ghost" class="font-extrabold" aria-label="Clear failed uploads" @click="clearUploadFailures" />
+          </div>
         </div>
         <div v-if="mediaLoading" class="grid grid-cols-2 gap-2.5">
           <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
         </div>
-        <div v-else class="grid grid-cols-2 gap-2.5">
-          <div v-for="(item, index) in mediaItems" :key="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]">
+        <TransitionGroup v-else tag="div" name="media-grid" class="grid grid-cols-2 gap-2.5">
+          <div v-for="(item, index) in mediaItems" :key="item.id" :data-media-id="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]" :class="mediaDragId === item.id ? 'scale-[0.96] opacity-35 ring-2 ring-primary' : ''">
             <button
               type="button"
-              class="h-full w-full"
-              :aria-label="`Open media ${index + 1}`"
-              @click="openViewer(index)"
+              class="h-full w-full touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+              :aria-label="`Open media ${index + 1}. Long press to reorder.`"
+              :aria-describedby="mediaItems.length > 1 ? 'media-reorder-instructions' : undefined"
+              @pointerdown="startMediaPress($event, item.id)"
+              @pointermove="moveMediaPress"
+              @pointerup="endMediaPress"
+              @pointercancel="cancelMediaPress"
+              @lostpointercapture="cancelMediaPress"
+              @keydown="keyboardReorderMedia($event, item.id)"
+              @click="openMediaFromTile(index)"
             >
               <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
               <span v-if="item.mediaKind === 'video'" class="absolute inset-0 flex items-center justify-center bg-black/15">
@@ -558,15 +1289,16 @@ const returnToOverview = async () => {
               color="neutral"
               variant="ghost"
               class="absolute right-1 top-1 size-6 rounded-full bg-black/65 p-0 text-white hover:bg-black/75 active:bg-black/80"
-              :ui="{ leadingIcon: 'size-3.5' }"
+              :ui="{ base: 'items-center justify-center', leadingIcon: 'size-3.5 shrink-0' }"
               :aria-label="`Remove media ${index + 1}`"
               @click.stop="removeMedia(item)"
             />
           </div>
           <button
+            key="add-media"
             type="button"
             class="group flex aspect-square items-center justify-center rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:bg-primary/15 disabled:opacity-40"
-            :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
+              :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
             aria-label="Add media"
             @click="fileInput?.click()"
           >
@@ -575,11 +1307,39 @@ const returnToOverview = async () => {
               <span>Add</span>
             </span>
           </button>
+        </TransitionGroup>
+        <p v-if="mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
+        <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-md border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
+          <img :src="mediaDragPreview.item.thumbUrl" alt="" class="h-full w-full object-cover">
         </div>
-        <p v-if="mediaError" class="mt-3 text-sm font-semibold text-error" role="alert">{{ mediaError }}</p>
+        <div v-if="mediaError" class="mt-3 flex items-center gap-2 rounded-md border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error" role="alert">
+          <UIcon name="i-lucide-alert-circle" class="size-4 shrink-0" />
+          <span class="min-w-0 flex-1">{{ mediaError }}</span>
+          <UButton icon="i-lucide-x" size="xs" color="error" variant="ghost" class="size-11" aria-label="Dismiss media error" @click="mediaError = ''" />
+        </div>
       </section>
+    </div>
     </div>
   </MobileAdaptiveModal>
   <MobileJournalPickerSheets :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Media viewer" description="Review media for this day." />
 </template>
+
+<style scoped>
+.mobile-journal-entry-header-grid { container-type: inline-size; }
+.mobile-journal-entry-weekday {
+  width: 100%;
+}
+.mobile-journal-entry-weekday > span {
+  display: inline-block;
+  letter-spacing: 0.14em;
+  margin-inline-end: -0.14em;
+}
+.mobile-journal-entry-date-compact { display: none; }
+@container (max-width: 21.5rem) {
+  .mobile-journal-entry-date-long { display: none; }
+  .mobile-journal-entry-date-compact { display: inline; }
+}
+</style>
+
+<style src="./mobile-journal.css"></style>
