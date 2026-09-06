@@ -75,7 +75,7 @@ This migration must be robust, simple to operate day-to-day, and verified end-to
    - In `start`:
      - Run `sync` in “hard-reset mode” to ensure slot is a clean `origin/dev`.
      - Check out/reset ticket branch `agent/$TID` from `origin/dev`.
-     - Ensure `AGENTS.md` and `STRUCTURE.md` exist in the slot (clones will already include them; keep the safeguard).
+     - Ensure `AGENTS.override.md` and `STRUCTURE.md` exist in the slot (clones will already include them; keep the safeguard).
    - Keep ports stable (existing `slot_port()` mapping).
 
 4) Update `./scripts/agent dev`, `resume`, `status`, `pr`
