@@ -261,14 +261,15 @@ watch(
   (motion) => {
     const habitId = props.summary?.habit.id
     if (!open.value || !habitId || !motion || motion.outcome === 'progress') return
+    const outcome = motion.outcome
     if (motion.token <= (usedResolutionTokens.get(habitId) ?? 0)) return
-    if (motion.outcome === 'completed' && !selectedGoalMet.value) return
-    if (motion.outcome === 'behind' && selectedProgress.value?.ring.tone !== 'error') return
+    if (outcome === 'completed' && !selectedGoalMet.value) return
+    if (outcome === 'behind' && selectedProgress.value?.ring.tone !== 'error') return
     usedResolutionTokens.set(habitId, motion.token)
     resolutionFeedback.value = null
     void nextTick(() => {
-      resolutionFeedback.value = motion.outcome
-      if (motion.outcome === 'completed') void haptics.success()
+      resolutionFeedback.value = outcome
+      if (outcome === 'completed') void haptics.success()
       if (resolutionFeedbackTimer) clearTimeout(resolutionFeedbackTimer)
       resolutionFeedbackTimer = setTimeout(() => { resolutionFeedback.value = null }, 760)
     })

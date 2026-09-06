@@ -20,6 +20,17 @@ const goToLogin = () => {
       : { redirect: authRedirectTarget.value }
   });
 };
+const goToSignUp = () => {
+  void navigateTo({
+    path: '/login',
+    query: {
+      tab: 'signup',
+      ...(authRedirectTarget.value === '/app'
+        ? {}
+        : { redirect: authRedirectTarget.value })
+    }
+  });
+};
 const trackedSignupCompletionKeys = new Set<string>();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 
@@ -145,7 +156,7 @@ const trackSignupCompleted = (userId: string | null | undefined) => {
 const isProcessing = ref(false);
 const isVerified = ref(false);
 const email = ref('');
-const otpDigits = ref<string[]>([]);
+const otpDigits = ref<number[]>([]);
 const otpCode = computed(() => otpDigits.value.join(''));
 const loading = ref(false);
 const resendLoading = ref(false);
@@ -480,7 +491,7 @@ onUnmounted(() => {
     :show-brand="!isFromSignup"
     :back-label="isFromSignup ? 'Sign up' : ''"
     compact
-    @back="navigateTo('/login?tab=signup')"
+    @back="goToSignUp"
   >
     <template v-if="isFromSignup" #leading>
       <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[color:var(--auth-primary)]">

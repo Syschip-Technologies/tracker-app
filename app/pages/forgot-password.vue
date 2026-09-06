@@ -19,6 +19,7 @@ const schema = z.object({
 const loading = ref(false)
 const sent = ref(false)
 const error = ref('')
+const goToLogin = () => void navigateTo('/login')
 
 watch(() => state.email, rememberEmail)
 
@@ -51,7 +52,7 @@ const sendResetLink = async () => {
     back-label="Log in"
     :show-brand="false"
     compact
-    @back="navigateTo('/login')"
+    @back="goToLogin"
   >
     <AuthCard>
       <UForm :state="state" :schema="schema" class="space-y-4" @submit="sendResetLink">

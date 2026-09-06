@@ -13,8 +13,8 @@ const group = defineModel<string>('group', { required: true })
 const value = defineModel<string>('value', { required: true })
 const haptics = useNativeHaptics()
 
-const selectGroup = (nextGroup: string) => {
-  group.value = nextGroup
+const selectGroup = (nextGroup: string | number) => {
+  group.value = String(nextGroup)
   void haptics.selection()
 }
 

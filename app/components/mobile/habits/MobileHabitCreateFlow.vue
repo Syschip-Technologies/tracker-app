@@ -580,7 +580,7 @@ async function saveHabit() {
       <section v-if="step === 1" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><h2>Name your habit</h2><p>Give a short name, for reference.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-form-card">
-          <UFormField label="Habit name" required :error="error">
+          <UFormField label="Habit name" required :error="error ?? undefined">
             <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
           </UFormField>
           <UFormField label="Description">
