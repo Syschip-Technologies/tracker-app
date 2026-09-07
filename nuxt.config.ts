@@ -377,14 +377,10 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     storyLifeSetup: {
-      enabled: process.env.STORY_LIFE_SETUP_ENABLED === 'true',
-      paidServiceConfirmed: process.env.STORY_LIFE_SETUP_PAID_SERVICE_CONFIRMED === 'true',
-      providerLoggingDisabledConfirmed: process.env.STORY_LIFE_SETUP_PROVIDER_LOGGING_DISABLED_CONFIRMED === 'true',
-      geminiApiKey: process.env.GEMINI_API_KEY || '',
-      model: process.env.STORY_LIFE_SETUP_MODEL || 'gemini-2.5-flash',
-      timeoutMs: Number.parseInt(process.env.STORY_LIFE_SETUP_TIMEOUT_MS || '90000', 10),
-      userDailyAttempts: Number.parseInt(process.env.STORY_LIFE_SETUP_USER_DAILY_ATTEMPTS || '3', 10),
-      globalDailyAttempts: Number.parseInt(process.env.STORY_LIFE_SETUP_GLOBAL_DAILY_ATTEMPTS || '100', 10)
+      enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true' || process.env.STORY_LIFE_SETUP_ENABLED === 'true',
+      geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '',
+      model: process.env.NUXT_STORY_LIFE_SETUP_MODEL || process.env.STORY_LIFE_SETUP_MODEL || 'gemini-2.5-flash',
+      globalDailyAttempts: 100
     },
     fcm: {
       projectId: process.env.FCM_PROJECT_ID || '',

@@ -3,6 +3,7 @@ import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import {
   STORY_INGESTION_BLOCKING_ISSUES,
   STORY_INGESTION_TEXT_MAX_LENGTH,
+  clonePlainData,
   storyIngestionItemDedupeKey,
   type StoryIngestionDraftV1,
   type StoryIngestionIssueCode,
@@ -38,10 +39,11 @@ const emit = defineEmits<{
   discard: [];
   reload: [];
   'replace-source': [items: StoryIngestionItem[]];
+  'add-item': [kind: 'memory' | 'phase'];
 }>();
 
 const recorder = useLifeSetupRecorder();
-const items = ref<StoryIngestionItem[]>(structuredClone(props.draft.items));
+const items = ref<StoryIngestionItem[]>(clonePlainData(props.draft.items));
 const editingId = ref<string | null>(null);
 const exitChoiceOpen = ref(false);
 const discardConfirmOpen = ref(false);
@@ -54,13 +56,25 @@ watch([() => props.draft.state, () => props.conflict], ([state, conflict], [prev
   const reloadedConflict = previousConflict && !conflict;
   if (!enteredReview && !reloadedConflict) return;
   applyingServerDraft = true;
-  items.value = structuredClone(props.draft.items);
+  items.value = clonePlainData(props.draft.items);
   queueMicrotask(() => { applyingServerDraft = false; });
+});
+watch(() => props.draft.items.length, (newLen, oldLen) => {
+  if (newLen > oldLen && props.draft.state === 'review') {
+    const currentMap = new Map(items.value.map((i) => [i.id, i]));
+    const updatedItems = props.draft.items.map((serverItem) => {
+      const local = currentMap.get(serverItem.id);
+      return local ? local : clonePlainData(serverItem);
+    });
+    items.value = updatedItems;
+    const newItem = props.draft.items.find((i) => !currentMap.has(i.id));
+    if (newItem) editingId.value = newItem.id;
+  }
 });
 watch(items, (next) => {
   if (applyingServerDraft || props.draft.state !== 'review') return;
   if (next.some((item) => refreshIssues(item))) return;
-  emit('save-review', structuredClone(next));
+  emit('save-review', clonePlainData(next));
 }, { deep: true });
 
 const step = computed(() => props.draft.state === 'review' || props.draft.state === 'committed' ? 'review' : 'share');
@@ -163,7 +177,9 @@ function refreshIssues(item: StoryIngestionItem) {
   const primaryDate = item.kind === 'memory' ? item.eventDate : item.startDate;
   if (primaryDate && storyDatePossibleBounds(projectStoryDate(primaryDate, 'start'), primaryDate.precision).earliest > todayKey()) retained.push('future_date');
   const dedupeKey = storyIngestionItemDedupeKey(item);
-  if (items.value.some((candidate) => candidate.id !== item.id && storyIngestionItemDedupeKey(candidate) === dedupeKey)) retained.push('duplicate_candidate');
+  if (item.included && items.value.some((candidate) => candidate.id !== item.id && candidate.included && storyIngestionItemDedupeKey(candidate) === dedupeKey)) {
+    retained.push('duplicate_candidate');
+  }
   const normalizedTitle = item.title.trim().toLocaleLowerCase();
   const possibleExisting = item.kind === 'memory'
     ? !!item.eventDate && props.events.some((event) => event.title.trim().toLocaleLowerCase() === normalizedTitle
@@ -171,6 +187,9 @@ function refreshIssues(item: StoryIngestionItem) {
     : !!item.startDate && props.phases.some((phase) => phase.title.trim().toLocaleLowerCase() === normalizedTitle
       && storyDateValueFromProjection(phase.startDate, phase.startDatePrecision) === item.startDate!.value);
   if (possibleExisting) retained.push('possible_existing_duplicate');
+  if (item.issues.includes('relative_date_needs_context') && !item.eventDate && !item.startDate) {
+    retained.push('relative_date_needs_context');
+  }
   const next = [...new Set(retained)];
   if (JSON.stringify(next) === JSON.stringify(item.issues)) return false;
   item.issues = next;
@@ -191,7 +210,7 @@ async function closeRequested() {
 }
 
 async function saveAndClose() {
-  emit('save-later', step.value === 'review' ? structuredClone(items.value) : null);
+  emit('save-later', step.value === 'review' ? clonePlainData(items.value) : null);
   exitChoiceOpen.value = false;
 }
 
@@ -213,7 +232,7 @@ watch(sourceKind, async (kind) => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col bg-default" data-private="life-setup">
+  <div class="flex h-full min-h-0 flex-col bg-default ph-no-capture" data-private="life-setup">
     <header class="shrink-0 border-b border-default px-4 py-3 sm:px-6" :class="props.mobile ? 'pt-[max(12px,var(--native-safe-area-top,0px))]' : ''">
       <div class="grid grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center gap-3">
         <div />
@@ -243,7 +262,7 @@ watch(sourceKind, async (kind) => {
         </div>
         <UAlert color="neutral" variant="soft" description="Places you've lived; school or work; people and family, if you want; big changes and memorable moments. Skip anything you'd rather keep private." />
         <div v-if="sourceKind === 'life_setup_text'" class="space-y-1">
-          <UTextarea v-model="typedText" :maxlength="STORY_INGESTION_TEXT_MAX_LENGTH" :rows="8" autoresize class="w-full" placeholder="For example: I lived in Leeds from 2012 to 2016, started at Acme in 2017, and moved to Bristol in September 2020." aria-label="Memories and periods from your life" />
+          <UTextarea v-model="typedText" :maxlength="STORY_INGESTION_TEXT_MAX_LENGTH" :rows="8" autoresize class="w-full ph-no-capture" placeholder="For example: I lived in Leeds from 2012 to 2016, started at Acme in 2017, and moved to Bristol in September 2020." aria-label="Memories and periods from your life" />
           <p v-if="nearTextLimit" class="text-right text-xs text-muted">{{ typedText.length.toLocaleString() }} / {{ STORY_INGESTION_TEXT_MAX_LENGTH.toLocaleString() }}</p>
         </div>
         <div v-else class="rounded-lg border border-default bg-elevated/40 p-4 text-center">
@@ -251,7 +270,7 @@ watch(sourceKind, async (kind) => {
           <p class="mt-1 text-xs text-muted">5 minute limit</p>
           <div class="mt-4 flex flex-wrap justify-center gap-2">
             <UButton v-if="recorder.status.value === 'idle'" icon="i-lucide-mic" @click="recorder.start">Record</UButton>
-            <UButton v-if="recorder.status.value === 'recording'" icon="i-lucide-square" color="error" @click="recorder.stop">Stop</UButton>
+            <UButton v-if="recorder.status.value === 'recording' || recorder.status.value === 'paused'" icon="i-lucide-square" color="error" @click="recorder.stop">Stop</UButton>
             <UButton v-if="recorder.status.value === 'recording' && recorder.pauseSupported.value" color="neutral" variant="outline" @click="recorder.pause">Pause</UButton>
             <UButton v-if="recorder.status.value === 'paused'" color="neutral" variant="outline" @click="recorder.resume">Resume</UButton>
             <UButton v-if="recorder.take.value" color="neutral" variant="outline" @click="recorder.start">Record again</UButton>
@@ -277,7 +296,7 @@ watch(sourceKind, async (kind) => {
               <UButton size="xs" color="neutral" variant="ghost" class="shrink-0" @click="editingId = editingId === item.id ? null : item.id">{{ editingId === item.id ? 'Done' : 'Edit' }}</UButton>
             </div>
             <div v-if="editingId === item.id" class="mt-4 space-y-4 border-t border-default pt-4" @input="refreshIssues(item)" @change="refreshIssues(item)">
-              <UFormField label="Title"><UInput v-model="item.title" maxlength="120" class="w-full" /></UFormField>
+              <UFormField label="Title"><UInput v-model="item.title" maxlength="120" class="w-full ph-no-capture" /></UFormField>
               <UFormField label="Kind"><div class="flex gap-2"><UButton type="button" size="sm" :variant="item.kind === 'memory' ? 'solid' : 'outline'" @click="requestKind(item, 'memory')">Memory</UButton><UButton type="button" size="sm" :variant="item.kind === 'phase' ? 'solid' : 'outline'" @click="requestKind(item, 'phase')">Phase</UButton></div></UFormField>
               <StorySetupDateField v-if="item.kind === 'memory'" v-model="item.eventDate" label="Date" />
               <template v-else>
@@ -286,19 +305,23 @@ watch(sourceKind, async (kind) => {
                 <StorySetupDateField v-if="item.phaseEndState === 'ended'" v-model="item.endDate" label="End date" />
               </template>
               <UFormField label="Category"><USelect v-model="item.categoryId" :items="categoryOptions" value-key="value" label-key="label" class="w-full" /></UFormField>
-              <UFormField label="Description"><UTextarea v-model="item.description" maxlength="2000" :rows="3" autoresize class="w-full" /></UFormField>
+              <UFormField label="Description"><UTextarea v-model="item.description" maxlength="2000" :rows="3" autoresize class="w-full ph-no-capture" /></UFormField>
             </div>
           </article>
         </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+          <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :disabled="items.length >= 40 || props.saving || props.committing" @click="emit('add-item', 'memory')">Add memory</UButton>
+          <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :disabled="items.length >= 40 || props.saving || props.committing" @click="emit('add-item', 'phase')">Add phase</UButton>
+        </div>
       </div>
-      <div v-if="props.error" class="mx-auto mt-4 flex max-w-2xl flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive"><p class="flex-1">{{ props.error }}</p><UButton v-if="step === 'review' && !props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', structuredClone(items))">Retry save</UButton></div>
+      <div v-if="props.error" class="mx-auto mt-4 flex max-w-2xl flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive"><p class="flex-1">{{ props.error }}</p><UButton v-if="step === 'review' && !props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton></div>
     </main>
 
     <footer class="mobile-surface-footer shrink-0 border-t border-default bg-default px-4 py-3 pb-[max(12px,var(--native-safe-area-bottom,0px))] sm:px-6">
       <div class="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
         <p v-if="step === 'review' && excludedCount" class="text-xs text-muted">{{ excludedCount }} {{ excludedCount === 1 ? 'item' : 'items' }} excluded; {{ excludedCount === 1 ? 'this' : 'these' }} won't be added</p><span v-else />
         <UButton v-if="step === 'share'" :disabled="sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value" :loading="props.processing" @click="createDraft">Create draft</UButton>
-        <UButton v-else :disabled="!canCommit" :loading="props.committing" @click="emit('commit', structuredClone(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</UButton>
+        <UButton v-else :disabled="!canCommit" :loading="props.committing" @click="emit('commit', clonePlainData(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</UButton>
       </div>
     </footer>
 
@@ -306,7 +329,7 @@ watch(sourceKind, async (kind) => {
       <template #footer><div class="flex w-full flex-wrap justify-end gap-2"><UButton color="neutral" variant="ghost" @click="exitChoiceOpen = false">Keep editing</UButton><UButton color="error" variant="outline" @click="discardConfirmOpen = true">Discard draft</UButton><UButton @click="saveAndClose">Save for later</UButton></div></template>
     </UModal>
     <MobileConfirmDialog v-model:open="discardConfirmOpen" title="Discard this draft?" description="Your proposals and saved text will be removed. Nothing already in My Story will be changed." confirm-label="Discard draft" :loading="false" @confirm="discardRequested" />
-    <MobileConfirmDialog v-model:open="replaceConfirmOpen" title="Replace these proposals?" description="Changing what you shared will replace this review and use another processing attempt." confirm-label="Replace and edit" :loading="false" @confirm="replaceConfirmOpen = false; emit('replace-source', structuredClone(items))" />
+    <MobileConfirmDialog v-model:open="replaceConfirmOpen" title="Replace these proposals?" description="Changing what you shared will replace this review and use another processing attempt." confirm-label="Replace and edit" :loading="false" @confirm="replaceConfirmOpen = false; emit('replace-source', clonePlainData(items))" />
     <UModal :open="!!pendingKindChange" title="Change to a memory?" description="Phase-only end details will be removed.">
       <template #footer><div class="flex w-full justify-end gap-2"><UButton color="neutral" variant="ghost" @click="pendingKindChange = null">Keep phase</UButton><UButton v-if="pendingKindChange" @click="applyKind(items.find((item) => item.id === pendingKindChange!.id)!, pendingKindChange.kind)">Change to memory</UButton></div></template>
     </UModal>

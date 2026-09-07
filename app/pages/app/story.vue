@@ -1007,6 +1007,7 @@ const handleConfirm = () => {
           @discard="lifeSetup.discard"
           @reload="lifeSetup.reloadLatest"
           @replace-source="handleLifeSetupReplaceSource"
+          @add-item="lifeSetup.addItem"
         />
       </MobileFullscreenSurface>
 
@@ -1043,6 +1044,7 @@ const handleConfirm = () => {
             @discard="lifeSetup.discard"
             @reload="lifeSetup.reloadLatest"
             @replace-source="handleLifeSetupReplaceSource"
+            @add-item="lifeSetup.addItem"
           />
         </template>
       </UModal>

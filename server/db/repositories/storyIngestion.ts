@@ -12,7 +12,8 @@ import {
   type StoryIngestionItem,
   type StoryIngestionPatch,
   type StoryIngestionReceipt,
-  type StoryIngestionSourceKind
+  type StoryIngestionSourceKind,
+  deriveItemSemanticIssues
 } from '~~/lib/domain/storyIngestion';
 import { projectStoryDate, storyDatePossibleBounds, storyDateValueFromProjection } from '~~/lib/domain/storyDates';
 import { storyCategoryColorKey, type StoryPhase } from '~~/lib/domain/story';
@@ -107,12 +108,8 @@ async function deriveReviewIssues(userId: string, submitted: StoryIngestionItem[
   ]);
   const rawPrefs = prefsRow?.prefs ?? '';
   const prefs = userPreferencesSchema.parse(rawPrefs ? JSON.parse(rawPrefs) : {});
-  const enabledCategories = new Set(prefs.storyCategories.filter((category) => category.enabled).map((category) => category.id));
-  const duplicateCounts = new Map<string, number>();
-  for (const item of submitted) {
-    const key = storyIngestionItemDedupeKey(item);
-    duplicateCounts.set(key, (duplicateCounts.get(key) ?? 0) + 1);
-  }
+  const enabledCategoryIds = new Set(prefs.storyCategories.filter((category) => category.enabled).map((category) => category.id));
+
   const phaseDrafts = submitted.flatMap((item) => {
     if (!item.included || item.kind !== 'phase' || !item.startDate) return [];
     return [{
@@ -126,40 +123,22 @@ async function deriveReviewIssues(userId: string, submitted: StoryIngestionItem[
     }];
   });
 
+  const phaseConflictIds = new Set(phaseDrafts.filter((candidate) => evaluateStoryPhaseRules({
+    phases: [...phases, ...phaseDrafts], phaseId: candidate.id,
+    draft: candidate, todayDate: acceptedDay
+  }).blockingMessage).map((candidate) => candidate.id));
+
   return submitted.map((item) => {
-    const issues = new Set<StoryIngestionItem['issues'][number]>();
-    if (!item.title.trim()) issues.add('invalid_title');
-    if ((item.description?.length ?? 0) > 2000) issues.add('invalid_description');
-    if (item.categoryId && !enabledCategories.has(item.categoryId)) issues.add('invalid_category');
-    if (item.kind === 'memory' && !item.eventDate) issues.add('unknown_date');
-    if (item.kind === 'phase' && !item.startDate) issues.add('unknown_date');
-    if (item.kind === 'phase' && (!item.phaseEndState || item.phaseEndState === 'unknown')) issues.add('unknown_phase_end');
-    if (item.kind === 'phase' && item.phaseEndState === 'ended' && !item.endDate) issues.add('unknown_date');
-    if (item.kind === 'phase' && item.startDate && item.endDate) {
-      const start = storyDatePossibleBounds(projectStoryDate(item.startDate, 'start'), item.startDate.precision);
-      const end = storyDatePossibleBounds(projectStoryDate(item.endDate, 'end'), item.endDate.precision);
-      if (end.latest < start.earliest) issues.add('contradictory_dates');
-    }
-    const primaryDate = item.kind === 'memory' ? item.eventDate : item.startDate;
-    if (primaryDate && storyDatePossibleBounds(projectStoryDate(primaryDate, 'start'), primaryDate.precision).earliest > acceptedDay) {
-      issues.add('future_date');
-    }
-    if ((duplicateCounts.get(storyIngestionItemDedupeKey(item)) ?? 0) > 1) issues.add('duplicate_candidate');
-    const normalizedTitle = item.title.trim().toLocaleLowerCase();
-    const matchesExisting = item.kind === 'memory'
-      ? !!item.eventDate && events.some((event) => event.title.trim().toLocaleLowerCase() === normalizedTitle
-        && storyDateValueFromProjection(event.eventDate, event.eventDatePrecision) === item.eventDate!.value)
-      : !!item.startDate && phases.some((phase) => phase.title.trim().toLocaleLowerCase() === normalizedTitle
-        && storyDateValueFromProjection(phase.startDate, phase.startDatePrecision) === item.startDate!.value);
-    if (matchesExisting) issues.add('possible_existing_duplicate');
-    if (item.included && item.kind === 'phase' && phaseDrafts.some((phase) => phase.id === item.canonicalId)
-      && evaluateStoryPhaseRules({
-        phases: [...phases, ...phaseDrafts], phaseId: item.canonicalId,
-        draft: phaseDrafts.find((phase) => phase.id === item.canonicalId)!, todayDate: acceptedDay
-      }).blockingMessage) {
-      issues.add('phase_overlap');
-    }
-    return { ...item, issues: [...issues] };
+    const issues = deriveItemSemanticIssues({
+      item,
+      allDraftItems: submitted,
+      enabledCategoryIds,
+      currentDay: acceptedDay,
+      existingPhases: phases,
+      existingEvents: events,
+      phaseConflictIds
+    });
+    return { ...item, issues };
   });
 }
 
@@ -177,7 +156,10 @@ export async function expireStoryIngestionDrafts(clock: Clock = systemClock, use
     await db.update(storyIngestionDrafts).set({
       state: 'expired', typedSource: null, draftJson: null, processingAttemptId: null,
       processingDigest: null, processingLeaseExpiresAt: null, errorCode: null, updatedAt: now
-    }).where(eq(storyIngestionDrafts.id, row.id)).run();
+    }).where(and(
+      eq(storyIngestionDrafts.id, row.id),
+      inArray(storyIngestionDrafts.state, ['capturing', 'processing', 'review', 'failed'])
+    )).run();
   }
   const oldAttemptCutoff = new Date(clock.now().getTime() - STORY_INGESTION_RECEIPT_LIFETIME_MS).toISOString().slice(0, 10);
   const oldAttempts = await db.select({ id: storyIngestionAttempts.attemptId }).from(storyIngestionAttempts)
@@ -247,8 +229,10 @@ export async function getStoryIngestionDraft(userId: string, draftId: string, cl
   let row = await rowForOwner(userId, draftId);
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Life Setup draft not found' });
   if (row.state === 'expired') throw createError({ statusCode: 410, statusMessage: 'Life Setup draft expired' });
-  if (row.state === 'committed' && !row.receiptJson) throw createError({ statusCode: 410, statusMessage: 'Life Setup receipt expired' });
   const now = clock.now().toISOString();
+  if (row.state === 'committed' && (!row.receiptJson || (row.receiptExpiresAt && row.receiptExpiresAt <= now))) {
+    throw createError({ statusCode: 410, statusMessage: 'Life Setup receipt expired' });
+  }
   if (row.state === 'processing' && row.processingLeaseExpiresAt && row.processingLeaseExpiresAt <= now) {
     await getDb().update(storyIngestionDrafts).set({
       state: 'failed', processingAttemptId: null, processingDigest: null,
@@ -277,7 +261,34 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
   }
 
   let updates: Partial<typeof storyIngestionDrafts.$inferInsert>;
-  if (patch.action === 'saveReview') {
+  if (patch.action === 'addItem') {
+    if (row.state !== 'review') throw createError({ statusCode: 409, statusMessage: 'Draft is not ready for review' });
+    const current = mapDraftRow(row);
+    if (current.items.length >= STORY_INGESTION_MAX_ITEMS) {
+      throw createError({ statusCode: 400, statusMessage: 'Maximum items reached (40)' });
+    }
+    const kind = patch.kind ?? 'memory';
+    const newItem: StoryIngestionItem = {
+      id: crypto.randomUUID(),
+      canonicalId: crypto.randomUUID(),
+      kind,
+      title: '',
+      description: null,
+      categoryId: null,
+      eventDate: null,
+      startDate: null,
+      endDate: null,
+      phaseEndState: kind === 'phase' ? 'unknown' : null,
+      included: false,
+      issues: ['invalid_title', 'unknown_date']
+    };
+    const next = storyIngestionDraftV1Schema.parse({
+      ...current,
+      revision: row.revision + 1,
+      items: [...current.items, newItem]
+    });
+    updates = { draftJson: JSON.stringify(next), revision: row.revision + 1, updatedAt: now };
+  } else if (patch.action === 'saveReview') {
     if (row.state !== 'review') throw createError({ statusCode: 409, statusMessage: 'Draft is not ready for review' });
     const current = mapDraftRow(row);
     const currentById = new Map(current.items.map((item) => [item.id, item]));
@@ -328,7 +339,12 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
     };
   }
   const updated = await getDb().update(storyIngestionDrafts).set(updates)
-    .where(and(eq(storyIngestionDrafts.id, draftId), eq(storyIngestionDrafts.userId, userId), eq(storyIngestionDrafts.revision, patch.expectedRevision)))
+    .where(and(
+      eq(storyIngestionDrafts.id, draftId),
+      eq(storyIngestionDrafts.userId, userId),
+      eq(storyIngestionDrafts.revision, patch.expectedRevision),
+      sql`${storyIngestionDrafts.expiresAt} > ${now}`
+    ))
     .returning({ id: storyIngestionDrafts.id }).get();
   if (!updated) throw createError({ statusCode: 409, statusMessage: 'Life Setup changed elsewhere' });
   return await getStoryIngestionDraft(userId, draftId, clock);
@@ -339,12 +355,18 @@ export async function discardStoryIngestionDraft(userId: string, draftId: string
   const row = await rowForOwner(userId, draftId);
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Life Setup draft not found' });
   if (['committed', 'discarded', 'expired'].includes(row.state)) return false;
-  await getDb().update(storyIngestionDrafts).set({
+
+  const updated = await getDb().update(storyIngestionDrafts).set({
     state: 'discarded', typedSource: null, draftJson: null, processingAttemptId: null,
     processingDigest: null, processingLeaseExpiresAt: null, errorCode: null,
     revision: row.revision + 1, updatedAt: now
-  }).where(and(eq(storyIngestionDrafts.userId, userId), eq(storyIngestionDrafts.id, draftId))).run();
-  return true;
+  }).where(and(
+    eq(storyIngestionDrafts.id, draftId),
+    eq(storyIngestionDrafts.userId, userId),
+    inArray(storyIngestionDrafts.state, ['capturing', 'processing', 'review', 'failed'])
+  )).returning({ id: storyIngestionDrafts.id, state: storyIngestionDrafts.state }).get();
+
+  return !!updated;
 }
 
 export async function claimStoryIngestionAttempt(args: {
@@ -375,11 +397,17 @@ export async function claimStoryIngestionAttempt(args: {
       {
         sql: `UPDATE story_ingestion_drafts SET state='processing', processing_attempt_id=?, processing_digest=?,
           processing_lease_expires_at=?, error_code=NULL, revision=revision+1, updated_at=?
-          WHERE id=? AND user_id=? AND revision=?`,
-        params: [args.attemptId, args.contentDigest, args.leaseExpiresAt, now, args.draftId, args.userId, args.expectedRevision]
+          WHERE id=? AND user_id=? AND revision=? AND expires_at > ?`,
+        params: [args.attemptId, args.contentDigest, args.leaseExpiresAt, now, args.draftId, args.userId, args.expectedRevision, now]
       }
     ]);
   } catch (error) {
+    const recheck = await getDb().select().from(storyIngestionAttempts)
+      .where(eq(storyIngestionAttempts.attemptId, args.attemptId)).get();
+    if (recheck && recheck.userId === args.userId && recheck.draftId === args.draftId
+      && recheck.contentDigest === args.contentDigest && recheck.sourceKind === args.sourceKind) {
+      return { draft: await getStoryIngestionDraft(args.userId, args.draftId, clock), replay: true };
+    }
     mapDatabaseError(error);
   }
   return { draft: await getStoryIngestionDraft(args.userId, args.draftId, clock), replay: false };
@@ -482,18 +510,20 @@ export async function commitStoryIngestionDraft(args: {
   const clock = args.clock ?? systemClock;
   const row = await rowForOwner(args.userId, args.draftId);
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Life Setup draft not found' });
-  if (row.state === 'committed' && !row.receiptJson) throw createError({ statusCode: 410, statusMessage: 'Life Setup receipt expired' });
-  if (row.state === 'committed' && row.receiptJson) {
+  const nowDate = clock.now();
+  const now = nowDate.toISOString();
+  if (row.state === 'committed') {
+    if (!row.receiptJson || (row.receiptExpiresAt && row.receiptExpiresAt <= now)) {
+      throw createError({ statusCode: 410, statusMessage: 'Life Setup receipt expired' });
+    }
     const receipt = JSON.parse(row.receiptJson) as StoryIngestionReceipt;
     if (receipt.confirmationId !== args.confirmationId) {
       throw createError({ statusCode: 409, statusMessage: 'This draft was already committed with different confirmation', data: { code: 'confirmation_conflict' } });
     }
-    try { invalidateAppDataCache(args.userId); } catch { /* receipt replay may repair cache state */ }
-    try { invalidateHomeResurfacingCache(args.userId); } catch { /* receipt replay remains successful */ }
+    try { await invalidateAppDataCache(args.userId); } catch { /* receipt replay may repair cache state */ }
+    try { await invalidateHomeResurfacingCache(args.userId); } catch { /* receipt replay remains successful */ }
     return receipt;
   }
-  const nowDate = clock.now();
-  const now = nowDate.toISOString();
   if (row.expiresAt <= now) throw createError({ statusCode: 410, statusMessage: 'Life Setup draft expired' });
   if (row.state !== 'review' || row.revision !== args.expectedRevision) {
     throw createError({ statusCode: 409, statusMessage: 'Life Setup changed elsewhere', data: { code: 'revision_conflict' } });
@@ -503,47 +533,95 @@ export async function commitStoryIngestionDraft(args: {
   const selected = selectedItemsOrThrow(draft, acceptedDay);
 
   const db = getDb();
-  const [existingPhases, existingEvents, versionRow, prefsRow, sortRow] = await Promise.all([
-    listPhases(args.userId), listEvents(args.userId),
-    db.select().from(storyMutationVersions).where(eq(storyMutationVersions.userId, args.userId)).get(),
-    db.select().from(userPreferences).where(eq(userPreferences.userId, args.userId)).get(),
-    db.select({ max: sql<number | null>`max(${storyPhases.sortOrder})` }).from(storyPhases).where(eq(storyPhases.userId, args.userId)).get()
-  ]);
-  const rawPrefs = prefsRow?.prefs ?? '';
-  const prefs = userPreferencesSchema.parse(rawPrefs ? JSON.parse(rawPrefs) : {});
-  const enabledCategoryIds = new Set(prefs.storyCategories.filter((category) => category.enabled).map((category) => category.id));
-  const canonicalPhases: StoryPhase[] = [];
-  let nextSort = (sortRow?.max ?? -1) + 1;
-  for (const item of selected.filter((candidate) => candidate.kind === 'phase')) {
-    if (item.categoryId && !enabledCategoryIds.has(item.categoryId)) {
-      throw createError({ statusCode: 422, statusMessage: 'A selected category is unavailable', data: { itemIds: [item.id] } });
+  let attempts = 3;
+  let validationSnapshot: {
+    storyVersion: number;
+    rawPrefs: string;
+    prefs: UserPreferences;
+    canonicalPhases: StoryPhase[];
+    existingEvents: StoryEvent[];
+  } | null = null;
+
+  while (attempts > 0) {
+    attempts--;
+    // 1. Read version, prefs, and sort order first
+    const [versionRowBefore, prefsRow, sortRow] = await Promise.all([
+      db.select().from(storyMutationVersions).where(eq(storyMutationVersions.userId, args.userId)).get(),
+      db.select().from(userPreferences).where(eq(userPreferences.userId, args.userId)).get(),
+      db.select({ max: sql<number | null>`max(${storyPhases.sortOrder})` }).from(storyPhases).where(eq(storyPhases.userId, args.userId)).get()
+    ]);
+    const storyVersionBefore = versionRowBefore?.version ?? 0;
+    const rawPrefs = prefsRow?.prefs ?? '';
+    const prefs = userPreferencesSchema.parse(rawPrefs ? JSON.parse(rawPrefs) : {});
+    const enabledCategoryIds = new Set(prefs.storyCategories.filter((category) => category.enabled).map((category) => category.id));
+
+    // 2. Load authoritative data
+    const [existingPhases, existingEvents] = await Promise.all([
+      listPhases(args.userId),
+      listEvents(args.userId)
+    ]);
+
+    // 3. Verify version didn't change while reading
+    const versionRowAfter = await db.select().from(storyMutationVersions).where(eq(storyMutationVersions.userId, args.userId)).get();
+    const storyVersionAfter = versionRowAfter?.version ?? 0;
+    if (storyVersionAfter !== storyVersionBefore) {
+      if (attempts > 0) continue;
+      throw createError({ statusCode: 409, statusMessage: 'Story changed during validation', data: { code: 'version_conflict' } });
     }
-    canonicalPhases.push(canonicalPhaseFromItem(item, acceptedDay, storyCategoryColorKey(prefs.storyCategories, item.categoryId), nextSort++));
-  }
-  const finalPhases = [...existingPhases, ...canonicalPhases];
-  const conflicts = canonicalPhases.filter((candidate) => evaluateStoryPhaseRules({
-    phases: finalPhases, phaseId: candidate.id, draft: candidate, todayDate: acceptedDay
-  }).blockingMessage);
-  if (conflicts.length) {
-    throw createError({ statusCode: 409, statusMessage: 'Selected phases conflict with My Story', data: { code: 'phase_overlap', itemIds: conflicts.map((phase) => draft.items.find((item) => item.canonicalId === phase.id)?.id).filter(Boolean) } });
-  }
-  const existingKeys = new Set([
-    ...existingPhases.map((phase) => JSON.stringify(['phase', phase.title.trim().toLocaleLowerCase(), phase.startDate, phase.endDate])),
-    ...existingEvents.map((event) => JSON.stringify(['memory', event.title.trim().toLocaleLowerCase(), event.eventDate]))
-  ]);
-  for (const item of selected) {
-    const key = item.kind === 'memory'
-      ? JSON.stringify(['memory', item.title.trim().toLocaleLowerCase(), projectStoryDate(item.eventDate!, 'event')])
-      : JSON.stringify(['phase', item.title.trim().toLocaleLowerCase(), projectStoryDate(item.startDate!, 'start'), item.phaseEndState === 'ended' ? projectStoryDate(item.endDate!, 'end', acceptedDay) : null]);
-    if (existingKeys.has(key) && !item.issues.includes('possible_existing_duplicate')) {
-      throw createError({ statusCode: 409, statusMessage: 'An item may already exist', data: { code: 'duplicate', itemIds: [item.id] } });
+
+    const canonicalPhases: StoryPhase[] = [];
+    let nextSort = (sortRow?.max ?? -1) + 1;
+    for (const item of selected.filter((candidate) => candidate.kind === 'phase')) {
+      if (item.categoryId && !enabledCategoryIds.has(item.categoryId)) {
+        throw createError({ statusCode: 422, statusMessage: 'A selected category is unavailable', data: { itemIds: [item.id] } });
+      }
+      canonicalPhases.push(canonicalPhaseFromItem(item, acceptedDay, storyCategoryColorKey(prefs.storyCategories, item.categoryId), nextSort++));
     }
+    const finalPhases = [...existingPhases, ...canonicalPhases];
+    const conflicts = canonicalPhases.filter((candidate) => evaluateStoryPhaseRules({
+      phases: finalPhases, phaseId: candidate.id, draft: candidate, todayDate: acceptedDay
+    }).blockingMessage);
+    if (conflicts.length) {
+      throw createError({ statusCode: 409, statusMessage: 'Selected phases conflict with My Story', data: { code: 'phase_overlap', itemIds: conflicts.map((phase) => draft.items.find((item) => item.canonicalId === phase.id)?.id).filter(Boolean) } });
+    }
+    const existingKeys = new Set([
+      ...existingPhases.map((phase) => JSON.stringify(['phase', phase.title.trim().toLocaleLowerCase(), phase.startDate, phase.endDate])),
+      ...existingEvents.map((event) => JSON.stringify(['memory', event.title.trim().toLocaleLowerCase(), event.eventDate]))
+    ]);
+    for (const item of selected) {
+      const key = item.kind === 'memory'
+        ? JSON.stringify(['memory', item.title.trim().toLocaleLowerCase(), projectStoryDate(item.eventDate!, 'event')])
+        : JSON.stringify(['phase', item.title.trim().toLocaleLowerCase(), projectStoryDate(item.startDate!, 'start'), item.phaseEndState === 'ended' ? projectStoryDate(item.endDate!, 'end', acceptedDay) : null]);
+      if (existingKeys.has(key) && !item.issues.includes('possible_existing_duplicate')) {
+        throw createError({ statusCode: 409, statusMessage: 'An item may already exist', data: { code: 'duplicate', itemIds: [item.id] } });
+      }
+    }
+    for (const item of selected.filter((candidate) => candidate.kind === 'memory')) {
+      if (item.categoryId && !enabledCategoryIds.has(item.categoryId)) {
+        throw createError({ statusCode: 422, statusMessage: 'A selected category is unavailable', data: { itemIds: [item.id] } });
+      }
+    }
+
+    validationSnapshot = {
+      storyVersion: storyVersionBefore,
+      rawPrefs,
+      prefs,
+      canonicalPhases,
+      existingEvents
+    };
+    break;
   }
+
+  if (!validationSnapshot) {
+    throw createError({ statusCode: 409, statusMessage: 'Story changed during validation', data: { code: 'version_conflict' } });
+  }
+
+  const { storyVersion, rawPrefs, prefs, canonicalPhases, existingEvents } = validationSnapshot;
 
   const receipt: StoryIngestionReceipt = {
     confirmationId: args.confirmationId,
     commitHash: await sha256(JSON.stringify(selected.map((item) => [item.id, item.canonicalId, item.kind]))),
-    storyVersion: (versionRow?.version ?? 0) + selected.length,
+    storyVersion: storyVersion + selected.length,
     committedAt: now,
     expiresAt: isoAfter(nowDate, STORY_INGESTION_RECEIPT_LIFETIME_MS),
     items: selected.map((item) => ({ draftItemId: item.id, canonicalId: item.canonicalId, kind: item.kind }))
@@ -552,7 +630,7 @@ export async function commitStoryIngestionDraft(args: {
     sql: `INSERT INTO story_commit_guards
       (user_id,draft_id,expected_story_version,expected_preferences,expected_draft_revision,confirmation_id,now_iso)
       VALUES (?,?,?,?,?,?,?)`,
-    params: [args.userId, args.draftId, versionRow?.version ?? 0, rawPrefs, args.expectedRevision, args.confirmationId, now]
+    params: [args.userId, args.draftId, storyVersion, rawPrefs, args.expectedRevision, args.confirmationId, now]
   }];
   for (const phase of canonicalPhases) {
     statements.push({
@@ -565,9 +643,6 @@ export async function commitStoryIngestionDraft(args: {
     });
   }
   for (const item of selected.filter((candidate) => candidate.kind === 'memory')) {
-    if (item.categoryId && !enabledCategoryIds.has(item.categoryId)) {
-      throw createError({ statusCode: 422, statusMessage: 'A selected category is unavailable', data: { itemIds: [item.id] } });
-    }
     statements.push({
       sql: `INSERT INTO story_events
         (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,category_id,color_key,description,created_at,updated_at)
@@ -587,10 +662,22 @@ export async function commitStoryIngestionDraft(args: {
   try {
     await executeD1Batch(statements);
   } catch (error) {
+    const freshRow = await rowForOwner(args.userId, args.draftId);
+    if (freshRow?.state === 'committed' && freshRow.receiptJson) {
+      const existingReceipt = JSON.parse(freshRow.receiptJson) as StoryIngestionReceipt;
+      if (existingReceipt.confirmationId === args.confirmationId) {
+        if (freshRow.receiptExpiresAt && freshRow.receiptExpiresAt <= now) {
+          throw createError({ statusCode: 410, statusMessage: 'Life Setup receipt expired' });
+        }
+        try { await invalidateAppDataCache(args.userId); } catch { /* receipt replay may repair cache state */ }
+        try { await invalidateHomeResurfacingCache(args.userId); } catch { /* receipt replay remains successful */ }
+        return existingReceipt;
+      }
+    }
     mapDatabaseError(error, selected.filter((item) => item.kind === 'phase').map((item) => item.id));
   }
-  try { invalidateAppDataCache(args.userId); } catch { /* committed writes stay successful */ }
-  try { invalidateHomeResurfacingCache(args.userId); } catch { /* committed writes stay successful */ }
+  try { await invalidateAppDataCache(args.userId); } catch { /* committed writes stay successful */ }
+  try { await invalidateHomeResurfacingCache(args.userId); } catch { /* committed writes stay successful */ }
   const selectedMemories = selected.filter((item) => item.kind === 'memory').length;
   await Promise.allSettled([
     captureServerAnalyticsEvent(args.userId, 'life_setup_committed', {

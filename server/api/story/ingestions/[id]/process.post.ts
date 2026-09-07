@@ -44,7 +44,31 @@ export default defineEventHandler(async (event) => {
   if (declaredLength > STORY_INGESTION_REQUEST_MAX_BYTES) {
     throw createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' });
   }
-  const parts = await readMultipartFormData(event);
+
+  let streamedBytes = 0;
+  let streamExceeded = false;
+  if (event.node?.req) {
+    event.node.req.on('data', (chunk: { byteLength: number }) => {
+      streamedBytes += chunk.byteLength;
+      if (streamedBytes > STORY_INGESTION_REQUEST_MAX_BYTES && !streamExceeded) {
+        streamExceeded = true;
+        event.node.req.destroy(createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' }));
+      }
+    });
+  }
+
+  let parts;
+  try {
+    parts = await readMultipartFormData(event);
+  } catch (err: any) {
+    if (streamExceeded || err?.statusCode === 413) {
+      throw createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' });
+    }
+    throw err;
+  }
+  if (streamExceeded) {
+    throw createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' });
+  }
   if (!parts) throw createError({ statusCode: 400, statusMessage: 'Expected a multipart Life Setup request' });
   const actualBytes = parts.reduce((sum, part) => sum + part.data.byteLength, 0);
   if (actualBytes > STORY_INGESTION_REQUEST_MAX_BYTES) {
