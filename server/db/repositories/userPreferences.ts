@@ -94,9 +94,20 @@ export async function upsertUserPreferences(
     ? safeParsePrefs(row.prefs)
     : { ...DEFAULT_PREFERENCES };
 
-  const merged = userPreferencesSchema.parse({
+  const mergedCandidate = userPreferencesSchema.parse({
     ...existingPrefs,
     ...parsedPatch
+  });
+  const merged = userPreferencesSchema.parse({
+    ...mergedCandidate,
+    lifeSetupDismissed: existingPrefs.lifeSetupDismissed || mergedCandidate.lifeSetupDismissed,
+    examplesDismissed: Object.fromEntries(
+      Object.keys(existingPrefs.examplesDismissed).map((key) => [
+        key,
+        existingPrefs.examplesDismissed[key as keyof typeof existingPrefs.examplesDismissed]
+          || mergedCandidate.examplesDismissed[key as keyof typeof mergedCandidate.examplesDismissed]
+      ])
+    )
   });
 
   const updatedAt = nowIso();
