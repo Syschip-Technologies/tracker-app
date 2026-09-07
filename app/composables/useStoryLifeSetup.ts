@@ -8,6 +8,52 @@ import {
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
 import type { LifeSetupRecordingTake } from './useLifeSetupRecorder';
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
+
+type StoryLifeSetupApi = {
+  fetchApi<T = unknown>(url: string, options?: Record<string, unknown>): Promise<T>;
+};
+
+type StoryLifeSetupOptions = {
+  onCommitted?: (canonicalIds: string[]) => Promise<void> | void;
+  api?: StoryLifeSetupApi;
+  user?: Ref<{ id?: string } | null>;
+  randomUUID?: () => string;
+  now?: () => number;
+  sleep?: (milliseconds: number) => Promise<void>;
+  recoveryStore?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  registerLifecycle?: boolean;
+};
+
+const RECOVERY_STORAGE_PREFIX = 'all-my-days:life-setup-commit:v1';
+
+function apiErrorBody(reason: any): Record<string, any> {
+  const body = reason?.data ?? reason?.response?._data;
+  return body && typeof body === 'object' ? body : {};
+}
+
+function apiErrorDetails(reason: any): Record<string, any> {
+  const body = apiErrorBody(reason);
+  return body.data && typeof body.data === 'object' ? body.data : body;
+}
+
+function apiErrorStatus(reason: any): number | undefined {
+  const body = apiErrorBody(reason);
+  return reason?.statusCode ?? reason?.status ?? reason?.response?.status ?? body.statusCode;
+}
+
+function apiErrorMessage(reason: any, fallback: string): string {
+  const body = apiErrorBody(reason);
+  return body.statusMessage ?? body.message ?? reason?.statusMessage ?? reason?.message ?? fallback;
+}
+
+function browserRecoveryStore(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  return {
+    getItem: (key) => typeof localStorage === 'undefined' ? null : localStorage.getItem(key),
+    setItem: (key, value) => { if (typeof localStorage !== 'undefined') localStorage.setItem(key, value); },
+    removeItem: (key) => { if (typeof localStorage !== 'undefined') localStorage.removeItem(key); }
+  };
+}
 
 function recordingFilename(mimeType: string) {
   const mime = mimeType.toLowerCase().split(';', 1)[0];
@@ -17,8 +63,13 @@ function recordingFilename(mimeType: string) {
   return 'life-setup.webm';
 }
 
-export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string[]) => Promise<void> | void } = {}) {
-  const api = useAppApi();
+export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
+  const api = options.api ?? useAppApi();
+  const randomUUID = options.randomUUID ?? (() => crypto.randomUUID());
+  const now = options.now ?? Date.now;
+  const sleep = options.sleep ?? ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
+  const user = options.user ?? useSupabaseUser();
+  const recoveryStore = options.recoveryStore ?? browserRecoveryStore();
   const capabilities = shallowRef<ReturnType<typeof storyIngestionCapabilitiesSchema.parse> | null>(null);
   const draft = shallowRef<StoryIngestionDraftV1 | null>(null);
   const open = ref(false);
@@ -31,83 +82,205 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
   const conflict = ref(false);
   const reviewSaveFailed = ref(false);
   const problemItemIds = ref<string[]>([]);
+  const statusCheckAvailable = ref(false);
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   let saveChain: Promise<void> = Promise.resolve();
   let generation = 0;
   let pendingConfirmation: { draftId: string; id: string } | null = null;
-  let pendingAttempt: { key: string; id: string } | null = null;
+  let pendingAttempt: {
+    draftId: string;
+    sourceKind: StoryIngestionSourceKind;
+    sourceText: string | null;
+    sourceTake: LifeSetupRecordingTake | null;
+    expectedRevision: number;
+    id: string;
+  } | null = null;
+  let pendingAdd: { draftId: string; kind: 'memory' | 'phase'; id: string } | null = null;
   let pollCancel: (() => void) | null = null;
+  const reconciledReceipts = new Set<string>();
 
-  const setDraft = (value: unknown) => {
-    draft.value = storyIngestionDraftV1Schema.parse(value);
-    sourceKind.value = draft.value.sourceKind;
-    if (draft.value.typedText != null) typedText.value = draft.value.typedText;
-    if (draft.value.state === 'committed' && draft.value.receipt) {
-      const receipt = draft.value.receipt;
-      open.value = false;
-      pendingConfirmation = null;
-      void Promise.allSettled([
-        (async () => { await options.onCommitted?.(receipt.items.map((item) => item.canonicalId)); })(),
-        loadCapabilities()
-      ]);
+  const recoveryKey = () => `${RECOVERY_STORAGE_PREFIX}:${user.value?.id ?? 'signed-in-user'}`;
+  const readRecovery = () => {
+    try {
+      const value = JSON.parse(recoveryStore.getItem(recoveryKey()) ?? 'null');
+      return value && typeof value.draftId === 'string' && typeof value.id === 'string'
+        ? value as { draftId: string; id: string }
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  const persistRecovery = (value: { draftId: string; id: string }) => {
+    try { recoveryStore.setItem(recoveryKey(), JSON.stringify(value)); } catch { /* storage may be unavailable */ }
+  };
+  const clearRecovery = (draftId: string, confirmationId: string) => {
+    const stored = readRecovery();
+    if (stored?.draftId === draftId && stored.id === confirmationId) {
+      try { recoveryStore.removeItem(recoveryKey()); } catch { /* storage may be unavailable */ }
     }
   };
 
-  const loadCapabilities = async () => {
+  const cancelPolling = () => {
+    if (pollCancel) pollCancel();
+    pollCancel = null;
+  };
+  const processingExpiredMessage = () => sourceKind.value === 'life_setup_audio'
+    ? 'Processing expired before it completed. Your recording is still here, so you can try it again.'
+    : 'Processing expired before it completed. You can try what you wrote again.';
+
+  const loadCapabilities = async (loadOptions: { reportError?: boolean } = {}) => {
+    const requestGeneration = generation;
     try {
-      capabilities.value = storyIngestionCapabilitiesSchema.parse(await api.fetchApi('/api/story/ingestions/capabilities'));
+      if (await recoverPendingCommit(requestGeneration)) return capabilities.value;
+      const next = storyIngestionCapabilitiesSchema.parse(await api.fetchApi('/api/story/ingestions/capabilities'));
+      if (generation !== requestGeneration) return null;
+      capabilities.value = next;
       return capabilities.value;
-    } catch {
+    } catch (reason: any) {
+      if (generation !== requestGeneration) return null;
       capabilities.value = null;
+      if (loadOptions.reportError) error.value = apiErrorMessage(reason, 'Could not load Life Setup.');
       return null;
     }
   };
 
+  const applyCapabilities = (value: unknown) => {
+    capabilities.value = storyIngestionCapabilitiesSchema.parse(value);
+    return capabilities.value;
+  };
+
+  const reconcileReceipt = async (draftId: string, receipt: NonNullable<StoryIngestionDraftV1['receipt']>) => {
+    const key = `${draftId}:${receipt.confirmationId}`;
+    open.value = false;
+    processing.value = false;
+    committing.value = false;
+    pendingConfirmation = null;
+    pendingAttempt = null;
+    clearRecovery(draftId, receipt.confirmationId);
+    cancelPolling();
+    if (reconciledReceipts.has(key)) return;
+    reconciledReceipts.add(key);
+    const ids = receipt.items.map((item) => item.canonicalId);
+    const callback = await Promise.allSettled([
+      Promise.resolve(options.onCommitted?.(ids)),
+      loadCapabilities()
+    ]);
+    if (capabilities.value?.activeDraft?.id === draftId) {
+      capabilities.value = { ...capabilities.value, activeDraft: null };
+    }
+    if (callback[0]?.status === 'rejected') {
+      error.value = 'Your items were saved. Refresh My Story if they are not visible yet.';
+    }
+  };
+
+  const setDraft = (value: unknown, reconcile = true) => {
+    const next = storyIngestionDraftV1Schema.parse(value);
+    draft.value = next;
+    sourceKind.value = next.sourceKind;
+    if (next.typedText != null) typedText.value = next.typedText;
+    if (reconcile && next.state === 'committed' && next.receipt) void reconcileReceipt(next.id, next.receipt);
+    return next;
+  };
+
+  async function recoverPendingCommit(requestGeneration = generation) {
+    const recovery = readRecovery();
+    if (!recovery) return false;
+    pendingConfirmation = recovery;
+    try {
+      const latest = storyIngestionDraftV1Schema.parse(await api.fetchApi(`/api/story/ingestions/${recovery.draftId}`));
+      if (generation !== requestGeneration) return false;
+      if (latest.state === 'committed' && latest.receipt?.confirmationId === recovery.id) {
+        setDraft(latest, false);
+        await reconcileReceipt(latest.id, latest.receipt);
+        return true;
+      }
+      return false;
+    } catch (reason: any) {
+      if (apiErrorStatus(reason) === 404 || apiErrorStatus(reason) === 410) {
+        try { recoveryStore.removeItem(recoveryKey()); } catch { /* storage may be unavailable */ }
+        pendingConfirmation = null;
+      }
+      return false;
+    }
+  }
+
   const pollProcessingDraft = async (draftId: string, requestGeneration: number) => {
-    if (pollCancel) pollCancel();
+    cancelPolling();
     let cancelled = false;
-    pollCancel = () => { cancelled = true; };
-    const maxPollMs = 120_000;
-    const startTime = Date.now();
+    const cancel = () => { cancelled = true; };
+    pollCancel = cancel;
+    const maxPollMs = 130_000;
+    const startTime = now();
     let delay = 2_000;
-    while (!cancelled && open.value && generation === requestGeneration && Date.now() - startTime < maxPollMs) {
-      await new Promise((resolve) => setTimeout(resolve, delay));
+    while (!cancelled && open.value && generation === requestGeneration && now() - startTime < maxPollMs) {
+      await sleep(delay);
       if (cancelled || !open.value || generation !== requestGeneration) return;
       try {
         const latest = storyIngestionDraftV1Schema.parse(await api.fetchApi(`/api/story/ingestions/${draftId}`));
         if (cancelled || !open.value || generation !== requestGeneration) return;
         setDraft(latest);
         if (latest.state !== 'processing') {
+          processing.value = false;
+          statusCheckAvailable.value = false;
+          error.value = latest.state === 'failed'
+            ? (latest.errorCode === 'processing_expired'
+                ? processingExpiredMessage()
+                : 'The draft could not be prepared. You can try this source again.')
+            : latest.state === 'capturing'
+              ? 'The processing request was not confirmed. Try again to safely resend the same request.'
+              : null;
           if (latest.state === 'review' || latest.state === 'failed') pendingAttempt = null;
+          if (pollCancel === cancel) pollCancel = null;
           return;
         }
       } catch { /* continue polling until terminal or timeout */ }
       delay = 5_000;
     }
+    if (!cancelled && open.value && generation === requestGeneration) {
+      processing.value = false;
+      statusCheckAvailable.value = true;
+      error.value = 'Processing is taking longer than expected. Check its status when you are connected.';
+    }
+    if (pollCancel === cancel) pollCancel = null;
   };
 
   const openFlow = async () => {
     error.value = null; conflict.value = false; reviewSaveFailed.value = false; problemItemIds.value = [];
+    statusCheckAvailable.value = false;
     const openGeneration = ++generation;
-    const caps = capabilities.value ?? await loadCapabilities();
-    if (!caps || generation !== openGeneration) return false;
-    if (caps.activeDraft) {
-      const active = await api.fetchApi(`/api/story/ingestions/${caps.activeDraft.id}`);
-      if (generation !== openGeneration) return false;
-      setDraft(active);
-      if (draft.value?.state === 'processing') {
-        void pollProcessingDraft(draft.value.id, openGeneration);
+    try {
+      if (await recoverPendingCommit(openGeneration)) return false;
+      const caps = capabilities.value ?? await loadCapabilities({ reportError: true });
+      if (!caps || generation !== openGeneration) return false;
+      if (caps.activeDraft) {
+        const active = await api.fetchApi(`/api/story/ingestions/${caps.activeDraft.id}`);
+        if (generation !== openGeneration) return false;
+        open.value = true;
+        const activeDraft = setDraft(active);
+        if (activeDraft.state === 'processing') {
+          processing.value = true;
+          void pollProcessingDraft(activeDraft.id, openGeneration);
+        }
+      } else {
+        if (!caps.available) return false;
+        const created = await api.fetchApi('/api/story/ingestions', {
+          method: 'POST', body: { requestId: randomUUID(), sourceKind: sourceKind.value }
+        });
+        if (generation !== openGeneration) return false;
+        typedText.value = '';
+        pendingAttempt = null;
+        pendingConfirmation = null;
+        open.value = true;
+        setDraft(created);
       }
-    } else {
-      if (!caps.available) return false;
-      const created = await api.fetchApi('/api/story/ingestions', {
-        method: 'POST', body: { requestId: crypto.randomUUID(), sourceKind: sourceKind.value }
-      });
-      if (generation !== openGeneration) return false;
-      setDraft(created);
+      return open.value;
+    } catch (reason: any) {
+      if (generation === openGeneration) {
+        open.value = false;
+        error.value = apiErrorMessage(reason, 'Could not open Life Setup.');
+      }
+      return false;
     }
-    open.value = true;
-    return true;
   };
 
   const reloadLatest = async () => {
@@ -118,6 +291,37 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
     setDraft(latest);
     conflict.value = false; reviewSaveFailed.value = false; error.value = null;
     problemItemIds.value = [];
+  };
+
+  const checkStatus = async () => {
+    const current = draft.value;
+    if (!current || !open.value) return false;
+    const requestGeneration = generation;
+    statusCheckAvailable.value = false;
+    processing.value = current.state === 'processing';
+    error.value = null;
+    try {
+      const latest = storyIngestionDraftV1Schema.parse(await api.fetchApi(`/api/story/ingestions/${current.id}`));
+      if (generation !== requestGeneration || !open.value) return false;
+      setDraft(latest);
+      if (latest.state === 'processing') {
+        await pollProcessingDraft(latest.id, requestGeneration);
+      } else {
+        processing.value = false;
+        if (latest.state === 'review' || latest.state === 'failed') pendingAttempt = null;
+        if (latest.state === 'failed' && latest.errorCode === 'processing_expired') {
+          error.value = processingExpiredMessage();
+        }
+      }
+      return draft.value?.state === 'review';
+    } catch (reason: any) {
+      if (generation === requestGeneration && open.value) {
+        processing.value = false;
+        statusCheckAvailable.value = true;
+        error.value = apiErrorMessage(reason, 'Could not check processing status.');
+      }
+      return false;
+    }
   };
 
   const saveCapture = async () => {
@@ -135,8 +339,9 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
       setDraft(updated);
       return true;
     } catch (reason: any) {
-      conflict.value = reason?.statusCode === 409;
-      error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : (reason?.statusMessage ?? reason?.message ?? 'Could not save this draft.');
+      if (generation !== saveGeneration || !open.value) return false;
+      conflict.value = apiErrorStatus(reason) === 409;
+      error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : apiErrorMessage(reason, 'Could not save this draft.');
       return false;
     }
   };
@@ -156,14 +361,16 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
       setDraft(updated);
       error.value = null;
     } catch (reason: any) {
-      conflict.value = reason?.statusCode === 409;
-      error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : (reason?.statusMessage ?? reason?.message ?? 'Could not replace this draft.');
+      if (generation !== replaceGeneration || !open.value) return;
+      conflict.value = apiErrorStatus(reason) === 409;
+      error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : apiErrorMessage(reason, 'Could not replace this draft.');
     }
   };
 
   const processSource = async (take?: LifeSetupRecordingTake | null) => {
     if (!draft.value || processing.value) return false;
     processing.value = true;
+    statusCheckAvailable.value = false;
     error.value = null;
     const requestGeneration = ++generation;
     const chosenKind = sourceKind.value;
@@ -178,34 +385,52 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
       processing.value = false;
       return false;
     }
-    const saved = await saveCapture();
-    if (!saved || generation !== requestGeneration || !open.value) {
-      processing.value = false;
-      return false;
+    const currentDraftId = draft.value.id;
+    const canReuseAttempt = pendingAttempt?.draftId === currentDraftId
+      && pendingAttempt.sourceKind === chosenKind
+      && (chosenKind === 'life_setup_text'
+        ? pendingAttempt.sourceText === chosenText
+        : pendingAttempt.sourceTake?.blob === take?.blob);
+    if (!canReuseAttempt) {
+      const saved = await saveCapture();
+      if (!saved || generation !== requestGeneration || !open.value) {
+        processing.value = false;
+        return false;
+      }
+      const savedDraft = draft.value!;
+      pendingAttempt = {
+        draftId: savedDraft.id,
+        sourceKind: chosenKind,
+        sourceText: chosenKind === 'life_setup_text' ? chosenText : null,
+        sourceTake: chosenKind === 'life_setup_audio' ? take! : null,
+        expectedRevision: savedDraft.revision,
+        id: randomUUID()
+      };
     }
-    const current = draft.value!;
-    const attemptKey = `${current.id}:${current.revision}:${chosenKind}`;
-    const attemptId = pendingAttempt?.key === attemptKey ? pendingAttempt.id : crypto.randomUUID();
-    pendingAttempt = { key: attemptKey, id: attemptId };
+    const attempt = pendingAttempt!;
     const form = new FormData();
-    form.set('expectedRevision', String(current.revision));
-    form.set('attemptId', attemptId);
-    form.set('sourceKind', chosenKind);
-    if (chosenKind === 'life_setup_text') {
-      form.set('text', chosenText);
+    form.set('expectedRevision', String(attempt.expectedRevision));
+    form.set('attemptId', attempt.id);
+    form.set('sourceKind', attempt.sourceKind);
+    if (attempt.sourceKind === 'life_setup_text') {
+      form.set('text', attempt.sourceText!);
     } else {
-      form.set('audio', take!.blob, recordingFilename(take!.mimeType));
+      form.set('audio', attempt.sourceTake!.blob, recordingFilename(attempt.sourceTake!.mimeType));
     }
     try {
-      const response = await api.fetchApi(`/api/story/ingestions/${current.id}/process`, { method: 'POST', body: form });
+      const response = await api.fetchApi(`/api/story/ingestions/${attempt.draftId}/process`, { method: 'POST', body: form });
       if (generation !== requestGeneration || !open.value) return false;
-      setDraft(response);
-      pendingAttempt = null;
+      const responseDraft = setDraft(response);
+      if (responseDraft.state === 'processing') {
+        await pollProcessingDraft(responseDraft.id, requestGeneration);
+      }
+      if (draft.value?.state === 'review' || draft.value?.state === 'failed' || draft.value?.state === 'committed') pendingAttempt = null;
+      if (draft.value?.state === 'review') error.value = null;
       return draft.value?.state === 'review';
     } catch (reason: any) {
-      const errData = reason?.data ?? reason?.response?._data;
-      error.value = errData?.statusMessage ?? reason?.statusMessage ?? reason?.message ?? 'Could not prepare your draft.';
-      try { await pollProcessingDraft(current.id, requestGeneration); } catch { /* keep the actionable original error */ }
+      if (generation !== requestGeneration || !open.value) return false;
+      error.value = apiErrorMessage(reason, 'Could not prepare your draft.');
+      try { await pollProcessingDraft(attempt.draftId, requestGeneration); } catch { /* keep the actionable original error */ }
       if (draft.value?.state === 'review' || draft.value?.state === 'failed') pendingAttempt = null;
       return draft.value?.state === 'review';
     } finally {
@@ -230,13 +455,16 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
         error.value = null;
         reviewSaveFailed.value = false;
       } catch (reason: any) {
+        if (generation !== saveGeneration || !open.value) return;
         reviewSaveFailed.value = true;
-        error.value = reason?.statusCode === 409
+        error.value = apiErrorStatus(reason) === 409
           ? 'This draft was edited on another device. Your local edits are preserved.'
-          : (reason?.statusMessage ?? reason?.message ?? 'Could not save review changes.');
-        if (reason?.statusCode === 409) conflict.value = true;
+          : apiErrorMessage(reason, 'Could not save review changes.');
+        if (apiErrorStatus(reason) === 409) conflict.value = true;
         throw reason;
-      } finally { saving.value = false; }
+      } finally {
+        if (generation === saveGeneration) saving.value = false;
+      }
     }).catch(() => undefined);
     return saveChain;
   };
@@ -246,18 +474,23 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
     await flushReview();
     const current = draft.value;
     const addGeneration = generation;
+    const operationId = pendingAdd?.draftId === current.id && pendingAdd.kind === kind
+      ? pendingAdd.id
+      : randomUUID();
+    pendingAdd = { draftId: current.id, kind, id: operationId };
     try {
       const updated = await api.fetchApi(`/api/story/ingestions/${current.id}`, {
         method: 'PATCH',
-        body: { action: 'addItem', expectedRevision: current.revision, kind }
+        body: { action: 'addItem', expectedRevision: current.revision, operationId, kind }
       });
       if (generation !== addGeneration || !open.value) return null;
       setDraft(updated);
+      pendingAdd = null;
       return updated;
     } catch (reason: any) {
-      conflict.value = reason?.statusCode === 409;
-      const errData = reason?.data ?? reason?.response?._data;
-      error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : (errData?.statusMessage ?? reason?.statusMessage ?? reason?.message ?? 'Could not add item.');
+      if (generation !== addGeneration || !open.value) return null;
+      conflict.value = apiErrorStatus(reason) === 409;
+      error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : apiErrorMessage(reason, 'Could not add item.');
       return null;
     }
   };
@@ -278,42 +511,45 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
 
   const commit = async (items: StoryIngestionItem[]) => {
     if (!draft.value || committing.value) return null;
+    const commitGeneration = generation;
     committing.value = true; error.value = null;
     try {
       await flushReview(items);
       const current = draft.value;
-      const confirmationId = pendingConfirmation?.draftId === current.id ? pendingConfirmation.id : crypto.randomUUID();
+      const confirmationId = pendingConfirmation?.draftId === current.id ? pendingConfirmation.id : randomUUID();
       pendingConfirmation = { draftId: current.id, id: confirmationId };
-      const commitGeneration = generation;
-      const receipt = await api.fetchApi<{ items: Array<{ canonicalId: string }> }>(`/api/story/ingestions/${current.id}/commit`, {
+      persistRecovery(pendingConfirmation);
+      const receipt = await api.fetchApi<NonNullable<StoryIngestionDraftV1['receipt']>>(`/api/story/ingestions/${current.id}/commit`, {
         method: 'POST', body: { expectedRevision: current.revision, confirmationId }
       });
       if (generation !== commitGeneration || !open.value) return null;
-      pendingConfirmation = null;
-      open.value = false; generation += 1;
-      await Promise.allSettled([
-        (async () => { await options.onCommitted?.(receipt.items.map((item) => item.canonicalId)); })(),
-        loadCapabilities()
-      ]);
+      await reconcileReceipt(current.id, receipt);
       return receipt;
     } catch (reason: any) {
-      const errData = reason?.data ?? reason?.response?._data;
-      problemItemIds.value = Array.isArray(errData?.itemIds) ? errData.itemIds.filter((id: unknown): id is string => typeof id === 'string') : [];
-      error.value = errData?.statusMessage ?? reason?.statusMessage ?? reason?.message ?? 'Could not add these items.';
+      if (generation !== commitGeneration || !open.value) return null;
+      const errData = apiErrorDetails(reason);
+      problemItemIds.value = Array.isArray(errData.itemIds) ? errData.itemIds.filter((id: unknown): id is string => typeof id === 'string') : [];
+      error.value = apiErrorMessage(reason, 'Could not add these items.');
       return null;
-    } finally { committing.value = false; }
+    } finally {
+      if (generation === commitGeneration) committing.value = false;
+    }
   };
 
   const discard = async () => {
     const draftId = draft.value?.id;
-    generation += 1; processing.value = false;
-    if (pollCancel) { pollCancel(); pollCancel = null; }
+    const discardGeneration = ++generation;
+    processing.value = false;
+    statusCheckAvailable.value = false;
+    cancelPolling();
     try {
       if (draftId) await api.fetchApi(`/api/story/ingestions/${draftId}`, { method: 'DELETE' });
-      draft.value = null; pendingConfirmation = null; pendingAttempt = null; open.value = false;
+      if (generation !== discardGeneration) return;
+      draft.value = null; pendingConfirmation = null; pendingAttempt = null; pendingAdd = null; open.value = false;
       await loadCapabilities();
     } catch (reason: any) {
-      error.value = reason?.statusMessage ?? reason?.message ?? 'Could not discard this draft.';
+      if (generation !== discardGeneration) return;
+      error.value = apiErrorMessage(reason, 'Could not discard this draft.');
       if (draftId) {
         try { setDraft(await api.fetchApi(`/api/story/ingestions/${draftId}`)); } catch { /* keep the local draft and error */ }
       }
@@ -323,14 +559,17 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
   const closeFlow = () => {
     open.value = false;
     generation += 1;
-    if (pollCancel) { pollCancel(); pollCancel = null; }
+    cancelPolling();
   };
 
-  const user = useSupabaseUser();
   watch(user, (current, previous) => {
-    if (!previous?.id || current?.id === previous.id) return;
+    if (!previous?.id) {
+      if (current?.id) void recoverPendingCommit();
+      return;
+    }
+    if (current?.id === previous.id) return;
     generation += 1;
-    if (pollCancel) { pollCancel(); pollCancel = null; }
+    cancelPolling();
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
     draft.value = null;
@@ -338,17 +577,26 @@ export function useStoryLifeSetup(options: { onCommitted?: (canonicalIds: string
     typedText.value = '';
     pendingConfirmation = null;
     pendingAttempt = null;
+    pendingAdd = null;
     processing.value = false;
     committing.value = false;
     saving.value = false;
+    statusCheckAvailable.value = false;
+    error.value = null;
+    conflict.value = false;
+    reviewSaveFailed.value = false;
+    problemItemIds.value = [];
     open.value = false;
+    if (current?.id) void recoverPendingCommit();
   });
-  onBeforeUnmount(() => {
+  const dispose = () => {
     if (saveTimer) clearTimeout(saveTimer);
-    if (pollCancel) { pollCancel(); pollCancel = null; }
+    cancelPolling();
     generation += 1;
-  });
-  return { capabilities, draft, open, sourceKind, typedText, processing, committing, saving, error, conflict, problemItemIds,
-    loadCapabilities, openFlow, closeFlow, reloadLatest, saveCapture, replaceSource, processSource,
-    scheduleReviewSave, flushReview, commit, discard, addItem };
+  };
+  if (options.registerLifecycle !== false) onMounted(() => { void recoverPendingCommit(); });
+  if (options.registerLifecycle !== false) onBeforeUnmount(dispose);
+  return { capabilities, draft, open, sourceKind, typedText, processing, committing, saving, error, conflict, problemItemIds, statusCheckAvailable,
+    loadCapabilities, applyCapabilities, openFlow, closeFlow, reloadLatest, saveCapture, replaceSource, processSource,
+    scheduleReviewSave, flushReview, commit, discard, addItem, checkStatus, recoverPendingCommit };
 }

@@ -1,10 +1,6 @@
 import { getHeader, readMultipartFormData } from 'h3';
-import { z } from 'zod';
 import {
-  STORY_INGESTION_AUDIO_MAX_BYTES,
-  STORY_INGESTION_REQUEST_MAX_BYTES,
-  STORY_INGESTION_TEXT_MAX_LENGTH,
-  storyIngestionSourceKindSchema
+  STORY_INGESTION_REQUEST_MAX_BYTES
 } from '~~/lib/domain/storyIngestion';
 import {
   claimStoryIngestionAttempt,
@@ -14,13 +10,11 @@ import {
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
-import { extractStoryDraft, isAllowedStoryAudioType, STORY_EXTRACTION_PROMPT_VERSION, type StoryExtractionSource } from '~~/server/utils/storyExtraction';
+import { extractStoryDraft, STORY_EXTRACTION_PROMPT_VERSION, type StoryExtractionSource } from '~~/server/utils/storyExtraction';
 import { getStoryIngestionConfig } from '~~/server/utils/storyIngestionConfig';
 import { captureServerAnalyticsEvent } from '~~/server/utils/analytics';
-
-function fieldText(part: { data: Uint8Array }) {
-  return new TextDecoder().decode(part.data);
-}
+import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
+import { parseStoryIngestionProcessParts } from '~~/server/utils/storyIngestionProcessRequest';
 
 async function digestSource(source: StoryExtractionSource) {
   const prefix = new TextEncoder().encode(`${source.kind}:${source.kind === 'life_setup_audio' ? source.mimeType : 'text'}:`);
@@ -40,68 +34,10 @@ export default defineEventHandler(async (event) => {
   const config = getStoryIngestionConfig(event);
   if (!config.enabled) throw createError({ statusCode: 403, statusMessage: 'Life Setup is not available', data: { code: 'feature_unavailable' } });
 
-  const declaredLength = Number(getHeader(event, 'content-length') ?? 0);
-  if (declaredLength > STORY_INGESTION_REQUEST_MAX_BYTES) {
-    throw createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' });
-  }
-
-  let streamedBytes = 0;
-  let streamExceeded = false;
-  if (event.node?.req) {
-    event.node.req.on('data', (chunk: { byteLength: number }) => {
-      streamedBytes += chunk.byteLength;
-      if (streamedBytes > STORY_INGESTION_REQUEST_MAX_BYTES && !streamExceeded) {
-        streamExceeded = true;
-        event.node.req.destroy(createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' }));
-      }
-    });
-  }
-
-  let parts;
-  try {
-    parts = await readMultipartFormData(event);
-  } catch (err: any) {
-    if (streamExceeded || err?.statusCode === 413) {
-      throw createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' });
-    }
-    throw err;
-  }
-  if (streamExceeded) {
-    throw createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' });
-  }
+  await readBoundedRequestBytes(event, STORY_INGESTION_REQUEST_MAX_BYTES, 'Life Setup upload is too large');
+  const parts = await readMultipartFormData(event);
   if (!parts) throw createError({ statusCode: 400, statusMessage: 'Expected a multipart Life Setup request' });
-  const actualBytes = parts.reduce((sum, part) => sum + part.data.byteLength, 0);
-  if (actualBytes > STORY_INGESTION_REQUEST_MAX_BYTES) {
-    throw createError({ statusCode: 413, statusMessage: 'Life Setup upload is too large' });
-  }
-  const fields = new Map(parts.filter((part) => !part.filename).map((part) => [part.name, fieldText(part)]));
-  const expectedRevision = Number(fields.get('expectedRevision'));
-  const attemptId = fields.get('attemptId') ?? '';
-  const sourceKind = storyIngestionSourceKindSchema.parse(fields.get('sourceKind'));
-  if (!Number.isInteger(expectedRevision) || expectedRevision < 1 || !z.string().uuid().safeParse(attemptId).success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid processing request' });
-  }
-  const files = parts.filter((part) => !!part.filename);
-  if (files.length > 1) throw createError({ statusCode: 400, statusMessage: 'Send one recording only' });
-  const file = files[0];
-  let source: StoryExtractionSource;
-  if (sourceKind === 'life_setup_text') {
-    const text = (fields.get('text') ?? '').trim();
-    if (!text || text.length > STORY_INGESTION_TEXT_MAX_LENGTH || file) {
-      throw createError({ statusCode: 400, statusMessage: 'Enter something to create a draft' });
-    }
-    source = { kind: sourceKind, text };
-  } else {
-    const mimeType = String(file?.type ?? '').toLowerCase().split(';', 1)[0] ?? '';
-    if (!file || file.data.byteLength === 0 || file.data.byteLength > STORY_INGESTION_AUDIO_MAX_BYTES) {
-      throw createError({ statusCode: file?.data.byteLength ? 413 : 400, statusMessage: 'The recording is empty or too large' });
-    }
-    if (!isAllowedStoryAudioType(mimeType)) {
-      throw createError({ statusCode: 400, statusMessage: 'This recording format is not supported', data: { code: 'unsupported_audio' } });
-    }
-    if (fields.has('text')) throw createError({ statusCode: 400, statusMessage: 'Send either text or a recording, not both' });
-    source = { kind: sourceKind, bytes: file.data, mimeType };
-  }
+  const { expectedRevision, attemptId, sourceKind, source } = parseStoryIngestionProcessParts(parts);
   const draft = await getStoryIngestionDraft(userId, id);
   if (draft.sourceKind !== sourceKind) throw createError({ statusCode: 409, statusMessage: 'Draft source changed elsewhere' });
   const contentDigest = await digestSource(source);
@@ -143,7 +79,9 @@ export default defineEventHandler(async (event) => {
     return completed;
   } catch (error: any) {
     const code = String(error?.data?.code ?? 'extraction_failed').slice(0, 64);
-    await finishStoryIngestionAttempt({ userId, draftId: id, attemptId, contentDigest, errorCode: code });
+    try {
+      await finishStoryIngestionAttempt({ userId, draftId: id, attemptId, contentDigest, errorCode: code });
+    } catch { /* preserve the safe extraction error; the lease remains recoverable through owner GET */ }
     await Promise.allSettled([captureServerAnalyticsEvent(userId, 'life_setup_extraction_result', {
       source_kind: sourceKind, outcome_code: code,
       model: config.extractor.model,

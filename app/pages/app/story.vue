@@ -73,6 +73,7 @@ const {
   attachEventMedia,
   attachPhaseMedia
 } = useStoryData();
+const { refresh: refreshHome } = useHomeData();
 const { useMobileShell } = useMobileShellRuntime();
 const route = useRoute();
 const router = useRouter();
@@ -115,18 +116,35 @@ const storyCanvasEvents = computed(() => storyExample.value ? [storyExample.valu
 
 const lifeSetup = useStoryLifeSetup({
   onCommitted: async (canonicalIds) => {
-    await loadStory({ force: true, throwOnError: true });
-    await nextTick();
-    const dates = [
-      ...events.value.filter((item) => canonicalIds.includes(item.id)).map((item) => item.eventDate),
-      ...phases.value.filter((item) => canonicalIds.includes(item.id)).map((item) => item.startDate)
-    ].sort();
-    const newestDate = dates.at(-1);
-    if (newestDate) storyCanvasRef.value?.scrollToDateKey(newestDate);
-    toast.add({ title: `${canonicalIds.length} ${canonicalIds.length === 1 ? 'item' : 'items'} added to My Story`, color: 'success' });
+    const [storyRefresh, homeRefresh] = await Promise.allSettled([
+      loadStory({ force: true, throwOnError: true }),
+      refreshHome({ force: true, silent: true })
+    ]);
+    if (storyRefresh.status === 'fulfilled') {
+      await nextTick();
+      const dates = [
+        ...events.value.filter((item) => canonicalIds.includes(item.id)).map((item) => item.eventDate),
+        ...phases.value.filter((item) => canonicalIds.includes(item.id)).map((item) => item.startDate)
+      ].sort();
+      const newestDate = dates.at(-1);
+      if (newestDate) storyCanvasRef.value?.scrollToDateKey(newestDate);
+    }
+    const refreshFailed = storyRefresh.status === 'rejected' || homeRefresh.status === 'rejected';
+    toast.add({
+      title: `${canonicalIds.length} ${canonicalIds.length === 1 ? 'item' : 'items'} added to My Story`,
+      description: refreshFailed ? 'Saved successfully. Refresh if the new items are not visible yet.' : undefined,
+      color: 'success'
+    });
   }
 });
-useAsyncData('page:story:life-setup-capabilities', () => lifeSetup.loadCapabilities(), { lazy: true });
+const { data: hydratedLifeSetupCapabilities } = useAsyncData(
+  'page:story:life-setup-capabilities',
+  () => lifeSetup.loadCapabilities(),
+  { lazy: true }
+);
+watch(hydratedLifeSetupCapabilities, (value) => {
+  if (value) lifeSetup.applyCapabilities(value);
+}, { immediate: true });
 const lifeSetupCanOpen = computed(() => !!lifeSetup.capabilities.value?.available || !!lifeSetup.capabilities.value?.activeDraft);
 const lifeSetupHasDraft = computed(() => !!lifeSetup.capabilities.value?.activeDraft);
 const showLifeSetupInvitation = computed(() => dataReady.value
@@ -994,6 +1012,7 @@ const handleConfirm = () => {
           :processing="lifeSetup.processing.value"
           :committing="lifeSetup.committing.value"
           :saving="lifeSetup.saving.value"
+          :status-check-available="lifeSetup.statusCheckAvailable.value"
           :conflict="lifeSetup.conflict.value"
           :error="lifeSetup.error.value"
           :problem-item-ids="lifeSetup.problemItemIds.value"
@@ -1008,6 +1027,7 @@ const handleConfirm = () => {
           @reload="lifeSetup.reloadLatest"
           @replace-source="handleLifeSetupReplaceSource"
           @add-item="lifeSetup.addItem"
+          @check-status="lifeSetup.checkStatus"
         />
       </MobileFullscreenSurface>
 
@@ -1032,6 +1052,7 @@ const handleConfirm = () => {
             :processing="lifeSetup.processing.value"
             :committing="lifeSetup.committing.value"
             :saving="lifeSetup.saving.value"
+            :status-check-available="lifeSetup.statusCheckAvailable.value"
             :conflict="lifeSetup.conflict.value"
             :error="lifeSetup.error.value"
             :problem-item-ids="lifeSetup.problemItemIds.value"
@@ -1045,6 +1066,7 @@ const handleConfirm = () => {
             @reload="lifeSetup.reloadLatest"
             @replace-source="handleLifeSetupReplaceSource"
             @add-item="lifeSetup.addItem"
+            @check-status="lifeSetup.checkStatus"
           />
         </template>
       </UModal>

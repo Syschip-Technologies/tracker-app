@@ -1,6 +1,6 @@
 # T0028 — Guided Life Setup, Part 3: finish correctness and prove the real flow
 
-Status: Ready for worker implementation; not production accepted.
+Status: Implementation complete; rollout disabled pending external qualification.
 Parent: [T0028](T0028__guided-life-setup.md)
 Previous requirements: [Part 2](T0028__guided-life-setup-part-2.md)
 Reviewed baseline: 6a6589c587982298705b04fe738bf54c9262a58d, slot w4, 2026-09-07.
@@ -126,6 +126,19 @@ Before declaring implementation complete:
 
 If a required internal behavior remains broken, the implementation is not complete. If only authorized external qualification remains, describe it as implementation complete, rollout disabled pending qualification—not production verified.
 
+## Implementation evidence (2026-09-07)
+
+- Recorder ownership is implemented in the production controller: teardown/account changes invalidate pending permission/start/normalization work; takes are generation-owned; concurrent stops share one result; event-first and promise-first completion settle once; paused time is excluded; native cleanup retries only verified feature-owned paths. Covered by the named `production recorder...` and `production native cleanup...` checks.
+- Processing and receipts now use stable operation identities, one bounded owner-status recovery loop, manual status recovery after connectivity timeout, stale account/flow guards, and a minimal durable confirmation receipt key. Reload reconciles the original receipt once and refresh failures do not undo a successful commit. Covered by the named `production submission...` and `production controller...` checks.
+- Review behavior now reconciles server issues/new rows without overwriting newer local fields, resets on a new draft, handles partial/invalid dates without stale values, and gives Add another a replay-safe server operation identity. Serialized H3/ofetch status, messages, and nested affected item IDs are normalized. Covered by the production date, review reconciliation, nested H3, and Add item repository checks.
+- Server boundaries now cap streamed JSON, multipart, and provider responses before parsing; reject malformed/duplicate/mixed fields; share one provider deadline with no generation retry; sanitize failures; isolate malformed provider items; and enforce bounded context/source accounting. Tests exercise Web and Node request paths and the injected production fetch adapter.
+- Repository and D1 behavior is exercised through the real repository against disposable SQLite-compatible storage: stale writes, same-attempt replay, receipt replay/expiry, cleanup revision advancement, commit/discard and cleanup/commit interleavings, post-commit effect failures, migration/reset parity, native batch rollback, and schema guards. Commit remains atomic and authoritative.
+- Model qualification imports the production extraction operation and profiles. The 12-case synthetic corpus scores expected facts, dates, uncertainty, omissions/inventions, validity, latency, and reported token usage. The CLI is paid-call opt-in, rejects unsafe limits/key arguments, and reserves the maximum next-call cost against its cap. Pricing was checked against Google's official pricing/model pages on 2026-09-07; no paid evaluation was run.
+- Normal deployment configuration is condensed to two server-only settings: `NUXT_STORY_LIFE_SETUP_ENABLED` and `NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY`. The feature remains off by default on the pinned `gemini-2.5-flash` baseline; no gateway, LiteLLM, router, or fallback service was introduced.
+- Deterministic design review passed: the desktop surface is bounded by `100dvh`, the body is the sole scroll owner, the mobile footer respects the native bottom safe area, variable controls wrap intrinsically, and primary labels are not clamped or truncated. No browser visual inspection was used.
+- Verification: `pnpm -s test:life-setup` passes 51/51 focused checks and includes the evaluation CLI help smoke check. `git diff --check` passes. Per worker/user constraints, the broad gate, dev server, browser checks, sync, PR, native builds, live D1, and paid provider calls were not run.
+- Regression characterization: the production-owner tests directly target the reviewed baseline defects (polling before flow ownership, second Stop returning early, stale recorder callbacks, unbounded parsing, and unchanged cleanup revision); restoring those conditions makes their corresponding assertions fail. The corrected production paths pass the command above.
+
 ## For the human owner
 
 No new service or extra normal environment setting is intended in Part 3. Retain Part 2's outside-repo checklist: paid provider eligibility/privacy/billing review, two server settings, authorized migrations/cleanup deployment, native plugin rebuild, and authorized model qualification before enabling.
@@ -137,4 +150,3 @@ Minimal final testing with invented history:
 - Disconnect during processing and confirmation, reconnect/reopen, and recover the draft/original saved entries without another automatic generation. Check one two-tab edit conflict.
 
 The worker automates timer limits, malformed responses and database races; do not push those onto the human.
-
