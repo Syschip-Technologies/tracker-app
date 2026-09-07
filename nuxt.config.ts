@@ -377,9 +377,9 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     storyLifeSetup: {
-      enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true' || process.env.STORY_LIFE_SETUP_ENABLED === 'true',
-      geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '',
-      model: process.env.NUXT_STORY_LIFE_SETUP_MODEL || process.env.STORY_LIFE_SETUP_MODEL || 'gemini-2.5-flash',
+      enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true',
+      geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
+      model: 'gemini-2.5-flash',
       globalDailyAttempts: 100
     },
     fcm: {

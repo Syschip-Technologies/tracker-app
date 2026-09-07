@@ -11,6 +11,7 @@ type D1Binding = D1BindingLike;
 export type DbClient = BaseSQLiteDatabase<'async', unknown, typeof schema>;
 
 let cachedDb: DbClient | null = null;
+let testBatchExecutor: ((statements: D1BatchStatement[]) => Promise<unknown[]>) | null = null;
 const D1_PROXY_MAX_RETRIES = 2;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -57,6 +58,7 @@ function resolveD1Binding(): D1Binding | null {
 
 export async function executeD1Batch(statements: D1BatchStatement[]) {
   if (!statements.length) return [];
+  if (testBatchExecutor) return await testBatchExecutor(statements);
   const binding = resolveD1Binding();
   if (binding) return await runNativeD1Batch(binding, statements);
 
@@ -167,4 +169,14 @@ export function getDb() {
   }, { schema }) as unknown as DbClient;
 
   return cachedDb;
+}
+
+export function setDbClientForTesting(db: DbClient | null) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Test database injection is disabled outside tests');
+  cachedDb = db;
+}
+
+export function setD1BatchExecutorForTesting(executor: ((statements: D1BatchStatement[]) => Promise<unknown[]>) | null) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Test batch injection is disabled outside tests');
+  testBatchExecutor = executor;
 }

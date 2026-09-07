@@ -4,15 +4,16 @@ import {
   STORY_INGESTION_BLOCKING_ISSUES,
   STORY_INGESTION_TEXT_MAX_LENGTH,
   clonePlainData,
-  storyIngestionItemDedupeKey,
+  deriveItemSemanticIssues,
   type StoryIngestionDraftV1,
   type StoryIngestionIssueCode,
   type StoryIngestionItem,
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
-import { formatStoryDateInput, projectStoryDate, storyDatePossibleBounds, storyDateValueFromProjection } from '~~/lib/domain/storyDates';
+import { formatStoryDateInput, projectStoryDate } from '~~/lib/domain/storyDates';
 import { evaluateStoryPhaseRules, type StoryPhaseDraft } from '~~/lib/domain/storyPhaseRules';
 import type { LifeSetupRecordingTake } from '~/composables/useLifeSetupRecorder';
+import { reconcileLifeSetupReviewItems } from '~/utils/lifeSetupReview';
 
 const props = defineProps<{
   draft: StoryIngestionDraftV1;
@@ -22,6 +23,7 @@ const props = defineProps<{
   processing: boolean;
   committing: boolean;
   saving: boolean;
+  statusCheckAvailable?: boolean;
   conflict: boolean;
   problemItemIds?: string[];
   error?: string | null;
@@ -40,6 +42,7 @@ const emit = defineEmits<{
   reload: [];
   'replace-source': [items: StoryIngestionItem[]];
   'add-item': [kind: 'memory' | 'phase'];
+  'check-status': [];
 }>();
 
 const recorder = useLifeSetupRecorder();
@@ -51,26 +54,23 @@ const replaceConfirmOpen = ref(false);
 const pendingKindChange = ref<{ id: string; kind: 'phase' | 'memory' } | null>(null);
 let applyingServerDraft = false;
 
-watch([() => props.draft.state, () => props.conflict], ([state, conflict], [previousState, previousConflict]) => {
-  const enteredReview = state === 'review' && previousState !== 'review';
-  const reloadedConflict = previousConflict && !conflict;
-  if (!enteredReview && !reloadedConflict) return;
+watch([() => props.draft.id, () => props.draft.revision, () => props.draft.state, () => props.conflict],
+  ([draftId, , state, conflict], [previousDraftId, , previousState, previousConflict]) => {
+  const replaceAll = draftId !== previousDraftId
+    || (state === 'review' && previousState !== 'review')
+    || (previousConflict && !conflict);
   applyingServerDraft = true;
-  items.value = clonePlainData(props.draft.items);
-  queueMicrotask(() => { applyingServerDraft = false; });
-});
-watch(() => props.draft.items.length, (newLen, oldLen) => {
-  if (newLen > oldLen && props.draft.state === 'review') {
-    const currentMap = new Map(items.value.map((i) => [i.id, i]));
-    const updatedItems = props.draft.items.map((serverItem) => {
-      const local = currentMap.get(serverItem.id);
-      return local ? local : clonePlainData(serverItem);
+  if (replaceAll || state === 'review') {
+    const reconciled = reconcileLifeSetupReviewItems({
+      localItems: items.value,
+      serverItems: props.draft.items,
+      replaceAll
     });
-    items.value = updatedItems;
-    const newItem = props.draft.items.find((i) => !currentMap.has(i.id));
-    if (newItem) editingId.value = newItem.id;
+    items.value = reconciled.items;
+    if (reconciled.newItemId) editingId.value = reconciled.newItemId;
   }
-});
+  queueMicrotask(() => { applyingServerDraft = false; });
+}, { flush: 'sync' });
 watch(items, (next) => {
   if (applyingServerDraft || props.draft.state !== 'review') return;
   if (next.some((item) => refreshIssues(item))) return;
@@ -161,36 +161,15 @@ function applyKind(item: StoryIngestionItem, kind: 'phase' | 'memory') {
 }
 
 function refreshIssues(item: StoryIngestionItem) {
-  const retained: StoryIngestionIssueCode[] = [];
-  if (!item.title.trim()) retained.push('invalid_title');
-  if ((item.description?.length ?? 0) > 2000) retained.push('invalid_description');
-  if (item.categoryId && !props.categories.some((category) => category.id === item.categoryId && category.enabled)) retained.push('invalid_category');
-  if (item.kind === 'memory' && !item.eventDate) retained.push('unknown_date');
-  if (item.kind === 'phase' && !item.startDate) retained.push('unknown_date');
-  if (item.kind === 'phase' && (!item.phaseEndState || item.phaseEndState === 'unknown')) retained.push('unknown_phase_end');
-  if (item.kind === 'phase' && item.phaseEndState === 'ended' && !item.endDate) retained.push('unknown_date');
-  if (item.kind === 'phase' && item.startDate && item.endDate) {
-    const start = storyDatePossibleBounds(projectStoryDate(item.startDate, 'start'), item.startDate.precision);
-    const end = storyDatePossibleBounds(projectStoryDate(item.endDate, 'end'), item.endDate.precision);
-    if (end.latest < start.earliest) retained.push('contradictory_dates');
-  }
-  const primaryDate = item.kind === 'memory' ? item.eventDate : item.startDate;
-  if (primaryDate && storyDatePossibleBounds(projectStoryDate(primaryDate, 'start'), primaryDate.precision).earliest > todayKey()) retained.push('future_date');
-  const dedupeKey = storyIngestionItemDedupeKey(item);
-  if (item.included && items.value.some((candidate) => candidate.id !== item.id && candidate.included && storyIngestionItemDedupeKey(candidate) === dedupeKey)) {
-    retained.push('duplicate_candidate');
-  }
-  const normalizedTitle = item.title.trim().toLocaleLowerCase();
-  const possibleExisting = item.kind === 'memory'
-    ? !!item.eventDate && props.events.some((event) => event.title.trim().toLocaleLowerCase() === normalizedTitle
-      && storyDateValueFromProjection(event.eventDate, event.eventDatePrecision) === item.eventDate!.value)
-    : !!item.startDate && props.phases.some((phase) => phase.title.trim().toLocaleLowerCase() === normalizedTitle
-      && storyDateValueFromProjection(phase.startDate, phase.startDatePrecision) === item.startDate!.value);
-  if (possibleExisting) retained.push('possible_existing_duplicate');
-  if (item.issues.includes('relative_date_needs_context') && !item.eventDate && !item.startDate) {
-    retained.push('relative_date_needs_context');
-  }
-  const next = [...new Set(retained)];
+  const next = deriveItemSemanticIssues({
+    item,
+    allDraftItems: items.value,
+    enabledCategoryIds: new Set(props.categories.filter((category) => category.enabled).map((category) => category.id)),
+    currentDay: todayKey(),
+    existingPhases: props.phases,
+    existingEvents: props.events,
+    phaseConflictIds: phaseConflictIds.value
+  });
   if (JSON.stringify(next) === JSON.stringify(item.issues)) return false;
   item.issues = next;
   return true;
@@ -250,8 +229,10 @@ watch(sourceKind, async (kind) => {
 
     <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
       <div v-if="props.processing || props.draft.state === 'processing'" class="flex min-h-72 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
-        <UIcon name="i-lucide-loader-circle" class="size-6 animate-spin motion-reduce:animate-none text-primary" />
-        <div><h3 class="font-display text-xl font-semibold">{{ sourceKind === 'life_setup_audio' ? 'Uploading recording…' : 'Preparing your draft…' }}</h3><p v-if="sourceKind === 'life_setup_audio'" class="mt-2 text-sm text-muted">Preparing your draft…</p></div>
+        <UIcon v-if="!props.statusCheckAvailable" name="i-lucide-loader-circle" class="size-6 animate-spin motion-reduce:animate-none text-primary" />
+        <UIcon v-else name="i-lucide-cloud-off" class="size-6 text-muted" />
+        <div><h3 class="font-display text-xl font-semibold">{{ props.statusCheckAvailable ? 'Processing status unavailable' : sourceKind === 'life_setup_audio' ? 'Uploading recording…' : 'Preparing your draft…' }}</h3><p v-if="sourceKind === 'life_setup_audio' && !props.statusCheckAvailable" class="mt-2 text-sm text-muted">Preparing your draft…</p></div>
+        <UButton v-if="props.statusCheckAvailable" color="neutral" variant="outline" @click="emit('check-status')">Check status</UButton>
       </div>
 
       <div v-else-if="step === 'share'" class="mx-auto max-w-2xl space-y-5">
@@ -314,13 +295,14 @@ watch(sourceKind, async (kind) => {
           <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :disabled="items.length >= 40 || props.saving || props.committing" @click="emit('add-item', 'phase')">Add phase</UButton>
         </div>
       </div>
-      <div v-if="props.error" class="mx-auto mt-4 flex max-w-2xl flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive"><p class="flex-1">{{ props.error }}</p><UButton v-if="step === 'review' && !props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton></div>
+      <div v-if="props.error" class="mx-auto mt-4 flex max-w-2xl flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive"><p class="flex-1">{{ props.error }}</p><UButton v-if="props.statusCheckAvailable" size="xs" color="error" variant="outline" @click="emit('check-status')">Check status</UButton><UButton v-else-if="step === 'review' && !props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton></div>
     </main>
 
     <footer class="mobile-surface-footer shrink-0 border-t border-default bg-default px-4 py-3 pb-[max(12px,var(--native-safe-area-bottom,0px))] sm:px-6">
       <div class="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
         <p v-if="step === 'review' && excludedCount" class="text-xs text-muted">{{ excludedCount }} {{ excludedCount === 1 ? 'item' : 'items' }} excluded; {{ excludedCount === 1 ? 'this' : 'these' }} won't be added</p><span v-else />
-        <UButton v-if="step === 'share'" :disabled="sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value" :loading="props.processing" @click="createDraft">Create draft</UButton>
+        <UButton v-if="step === 'share' && props.draft.state !== 'processing'" :disabled="sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value" :loading="props.processing" @click="createDraft">Create draft</UButton>
+        <span v-else-if="props.draft.state === 'processing'" />
         <UButton v-else :disabled="!canCommit" :loading="props.committing" @click="emit('commit', clonePlainData(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</UButton>
       </div>
     </footer>

@@ -42,6 +42,7 @@ export const storyIngestionSourceReferenceSchema = z.object({
 export const storyIngestionItemSchema = z.object({
   id: z.string().uuid(),
   canonicalId: z.string().uuid(),
+  creationOperationId: z.string().uuid().optional(),
   kind: storyIngestionItemKindSchema,
   title: z.string().max(120),
   description: z.string().max(2000).nullable().default(null),
@@ -123,6 +124,7 @@ export const storyIngestionPatchSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('addItem'),
     expectedRevision: z.number().int().min(1),
+    operationId: z.string().uuid(),
     kind: storyIngestionItemKindSchema.optional()
   })
 ]);

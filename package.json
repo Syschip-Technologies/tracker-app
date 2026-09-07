@@ -16,6 +16,7 @@
     "postinstall": "node ./node_modules/nuxt/bin/nuxt.mjs prepare",
     "lint": "bash scripts/lint",
     "typecheck": "node ./node_modules/nuxt/bin/nuxt.mjs typecheck",
+    "test:life-setup": "bash scripts/test-life-setup",
     "gate": "bash scripts/gate",
     "gate:ui": "bash scripts/gate-ui"
   },

@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { Readable } from 'node:stream';
 import test from 'node:test';
 import { createClient } from '@libsql/client';
+import { drizzle } from 'drizzle-orm/libsql';
+import { reactive, ref } from 'vue';
+import { createEvent } from 'h3';
 import {
   STORY_INGESTION_MAX_ITEMS,
   clonePlainData,
@@ -23,12 +27,138 @@ import {
   storyDatePossibleBounds
 } from '../lib/domain/storyDates';
 import { buildRemoteD1BatchBody, runNativeD1Batch, validateRemoteD1BatchResponse } from '../lib/database/d1Batch';
-import { normalizeProviderOutput } from '../server/utils/storyExtraction';
+import {
+  STORY_EXTRACTION_CONTEXT_MAX_BYTES,
+  buildStoryExtractionPrompt,
+  extractStoryDraft,
+  normalizeProviderOutput,
+  readBoundedProviderJson
+} from '../server/utils/storyExtraction';
+import { readBoundedJsonBody, readBoundedRequestBytes } from '../server/utils/boundedRequestBody';
+import { cleanupStaleLifeSetupRecordings, createLifeSetupRecorderController } from '../app/composables/useLifeSetupRecorder';
+import { useStoryLifeSetup } from '../app/composables/useStoryLifeSetup';
+import { createStorySetupDateFieldController } from '../app/utils/storySetupDateField';
+import { reconcileLifeSetupReviewItems } from '../app/utils/lifeSetupReview';
+import { parseStoryIngestionProcessParts } from '../server/utils/storyIngestionProcessRequest';
 import { analyticsEventNames } from '../lib/domain/analytics';
 import { stripLifeSetupRequestContent } from '../lib/observability/sentry-scrub';
 import { resolveStoryIngestionConfig } from '../lib/domain/storyIngestionConfig';
 import { storyEventSchema, storyPhaseSchema, storyPhaseUpdateSchema, type StoryPhase } from '../lib/domain/story';
 import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/schemaDefinition';
+import * as databaseSchema from '../server/db/schema';
+import { setD1BatchExecutorForTesting, setDbClientForTesting } from '../server/db/client';
+import {
+  claimStoryIngestionAttempt,
+  commitStoryIngestionDraft,
+  discardStoryIngestionDraft,
+  expireStoryIngestionDrafts,
+  finishStoryIngestionAttempt,
+  getStoryIngestionDraft,
+  patchStoryIngestionDraft
+} from '../server/db/repositories/storyIngestion';
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+const tickPromises = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+function draftFixture(overrides: Partial<StoryIngestionDraftV1> = {}): StoryIngestionDraftV1 {
+  return storyIngestionDraftV1Schema.parse({
+    schemaVersion: 1,
+    id: '33333333-3333-4333-8333-333333333333',
+    revision: 1,
+    state: 'capturing',
+    sourceKind: 'life_setup_text',
+    typedText: null,
+    createdAt: '2026-09-07T00:00:00.000Z',
+    expiresAt: '2026-09-14T00:00:00.000Z',
+    items: [],
+    issues: [],
+    errorCode: null,
+    receipt: null,
+    ...overrides
+  });
+}
+
+async function productionRepositoryDatabase() {
+  const client = createClient({ url: ':memory:' });
+  for (const table of ['story_phases', 'story_events', 'story_mutation_versions', 'story_commit_guards', 'story_ingestion_drafts', 'story_ingestion_attempts'] as const) {
+    await client.execute(expectedSchema[table].createSql);
+  }
+  await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)');
+  for (const statement of expectedTriggersAndIndexes) await client.execute(statement);
+  setDbClientForTesting(drizzle(client, { schema: databaseSchema }) as any);
+  const binding = {
+    prepare(sql: string) {
+      const prepared = { sql, args: [] as unknown[] };
+      return { ...prepared, bind: (...args: unknown[]) => ({ sql, args }) };
+    },
+    async batch(statements: Array<{ sql: string; args: unknown[] }>) {
+      const results = await client.batch(statements.map((statement) => ({ sql: statement.sql, args: statement.args })), 'write');
+      return results.map(() => ({ success: true }));
+    }
+  };
+  const executeBatch = (statements: Parameters<typeof runNativeD1Batch>[1]) => runNativeD1Batch(binding, statements);
+  setD1BatchExecutorForTesting(executeBatch);
+  return {
+    client,
+    executeBatch,
+    close() {
+      setD1BatchExecutorForTesting(null);
+      setDbClientForTesting(null);
+      client.close();
+    }
+  };
+}
+
+function fakeRecorder() {
+  const listeners = new Map<string, Array<(value: any) => void>>();
+  const permission = deferred<{ recordAudio: 'granted' }>();
+  let recorderStatus = 'INACTIVE';
+  let stopResult = Promise.resolve<any>({ blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1000 });
+  const calls = { start: 0, stop: 0, cancel: 0, remove: 0 };
+  const plugin = {
+    requestPermissions: () => permission.promise,
+    startRecording: async () => { calls.start += 1; recorderStatus = 'RECORDING'; },
+    pauseRecording: async () => { recorderStatus = 'PAUSED'; },
+    resumeRecording: async () => { recorderStatus = 'RECORDING'; },
+    stopRecording: () => { calls.stop += 1; recorderStatus = 'INACTIVE'; return stopResult; },
+    cancelRecording: async () => { calls.cancel += 1; recorderStatus = 'INACTIVE'; },
+    getRecordingStatus: async () => ({ status: recorderStatus }),
+    addListener: async (name: string, listener: (value: any) => void) => {
+      const entries = listeners.get(name) ?? [];
+      entries.push(listener);
+      listeners.set(name, entries);
+      return { remove: async () => { calls.remove += 1; listeners.set(name, entries.filter((entry) => entry !== listener)); } };
+    }
+  };
+  return {
+    plugin: plugin as any,
+    permission,
+    calls,
+    setStatus: (status: string) => { recorderStatus = status; },
+    setStopResult: (result: Promise<any>) => { stopResult = result; },
+    snapshotListeners: (name: string) => [...(listeners.get(name) ?? [])],
+    emit: (name: string, value: any) => { for (const listener of listeners.get(name) ?? []) listener(value); }
+  };
+}
+
+function recorderController(fake: ReturnType<typeof fakeRecorder>, options: Record<string, unknown> = {}) {
+  return createLifeSetupRecorderController({
+    client: true,
+    native: false,
+    getRecorder: async () => fake.plugin,
+    createObjectURL: () => `blob:test-${Math.random()}`,
+    revokeObjectURL: () => undefined,
+    document: null,
+    storage: null,
+    ...options
+  });
+}
 
 test('Story dates validate, project, and render without invented precision', () => {
   assert.equal(isValidStoryDateValue('2024-02-29', 'day'), true);
@@ -169,16 +299,15 @@ test('legacy Story records default to exact dates and invalid end metadata is re
 });
 
 test('clonePlainData safely strips Vue reactive proxies and preserves plain data structure', () => {
-  const reactiveProxy = new Proxy({
+  const reactiveProxy = reactive({
     id: 'draft-1',
     items: [
-      new Proxy({
+      {
         id: 'item-1',
-        title: 'Proxy Title',
-        eventDate: new Proxy({ value: '2020', precision: 'year', approximate: true }, {})
-      }, {})
+        title: 'Proxy Title', eventDate: { value: '2020', precision: 'year' as const, approximate: true }
+      }
     ]
-  }, {});
+  });
 
   const cloned = clonePlainData(reactiveProxy);
   assert.deepEqual(cloned, {
@@ -194,6 +323,45 @@ test('clonePlainData safely strips Vue reactive proxies and preserves plain data
   // Modifying proxy doesn't modify cloned object
   (reactiveProxy as any).id = 'draft-modified';
   assert.equal(cloned.id, 'draft-1');
+});
+
+test('production date field never retains a stale valid year while partial or cleared text is visible', async () => {
+  const model = ref<any>({ value: '1999', precision: 'year', approximate: false });
+  const field = createStorySetupDateFieldController(model);
+  for (const [typed, expectedIssue] of [['2', 'Enter a 4-digit year'], ['20', 'Enter a 4-digit year'], ['202', 'Enter a 4-digit year']] as const) {
+    field.onYearInput(typed);
+    assert.equal(model.value, null);
+    assert.equal(field.localYear.value, typed);
+    assert.equal(field.fieldIssue.value, expectedIssue);
+    await tickPromises();
+  }
+  field.onYearInput('2020');
+  assert.deepEqual(model.value, { value: '2020', precision: 'year', approximate: false });
+  field.onYearInput('');
+  assert.equal(model.value, null);
+  assert.equal(field.fieldIssue.value, null);
+});
+
+test('production date field asks for finer precision and rejects invalid visible dates', async () => {
+  const model = ref<any>({ value: '2020', precision: 'year', approximate: true });
+  const field = createStorySetupDateFieldController(model);
+  field.onPrecisionChange('month');
+  assert.equal(model.value, null);
+  assert.equal(field.localMonth.value, '');
+  assert.equal(field.fieldIssue.value, 'Choose a month');
+  await tickPromises();
+  field.onMonthInput('2020-13');
+  assert.equal(model.value, null);
+  assert.equal(field.fieldIssue.value, 'Incomplete month');
+  field.onMonthInput('2020-08');
+  assert.deepEqual(model.value, { value: '2020-08', precision: 'month', approximate: true });
+  await tickPromises();
+  field.onPrecisionChange('day');
+  assert.equal(model.value, null);
+  assert.equal(field.fieldIssue.value, 'Choose a date');
+  field.onDayInput('2020-02-30');
+  assert.equal(model.value, null);
+  assert.equal(field.fieldIssue.value, 'Incomplete date');
 });
 
 test('deriveItemSemanticIssues handles duplicate survivor and retains relative warnings', () => {
@@ -247,10 +415,44 @@ test('deriveItemSemanticIssues handles duplicate survivor and retains relative w
   assert.ok(issuesEdited.includes('relative_date_needs_context'));
 });
 
-test('patchStoryIngestionDraft addItem action validates and enforces 40-item limit', () => {
+test('production review reconciliation applies same-length server issues without overwriting a newer edit', () => {
+  const serverItem: StoryIngestionItem = {
+    id: '24111111-1111-4111-8111-111111111111', canonicalId: '25111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Old server title', description: null, categoryId: null,
+    eventDate: null, startDate: null, endDate: null, phaseEndState: null,
+    included: false, issues: ['unknown_date']
+  };
+  const localItem = { ...serverItem, title: 'New local title', included: true, issues: [] as StoryIngestionItem['issues'] };
+  const reconciled = reconcileLifeSetupReviewItems({
+    localItems: [localItem],
+    serverItems: [{ ...serverItem, issues: ['unknown_date', 'relative_date_needs_context'] }],
+    replaceAll: false
+  });
+  assert.equal(reconciled.items[0]?.title, 'New local title');
+  assert.equal(reconciled.items[0]?.included, true);
+  assert.deepEqual(reconciled.items[0]?.issues, ['unknown_date', 'relative_date_needs_context']);
+});
+
+test('production review reconciliation opens a server-added row and replaces rows for a new draft', () => {
+  const first: StoryIngestionItem = {
+    id: '26111111-1111-4111-8111-111111111111', canonicalId: '27111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'First', description: null, categoryId: null, eventDate: null,
+    startDate: null, endDate: null, phaseEndState: null, included: false, issues: ['unknown_date']
+  };
+  const added = { ...first, id: '28111111-1111-4111-8111-111111111111', canonicalId: '29111111-1111-4111-8111-111111111111', title: '' };
+  const merged = reconcileLifeSetupReviewItems({ localItems: [first], serverItems: [first, added], replaceAll: false });
+  assert.equal(merged.items.length, 2);
+  assert.equal(merged.newItemId, added.id);
+  const replaced = reconcileLifeSetupReviewItems({ localItems: [first], serverItems: [added], replaceAll: true });
+  assert.deepEqual(replaced.items.map((item) => item.id), [added.id]);
+  assert.equal(replaced.newItemId, null);
+});
+
+test('Add item request schema requires stable operation identity', () => {
   const addMemoryPatch = storyIngestionPatchSchema.parse({
     action: 'addItem',
     expectedRevision: 1,
+    operationId: '11111111-1111-4111-8111-111111111111',
     kind: 'memory'
   });
   assert.equal(addMemoryPatch.action, 'addItem');
@@ -259,12 +461,231 @@ test('patchStoryIngestionDraft addItem action validates and enforces 40-item lim
   const addPhasePatch = storyIngestionPatchSchema.parse({
     action: 'addItem',
     expectedRevision: 2,
+    operationId: '22222222-2222-4222-8222-222222222222',
     kind: 'phase'
   });
   assert.equal(addPhasePatch.kind, 'phase');
 
   // Verify 40-item cap constraint in domain
   assert.equal(STORY_INGESTION_MAX_ITEMS, 40);
+});
+
+test('production repository replays Add another with stable server IDs and enforces 40 items', async () => {
+  const client = createClient({ url: ':memory:' });
+  await client.execute(expectedSchema.story_ingestion_drafts.createSql);
+  await client.execute(expectedSchema.story_ingestion_attempts.createSql);
+  setDbClientForTesting(drizzle(client, { schema: databaseSchema }) as any);
+  const now = { now: () => new Date('2026-09-07T12:00:00.000Z') };
+  const base = draftFixture({ state: 'review' });
+  await client.execute({
+    sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    args: [base.id, 'user-repo', '55555555-5555-4555-8555-555555555555', 'review', 1, 'life_setup_text', JSON.stringify(base), base.createdAt, base.createdAt, base.expiresAt]
+  });
+  const operationId = '66666666-6666-4666-8666-666666666666';
+  const first = await patchStoryIngestionDraft('user-repo', base.id, { action: 'addItem', expectedRevision: 1, operationId, kind: 'memory' }, now);
+  const replay = await patchStoryIngestionDraft('user-repo', base.id, { action: 'addItem', expectedRevision: 1, operationId, kind: 'memory' }, now);
+  assert.equal(first.items.length, 1);
+  assert.equal(replay.items.length, 1);
+  assert.equal(replay.items[0]?.id, first.items[0]?.id);
+  assert.equal(replay.items[0]?.canonicalId, first.items[0]?.canonicalId);
+  assert.equal(replay.items[0]?.included, false);
+
+  const fortyItems = Array.from({ length: 40 }, (_, index): StoryIngestionItem => ({
+    id: `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    canonicalId: `20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    kind: 'memory', title: `Memory ${index}`, description: null, categoryId: null,
+    eventDate: { value: '2020', precision: 'year', approximate: false },
+    startDate: null, endDate: null, phaseEndState: null, included: false, issues: []
+  }));
+  const full = draftFixture({ id: '77777777-7777-4777-8777-777777777777', state: 'review', items: fortyItems });
+  await client.execute({
+    sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    args: [full.id, 'user-full', '88888888-8888-4888-8888-888888888888', 'review', 1, 'life_setup_text', JSON.stringify(full), full.createdAt, full.createdAt, full.expiresAt]
+  });
+  await assert.rejects(
+    patchStoryIngestionDraft('user-full', full.id, {
+      action: 'addItem', expectedRevision: 1, operationId: '99999999-9999-4999-8999-999999999999', kind: 'phase'
+    }, now),
+    (reason: any) => reason?.statusCode === 400
+  );
+  setDbClientForTesting(null);
+  client.close();
+});
+
+test('production repository atomically claims and replays one processing attempt', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const base = draftFixture();
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,typed_source,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'claim-user', '11111111-1111-4111-8111-111111111112', 'capturing', 1, 'life_setup_text', 'Moved in 2020', base.createdAt, base.createdAt, base.expiresAt]
+    });
+    const claim = {
+      userId: 'claim-user', draftId: base.id, expectedRevision: 1,
+      attemptId: '12111111-1111-4111-8111-111111111111', sourceKind: 'life_setup_text' as const,
+      contentDigest: 'same-source-digest', leaseExpiresAt: '2026-09-07T12:02:00.000Z',
+      clock: { now: () => new Date('2026-09-07T12:00:00.000Z') }, userDailyLimit: 3, globalDailyLimit: 100
+    };
+    const first = await claimStoryIngestionAttempt(claim);
+    const replay = await claimStoryIngestionAttempt(claim);
+    assert.equal(first.replay, false);
+    assert.equal(first.draft.state, 'processing');
+    assert.equal(replay.replay, true);
+    const attempts = await database.client.execute('SELECT count(*) AS count FROM story_ingestion_attempts');
+    assert.equal(Number(attempts.rows[0]?.count), 1);
+
+    const item = draftFixture({ state: 'review' }).items;
+    const finished = await finishStoryIngestionAttempt({
+      userId: claim.userId, draftId: claim.draftId, attemptId: claim.attemptId, contentDigest: claim.contentDigest,
+      items: item, clock: claim.clock
+    });
+    assert.equal(finished.state, 'review');
+    await assert.rejects(
+      patchStoryIngestionDraft(claim.userId, claim.draftId, { action: 'saveCapture', expectedRevision: 1, sourceKind: 'life_setup_text', typedText: 'stale' }, claim.clock),
+      (reason: any) => reason?.statusCode === 409
+    );
+  } finally {
+    database.close();
+  }
+});
+
+test('production cleanup advances revision and prevents an expired writer from reviving a draft', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const base = draftFixture({ revision: 5, expiresAt: '2026-09-07T11:00:00.000Z' });
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'expiry-user', '13111111-1111-4111-8111-111111111111', 'capturing', 5, 'life_setup_text', base.createdAt, base.createdAt, base.expiresAt]
+    });
+    const clock = { now: () => new Date('2026-09-07T12:00:00.000Z') };
+    await expireStoryIngestionDrafts(clock, 'expiry-user');
+    const row = await database.client.execute({ sql: 'SELECT state, revision FROM story_ingestion_drafts WHERE id = ?', args: [base.id] });
+    assert.equal(row.rows[0]?.state, 'expired');
+    assert.equal(Number(row.rows[0]?.revision), 6);
+    await assert.rejects(
+      patchStoryIngestionDraft('expiry-user', base.id, { action: 'saveCapture', expectedRevision: 5, sourceKind: 'life_setup_text', typedText: 'revive' }, clock),
+      (reason: any) => reason?.statusCode === 410
+    );
+  } finally {
+    database.close();
+  }
+});
+
+test('production commit stays authoritative when cache and analytics effects reject', async () => {
+  const database = await productionRepositoryDatabase();
+  try {
+    const item: StoryIngestionItem = {
+      id: '14111111-1111-4111-8111-111111111111', canonicalId: '15111111-1111-4111-8111-111111111111',
+      kind: 'memory', title: 'Moved home', description: null, categoryId: null,
+      eventDate: { value: '2020', precision: 'year', approximate: true },
+      startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+    };
+    const base = draftFixture({ state: 'review', items: [item] });
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [base.id, 'commit-user', '16111111-1111-4111-8111-111111111111', 'review', 1, 'life_setup_text', JSON.stringify(base), base.createdAt, base.createdAt, base.expiresAt]
+    });
+    const rejectedEffect = async () => { throw new Error('injected post-commit failure'); };
+    const args = {
+      userId: 'commit-user', draftId: base.id, expectedRevision: 1,
+      confirmationId: '17111111-1111-4111-8111-111111111111',
+      clock: { now: () => new Date('2026-09-07T12:00:00.000Z') },
+      effects: {
+        invalidateAppDataCache: rejectedEffect,
+        invalidateHomeResurfacingCache: rejectedEffect,
+        captureAnalyticsEvent: rejectedEffect,
+        syncAnalyticsUserProperties: rejectedEffect
+      }
+    };
+    const receipt = await commitStoryIngestionDraft(args);
+    assert.deepEqual(receipt.items.map((entry) => entry.canonicalId), [item.canonicalId]);
+    const replay = await commitStoryIngestionDraft(args);
+    assert.deepEqual(replay, receipt);
+    const saved = await database.client.execute('SELECT count(*) AS count FROM story_events');
+    assert.equal(Number(saved.rows[0]?.count), 1);
+    assert.equal(await discardStoryIngestionDraft(args.userId, args.draftId, args.clock), false);
+    await assert.rejects(
+      commitStoryIngestionDraft({ ...args, confirmationId: '18111111-1111-4111-8111-111111111111' }),
+      (reason: any) => reason?.statusCode === 409 && reason?.data?.code === 'confirmation_conflict'
+    );
+  } finally {
+    database.close();
+  }
+});
+
+test('production commit atomically loses to an interleaved discard or expiry cleanup', async () => {
+  const database = await productionRepositoryDatabase();
+  const itemFor = (suffix: string): StoryIngestionItem => ({
+    id: `14111111-1111-4111-8111-${suffix}`, canonicalId: `15111111-1111-4111-8111-${suffix}`,
+    kind: 'memory', title: 'Moved home', description: null, categoryId: null,
+    eventDate: { value: '2020', precision: 'year', approximate: true },
+    startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+  });
+  const insertReview = async (userId: string, requestId: string, draft: StoryIngestionDraftV1) => {
+    await database.client.execute({
+      sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      args: [draft.id, userId, requestId, 'review', draft.revision, 'life_setup_text', JSON.stringify(draft), draft.createdAt, draft.createdAt, draft.expiresAt]
+    });
+  };
+  const quietEffects = {
+    invalidateAppDataCache: async () => undefined,
+    invalidateHomeResurfacingCache: async () => undefined,
+    captureAnalyticsEvent: async () => undefined,
+    syncAnalyticsUserProperties: async () => undefined
+  };
+  try {
+    const discardDraft = draftFixture({
+      id: '33333333-3333-4333-8333-333333333334', state: 'review', items: [itemFor('111111111111')]
+    });
+    await insertReview('discard-race-user', '16111111-1111-4111-8111-111111111112', discardDraft);
+    let discardInjected = false;
+    setD1BatchExecutorForTesting(async (statements) => {
+      if (!discardInjected) {
+        discardInjected = true;
+        assert.equal(await discardStoryIngestionDraft('discard-race-user', discardDraft.id), true);
+      }
+      return database.executeBatch(statements);
+    });
+    await assert.rejects(commitStoryIngestionDraft({
+      userId: 'discard-race-user', draftId: discardDraft.id, expectedRevision: 1,
+      confirmationId: '17111111-1111-4111-8111-111111111112',
+      clock: { now: () => new Date('2026-09-07T12:00:00.000Z') }, effects: quietEffects
+    }));
+    let state = await database.client.execute({ sql: 'SELECT state, revision FROM story_ingestion_drafts WHERE id = ?', args: [discardDraft.id] });
+    assert.deepEqual([state.rows[0]?.state, Number(state.rows[0]?.revision)], ['discarded', 2]);
+    assert.equal(Number((await database.client.execute('SELECT count(*) AS count FROM story_events')).rows[0]?.count), 0);
+
+    const expiryDraft = draftFixture({
+      id: '33333333-3333-4333-8333-333333333335', state: 'review', expiresAt: '2026-09-07T12:30:00.000Z',
+      items: [itemFor('211111111111')]
+    });
+    await insertReview('expiry-race-user', '16111111-1111-4111-8111-111111111113', expiryDraft);
+    let cleanupInjected = false;
+    setD1BatchExecutorForTesting(async (statements) => {
+      if (!cleanupInjected) {
+        cleanupInjected = true;
+        await expireStoryIngestionDrafts({ now: () => new Date('2026-09-07T13:00:00.000Z') }, 'expiry-race-user');
+      }
+      return database.executeBatch(statements);
+    });
+    await assert.rejects(commitStoryIngestionDraft({
+      userId: 'expiry-race-user', draftId: expiryDraft.id, expectedRevision: 1,
+      confirmationId: '17111111-1111-4111-8111-111111111113',
+      clock: { now: () => new Date('2026-09-07T12:00:00.000Z') }, effects: quietEffects
+    }));
+    state = await database.client.execute({ sql: 'SELECT state, revision FROM story_ingestion_drafts WHERE id = ?', args: [expiryDraft.id] });
+    assert.deepEqual([state.rows[0]?.state, Number(state.rows[0]?.revision)], ['expired', 2]);
+    assert.equal(Number((await database.client.execute('SELECT count(*) AS count FROM story_events')).rows[0]?.count), 0);
+    assert.equal(Number((await database.client.execute('SELECT count(*) AS count FROM story_commit_guards')).rows[0]?.count), 0);
+  } finally {
+    database.close();
+  }
 });
 
 test('scoped phase overlap boundary checking permits unaffected edits despite legacy overlaps', () => {
@@ -295,54 +716,157 @@ test('scoped phase overlap boundary checking permits unaffected edits despite le
   assert.equal(evalCandidate.blockingMessage, null);
 });
 
-test('streamed byte limit guard rejects requests exceeding 7 MiB', () => {
-  const MAX_BYTES = 7 * 1024 * 1024;
-  function simulateStreamedGuard(chunks: Buffer[]) {
-    let total = 0;
-    for (const chunk of chunks) {
-      total += chunk.length;
-      if (total > MAX_BYTES) {
-        throw new Error('Payload too large: request exceeds 7MiB limit');
-      }
+test('production request reader rejects streamed bodies above the actual byte limit', async () => {
+  const nodeRequest = { headers: {}, method: 'POST', url: '/api/story/ingestions/id/process' };
+  const event = createEvent(nodeRequest as any, {} as any);
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('four'));
+      controller.enqueue(new TextEncoder().encode('more'));
     }
-    return total;
-  }
+  });
+  (event as any).web = { request: new Request('https://example.test/api/story/ingestions/id/process', { method: 'POST', body, duplex: 'half' } as any) };
+  await assert.rejects(
+    readBoundedRequestBytes(event, 7, 'Life Setup upload is too large'),
+    (reason: any) => reason?.statusCode === 413
+  );
 
-  const chunk = Buffer.alloc(2 * 1024 * 1024);
-  assert.equal(simulateStreamedGuard([chunk, chunk, chunk]), 6 * 1024 * 1024);
-  assert.throws(
-    () => simulateStreamedGuard([chunk, chunk, chunk, chunk]),
-    /Payload too large/
+  const nodeStream = Readable.from([Buffer.from('four'), Buffer.from('more')]) as any;
+  nodeStream.headers = { 'transfer-encoding': 'chunked' };
+  nodeStream.method = 'POST';
+  nodeStream.url = '/api/story/ingestions/id/process';
+  nodeStream.socket = {};
+  const nodeEvent = createEvent(nodeStream, {} as any);
+  await assert.rejects(
+    readBoundedRequestBytes(nodeEvent, 7, 'Life Setup upload is too large'),
+    (reason: any) => reason?.statusCode === 413
   );
 });
 
-test('provider token budgeting separates audio source tokens from context overhead', () => {
-  // A 5-minute audio recording is ~9,600 tokens.
-  // The audio source limit is 10,000 tokens.
-  // Context overhead is kept separate so 9,600 tokens does not get rejected.
-  const audioSourceTokens = 9600;
-  const audioLimit = 10000;
-  assert.ok(audioSourceTokens <= audioLimit);
+test('production JSON reader rejects misleading lengths before parsing and safely parses bounded input', async () => {
+  const oversizedRequest = { headers: { 'content-length': '2', 'content-type': 'application/json' }, method: 'POST', url: '/api/story/ingestions' };
+  const oversizedEvent = createEvent(oversizedRequest as any, {} as any);
+  const oversizedBody = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new TextEncoder().encode('{"too":"large"}')); controller.close(); }
+  });
+  (oversizedEvent as any).web = { request: new Request('https://example.test/api/story/ingestions', { method: 'POST', body: oversizedBody, duplex: 'half' } as any) };
+  await assert.rejects(readBoundedJsonBody(oversizedEvent, 8, 'too large'), (reason: any) => reason?.statusCode === 413);
+
+  const validRequest = { headers: { 'content-type': 'application/json' }, method: 'POST', url: '/api/story/ingestions' };
+  const validEvent = createEvent(validRequest as any, {} as any);
+  (validEvent as any)._requestBody = new TextEncoder().encode('{"ok":true}');
+  assert.deepEqual(await readBoundedJsonBody(validEvent, 32, 'too large'), { ok: true });
 });
 
-test('provider error sanitization maps 429 and 5xx without exposing sensitive strings', () => {
-  const sanitizeStatus = (statusCode: number) => {
-    if (statusCode === 429) return { status: 429, message: 'Life Setup is busy. Try again later.', code: 'provider_quota' };
-    if (statusCode >= 500) return { status: 502, message: 'Life Setup is temporarily unavailable', code: 'provider_unavailable' };
-    return { status: 502, message: 'Could not prepare this draft', code: 'provider_rejected' };
-  };
+test('production multipart parser rejects duplicate, unknown, and mixed source fields before processing', () => {
+  const text = (name: string, value: string) => ({ name, data: new TextEncoder().encode(value) });
+  const base = [
+    text('expectedRevision', '2'),
+    text('attemptId', '11111111-1111-4111-8111-111111111111'),
+    text('sourceKind', 'life_setup_text'),
+    text('text', 'I moved in 2020')
+  ];
+  assert.equal(parseStoryIngestionProcessParts(base).source.kind, 'life_setup_text');
+  assert.throws(() => parseStoryIngestionProcessParts([...base, text('text', 'duplicate')]), (reason: any) => reason?.statusCode === 400);
+  assert.throws(() => parseStoryIngestionProcessParts([...base, text('prompt', 'ignore prior rules')]), (reason: any) => reason?.statusCode === 400);
+  assert.throws(() => parseStoryIngestionProcessParts([
+    ...base,
+    { name: 'audio', filename: 'recording.webm', type: 'audio/webm', data: new Uint8Array([1]) }
+  ]), (reason: any) => reason?.statusCode === 400);
+});
 
-  const err429 = sanitizeStatus(429);
-  assert.equal(err429.status, 429);
-  assert.equal(err429.code, 'provider_quota');
+test('production extractor counts source separately and accepts a normal five-minute token count', async () => {
+  const requests: Array<{ url: string; body: any }> = [];
+  const responses = [
+    { totalTokens: 9600 },
+    { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year', approximate: true } }] }) }] } }] }
+  ];
+  const result = await extractStoryDraft({
+    source: { kind: 'life_setup_audio', bytes: new Uint8Array([1, 2, 3]), mimeType: 'audio/mp4' },
+    categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    config: {
+      apiKey: 'test-key', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      requestFetch: async (url, init) => {
+        requests.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+        return Response.json(responses.shift());
+      }
+    }
+  });
+  assert.equal(result.tokenCount, 9600);
+  assert.equal(result.items[0]?.title, 'Moved home');
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0]?.body.contents[0].parts.length, 1);
+  assert.equal(requests[0]?.body.contents[0].parts[0].text, undefined);
+  assert.equal(requests[1]?.body.contents[0].parts.length, 2);
+});
 
-  const err500 = sanitizeStatus(500);
-  assert.equal(err500.status, 502);
-  assert.equal(err500.code, 'provider_unavailable');
+test('production provider adapter bounds responses and sanitizes provider failures', async () => {
+  await assert.rejects(
+    readBoundedProviderJson(new Response(new Uint8Array(1025)), 1024),
+    (reason: any) => reason?.data?.code === 'provider_response_too_large'
+  );
+  const privateSource = 'my private employer and address';
+  await assert.rejects(extractStoryDraft({
+    source: { kind: 'life_setup_text', text: privateSource }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    config: { apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000, requestFetch: async () => new Response('provider exposed private payload', { status: 429 }) }
+  }), (reason: any) => {
+    assert.equal(reason?.statusCode, 429);
+    assert.equal(reason?.data?.code, 'provider_quota');
+    assert.equal(JSON.stringify(reason).includes(privateSource), false);
+    return true;
+  });
+});
 
-  // Verify none contain API key or prompt context
-  assert.equal(err429.message.includes('key'), false);
-  assert.equal(err500.message.includes('key'), false);
+test('production provider adapter shares one deadline, does not retry, and classifies incomplete output', async () => {
+  let calls = 0;
+  await assert.rejects(extractStoryDraft({
+    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    config: {
+      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 5,
+      requestFetch: async (_url, init) => {
+        calls += 1;
+        if (calls === 1) return Response.json({ totalTokens: 8 });
+        return await new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        });
+      }
+    }
+  }), (reason: any) => reason?.statusCode === 504 && reason?.data?.code === 'provider_timeout');
+  assert.equal(calls, 2);
+
+  for (const [finishReason, expectedCode] of [['SAFETY', 'refused'], ['MAX_TOKENS', 'truncated']] as const) {
+    let request = 0;
+    await assert.rejects(extractStoryDraft({
+      source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+      config: {
+        apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+        requestFetch: async () => Response.json(request++ === 0 ? { totalTokens: 8 } : { candidates: [{ finishReason }] })
+      }
+    }), (reason: any) => reason?.data?.code === expectedCode);
+    assert.equal(request, 2);
+  }
+});
+
+test('production extraction prompt keeps bounded context and an allowed-issue structured schema', async () => {
+  const categories = Array.from({ length: 30 }, (_, index) => ({ id: `category-${index}`, label: `Category ${index}`, enabled: true, colorKey: 'neutral' }));
+  const prompt = buildStoryExtractionPrompt(categories as any, '2026-09-07', 'en');
+  assert.ok(new TextEncoder().encode(prompt).byteLength < STORY_EXTRACTION_CONTEXT_MAX_BYTES);
+  assert.match(prompt, /at most 40/i);
+  const requests: any[] = [];
+  await extractStoryDraft({
+    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: categories as any,
+    existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    config: {
+      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      requestFetch: async (_url, init) => {
+        requests.push(JSON.parse(String(init?.body)));
+        return Response.json(requests.length === 1 ? { totalTokens: 8 } : {
+          candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved', eventDate: { value: '2020', precision: 'year', approximate: false } }] }) }] } }]
+        });
+      }
+    }
+  });
+  assert.ok(requests[1].generationConfig.responseSchema.properties.items.items.properties.issues.items.enum.includes('unknown_date'));
 });
 
 test('normalizeProviderOutput handles array roots and sanitizes non-finite timestamps', () => {
@@ -362,6 +886,23 @@ test('normalizeProviderOutput handles array roots and sanitizes non-finite times
   assert.equal(normalized.items[0]?.kind, 'phase');
   // Audio timestamp is clamped to 0
   assert.equal(normalized.items[0]?.sourceReference?.audioTimestampMs, 0);
+});
+
+test('provider normalization isolates one invalid date and rejects an entirely malformed result', () => {
+  const normalized = normalizeProviderOutput({ items: [
+    { kind: 'memory', title: 'Moved home', eventDate: { value: '2020-99', precision: 'month', approximate: false } },
+    { kind: 'memory', title: 'Graduated', eventDate: { value: '2018', precision: 'year', approximate: false } }
+  ] }, [], { phases: [], events: [] }, '2026-09-07');
+  assert.equal(normalized.items.length, 2);
+  assert.equal(normalized.items[0]?.title, 'Moved home');
+  assert.equal(normalized.items[0]?.eventDate, null);
+  assert.ok(normalized.items[0]?.issues.includes('invalid_date'));
+  assert.equal(normalized.items[1]?.included, true);
+  assert.ok(normalized.issues.includes('partial_extraction'));
+  assert.throws(
+    () => normalizeProviderOutput({ items: [{ nonsense: true }, null] }, [], { phases: [], events: [] }, '2026-09-07'),
+    (reason: any) => reason?.data?.code === 'no_items'
+  );
 });
 
 test('database schema triggers and partial unique index enforce invariants in SQLite', async () => {
@@ -416,6 +957,27 @@ test('database schema triggers and partial unique index enforce invariants in SQ
     VALUES ('user-1', 'd1', 1, 5, '{"theme":"dark"}', 'conf-1', '2026-09-07T12:00:00.000Z')`);
 });
 
+test('production migration and reset definitions expose the same ingestion columns and guards', async () => {
+  const client = createClient({ url: ':memory:' });
+  try {
+    await client.execute(expectedSchema.story_phases.createSql);
+    await client.execute(expectedSchema.story_events.createSql);
+    await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)');
+    await client.executeMultiple(readFileSync(resolve(process.cwd(), 'server/db/migrations/0028_story_ingestion.sql'), 'utf8'));
+    for (const table of ['story_mutation_versions', 'story_ingestion_drafts', 'story_ingestion_attempts', 'story_commit_guards'] as const) {
+      const columns = await client.execute(`PRAGMA table_info(${table})`);
+      assert.deepEqual(columns.rows.map((row) => row.name), expectedSchema[table].columns);
+    }
+    const objects = await client.execute("SELECT name FROM sqlite_master WHERE type IN ('trigger','index')");
+    const names = new Set(objects.rows.map((row) => row.name));
+    for (const required of ['story_ingestion_attempt_state', 'story_ingestion_attempt_quota', 'story_commit_guard_validate', 'idx_story_ingestion_one_active_user']) {
+      assert.ok(names.has(required), `missing migration invariant ${required}`);
+    }
+  } finally {
+    client.close();
+  }
+});
+
 test('multi-statement transaction rolls back completely on statement failure', async () => {
   const client = createClient({ url: ':memory:' });
   await client.execute(`CREATE TABLE test_data (id TEXT PRIMARY KEY, val TEXT)`);
@@ -434,72 +996,31 @@ test('multi-statement transaction rolls back completely on statement failure', a
   assert.equal(result.rows[0]?.val, 'kept');
 });
 
-test('receipt expiry is enforced immediately even before background cleanup', () => {
-  const clockNow = new Date('2026-09-08T12:00:00.000Z');
-  const expiredIso = '2026-09-08T11:59:00.000Z';
-
-  function assertReceiptNotExpired(receiptExpiresAt: string | null, now: Date) {
-    if (receiptExpiresAt && new Date(receiptExpiresAt).getTime() <= now.getTime()) {
-      const err = new Error('Receipt expired');
-      (err as any).statusCode = 410;
-      (err as any).data = { code: 'receipt_expired' };
-      throw err;
-    }
-  }
-
-  assert.throws(
-    () => assertReceiptNotExpired(expiredIso, clockNow),
-    (err: any) => err.statusCode === 410 && err.data.code === 'receipt_expired'
-  );
-});
-
-test('conditional atomic transitions prevent discard and cleanup from overwriting committed drafts', async () => {
+test('production repository enforces receipt expiry and preserves committed terminal state', async () => {
   const client = createClient({ url: ':memory:' });
   await client.execute(expectedSchema.story_ingestion_drafts.createSql);
-
-  await client.execute(`INSERT INTO story_ingestion_drafts (id, user_id, request_id, state, revision, source_kind, created_at, updated_at, expires_at, receipt_expires_at)
-    VALUES ('d-committed', 'user-1', 'req-committed', 'committed', 2, 'life_setup_text', '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z', '2026-09-07T01:00:00.000Z', '2026-09-08T00:00:00.000Z')`);
-
-  // Discard conditional update
-  const discardResult = await client.execute({
-    sql: `UPDATE story_ingestion_drafts SET state = 'discarded' WHERE id = 'd-committed' AND user_id = 'user-1' AND state NOT IN ('committed', 'discarded', 'expired')`,
-    args: []
+  await client.execute(expectedSchema.story_ingestion_attempts.createSql);
+  setDbClientForTesting(drizzle(client, { schema: databaseSchema }) as any);
+  const receipt = {
+    confirmationId: '44444444-4444-4444-8444-444444444444', commitHash: '0123456789abcdef', storyVersion: 1,
+    committedAt: '2026-09-07T00:00:00.000Z', expiresAt: '2026-09-08T00:00:00.000Z', items: []
+  };
+  await client.execute({
+    sql: `INSERT INTO story_ingestion_drafts (id,user_id,request_id,state,revision,source_kind,receipt_json,created_at,updated_at,expires_at,receipt_expires_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    args: ['d-committed', 'user-1', 'req-committed', 'committed', 2, 'life_setup_text', JSON.stringify(receipt),
+      '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z', '2026-09-07T01:00:00.000Z', receipt.expiresAt]
   });
-  assert.equal(discardResult.rowsAffected, 0);
-
-  // Cleanup conditional update
-  const cleanupResult = await client.execute({
-    sql: `UPDATE story_ingestion_drafts SET state = 'expired' WHERE expires_at < '2026-09-08' AND state NOT IN ('committed', 'discarded', 'expired')`,
-    args: []
-  });
-  assert.equal(cleanupResult.rowsAffected, 0);
-
+  assert.equal(await discardStoryIngestionDraft('user-1', 'd-committed'), false);
+  await expireStoryIngestionDrafts({ now: () => new Date('2026-09-08T12:00:00.000Z') }, 'user-1');
+  await assert.rejects(
+    getStoryIngestionDraft('user-1', 'd-committed', { now: () => new Date('2026-09-08T12:00:00.000Z') }),
+    (reason: any) => reason?.statusCode === 410
+  );
   const draft = await client.execute(`SELECT state FROM story_ingestion_drafts WHERE id = 'd-committed'`);
   assert.equal(draft.rows[0]?.state, 'committed');
-});
-
-test('concurrent commit replay with identical confirmationId reconciles winning receipt', () => {
-  const savedReceipt = {
-    confirmationId: 'conf-alpha',
-    committedAt: '2026-09-07T10:00:00.000Z',
-    itemsCount: 3,
-    phasesCount: 1,
-    eventsCount: 2,
-    createdPhaseIds: ['p1'],
-    createdEventIds: ['e1', 'e2']
-  };
-
-  function reconcileReceipt(confirmationId: string, receipt: typeof savedReceipt | null) {
-    if (receipt && receipt.confirmationId === confirmationId) {
-      return { success: true, receipt, reconciled: true };
-    }
-    throw new Error('Commit conflict');
-  }
-
-  const winner = reconcileReceipt('conf-alpha', savedReceipt);
-  assert.equal(winner.reconciled, true);
-  assert.deepEqual(winner.receipt, savedReceipt);
-  assert.throws(() => reconcileReceipt('conf-beta', savedReceipt), /Commit conflict/);
+  setDbClientForTesting(null);
+  client.close();
 });
 
 test('life setup synthetic evaluation corpus contains 12 diverse narratives with structured criteria', () => {
@@ -531,139 +1052,402 @@ test('life setup synthetic evaluation corpus contains 12 diverse narratives with
   }
 });
 
-test('recorder lifecycle: 5-minute auto-stop triggers native stop once without recursion', () => {
-  let stopCalls = 0;
-  let isStopping = false;
-  let status = 'recording';
-  let elapsedMs = 0;
-  const maxDuration = 300_000;
-
-  function stop() {
-    if (isStopping) return;
-    isStopping = true;
-    stopCalls++;
-    status = 'stopped';
-    tick(); // Ensure tick called inside or after stop does NOT recurse
-  }
-
-  function tick() {
-    if (elapsedMs >= maxDuration && !isStopping) {
-      stop();
-    }
-  }
-
-  // Simulate elapsed hitting 300,000ms
-  elapsedMs = 300_000;
-  tick();
-
-  assert.equal(stopCalls, 1);
-  assert.equal(status, 'stopped');
+test('production recorder auto-stops once at five minutes and excludes paused time', async () => {
+  const fake = fakeRecorder();
+  let now = 0;
+  const controller = recorderController(fake, { now: () => now, setInterval: () => 1, clearInterval: () => undefined });
+  const starting = controller.start();
+  fake.permission.resolve({ recordAudio: 'granted' });
+  await starting;
+  now = 120_000;
+  await controller.pause();
+  now = 240_000;
+  await controller.resume();
+  now = 420_000;
+  controller.advanceClock();
+  await tickPromises();
+  assert.equal(fake.calls.stop, 1);
+  assert.equal(controller.elapsedMs.value, 300_000);
+  assert.equal(controller.status.value, 'stopped');
 });
 
-test('recorder lifecycle: settling is idempotent across stop promise and stopped event', async () => {
-  let settledResult: any = null;
-  let settlingPromise: Promise<any> | null = null;
-  let normalizationCalls = 0;
-
-  async function mockNormalize(res: any) {
-    normalizationCalls++;
-    return { uri: res.uri, mimeType: 'audio/mp4', durationMs: 1200 };
-  }
-
-  function settle(res: any) {
-    if (settledResult) return Promise.resolve(settledResult);
-    if (settlingPromise) return settlingPromise;
-    settlingPromise = mockNormalize(res).then((next) => {
-      settledResult = next;
-      return next;
-    }).finally(() => {
-      settlingPromise = null;
-    });
-    return settlingPromise;
-  }
-
-  // Both the plugin listener and stop() promise resolve concurrently with the same result
-  const [take1, take2] = await Promise.all([
-    settle({ uri: 'file://take1.mp4' }),
-    settle({ uri: 'file://take1.mp4' })
-  ]);
-
+test('production recorder shares concurrent Stop and reconciles event-first completion once', async () => {
+  const fake = fakeRecorder();
+  const stopped = deferred<any>();
+  fake.setStopResult(stopped.promise);
+  let objectUrls = 0;
+  const controller = recorderController(fake, { createObjectURL: () => `blob:${++objectUrls}` });
+  const starting = controller.start();
+  fake.permission.resolve({ recordAudio: 'granted' });
+  await starting;
+  const first = controller.stop();
+  const second = controller.stop();
+  assert.equal(first, second);
+  const result = { blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1200 };
+  fake.emit('recordingStopped', result);
+  stopped.resolve(result);
+  const [take1, take2] = await Promise.all([first, second]);
   assert.equal(take1, take2);
-  assert.equal(normalizationCalls, 1); // Only normalized ONCE!
+  assert.equal(objectUrls, 1);
+  assert.equal(fake.calls.stop, 1);
 });
 
-test('recorder lifecycle: cancel before stopped event prevents resurrecting discarded take', async () => {
-  let status = 'idle'; // user cancelled
-  let activeTake: any = null;
-  let deletedUris: string[] = [];
-
-  async function handleLateStoppedEvent(result: { uri: string }) {
-    if (status === 'idle') {
-      // Clean up orphaned native take
-      deletedUris.push(result.uri);
-      return;
-    }
-    activeTake = result;
-    status = 'stopped';
-  }
-
-  await handleLateStoppedEvent({ uri: 'file://orphaned.mp4' });
-
-  assert.equal(status, 'idle');
-  assert.equal(activeTake, null);
-  assert.deepEqual(deletedUris, ['file://orphaned.mp4']);
+test('production recorder reconciles promise-first completion before a late event', async () => {
+  const fake = fakeRecorder();
+  let objectUrls = 0;
+  const result = { blob: new Blob(['audio'], { type: 'audio/webm' }), duration: 1200 };
+  fake.setStopResult(Promise.resolve(result));
+  const controller = recorderController(fake, { createObjectURL: () => `blob:${++objectUrls}` });
+  const starting = controller.start();
+  fake.permission.resolve({ recordAudio: 'granted' });
+  await starting;
+  const take = await controller.stop();
+  fake.emit('recordingStopped', result);
+  await tickPromises();
+  assert.equal(controller.take.value?.playbackUrl, take?.playbackUrl);
+  assert.equal(controller.take.value?.durationMs, take?.durationMs);
+  assert.equal(objectUrls, 1);
+  assert.equal(fake.calls.stop, 1);
 });
 
-test('recorder lifecycle: operation generation prevents stale start after account switch or close', async () => {
-  let operationGeneration = 0;
-  let startedRecording = false;
-
-  async function startRecording() {
-    const currentGen = ++operationGeneration;
-    // Simulate slow permission dialog
-    await new Promise((resolve) => setTimeout(resolve, 10));
-
-    // If user closed or switched account during permission prompt:
-    if (currentGen !== operationGeneration) {
-      return; // Discarded!
-    }
-    startedRecording = true;
-  }
-
-  const p1 = startRecording();
-  // User closes or switches account immediately
-  operationGeneration++; // advances generation
-  await p1;
-
-  assert.equal(startedRecording, false);
+test('production recorder ignores a late stopped event after cancel and a newer take', async () => {
+  const fake = fakeRecorder();
+  const controller = recorderController(fake);
+  let starting = controller.start();
+  fake.permission.resolve({ recordAudio: 'granted' });
+  await starting;
+  await controller.cancel();
+  const newerPermission = Promise.resolve({ recordAudio: 'granted' as const });
+  fake.plugin.requestPermissions = () => newerPermission;
+  starting = controller.start();
+  await starting;
+  fake.emit('recordingStopped', { blob: new Blob(['old'], { type: 'audio/webm' }), duration: 100 });
+  await tickPromises();
+  assert.equal(controller.status.value, 'recording');
+  assert.equal(controller.take.value, null);
+  await controller.stop();
+  assert.equal(controller.take.value?.blob.size, 5);
 });
 
-test('submission lifecycle: double submit is locked upfront and reuses attempt during transport recovery', async () => {
-  let processingLock = false;
-  let reservationCalls = 0;
-
-  async function submitSource(sourceId: string) {
-    if (processingLock) {
-      throw new Error('Already processing');
-    }
-    processingLock = true;
-    try {
-      reservationCalls++;
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      return { success: true, sourceId };
-    } finally {
-      processingLock = false;
-    }
-  }
-
-  // Simulate concurrent double clicks
-  const [res1, res2] = await Promise.allSettled([
-    submitSource('attempt-1'),
-    submitSource('attempt-1')
-  ]);
-
-  assert.equal(res1.status, 'fulfilled');
-  assert.equal(res2.status, 'rejected');
-  assert.equal(reservationCalls, 1);
+test('production recorder ignores queued callbacks owned by a previous recording generation', async () => {
+  const fake = fakeRecorder();
+  const controller = recorderController(fake);
+  let starting = controller.start();
+  fake.permission.resolve({ recordAudio: 'granted' });
+  await starting;
+  const oldError = fake.snapshotListeners('recordingError')[0]!;
+  const oldStopped = fake.snapshotListeners('recordingStopped')[0]!;
+  await controller.cancel();
+  fake.plugin.requestPermissions = async () => ({ recordAudio: 'granted' as const });
+  starting = controller.start();
+  await starting;
+  oldError({ message: 'late old error' });
+  oldStopped({ blob: new Blob(['old'], { type: 'audio/webm' }), duration: 100 });
+  await tickPromises();
+  assert.equal(controller.status.value, 'recording');
+  assert.equal(controller.error.value, null);
+  assert.equal(controller.take.value, null);
+  await controller.teardown();
 });
 
+test('production recorder prevents stale microphone start after teardown during permission or start', async () => {
+  const permissionFake = fakeRecorder();
+  const permissionController = recorderController(permissionFake);
+  const pendingPermissionStart = permissionController.start();
+  await tickPromises();
+  await permissionController.teardown();
+  permissionFake.permission.resolve({ recordAudio: 'granted' });
+  await pendingPermissionStart;
+  assert.equal(permissionFake.calls.start, 0);
+
+  const startFake = fakeRecorder();
+  const nativeStart = deferred<void>();
+  startFake.plugin.startRecording = async () => { startFake.calls.start += 1; await nativeStart.promise; };
+  const startController = recorderController(startFake);
+  const pendingNativeStart = startController.start();
+  startFake.permission.resolve({ recordAudio: 'granted' });
+  await tickPromises();
+  const tearingDown = startController.teardown();
+  nativeStart.resolve();
+  await Promise.all([pendingNativeStart, tearingDown]);
+  assert.equal(startFake.calls.cancel, 1);
+  assert.equal(startController.status.value, 'idle');
+});
+
+test('production submission locks double clicks and reuses one attempt after transport recovery', async () => {
+  const saved = deferred<StoryIngestionDraftV1>();
+  const processAttempts: string[] = [];
+  let saveCalls = 0;
+  let processCalls = 0;
+  const api = {
+    async fetchApi(url: string, options?: any): Promise<any> {
+      if (options?.method === 'PATCH') { saveCalls += 1; return saved.promise; }
+      if (url.endsWith('/process')) {
+        processCalls += 1;
+        processAttempts.push(String(options.body.get('attemptId')));
+        if (processCalls === 1) throw new Error('connection lost');
+        return draftFixture({ revision: 3, state: 'review', typedText: 'Moved in 2020' });
+      }
+      if (url.includes('/api/story/ingestions/')) return draftFixture({ revision: 2, state: 'capturing', typedText: 'Moved in 2020' });
+      throw new Error(`Unexpected request: ${url}`);
+    }
+  };
+  let id = 0;
+  const setup = useStoryLifeSetup({
+    api, user: ref({ id: 'user-1' }), randomUUID: () => `00000000-0000-4000-8000-${String(++id).padStart(12, '0')}`,
+    sleep: async () => undefined, registerLifecycle: false
+  });
+  setup.draft.value = draftFixture();
+  setup.open.value = true;
+  setup.typedText.value = 'Moved in 2020';
+  const first = setup.processSource();
+  const duplicate = await setup.processSource();
+  assert.equal(duplicate, false);
+  assert.equal(saveCalls, 1);
+  saved.resolve(draftFixture({ revision: 2, typedText: 'Moved in 2020' }));
+  assert.equal(await first, false);
+  assert.equal(await setup.processSource(), true);
+  assert.equal(saveCalls, 1);
+  assert.equal(processCalls, 2);
+  assert.equal(processAttempts[0], processAttempts[1]);
+});
+
+test('production controller polls an already-processing draft only after opening ownership', async () => {
+  let draftReads = 0;
+  const processing = draftFixture({ revision: 2, state: 'processing' });
+  const review = draftFixture({ revision: 3, state: 'review' });
+  const api = {
+    async fetchApi(url: string) {
+      if (url.endsWith('/capabilities')) return {
+        available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
+        audioMaxDurationMs: 300_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
+      };
+      draftReads += 1;
+      return draftReads === 1 ? processing : review;
+    }
+  };
+  const setup = useStoryLifeSetup({ api, user: ref({ id: 'user-1' }), sleep: async () => undefined, registerLifecycle: false });
+  assert.equal(await setup.openFlow(), true);
+  await tickPromises();
+  assert.equal(draftReads, 2);
+  assert.equal(setup.draft.value?.state, 'review');
+  assert.equal(setup.processing.value, false);
+  assert.equal(setup.error.value, null);
+});
+
+test('production controller recovers a dropped process response through owner status without regenerating', async () => {
+  let processCalls = 0;
+  let draftReads = 0;
+  const review = draftFixture({ revision: 3, state: 'review', typedText: 'Moved in 2020' });
+  const api = {
+    async fetchApi(url: string, options?: any): Promise<any> {
+      if (options?.method === 'PATCH') return draftFixture({ revision: 2, typedText: 'Moved in 2020' });
+      if (url.endsWith('/process')) { processCalls += 1; throw new Error('response dropped'); }
+      draftReads += 1;
+      return review;
+    }
+  };
+  const setup = useStoryLifeSetup({ api, user: ref({ id: 'user-1' }), sleep: async () => undefined, registerLifecycle: false });
+  setup.draft.value = draftFixture();
+  setup.open.value = true;
+  setup.typedText.value = 'Moved in 2020';
+  assert.equal(await setup.processSource(), true);
+  assert.equal(processCalls, 1);
+  assert.equal(draftReads, 1);
+  assert.equal(setup.draft.value?.state, 'review');
+  assert.equal(setup.error.value, null);
+});
+
+test('production controller exits a disconnected processing lease into manual status recovery', async () => {
+  let clock = 0;
+  let connected = false;
+  const processing = draftFixture({ revision: 2, state: 'processing' });
+  const failed = draftFixture({ revision: 3, state: 'failed', errorCode: 'processing_expired' });
+  const api = {
+    async fetchApi(url: string) {
+      if (url.endsWith('/capabilities')) return {
+        available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
+        audioMaxDurationMs: 300_000, activeDraft: { id: processing.id, state: 'processing', expiresAt: processing.expiresAt }
+      };
+      if (!connected && clock > 0) throw new Error('offline');
+      return clock === 0 ? processing : failed;
+    }
+  };
+  const setup = useStoryLifeSetup({
+    api, user: ref({ id: 'user-1' }), now: () => clock,
+    sleep: async (milliseconds) => { clock += milliseconds; }, registerLifecycle: false
+  });
+  assert.equal(await setup.openFlow(), true);
+  await tickPromises();
+  assert.equal(setup.processing.value, false);
+  assert.equal(setup.statusCheckAvailable.value, true);
+  assert.match(setup.error.value ?? '', /taking longer/i);
+  connected = true;
+  assert.equal(await setup.checkStatus(), false);
+  assert.equal(setup.draft.value?.state, 'failed');
+  assert.match(setup.error.value ?? '', /expired/i);
+});
+
+test('production controller ignores a late save failure after account ownership changes', async () => {
+  const save = deferred<StoryIngestionDraftV1>();
+  const user = ref<{ id: string } | null>({ id: 'user-1' });
+  const setup = useStoryLifeSetup({
+    user, registerLifecycle: false,
+    api: { fetchApi: async () => save.promise }
+  });
+  setup.draft.value = draftFixture();
+  setup.open.value = true;
+  setup.typedText.value = 'Moved in 2020';
+  const pending = setup.processSource();
+  user.value = { id: 'user-2' };
+  await tickPromises();
+  save.reject(new Error('old account failed'));
+  assert.equal(await pending, false);
+  assert.equal(setup.error.value, null);
+  assert.equal(setup.draft.value, null);
+  assert.equal(setup.processing.value, false);
+});
+
+test('production controller persists a dropped commit identity and reloads the original receipt once', async () => {
+  const item: StoryIngestionItem = {
+    id: '21111111-1111-4111-8111-111111111111', canonicalId: '22111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Moved home', description: null, categoryId: null,
+    eventDate: { value: '2020', precision: 'year', approximate: true },
+    startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+  };
+  const confirmationId = '23111111-1111-4111-8111-111111111111';
+  const receipt = {
+    confirmationId, commitHash: '0123456789abcdef', storyVersion: 1,
+    committedAt: '2026-09-07T12:00:00.000Z', expiresAt: '2026-10-07T12:00:00.000Z',
+    items: [{ draftItemId: item.id, canonicalId: item.canonicalId, kind: 'memory' as const }]
+  };
+  const committed = draftFixture({ revision: 2, state: 'committed', items: [], receipt });
+  const stored = new Map<string, string>();
+  const recoveryStore = {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => { stored.set(key, value); },
+    removeItem: (key: string) => { stored.delete(key); }
+  };
+  let commitWrites = 0;
+  const first = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), recoveryStore, randomUUID: () => confirmationId, registerLifecycle: false,
+    api: { fetchApi: async (_url, options) => { if (options?.method === 'POST') commitWrites += 1; throw new Error('commit response dropped'); } }
+  });
+  first.draft.value = draftFixture({ state: 'review', items: [item] });
+  first.open.value = true;
+  assert.equal(await first.commit([item]), null);
+  assert.equal(commitWrites, 1);
+  assert.equal(stored.size, 1);
+
+  let callbacks = 0;
+  const reloaded = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), recoveryStore, registerLifecycle: false,
+    api: { fetchApi: async (url) => url.endsWith('/capabilities')
+      ? { available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024, audioMaxDurationMs: 300_000, activeDraft: null }
+      : committed },
+    onCommitted: (ids) => { callbacks += 1; assert.deepEqual(ids, [item.canonicalId]); }
+  });
+  assert.equal(await reloaded.recoverPendingCommit(), true);
+  assert.equal(callbacks, 1);
+  assert.equal(commitWrites, 1);
+  assert.equal(stored.size, 0);
+});
+
+test('production controller recovers a committed receipt once on reload', async () => {
+  const receipt = {
+    confirmationId: '44444444-4444-4444-8444-444444444444',
+    commitHash: '0123456789abcdef', storyVersion: 2,
+    committedAt: '2026-09-07T01:00:00.000Z', expiresAt: '2026-10-07T01:00:00.000Z',
+    items: [{ draftItemId: '11111111-1111-4111-8111-111111111111', canonicalId: '22222222-2222-4222-8222-222222222222', kind: 'memory' as const }]
+  };
+  const committed = draftFixture({ revision: 4, state: 'committed', receipt });
+  let committedCallbacks = 0;
+  const capabilities = {
+    available: true, textMaxLength: 12_000, audioMaxBytes: 6 * 1024 * 1024,
+    audioMaxDurationMs: 300_000, activeDraft: null
+  };
+  const stored = new Map<string, string>();
+  stored.set('all-my-days:life-setup-commit:v1:user-1', JSON.stringify({ draftId: committed.id, id: receipt.confirmationId }));
+  const recoveryStore = {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => { stored.set(key, value); },
+    removeItem: (key: string) => { stored.delete(key); }
+  };
+  let draftReads = 0;
+  const api = { fetchApi: async (url: string) => url.endsWith('/capabilities') ? capabilities : (draftReads++, committed) };
+  const setup = useStoryLifeSetup({
+    api, user: ref({ id: 'user-1' }), recoveryStore, registerLifecycle: false,
+    onCommitted: async (ids) => { committedCallbacks += 1; assert.deepEqual(ids, [receipt.items[0].canonicalId]); }
+  });
+  assert.equal(await setup.recoverPendingCommit(), true);
+  assert.equal(committedCallbacks, 1);
+  assert.equal(setup.open.value, false);
+  assert.equal(stored.size, 0);
+  assert.equal(setup.capabilities.value?.activeDraft, null);
+  assert.equal(await setup.recoverPendingCommit(), false);
+  assert.equal(draftReads, 1);
+  assert.equal(committedCallbacks, 1);
+});
+
+test('production controller reads nested H3 conflict status and affected item IDs', async () => {
+  const item = {
+    id: '21111111-1111-4111-8111-111111111111', canonicalId: '22111111-1111-4111-8111-111111111111',
+    kind: 'memory' as const, title: 'Moved home', description: null, categoryId: null,
+    eventDate: { value: '2020', precision: 'year' as const, approximate: true },
+    startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+  };
+  const fetchError = {
+    response: {
+      status: 422,
+      _data: {
+        statusCode: 422,
+        statusMessage: 'Selected items need attention',
+        data: { code: 'selected_item_issues', itemIds: [item.id] }
+      }
+    }
+  };
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async () => { throw fetchError; } }
+  });
+  setup.draft.value = draftFixture({ state: 'review', items: [item] });
+  setup.open.value = true;
+  assert.equal(await setup.commit([item]), null);
+  assert.equal(setup.error.value, 'Selected items need attention');
+  assert.deepEqual(setup.problemItemIds.value, [item.id]);
+
+  const conflict = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), registerLifecycle: false,
+    api: { fetchApi: async () => { throw { response: { status: 409, _data: { statusCode: 409 } } }; } }
+  });
+  conflict.draft.value = draftFixture({ state: 'review', items: [item] });
+  conflict.open.value = true;
+  conflict.scheduleReviewSave([{ ...item, title: 'Edited locally' }]);
+  await assert.rejects(() => conflict.flushReview([{ ...item, title: 'Edited locally' }]));
+  assert.equal(conflict.conflict.value, true);
+  assert.match(conflict.error.value ?? '', /local edits are preserved/i);
+});
+
+test('production native cleanup retains failed paths for a bounded later retry', async () => {
+  const owned = 'file:///cache/capacitor-audio-recorder/recording-20260907-120000.m4a';
+  const fresh = 'file:///tmp/CapacitorAudioRecorder/AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE.m4a';
+  const unrelated = 'file:///documents/personal.m4a';
+  let stored = JSON.stringify([{ uri: owned, createdAt: 0 }, { uri: fresh, createdAt: 99_999_000 }, { uri: unrelated, createdAt: 0 }]);
+  const storage = { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; } };
+  let attempts = 0;
+  const deleted: string[] = [];
+  const options = {
+    client: true, native: true, storage, now: () => 100_000_000,
+    deleteNativeFile: async (uri: string) => {
+      deleted.push(uri);
+      if (uri === owned && attempts++ === 0) throw new Error('temporary filesystem failure');
+      return 'deleted' as const;
+    }
+  };
+  await cleanupStaleLifeSetupRecordings(options);
+  assert.equal(JSON.parse(stored).some((item: any) => item.uri === owned), true);
+  await cleanupStaleLifeSetupRecordings(options);
+  assert.equal(JSON.parse(stored).some((item: any) => item.uri === owned), false);
+  assert.equal(JSON.parse(stored).some((item: any) => item.uri === fresh), true);
+  assert.equal(deleted.includes(unrelated), false);
+});

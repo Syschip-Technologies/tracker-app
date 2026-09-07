@@ -3,6 +3,7 @@ import { createError } from 'h3';
 import {
   STORY_INGESTION_DRAFT_LIFETIME_MS,
   STORY_INGESTION_DRAFT_MAX_BYTES,
+  STORY_INGESTION_MAX_ITEMS,
   STORY_INGESTION_RECEIPT_LIFETIME_MS,
   hasBlockingStoryIngestionIssues,
   serializedStoryIngestionDraftBytes,
@@ -155,10 +156,12 @@ export async function expireStoryIngestionDrafts(clock: Clock = systemClock, use
   for (const row of expired) {
     await db.update(storyIngestionDrafts).set({
       state: 'expired', typedSource: null, draftJson: null, processingAttemptId: null,
-      processingDigest: null, processingLeaseExpiresAt: null, errorCode: null, updatedAt: now
+      processingDigest: null, processingLeaseExpiresAt: null, errorCode: null,
+      revision: sql`${storyIngestionDrafts.revision} + 1`, updatedAt: now
     }).where(and(
       eq(storyIngestionDrafts.id, row.id),
-      inArray(storyIngestionDrafts.state, ['capturing', 'processing', 'review', 'failed'])
+      inArray(storyIngestionDrafts.state, ['capturing', 'processing', 'review', 'failed']),
+      sql`${storyIngestionDrafts.expiresAt} <= ${now}`
     )).run();
   }
   const oldAttemptCutoff = new Date(clock.now().getTime() - STORY_INGESTION_RECEIPT_LIFETIME_MS).toISOString().slice(0, 10);
@@ -256,6 +259,16 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
     await expireStoryIngestionDrafts(clock, userId);
     throw createError({ statusCode: 410, statusMessage: 'Life Setup draft expired' });
   }
+  if (patch.action === 'addItem' && row.state === 'review') {
+    const current = mapDraftRow(row);
+    const replayedItem = current.items.find((item) => item.creationOperationId === patch.operationId);
+    if (replayedItem) {
+      if (replayedItem.kind !== (patch.kind ?? 'memory')) {
+        throw createError({ statusCode: 409, statusMessage: 'Add item operation was already used for another item type' });
+      }
+      return current;
+    }
+  }
   if (row.revision !== patch.expectedRevision) {
     throw createError({ statusCode: 409, statusMessage: 'Life Setup changed elsewhere', data: { code: 'revision_conflict' } });
   }
@@ -271,6 +284,7 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
     const newItem: StoryIngestionItem = {
       id: crypto.randomUUID(),
       canonicalId: crypto.randomUUID(),
+      creationOperationId: patch.operationId,
       kind,
       title: '',
       description: null,
@@ -302,7 +316,12 @@ export async function patchStoryIngestionDraft(userId: string, draftId: string, 
       if (nextItem.canonicalId !== previous.canonicalId) {
         throw createError({ statusCode: 400, statusMessage: 'Review item identity cannot be changed' });
       }
-      return { ...nextItem, canonicalId: previous.canonicalId, sourceReference: previous.sourceReference };
+      return {
+        ...nextItem,
+        canonicalId: previous.canonicalId,
+        creationOperationId: previous.creationOperationId,
+        sourceReference: previous.sourceReference
+      };
     });
     const items = await deriveReviewIssues(userId, submittedItems, now.slice(0, 10));
     const changedItems = items.filter((nextItem) => {
@@ -359,10 +378,11 @@ export async function discardStoryIngestionDraft(userId: string, draftId: string
   const updated = await getDb().update(storyIngestionDrafts).set({
     state: 'discarded', typedSource: null, draftJson: null, processingAttemptId: null,
     processingDigest: null, processingLeaseExpiresAt: null, errorCode: null,
-    revision: row.revision + 1, updatedAt: now
+    revision: sql`${storyIngestionDrafts.revision} + 1`, updatedAt: now
   }).where(and(
     eq(storyIngestionDrafts.id, draftId),
     eq(storyIngestionDrafts.userId, userId),
+    eq(storyIngestionDrafts.revision, row.revision),
     inArray(storyIngestionDrafts.state, ['capturing', 'processing', 'review', 'failed'])
   )).returning({ id: storyIngestionDrafts.id, state: storyIngestionDrafts.state }).get();
 
@@ -506,8 +526,20 @@ async function sha256(value: string) {
 
 export async function commitStoryIngestionDraft(args: {
   userId: string; draftId: string; expectedRevision: number; confirmationId: string; clock?: Clock;
+  effects?: Partial<{
+    invalidateAppDataCache: typeof invalidateAppDataCache;
+    invalidateHomeResurfacingCache: typeof invalidateHomeResurfacingCache;
+    captureAnalyticsEvent: typeof captureServerAnalyticsEvent;
+    syncAnalyticsUserProperties: typeof syncAnalyticsUserProperties;
+  }>;
 }): Promise<StoryIngestionReceipt> {
   const clock = args.clock ?? systemClock;
+  const effects = {
+    invalidateAppDataCache: args.effects?.invalidateAppDataCache ?? invalidateAppDataCache,
+    invalidateHomeResurfacingCache: args.effects?.invalidateHomeResurfacingCache ?? invalidateHomeResurfacingCache,
+    captureAnalyticsEvent: args.effects?.captureAnalyticsEvent ?? captureServerAnalyticsEvent,
+    syncAnalyticsUserProperties: args.effects?.syncAnalyticsUserProperties ?? syncAnalyticsUserProperties
+  };
   const row = await rowForOwner(args.userId, args.draftId);
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Life Setup draft not found' });
   const nowDate = clock.now();
@@ -520,8 +552,8 @@ export async function commitStoryIngestionDraft(args: {
     if (receipt.confirmationId !== args.confirmationId) {
       throw createError({ statusCode: 409, statusMessage: 'This draft was already committed with different confirmation', data: { code: 'confirmation_conflict' } });
     }
-    try { await invalidateAppDataCache(args.userId); } catch { /* receipt replay may repair cache state */ }
-    try { await invalidateHomeResurfacingCache(args.userId); } catch { /* receipt replay remains successful */ }
+    try { await effects.invalidateAppDataCache(args.userId); } catch { /* receipt replay may repair cache state */ }
+    try { await effects.invalidateHomeResurfacingCache(args.userId); } catch { /* receipt replay remains successful */ }
     return receipt;
   }
   if (row.expiresAt <= now) throw createError({ statusCode: 410, statusMessage: 'Life Setup draft expired' });
@@ -669,18 +701,18 @@ export async function commitStoryIngestionDraft(args: {
         if (freshRow.receiptExpiresAt && freshRow.receiptExpiresAt <= now) {
           throw createError({ statusCode: 410, statusMessage: 'Life Setup receipt expired' });
         }
-        try { await invalidateAppDataCache(args.userId); } catch { /* receipt replay may repair cache state */ }
-        try { await invalidateHomeResurfacingCache(args.userId); } catch { /* receipt replay remains successful */ }
+        try { await effects.invalidateAppDataCache(args.userId); } catch { /* receipt replay may repair cache state */ }
+        try { await effects.invalidateHomeResurfacingCache(args.userId); } catch { /* receipt replay remains successful */ }
         return existingReceipt;
       }
     }
     mapDatabaseError(error, selected.filter((item) => item.kind === 'phase').map((item) => item.id));
   }
-  try { await invalidateAppDataCache(args.userId); } catch { /* committed writes stay successful */ }
-  try { await invalidateHomeResurfacingCache(args.userId); } catch { /* committed writes stay successful */ }
+  try { await effects.invalidateAppDataCache(args.userId); } catch { /* committed writes stay successful */ }
+  try { await effects.invalidateHomeResurfacingCache(args.userId); } catch { /* committed writes stay successful */ }
   const selectedMemories = selected.filter((item) => item.kind === 'memory').length;
   await Promise.allSettled([
-    captureServerAnalyticsEvent(args.userId, 'life_setup_committed', {
+    effects.captureAnalyticsEvent(args.userId, 'life_setup_committed', {
       source_kind: draft.sourceKind,
       proposal_count: draft.items.length,
       selected_count: selected.length,
@@ -693,7 +725,7 @@ export async function commitStoryIngestionDraft(args: {
       outcome_code: 'committed'
     }),
     ...(selectedMemories > 0 && existingEvents.length === 0
-      ? [captureServerAnalyticsEvent(args.userId, 'first_memory_saved', { source: 'story' }), syncAnalyticsUserProperties(args.userId)]
+      ? [effects.captureAnalyticsEvent(args.userId, 'first_memory_saved', { source: 'story' }), effects.syncAnalyticsUserProperties(args.userId)]
       : [])
   ]);
   return receipt;
