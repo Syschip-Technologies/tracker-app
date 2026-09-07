@@ -7,7 +7,7 @@ OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 PROFILE_ROOT="$OPS_DIR/auth/pw-cli-profile"
 LEGACY_PROFILE_ROOT="$OPS_DIR/auth/pw-mcp-profile"
 DEFAULT_BASE_URL="${BASE_URL:-http://127.0.0.1:3000}"
-SLOTS=(w1 w2 w3 w4 w5)
+SLOTS=(w1 w2 w3 w4 w5 w6)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
@@ -15,9 +15,9 @@ need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
 usage() {
   cat <<EOF
 Usage:
-  ./scripts/agent pw-auth --login [root|w1..w5]
-  ./scripts/agent pw-auth --reset <root|w1..w5>
-  ./scripts/agent pw-auth --status [root|w1..w5|all]
+  ./scripts/agent pw-auth --login [root|w1..w6]
+  ./scripts/agent pw-auth --reset <root|w1..w6>
+  ./scripts/agent pw-auth --status [root|w1..w6|all]
 
 Behavior:
   - Each Playwright target keeps its own persistent profile under $PROFILE_ROOT
@@ -37,6 +37,7 @@ target_base_url() {
     w3) echo "http://127.0.0.1:3103" ;;
     w4) echo "http://127.0.0.1:3104" ;;
     w5) echo "http://127.0.0.1:3105" ;;
+    w6) echo "http://127.0.0.1:3106" ;;
     *) die "Invalid target: $1" ;;
   esac
 }
@@ -49,7 +50,7 @@ profile_dir() {
   fi
 
   case "$name" in
-    w1|w2|w3|w4|w5) echo "$PROFILE_ROOT/$name" ;;
+    w1|w2|w3|w4|w5|w6) echo "$PROFILE_ROOT/$name" ;;
     *) die "Invalid profile name: $name" ;;
   esac
 }
@@ -233,7 +234,7 @@ main() {
       login_target "${2:-root}"
       ;;
     --reset)
-      [[ -n "${2:-}" ]] || die "Usage: ./scripts/agent pw-auth --reset <root|w1..w5>"
+      [[ -n "${2:-}" ]] || die "Usage: ./scripts/agent pw-auth --reset <root|w1..w6>"
       reset_target "$2"
       ;;
     --status)
