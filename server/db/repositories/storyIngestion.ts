@@ -16,10 +16,11 @@ import {
   type StoryIngestionSourceKind,
   deriveItemSemanticIssues
 } from '~~/lib/domain/storyIngestion';
-import { projectStoryDate, storyDatePossibleBounds, storyDateValueFromProjection } from '~~/lib/domain/storyDates';
-import { storyCategoryColorKey, type StoryPhase } from '~~/lib/domain/story';
+import { projectStoryDate, storyDatePossibleBounds } from '~~/lib/domain/storyDates';
+import { storyCategoryColorKey, type StoryEvent, type StoryPhase } from '~~/lib/domain/story';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
-import { userPreferencesSchema } from '~~/lib/domain/userPreferences';
+import { userPreferencesSchema, type UserPreferences } from '~~/lib/domain/userPreferences';
+import type { D1BatchStatement } from '~~/lib/database/d1Batch';
 import { executeD1Batch, getDb } from '../client';
 import {
   storyIngestionAttempts,
@@ -658,7 +659,7 @@ export async function commitStoryIngestionDraft(args: {
     expiresAt: isoAfter(nowDate, STORY_INGESTION_RECEIPT_LIFETIME_MS),
     items: selected.map((item) => ({ draftItemId: item.id, canonicalId: item.canonicalId, kind: item.kind }))
   };
-  const statements = [{
+  const statements: D1BatchStatement[] = [{
     sql: `INSERT INTO story_commit_guards
       (user_id,draft_id,expected_story_version,expected_preferences,expected_draft_revision,confirmation_id,now_iso)
       VALUES (?,?,?,?,?,?,?)`,

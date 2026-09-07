@@ -9,7 +9,7 @@ import {
   type StoryIngestionItem,
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
-import { STORY_EXTRACTION_MODEL_PROFILES } from '~~/lib/domain/storyIngestionConfig';
+import { STORY_EXTRACTION_MODEL_PROFILES, type StoryExtractionModelProfile } from '~~/lib/domain/storyIngestionConfig';
 import { projectStoryDate, storyDateInputSchema, storyDatePossibleBounds } from '~~/lib/domain/storyDates';
 
 export const STORY_EXTRACTION_PROMPT_VERSION = 'life-setup-v1';
@@ -89,11 +89,7 @@ export type ExtractorConfig = {
   apiKey: string;
   model: string;
   timeoutMs: number;
-  profile?: {
-    model: string;
-    thinkingConfig: Record<string, unknown>;
-    maxOutputTokens: number;
-  };
+  profile?: StoryExtractionModelProfile;
   requestFetch?: typeof fetch;
   onUsage?: (usage: StoryExtractionUsage) => void;
 };

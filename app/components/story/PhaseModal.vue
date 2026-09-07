@@ -9,6 +9,7 @@ import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
+import { todayKey } from '~/utils/dates';
 
 const appApi = useAppApi();
 const runtimeConfig = useRuntimeConfig();

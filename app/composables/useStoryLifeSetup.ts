@@ -68,7 +68,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   const randomUUID = options.randomUUID ?? (() => crypto.randomUUID());
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
-  const user = options.user ?? useSupabaseUser();
+  const user: Ref<unknown> = options.user ?? useSupabaseUser();
   const recoveryStore = options.recoveryStore ?? browserRecoveryStore();
   const capabilities = shallowRef<ReturnType<typeof storyIngestionCapabilitiesSchema.parse> | null>(null);
   const draft = shallowRef<StoryIngestionDraftV1 | null>(null);
@@ -100,10 +100,21 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   let pollCancel: (() => void) | null = null;
   const reconciledReceipts = new Set<string>();
 
-  const recoveryKey = () => `${RECOVERY_STORAGE_PREFIX}:${user.value?.id ?? 'signed-in-user'}`;
+  const accountId = (value: unknown) => {
+    if (!value || typeof value !== 'object') return null;
+    const candidate = value as { id?: unknown; sub?: unknown };
+    const id = typeof candidate.sub === 'string' ? candidate.sub : typeof candidate.id === 'string' ? candidate.id : null;
+    return id?.trim() || null;
+  };
+  const recoveryKey = () => {
+    const id = accountId(user.value);
+    return id ? `${RECOVERY_STORAGE_PREFIX}:${id}` : null;
+  };
   const readRecovery = () => {
     try {
-      const value = JSON.parse(recoveryStore.getItem(recoveryKey()) ?? 'null');
+      const key = recoveryKey();
+      if (!key) return null;
+      const value = JSON.parse(recoveryStore.getItem(key) ?? 'null');
       return value && typeof value.draftId === 'string' && typeof value.id === 'string'
         ? value as { draftId: string; id: string }
         : null;
@@ -112,12 +123,16 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     }
   };
   const persistRecovery = (value: { draftId: string; id: string }) => {
-    try { recoveryStore.setItem(recoveryKey(), JSON.stringify(value)); } catch { /* storage may be unavailable */ }
+    const key = recoveryKey();
+    if (!key) return;
+    try { recoveryStore.setItem(key, JSON.stringify(value)); } catch { /* storage may be unavailable */ }
   };
   const clearRecovery = (draftId: string, confirmationId: string) => {
     const stored = readRecovery();
     if (stored?.draftId === draftId && stored.id === confirmationId) {
-      try { recoveryStore.removeItem(recoveryKey()); } catch { /* storage may be unavailable */ }
+      const key = recoveryKey();
+      if (!key) return;
+      try { recoveryStore.removeItem(key); } catch { /* storage may be unavailable */ }
     }
   };
 
@@ -201,7 +216,10 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
       return false;
     } catch (reason: any) {
       if (apiErrorStatus(reason) === 404 || apiErrorStatus(reason) === 410) {
-        try { recoveryStore.removeItem(recoveryKey()); } catch { /* storage may be unavailable */ }
+        const key = recoveryKey();
+        if (key) {
+          try { recoveryStore.removeItem(key); } catch { /* storage may be unavailable */ }
+        }
         pendingConfirmation = null;
       }
       return false;
@@ -595,11 +613,13 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
 
   watch(user, (current, previous) => {
-    if (!previous?.id) {
-      if (current?.id) void recoverPendingCommit();
+    const currentId = accountId(current);
+    const previousId = accountId(previous);
+    if (!previousId) {
+      if (currentId) void recoverPendingCommit();
       return;
     }
-    if (current?.id === previous.id) return;
+    if (currentId === previousId) return;
     generation += 1;
     cancelPolling();
     if (saveTimer) clearTimeout(saveTimer);
@@ -620,7 +640,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     reviewSaveFailed.value = false;
     problemItemIds.value = [];
     open.value = false;
-    if (current?.id) void recoverPendingCommit();
+    if (currentId) void recoverPendingCommit();
   });
   const dispose = () => {
     if (saveTimer) clearTimeout(saveTimer);

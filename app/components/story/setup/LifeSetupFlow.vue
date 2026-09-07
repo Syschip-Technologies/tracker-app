@@ -12,8 +12,9 @@ import {
 } from '~~/lib/domain/storyIngestion';
 import { formatStoryDateInput, projectStoryDate } from '~~/lib/domain/storyDates';
 import { evaluateStoryPhaseRules, type StoryPhaseDraft } from '~~/lib/domain/storyPhaseRules';
-import type { LifeSetupRecordingTake } from '~/composables/useLifeSetupRecorder';
+import { useLifeSetupRecorder, type LifeSetupRecordingTake } from '~/composables/useLifeSetupRecorder';
 import { reconcileLifeSetupReviewItems } from '~/utils/lifeSetupReview';
+import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
   draft: StoryIngestionDraftV1;
@@ -92,12 +93,12 @@ const selectedPhaseDrafts = computed(() => items.value.flatMap((item): StoryPhas
     endDateApproximate: item.phaseEndState === 'ended' ? item.endDate?.approximate ?? false : false
   }];
 }));
-const phaseConflictIds = computed(() => new Set(selectedPhaseDrafts.value.filter((candidate) => evaluateStoryPhaseRules({
+const phaseConflictIds = computed(() => new Set<string>(selectedPhaseDrafts.value.filter((candidate) => evaluateStoryPhaseRules({
   phases: [...props.phases, ...selectedPhaseDrafts.value],
   phaseId: candidate.id,
   draft: candidate,
   todayDate: todayKey()
-}).blockingMessage).map((candidate) => candidate.id)));
+}).blockingMessage).map((candidate) => candidate.id).filter((id): id is string => typeof id === 'string')));
 const selectedHaveIssues = computed(() => items.value.some((item) => item.included && (
   item.issues.some((issue) => STORY_INGESTION_BLOCKING_ISSUES.has(issue)) || phaseConflictIds.value.has(item.canonicalId)
 )));
@@ -179,6 +180,22 @@ async function createDraft() {
   emit('process', sourceKind.value === 'life_setup_audio' ? recorder.take.value : null);
 }
 
+async function stopRecording() {
+  await recorder.stop();
+}
+
+function updatePhaseEndState(item: StoryIngestionItem, value: unknown) {
+  if (value !== 'ongoing' && value !== 'ended' && value !== 'unknown') return;
+  item.phaseEndState = value;
+  refreshIssues(item);
+}
+
+function updateDescription(item: StoryIngestionItem, value: unknown) {
+  const description = String(value ?? '');
+  item.description = description || null;
+  refreshIssues(item);
+}
+
 async function closeRequested() {
   if (props.committing) return;
   if (recorder.status.value === 'recording' || recorder.status.value === 'paused') await recorder.stop();
@@ -251,7 +268,7 @@ watch(sourceKind, async (kind) => {
           <p class="mt-1 text-xs text-muted">5 minute limit</p>
           <div class="mt-4 flex flex-wrap justify-center gap-2">
             <UButton v-if="recorder.status.value === 'idle'" icon="i-lucide-mic" @click="recorder.start">Record</UButton>
-            <UButton v-if="recorder.status.value === 'recording' || recorder.status.value === 'paused'" icon="i-lucide-square" color="error" @click="recorder.stop">Stop</UButton>
+            <UButton v-if="recorder.status.value === 'recording' || recorder.status.value === 'paused'" icon="i-lucide-square" color="error" @click="stopRecording">Stop</UButton>
             <UButton v-if="recorder.status.value === 'recording' && recorder.pauseSupported.value" color="neutral" variant="outline" @click="recorder.pause">Pause</UButton>
             <UButton v-if="recorder.status.value === 'paused'" color="neutral" variant="outline" @click="recorder.resume">Resume</UButton>
             <UButton v-if="recorder.take.value" color="neutral" variant="outline" @click="recorder.start">Record again</UButton>
@@ -282,11 +299,11 @@ watch(sourceKind, async (kind) => {
               <StorySetupDateField v-if="item.kind === 'memory'" v-model="item.eventDate" label="Date" />
               <template v-else>
                 <StorySetupDateField v-model="item.startDate" label="Start date" />
-                <UFormField label="Phase end"><USelect v-model="item.phaseEndState" :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]" value-key="value" label-key="label" class="w-full" /></UFormField>
+                <UFormField label="Phase end"><USelect :model-value="item.phaseEndState ?? undefined" :items="[{ label: 'Ongoing', value: 'ongoing' }, { label: 'Ended', value: 'ended' }, { label: 'Not sure', value: 'unknown' }]" value-key="value" label-key="label" class="w-full" @update:model-value="updatePhaseEndState(item, $event)" /></UFormField>
                 <StorySetupDateField v-if="item.phaseEndState === 'ended'" v-model="item.endDate" label="End date" />
               </template>
               <UFormField label="Category"><USelect v-model="item.categoryId" :items="categoryOptions" value-key="value" label-key="label" class="w-full" /></UFormField>
-              <UFormField label="Description"><UTextarea v-model="item.description" maxlength="2000" :rows="3" autoresize class="w-full ph-no-capture" /></UFormField>
+              <UFormField label="Description"><UTextarea :model-value="item.description ?? ''" maxlength="2000" :rows="3" autoresize class="w-full ph-no-capture" @update:model-value="updateDescription(item, $event)" /></UFormField>
             </div>
           </article>
         </div>
