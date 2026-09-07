@@ -58,7 +58,7 @@ const storyDetails = computed(() => props.card.storyDetails)
 const sourceDateLabel = computed(() => {
   const details = storyDetails.value
   return isPhaseMemory.value && details?.kind === 'phase'
-    ? formatStoryResurfacingRangeLabel(details.startDate, details.endDate)
+    ? formatStoryResurfacingRangeLabel(details.startDate, details.endDate, details)
     : props.card.dateLabel
 })
 const sourceLookbackLabel = computed(() => (

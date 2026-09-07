@@ -1,3 +1,5 @@
+import { formatStoryPhaseRange, isExactStoryAnniversary, type StoryDatePrecision } from '~~/lib/domain/storyDates';
+
 const monthFormatter = new Intl.DateTimeFormat('en', {
   month: 'short',
   timeZone: 'UTC'
@@ -34,7 +36,18 @@ const monthYearLabel = (dateKey: string) => {
 
 const dayMonthLabel = (dateKey: string) => dayMonthFormatter.format(new Date(`${dateKey}T00:00:00.000Z`));
 
-export const formatStoryResurfacingRangeLabel = (startDate: string, endDate: string | null) => {
+type PhaseDateMetadata = {
+  startDatePrecision?: StoryDatePrecision | null;
+  startDateApproximate?: boolean | null;
+  endDatePrecision?: StoryDatePrecision | null;
+  endDateApproximate?: boolean | null;
+};
+
+export const formatStoryResurfacingRangeLabel = (startDate: string, endDate: string | null, metadata: PhaseDateMetadata = {}) => {
+  if (!isExactStoryAnniversary({ precision: metadata.startDatePrecision, approximate: metadata.startDateApproximate })
+    || (endDate && !isExactStoryAnniversary({ precision: metadata.endDatePrecision, approximate: metadata.endDateApproximate }))) {
+    return formatStoryPhaseRange({ startDate, endDate, ...metadata });
+  }
   const start = parseDateKey(startDate);
   if (!endDate) return `${dayMonthLabel(startDate)} ${start.year} - Present`;
 
@@ -44,7 +57,11 @@ export const formatStoryResurfacingRangeLabel = (startDate: string, endDate: str
     : `${dayMonthLabel(startDate)} ${start.year} - ${dayMonthLabel(endDate)} ${end.year}`;
 };
 
-export const formatStoryPhaseRangeLabel = (startDate: string, endDate: string | null) => {
+export const formatStoryPhaseRangeLabel = (startDate: string, endDate: string | null, metadata: PhaseDateMetadata = {}) => {
+  if (!isExactStoryAnniversary({ precision: metadata.startDatePrecision, approximate: metadata.startDateApproximate })
+    || (endDate && !isExactStoryAnniversary({ precision: metadata.endDatePrecision, approximate: metadata.endDateApproximate }))) {
+    return formatStoryPhaseRange({ startDate, endDate, ...metadata });
+  }
   if (!endDate) return `${monthYearLabel(startDate)} - Present`;
 
   const start = parseDateKey(startDate);
@@ -94,9 +111,13 @@ export const formatStoryPhaseDurationLongLabel = (startDate: string, effectiveEn
 };
 
 export const formatStoryPhaseDateSummary = (
-  phase: { startDate: string; endDate: string | null },
+  phase: { startDate: string; endDate: string | null } & PhaseDateMetadata,
   todayDate: string
 ) => {
+  const range = formatStoryPhaseRangeLabel(phase.startDate, phase.endDate, phase);
+  const durationIsExact = isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
+    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }));
+  if (!durationIsExact) return range;
   const endDate = phase.endDate ?? todayDate;
-  return `${formatStoryPhaseRangeLabel(phase.startDate, phase.endDate)} | ${formatStoryPhaseDurationLabel(phase.startDate, endDate)}`;
+  return `${range} | ${formatStoryPhaseDurationLabel(phase.startDate, endDate)}`;
 };

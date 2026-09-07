@@ -3,6 +3,7 @@ import { dateKeySchema } from './appData';
 import { firstLoadExamplesObjectSchema } from './firstLoadExamples';
 import { journalStatusSelectionsSchema, journalStatusSeriesSchema, journalTagIdsSchema } from './journal';
 import { MEDIA_KIND_VALUES } from './media';
+import { storyDatePrecisionSchema } from './storyDates';
 
 export const homeToneSchema = z.enum(['success', 'warning', 'error', 'neutral']);
 export const homeHabitBucketSchema = z.enum(['due-today', 'in-progress', 'completed', 'behind']);
@@ -56,7 +57,11 @@ export const homeActivePhaseSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   startDate: dateKeySchema,
+  startDatePrecision: storyDatePrecisionSchema.default('day'),
+  startDateApproximate: z.boolean().default(false),
   endDate: dateKeySchema.nullable(),
+  endDatePrecision: storyDatePrecisionSchema.nullable().default(null),
+  endDateApproximate: z.boolean().default(false),
   colorKey: z.string().min(1),
   label: z.string().min(1)
 });
@@ -131,12 +136,18 @@ const resurfacingMediaListSchema = z.union([
 export const resurfacingStoryDetailsSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('event'),
-    eventDate: dateKeySchema
+    eventDate: dateKeySchema,
+    eventDatePrecision: storyDatePrecisionSchema.default('day'),
+    eventDateApproximate: z.boolean().default(false)
   }),
   z.object({
     kind: z.literal('phase'),
     startDate: dateKeySchema,
-    endDate: dateKeySchema.nullable()
+    startDatePrecision: storyDatePrecisionSchema.default('day'),
+    startDateApproximate: z.boolean().default(false),
+    endDate: dateKeySchema.nullable(),
+    endDatePrecision: storyDatePrecisionSchema.nullable().default(null),
+    endDateApproximate: z.boolean().default(false)
   })
 ]);
 

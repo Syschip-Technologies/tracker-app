@@ -1208,6 +1208,11 @@ export function useUserPreferences() {
     };
   };
 
+  const dismissLifeSetup = () => {
+    if (state.value.lifeSetupDismissed) return;
+    state.value = { ...state.value, lifeSetupDismissed: true };
+  };
+
   const persistNow = async (patch?: Partial<UserPreferences>) => {
     if (!import.meta.client) return false;
     cancelScheduledPersist();
@@ -1297,6 +1302,7 @@ export function useUserPreferences() {
     dailyReminderEnabled: computed(() => state.value.dailyReminderEnabled),
     dailyReminderTime: computed(() => state.value.dailyReminderTime),
     examplesDismissed: computed(() => state.value.examplesDismissed),
+    lifeSetupDismissed: computed(() => state.value.lifeSetupDismissed),
     examplesFirstLoadedDate: computed(() => state.value.examplesFirstLoadedDate ?? todayDateKey),
     // neutralColor removed
     hydrated: computed(() => isHydrated.value),
@@ -1306,6 +1312,7 @@ export function useUserPreferences() {
     lastSyncedAt: computed(() => manualUpdatedAt.value),
     refresh: loadFromServer,
     persistNow,
+    dismissLifeSetup,
     setDisplayName,
     setMode,
     setJournalLayout,

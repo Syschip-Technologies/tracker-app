@@ -1,4 +1,4 @@
-import { dropStatements, expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition';
+import { dropStatements, expectedSchema, expectedTables, expectedTriggersAndIndexes } from '~~/lib/database/schemaDefinition';
 import { sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
 import { assertDevApiRoute } from '~~/server/utils/devApi';
@@ -17,6 +17,10 @@ export default defineEventHandler(async (event) => {
 
     for (const tableName of expectedTables) {
       await db.run(sql.raw(expectedSchema[tableName].createSql));
+    }
+
+    for (const statement of expectedTriggersAndIndexes) {
+      await db.run(sql.raw(statement));
     }
   }
   finally {
