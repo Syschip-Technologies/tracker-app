@@ -38,7 +38,12 @@ export const expectedSchema = {
       'user_id',
       'title',
       'start_date',
+      'start_date_precision',
+      'start_date_approximate',
       'end_date',
+      'end_date_precision',
+      'end_date_approximate',
+      'category_id',
       'color_key',
       'description',
       'sort_order',
@@ -50,7 +55,12 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       start_date TEXT NOT NULL,
+      start_date_precision TEXT NOT NULL DEFAULT 'day',
+      start_date_approximate INTEGER NOT NULL DEFAULT 0,
       end_date TEXT,
+      end_date_precision TEXT,
+      end_date_approximate INTEGER NOT NULL DEFAULT 0,
+      category_id TEXT,
       color_key TEXT NOT NULL DEFAULT 'violet',
       description TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
@@ -65,7 +75,10 @@ export const expectedSchema = {
       'user_id',
       'title',
       'event_date',
+      'event_date_precision',
+      'event_date_approximate',
       'category',
+      'category_id',
       'color_key',
       'description',
       'phase_id',
@@ -77,7 +90,10 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       event_date TEXT NOT NULL,
+      event_date_precision TEXT NOT NULL DEFAULT 'day',
+      event_date_approximate INTEGER NOT NULL DEFAULT 0,
       category TEXT NOT NULL DEFAULT 'none',
+      category_id TEXT,
       color_key TEXT,
       description TEXT,
       phase_id TEXT,
@@ -141,6 +157,41 @@ export const expectedSchema = {
       created_at TEXT NOT NULL,
       PRIMARY KEY (user_id, draft_id, media_id),
       FOREIGN KEY (user_id, media_id) REFERENCES media(user_id, id) ON DELETE CASCADE
+    )`
+  },
+  story_mutation_versions: {
+    columns: ['user_id', 'version'],
+    createSql: `CREATE TABLE story_mutation_versions (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      version INTEGER NOT NULL DEFAULT 0
+    )`
+  },
+  story_ingestion_drafts: {
+    columns: ['id', 'user_id', 'request_id', 'state', 'source_kind', 'typed_source', 'draft_json', 'revision', 'processing_attempt_id', 'processing_digest', 'processing_lease_expires_at', 'error_code', 'receipt_json', 'created_at', 'updated_at', 'expires_at', 'receipt_expires_at'],
+    createSql: `CREATE TABLE story_ingestion_drafts (
+      id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, request_id TEXT NOT NULL,
+      state TEXT NOT NULL, source_kind TEXT NOT NULL, typed_source TEXT, draft_json TEXT,
+      revision INTEGER NOT NULL DEFAULT 1, processing_attempt_id TEXT, processing_digest TEXT,
+      processing_lease_expires_at TEXT, error_code TEXT, receipt_json TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+      receipt_expires_at TEXT, UNIQUE(user_id, request_id)
+    )`
+  },
+  story_ingestion_attempts: {
+    columns: ['attempt_id', 'draft_id', 'user_id', 'usage_day', 'source_kind', 'content_digest', 'draft_revision', 'user_daily_limit', 'global_daily_limit', 'outcome_code', 'created_at', 'completed_at'],
+    createSql: `CREATE TABLE story_ingestion_attempts (
+      attempt_id TEXT PRIMARY KEY NOT NULL, draft_id TEXT NOT NULL, user_id TEXT NOT NULL,
+      usage_day TEXT NOT NULL, source_kind TEXT NOT NULL, content_digest TEXT NOT NULL,
+      draft_revision INTEGER NOT NULL, user_daily_limit INTEGER NOT NULL, global_daily_limit INTEGER NOT NULL,
+      outcome_code TEXT, created_at TEXT NOT NULL, completed_at TEXT
+    )`
+  },
+  story_commit_guards: {
+    columns: ['user_id', 'draft_id', 'expected_story_version', 'expected_preferences', 'expected_draft_revision', 'confirmation_id', 'now_iso'],
+    createSql: `CREATE TABLE story_commit_guards (
+      user_id TEXT PRIMARY KEY NOT NULL, draft_id TEXT NOT NULL, expected_story_version INTEGER NOT NULL,
+      expected_preferences TEXT NOT NULL, expected_draft_revision INTEGER NOT NULL,
+      confirmation_id TEXT NOT NULL, now_iso TEXT NOT NULL
     )`
   },
   story_plans: {
@@ -330,6 +381,10 @@ export const expectedSchema = {
 export const expectedTables = Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>;
 
 export const dropStatements = [
+  'DROP TABLE IF EXISTS story_commit_guards',
+  'DROP TABLE IF EXISTS story_ingestion_attempts',
+  'DROP TABLE IF EXISTS story_ingestion_drafts',
+  'DROP TABLE IF EXISTS story_mutation_versions',
   'DROP TABLE IF EXISTS home_resurfacing_seen',
   'DROP TABLE IF EXISTS home_resurfacing_history',
   'DROP TABLE IF EXISTS home_resurfacing_daily_cache',

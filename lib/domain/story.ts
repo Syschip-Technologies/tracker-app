@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { dateKeySchema } from './appData';
 import { MEDIA_KIND_VALUES } from './media';
 import { coerceJournalSwatch, journalPresetSwatchSchema, type JournalPresetSwatch } from './journal';
+import { storyDatePrecisionSchema } from './storyDates';
 
 const isoDateTimeSchema = z.string().datetime({ offset: true }).or(z.string().datetime());
 const STORY_CATEGORY_NONE_ID = 'none';
@@ -86,7 +87,11 @@ export const storyPhaseSchema = z.object({
   id: storyPhaseIdSchema,
   title: z.string().min(1).max(120),
   startDate: dateKeySchema,
+  startDatePrecision: storyDatePrecisionSchema.default('day'),
+  startDateApproximate: z.boolean().default(false),
   endDate: dateKeySchema.nullable(),
+  endDatePrecision: storyDatePrecisionSchema.nullable().default(null),
+  endDateApproximate: z.boolean().default(false),
   categoryId: storyCategoryIdSchema.nullable().default(null),
   colorKey: storyColorKeySchema,
   description: z.string().max(2000).nullable(),
@@ -100,6 +105,8 @@ export const storyEventSchema = z.object({
   id: storyEventIdSchema,
   title: z.string().min(1).max(120),
   eventDate: dateKeySchema,
+  eventDatePrecision: storyDatePrecisionSchema.default('day'),
+  eventDateApproximate: z.boolean().default(false),
   categoryId: storyCategoryIdSchema.nullable().default(null),
   colorKey: storyColorKeySchema.optional().default('violet'),
   description: z.string().max(2000).nullable(),
@@ -122,26 +129,50 @@ export const storyBucketItemSchema = z.object({
 export const storyPhaseCreateSchema = z.object({
   title: z.string().min(1).max(120),
   startDate: dateKeySchema,
+  startDatePrecision: storyDatePrecisionSchema.optional(),
+  startDateApproximate: z.boolean().optional(),
   endDate: dateKeySchema.nullable().optional(),
+  endDatePrecision: storyDatePrecisionSchema.nullable().optional(),
+  endDateApproximate: z.boolean().optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
   description: z.string().max(2000).nullable().optional(),
   sortOrder: z.number().int().min(0).optional()
+}).superRefine((value, ctx) => {
+  if (value.endDate == null && (value.endDatePrecision != null || value.endDateApproximate === true)) {
+    ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'Ongoing phases cannot have end date metadata' });
+  }
+  if (value.endDate != null && value.endDatePrecision === null) {
+    ctx.addIssue({ code: 'custom', path: ['endDatePrecision'], message: 'Ended phases require date precision' });
+  }
 });
 
 export const storyPhaseUpdateSchema = z.object({
   title: z.string().min(1).max(120).optional(),
   startDate: dateKeySchema.optional(),
+  startDatePrecision: storyDatePrecisionSchema.optional(),
+  startDateApproximate: z.boolean().optional(),
   endDate: dateKeySchema.nullable().optional(),
+  endDatePrecision: storyDatePrecisionSchema.nullable().optional(),
+  endDateApproximate: z.boolean().optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
   description: z.string().max(2000).nullable().optional(),
   sortOrder: z.number().int().min(0).optional()
+}).superRefine((value, ctx) => {
+  if (value.endDate === null && (value.endDatePrecision != null || value.endDateApproximate === true)) {
+    ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'Ongoing phases cannot have end date metadata' });
+  }
+  if (value.endDate !== null && value.endDatePrecision === null) {
+    ctx.addIssue({ code: 'custom', path: ['endDatePrecision'], message: 'Ended phases require date precision' });
+  }
 });
 
 export const storyEventCreateSchema = z.object({
   title: z.string().min(1).max(120),
   eventDate: dateKeySchema,
+  eventDatePrecision: storyDatePrecisionSchema.optional(),
+  eventDateApproximate: z.boolean().optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
   description: z.string().max(2000).nullable().optional()
@@ -150,6 +181,8 @@ export const storyEventCreateSchema = z.object({
 export const storyEventUpdateSchema = z.object({
   title: z.string().min(1).max(120).optional(),
   eventDate: dateKeySchema.optional(),
+  eventDatePrecision: storyDatePrecisionSchema.optional(),
+  eventDateApproximate: z.boolean().optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
   description: z.string().max(2000).nullable().optional()

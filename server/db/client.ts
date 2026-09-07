@@ -3,10 +3,10 @@ import { drizzle as drizzleSqliteProxy } from 'drizzle-orm/sqlite-proxy';
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core/db';
 import { useRuntimeConfig } from '#imports';
 import * as schema from './schema';
+import { buildRemoteD1BatchBody, runNativeD1Batch, validateRemoteD1BatchResponse, type D1BatchStatement, type D1BindingLike } from '~~/lib/database/d1Batch';
+export { runNativeD1Batch, validateRemoteD1BatchResponse } from '~~/lib/database/d1Batch';
 
-type D1Binding = {
-  prepare: (...args: unknown[]) => unknown;
-};
+type D1Binding = D1BindingLike;
 
 export type DbClient = BaseSQLiteDatabase<'async', unknown, typeof schema>;
 
@@ -53,6 +53,25 @@ function resolveD1Binding(): D1Binding | null {
   }
 
   return null;
+}
+
+export async function executeD1Batch(statements: D1BatchStatement[]) {
+  if (!statements.length) return [];
+  const binding = resolveD1Binding();
+  if (binding) return await runNativeD1Batch(binding, statements);
+
+  const config = useRuntimeConfig();
+  const databaseId = String(config.hubRemoteDev?.previewD1DatabaseId || '').trim();
+  if (!databaseId) throw new Error('[db] Missing runtimeConfig.hubRemoteDev.previewD1DatabaseId');
+  const accountId = requireEnv('NUXT_HUB_CLOUDFLARE_ACCOUNT_ID');
+  const apiToken = requireEnv('NUXT_HUB_CLOUDFLARE_API_TOKEN');
+  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
+  const response = await $fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
+    body: buildRemoteD1BatchBody(statements)
+  });
+  return await validateRemoteD1BatchResponse(response, statements.length);
 }
 
 function requireEnv(name: string): string {

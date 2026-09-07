@@ -1088,7 +1088,7 @@ html.header-hidden #header-toggle .htoggle-icon {
 
 /* ── Page-level design notes block ───────────────────────────────────────────
    Appears at the bottom of a mockup page for general notes that apply to the
-   whole surface rather than a single screen. Governed by AGENTS.md §Design Notes.
+   whole surface rather than a single screen. Governed by AGENTS.override.md §Design Notes.
    --------------------------------------------------------------------------- */
 .page-design-notes {
   max-width: 860px;

@@ -376,6 +376,16 @@ export default defineNuxtConfig({
     cache: isLocalDev ? false : true,
   },
   runtimeConfig: {
+    storyLifeSetup: {
+      enabled: process.env.STORY_LIFE_SETUP_ENABLED === 'true',
+      paidServiceConfirmed: process.env.STORY_LIFE_SETUP_PAID_SERVICE_CONFIRMED === 'true',
+      providerLoggingDisabledConfirmed: process.env.STORY_LIFE_SETUP_PROVIDER_LOGGING_DISABLED_CONFIRMED === 'true',
+      geminiApiKey: process.env.GEMINI_API_KEY || '',
+      model: process.env.STORY_LIFE_SETUP_MODEL || 'gemini-2.5-flash',
+      timeoutMs: Number.parseInt(process.env.STORY_LIFE_SETUP_TIMEOUT_MS || '90000', 10),
+      userDailyAttempts: Number.parseInt(process.env.STORY_LIFE_SETUP_USER_DAILY_ATTEMPTS || '3', 10),
+      globalDailyAttempts: Number.parseInt(process.env.STORY_LIFE_SETUP_GLOBAL_DAILY_ATTEMPTS || '100', 10)
+    },
     fcm: {
       projectId: process.env.FCM_PROJECT_ID || '',
       clientEmail: process.env.FCM_CLIENT_EMAIL || '',
@@ -522,6 +532,30 @@ export default defineNuxtConfig({
         },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST', 'PUT', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/story/ingestions/**': {
+      robots: { indexable: false },
+      security: {
+        rateLimiter: {
+          tokensPerInterval: 20,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/story/ingestions/**/process': {
+      security: {
+        requestSizeLimiter: {
+          maxRequestSizeInBytes: 7340032,
+          maxUploadFileRequestInBytes: 7340032,
           throwError: true
         }
       }
