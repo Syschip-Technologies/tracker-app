@@ -22,6 +22,13 @@ export default defineEventHandler(async (event) => {
     for (const statement of expectedTriggersAndIndexes) {
       await db.run(sql.raw(statement));
     }
+
+    await db.run(sql.raw(`
+      INSERT OR IGNORE INTO billing_plan_limits (plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
+      VALUES
+        ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
+        ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')
+    `));
   }
   finally {
     await db.run(sql`PRAGMA foreign_keys = ON`);

@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
+import { recordStoredMediaItem, deleteMediaStorageObject } from './usage';
 import { dayMedia, media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
 import {
   storyBucketItemCreateSchema,
@@ -43,7 +44,24 @@ const nowIso = () => new Date().toISOString();
 const todayDateKey = () => new Date().toISOString().slice(0, 10);
 
 function mapStoryPhaseConstraint(error: unknown): never {
-  const message = String((error as Error)?.message ?? error);
+  const parts: string[] = [];
+  let curr: any = error;
+  while (curr && parts.length < 5) {
+    if (curr.message) parts.push(String(curr.message));
+    curr = curr.cause;
+  }
+  const message = parts.join(' ') || String(error);
+
+  if (message.includes('quota_exceeded:story_items')) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: 'Story items quota exceeded',
+      data: {
+        code: 'quota_exceeded',
+        resource: 'story_items'
+      }
+    });
+  }
   if (message.includes('story_phase_overlap')) {
     throw createError({ statusCode: 409, statusMessage: 'More than 3 phases would overlap' });
   }
@@ -272,6 +290,14 @@ async function maybeDeleteOrphanMedia(userId: string, mediaId: string): Promise<
     .run();
 
   if (!existing) return null;
+
+  if (existing.originalPathname) {
+    await deleteMediaStorageObject(userId, existing.originalPathname);
+  }
+  if (existing.thumbPathname) {
+    await deleteMediaStorageObject(userId, existing.thumbPathname);
+  }
+
   return { originalPathname: existing.originalPathname, thumbPathname: existing.thumbPathname };
 }
 
@@ -625,6 +651,15 @@ export async function attachMediaToEvent(
     .onConflictDoNothing({ target: [storyEventMedia.userId, storyEventMedia.eventId, storyEventMedia.mediaId] })
     .run();
 
+  await recordStoredMediaItem({
+    userId,
+    mediaId: input.mediaId,
+    originalPathname: input.originalPathname,
+    originalBytes: input.originalBytes,
+    thumbPathname: input.thumbPathname,
+    thumbBytes: input.thumbBytes
+  });
+
   return await listMediaForEvent(userId, eventId);
 }
 
@@ -766,6 +801,15 @@ export async function attachMediaToPhase(
     })
     .onConflictDoNothing({ target: [storyPhaseMedia.userId, storyPhaseMedia.phaseId, storyPhaseMedia.mediaId] })
     .run();
+
+  await recordStoredMediaItem({
+    userId,
+    mediaId: input.mediaId,
+    originalPathname: input.originalPathname,
+    originalBytes: input.originalBytes,
+    thumbPathname: input.thumbPathname,
+    thumbBytes: input.thumbBytes
+  });
 
   return await listMediaForPhase(userId, phaseId);
 }
@@ -914,6 +958,15 @@ export async function attachMediaToEventDraft(
     })
     .onConflictDoNothing({ target: [storyEventMediaDrafts.userId, storyEventMediaDrafts.draftId, storyEventMediaDrafts.mediaId] })
     .run();
+
+  await recordStoredMediaItem({
+    userId,
+    mediaId: input.mediaId,
+    originalPathname: input.originalPathname,
+    originalBytes: input.originalBytes,
+    thumbPathname: input.thumbPathname,
+    thumbBytes: input.thumbBytes
+  });
 
   return await listMediaForEventDraft(userId, draftId);
 }
@@ -1202,7 +1255,11 @@ export async function createEvent(userId: string, input: StoryEventCreateInput):
   } satisfies typeof storyEvents.$inferInsert;
 
   const db = getDb();
-  await db.insert(storyEvents).values(insert).run();
+  try {
+    await db.insert(storyEvents).values(insert).run();
+  } catch (error) {
+    mapStoryPhaseConstraint(error);
+  }
 
   return mapEvent(insert as unknown as StoryEventRow, []);
 }

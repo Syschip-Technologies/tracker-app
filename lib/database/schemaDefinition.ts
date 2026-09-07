@@ -103,6 +103,51 @@ export const expectedSchema = {
       FOREIGN KEY (user_id, phase_id) REFERENCES story_phases(user_id, id) ON DELETE SET NULL
     )`
   },
+  media: {
+    columns: [
+      'user_id',
+      'id',
+      'media_kind',
+      'original_pathname',
+      'thumb_pathname',
+      'original_content_type',
+      'thumb_content_type',
+      'original_bytes',
+      'thumb_bytes',
+      'original_width',
+      'original_height',
+      'thumb_width',
+      'thumb_height',
+      'duration_ms',
+      'poster_time_ms',
+      'source',
+      'original_filename',
+      'created_at',
+      'updated_at'
+    ],
+    createSql: `CREATE TABLE media (
+      user_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      media_kind TEXT NOT NULL DEFAULT 'image',
+      original_pathname TEXT NOT NULL,
+      thumb_pathname TEXT NOT NULL,
+      original_content_type TEXT NOT NULL,
+      thumb_content_type TEXT NOT NULL,
+      original_bytes INTEGER,
+      thumb_bytes INTEGER,
+      original_width INTEGER,
+      original_height INTEGER,
+      thumb_width INTEGER,
+      thumb_height INTEGER,
+      duration_ms INTEGER,
+      poster_time_ms INTEGER,
+      source TEXT NOT NULL,
+      original_filename TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, id)
+    )`
+  },
   story_event_media: {
     columns: [
       'user_id',
@@ -322,6 +367,25 @@ export const expectedSchema = {
       FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
     )`
   },
+  day_media: {
+    columns: [
+      'user_id',
+      'day_date',
+      'media_id',
+      'sort_order',
+      'created_at'
+    ],
+    createSql: `CREATE TABLE day_media (
+      user_id TEXT NOT NULL,
+      day_date TEXT NOT NULL,
+      media_id TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, day_date, media_id),
+      FOREIGN KEY (user_id, day_date) REFERENCES days(user_id, date) ON DELETE CASCADE,
+      FOREIGN KEY (user_id, media_id) REFERENCES media(user_id, id) ON DELETE CASCADE
+    )`
+  },
 	  habit_config_versions: {
 	    columns: [
 	      'id', 'user_id', 'habit_id', 'effective_from', 'tracking_mode', 'direction',
@@ -374,6 +438,200 @@ export const expectedSchema = {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
+    )`
+  },
+  billing_plan_limits: {
+    columns: ['plan', 'max_active_habits', 'max_story_items', 'max_storage_bytes', 'max_account_schedules', 'max_habit_schedules', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE billing_plan_limits (
+      plan TEXT PRIMARY KEY NOT NULL,
+      max_active_habits INTEGER NOT NULL,
+      max_story_items INTEGER NOT NULL,
+      max_storage_bytes INTEGER NOT NULL,
+      max_account_schedules INTEGER NOT NULL,
+      max_habit_schedules INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  billing_customers: {
+    columns: ['user_id', 'environment', 'app_user_id', 'revenue_cat_id', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE billing_customers (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      environment TEXT NOT NULL,
+      app_user_id TEXT NOT NULL,
+      revenue_cat_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  billing_entitlements: {
+    columns: [
+      'user_id', 'is_pro', 'plan', 'cadence', 'source', 'status',
+      'trial_starts_at', 'trial_ends_at', 'current_period_starts_at',
+      'current_period_ends_at', 'cancel_at_period_end', 'last_verified_at',
+      'fencing_generation', 'raw_snapshot', 'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE billing_entitlements (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      is_pro INTEGER NOT NULL DEFAULT 0,
+      plan TEXT NOT NULL DEFAULT 'free',
+      cadence TEXT,
+      source TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      trial_starts_at TEXT,
+      trial_ends_at TEXT,
+      current_period_starts_at TEXT,
+      current_period_ends_at TEXT,
+      cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+      last_verified_at TEXT NOT NULL,
+      fencing_generation INTEGER NOT NULL DEFAULT 1,
+      raw_snapshot TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  billing_webhook_inbox: {
+    columns: [
+      'id', 'provider', 'environment', 'event_type', 'app_user_id', 'user_id',
+      'payload', 'status', 'attempts', 'lease_token', 'lease_expires_at',
+      'processed_at', 'last_error', 'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE billing_webhook_inbox (
+      id TEXT PRIMARY KEY NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'revenuecat',
+      environment TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      app_user_id TEXT NOT NULL,
+      user_id TEXT,
+      payload TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      lease_token TEXT,
+      lease_expires_at TEXT,
+      processed_at TEXT,
+      last_error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  billing_acquisition_offers: {
+    columns: [
+      'user_id', 'first_qualifying_action_at', 'shown_at', 'dismissed_at',
+      'converted_at', 'last_contextual_touch_at', 'last_contextual_resource',
+      'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE billing_acquisition_offers (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      first_qualifying_action_at TEXT,
+      shown_at TEXT,
+      dismissed_at TEXT,
+      converted_at TEXT,
+      last_contextual_touch_at TEXT,
+      last_contextual_resource TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  media_storage_objects: {
+    columns: [
+      'id', 'user_id', 'pathname', 'media_id', 'role', 'byte_size',
+      'status', 'reservation_id', 'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE media_storage_objects (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      pathname TEXT NOT NULL,
+      media_id TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'original',
+      byte_size INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'stored',
+      reservation_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  media_upload_reservations: {
+    columns: [
+      'id', 'user_id', 'batch_id', 'media_id', 'expected_bytes',
+      'allowed_pathnames', 'status', 'lease_expires_at', 'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE media_upload_reservations (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      batch_id TEXT,
+      media_id TEXT NOT NULL,
+      expected_bytes INTEGER NOT NULL,
+      allowed_pathnames TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      lease_expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  reminder_schedules: {
+    columns: [
+      'id', 'user_id', 'kind', 'habit_id', 'title', 'time',
+      'days_of_week', 'timezone', 'enabled', 'paused_due_to_downgrade',
+      'next_due_utc', 'last_delivered_at', 'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE reminder_schedules (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      habit_id TEXT,
+      title TEXT,
+      time TEXT NOT NULL,
+      days_of_week TEXT NOT NULL,
+      timezone TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      paused_due_to_downgrade INTEGER NOT NULL DEFAULT 0,
+      next_due_utc TEXT NOT NULL,
+      last_delivered_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  reminder_delivery_outbox: {
+    columns: [
+      'id', 'schedule_id', 'user_id', 'due_utc', 'target_device_token_id',
+      'status', 'lease_token', 'lease_expires_at', 'attempts', 'last_error',
+      'payload', 'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE reminder_delivery_outbox (
+      id TEXT PRIMARY KEY NOT NULL,
+      schedule_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      due_utc TEXT NOT NULL,
+      target_device_token_id TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      lease_token TEXT,
+      lease_expires_at TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  push_device_tokens: {
+    columns: [
+      'user_id', 'device_id', 'fcm_token', 'platform', 'provider',
+      'app_version', 'enabled', 'created_at', 'updated_at',
+      'last_seen_at', 'revoked_at'
+    ],
+    createSql: `CREATE TABLE push_device_tokens (
+      user_id TEXT NOT NULL,
+      device_id TEXT NOT NULL,
+      fcm_token TEXT NOT NULL,
+      platform TEXT NOT NULL DEFAULT 'unknown',
+      provider TEXT NOT NULL DEFAULT 'fcm',
+      app_version TEXT,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      revoked_at TEXT,
+      PRIMARY KEY (user_id, device_id)
     )`
   }
 } as const;
@@ -517,10 +775,107 @@ export const expectedTriggersAndIndexes: string[] = [
     )
   BEGIN
     SELECT RAISE(ABORT, 'story_commit_guard_conflict');
+  END`,
+
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_customers_app_user_env ON billing_customers(environment, app_user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_inbox_status ON billing_webhook_inbox(status, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_inbox_app_user ON billing_webhook_inbox(app_user_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_storage_pathname ON media_storage_objects(pathname)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_storage_user_status ON media_storage_objects(user_id, status)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_storage_media_id ON media_storage_objects(user_id, media_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_reservations_user_status ON media_upload_reservations(user_id, status, lease_expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_media_user_created_at ON media(user_id, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_day_media_day_sort ON day_media(user_id, day_date, sort_order, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_user_kind ON reminder_schedules(user_id, kind, enabled)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_due ON reminder_schedules(enabled, next_due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_status_due ON reminder_delivery_outbox(status, due_utc)`,
+
+  `CREATE TRIGGER IF NOT EXISTS habits_active_quota_insert
+  BEFORE INSERT ON habits
+  WHEN NEW.archived_at IS NULL
+    AND (
+      SELECT COUNT(*) FROM habits
+      WHERE user_id = NEW.user_id AND archived_at IS NULL
+    ) >= (
+      SELECT max_active_habits FROM billing_plan_limits
+      WHERE plan = COALESCE((
+        SELECT plan FROM billing_entitlements
+        WHERE user_id = NEW.user_id AND is_pro = 1
+      ), 'free')
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'quota_exceeded:active_habits');
+  END`,
+
+  `CREATE TRIGGER IF NOT EXISTS habits_active_quota_update
+  BEFORE UPDATE OF archived_at ON habits
+  WHEN OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL
+    AND (
+      SELECT COUNT(*) FROM habits
+      WHERE user_id = NEW.user_id AND archived_at IS NULL AND id != NEW.id
+    ) >= (
+      SELECT max_active_habits FROM billing_plan_limits
+      WHERE plan = COALESCE((
+        SELECT plan FROM billing_entitlements
+        WHERE user_id = NEW.user_id AND is_pro = 1
+      ), 'free')
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'quota_exceeded:active_habits');
+  END`,
+
+  `CREATE TRIGGER IF NOT EXISTS story_events_quota_insert
+  BEFORE INSERT ON story_events
+  WHEN (
+      (SELECT COUNT(*) FROM story_events WHERE user_id = NEW.user_id) +
+      (SELECT COUNT(*) FROM story_phases WHERE user_id = NEW.user_id)
+    ) >= (
+      SELECT max_story_items FROM billing_plan_limits
+      WHERE plan = COALESCE((
+        SELECT plan FROM billing_entitlements
+        WHERE user_id = NEW.user_id AND is_pro = 1
+      ), 'free')
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'quota_exceeded:story_items');
+  END`,
+
+  `CREATE TRIGGER IF NOT EXISTS story_phases_quota_insert
+  BEFORE INSERT ON story_phases
+  WHEN (
+      (SELECT COUNT(*) FROM story_events WHERE user_id = NEW.user_id) +
+      (SELECT COUNT(*) FROM story_phases WHERE user_id = NEW.user_id)
+    ) >= (
+      SELECT max_story_items FROM billing_plan_limits
+      WHERE plan = COALESCE((
+        SELECT plan FROM billing_entitlements
+        WHERE user_id = NEW.user_id AND is_pro = 1
+      ), 'free')
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'quota_exceeded:story_items');
+  END`,
+
+  `CREATE TRIGGER IF NOT EXISTS push_device_tokens_single_owner
+  BEFORE INSERT ON push_device_tokens
+  BEGIN
+    UPDATE push_device_tokens
+    SET enabled = 0, revoked_at = NEW.created_at
+    WHERE fcm_token = NEW.fcm_token AND user_id != NEW.user_id AND enabled = 1;
   END`
 ];
 
 export const dropStatements = [
+  'DROP TABLE IF EXISTS reminder_delivery_outbox',
+  'DROP TABLE IF EXISTS reminder_schedules',
+  'DROP TABLE IF EXISTS push_device_tokens',
+  'DROP TABLE IF EXISTS media_upload_reservations',
+  'DROP TABLE IF EXISTS media_storage_objects',
+  'DROP TABLE IF EXISTS billing_acquisition_offers',
+  'DROP TABLE IF EXISTS billing_webhook_inbox',
+  'DROP TABLE IF EXISTS billing_entitlements',
+  'DROP TABLE IF EXISTS billing_customers',
+  'DROP TABLE IF EXISTS billing_plan_limits',
   'DROP TABLE IF EXISTS story_commit_guards',
   'DROP TABLE IF EXISTS story_ingestion_attempts',
   'DROP TABLE IF EXISTS story_ingestion_drafts',
@@ -537,6 +892,8 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS habit_entries',
   'DROP TABLE IF EXISTS habit_config_versions',
   'DROP TABLE IF EXISTS day_habits',
+  'DROP TABLE IF EXISTS day_media',
   'DROP TABLE IF EXISTS days',
+  'DROP TABLE IF EXISTS media',
   'DROP TABLE IF EXISTS habits'
 ];

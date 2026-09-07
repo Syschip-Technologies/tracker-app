@@ -462,3 +462,148 @@ export const pushDeviceTokens = sqliteTable('push_device_tokens', {
   userEnabledIdx: index('idx_push_device_tokens_user_enabled').on(table.userId, table.enabled),
   tokenIdx: index('idx_push_device_tokens_token').on(table.fcmToken)
 }));
+
+export const billingPlanLimits = sqliteTable('billing_plan_limits', {
+  plan: text('plan').primaryKey(),
+  maxActiveHabits: integer('max_active_habits').notNull(),
+  maxStoryItems: integer('max_story_items').notNull(),
+  maxStorageBytes: integer('max_storage_bytes').notNull(),
+  maxAccountSchedules: integer('max_account_schedules').notNull(),
+  maxHabitSchedules: integer('max_habit_schedules').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const billingCustomers = sqliteTable('billing_customers', {
+  userId: text('user_id').primaryKey(),
+  environment: text('environment').notNull(),
+  appUserId: text('app_user_id').notNull(),
+  revenueCatId: text('revenue_cat_id'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  appUserEnvIdx: uniqueIndex('idx_billing_customers_app_user_env').on(table.environment, table.appUserId)
+}));
+
+export const billingEntitlements = sqliteTable('billing_entitlements', {
+  userId: text('user_id').primaryKey(),
+  isPro: integer('is_pro').notNull().default(0),
+  plan: text('plan').notNull().default('free'),
+  cadence: text('cadence'),
+  source: text('source'),
+  status: text('status').notNull().default('active'),
+  trialStartsAt: text('trial_starts_at'),
+  trialEndsAt: text('trial_ends_at'),
+  currentPeriodStartsAt: text('current_period_starts_at'),
+  currentPeriodEndsAt: text('current_period_ends_at'),
+  cancelAtPeriodEnd: integer('cancel_at_period_end').notNull().default(0),
+  lastVerifiedAt: text('last_verified_at').notNull(),
+  fencingGeneration: integer('fencing_generation').notNull().default(1),
+  rawSnapshot: text('raw_snapshot'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const billingWebhookInbox = sqliteTable('billing_webhook_inbox', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull().default('revenuecat'),
+  environment: text('environment').notNull(),
+  eventType: text('event_type').notNull(),
+  appUserId: text('app_user_id').notNull(),
+  userId: text('user_id'),
+  payload: text('payload').notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  processedAt: text('processed_at'),
+  lastError: text('last_error'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  statusIdx: index('idx_billing_inbox_status').on(table.status, table.createdAt),
+  appUserIdx: index('idx_billing_inbox_app_user').on(table.appUserId)
+}));
+
+export const billingAcquisitionOffers = sqliteTable('billing_acquisition_offers', {
+  userId: text('user_id').primaryKey(),
+  firstQualifyingActionAt: text('first_qualifying_action_at'),
+  shownAt: text('shown_at'),
+  dismissedAt: text('dismissed_at'),
+  convertedAt: text('converted_at'),
+  lastContextualTouchAt: text('last_contextual_touch_at'),
+  lastContextualResource: text('last_contextual_resource'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const mediaStorageObjects = sqliteTable('media_storage_objects', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  pathname: text('pathname').notNull(),
+  mediaId: text('media_id').notNull(),
+  role: text('role').notNull().default('original'),
+  byteSize: integer('byte_size').notNull().default(0),
+  status: text('status').notNull().default('stored'),
+  reservationId: text('reservation_id'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  userStatusIdx: index('idx_media_storage_user_status').on(table.userId, table.status),
+  pathnameIdx: uniqueIndex('idx_media_storage_pathname').on(table.pathname),
+  mediaIdIdx: index('idx_media_storage_media_id').on(table.userId, table.mediaId)
+}));
+
+export const mediaUploadReservations = sqliteTable('media_upload_reservations', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  batchId: text('batch_id'),
+  mediaId: text('media_id').notNull(),
+  expectedBytes: integer('expected_bytes').notNull(),
+  allowedPathnames: text('allowed_pathnames').notNull(),
+  status: text('status').notNull().default('active'),
+  leaseExpiresAt: text('lease_expires_at').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  userStatusIdx: index('idx_media_reservations_user_status').on(table.userId, table.status, table.leaseExpiresAt)
+}));
+
+export const reminderSchedules = sqliteTable('reminder_schedules', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  kind: text('kind').notNull(),
+  habitId: text('habit_id'),
+  title: text('title'),
+  time: text('time').notNull(),
+  daysOfWeek: text('days_of_week').notNull(),
+  timezone: text('timezone').notNull(),
+  enabled: integer('enabled').notNull().default(1),
+  pausedDueToDowngrade: integer('paused_due_to_downgrade').notNull().default(0),
+  nextDueUtc: text('next_due_utc').notNull(),
+  lastDeliveredAt: text('last_delivered_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  userKindIdx: index('idx_reminder_schedules_user_kind').on(table.userId, table.kind, table.enabled),
+  nextDueIdx: index('idx_reminder_schedules_due').on(table.enabled, table.nextDueUtc)
+}));
+
+export const reminderDeliveryOutbox = sqliteTable('reminder_delivery_outbox', {
+  id: text('id').primaryKey(),
+  scheduleId: text('schedule_id').notNull(),
+  userId: text('user_id').notNull(),
+  dueUtc: text('due_utc').notNull(),
+  targetDeviceTokenId: text('target_device_token_id'),
+  status: text('status').notNull().default('pending'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: text('last_error'),
+  payload: text('payload').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  statusDueIdx: index('idx_reminder_outbox_status_due').on(table.status, table.dueUtc)
+}));
+

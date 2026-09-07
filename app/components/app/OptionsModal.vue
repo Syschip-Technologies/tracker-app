@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
+import PlanUsageCard from '~/components/billing/PlanUsageCard.vue';
+import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
@@ -33,12 +35,14 @@ const toast = useToast()
 const appApi = useAppApi()
 const native = useNativeCapabilities()
 
-type TopSection = 'appearance' | 'views' | 'profile' | 'account';
+type TopSection = 'appearance' | 'views' | 'profile' | 'billing' | 'reminders' | 'account';
 type ViewSection = 'journal' | 'habits' | 'story';
 
 const topSections = [
   { value: 'appearance', label: 'Appearance' },
   { value: 'profile', label: 'Profile' },
+  { value: 'billing', label: 'Plan & Usage' },
+  { value: 'reminders', label: 'Reminders' },
   { value: 'account', label: 'Account' }
 ] as const;
 
@@ -1531,6 +1535,14 @@ const sendNativePushTest = async () => {
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div v-else-if="activeSection === 'billing'" class="max-w-5xl">
+              <PlanUsageCard />
+            </div>
+
+            <div v-else-if="activeSection === 'reminders'" class="max-w-5xl">
+              <RemindersSettingsCard />
             </div>
 
             <div v-else-if="activeSection === 'account'" class="max-w-5xl">

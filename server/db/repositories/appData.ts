@@ -1,7 +1,8 @@
 import { getDb } from '../client';
-import { dayHabits, dayMedia, days, habits, media } from '../schema';
+import { dayHabits, dayMedia, days, habits, media, billingEntitlements } from '../schema';
 import { unwrapRows } from '../utils';
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
+import { createError } from 'h3';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
@@ -413,6 +414,40 @@ export async function saveAppData(userId: string, payload: unknown) {
   const validHabitIds = new Set(parsed.habits.map((habit) => habit.id));
   const now = nowIso();
   const db = getDb();
+
+  if (parsed.habits.length > 0) {
+    const existingHabits = await db
+      .select({ id: habits.id, archivedAt: habits.archivedAt })
+      .from(habits)
+      .where(eq(habits.userId, userId))
+      .all();
+    const existingActiveIds = new Set(existingHabits.filter((h) => !h.archivedAt).map((h) => h.id));
+    const newActiveHabits = parsed.habits.filter((h) => !existingActiveIds.has(h.id));
+    if (newActiveHabits.length > 0) {
+      const entitlement = await db
+        .select()
+        .from(billingEntitlements)
+        .where(eq(billingEntitlements.userId, userId))
+        .get();
+      const isPro = entitlement ? Boolean(entitlement.isPro) : false;
+      const limit = isPro ? 200 : 3;
+      const currentActive = existingActiveIds.size;
+      if (currentActive + newActiveHabits.length > limit) {
+        throw createError({
+          statusCode: 409,
+          statusMessage: 'Imported active habits exceed account quota',
+          data: {
+            code: 'quota_exceeded',
+            resource: 'active_habits',
+            used: currentActive,
+            limit,
+            requestedDelta: newActiveHabits.length,
+            remainingCapacity: Math.max(0, limit - currentActive)
+          }
+        });
+      }
+    }
+  }
 
   if (parsed.days.length === 0) {
     // No journal entries to persist; still upsert habits to keep titles in sync

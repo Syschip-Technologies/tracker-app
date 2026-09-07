@@ -27,7 +27,8 @@ import {
   storyIngestionDrafts,
   storyMutationVersions,
   storyPhases,
-  userPreferences
+  userPreferences,
+  billingEntitlements
 } from '../schema';
 import { listEvents, listPhases } from './story';
 import { invalidateAppDataCache } from './appData';
@@ -78,6 +79,13 @@ function mapDraftRow(row: DraftRow): StoryIngestionDraftV1 {
 
 function mapDatabaseError(error: unknown, phaseItemIds: string[] = []): never {
   const message = String((error as Error)?.message ?? error);
+  if (message.includes('quota_exceeded:story_items')) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: 'Story items quota exceeded',
+      data: { code: 'quota_exceeded', resource: 'story_items' }
+    });
+  }
   if (message.includes('story_ingestion_quota')) {
     const nextDay = new Date();
     nextDay.setUTCHours(24, 0, 0, 0);
@@ -600,6 +608,27 @@ export async function commitStoryIngestionDraft(args: {
     if (storyVersionAfter !== storyVersionBefore) {
       if (attempts > 0) continue;
       throw createError({ statusCode: 409, statusMessage: 'Story changed during validation', data: { code: 'version_conflict' } });
+    }
+
+    // 4. Check Story quota for selected items
+    const totalSelected = selected.length;
+    const existingCount = existingPhases.length + existingEvents.length;
+    const entitlement = await db.select().from(billingEntitlements).where(eq(billingEntitlements.userId, args.userId)).get();
+    const isPro = entitlement ? Boolean(entitlement.isPro) : false;
+    const limit = isPro ? 5000 : 8;
+    if (existingCount + totalSelected > limit) {
+      throw createError({
+        statusCode: 409,
+        statusMessage: 'Selected Story items exceed account quota',
+        data: {
+          code: 'quota_exceeded',
+          resource: 'story_items',
+          used: existingCount,
+          limit,
+          requestedDelta: totalSelected,
+          remainingCapacity: Math.max(0, limit - existingCount)
+        }
+      });
     }
 
     const canonicalPhases: StoryPhase[] = [];
