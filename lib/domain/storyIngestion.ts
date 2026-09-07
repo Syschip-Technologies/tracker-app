@@ -119,6 +119,11 @@ export const storyIngestionPatchSchema = z.discriminatedUnion('action', [
     action: z.literal('saveReview'),
     expectedRevision: z.number().int().min(1),
     items: z.array(storyIngestionItemSchema).max(STORY_INGESTION_MAX_ITEMS)
+  }),
+  z.object({
+    action: z.literal('addItem'),
+    expectedRevision: z.number().int().min(1),
+    kind: storyIngestionItemKindSchema.optional()
   })
 ]);
 
@@ -153,6 +158,11 @@ export function hasBlockingStoryIngestionIssues(item: StoryIngestionItem) {
   return item.issues.some((issue) => STORY_INGESTION_BLOCKING_ISSUES.has(issue));
 }
 
+export function clonePlainData<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value;
+  return JSON.parse(JSON.stringify(value));
+}
+
 export function storyIngestionItemDedupeKey(item: Pick<StoryIngestionItem,
   'kind' | 'title' | 'eventDate' | 'startDate' | 'endDate' | 'phaseEndState'
 >) {
@@ -172,4 +182,83 @@ export function storyIngestionItemDedupeKey(item: Pick<StoryIngestionItem,
 
 export function serializedStoryIngestionDraftBytes(draft: StoryIngestionDraftV1) {
   return new TextEncoder().encode(JSON.stringify(draft)).byteLength;
+}
+
+export function deriveItemSemanticIssues(args: {
+  item: StoryIngestionItem;
+  allDraftItems: StoryIngestionItem[];
+  enabledCategoryIds: Set<string>;
+  currentDay: string;
+  existingPhases: Array<{ title: string; startDate: string; startDatePrecision?: string }>;
+  existingEvents: Array<{ title: string; eventDate: string; eventDatePrecision?: string }>;
+  phaseConflictIds?: Set<string>;
+}): StoryIngestionIssueCode[] {
+  const { item, allDraftItems, enabledCategoryIds, currentDay, existingPhases, existingEvents, phaseConflictIds } = args;
+  const issues = new Set<StoryIngestionIssueCode>();
+
+  if (!item.title.trim()) issues.add('invalid_title');
+  if ((item.description?.length ?? 0) > 2000) issues.add('invalid_description');
+  if (item.categoryId && !enabledCategoryIds.has(item.categoryId)) issues.add('invalid_category');
+
+  if (item.kind === 'memory') {
+    if (!item.eventDate) issues.add('unknown_date');
+  } else {
+    if (!item.startDate) issues.add('unknown_date');
+    if (!item.phaseEndState || item.phaseEndState === 'unknown') issues.add('unknown_phase_end');
+    if (item.phaseEndState === 'ended' && !item.endDate) issues.add('unknown_date');
+    if (item.startDate && item.endDate && item.phaseEndState === 'ended') {
+      const start = item.startDate.value;
+      const end = item.endDate.value;
+      if (end < start) issues.add('contradictory_dates');
+    }
+  }
+
+  const primaryDate = item.kind === 'memory' ? item.eventDate : item.startDate;
+  if (primaryDate && primaryDate.value > currentDay) {
+    issues.add('future_date');
+  }
+
+  // Preserve unresolved provider uncertainty until the relevant date is explicitly provided
+  if (item.issues?.includes('relative_date_needs_context')) {
+    const hasValidResolvedDate = item.kind === 'memory'
+      ? !!item.eventDate
+      : !!item.startDate && (item.phaseEndState === 'ongoing' || (item.phaseEndState === 'ended' && !!item.endDate));
+    if (!hasValidResolvedDate) {
+      issues.add('relative_date_needs_context');
+    }
+  }
+
+  // Duplicate proposal check: only flag if more than one duplicate is currently INCLUDED
+  if (item.included) {
+    const dedupeKey = storyIngestionItemDedupeKey(item);
+    const otherIncludedDuplicates = allDraftItems.some(
+      (other) => other.id !== item.id && other.included && storyIngestionItemDedupeKey(other) === dedupeKey
+    );
+    if (otherIncludedDuplicates) {
+      issues.add('duplicate_candidate');
+    }
+  }
+
+  // Possible match against existing records in My Story
+  const normalizedTitle = item.title.trim().toLocaleLowerCase();
+  if (normalizedTitle) {
+    const matchesExisting = item.kind === 'memory'
+      ? !!item.eventDate && existingEvents.some(
+          (e) => e.title.trim().toLocaleLowerCase() === normalizedTitle
+            && (e.eventDate.slice(0, item.eventDate!.value.length) === item.eventDate!.value)
+        )
+      : !!item.startDate && existingPhases.some(
+          (p) => p.title.trim().toLocaleLowerCase() === normalizedTitle
+            && (p.startDate.slice(0, item.startDate!.value.length) === item.startDate!.value)
+        );
+    if (matchesExisting) {
+      issues.add('possible_existing_duplicate');
+    }
+  }
+
+  if (phaseConflictIds?.has(item.canonicalId)) {
+    issues.add('phase_overlap');
+  }
+
+  return [...issues];
 }

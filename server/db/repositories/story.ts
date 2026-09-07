@@ -342,6 +342,7 @@ export async function createPhase(userId: string, input: StoryPhaseCreateInput):
     ? projectStoryDate({ value: storyDateValueFromProjection(payload.endDate, endDatePrecision), precision: endDatePrecision, approximate: payload.endDateApproximate ?? false }, 'end', todayDateKey())
     : null;
   if (startDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
+  if (endDate && endDate < startDate) throw createError({ statusCode: 400, statusMessage: 'Phase end date cannot be before start date' });
 
   const db = getDb();
   const existingPhases = await listPhases(userId);
@@ -442,7 +443,14 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
         approximate: nextEndApproximate
       }, 'end', todayDateKey())
     : null;
+  if (rawEndDate === null && (payload.endDatePrecision !== undefined || payload.endDateApproximate !== undefined)) {
+    throw createError({ statusCode: 400, statusMessage: 'Ongoing phases cannot have end date metadata' });
+  }
+  if (rawEndDate !== null && !nextEndPrecision) {
+    throw createError({ statusCode: 400, statusMessage: 'Ended phases require date precision' });
+  }
   if (nextStartDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
+  if (nextEndDate && nextEndDate < nextStartDate) throw createError({ statusCode: 400, statusMessage: 'Phase end date cannot be before start date' });
 
   if (hasStartDatePatch || hasEndDatePatch) {
     const existingPhases = await listPhases(userId);

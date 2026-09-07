@@ -9,6 +9,7 @@ import {
   type StoryIngestionItem,
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
+import { STORY_EXTRACTION_MODEL_PROFILES } from '~~/lib/domain/storyIngestionConfig';
 import { projectStoryDate, storyDateInputSchema, storyDatePossibleBounds } from '~~/lib/domain/storyDates';
 
 export const STORY_EXTRACTION_PROMPT_VERSION = 'life-setup-v1';
@@ -88,6 +89,11 @@ type ExtractorConfig = {
   apiKey: string;
   model: string;
   timeoutMs: number;
+  profile?: {
+    model: string;
+    thinkingConfig: Record<string, unknown>;
+    maxOutputTokens: number;
+  };
 };
 
 function safeProviderError(statusCode: number) {
@@ -97,14 +103,19 @@ function safeProviderError(statusCode: number) {
 }
 
 async function providerPost(config: ExtractorConfig, action: 'countTokens' | 'generateContent', body: unknown, signal: AbortSignal) {
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:${action}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
-    body: JSON.stringify(body),
-    signal
-  });
-  if (!response.ok) throw safeProviderError(response.status);
-  return await response.json() as any;
+  try {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
+      body: JSON.stringify(body),
+      signal
+    });
+    if (!response.ok) throw safeProviderError(response.status);
+    return await response.json() as any;
+  } catch (error: any) {
+    if (error?.statusCode || error?.name === 'AbortError') throw error;
+    throw createError({ statusCode: 502, statusMessage: 'Life Setup is temporarily unavailable', data: { code: 'provider_unavailable' } });
+  }
 }
 
 function sourcePart(source: StoryExtractionSource) {
@@ -139,13 +150,27 @@ function semanticIssues(item: z.infer<typeof providerItemSchema>, categories: Se
 }
 
 export function normalizeProviderOutput(raw: unknown, categories: StoryCategory[], existing: { phases: StoryPhase[]; events: StoryEvent[] }, currentDate: string) {
-  const envelope = providerOutputSchema.parse(raw);
+  let rawItems: unknown[] = [];
+  let omittedItemCount = 0;
+  if (Array.isArray(raw)) {
+    rawItems = raw;
+  } else if (raw && typeof raw === 'object') {
+    const record = raw as Record<string, unknown>;
+    if (Array.isArray(record.items)) {
+      rawItems = record.items;
+    } else if (Array.isArray(record.memories)) {
+      rawItems = record.memories;
+    }
+    if (typeof record.omittedItemCount === 'number') {
+      omittedItemCount = Math.max(0, Math.trunc(record.omittedItemCount));
+    }
+  }
   const allowedCategories = new Set(categories.filter((category) => category.enabled).map((category) => category.id));
   const items: StoryIngestionItem[] = [];
   const topIssues: StoryIngestionIssueCode[] = [];
   let invalidCount = 0;
 
-  for (const rawItem of envelope.items.slice(0, STORY_INGESTION_MAX_ITEMS)) {
+  for (const rawItem of rawItems.slice(0, STORY_INGESTION_MAX_ITEMS)) {
     const parsed = providerItemSchema.safeParse(rawItem);
     if (!parsed.success) {
       invalidCount += 1;
@@ -198,8 +223,8 @@ export function normalizeProviderOutput(raw: unknown, categories: StoryCategory[
     const key = JSON.stringify([item.kind, item.title.trim().toLocaleLowerCase(), date?.value ?? null]);
     if (existingKeys.has(key)) { item.issues.push('possible_existing_duplicate'); item.included = false; }
   }
-  if (invalidCount || envelope.items.length > STORY_INGESTION_MAX_ITEMS) topIssues.push('partial_extraction');
-  if (envelope.omittedItemCount > 0 || envelope.items.length > STORY_INGESTION_MAX_ITEMS) topIssues.push('items_omitted');
+  if (invalidCount || rawItems.length > STORY_INGESTION_MAX_ITEMS) topIssues.push('partial_extraction');
+  if (omittedItemCount > 0 || rawItems.length > STORY_INGESTION_MAX_ITEMS) topIssues.push('items_omitted');
   if (!items.length) throw createError({ statusCode: 422, statusMessage: 'No usable memories or phases were found', data: { code: 'no_items' } });
   return { items, issues: topIssues };
 }
@@ -220,17 +245,21 @@ export async function extractStoryDraft(args: {
   try {
     const prompt = buildPrompt(args.categories, args.currentDate, (args.locale || 'en').slice(0, 35));
     const contents = [{ role: 'user', parts: [{ text: prompt }, sourcePart(args.source)] }];
-    const counted = await providerPost(args.config, 'countTokens', { contents }, controller.signal);
-    const totalTokens = Number(counted?.totalTokens ?? 0);
+    const sourceContents = [{ role: 'user', parts: [sourcePart(args.source)] }];
+    const counted = await providerPost(args.config, 'countTokens', { contents: sourceContents }, controller.signal);
+    const sourceTokens = Number(counted?.totalTokens ?? 0);
     const maxTokens = args.source.kind === 'life_setup_audio' ? 10_000 : 6_000;
-    if (!Number.isFinite(totalTokens) || totalTokens <= 0 || totalTokens > maxTokens) {
+    if (!Number.isFinite(sourceTokens) || sourceTokens <= 0 || sourceTokens > maxTokens) {
       throw createError({ statusCode: 413, statusMessage: 'What you shared is too large to process', data: { code: 'token_limit' } });
     }
+    const profile = args.config.profile ?? (STORY_EXTRACTION_MODEL_PROFILES[args.config.model] ?? STORY_EXTRACTION_MODEL_PROFILES['gemini-2.5-flash']);
     const generated = await providerPost(args.config, 'generateContent', {
       contents,
       generationConfig: {
-        responseMimeType: 'application/json', responseSchema,
-        maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 0 }
+        responseMimeType: 'application/json',
+        responseSchema,
+        maxOutputTokens: profile.maxOutputTokens,
+        thinkingConfig: profile.thinkingConfig
       }
     }, controller.signal);
     const candidate = generated?.candidates?.[0];
@@ -240,7 +269,7 @@ export async function extractStoryDraft(args: {
     const text = candidate.content?.parts?.map((part: any) => part?.text ?? '').join('') ?? '';
     let json: unknown;
     try { json = JSON.parse(text); } catch { throw createError({ statusCode: 422, statusMessage: 'The draft response was not usable', data: { code: 'invalid_output' } }); }
-    return { ...normalizeProviderOutput(json, args.categories, args.existing, args.currentDate), tokenCount: totalTokens };
+    return { ...normalizeProviderOutput(json, args.categories, args.existing, args.currentDate), tokenCount: sourceTokens };
   } catch (error: any) {
     if (error?.name === 'AbortError') throw createError({ statusCode: 504, statusMessage: 'Preparing the draft took too long', data: { code: 'provider_timeout' } });
     throw error;

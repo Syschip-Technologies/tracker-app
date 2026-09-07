@@ -77,6 +77,8 @@ export function useLifeSetupRecorder() {
   let settling: Promise<LifeSetupRecordingTake> | null = null;
   let settledResult: LifeSetupRecordingTake | null = null;
   let appStateHandle: PluginListenerHandle | null = null;
+  let isStopping = false;
+  let operationGeneration = 0;
 
   const recorder = async () => {
     if (!import.meta.client) throw new Error('Recording is only available in the app');
@@ -92,7 +94,10 @@ export function useLifeSetupRecorder() {
   const tick = () => {
     elapsedMs.value = Math.min(STORY_INGESTION_AUDIO_MAX_DURATION_MS,
       accumulatedActiveMs + (status.value === 'recording' ? Date.now() - activeStartedAt : 0));
-    if (elapsedMs.value >= STORY_INGESTION_AUDIO_MAX_DURATION_MS) void stop();
+    if (elapsedMs.value >= STORY_INGESTION_AUDIO_MAX_DURATION_MS && !isStopping) {
+      clearTimer();
+      void stop();
+    }
   };
 
   const registerNativePath = (uri: string) => {
@@ -139,6 +144,11 @@ export function useLifeSetupRecorder() {
     if (settledResult) return Promise.resolve(settledResult);
     if (settling) return settling;
     settling = normalizeResult(result).then((next) => {
+      if (status.value === 'idle') {
+        if (next.nativeUri) { void deleteNativePath(next.nativeUri); unregisterNativePath(next.nativeUri); }
+        if (next.playbackUrl) URL.revokeObjectURL(next.playbackUrl);
+        return next;
+      }
       settledResult = next; take.value = next; status.value = 'stopped'; return next;
     }).finally(() => { settling = null; });
     return settling;
@@ -174,18 +184,28 @@ export function useLifeSetupRecorder() {
   };
 
   const start = async () => {
+    const currentOp = ++operationGeneration;
     error.value = null;
     await discardTake();
+    if (operationGeneration !== currentOp) return;
     try {
       const plugin = await recorder();
+      if (operationGeneration !== currentOp) return;
       await ensureListeners();
+      if (operationGeneration !== currentOp) return;
       const permission = await plugin.requestPermissions();
+      if (operationGeneration !== currentOp) return;
       if (permission.recordAudio !== 'granted') throw new Error('Microphone access was denied. You can still use Write.');
       accumulatedActiveMs = 0; activeStartedAt = Date.now(); settledResult = null;
       await plugin.startRecording(isCapacitorNativeRuntime() ? { bitRate: 64_000, sampleRate: 44_100 } : undefined);
+      if (operationGeneration !== currentOp) {
+        await plugin.cancelRecording().catch(() => undefined);
+        return;
+      }
       status.value = 'recording';
       timer = setInterval(tick, 250); tick();
     } catch (reason: any) {
+      if (operationGeneration !== currentOp) return;
       status.value = 'idle'; error.value = reason?.message ?? 'Recording is unavailable. You can still use Write.';
     }
   };
@@ -204,21 +224,47 @@ export function useLifeSetupRecorder() {
   };
 
   async function stop() {
+    if (isStopping) return settling ?? settledResult ?? take.value;
     if (status.value !== 'recording' && status.value !== 'paused') return take.value;
+    isStopping = true;
+    clearTimer();
     if (status.value === 'recording') accumulatedActiveMs += Date.now() - activeStartedAt;
-    status.value = 'paused'; clearTimer(); tick();
-    try { return await settle(await (await recorder()).stopRecording()); }
+    status.value = 'paused'; tick();
+    try {
+      const plugin = await recorder();
+      return await settle(await plugin.stopRecording());
+    }
     catch (reason: any) { status.value = 'idle'; error.value = reason?.message ?? 'Could not stop the recording.'; return null; }
+    finally { isStopping = false; }
   }
 
   const cancel = async () => {
+    operationGeneration++;
     clearTimer();
-    if (status.value === 'recording' || status.value === 'paused') await (await recorder()).cancelRecording().catch(() => undefined);
+    isStopping = false;
+    if (status.value === 'recording' || status.value === 'paused') {
+      try {
+        const plugin = await recorder();
+        await plugin.cancelRecording().catch(() => undefined);
+      } catch { /* ignore */ }
+    }
     await discardTake(); status.value = 'idle';
   };
 
+  const handleVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && status.value === 'recording') {
+      void pause();
+    }
+  };
+  if (import.meta.client && typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
+
   const teardown = async (options: { keepTake?: boolean } = {}) => {
     clearTimer();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
     if (status.value === 'recording' || status.value === 'paused') await stop();
     if (!options.keepTake) await discardTake();
     await Promise.all(listeners.splice(0).map((handle) => handle.remove().catch(() => undefined)));

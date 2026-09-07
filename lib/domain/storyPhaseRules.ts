@@ -55,8 +55,12 @@ function intervalOverlaps(left: PhaseInterval, right: PhaseInterval) {
   return left.startDate <= right.endDate && right.startDate <= left.endDate;
 }
 
-function maxActivePhaseCount(intervals: PhaseInterval[]) {
-  const boundaries = [...new Set(intervals.flatMap((interval) => [interval.startDate, interval.endDate]))].sort();
+function maxActivePhaseCount(intervals: PhaseInterval[], scopeInterval: PhaseInterval) {
+  const boundaries = [...new Set([
+    scopeInterval.startDate,
+    scopeInterval.endDate,
+    ...intervals.flatMap((interval) => [interval.startDate, interval.endDate])
+  ])].filter((boundary) => boundary >= scopeInterval.startDate && boundary <= scopeInterval.endDate).sort();
   let max = 0;
 
   for (const boundary of boundaries) {
@@ -91,7 +95,7 @@ export function evaluateStoryPhaseRules(args: {
     candidateInterval
   ];
 
-  if (maxActivePhaseCount(allIntervals) > STORY_PHASE_MAX_SIMULTANEOUS) {
+  if (maxActivePhaseCount(allIntervals, candidateInterval) > STORY_PHASE_MAX_SIMULTANEOUS) {
     return {
       blockingMessage: overlapMessage(),
       advisoryMessage: null,

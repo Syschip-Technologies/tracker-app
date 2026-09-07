@@ -145,6 +145,9 @@ export const storyPhaseCreateSchema = z.object({
   if (value.endDate != null && value.endDatePrecision === null) {
     ctx.addIssue({ code: 'custom', path: ['endDatePrecision'], message: 'Ended phases require date precision' });
   }
+  if (value.startDate && value.endDate && value.endDate < value.startDate) {
+    ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'End date must be on or after start date' });
+  }
 });
 
 export const storyPhaseUpdateSchema = z.object({
@@ -165,6 +168,9 @@ export const storyPhaseUpdateSchema = z.object({
   }
   if (value.endDate !== null && value.endDatePrecision === null) {
     ctx.addIssue({ code: 'custom', path: ['endDatePrecision'], message: 'Ended phases require date precision' });
+  }
+  if (value.startDate && value.endDate && value.endDate < value.startDate) {
+    ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'End date must be on or after start date' });
   }
 });
 
