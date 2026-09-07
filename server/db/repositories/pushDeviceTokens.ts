@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '../client';
 import { pushDeviceTokens } from '../schema';
 
@@ -23,6 +23,17 @@ const nowIso = () => new Date().toISOString();
 export async function upsertPushDeviceToken(userId: string, input: UpsertPushDeviceTokenInput) {
   const db = getDb();
   const now = nowIso();
+
+  // Atomically revoke any existing association of this fcmToken to other users
+  await db
+    .update(pushDeviceTokens)
+    .set({
+      enabled: 0,
+      revokedAt: now,
+      updatedAt: now
+    })
+    .where(and(eq(pushDeviceTokens.fcmToken, input.fcmToken), sql`${pushDeviceTokens.userId} != ${userId}`))
+    .run();
 
   const existing = await db
     .select({

@@ -398,8 +398,17 @@ export default defineNuxtConfig({
       release: sentryRelease,
       dist: sentryDist
     },
+    billing: {
+      revenueCatSecretKey: process.env.REVENUECAT_SECRET_KEY || '',
+      revenueCatWebhookSecret: process.env.REVENUECAT_WEBHOOK_SECRET || '',
+      revenueCatWebhookAuthSecret: process.env.REVENUECAT_WEBHOOK_AUTH_SECRET || '',
+      revenueCatProjectId: process.env.REVENUECAT_PROJECT_ID || ''
+    },
     public: {
       appEnv,
+      billing: {
+        revenueCatPublicKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_PUBLIC_KEY || process.env.REVENUECAT_PUBLIC_KEY || ''
+      },
       analytics: {
         enabled: analyticsEnabled
       },

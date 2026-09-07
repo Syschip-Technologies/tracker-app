@@ -12,11 +12,14 @@ import { dateKeySchema } from '~~/lib/domain/appData'
 import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
-type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'notifications'
+import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
+import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
+
+type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
 
 definePageMeta({
   appView: 'settings',
-  validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'notifications'].includes(String(route.params.section))
+  validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'billing', 'reminders', 'notifications'].includes(String(route.params.section))
 })
 
 const route = useRoute()
@@ -27,6 +30,8 @@ const title = computed(() => ({
   habits: 'Habits',
   story: 'My Story',
   profile: 'Profile',
+  billing: 'Plan & Usage',
+  reminders: 'Reminders',
   notifications: 'Notifications'
 })[section.value])
 
@@ -459,6 +464,14 @@ onMounted(() => {
           </MobileSettingsField>
         </MobileRowGroup>
         <UAlert v-if="profileError" color="error" variant="soft" :title="profileError" />
+      </template>
+
+      <template v-else-if="section === 'billing'">
+        <PlanUsageCard />
+      </template>
+
+      <template v-else-if="section === 'reminders'">
+        <RemindersSettingsCard />
       </template>
 
       <template v-else-if="section === 'notifications'">

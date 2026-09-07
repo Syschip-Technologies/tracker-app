@@ -4,6 +4,7 @@ import { getDb } from '~~/server/db/client';
 import { dayHabits, dayMedia, days, media, storyEventMedia, storyEventMediaDrafts, storyPhaseMedia } from '~~/server/db/schema';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media';
+import { recordStoredMediaItem, deleteMediaStorageObject } from '~~/server/db/repositories/usage';
 
 const nowIso = () => new Date().toISOString();
 
@@ -218,6 +219,15 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
     })
     .onConflictDoNothing({ target: [dayMedia.userId, dayMedia.dayDate, dayMedia.mediaId] })
     .run();
+
+  await recordStoredMediaItem({
+    userId,
+    mediaId: input.mediaId,
+    originalPathname: input.originalPathname,
+    originalBytes: input.originalBytes,
+    thumbPathname: input.thumbPathname,
+    thumbBytes: input.thumbBytes
+  });
 }
 
 export async function getMediaRow(userId: string, mediaId: string) {
@@ -323,6 +333,12 @@ export async function detachMediaFromDay(userId: string, dayDate: string, mediaI
     const existing = await getMediaRow(userId, mediaId);
     if (existing) {
       deleted = { originalPathname: existing.originalPathname, thumbPathname: existing.thumbPathname };
+      if (existing.originalPathname) {
+        await deleteMediaStorageObject(userId, existing.originalPathname);
+      }
+      if (existing.thumbPathname) {
+        await deleteMediaStorageObject(userId, existing.thumbPathname);
+      }
     }
     await db.delete(media).where(and(eq(media.userId, userId), eq(media.id, mediaId))).run();
   }

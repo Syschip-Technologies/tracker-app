@@ -53,16 +53,16 @@ export default defineNuxtPlugin(async () => {
   }
 
   const setupPushNotificationListeners = async () => {
-    const { PushNotifications } = await import('@capacitor/push-notifications')
-    const receivedHandle = await PushNotifications.addListener('pushNotificationReceived', (notification) => {
+    const { FirebaseMessaging } = await import('@capacitor-firebase/messaging')
+    const receivedHandle = await FirebaseMessaging.addListener('notificationReceived', (event) => {
       toast.add({
-        title: notification.title || 'Notification received',
-        description: notification.body || undefined,
+        title: event.notification?.title || 'Notification received',
+        description: event.notification?.body || undefined,
         color: 'primary',
         icon: 'i-lucide-bell'
       })
     })
-    const actionHandle = await PushNotifications.addListener('pushNotificationActionPerformed', () => {
+    const actionHandle = await FirebaseMessaging.addListener('notificationActionPerformed', () => {
       if (router.currentRoute.value.path !== '/app') {
         void router.push('/app')
       }

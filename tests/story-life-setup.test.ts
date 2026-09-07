@@ -86,11 +86,15 @@ function draftFixture(overrides: Partial<StoryIngestionDraftV1> = {}): StoryInge
 
 async function productionRepositoryDatabase() {
   const client = createClient({ url: ':memory:' });
-  for (const table of ['story_phases', 'story_events', 'story_mutation_versions', 'story_commit_guards', 'story_ingestion_drafts', 'story_ingestion_attempts'] as const) {
+  for (const table of Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>) {
     await client.execute(expectedSchema[table].createSql);
   }
   await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)');
   for (const statement of expectedTriggersAndIndexes) await client.execute(statement);
+  await client.execute(`INSERT OR IGNORE INTO billing_plan_limits (plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
+    VALUES
+      ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
+      ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
   setDbClientForTesting(drizzle(client, { schema: databaseSchema }) as any);
   const binding = {
     prepare(sql: string) {
@@ -927,17 +931,18 @@ test('provider normalization isolates one invalid date and rejects an entirely m
 
 test('database schema triggers and partial unique index enforce invariants in SQLite', async () => {
   const client = createClient({ url: ':memory:' });
-  await client.execute(expectedSchema.story_phases.createSql);
-  await client.execute(expectedSchema.story_events.createSql);
-  await client.execute(expectedSchema.story_mutation_versions.createSql);
-  await client.execute(expectedSchema.story_commit_guards.createSql);
-  await client.execute(expectedSchema.story_ingestion_drafts.createSql);
-  await client.execute(expectedSchema.story_ingestion_attempts.createSql);
+  for (const table of Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>) {
+    await client.execute(expectedSchema[table].createSql);
+  }
   await client.execute(`CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)`);
 
   for (const triggerSql of expectedTriggersAndIndexes) {
     await client.execute(triggerSql);
   }
+  await client.execute(`INSERT OR IGNORE INTO billing_plan_limits (plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
+    VALUES
+      ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
+      ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
 
   // 1. Test partial unique index: only 1 active draft per user
   await client.execute(`INSERT INTO story_ingestion_drafts (id, user_id, request_id, state, revision, source_kind, created_at, updated_at, expires_at)
