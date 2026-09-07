@@ -777,9 +777,13 @@ test('production multipart parser rejects duplicate, unknown, and mixed source f
 
 test('production extractor counts source separately and accepts a normal five-minute token count', async () => {
   const requests: Array<{ url: string; body: any }> = [];
+  let reportedUsage: unknown = null;
   const responses = [
     { totalTokens: 9600 },
-    { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year', approximate: true } }] }) }] } }] }
+    {
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items: [{ kind: 'memory', title: 'Moved home', eventDate: { value: '2020', precision: 'year', approximate: true } }] }) }] } }],
+      usageMetadata: { promptTokenCount: 9700, candidatesTokenCount: 300, thinkingTokenCount: 100 }
+    }
   ];
   const result = await extractStoryDraft({
     source: { kind: 'life_setup_audio', bytes: new Uint8Array([1, 2, 3]), mimeType: 'audio/mp4' },
@@ -789,7 +793,8 @@ test('production extractor counts source separately and accepts a normal five-mi
       requestFetch: async (url, init) => {
         requests.push({ url: String(url), body: JSON.parse(String(init?.body)) });
         return Response.json(responses.shift());
-      }
+      },
+      onUsage: (usage) => { reportedUsage = usage; }
     }
   });
   assert.equal(result.tokenCount, 9600);
@@ -798,6 +803,7 @@ test('production extractor counts source separately and accepts a normal five-mi
   assert.equal(requests[0]?.body.contents[0].parts.length, 1);
   assert.equal(requests[0]?.body.contents[0].parts[0].text, undefined);
   assert.equal(requests[1]?.body.contents[0].parts.length, 2);
+  assert.deepEqual(reportedUsage, { promptTokenCount: 9700, candidatesTokenCount: 300, thinkingTokenCount: 100 });
 });
 
 test('production provider adapter bounds responses and sanitizes provider failures', async () => {
@@ -815,6 +821,20 @@ test('production provider adapter bounds responses and sanitizes provider failur
     assert.equal(JSON.stringify(reason).includes(privateSource), false);
     return true;
   });
+
+  let request = 0;
+  let usageReported = false;
+  await assert.rejects(extractStoryDraft({
+    source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
+    config: {
+      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      requestFetch: async () => request++ === 0
+        ? Response.json({ totalTokens: 8 })
+        : new Response(new Uint8Array(1024 * 1024 + 1)),
+      onUsage: () => { usageReported = true; }
+    }
+  }), (reason: any) => reason?.data?.code === 'provider_response_too_large');
+  assert.equal(usageReported, false);
 });
 
 test('production provider adapter shares one deadline, does not retry, and classifies incomplete output', async () => {
@@ -1172,6 +1192,80 @@ test('production recorder prevents stale microphone start after teardown during 
   await Promise.all([pendingNativeStart, tearingDown]);
   assert.equal(startFake.calls.cancel, 1);
   assert.equal(startController.status.value, 'idle');
+});
+
+test('production Add another flushes the pending local review before adding a row', async () => {
+  const item: StoryIngestionItem = {
+    id: '31111111-1111-4111-8111-111111111111', canonicalId: '32111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Original title', description: null, categoryId: null,
+    eventDate: { value: '2020', precision: 'year', approximate: false },
+    startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+  };
+  const actions: string[] = [];
+  const setup = useStoryLifeSetup({
+    user: ref({ id: 'user-1' }), randomUUID: () => '33111111-1111-4111-8111-111111111111', registerLifecycle: false,
+    api: {
+      fetchApi: async (_url, options): Promise<any> => {
+        const body = options?.body as any;
+        actions.push(body.action);
+        if (body.action === 'saveReview') {
+          assert.equal(body.items[0].title, 'Edited locally');
+          return draftFixture({ revision: 2, state: 'review', items: body.items });
+        }
+        assert.equal(body.action, 'addItem');
+        assert.equal(body.expectedRevision, 2);
+        return draftFixture({ revision: 3, state: 'review', items: [
+          { ...item, title: 'Edited locally' },
+          {
+            ...item, id: '34111111-1111-4111-8111-111111111111', canonicalId: '35111111-1111-4111-8111-111111111111',
+            title: '', eventDate: null, included: false, issues: ['invalid_title', 'unknown_date']
+          }
+        ] });
+      }
+    }
+  });
+  setup.draft.value = draftFixture({ state: 'review', items: [item] });
+  setup.open.value = true;
+  setup.scheduleReviewSave([{ ...item, title: 'Edited locally' }]);
+  const updated = await setup.addItem('memory');
+  assert.deepEqual(actions, ['saveReview', 'addItem']);
+  assert.equal(updated?.items[0]?.title, 'Edited locally');
+  assert.equal(updated?.items.length, 2);
+});
+
+test('production Add and confirm stop after their owning flow closes during a queued save', async () => {
+  const item: StoryIngestionItem = {
+    id: '36111111-1111-4111-8111-111111111111', canonicalId: '37111111-1111-4111-8111-111111111111',
+    kind: 'memory', title: 'Edited locally', description: null, categoryId: null,
+    eventDate: { value: '2020', precision: 'year', approximate: false },
+    startDate: null, endDate: null, phaseEndState: null, included: true, issues: []
+  };
+  for (const operation of ['add', 'commit'] as const) {
+    const save = deferred<StoryIngestionDraftV1>();
+    const requests: string[] = [];
+    const setup = useStoryLifeSetup({
+      user: ref({ id: 'user-1' }), registerLifecycle: false,
+      api: {
+        fetchApi: async (url, options): Promise<any> => {
+          const body = options?.body as any;
+          requests.push(url.endsWith('/commit') ? 'commit' : body?.action ?? 'other');
+          if (body?.action === 'saveReview') return save.promise;
+          return draftFixture({ revision: 3, state: 'review', items: [item] });
+        }
+      }
+    });
+    setup.draft.value = draftFixture({ state: 'review', items: [item] });
+    setup.open.value = true;
+    setup.scheduleReviewSave([item]);
+    const pending = operation === 'add' ? setup.addItem('memory') : setup.commit([item]);
+    await tickPromises();
+    setup.closeFlow();
+    save.resolve(draftFixture({ revision: 2, state: 'review', items: [item] }));
+    assert.equal(await pending, null);
+    assert.deepEqual(requests, ['saveReview']);
+    assert.equal(setup.committing.value, false);
+    assert.equal(setup.saving.value, false);
+  }
 });
 
 test('production submission locks double clicks and reuses one attempt after transport recovery', async () => {
