@@ -5,6 +5,8 @@ Parent: /home/myuser/projects/tracker-app/tickets/T0028__guided-life-setup.md
 Reviewed: 2026-09-07, slot w4, implementation commit 4214be7c4.
 
 ## Purpose and boundaries
+Follow-up: [Part 3 — finish correctness and prove the real flow](T0028__guided-life-setup-part-3.md) records the remaining work after implementation commit 6a6589c587982298705b04fe738bf54c9262a58d. This document remains the requirements baseline; Part 3 does not require repeating already-correct changes.
+
 
 Keep the useful foundation: Share → Review, direct audio/text extraction, honest date metadata, user-owned drafts, D1 atomic batches, explicit confirmation, and off-by-default rollout. Correct the failures below; do not rewrite the feature or build a generic AI platform.
 
@@ -141,4 +143,3 @@ Minimal human smoke test, on a test account with invented history:
 - One recovery check: disconnect during processing or confirmation, reconnect/reopen, and verify the saved draft/receipt returns without duplicate entries or another automatic paid request. One two-tab review conflict should preserve local edits and offer a clear recovery action.
 
 The worker should automate boundary/race cases; the human does not need to hand-test every quota, five-minute timer edge, or malformed provider response.
-

@@ -7,6 +7,8 @@ Status: Ready for implementation; deployment/provider enablement is separate.
 Review follow-up (2026-09-07): [Part 2 — correctness and production readiness](T0028__guided-life-setup-part-2.md) is required before implementation is considered complete. It records verified review findings, worker corrections, simplified configuration, model qualification, and human rollout/testing steps. The earlier completion claim is not production acceptance.
 
 ## Objective
+Part 3 follow-up (2026-09-07): [Finish correctness and prove the real flow](T0028__guided-life-setup-part-3.md) is required after review of commit 6a6589c587982298705b04fe738bf54c9262a58d. Preserve Part 2's fixes; complete remaining lifecycle/recovery requirements and test the actual implementation before acceptance.
+
 
 An authenticated new user can make My Story recognizably theirs in roughly 5–10 minutes: optionally describe a few defining periods/memories by typing or recording, receive editable proposals, and explicitly add their chosen proposals to their timeline. No generated item becomes canonical before confirmation. A single useful memory counts as success; filling out a biography is never required.
 
