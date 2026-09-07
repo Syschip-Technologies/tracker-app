@@ -418,7 +418,11 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
     if (status.value === 'recording') accumulatedActiveMs += dependencies.now() - activeStartedAt;
     status.value = 'paused';
     updateElapsed();
-    const promise = (async () => {
+    const operation: { generation: number; promise: Promise<LifeSetupRecordingTake | null> } = {
+      generation,
+      promise: Promise.resolve(null)
+    };
+    operation.promise = (async () => {
       try {
         const result = await (await dependencies.getRecorder()).stopRecording();
         return await settle(result, generation);
@@ -430,11 +434,11 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
         }
         return null;
       } finally {
-        if (stopping?.generation === generation) stopping = null;
+        if (stopping === operation) stopping = null;
       }
     })();
-    stopping = { generation, promise };
-    return promise;
+    stopping = operation;
+    return operation.promise;
   }
 
   const cancel = async () => {
@@ -486,9 +490,16 @@ export function useLifeSetupRecorder(options: {
   registerLifecycle?: boolean;
 } = {}) {
   const controller = createLifeSetupRecorderController(options.dependencies);
-  const user = options.user ?? useSupabaseUser();
+  const user: Ref<unknown> = options.user ?? useSupabaseUser();
+  const accountId = (value: unknown) => {
+    if (!value || typeof value !== 'object') return null;
+    const candidate = value as { id?: unknown; sub?: unknown };
+    const id = typeof candidate.sub === 'string' ? candidate.sub : typeof candidate.id === 'string' ? candidate.id : null;
+    return id?.trim() || null;
+  };
   watch(user, (current, previous) => {
-    if (previous?.id && current?.id !== previous.id) void controller.teardown();
+    const previousId = accountId(previous);
+    if (previousId && accountId(current) !== previousId) void controller.teardown();
   });
   if (options.dependencies?.client ?? import.meta.client) void cleanupStaleLifeSetupRecordings(options.dependencies);
   if (options.registerLifecycle !== false) onBeforeUnmount(() => { void controller.teardown(); });

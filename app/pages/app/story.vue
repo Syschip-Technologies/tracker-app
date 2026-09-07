@@ -8,6 +8,7 @@ import type { StoryEventCreateInput, StoryEventMediaItem, StoryEventUpdateInput,
 import type { StoryIngestionItem } from '~~/lib/domain/storyIngestion';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
+import { todayKey } from '~/utils/dates';
 
 type EventModalSavePayload = {
   id?: string;
@@ -42,6 +43,7 @@ definePageMeta({
 
 const {
   storyBirthDate,
+  storyCategories,
   storyTimeZone,
   storyDescriptionDisplayMode,
   weekStartsOn,

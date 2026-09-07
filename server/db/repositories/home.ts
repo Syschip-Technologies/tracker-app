@@ -920,7 +920,7 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
     sourceId: source.sourceId,
     sourceDate: source.date,
     lookbackKind,
-    dateLabel: formatStoryDate({ date: source.date, precision: source.datePrecision, approximate: source.dateApproximate }),
+    dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: formatFullDate(source.date),
     snippet: layout === 'text-feature' ? null : photoCaption,

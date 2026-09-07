@@ -1181,14 +1181,14 @@ test('production recorder prevents stale microphone start after teardown during 
   assert.equal(permissionFake.calls.start, 0);
 
   const startFake = fakeRecorder();
-  const nativeStart = deferred<void>();
+  const nativeStart = deferred<undefined>();
   startFake.plugin.startRecording = async () => { startFake.calls.start += 1; await nativeStart.promise; };
   const startController = recorderController(startFake);
   const pendingNativeStart = startController.start();
   startFake.permission.resolve({ recordAudio: 'granted' });
   await tickPromises();
   const tearingDown = startController.teardown();
-  nativeStart.resolve();
+  nativeStart.resolve(undefined);
   await Promise.all([pendingNativeStart, tearingDown]);
   assert.equal(startFake.calls.cancel, 1);
   assert.equal(startController.status.value, 'idle');
