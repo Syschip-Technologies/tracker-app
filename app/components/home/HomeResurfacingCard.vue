@@ -44,7 +44,7 @@ const isStorySource = computed(() => (
 const storyDateRangeLabel = computed(() => {
   const details = props.card.storyDetails;
   if (details?.kind !== 'phase') return '';
-  return formatStoryResurfacingRangeLabel(details.startDate, details.endDate);
+  return formatStoryResurfacingRangeLabel(details.startDate, details.endDate, details);
 });
 
 const bodyText = computed(() => {

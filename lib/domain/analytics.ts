@@ -8,7 +8,14 @@ export const analyticsEventNames = [
   'first_memory_saved',
   'on_this_day_viewed',
   'on_this_day_clicked',
-  'storage_quota_hit'
+  'storage_quota_hit',
+  'life_setup_offered',
+  'life_setup_started',
+  'life_setup_source_selected',
+  'life_setup_extraction_result',
+  'life_setup_review_opened',
+  'life_setup_committed',
+  'life_setup_discarded'
 ] as const
 
 export type AnalyticsEventName = typeof analyticsEventNames[number]

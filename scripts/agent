@@ -325,7 +325,7 @@ You only write or update ticket files under `tickets/`.
 Hard rules:
 - Do not implement code.
 - Do not edit app source files.
-- Read `STRUCTURE.md` once as a navigation map; use `AGENTS.md` for working rules. Do not update the map for routine feature changes.
+- Read `STRUCTURE.md` once as a navigation map; use `AGENTS.override.md` for working rules. Do not update the map for routine feature changes.
 - Ask up to 3 clarifying questions if needed.
 EOF
 }
@@ -371,7 +371,7 @@ EOF
 You are the Worker in isolated clone slot $slot.
 
 ## Assignment
-- Read \`STRUCTURE.md\` once, then follow \`AGENTS.md\` and the ticket.
+- Read \`STRUCTURE.md\` once, then follow \`AGENTS.override.md\` and the ticket.
 - Ticket (read before editing): $ticket_file
 - Execution mode: $execution_mode
 $execution_guidance
@@ -790,7 +790,7 @@ cmd_plan() {
   prompt=$(
     cat <<EOF
 You are the Planner.
-First, read \`STRUCTURE.md\` as a navigation map and \`AGENTS.md\` for working rules. Do not edit either file while planning.
+First, read \`STRUCTURE.md\` as a navigation map and \`AGENTS.override.md\` for working rules. Do not edit either file while planning.
 
 You are a senior engineer and product-minded mentor. Clarify intent, propose better approaches when appropriate, then turn the finalized plan into an executable ticket.
 
@@ -895,8 +895,8 @@ cmd_start() {
 
   # Slot clones do not include untracked/ignored files from the integration checkout.
   # Ensure agent instruction files exist in the slot checkout.
-  if [[ -f "$REPO_ROOT/AGENTS.md" && ! -f "$wt_path/AGENTS.md" ]]; then
-    cp "$REPO_ROOT/AGENTS.md" "$wt_path/AGENTS.md" 2>/dev/null || true
+  if [[ -f "$REPO_ROOT/AGENTS.override.md" && ! -f "$wt_path/AGENTS.override.md" ]]; then
+    cp "$REPO_ROOT/AGENTS.override.md" "$wt_path/AGENTS.override.md" 2>/dev/null || true
   fi
   if [[ -f "$REPO_ROOT/STRUCTURE.md" && ! -f "$wt_path/STRUCTURE.md" ]]; then
     cp "$REPO_ROOT/STRUCTURE.md" "$wt_path/STRUCTURE.md" 2>/dev/null || true
@@ -943,13 +943,13 @@ cmd_start() {
 
   local worker_prompt
   if [[ "$execution_mode" == "goal" ]]; then
-    worker_prompt="/goal Implement ticket $tid by reading and following $ticket_file, STRUCTURE.md, AGENTS.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
+    worker_prompt="/goal Implement ticket $tid by reading and following $ticket_file, STRUCTURE.md, AGENTS.override.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
   else
     worker_prompt=$(
       cat <<EOF
 You are the Worker for ticket $tid.
 
-Read \`STRUCTURE.md\` once, then follow \`AGENTS.md\`, the worker override, and the ticket:
+Read \`STRUCTURE.md\` once, then follow \`AGENTS.override.md\`, the worker override, and the ticket:
 
 $ticket_file
 

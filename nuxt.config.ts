@@ -376,6 +376,12 @@ export default defineNuxtConfig({
     cache: isLocalDev ? false : true,
   },
   runtimeConfig: {
+    storyLifeSetup: {
+      enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true',
+      geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
+      model: 'gemini-2.5-flash',
+      globalDailyAttempts: 100
+    },
     fcm: {
       projectId: process.env.FCM_PROJECT_ID || '',
       clientEmail: process.env.FCM_CLIENT_EMAIL || '',
@@ -522,6 +528,30 @@ export default defineNuxtConfig({
         },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST', 'PUT', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/story/ingestions/**': {
+      robots: { indexable: false },
+      security: {
+        rateLimiter: {
+          tokensPerInterval: 20,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/story/ingestions/**/process': {
+      security: {
+        requestSizeLimiter: {
+          maxRequestSizeInBytes: 7340032,
+          maxUploadFileRequestInBytes: 7340032,
           throwError: true
         }
       }

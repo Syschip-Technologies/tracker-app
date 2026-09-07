@@ -130,7 +130,11 @@ export function useStoryData() {
       id: tempId,
       title: payload.title,
       startDate: payload.startDate,
+      startDatePrecision: payload.startDatePrecision ?? 'day',
+      startDateApproximate: payload.startDateApproximate ?? false,
       endDate: payload.endDate ?? null,
+      endDatePrecision: payload.endDate ? (payload.endDatePrecision ?? 'day') : null,
+      endDateApproximate: payload.endDate ? (payload.endDateApproximate ?? false) : false,
       categoryId: payload.categoryId ?? null,
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
@@ -164,6 +168,18 @@ export function useStoryData() {
       ...existing,
       ...patch,
       endDate: patch.endDate === undefined ? existing.endDate : patch.endDate,
+      startDatePrecision: patch.startDatePrecision
+        ?? (patch.startDate !== undefined && patch.startDate !== existing.startDate ? 'day' : existing.startDatePrecision),
+      startDateApproximate: patch.startDateApproximate
+        ?? (patch.startDate !== undefined && patch.startDate !== existing.startDate ? false : existing.startDateApproximate),
+      endDatePrecision: patch.endDate === null
+        ? null
+        : patch.endDatePrecision
+          ?? (patch.endDate !== undefined && patch.endDate !== existing.endDate ? 'day' : existing.endDatePrecision),
+      endDateApproximate: patch.endDate === null
+        ? false
+        : patch.endDateApproximate
+          ?? (patch.endDate !== undefined && patch.endDate !== existing.endDate ? false : existing.endDateApproximate),
       categoryId: patch.categoryId === undefined ? existing.categoryId : patch.categoryId,
       description: patch.description === undefined ? existing.description : patch.description,
       updatedAt: new Date().toISOString()
@@ -208,6 +224,8 @@ export function useStoryData() {
       id: tempId,
       title: payload.title,
       eventDate: payload.eventDate,
+      eventDatePrecision: payload.eventDatePrecision ?? 'day',
+      eventDateApproximate: payload.eventDateApproximate ?? false,
       categoryId: payload.categoryId ?? null,
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
@@ -239,6 +257,10 @@ export function useStoryData() {
     const optimistic: StoryEvent = {
       ...existing,
       ...patch,
+      eventDatePrecision: patch.eventDatePrecision
+        ?? (patch.eventDate !== undefined && patch.eventDate !== existing.eventDate ? 'day' : existing.eventDatePrecision),
+      eventDateApproximate: patch.eventDateApproximate
+        ?? (patch.eventDate !== undefined && patch.eventDate !== existing.eventDate ? false : existing.eventDateApproximate),
       categoryId: patch.categoryId === undefined ? existing.categoryId : patch.categoryId,
       colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
       description: patch.description === undefined ? existing.description : patch.description,

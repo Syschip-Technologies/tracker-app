@@ -1,5 +1,6 @@
-import type { StoryPhase } from './story';
-import { addDaysUTC, parseDateKeyToUTC, utcDateToDateKey } from './storyLayout';
+import type { StoryDatePrecision } from './storyDates';
+import { storyDatePossibleBounds } from './storyDates';
+import { parseDateKeyToUTC } from './storyLayout';
 
 export const STORY_PHASE_MAX_SIMULTANEOUS = 3;
 export const STORY_PHASE_MIN_DURATION_DAYS = 30;
@@ -9,7 +10,11 @@ export const STORY_PHASE_MAX_BOUNDARIES_PER_WINDOW = 4;
 export type StoryPhaseDraft = {
   id?: string | null;
   startDate: string;
+  startDatePrecision?: StoryDatePrecision;
+  startDateApproximate?: boolean;
   endDate: string | null;
+  endDatePrecision?: StoryDatePrecision | null;
+  endDateApproximate?: boolean;
 };
 
 export type StoryPhaseRuleEvaluation = {
@@ -20,7 +25,7 @@ export type StoryPhaseRuleEvaluation = {
 
 type PhaseInterval = {
   startDate: string;
-  endExclusive: string;
+  endDate: string;
 };
 
 const MS_PER_DAY = 86_400_000;
@@ -37,25 +42,29 @@ function diffDaysInclusive(startDate: string, endDate: string) {
   return Math.floor((dateKeyToUtc(endDate).getTime() - dateKeyToUtc(startDate).getTime()) / MS_PER_DAY) + 1;
 }
 
-function phaseInterval(phase: { startDate: string; endDate: string | null }, todayDate: string): PhaseInterval {
+function phaseInterval(phase: StoryPhaseDraft): PhaseInterval {
   return {
-    startDate: phase.startDate,
-    endExclusive: phase.endDate
-      ? utcDateToDateKey(addDaysUTC(dateKeyToUtc(phase.endDate), 1))
-      : utcDateToDateKey(addDaysUTC(dateKeyToUtc(todayDate), 1))
+    startDate: storyDatePossibleBounds(phase.startDate, phase.startDatePrecision ?? 'day').earliest,
+    endDate: phase.endDate
+      ? storyDatePossibleBounds(phase.endDate, phase.endDatePrecision ?? 'day').latest
+      : '9999-12-31'
   };
 }
 
 function intervalOverlaps(left: PhaseInterval, right: PhaseInterval) {
-  return left.startDate < right.endExclusive && right.startDate < left.endExclusive;
+  return left.startDate <= right.endDate && right.startDate <= left.endDate;
 }
 
-function maxActivePhaseCount(intervals: PhaseInterval[]) {
-  const boundaries = [...new Set(intervals.flatMap((interval) => [interval.startDate, interval.endExclusive]))].sort();
+function maxActivePhaseCount(intervals: PhaseInterval[], scopeInterval: PhaseInterval) {
+  const boundaries = [...new Set([
+    scopeInterval.startDate,
+    scopeInterval.endDate,
+    ...intervals.flatMap((interval) => [interval.startDate, interval.endDate])
+  ])].filter((boundary) => boundary >= scopeInterval.startDate && boundary <= scopeInterval.endDate).sort();
   let max = 0;
 
   for (const boundary of boundaries) {
-    const activeCount = intervals.filter((interval) => interval.startDate <= boundary && interval.endExclusive > boundary).length;
+    const activeCount = intervals.filter((interval) => interval.startDate <= boundary && interval.endDate >= boundary).length;
     max = Math.max(max, activeCount);
   }
 
@@ -71,22 +80,22 @@ function overlapMessage() {
 }
 
 export function evaluateStoryPhaseRules(args: {
-  phases: StoryPhase[];
+  phases: StoryPhaseDraft[];
   draft: StoryPhaseDraft;
   todayDate: string;
   phaseId?: string | null;
 }): StoryPhaseRuleEvaluation {
   const { phases, draft, todayDate, phaseId = null } = args;
   const otherPhases = phases.filter((phase) => phase.id !== phaseId);
-  const candidateInterval = phaseInterval(draft, todayDate);
+  const candidateInterval = phaseInterval(draft);
   const allIntervals = [
     ...otherPhases
-      .map((phase) => phaseInterval(phase, todayDate))
+      .map((phase) => phaseInterval(phase))
       .filter((interval) => intervalOverlaps(interval, candidateInterval)),
     candidateInterval
   ];
 
-  if (maxActivePhaseCount(allIntervals) > STORY_PHASE_MAX_SIMULTANEOUS) {
+  if (maxActivePhaseCount(allIntervals, candidateInterval) > STORY_PHASE_MAX_SIMULTANEOUS) {
     return {
       blockingMessage: overlapMessage(),
       advisoryMessage: null,
@@ -94,11 +103,16 @@ export function evaluateStoryPhaseRules(args: {
     };
   }
 
-  const otherBoundaries = otherPhases.flatMap((phase) => {
-    const interval = phaseInterval(phase, todayDate);
-    return [interval.startDate, interval.endExclusive];
-  });
-  const candidateBoundaries = [candidateInterval.startDate, candidateInterval.endExclusive];
+  const exactBoundaries = (phase: StoryPhaseDraft) => [
+    phase.startDatePrecision === undefined || (phase.startDatePrecision === 'day' && !phase.startDateApproximate)
+      ? phase.startDate
+      : null,
+    phase.endDate && (phase.endDatePrecision === undefined || (phase.endDatePrecision === 'day' && !phase.endDateApproximate))
+      ? phase.endDate
+      : null
+  ].filter((value): value is string => value !== null);
+  const otherBoundaries = otherPhases.flatMap(exactBoundaries);
+  const candidateBoundaries = exactBoundaries(draft);
   const allBoundaries = [...otherBoundaries, ...candidateBoundaries];
 
   for (const candidateBoundary of candidateBoundaries) {
