@@ -84,6 +84,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   const problemItemIds = ref<string[]>([]);
   const statusCheckAvailable = ref(false);
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingReviewSnapshot: StoryIngestionItem[] | null = null;
   let saveChain: Promise<void> = Promise.resolve();
   let generation = 0;
   let pendingConfirmation: { draftId: string; id: string } | null = null;
@@ -124,6 +125,9 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     if (pollCancel) pollCancel();
     pollCancel = null;
   };
+  const ownsOpenDraft = (requestGeneration: number, draftId: string) => generation === requestGeneration
+    && open.value
+    && draft.value?.id === draftId;
   const processingExpiredMessage = () => sourceKind.value === 'life_setup_audio'
     ? 'Processing expired before it completed. Your recording is still here, so you can try it again.'
     : 'Processing expired before it completed. You can try what you wrote again.';
@@ -439,23 +443,24 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   };
 
   const persistReview = (items: StoryIngestionItem[]) => {
-    if (!draft.value || draft.value.state !== 'review') return Promise.resolve();
+    if (!draft.value || draft.value.state !== 'review' || !open.value) return Promise.resolve();
+    const draftId = draft.value.id;
     const localItems = clonePlainData(items);
     const saveGeneration = generation;
     saveChain = saveChain.then(async () => {
-      if (!draft.value || conflict.value || generation !== saveGeneration) return;
+      if (!ownsOpenDraft(saveGeneration, draftId) || draft.value?.state !== 'review' || conflict.value) return;
       saving.value = true;
       const current = draft.value;
       try {
         const updated = await api.fetchApi(`/api/story/ingestions/${current.id}`, {
           method: 'PATCH', body: { action: 'saveReview', expectedRevision: current.revision, items: localItems }
         });
-        if (generation !== saveGeneration || !open.value) return;
+        if (!ownsOpenDraft(saveGeneration, draftId)) return;
         setDraft(updated);
         error.value = null;
         reviewSaveFailed.value = false;
       } catch (reason: any) {
-        if (generation !== saveGeneration || !open.value) return;
+        if (!ownsOpenDraft(saveGeneration, draftId)) return;
         reviewSaveFailed.value = true;
         error.value = apiErrorStatus(reason) === 409
           ? 'This draft was edited on another device. Your local edits are preserved.'
@@ -471,9 +476,12 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
 
   const addItem = async (kind: 'memory' | 'phase' = 'memory') => {
     if (!draft.value || draft.value.state !== 'review' || saving.value) return null;
-    await flushReview();
-    const current = draft.value;
     const addGeneration = generation;
+    const draftId = draft.value.id;
+    try { await flushReview(); } catch { return null; }
+    if (!ownsOpenDraft(addGeneration, draftId)) return null;
+    const current = draft.value;
+    if (!current) return null;
     const operationId = pendingAdd?.draftId === current.id && pendingAdd.kind === kind
       ? pendingAdd.id
       : randomUUID();
@@ -483,12 +491,12 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
         method: 'PATCH',
         body: { action: 'addItem', expectedRevision: current.revision, operationId, kind }
       });
-      if (generation !== addGeneration || !open.value) return null;
+      if (!ownsOpenDraft(addGeneration, draftId)) return null;
       setDraft(updated);
       pendingAdd = null;
       return updated;
     } catch (reason: any) {
-      if (generation !== addGeneration || !open.value) return null;
+      if (!ownsOpenDraft(addGeneration, draftId)) return null;
       conflict.value = apiErrorStatus(reason) === 409;
       error.value = conflict.value ? 'This draft changed elsewhere. Reload it before continuing.' : apiErrorMessage(reason, 'Could not add item.');
       return null;
@@ -498,12 +506,23 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   const scheduleReviewSave = (items: StoryIngestionItem[]) => {
     problemItemIds.value = [];
     if (saveTimer) clearTimeout(saveTimer);
-    const snapshot = clonePlainData(items);
-    saveTimer = setTimeout(() => { saveTimer = null; void persistReview(snapshot); }, 500);
+    pendingReviewSnapshot = clonePlainData(items);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      const snapshot = pendingReviewSnapshot;
+      pendingReviewSnapshot = null;
+      if (snapshot) void persistReview(snapshot);
+    }, 500);
   };
 
   const flushReview = async (items?: StoryIngestionItem[]) => {
-    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; if (items) await persistReview(items); }
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      const snapshot = items ? clonePlainData(items) : pendingReviewSnapshot;
+      pendingReviewSnapshot = null;
+      if (snapshot) await persistReview(snapshot);
+    }
     await saveChain;
     if (conflict.value) throw new Error('Draft conflict');
     if (reviewSaveFailed.value) throw new Error('Draft save failed');
@@ -512,21 +531,24 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   const commit = async (items: StoryIngestionItem[]) => {
     if (!draft.value || committing.value) return null;
     const commitGeneration = generation;
+    const draftId = draft.value.id;
     committing.value = true; error.value = null;
     try {
       await flushReview(items);
+      if (!ownsOpenDraft(commitGeneration, draftId)) return null;
       const current = draft.value;
+      if (!current) return null;
       const confirmationId = pendingConfirmation?.draftId === current.id ? pendingConfirmation.id : randomUUID();
       pendingConfirmation = { draftId: current.id, id: confirmationId };
       persistRecovery(pendingConfirmation);
       const receipt = await api.fetchApi<NonNullable<StoryIngestionDraftV1['receipt']>>(`/api/story/ingestions/${current.id}/commit`, {
         method: 'POST', body: { expectedRevision: current.revision, confirmationId }
       });
-      if (generation !== commitGeneration || !open.value) return null;
+      if (!ownsOpenDraft(commitGeneration, draftId)) return null;
       await reconcileReceipt(current.id, receipt);
       return receipt;
     } catch (reason: any) {
-      if (generation !== commitGeneration || !open.value) return null;
+      if (!ownsOpenDraft(commitGeneration, draftId)) return null;
       const errData = apiErrorDetails(reason);
       problemItemIds.value = Array.isArray(errData.itemIds) ? errData.itemIds.filter((id: unknown): id is string => typeof id === 'string') : [];
       error.value = apiErrorMessage(reason, 'Could not add these items.');
@@ -545,6 +567,9 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     try {
       if (draftId) await api.fetchApi(`/api/story/ingestions/${draftId}`, { method: 'DELETE' });
       if (generation !== discardGeneration) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
+      pendingReviewSnapshot = null;
       draft.value = null; pendingConfirmation = null; pendingAttempt = null; pendingAdd = null; open.value = false;
       await loadCapabilities();
     } catch (reason: any) {
@@ -560,6 +585,13 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     open.value = false;
     generation += 1;
     cancelPolling();
+    processing.value = false;
+    committing.value = false;
+    saving.value = false;
+    statusCheckAvailable.value = false;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = null;
+    pendingReviewSnapshot = null;
   };
 
   watch(user, (current, previous) => {
@@ -572,6 +604,7 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
     cancelPolling();
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
+    pendingReviewSnapshot = null;
     draft.value = null;
     capabilities.value = null;
     typedText.value = '';
@@ -591,6 +624,8 @@ export function useStoryLifeSetup(options: StoryLifeSetupOptions = {}) {
   });
   const dispose = () => {
     if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = null;
+    pendingReviewSnapshot = null;
     cancelPolling();
     generation += 1;
   };

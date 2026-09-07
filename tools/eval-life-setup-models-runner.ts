@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import {
   STORY_EXTRACTION_CONTEXT_MAX_BYTES,
   extractStoryDraft,
-  type ExtractorConfig
+  type ExtractorConfig,
+  type StoryExtractionUsage
 } from '../server/utils/storyExtraction';
 import { STORY_EXTRACTION_MODEL_PROFILES } from '../lib/domain/storyIngestionConfig';
 import type { StoryIngestionItem } from '../lib/domain/storyIngestion';
@@ -146,18 +147,18 @@ async function run() {
         break;
       }
       reservedSpend += reserve;
-      let usage: any = {};
+      let usage: StoryExtractionUsage = { promptTokenCount: 0, candidatesTokenCount: 0, thinkingTokenCount: 0 };
       let generationLatency = 0;
       const requestFetch: typeof fetch = async (input, init) => {
         const started = Date.now();
         const response = await fetch(input, init);
-        if (String(input).endsWith(':generateContent')) {
-          generationLatency = Date.now() - started;
-          try { usage = (await response.clone().json() as any)?.usageMetadata ?? {}; } catch { /* production parser reports the failure */ }
-        }
+        if (String(input).endsWith(':generateContent')) generationLatency = Date.now() - started;
         return response;
       };
-      const config: ExtractorConfig = { apiKey: options.apiKey, model, profile, timeoutMs: 90_000, requestFetch };
+      const config: ExtractorConfig = {
+        apiKey: options.apiKey, model, profile, timeoutMs: 90_000, requestFetch,
+        onUsage: (reportedUsage) => { usage = reportedUsage; }
+      };
       try {
         const result = await extractStoryDraft({
           source: { kind: 'life_setup_text', text: entry.narrative }, categories: [], existing: { phases: [], events: [] },

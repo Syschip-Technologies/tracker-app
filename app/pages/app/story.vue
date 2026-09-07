@@ -180,18 +180,20 @@ const handleLifeSetupProcess = async (take: Parameters<typeof lifeSetup.processS
 const handleLifeSetupSaveReview = (items: StoryIngestionItem[]) => lifeSetup.scheduleReviewSave(items);
 const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => { await lifeSetup.commit(items); };
 const handleLifeSetupSaveLater = async (items: StoryIngestionItem[] | null) => {
+  const draftId = lifeSetup.draft.value?.id;
   try {
     const saved = items ? (await lifeSetup.flushReview(items), true) : await lifeSetup.saveCapture();
-    if (saved && !lifeSetup.conflict.value) {
+    if (saved && draftId && lifeSetup.open.value && lifeSetup.draft.value?.id === draftId && !lifeSetup.conflict.value) {
       await lifeSetupFlowRef.value?.discardRecording();
-      lifeSetup.closeFlow();
+      if (lifeSetup.open.value && lifeSetup.draft.value?.id === draftId) lifeSetup.closeFlow();
     }
   } catch { /* the flow keeps local edits open and shows its save error */ }
 };
 const handleLifeSetupReplaceSource = async (items: StoryIngestionItem[]) => {
+  const draftId = lifeSetup.draft.value?.id;
   try {
     await lifeSetup.flushReview(items);
-    await lifeSetup.replaceSource();
+    if (draftId && lifeSetup.open.value && lifeSetup.draft.value?.id === draftId) await lifeSetup.replaceSource();
   } catch { /* preserve review edits and show the existing save/conflict error */ }
 };
 const lifeSetupFlowRef = ref<{ requestClose: () => Promise<void>; discardRecording: () => Promise<void> } | null>(null);

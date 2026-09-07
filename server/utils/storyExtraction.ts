@@ -79,6 +79,12 @@ export type StoryExtractionSource =
   | { kind: 'life_setup_text'; text: string }
   | { kind: 'life_setup_audio'; bytes: Uint8Array; mimeType: string };
 
+export type StoryExtractionUsage = {
+  promptTokenCount: number;
+  candidatesTokenCount: number;
+  thinkingTokenCount: number;
+};
+
 export type ExtractorConfig = {
   apiKey: string;
   model: string;
@@ -89,6 +95,7 @@ export type ExtractorConfig = {
     maxOutputTokens: number;
   };
   requestFetch?: typeof fetch;
+  onUsage?: (usage: StoryExtractionUsage) => void;
 };
 
 const PROVIDER_RESPONSE_MAX_BYTES = 1024 * 1024;
@@ -151,6 +158,19 @@ async function providerPost(config: ExtractorConfig, action: 'countTokens' | 'ge
     if (error?.statusCode || error?.name === 'AbortError') throw error;
     throw createError({ statusCode: 502, statusMessage: 'Life Setup is temporarily unavailable', data: { code: 'provider_unavailable' } });
   }
+}
+
+function storyExtractionUsage(value: unknown): StoryExtractionUsage {
+  const usage = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const tokenCount = (candidate: unknown) => {
+    const parsed = Number(candidate ?? 0);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  };
+  return {
+    promptTokenCount: tokenCount(usage.promptTokenCount),
+    candidatesTokenCount: tokenCount(usage.candidatesTokenCount),
+    thinkingTokenCount: tokenCount(usage.thinkingTokenCount)
+  };
 }
 
 function sourcePart(source: StoryExtractionSource) {
@@ -320,6 +340,7 @@ export async function extractStoryDraft(args: {
         thinkingConfig: profile.thinkingConfig
       }
     }, controller.signal);
+    try { args.config.onUsage?.(storyExtractionUsage(generated?.usageMetadata)); } catch { /* metrics cannot fail extraction */ }
     const candidate = generated?.candidates?.[0];
     if (!candidate || candidate.finishReason !== 'STOP') {
       throw createError({ statusCode: 422, statusMessage: 'The draft could not be completed', data: { code: candidate?.finishReason === 'SAFETY' ? 'refused' : 'truncated' } });
