@@ -60,6 +60,9 @@ importers:
       '@capacitor/status-bar':
         specifier: 8.0.2
         version: 8.0.2(@capacitor/core@8.4.1)
+      '@capgo/capacitor-audio-recorder':
+        specifier: 8.2.7
+        version: 8.2.7(@capacitor/core@8.4.1)
       '@internationalized/date':
         specifier: ^3.12.1
         version: 3.12.1
@@ -455,6 +458,11 @@ packages:
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
+
+  '@capgo/capacitor-audio-recorder@8.2.7':
+    resolution: {integrity: sha512-1auxYMChxZe7+Y/3cIE944t312fNBINVxXiwlfM+BgIzaGPGNLm9YbTqq67CyjaBtjs7eK3jWp6b+XM2GsRVTA==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
 
   '@capsizecss/metrics@3.5.0':
     resolution: {integrity: sha512-Ju2I/Qn3c1OaU8FgeW4Tc22D4C9NwyVfKzNmzst59bvxBjPoLYNZMqFYn+HvCtn4MpXwiaDtCE8fNuQLpdi9yA==}
@@ -8545,6 +8553,10 @@ snapshots:
       '@capacitor/core': 8.4.1
 
   '@capacitor/synapse@1.0.4': {}
+
+  '@capgo/capacitor-audio-recorder@8.2.7(@capacitor/core@8.4.1)':
+    dependencies:
+      '@capacitor/core': 8.4.1
 
   '@capsizecss/metrics@3.5.0': {}
 

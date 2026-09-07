@@ -955,13 +955,13 @@ cmd_start() {
 
   local worker_prompt
   if [[ "$execution_mode" == "goal" ]]; then
-    worker_prompt="/goal Implement ticket $tid by reading and following $ticket_file, STRUCTURE.md, and AGENTS.override.md. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
+    worker_prompt="/goal Implement ticket $tid by reading and following $ticket_file, STRUCTURE.md, AGENTS.override.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
   else
     worker_prompt=$(
       cat <<EOF
 You are the Worker for ticket $tid.
 
-Read \`STRUCTURE.md\` once, then follow \`AGENTS.override.md\` and the ticket:
+Read \`STRUCTURE.md\` once, then follow \`AGENTS.override.md\`, the worker override, and the ticket:
 
 $ticket_file
 

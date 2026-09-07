@@ -11,6 +11,7 @@ import {
   type StoryTimelineSection
 } from '~~/lib/domain/storySpineLayout';
 import { parseDateKeyToUTC, utcDateToDateKey } from '~~/lib/domain/storyLayout';
+import { formatStoryDate, isExactStoryAnniversary } from '~~/lib/domain/storyDates';
 import {
   buildStoryRibbonModel,
   STORY_RIBBON_BAND_THICKNESS_PX,
@@ -932,11 +933,15 @@ defineExpose({
 const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const startDate = typeof phase === 'string' ? phase : phase.startDate;
   const endDate = typeof phase === 'string' ? phase : phase.endDate;
+  const metadata = typeof phase === 'string' ? {} : phase;
   const effectiveEndDate = endDate ?? nowKey.value;
-  const durationLabel = formatStoryPhaseDurationLabel(startDate, effectiveEndDate);
+  const durationIsExact = typeof phase === 'string'
+    || (isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
+      && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate })));
+  const durationLabel = durationIsExact ? formatStoryPhaseDurationLabel(startDate, effectiveEndDate) : '';
   return durationLabel === '<1M'
-    ? formatStoryPhaseRangeLabel(startDate, endDate)
-    : `${formatStoryPhaseRangeLabel(startDate, endDate)} | ${durationLabel}`;
+    ? formatStoryPhaseRangeLabel(startDate, endDate, metadata)
+    : [formatStoryPhaseRangeLabel(startDate, endDate, metadata), durationLabel].filter(Boolean).join(' | ');
 };
 const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
   ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
@@ -1678,15 +1683,11 @@ const setMarkerHover = (phaseId: string | null) => {
   markerHoveredPhaseId.value = phaseId;
   emit('hover-phase', phaseId);
 };
-const eventDateLabel = (dateKey: string) => {
-  const parsed = parseDateKeyToUTC(dateKey);
-  return new Intl.DateTimeFormat('en', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(parsed);
-};
+const eventDateLabel = (event: StoryEvent) => formatStoryDate({
+  date: event.eventDate,
+  precision: event.eventDatePrecision,
+  approximate: event.eventDateApproximate
+});
 const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   const color = phaseDisplayColor(marker.phase.id);
   const active = highlightedPhaseId.value === marker.phase.id;
@@ -2462,7 +2463,7 @@ watch(viewportDateKey, (dateKey) => {
                 </template>
               </h3>
               <span class="shrink-0 text-[12px] font-semibold uppercase tracking-widest tabular-nums text-[color:var(--story-event-card-local-title)]">
-                {{ eventDateLabel(layout.entry.event.eventDate) }}
+                {{ eventDateLabel(layout.entry.event) }}
               </span>
             </div>
 

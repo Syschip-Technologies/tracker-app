@@ -147,7 +147,11 @@ export const storyPhases = sqliteTable('story_phases', {
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
   startDate: text('start_date').notNull(),
+  startDatePrecision: text('start_date_precision').notNull().default('day'),
+  startDateApproximate: integer('start_date_approximate', { mode: 'boolean' }).notNull().default(false),
   endDate: text('end_date'),
+  endDatePrecision: text('end_date_precision'),
+  endDateApproximate: integer('end_date_approximate', { mode: 'boolean' }).notNull().default(false),
   categoryId: text('category_id'),
   colorKey: text('color_key').notNull().default('violet'),
   description: text('description'),
@@ -165,6 +169,8 @@ export const storyEvents = sqliteTable('story_events', {
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
   eventDate: text('event_date').notNull(),
+  eventDatePrecision: text('event_date_precision').notNull().default('day'),
+  eventDateApproximate: integer('event_date_approximate', { mode: 'boolean' }).notNull().default(false),
   category: text('category').notNull().default('none'),
   categoryId: text('category_id'),
   colorKey: text('color_key'),
@@ -258,6 +264,54 @@ export const storyPlans = sqliteTable('story_plans', {
   pk: primaryKey({ columns: [table.userId, table.id] }),
   userTargetDateIdx: index('idx_story_plans_user_target_date').on(table.userId, table.targetDate),
   userStatusIdx: index('idx_story_plans_user_status').on(table.userId, table.status)
+}));
+
+export const storyMutationVersions = sqliteTable('story_mutation_versions', {
+  userId: text('user_id').primaryKey(),
+  version: integer('version').notNull().default(0)
+});
+
+export const storyIngestionDrafts = sqliteTable('story_ingestion_drafts', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  requestId: text('request_id').notNull(),
+  state: text('state').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  typedSource: text('typed_source'),
+  draftJson: text('draft_json'),
+  revision: integer('revision').notNull().default(1),
+  processingAttemptId: text('processing_attempt_id'),
+  processingDigest: text('processing_digest'),
+  processingLeaseExpiresAt: text('processing_lease_expires_at'),
+  errorCode: text('error_code'),
+  receiptJson: text('receipt_json'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  receiptExpiresAt: text('receipt_expires_at')
+}, (table) => ({
+  userRequestIdx: uniqueIndex('idx_story_ingestion_user_request').on(table.userId, table.requestId),
+  userStateIdx: index('idx_story_ingestion_user_state').on(table.userId, table.state, table.updatedAt),
+  expiryIdx: index('idx_story_ingestion_expiry').on(table.expiresAt),
+  receiptExpiryIdx: index('idx_story_ingestion_receipt_expiry').on(table.receiptExpiresAt)
+}));
+
+export const storyIngestionAttempts = sqliteTable('story_ingestion_attempts', {
+  attemptId: text('attempt_id').primaryKey(),
+  draftId: text('draft_id').notNull(),
+  userId: text('user_id').notNull(),
+  usageDay: text('usage_day').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  contentDigest: text('content_digest').notNull(),
+  draftRevision: integer('draft_revision').notNull(),
+  userDailyLimit: integer('user_daily_limit').notNull(),
+  globalDailyLimit: integer('global_daily_limit').notNull(),
+  outcomeCode: text('outcome_code'),
+  createdAt: text('created_at').notNull(),
+  completedAt: text('completed_at')
+}, (table) => ({
+  userDayIdx: index('idx_story_ingestion_attempts_user_day').on(table.userId, table.usageDay),
+  dayIdx: index('idx_story_ingestion_attempts_day').on(table.usageDay)
 }));
 
 export const homeResurfacingDailyCache = sqliteTable('home_resurfacing_daily_cache', {

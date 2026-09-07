@@ -48,9 +48,10 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Route and orchestration: `app/pages/app/story.vue`
 - Web owners: `app/components/story/StoryCanvas.vue`, `StoryRightPanel.vue`
+- Guided setup UI/recording: `app/components/story/setup/`, `app/composables/useStoryLifeSetup.ts`, `useLifeSetupRecorder.ts`
 - Client data boundary: `app/composables/useStoryPageData.ts`, `useStoryData.ts`
-- Shared rules/layout: `lib/domain/story.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`
-- APIs: `server/api/story/`; persistence: `server/db/repositories/story.ts`
+- Shared rules/layout: `lib/domain/story.ts`, `storyDates.ts`, `storyIngestion.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`
+- APIs: `server/api/story/`; persistence: `server/db/repositories/story.ts`, `storyIngestion.ts`; extraction: `server/utils/storyExtraction.ts`
 
 ## Settings and preferences
 
