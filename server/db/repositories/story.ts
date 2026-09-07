@@ -33,6 +33,7 @@ import {
 } from '~~/lib/domain/story';
 import type { MediaKind } from '~~/lib/domain/media';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
+import { projectStoryDate, storyDateValueFromProjection, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 
 type StoryPhaseRow = InferSelectModel<typeof storyPhases>;
 type StoryEventRow = InferSelectModel<typeof storyEvents>;
@@ -40,6 +41,17 @@ type StoryBucketItemRow = InferSelectModel<typeof storyBucketItems>;
 
 const nowIso = () => new Date().toISOString();
 const todayDateKey = () => new Date().toISOString().slice(0, 10);
+
+function mapStoryPhaseConstraint(error: unknown): never {
+  const message = String((error as Error)?.message ?? error);
+  if (message.includes('story_phase_overlap')) {
+    throw createError({ statusCode: 409, statusMessage: 'More than 3 phases would overlap' });
+  }
+  if (message.includes('story_phase_dense_boundary')) {
+    throw createError({ statusCode: 409, statusMessage: 'Too many exact phase boundaries are close together' });
+  }
+  throw error;
+}
 
 type DeletedMediaPaths = { originalPathname: string; thumbPathname: string } | null;
 
@@ -79,7 +91,11 @@ function mapPhase(row: StoryPhaseRow, mediaItems: StoryEventMediaItem[] = []): S
     id: row.id,
     title: row.title,
     startDate: row.startDate,
+    startDatePrecision: row.startDatePrecision ?? 'day',
+    startDateApproximate: row.startDateApproximate ?? false,
     endDate: row.endDate ?? null,
+    endDatePrecision: row.endDate ? (row.endDatePrecision ?? 'day') : null,
+    endDateApproximate: row.endDate ? (row.endDateApproximate ?? false) : false,
     categoryId: row.categoryId ?? null,
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
@@ -95,6 +111,8 @@ function mapEvent(row: StoryEventRow, mediaItems: StoryEventMediaItem[] = []): S
     id: row.id,
     title: row.title,
     eventDate: row.eventDate,
+    eventDatePrecision: row.eventDatePrecision ?? 'day',
+    eventDateApproximate: row.eventDateApproximate ?? false,
     categoryId: row.categoryId ?? null,
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
@@ -317,15 +335,25 @@ export async function listPhases(userId: string): Promise<StoryPhase[]> {
 export async function createPhase(userId: string, input: StoryPhaseCreateInput): Promise<StoryPhase> {
   const payload = storyPhaseCreateSchema.parse(input ?? {});
   const title = payload.title;
-  const startDate = payload.startDate;
+  const startDatePrecision = payload.startDatePrecision ?? 'day';
+  const startDate = projectStoryDate({ value: storyDateValueFromProjection(payload.startDate, startDatePrecision), precision: startDatePrecision, approximate: payload.startDateApproximate ?? false }, 'start');
+  const endDatePrecision = payload.endDate ? (payload.endDatePrecision ?? 'day') : null;
+  const endDate = payload.endDate && endDatePrecision
+    ? projectStoryDate({ value: storyDateValueFromProjection(payload.endDate, endDatePrecision), precision: endDatePrecision, approximate: payload.endDateApproximate ?? false }, 'end', todayDateKey())
+    : null;
+  if (startDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
 
   const db = getDb();
   const existingPhases = await listPhases(userId);
   const phaseRules = evaluateStoryPhaseRules({
     phases: existingPhases,
     draft: {
-      startDate: payload.startDate,
-      endDate: payload.endDate ?? null
+      startDate,
+      startDatePrecision,
+      startDateApproximate: payload.startDateApproximate ?? false,
+      endDate,
+      endDatePrecision,
+      endDateApproximate: endDate ? (payload.endDateApproximate ?? false) : false
     },
     todayDate: todayDateKey()
   });
@@ -352,7 +380,11 @@ export async function createPhase(userId: string, input: StoryPhaseCreateInput):
     userId,
     title,
     startDate,
-    endDate: payload.endDate ?? null,
+    startDatePrecision,
+    startDateApproximate: payload.startDateApproximate ?? false,
+    endDate,
+    endDatePrecision,
+    endDateApproximate: endDate ? (payload.endDateApproximate ?? false) : false,
     categoryId: payload.categoryId ?? null,
     colorKey: payload.colorKey ?? 'violet',
     description: payload.description ?? null,
@@ -361,7 +393,11 @@ export async function createPhase(userId: string, input: StoryPhaseCreateInput):
     updatedAt
   } satisfies typeof storyPhases.$inferInsert;
 
-  await db.insert(storyPhases).values(insert).run();
+  try {
+    await db.insert(storyPhases).values(insert).run();
+  } catch (error) {
+    mapStoryPhaseConstraint(error);
+  }
 
   return mapPhase(insert as unknown as StoryPhaseRow, []);
 }
@@ -383,14 +419,43 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
     throw createError({ statusCode: 404, statusMessage: 'Phase not found' });
   }
 
-  if (payload.startDate !== undefined || payload.endDate !== undefined) {
+  const hasStartDatePatch = payload.startDate !== undefined || payload.startDatePrecision !== undefined || payload.startDateApproximate !== undefined;
+  const hasEndDatePatch = payload.endDate !== undefined || payload.endDatePrecision !== undefined || payload.endDateApproximate !== undefined;
+  const startDateChanged = payload.startDate !== undefined && payload.startDate !== existingRow.startDate;
+  const nextStartPrecision = (payload.startDatePrecision ?? (startDateChanged ? 'day' : existingRow.startDatePrecision)) as StoryDatePrecision;
+  const nextStartApproximate = payload.startDateApproximate ?? (startDateChanged ? false : existingRow.startDateApproximate);
+  const nextStartDate = payload.startDate !== undefined || payload.startDatePrecision !== undefined
+    ? projectStoryDate({
+        value: storyDateValueFromProjection(payload.startDate ?? existingRow.startDate, nextStartPrecision),
+        precision: nextStartPrecision,
+        approximate: nextStartApproximate
+      }, 'start')
+    : existingRow.startDate;
+  const rawEndDate = payload.endDate === undefined ? existingRow.endDate : payload.endDate;
+  const endDateChanged = payload.endDate !== undefined && payload.endDate !== existingRow.endDate;
+  const nextEndPrecision = rawEndDate ? ((payload.endDatePrecision ?? (endDateChanged ? 'day' : existingRow.endDatePrecision) ?? 'day') as StoryDatePrecision) : null;
+  const nextEndApproximate = rawEndDate ? (payload.endDateApproximate ?? (endDateChanged ? false : existingRow.endDateApproximate)) : false;
+  const nextEndDate = rawEndDate && nextEndPrecision
+    ? projectStoryDate({
+        value: storyDateValueFromProjection(rawEndDate, nextEndPrecision),
+        precision: nextEndPrecision,
+        approximate: nextEndApproximate
+      }, 'end', todayDateKey())
+    : null;
+  if (nextStartDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
+
+  if (hasStartDatePatch || hasEndDatePatch) {
     const existingPhases = await listPhases(userId);
     const phaseRules = evaluateStoryPhaseRules({
       phases: existingPhases,
       phaseId,
       draft: {
-        startDate: payload.startDate ?? existingRow.startDate,
-        endDate: payload.endDate === undefined ? (existingRow.endDate ?? null) : (payload.endDate ?? null)
+        startDate: nextStartDate,
+        startDatePrecision: nextStartPrecision,
+        startDateApproximate: nextStartApproximate,
+        endDate: nextEndDate,
+        endDatePrecision: nextEndPrecision,
+        endDateApproximate: nextEndApproximate
       },
       todayDate: todayDateKey()
     });
@@ -400,21 +465,28 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
   }
 
   const updatedAt = nowIso();
-
-  await db
-    .update(storyPhases)
-    .set({
-      title: payload.title,
-      startDate: payload.startDate,
-      endDate: payload.endDate === undefined ? undefined : (payload.endDate ?? null),
-      categoryId: payload.categoryId === undefined ? undefined : payload.categoryId,
-      colorKey: payload.colorKey,
-      description: payload.description === undefined ? undefined : (payload.description ?? null),
-      sortOrder: payload.sortOrder,
-      updatedAt
-    })
-    .where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, phaseId)))
-    .run();
+  try {
+    await db
+      .update(storyPhases)
+      .set({
+        title: payload.title,
+        startDate: hasStartDatePatch ? nextStartDate : undefined,
+        startDatePrecision: hasStartDatePatch ? nextStartPrecision : undefined,
+        startDateApproximate: hasStartDatePatch ? nextStartApproximate : undefined,
+        endDate: hasEndDatePatch ? nextEndDate : undefined,
+        endDatePrecision: hasEndDatePatch ? nextEndPrecision : undefined,
+        endDateApproximate: hasEndDatePatch ? nextEndApproximate : undefined,
+        categoryId: payload.categoryId === undefined ? undefined : payload.categoryId,
+        colorKey: payload.colorKey,
+        description: payload.description === undefined ? undefined : (payload.description ?? null),
+        sortOrder: payload.sortOrder,
+        updatedAt
+      })
+      .where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, phaseId)))
+      .run();
+  } catch (error) {
+    mapStoryPhaseConstraint(error);
+  }
 
   const row = (await db
     .select()
@@ -1098,7 +1170,9 @@ export async function listEvents(userId: string): Promise<StoryEvent[]> {
 export async function createEvent(userId: string, input: StoryEventCreateInput): Promise<StoryEvent> {
   const payload = storyEventCreateSchema.parse(input ?? {});
   const title = payload.title;
-  const eventDate = payload.eventDate;
+  const eventDatePrecision = payload.eventDatePrecision ?? 'day';
+  const eventDate = projectStoryDate({ value: storyDateValueFromProjection(payload.eventDate, eventDatePrecision), precision: eventDatePrecision, approximate: payload.eventDateApproximate ?? false }, 'event');
+  if (eventDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story memory cannot be in the future' });
 
   const createdAt = nowIso();
   const updatedAt = createdAt;
@@ -1109,6 +1183,8 @@ export async function createEvent(userId: string, input: StoryEventCreateInput):
     userId,
     title,
     eventDate,
+    eventDatePrecision,
+    eventDateApproximate: payload.eventDateApproximate ?? false,
     category: 'none',
     categoryId: payload.categoryId ?? null,
     colorKey: payload.colorKey ?? 'violet',
@@ -1131,12 +1207,34 @@ export async function updateEvent(userId: string, eventId: string, patch: StoryE
 
   const db = getDb();
   const updatedAt = nowIso();
+  const existing = await db
+    .select({ eventDate: storyEvents.eventDate, eventDatePrecision: storyEvents.eventDatePrecision, eventDateApproximate: storyEvents.eventDateApproximate })
+    .from(storyEvents)
+    .where(and(eq(storyEvents.userId, userId), eq(storyEvents.id, eventId)))
+    .get() as { eventDate: string; eventDatePrecision: string; eventDateApproximate: boolean } | undefined;
+  if (!existing) {
+    throw createError({ statusCode: 404, statusMessage: 'Event not found' });
+  }
+  const hasDatePatch = payload.eventDate !== undefined || payload.eventDatePrecision !== undefined || payload.eventDateApproximate !== undefined;
+  const eventDateChanged = payload.eventDate !== undefined && payload.eventDate !== existing.eventDate;
+  const nextPrecision = (payload.eventDatePrecision ?? (eventDateChanged ? 'day' : existing.eventDatePrecision)) as StoryDatePrecision;
+  const nextApproximate = payload.eventDateApproximate ?? (eventDateChanged ? false : existing.eventDateApproximate);
+  const nextEventDate = hasDatePatch
+    ? projectStoryDate({
+        value: storyDateValueFromProjection(payload.eventDate ?? existing.eventDate, nextPrecision),
+        precision: nextPrecision,
+        approximate: nextApproximate
+      }, 'event')
+    : existing.eventDate;
+  if (nextEventDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story memory cannot be in the future' });
 
   await db
     .update(storyEvents)
     .set({
       title: payload.title,
-      eventDate: payload.eventDate,
+      eventDate: hasDatePatch ? nextEventDate : undefined,
+      eventDatePrecision: hasDatePatch ? nextPrecision : undefined,
+      eventDateApproximate: hasDatePatch ? nextApproximate : undefined,
       categoryId: payload.categoryId === undefined ? undefined : payload.categoryId,
       colorKey: payload.colorKey === undefined ? undefined : payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),

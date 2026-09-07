@@ -7,7 +7,7 @@ These commands assume `setup/templates/scripts/agent` has been copied to `script
 Each agent session should read:
 
 - `STRUCTURE.md` for the project map.
-- `AGENTS.md` for rules and working method.
+- `AGENTS.override.md` for rules and working method.
 - The assigned `tickets/T####__*.md` file.
 
 ## Human Flow

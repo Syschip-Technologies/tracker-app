@@ -4,26 +4,15 @@ import { z } from 'zod';
 import { defineAsyncComponent } from 'vue';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { buildStoryExampleEvent, buildStoryExamplePhase } from '~~/lib/domain/firstLoadExamples';
-import type { StoryEventMediaItem } from '~~/lib/domain/story';
+import type { StoryEventCreateInput, StoryEventMediaItem, StoryEventUpdateInput, StoryPhaseCreateInput, StoryPhaseUpdateInput } from '~~/lib/domain/story';
+import type { StoryIngestionItem } from '~~/lib/domain/storyIngestion';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
 
 type EventModalSavePayload = {
   id?: string;
-  create?: {
-    title: string;
-    eventDate: string;
-    categoryId: string | null;
-    colorKey: string;
-    description: string | null;
-  };
-  patch?: {
-    title?: string;
-    eventDate?: string;
-    categoryId?: string | null;
-    colorKey?: string;
-    description?: string | null;
-  };
+  create?: StoryEventCreateInput;
+  patch?: StoryEventUpdateInput;
   addMediaFiles?: File[];
   phoneDraftId?: string | null;
   close?: boolean;
@@ -31,22 +20,8 @@ type EventModalSavePayload = {
 
 type PhaseModalSavePayload = {
   id?: string;
-  create?: {
-    title: string;
-    startDate: string;
-    endDate: string | null;
-    categoryId: string | null;
-    colorKey: string;
-    description: string | null;
-  };
-  patch?: {
-    title?: string;
-    startDate?: string;
-    endDate?: string | null;
-    categoryId?: string | null;
-    colorKey?: string;
-    description?: string | null;
-  };
+  create?: StoryPhaseCreateInput;
+  patch?: StoryPhaseUpdateInput;
   addMediaFiles?: File[];
   phoneDraftId?: string | null;
   close?: boolean;
@@ -71,7 +46,9 @@ const {
   storyDescriptionDisplayMode,
   weekStartsOn,
   examplesDismissed,
+  lifeSetupDismissed,
   dismissExample,
+  dismissLifeSetup,
   setStoryBirthDate,
   persistNow,
   loading: prefsLoading
@@ -86,6 +63,7 @@ const {
   events,
   loading: storyStoreLoading,
   dataReady,
+  load: loadStory,
   createPhase,
   updatePhase,
   deletePhase,
@@ -95,6 +73,7 @@ const {
   attachEventMedia,
   attachPhaseMedia
 } = useStoryData();
+const { useMobileShell } = useMobileShellRuntime();
 const route = useRoute();
 const router = useRouter();
 const {
@@ -133,6 +112,81 @@ const storyExample = computed(() => (
 ));
 const storyCanvasPhases = computed(() => storyExample.value ? [storyExample.value.phase] : phases.value);
 const storyCanvasEvents = computed(() => storyExample.value ? [storyExample.value.event] : events.value);
+
+const lifeSetup = useStoryLifeSetup({
+  onCommitted: async (canonicalIds) => {
+    await loadStory({ force: true, throwOnError: true });
+    await nextTick();
+    const dates = [
+      ...events.value.filter((item) => canonicalIds.includes(item.id)).map((item) => item.eventDate),
+      ...phases.value.filter((item) => canonicalIds.includes(item.id)).map((item) => item.startDate)
+    ].sort();
+    const newestDate = dates.at(-1);
+    if (newestDate) storyCanvasRef.value?.scrollToDateKey(newestDate);
+    toast.add({ title: `${canonicalIds.length} ${canonicalIds.length === 1 ? 'item' : 'items'} added to My Story`, color: 'success' });
+  }
+});
+useAsyncData('page:story:life-setup-capabilities', () => lifeSetup.loadCapabilities(), { lazy: true });
+const lifeSetupCanOpen = computed(() => !!lifeSetup.capabilities.value?.available || !!lifeSetup.capabilities.value?.activeDraft);
+const lifeSetupHasDraft = computed(() => !!lifeSetup.capabilities.value?.activeDraft);
+const showLifeSetupInvitation = computed(() => dataReady.value
+  && phases.value.length === 0
+  && events.value.length === 0
+  && !lifeSetupDismissed.value
+  && lifeSetupCanOpen.value);
+const dismissLifeSetupInvitation = async () => {
+  dismissLifeSetup();
+  await persistNow({ lifeSetupDismissed: true });
+};
+const { capture: captureAnalytics } = useAnalytics();
+const lifeSetupPlatform = computed(() => useMobileShell.value ? 'mobile' : 'web');
+const trackedLifeSetupReviews = new Set<string>();
+const trackedLifeSetupStarts = new Set<string>();
+const openLifeSetup = async () => {
+  const resume = lifeSetupHasDraft.value;
+  if (!(await lifeSetup.openFlow())) return;
+  const draftId = lifeSetup.draft.value?.id;
+  if (draftId && !trackedLifeSetupStarts.has(draftId)) {
+    trackedLifeSetupStarts.add(draftId);
+    captureAnalytics('life_setup_started', { platform: lifeSetupPlatform.value, outcome_code: resume ? 'resumed' : 'new' });
+  }
+};
+const handleLifeSetupProcess = async (take: Parameters<typeof lifeSetup.processSource>[0]) => {
+  const openedReview = await lifeSetup.processSource(take);
+  const draftId = lifeSetup.draft.value?.id;
+  if (openedReview && draftId && !trackedLifeSetupReviews.has(draftId)) {
+    trackedLifeSetupReviews.add(draftId);
+    captureAnalytics('life_setup_review_opened', { platform: lifeSetupPlatform.value, source_kind: lifeSetup.sourceKind.value, proposal_count: lifeSetup.draft.value?.items.length ?? 0 });
+  }
+};
+const handleLifeSetupSaveReview = (items: StoryIngestionItem[]) => lifeSetup.scheduleReviewSave(items);
+const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => { await lifeSetup.commit(items); };
+const handleLifeSetupSaveLater = async (items: StoryIngestionItem[] | null) => {
+  try {
+    const saved = items ? (await lifeSetup.flushReview(items), true) : await lifeSetup.saveCapture();
+    if (saved && !lifeSetup.conflict.value) {
+      await lifeSetupFlowRef.value?.discardRecording();
+      lifeSetup.closeFlow();
+    }
+  } catch { /* the flow keeps local edits open and shows its save error */ }
+};
+const handleLifeSetupReplaceSource = async (items: StoryIngestionItem[]) => {
+  try {
+    await lifeSetup.flushReview(items);
+    await lifeSetup.replaceSource();
+  } catch { /* preserve review edits and show the existing save/conflict error */ }
+};
+const lifeSetupFlowRef = ref<{ requestClose: () => Promise<void>; discardRecording: () => Promise<void> } | null>(null);
+let lifeSetupOfferedTracked = false;
+watch(showLifeSetupInvitation, (offered) => {
+  if (offered && !lifeSetupOfferedTracked) {
+    lifeSetupOfferedTracked = true;
+    captureAnalytics('life_setup_offered', { platform: lifeSetupPlatform.value });
+  }
+}, { immediate: true });
+watch(() => lifeSetup.sourceKind.value, (sourceKind, previous) => {
+  if (lifeSetup.open.value && sourceKind !== previous) captureAnalytics('life_setup_source_selected', { platform: lifeSetupPlatform.value, source_kind: sourceKind });
+});
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -807,6 +861,23 @@ const handleConfirm = () => {
           class="relative transition-[margin-right] duration-300 ease"
           :style="{ marginRight: canvasReservedRight }"
         >
+          <UCard
+            v-if="showLifeSetupInvitation"
+            class="mx-4 mb-4 mt-4 sm:mx-6 lg:mx-8"
+            :ui="{ root: 'rounded-lg border border-default shadow-none', body: 'p-4 sm:p-5' }"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="min-w-0 max-w-2xl">
+                <h2 class="font-display text-lg font-semibold text-highlighted">Make this story yours</h2>
+                <p class="mt-1 text-sm leading-relaxed text-muted">Share a few memories or periods of your life. We'll arrange a draft for you to check. You can skip this and add things manually anytime.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <UButton @click="openLifeSetup">{{ lifeSetupHasDraft ? 'Continue Life Setup' : 'Start Life Setup' }}</UButton>
+                <UButton color="neutral" variant="outline" @click="openCreateEvent(todayKey())">Add manually</UButton>
+                <UButton color="neutral" variant="ghost" @click="dismissLifeSetupInvitation">Not now</UButton>
+              </div>
+            </div>
+          </UCard>
           <StoryCanvas
             ref="storyCanvasRef"
             :birth-date="birthDateForCanvas"
@@ -852,6 +923,8 @@ const handleConfirm = () => {
                   :viewport-year="storyViewportYear"
                   :viewport-date-key="storyViewportDateKey"
                   :section-mode="sectionMode"
+                  :life-setup-available="lifeSetup.capabilities.value?.available ?? false"
+                  :life-setup-resume="lifeSetupHasDraft"
                   @hover-phase="hoveredPhaseId = $event"
                   @hover-month="hoveredMonthKey = $event"
                   @update:section-mode="sectionMode = $event"
@@ -862,6 +935,7 @@ const handleConfirm = () => {
                   @edit-phase="openEditPhase"
                   @create-event="openCreateEvent"
                   @edit-event="openEditEvent"
+                  @open-life-setup="openLifeSetup"
                 />
               </div>
             </div>
@@ -898,6 +972,80 @@ const handleConfirm = () => {
         @phone-media-attached="replaceEventMediaInStoryState"
         @category-deleted="handleStoryCategoryDeleted"
       />
+
+      <MobileFullscreenSurface
+        v-if="useMobileShell"
+        v-model:open="lifeSetup.open.value"
+        title="Life Setup"
+        :footer-visible="false"
+        content-class="!overflow-hidden !pb-0"
+        :native-back="() => lifeSetupFlowRef?.requestClose()"
+      >
+        <template #header><span /></template>
+        <LifeSetupFlow
+          v-if="lifeSetup.draft.value"
+          ref="lifeSetupFlowRef"
+          v-model:source-kind="lifeSetup.sourceKind.value"
+          v-model:typed-text="lifeSetup.typedText.value"
+          :draft="lifeSetup.draft.value"
+          :categories="storyCategories"
+          :phases="phases"
+          :events="events"
+          :processing="lifeSetup.processing.value"
+          :committing="lifeSetup.committing.value"
+          :saving="lifeSetup.saving.value"
+          :conflict="lifeSetup.conflict.value"
+          :error="lifeSetup.error.value"
+          :problem-item-ids="lifeSetup.problemItemIds.value"
+          mobile
+          @close="lifeSetup.closeFlow"
+          @save-capture="lifeSetup.saveCapture"
+          @save-later="handleLifeSetupSaveLater"
+          @process="handleLifeSetupProcess"
+          @save-review="handleLifeSetupSaveReview"
+          @commit="handleLifeSetupCommit"
+          @discard="lifeSetup.discard"
+          @reload="lifeSetup.reloadLatest"
+          @replace-source="handleLifeSetupReplaceSource"
+        />
+      </MobileFullscreenSurface>
+
+      <UModal
+        v-else
+        v-model:open="lifeSetup.open.value"
+        title="Life Setup"
+        :close="false"
+        :dismissible="false"
+        :ui="{ header: 'sr-only', content: 'w-[calc(100vw-1.5rem)] max-w-3xl h-[min(48rem,calc(100dvh-1.5rem))] p-0 overflow-hidden', body: 'h-full p-0' }"
+      >
+        <template #body>
+          <LifeSetupFlow
+            v-if="lifeSetup.draft.value"
+            ref="lifeSetupFlowRef"
+            v-model:source-kind="lifeSetup.sourceKind.value"
+            v-model:typed-text="lifeSetup.typedText.value"
+            :draft="lifeSetup.draft.value"
+            :categories="storyCategories"
+            :phases="phases"
+            :events="events"
+            :processing="lifeSetup.processing.value"
+            :committing="lifeSetup.committing.value"
+            :saving="lifeSetup.saving.value"
+            :conflict="lifeSetup.conflict.value"
+            :error="lifeSetup.error.value"
+            :problem-item-ids="lifeSetup.problemItemIds.value"
+            @close="lifeSetup.closeFlow"
+            @save-capture="lifeSetup.saveCapture"
+            @save-later="handleLifeSetupSaveLater"
+            @process="handleLifeSetupProcess"
+            @save-review="handleLifeSetupSaveReview"
+            @commit="handleLifeSetupCommit"
+            @discard="lifeSetup.discard"
+            @reload="lifeSetup.reloadLatest"
+            @replace-source="handleLifeSetupReplaceSource"
+          />
+        </template>
+      </UModal>
 
       <StoryDeleteConfirmModal
         v-if="deleteConfirmOpen || !!pendingDeleteTarget"

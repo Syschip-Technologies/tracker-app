@@ -8,6 +8,8 @@ Prereqs: Node + pnpm, a Supabase project (`SUPABASE_URL`, `SUPABASE_KEY`).
 For local dev against the remote preview D1/KV, set `NUXT_HUB_CLOUDFLARE_ACCOUNT_ID` and `NUXT_HUB_CLOUDFLARE_API_TOKEN` (see `.env.example`).
 For Cloudflare deploys, set Supabase values as Worker secrets (they are read at runtime).
 
+Guided Story Life Setup is disabled by default. To enable it, configure a paid Gemini API key and set `STORY_LIFE_SETUP_ENABLED=true`, `STORY_LIFE_SETUP_PAID_SERVICE_CONFIRMED=true`, and `STORY_LIFE_SETUP_PROVIDER_LOGGING_DISABLED_CONFIRMED=true`; the final flag attests that optional provider request logging/data sharing is disabled for that Google project. Optionally pin `STORY_LIFE_SETUP_MODEL`, `STORY_LIFE_SETUP_TIMEOUT_MS`, and the atomic daily attempt limits (`STORY_LIFE_SETUP_USER_DAILY_ATTEMPTS`, default 3; `STORY_LIFE_SETUP_GLOBAL_DAILY_ATTEMPTS`, default 100). Keep `GEMINI_API_KEY` server-only. Native audio capture uses `@capgo/capacitor-audio-recorder`; run the normal `npx cap sync` workflow after dependency installation before building iOS or Android. Do not enable the feature until the privacy terms and paid-service status have been reviewed for the target environment.
+
 ```bash
 pnpm install
 pnpm dev
