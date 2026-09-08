@@ -8,6 +8,15 @@ const config: CapacitorConfig = {
   server: {
     appStartPath: '/native-launch'
   },
+  experimental: {
+    ios: {
+      spm: {
+        packageOptions: {
+          '@capacitor-firebase/messaging': { symlink: true }
+        }
+      }
+    }
+  },
   plugins: {
     StatusBar: {
       overlaysWebView: true,

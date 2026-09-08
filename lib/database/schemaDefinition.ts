@@ -480,8 +480,9 @@ export const expectedSchema = {
   billing_entitlements: {
     columns: [
       'user_id', 'environment', 'is_pro', 'plan', 'cadence', 'source', 'status', 'product_id', 'subscriptions_json',
-      'trial_starts_at', 'trial_ends_at', 'current_period_starts_at',
-      'current_period_ends_at', 'grace_ends_at', 'billing_issue_at', 'cancel_at_period_end',
+      'trial_starts_at', 'trial_ends_at', 'trial_ever_started_at', 'trial_converted_at', 'current_period_starts_at',
+      'current_period_ends_at', 'grace_ends_at', 'billing_issue_at', 'last_billing_issue_at',
+      'last_billing_recovery_at', 'last_renewal_event_at', 'cancel_at_period_end',
       'pending_sync', 'last_event_at', 'last_verified_at', 'verified_project_id',
       'refresh_generation', 'refresh_lease_token', 'refresh_lease_expires_at', 'last_client_refresh_at', 'created_at', 'updated_at'
     ],
@@ -497,10 +498,15 @@ export const expectedSchema = {
       subscriptions_json TEXT NOT NULL DEFAULT '[]',
       trial_starts_at TEXT,
       trial_ends_at TEXT,
+      trial_ever_started_at TEXT,
+      trial_converted_at TEXT,
       current_period_starts_at TEXT,
       current_period_ends_at TEXT,
       grace_ends_at TEXT,
       billing_issue_at TEXT,
+      last_billing_issue_at TEXT,
+      last_billing_recovery_at TEXT,
+      last_renewal_event_at TEXT,
       cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
       pending_sync INTEGER NOT NULL DEFAULT 0,
       last_event_at TEXT,

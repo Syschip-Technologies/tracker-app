@@ -40,9 +40,15 @@ import { claimBillingAnalytics, enqueueBillingAnalytics, finishBillingAnalytics 
 import { resetFcmTokenCacheForTesting, sendFcmMessage } from '../server/utils/fcm';
 import { billingMutationProblem } from '../lib/domain/billingErrors';
 import { handleReservedMultipartUpload } from '../server/utils/reservedMultipartUpload';
+import { evaluateAndDispatchReminders, setReminderSenderForTesting } from '../server/utils/reminderScheduler';
+import { processRevenueCatInboxEvent, setRevenueCatCustomerFetcherForTesting } from '../server/utils/billingReconciliation';
 import { setBlobUploadPartForTesting } from './support/hub-blob';
 import { commitStoryIngestionDraft } from '../server/db/repositories/storyIngestion';
 import { saveAppData } from '../server/db/repositories/appData';
+import { useHabitsApi } from '../app/composables/useHabitsApi';
+import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
+import { computed, ref } from 'vue';
+import { resolvePaddleOfferCatalog, visibleTrialPeriod } from '../app/utils/billingSdk';
 
 async function setup() {
   const client = createClient({ url: ':memory:' });
@@ -412,6 +418,70 @@ test('downgrade preserves over-quota habits and allows edits and archiving', asy
   } finally { db.close(); }
 });
 
+test('habit reactivation uses the app transport and rolls optimistic state back on quota failure', async () => {
+  const globals = globalThis as any;
+  const previous = new Map<string, unknown>();
+  const names = ['useNuxtApp', 'useState', 'useDemoMode', 'useUserPreferences', 'useHabitEntries',
+    'useHabitChartCache', 'useSupabaseUser', 'computed'];
+  for (const name of names) previous.set(name, globals[name]);
+  const states = new Map<string, ReturnType<typeof ref>>();
+  globals.useNuxtApp = () => ({});
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  globals.useDemoMode = () => ({ isDemoMode: ref(false) });
+  globals.useUserPreferences = () => ({ weekStartsOn: ref(1) });
+  globals.useHabitEntries = () => ({ setEntries: () => undefined });
+  globals.useHabitChartCache = () => ({});
+  globals.useSupabaseUser = () => ref({ id: 'u' });
+  globals.computed = computed;
+  const quotaError = { response: { status: 409, _data: { data: {
+    code: 'quota_exceeded', resource: 'active_habits', message: 'Archive another habit before restoring this one.'
+  } } } };
+  const requests: Array<{ url: string; options: any }> = [];
+  try {
+    const api = useHabitsApi({ appApi: { fetchApi: async (url: string, options?: any) => {
+      requests.push({ url, options });
+      throw quotaError;
+    } } as any });
+    api.items.value = [{ id: 'archived', archivedAt: '2026-09-01T00:00:00.000Z' } as any];
+    await assert.rejects(api.setArchived('archived', null), error => error === quotaError);
+    assert.equal(api.items.value[0]!.archivedAt, '2026-09-01T00:00:00.000Z');
+    assert.deepEqual(requests, [{ url: '/api/habits/archived', options: { method: 'PUT', body: { archivedAt: null } } }]);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
+test('multipart completion preserves quota errors, invokes billing recovery and cleans up', async () => {
+  const quotaError = { response: { status: 409, _data: { data: {
+    code: 'quota_exceeded', resource: 'storage_bytes', message: 'Storage allowance reached.'
+  } } } };
+  const handled: unknown[] = [];
+  const calls: Array<{ baseURL?: string; path: string; method?: string }> = [];
+  const prefix = 'users/u/media/media-one';
+  const uploader = useAppMultipartUpload({
+    blobProvider: 'r2',
+    billingPaywall: { handleMutationError: error => handled.push(error) },
+    requestFactory: ((baseURL: string | undefined) => async (path: string, options: any = {}) => {
+      calls.push({ ...(baseURL ? { baseURL } : {}), path, method: options.method });
+      if (!baseURL && options.method === 'POST') return { id: 'reservation-one' };
+      if (path.startsWith('/create/')) return { pathname: `${prefix}/memory.jpg`, uploadId: 'upload-one' };
+      if (path.startsWith('/upload/')) return { etag: 'part-one' };
+      if (path.startsWith('/complete/')) throw quotaError;
+      if (path.startsWith('/abort/')) return { ok: true };
+      throw new Error(`Unexpected multipart request: ${path}`);
+    }) as any
+  })('/api/media/upload-session/blob', { prefix, partSize: 10 });
+  const file = Object.assign(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' }), { name: 'memory.jpg' }) as File;
+  const operation = uploader(file);
+  await assert.rejects(operation.completed, error => error === quotaError);
+  assert.deepEqual(handled, [quotaError]);
+  assert.equal(calls.filter(call => call.path.startsWith('/complete/')).length, 1);
+  assert.equal(calls.filter(call => call.path.startsWith('/abort/')).length, 1);
+});
+
 test('downgrade keeps one daily check-in, pauses Pro reminders, and requires explicit re-enable', async () => {
   const db = await setup();
   try {
@@ -519,6 +589,14 @@ test('provider normalization covers lifecycle, source union, environment isolati
   }, 'allmydays_pro_annual'), config, now);
   assert.deepEqual([paid.plan, paid.status, paid.cadence], ['pro', 'active', 'annual']);
 
+  config.catalog.returningPaddleProducts = {
+    monthly: 'allmydays_pro_monthly_returning', annual: 'allmydays_pro_annual_returning'
+  };
+  const returning = normalizeCustomerInfo(customer({
+    allmydays_pro_annual_returning: { ...baseFacts }
+  }, 'allmydays_pro_annual_returning'), config, now);
+  assert.deepEqual([returning.plan, returning.status, returning.cadence], ['pro', 'active', 'annual']);
+
   const canceled = normalizeCustomerInfo(customer({
     allmydays_pro_monthly: { ...baseFacts, unsubscribe_detected_at: '2026-06-10T12:00:00.000Z' }
   }), config, now);
@@ -574,6 +652,18 @@ test('duplicate webhook intake retains unfinished durable work', async () => {
   } finally { db.close(); }
 });
 
+test('returning trial policy selects distinct Paddle products and suppresses cross-channel trial claims', () => {
+  const standard = { monthly: 'paddle-monthly-trial', annual: 'paddle-annual-trial' };
+  const returning = { monthly: 'paddle-monthly-returning', annual: 'paddle-annual-returning' };
+  assert.equal(resolvePaddleOfferCatalog(standard, { hasUsedTrial: false, returningPaddleCatalog: returning }), standard);
+  assert.equal(resolvePaddleOfferCatalog(standard, { hasUsedTrial: true, returningPaddleCatalog: returning }), returning);
+  assert.throws(() => resolvePaddleOfferCatalog(standard, {
+    hasUsedTrial: true, returningPaddleCatalog: { monthly: '', annual: '' }
+  }), /not configured/i);
+  assert.equal(visibleTrialPeriod(false, '7 days'), '7 days');
+  assert.equal(visibleTrialPeriod(true, '7 days'), null);
+});
+
 test('verified lifecycle events are transactionally deduplicated and distinguish state transitions', async () => {
   const db = await setup();
   try {
@@ -611,6 +701,7 @@ test('verified lifecycle events are transactionally deduplicated and distinguish
     const events = await db.client.execute('SELECT event_name, dedupe_key FROM billing_analytics_outbox ORDER BY created_at, event_name');
     assert.deepEqual(new Set(events.rows.map(row => String(row.event_name))), new Set([
       'billing_trial_started',
+      'billing_verified_purchase',
       'billing_trial_converted',
       'billing_renewal_failed',
       'billing_renewal_recovered',
@@ -625,8 +716,132 @@ test('verified lifecycle events are transactionally deduplicated and distinguish
       appUserId: 'provider-user', relatedAppUserIds: [], userId: 'u', productId: null, metadata: {}
     });
     assert.equal(duplicate.status, 'processed');
-    assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_analytics_outbox')).rows[0]!.n, 8);
+    assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_analytics_outbox')).rows[0]!.n, 9);
   } finally { db.close(); }
+});
+
+test('trial and recovery analytics survive projection refreshes and delayed webhook order', async () => {
+  const db = await setup();
+  try {
+    const apply = async (userId: string, eventId: string, eventType: string, at: string,
+      next: NormalizedEntitlementSnapshot, facts: Record<string, string | null> = {}) => {
+      const inbox = await insertWebhookInboxEvent({
+        provider: 'revenuecat', projectId: '', environment: 'test', eventId, eventType,
+        eventTimestampAt: at, appUserId: `${userId}-provider`, relatedAppUserIds: [], userId,
+        productId: next.productId, metadata: facts
+      });
+      const inboxClaim = await claimWebhookInboxEvent(inbox.id);
+      const lease = await claimEntitlementRefresh(userId);
+      assert.ok(inboxClaim && lease);
+      assert.equal(await saveBillingEntitlement(userId, next, lease, {
+        id: inbox.id, leaseToken: inboxClaim.token, eventTimestampAt: at, eventType,
+        productId: next.productId, transactionId: facts.transactionId,
+        originalTransactionId: facts.originalTransactionId, periodType: facts.periodType,
+        cancelReason: facts.cancelReason
+      }), true);
+    };
+    const refresh = async (userId: string, next: NormalizedEntitlementSnapshot) => {
+      const lease = await claimEntitlementRefresh(userId);
+      assert.ok(lease);
+      assert.equal(await saveBillingEntitlement(userId, next, lease), true);
+    };
+    const trialAt = '2026-01-01T00:00:00.000Z';
+    const trial = { ...snapshot(true), status: 'trial' as const, trialStartsAt: trialAt,
+      trialEndsAt: '2026-01-08T00:00:00.000Z' };
+    await apply('ordered', 'trial', 'INITIAL_PURCHASE', trialAt, trial,
+      { transactionId: 'trial-tx', originalTransactionId: 'subscription-a', periodType: 'TRIAL' });
+    await refresh('ordered', { ...snapshot(true), status: 'active' });
+    await apply('ordered', 'conversion', 'RENEWAL', '2026-01-08T00:00:00.000Z', snapshot(true),
+      { transactionId: 'renewal-1', originalTransactionId: 'subscription-a', periodType: 'NORMAL' });
+    await apply('ordered', 'issue', 'BILLING_ISSUE', '2026-02-01T00:00:00.000Z',
+      { ...snapshot(true), status: 'billing_issue' }, { originalTransactionId: 'subscription-a' });
+    await refresh('ordered', snapshot(true));
+    await apply('ordered', 'recovery', 'RENEWAL', '2026-02-02T00:00:00.000Z', snapshot(true),
+      { transactionId: 'renewal-2', originalTransactionId: 'subscription-a' });
+    await apply('ordered', 'issue-second', 'BILLING_ISSUE', '2026-02-03T00:00:00.000Z',
+      { ...snapshot(true), status: 'billing_issue' },
+      { transactionId: 'issue-2', originalTransactionId: 'subscription-a' });
+    await refresh('ordered', snapshot(true));
+    await apply('ordered', 'recovery-second', 'RENEWAL', '2026-02-04T00:00:00.000Z', snapshot(true),
+      { transactionId: 'renewal-3', originalTransactionId: 'subscription-a' });
+    await refresh('ordered', snapshot(false));
+
+    const persisted = await getBillingEntitlement('ordered');
+    assert.equal(persisted?.trialEverStartedAt, trialAt);
+    assert.equal(persisted?.trialConvertedAt, '2026-01-08T00:00:00.000Z');
+    assert.equal(persisted?.lastBillingRecoveryAt, '2026-02-04T00:00:00.000Z');
+    assert.equal(persisted?.status, 'expired');
+    const refunded = { ...snapshot(false), status: 'refunded' as const };
+    await apply('ordered', 'refund-current', 'CANCELLATION', '2026-02-10T00:00:00.000Z', refunded,
+      { transactionId: 'refund-tx', originalTransactionId: 'subscription-a', cancelReason: 'CUSTOMER_SUPPORT' });
+    await apply('ordered', 'refund-delayed', 'CANCELLATION', '2026-02-05T00:00:00.000Z', refunded,
+      { transactionId: 'older-tx', originalTransactionId: 'subscription-a', cancelReason: 'CUSTOMER_SUPPORT' });
+
+    await apply('late', 'renewal-first', 'RENEWAL', '2026-03-08T00:00:00.000Z', snapshot(true),
+      { transactionId: 'late-renewal', originalTransactionId: 'subscription-b' });
+    await apply('late', 'trial-late', 'INITIAL_PURCHASE', '2026-03-01T00:00:00.000Z', snapshot(true),
+      { transactionId: 'late-trial', originalTransactionId: 'subscription-b', periodType: 'TRIAL' });
+
+    const rows = await db.client.execute(`SELECT user_id, event_name FROM billing_analytics_outbox
+      WHERE user_id IN ('ordered', 'late') ORDER BY user_id, event_name`);
+    const namesFor = (userId: string) => rows.rows.filter(row => row.user_id === userId).map(row => row.event_name);
+    assert.deepEqual(new Set(namesFor('ordered')), new Set([
+      'billing_trial_started', 'billing_trial_converted', 'billing_renewal_failed', 'billing_renewal_recovered',
+      'billing_refunded_or_revoked', 'billing_verified_purchase'
+    ]));
+    assert.equal(namesFor('ordered').filter(name => name === 'billing_renewal_failed').length, 2);
+    assert.equal(namesFor('ordered').filter(name => name === 'billing_renewal_recovered').length, 2);
+    assert.equal(namesFor('ordered').filter(name => name === 'billing_refunded_or_revoked').length, 1);
+    assert.deepEqual(new Set(namesFor('late')), new Set([
+      'billing_renewed', 'billing_trial_started', 'billing_trial_converted'
+    ]));
+  } finally { db.close(); }
+});
+
+test('economic lifecycle identities deduplicate repeats and transfers reconcile every known account', async () => {
+  const db = await setup();
+  try {
+    const first = await getOrCreateBillingCustomer('transfer-a');
+    const second = await getOrCreateBillingCustomer('transfer-b');
+    setRevenueCatCustomerFetcherForTesting(async () => snapshot(true));
+    const transfer = await insertWebhookInboxEvent({
+      provider: 'revenuecat', projectId: '', environment: 'test', eventId: 'transfer-shared',
+      eventType: 'TRANSFER', eventTimestampAt: '2026-04-01T00:00:00.000Z', appUserId: first.appUserId,
+      relatedAppUserIds: [second.appUserId], userId: first.userId, productId: 'allmydays_pro_annual',
+      metadata: { transactionId: 'transfer-tx', originalTransactionId: 'subscription-c' }
+    });
+    assert.equal((await processRevenueCatInboxEvent(transfer.id)).status, 'processed');
+    const transferRows = await db.client.execute({
+      sql: `SELECT user_id, dedupe_key FROM billing_analytics_outbox WHERE event_name='billing_subscription_transfer' ORDER BY user_id`,
+      args: []
+    });
+    assert.deepEqual(transferRows.rows.map(row => row.user_id), ['transfer-a', 'transfer-b']);
+    assert.equal(new Set(transferRows.rows.map(row => row.dedupe_key)).size, 2);
+    assert.equal((await getBillingEntitlement('transfer-a'))?.isPro, 1);
+    assert.equal((await getBillingEntitlement('transfer-b'))?.isPro, 1);
+
+    const repeatUser = 'repeat';
+    for (const eventId of ['renewal-repeat-a', 'renewal-repeat-b']) {
+      const inbox = await insertWebhookInboxEvent({
+        provider: 'revenuecat', projectId: '', environment: 'test', eventId,
+        eventType: 'RENEWAL', eventTimestampAt: '2026-05-01T00:00:00.000Z', appUserId: null,
+        relatedAppUserIds: [], userId: repeatUser, productId: 'allmydays_pro_annual', metadata: {}
+      });
+      const inboxClaim = await claimWebhookInboxEvent(inbox.id);
+      const lease = await claimEntitlementRefresh(repeatUser);
+      assert.ok(inboxClaim && lease);
+      assert.equal(await saveBillingEntitlement(repeatUser, snapshot(true), lease, {
+        id: inbox.id, leaseToken: inboxClaim.token, eventTimestampAt: '2026-05-01T00:00:00.000Z',
+        eventType: 'RENEWAL', transactionId: 'same-economic-renewal', originalTransactionId: 'subscription-d'
+      }), true);
+    }
+    const repeated = await db.client.execute(`SELECT count(*) AS n FROM billing_analytics_outbox
+      WHERE user_id='repeat' AND event_name='billing_renewed'`);
+    assert.equal(Number(repeated.rows[0]!.n), 1);
+  } finally {
+    setRevenueCatCustomerFetcherForTesting(null);
+    db.close();
+  }
 });
 
 test('reservation cannot charge more than available bytes; unused cancellation is idempotent', async () => {
@@ -886,6 +1101,118 @@ test('concurrent reminder submissions reserve one account slot; lost sender beco
     assert.equal(rows.rows[0]!.status, 'unknown');
     assert.equal(await reserveReminderSubmission(results[0] ? 'first' : 'second', results[0] ? 'first' : 'second', now), false);
   } finally { db.close(); }
+});
+
+test('production scheduler atomically enqueues and delivers one concurrent occurrence', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED;
+  process.env.NUXT_REMINDERS_ENABLED = 'true';
+  const db = await setup();
+  try {
+    await ensureReminderAccountSettings('scheduler');
+    await db.client.execute("UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id='scheduler'");
+    const schedule = await createReminderSchedule('scheduler', {
+      kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
+    });
+    const now = new Date('2026-09-08T20:00:00.000Z');
+    await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?',
+      args: [now.toISOString(), schedule.id] });
+    await upsertPushDeviceToken('scheduler', { deviceId: 'device', fcmToken: 'token', platform: 'ios' });
+    let sends = 0;
+    setReminderSenderForTesting((async () => { sends += 1; return { ok: true, messageId: 'sent' }; }) as any);
+
+    const results = await Promise.all([
+      evaluateAndDispatchReminders(undefined, now), evaluateAndDispatchReminders(undefined, now)
+    ]);
+    const rows = await db.client.execute("SELECT status, occurrence_key FROM reminder_delivery_outbox WHERE user_id='scheduler'");
+    assert.equal(rows.rows.length, 1);
+    assert.equal(rows.rows[0]!.status, 'delivered');
+    assert.equal(sends, 1);
+    assert.equal(results.reduce((sum, result) => sum + result.delivered, 0), 1);
+    assert.notEqual((await listReminderSchedules('scheduler'))[0]!.nextDueUtc, now.toISOString());
+  } finally {
+    setReminderSenderForTesting(null);
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED; else process.env.NUXT_REMINDERS_ENABLED = previous;
+    db.close();
+  }
+});
+
+test('production scheduler suppresses content and opt-out before provider submission', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED;
+  process.env.NUXT_REMINDERS_ENABLED = 'true';
+  const db = await setup();
+  try {
+    const now = new Date('2026-09-08T20:00:00.000Z');
+    for (const userId of ['content', 'optout']) {
+      await ensureReminderAccountSettings(userId);
+      if (userId === 'content') {
+        await db.client.execute("UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id='content'");
+        await db.client.execute({ sql: 'INSERT INTO days (user_id,date,summary,color,created_at,updated_at) VALUES (?,?,?,?,?,?)',
+          args: [userId, '2026-09-08', 'Already checked in', 'none', now.toISOString(), now.toISOString()] });
+      }
+      const schedule = await createReminderSchedule(userId, {
+        kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
+      });
+      await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?',
+        args: [now.toISOString(), schedule.id] });
+      await upsertPushDeviceToken(userId, { deviceId: 'device', fcmToken: `${userId}-token`, platform: 'ios' });
+    }
+    let sends = 0;
+    setReminderSenderForTesting((async () => { sends += 1; return { ok: true, messageId: 'sent' }; }) as any);
+    const result = await evaluateAndDispatchReminders(undefined, now);
+    assert.equal(result.suppressed, 2);
+    assert.equal(sends, 0);
+    assert.equal(await db.count('reminder_delivery_outbox'), 0);
+  } finally {
+    setReminderSenderForTesting(null);
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED; else process.env.NUXT_REMINDERS_ENABLED = previous;
+    db.close();
+  }
+});
+
+test('production scheduler falls back from invalid tokens and records ambiguous submission as unknown', async () => {
+  const previous = process.env.NUXT_REMINDERS_ENABLED;
+  process.env.NUXT_REMINDERS_ENABLED = 'true';
+  const db = await setup();
+  try {
+    const prepare = async (userId: string, now: Date) => {
+      await ensureReminderAccountSettings(userId);
+      await db.client.execute({ sql: 'UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id=?', args: [userId] });
+      const schedule = await createReminderSchedule(userId, {
+        kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
+      });
+      await db.client.execute({ sql: 'UPDATE reminder_schedules SET next_due_utc=? WHERE id=?', args: [now.toISOString(), schedule.id] });
+      return schedule;
+    };
+    const firstNow = new Date('2026-09-08T20:00:00.000Z');
+    await prepare('fallback', firstNow);
+    await upsertPushDeviceToken('fallback', { deviceId: 'a-primary', fcmToken: 'invalid-token', platform: 'ios' });
+    await upsertPushDeviceToken('fallback', { deviceId: 'b-backup', fcmToken: 'valid-token', platform: 'ios' });
+    await db.client.execute("UPDATE push_device_tokens SET last_seen_at='2026-09-08T19:59:00.000Z' WHERE user_id='fallback' AND device_id='a-primary'");
+    await db.client.execute("UPDATE push_device_tokens SET last_seen_at='2026-09-08T19:58:00.000Z' WHERE user_id='fallback' AND device_id='b-backup'");
+    const attempted: string[] = [];
+    setReminderSenderForTesting((async (_event: unknown, message: any) => {
+      attempted.push(message.token);
+      return message.token === 'invalid-token'
+        ? { ok: false, kind: 'invalid_token', code: 'unregistered' }
+        : { ok: true, messageId: 'fallback-sent' };
+    }) as any);
+    assert.equal((await evaluateAndDispatchReminders(undefined, firstNow)).delivered, 1);
+    assert.deepEqual(attempted, ['invalid-token', 'valid-token']);
+    assert.deepEqual((await listEnabledPushDeviceTokens('fallback')).map(token => token.fcmToken), ['valid-token']);
+    await db.client.execute("UPDATE reminder_schedules SET enabled=0 WHERE user_id='fallback'");
+
+    const secondNow = new Date('2026-09-09T20:00:00.000Z');
+    await prepare('ambiguous', secondNow);
+    await upsertPushDeviceToken('ambiguous', { deviceId: 'device', fcmToken: 'unknown-token', platform: 'android' });
+    setReminderSenderForTesting((async () => ({ ok: false, kind: 'unknown', code: 'connection_lost_after_submit' })) as any);
+    assert.equal((await evaluateAndDispatchReminders(undefined, secondNow)).unknown, 1);
+    const unknown = await db.client.execute("SELECT status, diagnostic_code FROM reminder_delivery_outbox WHERE user_id='ambiguous'");
+    assert.deepEqual([unknown.rows[0]!.status, unknown.rows[0]!.diagnostic_code], ['unknown', 'connection_lost_after_submit']);
+  } finally {
+    setReminderSenderForTesting(null);
+    if (previous === undefined) delete process.env.NUXT_REMINDERS_ENABLED; else process.env.NUXT_REMINDERS_ENABLED = previous;
+    db.close();
+  }
 });
 
 test('legacy reminder migration is atomic, once-only and never grants delivery consent', async () => {

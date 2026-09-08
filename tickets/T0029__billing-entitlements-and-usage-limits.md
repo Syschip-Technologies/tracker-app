@@ -1,6 +1,6 @@
 # T0029 - Billing, entitlements, and usage limits
 
-Status: Implementation reviewed at `8beb3502`; required local corrections continue in [Part 2](T0029_part2__billing-completion-corrections.md). Production activation still requires external provider setup and sandbox/device qualification.
+Status: Local implementation complete through [Part 2](T0029_part2__billing-completion-corrections.md). Production activation still requires external provider setup, migration/backfill authorization, and sandbox/signed-device qualification.
 Type: ui+api
 Planning baseline: root after merge 3337b4efb; inspected 2026-09-07.
 
@@ -350,15 +350,15 @@ Return a concise report with changed owners, important decisions, commands/resul
 
 ### 15. Current implementation review and completion status — 2026-09-08
 
-Review correction: the completion assessment and checked acceptance items below/above are the worker's handoff assessment, not final acceptance. Independent review found missing Life Setup quota UX, native iOS integration, durable trial history, lifecycle classification under reordered refreshes, and incomplete quota feedback at mutation callers. [Part 2](T0029_part2__billing-completion-corrections.md) records the concrete evidence, bounded corrections, and required regression cases; it supersedes the local-completion claim. Build/typecheck/lint remain deferred.
+Independent review found missing Life Setup quota UX, native iOS integration, durable trial history, lifecycle classification under reordered refreshes, and incomplete quota feedback at mutation callers. [Part 2](T0029_part2__billing-completion-corrections.md) records the corrections and completion evidence. Those local gaps are now closed; build/typecheck/lint remain deferred by scope.
 
 Review baseline: model A commit `356e6fb7c7dafba9995f96e9407381545a7a9bca`; model B continued from that snapshot and completed the local implementation.
 
-**Implemented locally:** the repository now owns environment-separated RevenueCat identity and entitlement projection, durable/fenced webhook and reconciliation processing, server-authoritative feature switches, and deterministic client billing state. Atomic database guards cover every habit and combined Story expansion path, including imports, Guided Setup replay, and downgrade behavior. Media uses reservations, deduplicated object accounting, bounded direct/multipart input, recoverable cleanup, and resumable account-locked legacy reconciliation. Purchase, paywall, plan usage, contextual upgrade, acquisition attribution, export, analytics delivery/diagnostics, and operator recovery paths are wired through their production owners.
+**Implemented locally:** the repository now owns environment-separated RevenueCat identity and entitlement projection, durable/fenced webhook and reconciliation processing, monotonic trial/transition history, server-authoritative feature switches, and deterministic client billing state. Atomic database guards cover every habit and combined Story expansion path, including imports, Guided Setup selection/recovery/replay, and downgrade behavior. Media uses reservations, deduplicated object accounting, bounded direct/multipart input, structured completion recovery, recoverable cleanup, and resumable account-locked legacy reconciliation. Purchase, returning-customer offer selection, paywall, plan usage, contextual upgrade, acquisition attribution, export, order-independent lifecycle analytics, delivery diagnostics, and operator recovery paths are wired through their production owners.
 
-The reminder implementation has explicit delivery opt-in, Free/Pro schedule policy, transactional enqueue/advancement and account budgets, leases with ambiguous-outcome handling, timezone/quiet-hour/spacing/content suppression, and ownership checks immediately before delivery. Native registration uses the Capacitor Firebase Messaging plugin on Android and iOS with token refresh, account-generation guards, logout revocation, and validated notification navigation. Generated native dependencies have been moved from Capacitor Push Notifications to Firebase Messaging; no production or development push-test API remains.
+The reminder implementation has explicit delivery opt-in, Free/Pro schedule policy, transactional enqueue/advancement and account budgets, leases with ambiguous-outcome handling, timezone/quiet-hour/spacing/content suppression, and ownership checks immediately before delivery. Native registration uses the Capacitor Firebase Messaging plugin on Android and iOS with token refresh, account-generation guards, logout revocation, required iOS callback forwarding, pre-sync Firebase configuration validation, and validated notification navigation. Generated native dependencies have been moved from Capacitor Push Notifications to Firebase Messaging; no production or development push-test API remains.
 
-**Offline evidence:** `pnpm test:billing` passes 34/34 and `pnpm test:life-setup` passes 53/53. These suites include lifecycle fencing, atomic quota paths, media recovery, reminder races/downgrade behavior, client contracts, and migration/reset parity. Frozen-lockfile installation also succeeds. Per the explicit 2026-09-08 scope decision, build, typecheck, lint, and mobile bundle generation are deferred to the repository end process and are not asserted here.
+**Offline evidence:** `pnpm test:billing` passes 42/42 and `pnpm test:life-setup` passes 55/55. These suites include lifecycle fencing and arrival-order regressions, atomic quota paths, Life Setup recovery, media completion recovery, real scheduler delivery/suppression outcomes, habit reactivation transport/rollback, returning-offer normalization, client contracts, and migration/reset parity. The UI pattern detector reported no findings and the Firebase validator passes its syntax check. Frozen-lockfile installation remains prior evidence. Per the explicit 2026-09-08 scope decision, build, typecheck, lint, and mobile bundle generation are deferred to the repository end process and are not asserted here.
 
 **External release prerequisites:** real Paddle, App Store, Play Store, RevenueCat, Firebase, and APNs values are not present in this worktree. Purchase/trial/renewal/cancel/refund/restore and cross-platform identity still require sandbox qualification per channel. iOS and Android background/terminated delivery, deep links, deleted destinations, logout/account switching, and token reassignment require signed builds and physical-device qualification. Live migration/backfill, channel and quota switches, reminder dispatch, and production credentials remain intentionally unactivated. The separate account-deletion release prerequisite remains outside this ticket. Accordingly, the two unchecked acceptance criteria above are release gates, not missing local substitute implementations.
 
@@ -393,7 +393,7 @@ This is an ordered activation procedure. Staging and production use separate Rev
 #### A. Provider and native setup
 
 1. In each RevenueCat project, create entitlement `pro`, a current offering, and monthly/annual packages containing exactly the configured products:
-   - Paddle: `allmydays_pro_monthly`, `allmydays_pro_annual`.
+   - Paddle introductory: `allmydays_pro_monthly`, `allmydays_pro_annual`; configure distinct no-trial monthly/annual returning-customer products and map their identifiers with the variables below.
    - Apple: `co.allmydays.pro.monthly`, `co.allmydays.pro.annual`.
    - Google: subscription `pro_subscription` with base plans `monthly` and `annual`; configure this app as `pro_subscription:monthly` and `pro_subscription:annual`.
 2. Set Project → General → Restore behavior to **Keep with original App User ID**. All My Days requires sign-in before checkout and intentionally prevents a store receipt from moving between archive accounts. Support must direct a restore/account-mismatch user back to the original account.
@@ -415,6 +415,7 @@ All switches default off. Set the following independently in each deployment:
 | `REVENUECAT_SECRET_KEY` / `REVENUECAT_PROJECT_ID` | Backend verification credentials |
 | `REVENUECAT_WEBHOOK_AUTH_SECRET` / `REVENUECAT_WEBHOOK_SECRET` | Webhook bearer and HMAC secrets |
 | `BILLING_PRODUCT_<CHANNEL>_PRO_MONTHLY` / `..._ANNUAL` | Exact configured product/base-plan identifiers |
+| `BILLING_PRODUCT_PADDLE_PRO_MONTHLY_RETURNING` / `..._ANNUAL_RETURNING` | Distinct no-trial Paddle product identifiers required before web checkout is enabled for known prior-trial accounts |
 | `BILLING_ACQUISITION_ROLLOUT_AT` | ISO timestamp separating new-account acquisition offers |
 | `BILLING_OPERATIONS_SECRET` | High-entropy bearer for internal backfill/replay/diagnostics |
 | `NUXT_REMINDERS_ENABLED` | Enables server dispatch after device qualification |

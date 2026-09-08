@@ -1,5 +1,6 @@
 import { ofetch, type FetchOptions } from 'ofetch'
 import { readonly, ref, type Ref } from 'vue'
+import { billingMutationProblem } from '~~/lib/domain/billingErrors'
 
 type MultipartState = {
   pathname: string
@@ -37,11 +38,20 @@ type MultipartUploader = (file: File) => {
   progress: Readonly<Ref<number>>
   abort: () => Promise<void>
 }
+type MultipartRequest = ReturnType<typeof ofetch.create>
+
+type MultipartUploadDependencies = {
+  blobProvider?: string;
+  billingPaywall?: { handleMutationError: (error: unknown) => unknown };
+  requestFactory?: (baseURL: string | undefined, options: Record<string, unknown>) => MultipartRequest;
+}
 
 /** Builds Nuxthub-compatible uploaders using setup-time runtime configuration. */
-export function useAppMultipartUpload() {
-  const blobProvider = useRuntimeConfig().public.hub?.blobProvider
-  const billingPaywall = useBillingPaywall()
+export function useAppMultipartUpload(dependencies: MultipartUploadDependencies = {}) {
+  const blobProvider = dependencies.blobProvider ?? useRuntimeConfig().public.hub?.blobProvider
+  const billingPaywall = dependencies.billingPaywall ?? useBillingPaywall()
+  const requestFactory = dependencies.requestFactory
+    ?? ((baseURL: string | undefined, options: Record<string, unknown>) => ofetch.create({ ...(baseURL ? { baseURL } : {}), ...options }))
 
   return (baseURL: string, options: MultipartUploadOptions = {}): MultipartUploader => {
     const partSize = options.partSize ?? 10 * 1024 * 1024
@@ -49,8 +59,8 @@ export function useAppMultipartUpload() {
     const maxRetry = options.maxRetry ?? 3
     const prefix = options.prefix
     const queryOptions = options.fetchOptions?.query ?? {}
-    const request = ofetch.create({ baseURL, ...options.fetchOptions })
-    const apiRequest = ofetch.create(options.fetchOptions ?? {})
+    const request = requestFactory(baseURL, options.fetchOptions ?? {})
+    const apiRequest = requestFactory(undefined, options.fetchOptions ?? {})
 
     const unwrap = <T>(value: T | { data: T }): T => (
       value && typeof value === 'object' && 'data' in value ? value.data : value
@@ -104,6 +114,12 @@ export function useAppMultipartUpload() {
       method: 'DELETE',
       query: { ...queryOptions, uploadId: state.uploadId, reservationId: state.reservationId }
     })
+    const isRetryable = (error: unknown) => {
+      if (billingMutationProblem(error)) return false
+      const value = error as { status?: number; statusCode?: number; response?: { status?: number } }
+      const status = Number(value?.statusCode ?? value?.status ?? value?.response?.status ?? 0)
+      return status === 0 || status === 408 || status >= 500
+    }
 
     return (file) => {
       const data = create(file)
@@ -131,11 +147,11 @@ export function useAppMultipartUpload() {
           parts.push(part)
         } catch (error) {
           errors.push(error)
-          queue.push(partNumber)
-          if (errors.length >= maxRetry) {
-            await cancel()
-            throw new Error('Upload failed')
+          if (!isRetryable(error) || errors.length >= maxRetry) {
+            await cancel().catch(() => undefined)
+            throw error
           }
+          queue.push(partNumber)
         }
         const next = queue.shift()
         if (next) await process(next)
@@ -154,7 +170,13 @@ export function useAppMultipartUpload() {
           throw error
         }
         if (canceled || parts.length < chunks) return undefined
-        return await complete(parts, await data)
+        try {
+          return await complete(parts, await data)
+        } catch (error) {
+          await cancel().catch(() => undefined)
+          billingPaywall.handleMutationError(error)
+          throw error
+        }
       }
 
       return { completed: start(), progress: readonly(progress), abort: cancel }

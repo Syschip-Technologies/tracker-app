@@ -36,6 +36,11 @@ const MAX_STALE_MS = 15 * 60_000;
 const CLAIM_LEASE_MS = 60_000;
 const TRANSIENT_BACKOFF_MS = [60_000, 2 * 60_000, 5 * 60_000] as const;
 const nowIso = () => new Date().toISOString();
+let reminderSender: typeof sendFcmMessage = sendFcmMessage;
+
+export function setReminderSenderForTesting(sender: typeof sendFcmMessage | null) {
+  reminderSender = sender ?? sendFcmMessage;
+}
 
 type ScheduleRow = typeof reminderSchedules.$inferSelect;
 type OutboxRow = typeof reminderDeliveryOutbox.$inferSelect;
@@ -522,7 +527,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed');
       return 'suppressed';
     }
-    const sent = await sendFcmMessage(undefined, privacySafeMessage(row, payload, device.fcmToken));
+    const sent = await reminderSender(undefined, privacySafeMessage(row, payload, device.fcmToken));
     if (sent.ok) {
       await getDb().update(reminderDeliveryOutbox).set({ targetDeviceId: device.deviceId })
         .where(and(eq(reminderDeliveryOutbox.id, row.id), eq(reminderDeliveryOutbox.leaseToken, row.leaseToken!))).run();

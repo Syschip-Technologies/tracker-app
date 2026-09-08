@@ -25,6 +25,9 @@ const webhookEnvelopeSchema = z.object({
     transferred_to: z.array(z.string().min(1).max(512)).max(20).optional(),
     aliases: z.array(z.string().min(1).max(512)).max(20).optional(),
     product_id: z.string().min(1).max(512).nullable().optional(),
+    transaction_id: z.string().min(1).max(512).nullable().optional(),
+    original_transaction_id: z.string().min(1).max(512).nullable().optional(),
+    cancel_reason: z.string().min(1).max(100).nullable().optional(),
     entitlement_ids: z.array(z.string().max(200)).max(20).optional(),
     period_type: z.string().max(100).nullable().optional(),
     store: z.string().max(100).nullable().optional()
@@ -116,6 +119,9 @@ export default defineEventHandler(async (event) => {
       providerEnvironment: eventData.environment,
       store: eventData.store ?? null,
       periodType: eventData.period_type ?? null,
+      transactionId: eventData.transaction_id ?? null,
+      originalTransactionId: eventData.original_transaction_id ?? null,
+      cancelReason: eventData.cancel_reason ?? null,
       entitlementMatched: Boolean(eventData.entitlement_ids?.includes(config.catalog.entitlementId))
     }
   });

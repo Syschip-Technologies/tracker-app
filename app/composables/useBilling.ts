@@ -83,7 +83,12 @@ export function useBilling() {
 
   async function configureSdk(current: () => void) {
     current();
-    const customer = await api.fetchApi<{ appUserId: string; products: Record<PurchaseChannel, Record<BillingCadence, string>> }>('/api/billing/customer');
+    const customer = await api.fetchApi<{
+      appUserId: string;
+      hasUsedTrial: boolean;
+      products: Record<PurchaseChannel, Record<BillingCadence, string>>;
+      returningPaddleProducts: Record<BillingCadence, string>;
+    }>('/api/billing/customer');
     current();
     const keys = config.public.billing;
     const apiKey = channel === 'paddle' ? keys.revenueCatWebKey : channel === 'apple' ? keys.revenueCatIosKey : keys.revenueCatAndroidKey;
@@ -91,7 +96,7 @@ export function useBilling() {
       try { current(); void fetchStatus(true).catch(() => undefined); } catch { /* old listener */ }
     });
     current();
-    return customer.products[channel];
+    return customer;
   }
 
   async function loadOffers() {
@@ -105,8 +110,11 @@ export function useBilling() {
         const latest = await fetchStatus();
         current();
         if (!latest.purchaseChannels[channel].enabled) throw new Error('Subscriptions are not available on this platform yet. Your history remains available.');
-        const catalog = await configureSdk(current);
-        const loaded = await runtime.sdk.loadOffers(catalog);
+        const customer = await configureSdk(current);
+        const loaded = await runtime.sdk.loadOffers(customer.products[channel], {
+          hasUsedTrial: customer.hasUsedTrial,
+          returningPaddleCatalog: customer.returningPaddleProducts
+        });
         current();
         offers.value = loaded;
         return loaded;
