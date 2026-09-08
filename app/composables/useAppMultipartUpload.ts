@@ -41,6 +41,7 @@ type MultipartUploader = (file: File) => {
 /** Builds Nuxthub-compatible uploaders using setup-time runtime configuration. */
 export function useAppMultipartUpload() {
   const blobProvider = useRuntimeConfig().public.hub?.blobProvider
+  const billingPaywall = useBillingPaywall()
 
   return (baseURL: string, options: MultipartUploadOptions = {}): MultipartUploader => {
     const partSize = options.partSize ?? 10 * 1024 * 1024
@@ -67,7 +68,7 @@ export function useAppMultipartUpload() {
       if (!mediaId) throw new Error('A media allocation ID is required')
       const reservation = await apiRequest<ReservationResult>(reservationEndpoint, {
         method: 'POST',
-        body: { mediaId, expectedBytes: file.size, allowedPathnames: [pathname] }
+        body: { mediaId, expectedBytes: file.size, contentType: file.type, allowedPathnames: [pathname] }
       })
       return { reservation, pathname }
     }
@@ -148,8 +149,9 @@ export function useAppMultipartUpload() {
             const partNumber = queue.shift()
             return partNumber ? process(partNumber) : undefined
           }))
-        } catch {
-          return undefined
+        } catch (error) {
+          billingPaywall.handleMutationError(error)
+          throw error
         }
         if (canceled || parts.length < chunks) return undefined
         return await complete(parts, await data)

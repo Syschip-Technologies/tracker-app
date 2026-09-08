@@ -133,6 +133,18 @@ export async function getBillingEntitlement(userId: string, environmentOverride?
   )).get() ?? null;
 }
 
+export async function claimClientBillingRefresh(userId: string, minimumIntervalMs = 2_000) {
+  const environment = configuredEnvironment();
+  await ensureEntitlementRow(userId, environment);
+  const now = nowIso();
+  const cutoff = new Date(Date.now() - minimumIntervalMs).toISOString();
+  const claimed = await getDb().update(billingEntitlements).set({ lastClientRefreshAt: now, updatedAt: now })
+    .where(and(eq(billingEntitlements.userId, userId), eq(billingEntitlements.environment, environment),
+      or(sql`${billingEntitlements.lastClientRefreshAt} IS NULL`, lte(billingEntitlements.lastClientRefreshAt, cutoff))))
+    .returning({ claimedAt: billingEntitlements.lastClientRefreshAt }).get();
+  return Boolean(claimed?.claimedAt);
+}
+
 async function ensureEntitlementRow(userId: string, environment: string) {
   const config = getBillingConfig();
   const now = nowIso();
@@ -189,6 +201,12 @@ export async function saveBillingEntitlement(
   inbox?: { id: string; leaseToken: string; eventTimestampAt: string; eventType: string } | null
 ) {
   const now = nowIso();
+  const [previous, offerTouch] = await Promise.all([
+    getBillingEntitlement(userId, lease.environment),
+    getAcquisitionOffer(userId)
+  ]);
+  const touchAt = offerTouch?.lastContextualTouchAt ?? offerTouch?.shownAt ?? null;
+  const attributed = Boolean(touchAt && Date.parse(touchAt) >= Date.now() - 7 * 24 * 60 * 60_000);
   const committedLeaseToken = `committed:${lease.token}`;
   const statements = [
     {
@@ -279,7 +297,7 @@ export async function saveBillingEntitlement(
     }
   ];
   if (inbox) {
-    const eventName = billingLifecycleAnalyticsEvent(inbox.eventType);
+    const eventName = billingLifecycleAnalyticsEvent(inbox.eventType, snapshot.status, previous?.status ?? null);
     if (eventName) {
       statements.push({
         sql: `INSERT OR IGNORE INTO billing_analytics_outbox
@@ -295,7 +313,10 @@ export async function saveBillingEntitlement(
           lease.environment,
           eventName,
           `${inbox.id}:${eventName}`,
-          JSON.stringify({ source: snapshot.source, cadence: snapshot.cadence, productId: snapshot.productId }),
+          JSON.stringify({ provider: snapshot.source, cadence: snapshot.cadence, product_id: snapshot.productId,
+            platform: snapshot.source === 'paddle' ? 'web' : snapshot.source,
+            attributed_touch_at: attributed ? touchAt : null,
+            attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null }),
           now,
           now,
           now,
@@ -305,6 +326,13 @@ export async function saveBillingEntitlement(
           committedLeaseToken
         ]
       });
+      if (snapshot.isPro && ['INITIAL_PURCHASE', 'RENEWAL'].includes(inbox.eventType)) {
+        statements.push({
+          sql: `UPDATE billing_acquisition_offers SET converted_at=COALESCE(converted_at, ?), updated_at=?
+            WHERE environment=? AND user_id=? AND converted_at IS NULL`,
+          params: [now, now, lease.environment, userId]
+        });
+      }
     }
     statements.push({
       sql: `UPDATE billing_webhook_inbox SET status='processed', processed_at=?, lease_token=NULL,
@@ -335,7 +363,11 @@ export async function saveBillingEntitlement(
   return Boolean(saved && saved.refreshGeneration === lease.generation && saved.lastVerifiedAt === snapshot.lastVerifiedAt);
 }
 
-function billingLifecycleAnalyticsEvent(eventType: string) {
+function billingLifecycleAnalyticsEvent(eventType: string, nextStatus: string, previousStatus: string | null) {
+  if (nextStatus === 'refunded' || nextStatus === 'revoked') return 'billing_refunded_or_revoked';
+  if (eventType === 'INITIAL_PURCHASE' && nextStatus === 'trial') return 'billing_trial_started';
+  if (eventType === 'RENEWAL' && previousStatus === 'trial') return 'billing_trial_converted';
+  if (eventType === 'RENEWAL' && previousStatus === 'billing_issue') return 'billing_renewal_recovered';
   const mapping: Record<string, string> = {
     INITIAL_PURCHASE: 'billing_verified_purchase',
     RENEWAL: 'billing_renewed',
@@ -427,6 +459,26 @@ export async function getWebhookInboxEvent(id: string) {
   return await getDb().select().from(billingWebhookInbox).where(eq(billingWebhookInbox.id, id)).get() ?? null;
 }
 
+export async function requeueWebhookInboxEvent(id: string) {
+  const config = getBillingConfig();
+  const now = nowIso();
+  const updated = await getDb().update(billingWebhookInbox).set({
+    status: 'pending',
+    nextAttemptAt: now,
+    leaseToken: null,
+    leaseExpiresAt: null,
+    processedAt: null,
+    diagnosticCode: null,
+    updatedAt: now
+  }).where(and(
+    eq(billingWebhookInbox.id, id),
+    eq(billingWebhookInbox.environment, config.environment),
+    eq(billingWebhookInbox.projectId, config.revenueCat.projectId),
+    sql`${billingWebhookInbox.status} IN ('failed', 'ignored')`
+  )).returning({ id: billingWebhookInbox.id }).get();
+  return Boolean(updated);
+}
+
 export async function listDueWebhookInboxEvents(limit = 20) {
   const now = nowIso();
   return await getDb().select({ id: billingWebhookInbox.id })
@@ -480,14 +532,19 @@ export async function getAcquisitionOffer(userId: string) {
   return await getDb().select().from(billingAcquisitionOffers).where(offerWhere(userId, environment)).get() ?? null;
 }
 
-export async function recordAcquisitionOffer(userId: string, resource?: string) {
+export async function recordAcquisitionOffer(userId: string, accountCreatedAt: string | null, resource?: string) {
   const db = getDb();
   const environment = configuredEnvironment();
   const now = nowIso();
+  const rolloutAt = getBillingConfig().acquisitionRolloutAt;
+  const eligible = Boolean(accountCreatedAt && rolloutAt
+    && Number.isFinite(Date.parse(rolloutAt)) && accountCreatedAt >= new Date(rolloutAt).toISOString());
   await db.insert(billingAcquisitionOffers).values({
     userId,
     environment,
+    accountCreatedAt,
     firstQualifyingActionAt: now,
+    eligibleAt: eligible ? now : null,
     lastContextualTouchAt: resource ? now : null,
     lastContextualResource: resource ?? null,
     createdAt: now,
@@ -497,10 +554,43 @@ export async function recordAcquisitionOffer(userId: string, resource?: string) 
     set: {
       lastContextualTouchAt: resource ? now : undefined,
       lastContextualResource: resource,
+      accountCreatedAt: sql`COALESCE(${billingAcquisitionOffers.accountCreatedAt}, excluded.account_created_at)`,
+      eligibleAt: sql`COALESCE(${billingAcquisitionOffers.eligibleAt}, excluded.eligible_at)`,
       updatedAt: now
     }
   }).run();
   return await getAcquisitionOffer(userId);
+}
+
+export async function claimAcquisitionOffer(userId: string) {
+  const environment = configuredEnvironment();
+  const now = nowIso();
+  const claimed = await getDb().update(billingAcquisitionOffers).set({
+    claimedAt: now, shownAt: now, updatedAt: now
+  }).where(and(
+    offerWhere(userId, environment),
+    sql`${billingAcquisitionOffers.eligibleAt} IS NOT NULL`,
+    sql`${billingAcquisitionOffers.claimedAt} IS NULL`,
+    sql`${billingAcquisitionOffers.shownAt} IS NULL`,
+    sql`${billingAcquisitionOffers.dismissedAt} IS NULL`,
+    sql`NOT EXISTS (SELECT 1 FROM billing_access_projection p WHERE p.user_id=${userId}
+      AND p.environment=${environment} AND p.plan='pro' AND p.valid_until > ${now})`,
+    sql`NOT EXISTS (SELECT 1 FROM billing_entitlements e WHERE e.user_id=${userId}
+      AND e.environment=${environment} AND e.pending_sync=1)`
+  )).returning({ claimedAt: billingAcquisitionOffers.claimedAt }).get();
+  return Boolean(claimed?.claimedAt);
+}
+
+export async function recordContextualOfferTouch(userId: string, resource: string) {
+  const environment = configuredEnvironment();
+  const now = nowIso();
+  await getDb().insert(billingAcquisitionOffers).values({
+    userId, environment, lastContextualTouchAt: now, lastContextualResource: resource,
+    createdAt: now, updatedAt: now
+  }).onConflictDoUpdate({
+    target: [billingAcquisitionOffers.environment, billingAcquisitionOffers.userId],
+    set: { lastContextualTouchAt: now, lastContextualResource: resource, updatedAt: now }
+  }).run();
 }
 
 export async function dismissAcquisitionOffer(userId: string) {

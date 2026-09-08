@@ -59,6 +59,7 @@ const supabaseUser = useSupabaseUser();
 const toast = useToast();
 const appApi = useAppApi();
 const createMultipartUploader = useAppMultipartUpload();
+const billingPaywall = useBillingPaywall();
 
 const {
   phases,
@@ -331,7 +332,8 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
       phaseModalOpen.value = false;
     }
   } catch (error: any) {
-    phaseModalSubmitError.value = error?.statusMessage ?? error?.message ?? 'Could not save phase.';
+    const billingProblem = billingPaywall.handleMutationError(error);
+    phaseModalSubmitError.value = billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Could not save phase.';
   } finally {
     phaseModalSaving.value = false;
   }
@@ -670,10 +672,11 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
       eventModalOpen.value = false;
     }
   } catch (error: any) {
+    const billingProblem = billingPaywall.handleMutationError(error);
     toast.add({
-      title: 'Could not save memory',
-      description: error?.statusMessage ?? error?.message ?? 'Please try again.',
-      color: 'error'
+      title: billingProblem?.code === 'quota_exceeded' ? 'Plan allowance reached' : 'Could not save memory',
+      description: billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Please try again.',
+      color: billingProblem?.code === 'quota_exceeded' ? 'warning' : 'error'
     });
     throw error;
   }

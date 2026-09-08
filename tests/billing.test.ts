@@ -1,553 +1,1112 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import test from 'node:test';
+import { createEvent as createH3Event } from 'h3';
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
-import {
-  PLAN_LIMITS,
-  evaluateQuotaState,
-  formatBytes,
-  quotaExceededErrorSchema
-} from '../lib/domain/billing';
-import {
-  validateScheduleTime,
-  canDeliverNotification,
-  isTimeInQuietHours
-} from '../lib/domain/reminders';
 import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/schemaDefinition';
-import * as databaseSchema from '../server/db/schema';
-import { setD1BatchExecutorForTesting, setDbClientForTesting } from '../server/db/client';
+import * as schema from '../server/db/schema';
+import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
 import { runNativeD1Batch } from '../lib/database/d1Batch';
+import { syncBillingRuntimeProjection, claimEntitlementRefresh, saveBillingEntitlement,
+  getBillingEntitlement, getOrCreateBillingCustomer, insertWebhookInboxEvent, recordAcquisitionOffer,
+  claimAcquisitionOffer, claimClientBillingRefresh, claimWebhookInboxEvent } from '../server/db/repositories/billing';
+import { createHabit, updateHabit } from '../server/db/repositories/habits';
+import { createEvent, createPhase } from '../server/db/repositories/story';
+import { createReminderSchedule, ensureReminderAccountSettings, updateReminderSchedule,
+  updateReminderAccountSettings, listReminderSchedules } from '../server/db/repositories/reminders';
+import { upsertPushDeviceToken, listEnabledPushDeviceTokens } from '../server/db/repositories/pushDeviceTokens';
 import {
-  getOrCreateBillingCustomer,
-  getBillingCustomerByAppUserId,
-  saveBillingEntitlement,
-  getBillingEntitlement,
-  insertWebhookInboxEvent
-} from '../server/db/repositories/billing';
-import {
+  bindMediaMultipartUpload,
+  cancelMediaUploadReservation,
+  completeMediaUploadReservation,
   createMediaUploadReservation,
   getActiveReservationForPath,
-  recordStoredMediaItem,
-  deleteMediaStorageObject,
+  getMediaUploadReservation,
+  markMediaStorageObjectDeleted,
+  markOrphanMediaForDeletion,
+  recordMediaUploadPart,
   backfillMediaStorage
 } from '../server/db/repositories/usage';
-import {
-  createReminderSchedule,
-  listReminderSchedules,
-  upsertPushDeviceToken,
-  getMostRecentActiveDevice
-} from '../server/db/repositories/reminders';
-import {
-  verifyWebhookSignature
-} from '../server/utils/revenueCat';
-import { createHabit, updateHabit } from '../server/db/repositories/habits';
-import { createPhase, createEvent } from '../server/db/repositories/story';
+import { normalizeCustomerInfo, verifyWebhookSignature, type NormalizedEntitlementSnapshot } from '../server/utils/revenueCat';
+import { getBillingConfig } from '../server/utils/billingConfig';
+import { calculateNextDueUtc, reminderNotificationDataSchema, validateScheduleTime } from '../lib/domain/reminders';
+import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '../server/db/repositories/reminderDelivery';
+import { accountExportStream } from '../server/db/repositories/accountExport';
+import { createBillingSession, billingPurchaseFailure } from '../lib/domain/billingClient';
+import { claimBillingAnalytics, enqueueBillingAnalytics, finishBillingAnalytics } from '../server/db/repositories/billingAnalytics';
+import { resetFcmTokenCacheForTesting, sendFcmMessage } from '../server/utils/fcm';
+import { billingMutationProblem } from '../lib/domain/billingErrors';
+import { handleReservedMultipartUpload } from '../server/utils/reservedMultipartUpload';
+import { setBlobUploadPartForTesting } from './support/hub-blob';
+import { commitStoryIngestionDraft } from '../server/db/repositories/storyIngestion';
+import { saveAppData } from '../server/db/repositories/appData';
 
-function testHabit(title: string, startDate = '2026-09-01') {
-  return {
-    title,
-    startDate,
-    config: {
-      trackingMode: 'boolean' as const,
-      direction: 'at-least' as const,
-      boolean: { count: 1, oncePerDay: true, interval: 1, unit: 'day' as const }
-    }
-  };
-}
-
-async function setupTestDb() {
+async function setup() {
   const client = createClient({ url: ':memory:' });
-  for (const table of Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>) {
-    await client.execute(expectedSchema[table].createSql);
-  }
+  for (const table of Object.values(expectedSchema)) await client.execute(table.createSql);
   await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)');
-  for (const statement of expectedTriggersAndIndexes) {
-    await client.execute(statement);
-  }
-  await client.execute(`INSERT OR IGNORE INTO billing_plan_limits (plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
-    VALUES
-      ('free', 3, 8, 250000000, 1, 0, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z'),
-      ('pro', 200, 5000, 10000000000, 5, 20, '2026-09-07T00:00:00.000Z', '2026-09-07T00:00:00.000Z')`);
-
-  const db = drizzle(client, { schema: databaseSchema });
-  setDbClientForTesting(db as any);
-
+  for (const statement of expectedTriggersAndIndexes) await client.execute(statement);
+  setDbClientForTesting(drizzle(client, { schema }) as any);
   const binding = {
     prepare(sql: string) {
-      const prepared = { sql, args: [] as unknown[] };
-      return { ...prepared, bind: (...args: unknown[]) => ({ sql, args }) };
+      return { sql, args: [], bind: (...args: unknown[]) => ({ sql, args }) };
     },
     async batch(statements: Array<{ sql: string; args: unknown[] }>) {
-      const results = await client.batch(statements.map((s) => ({ sql: s.sql, args: s.args })), 'write');
-      return results.map(() => ({ success: true }));
+      const results = await client.batch(statements as any, 'write');
+      return results.map((result) => ({ success: true, results: result.rows }));
     }
   };
-  const executeBatch = (statements: Parameters<typeof runNativeD1Batch>[1]) => runNativeD1Batch(binding, statements);
-  setD1BatchExecutorForTesting(executeBatch);
-
+  setD1BatchExecutorForTesting((statements) => runNativeD1Batch(binding, statements));
+  const previous = process.env.NUXT_BILLING_QUOTA_ENFORCEMENT;
+  process.env.NUXT_BILLING_QUOTA_ENFORCEMENT = 'true';
+  await syncBillingRuntimeProjection();
   return {
     client,
-    db,
+    async count(table: string) {
+      const result = await client.execute(`SELECT count(*) AS n FROM ${table}`);
+      return Number(result.rows[0]!.n);
+    },
+    executeBatch: (statements: Parameters<typeof runNativeD1Batch>[1]) => runNativeD1Batch(binding, statements),
     close() {
-      setD1BatchExecutorForTesting(null);
+      if (previous === undefined) delete process.env.NUXT_BILLING_QUOTA_ENFORCEMENT;
+      else process.env.NUXT_BILLING_QUOTA_ENFORCEMENT = previous;
       setDbClientForTesting(null);
+      setD1BatchExecutorForTesting(null);
       client.close();
     }
   };
 }
 
-// ---------------------------------------------------------------------------
-// GROUP 1: Access evaluation & quota boundaries
-// ---------------------------------------------------------------------------
-test('Group 1: pure quota evaluator and formatting', () => {
-  // Free limits
-  const habitEval = evaluateQuotaState(2, PLAN_LIMITS.free.maxActiveHabits, 1);
-  assert.equal(habitEval.allowed, true);
-  assert.equal(habitEval.remainingCapacity, 1);
+test('production migration and reset definitions expose the same billing, media, and reminder contracts', async () => {
+  const addedTables = [
+    'billing_plan_limits',
+    'billing_runtime_state',
+    'billing_customers',
+    'billing_entitlements',
+    'billing_access_projection',
+    'billing_webhook_inbox',
+    'billing_acquisition_offers',
+    'billing_analytics_outbox',
+    'media_storage_objects',
+    'media_upload_reservations',
+    'reminder_account_settings',
+    'reminder_schedules',
+    'reminder_delivery_outbox'
+  ] as const;
+  const addedTableNames = new Set<string>(addedTables);
+  const client = createClient({ url: ':memory:' });
+  try {
+    for (const [name, definition] of Object.entries(expectedSchema)) {
+      if (!addedTableNames.has(name)) await client.execute(definition.createSql);
+    }
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0029_billing_entitlements_usage_limits.sql'),
+      'utf8'
+    ));
 
-  const habitFull = evaluateQuotaState(3, PLAN_LIMITS.free.maxActiveHabits, 1);
-  assert.equal(habitFull.allowed, false);
-  assert.equal(habitFull.remainingCapacity, 0);
+    for (const table of addedTables) {
+      const columns = await client.execute(`PRAGMA table_info(${table})`);
+      assert.deepEqual(columns.rows.map((row) => row.name), expectedSchema[table].columns);
+    }
 
-  // Formatting
-  assert.equal(formatBytes(0), '0 B');
-  assert.equal(formatBytes(1024), '1 KB');
-  assert.equal(formatBytes(250 * 1024 * 1024), '250 MB');
-  assert.equal(formatBytes(10 * 1024 * 1024 * 1024), '10 GB');
+    const objects = await client.execute("SELECT name FROM sqlite_master WHERE type IN ('trigger','index')");
+    const names = new Set(objects.rows.map((row) => String(row.name)));
+    const requiredObjects = [
+      'idx_billing_customers_app_user_env',
+      'idx_billing_inbox_identity',
+      'idx_billing_inbox_due',
+      'idx_billing_inbox_app_user',
+      'idx_billing_analytics_dedupe',
+      'idx_billing_analytics_due',
+      'idx_media_storage_pathname',
+      'idx_media_storage_user_status',
+      'idx_media_storage_media_id',
+      'idx_media_user_created_at',
+      'idx_media_reservations_pathname',
+      'idx_media_reservations_user_status',
+      'idx_reminder_habit_once',
+      'idx_reminder_schedules_user_kind',
+      'idx_reminder_schedules_due',
+      'idx_reminder_outbox_due',
+      'idx_reminder_outbox_user_day',
+      'idx_reminder_outbox_resurfacing_once',
+      'media_allocation_immutable',
+      'media_storage_allocation_immutable',
+      'media_reservation_allocation_immutable',
+      'day_media_accounting_guard',
+      'story_event_media_accounting_guard',
+      'story_phase_media_accounting_guard',
+      'story_event_media_drafts_accounting_guard',
+      'reminder_schedule_allocation_immutable',
+      'reminder_schedule_insert_guard',
+      'reminder_schedule_enable_guard',
+      'habits_active_quota_insert',
+      'habits_active_quota_update',
+      'story_events_quota_insert',
+      'story_phases_quota_insert',
+      'media_reservation_accounting_guard',
+      'media_reservation_quota_insert',
+      'media_reservation_quota_complete',
+      'push_device_tokens_single_owner_insert',
+      'push_device_tokens_single_owner_update'
+    ];
+    for (const required of requiredObjects) assert.ok(names.has(required), `missing migration invariant ${required}`);
 
-  // Error contract schema validation
-  const validError = {
+    const runtime = await client.execute('SELECT environment, quota_enforcement_enabled, reminder_dispatch_enabled FROM billing_runtime_state');
+    assert.deepEqual(runtime.rows[0], {
+      environment: 'unconfigured',
+      quota_enforcement_enabled: 0,
+      reminder_dispatch_enabled: 0
+    });
+    const limits = await client.execute('SELECT plan, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules FROM billing_plan_limits ORDER BY plan');
+    assert.deepEqual(limits.rows, [
+      { plan: 'free', max_active_habits: 3, max_story_items: 8, max_storage_bytes: 250000000, max_account_schedules: 1, max_habit_schedules: 0 },
+      { plan: 'pro', max_active_habits: 200, max_story_items: 5000, max_storage_bytes: 10000000000, max_account_schedules: 5, max_habit_schedules: 20 }
+    ]);
+  } finally {
+    client.close();
+  }
+});
+
+function snapshot(pro: boolean): NormalizedEntitlementSnapshot {
+  return {
+    isPro: pro, plan: pro ? 'pro' : 'free', cadence: pro ? 'annual' : null,
+    source: pro ? 'paddle' : null, status: pro ? 'active' : 'expired',
+    productId: pro ? 'allmydays_pro_annual' : null, subscriptions: [],
+    trialStartsAt: null, trialEndsAt: null, currentPeriodStartsAt: null,
+    currentPeriodEndsAt: pro ? new Date(Date.now() + 86_400_000).toISOString() : null,
+    graceEndsAt: null, billingIssueAt: null, cancelAtPeriodEnd: false,
+    lastVerifiedAt: new Date().toISOString(), verifiedProjectId: ''
+  };
+}
+
+async function grant(userId: string, pro: boolean) {
+  const lease = await claimEntitlementRefresh(userId);
+  assert.ok(lease);
+  assert.equal(await saveBillingEntitlement(userId, snapshot(pro), lease), true);
+}
+
+function habit(title: string) {
+  return { title, startDate: '2026-01-01', config: {
+    trackingMode: 'boolean' as const, direction: 'at-least' as const,
+    boolean: { count: 1, oncePerDay: true, interval: 1, unit: 'day' as const }
+  } };
+}
+
+test('atomic final habit slot: one concurrent create wins and each habit has its config', async () => {
+  const db = await setup();
+  try {
+    await createHabit('u', habit('One'));
+    await createHabit('u', habit('Two'));
+    const results = await Promise.allSettled([createHabit('u', habit('Three')), createHabit('u', habit('Four'))]);
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    assert.equal(await db.count('habits'), 3);
+    assert.equal(await db.count('habit_config_versions'), 3);
+  } finally { db.close(); }
+});
+
+test('late initial configuration failure rolls back habit creation', async () => {
+  const db = await setup();
+  try {
+    await db.client.execute("CREATE TRIGGER test_config_failure BEFORE INSERT ON habit_config_versions BEGIN SELECT RAISE(ABORT, 'injected'); END");
+    await assert.rejects(createHabit('u', habit('Rollback')));
+    assert.equal(await db.count('habits'), 0);
+    assert.equal(await db.count('habit_config_versions'), 0);
+  } finally { db.close(); }
+});
+
+test('snapshot imports share the atomic habit allowance and replay existing IDs without charging', async () => {
+  const db = await setup();
+  try {
+    await createHabit('u', habit('One'));
+    await createHabit('u', habit('Two'));
+    const payload = (id: string, title: string) => ({ version: 1 as const, days: [], habits: [{
+      id, title, startDate: '2026-01-01', completedAt: null, description: null,
+      createdAt: null, updatedAt: null
+    }] });
+    const results = await Promise.allSettled([
+      saveAppData('u', payload('import-three', 'Three')),
+      saveAppData('u', payload('import-four', 'Four'))
+    ]);
+    assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+    assert.equal(await db.count('habits'), 3);
+    const imported = await db.client.execute("SELECT id FROM habits WHERE id LIKE 'import-%'");
+    assert.equal(imported.rows.length, 1);
+    const id = String(imported.rows[0]!.id);
+    await saveAppData('u', payload(id, 'Updated replay'));
+    assert.equal(await db.count('habits'), 3);
+    assert.equal((await db.client.execute({ sql: 'SELECT title FROM habits WHERE id=? AND user_id=?', args: [id, 'u'] })).rows[0]!.title, 'Updated replay');
+
+    await assert.rejects(saveAppData('u', {
+      version: 1,
+      days: [{ date: '2026-01-02', text: 'must roll back', color: 'neutral',
+        statusSelections: {}, tagIds: [], completedHabits: [], mediaCount: 0 }],
+      habits: [
+        payload('overflow-a', 'Overflow A').habits[0],
+        payload('overflow-b', 'Overflow B').habits[0]
+      ]
+    }), (error: any) => error.statusCode === 409 && error.data?.resource === 'active_habits');
+    assert.equal(await db.count('days'), 0);
+    assert.equal(await db.count('habits'), 3);
+  } finally { db.close(); }
+});
+
+test('event and phase share the final Story slot', async () => {
+  const db = await setup();
+  try {
+    for (let i = 0; i < 7; i++) await createEvent('u', { title: `Event ${i}`, eventDate: '2026-01-01' });
+    const results = await Promise.allSettled([
+      createEvent('u', { title: 'Final event', eventDate: '2026-01-01' }),
+      createPhase('u', { title: 'Final phase', startDate: '2025-01-01', endDate: '2025-12-31' })
+    ]);
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    assert.equal(await db.count('story_events') + await db.count('story_phases'), 8);
+  } finally { db.close(); }
+});
+
+function lifeSetupDraft(userId: string, suffix: string) {
+  const now = '2026-09-08T00:00:00.000Z';
+  const draftId = `33333333-3333-4333-8333-${suffix}`;
+  const itemId = `44444444-4444-4444-8444-${suffix}`;
+  const canonicalId = `55555555-5555-4555-8555-${suffix}`;
+  return {
+    userId,
+    draftId,
+    itemId,
+    canonicalId,
+    now,
+    draft: {
+      schemaVersion: 1,
+      id: draftId,
+      revision: 1,
+      state: 'review',
+      sourceKind: 'life_setup_text',
+      typedText: null,
+      createdAt: now,
+      expiresAt: '2026-09-15T00:00:00.000Z',
+      items: [{
+        id: itemId,
+        canonicalId,
+        kind: 'memory',
+        title: `Life Setup ${suffix}`,
+        description: null,
+        categoryId: null,
+        eventDate: { value: '2020', precision: 'year', approximate: true },
+        startDate: null,
+        endDate: null,
+        phaseEndState: null,
+        included: true,
+        issues: []
+      }],
+      reviewEditCount: 0,
+      issues: [],
+      errorCode: null,
+      receipt: null
+    }
+  };
+}
+
+async function insertLifeSetupDraft(db: Awaited<ReturnType<typeof setup>>, fixture: ReturnType<typeof lifeSetupDraft>) {
+  await db.client.execute({
+    sql: `INSERT INTO story_ingestion_drafts
+      (id,user_id,request_id,state,revision,source_kind,draft_json,created_at,updated_at,expires_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    args: [fixture.draftId, fixture.userId, crypto.randomUUID(), 'review', 1, 'life_setup_text',
+      JSON.stringify(fixture.draft), fixture.now, fixture.now, fixture.draft.expiresAt]
+  });
+}
+
+const quietLifeSetupEffects = {
+  invalidateAppDataCache: async () => undefined,
+  invalidateHomeResurfacingCache: async () => undefined,
+  captureAnalyticsEvent: async () => undefined,
+  syncAnalyticsUserProperties: async () => undefined
+};
+
+test('Guided Setup reports a final-slot race as quota and rolls its whole commit back', async () => {
+  const db = await setup();
+  const userId = 'guided-race';
+  try {
+    for (let index = 0; index < 7; index += 1) {
+      await createEvent(userId, { title: `Existing ${index}`, eventDate: '2020-01-01' });
+    }
+    const fixture = lifeSetupDraft(userId, '111111111111');
+    await insertLifeSetupDraft(db, fixture);
+    let injected = false;
+    setD1BatchExecutorForTesting(async (statements) => {
+      if (!injected && statements.some((statement) => statement.sql.includes('story_commit_guards'))) {
+        injected = true;
+        await db.client.execute({
+          sql: `INSERT INTO story_events
+            (id,user_id,title,event_date,event_date_precision,event_date_approximate,category,color_key,created_at,updated_at)
+            VALUES (?,?,?,?,?,'0','none','neutral',?,?)`,
+          args: [crypto.randomUUID(), userId, 'Concurrent final item', '2021-01-01', 'day', fixture.now, fixture.now]
+        });
+      }
+      return await db.executeBatch(statements);
+    });
+
+    await assert.rejects(commitStoryIngestionDraft({
+      userId,
+      draftId: fixture.draftId,
+      expectedRevision: 1,
+      confirmationId: '66666666-6666-4666-8666-111111111111',
+      clock: { now: () => new Date('2026-09-08T12:00:00.000Z') },
+      effects: quietLifeSetupEffects
+    }), (error: any) => error.statusCode === 409
+      && error.data?.code === 'quota_exceeded'
+      && error.data?.resource === 'story_items'
+      && error.data?.remainingCapacity === 0);
+    assert.equal(await db.count('story_events'), 8);
+    const row = await db.client.execute({
+      sql: 'SELECT state, revision FROM story_ingestion_drafts WHERE id=?', args: [fixture.draftId]
+    });
+    assert.deepEqual([row.rows[0]!.state, Number(row.rows[0]!.revision)], ['review', 1]);
+    assert.equal(await db.count('story_commit_guards'), 0);
+  } finally { db.close(); }
+});
+
+test('Guided Setup replays a successful Pro receipt after downgrade', async () => {
+  const db = await setup();
+  const userId = 'guided-replay';
+  try {
+    for (let index = 0; index < 8; index += 1) {
+      await createEvent(userId, { title: `Existing ${index}`, eventDate: '2020-01-01' });
+    }
+    await grant(userId, true);
+    const fixture = lifeSetupDraft(userId, '222222222222');
+    await insertLifeSetupDraft(db, fixture);
+    const args = {
+      userId,
+      draftId: fixture.draftId,
+      expectedRevision: 1,
+      confirmationId: '66666666-6666-4666-8666-222222222222',
+      clock: { now: () => new Date('2026-09-08T12:00:00.000Z') },
+      effects: quietLifeSetupEffects
+    };
+    const receipt = await commitStoryIngestionDraft(args);
+    assert.equal(await db.count('story_events'), 9);
+    await grant(userId, false);
+    assert.deepEqual(await commitStoryIngestionDraft(args), receipt);
+    assert.equal(await db.count('story_events'), 9);
+  } finally { db.close(); }
+});
+
+test('downgrade preserves over-quota habits and allows edits and archiving', async () => {
+  const db = await setup();
+  try {
+    await grant('u', true);
+    const created = [];
+    for (let i = 0; i < 5; i++) created.push(await createHabit('u', habit(`Habit ${i}`)));
+    await grant('u', false);
+    assert.equal(await db.count('habits'), 5);
+    await updateHabit('u', created[0]!.id, { title: 'Still editable' });
+    await assert.rejects(createHabit('u', habit('Blocked')), (e: any) => e.statusCode === 409);
+    for (const item of created.slice(0, 3)) await updateHabit('u', item.id, { archivedAt: new Date().toISOString() });
+    await createHabit('u', habit('New slot'));
+    await assert.rejects(updateHabit('u', created[0]!.id, { archivedAt: null }));
+    assert.equal(await db.count('habits'), 6);
+  } finally { db.close(); }
+});
+
+test('downgrade keeps one daily check-in, pauses Pro reminders, and requires explicit re-enable', async () => {
+  const db = await setup();
+  try {
+    await grant('u', true);
+    const habitRecord = await createHabit('u', habit('Exercise'));
+    const checkin = await createReminderSchedule('u', {
+      kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
+    });
+    const custom = await createReminderSchedule('u', {
+      kind: 'custom', title: 'Call family', time: '18:00', daysOfWeek: [0], timezone: 'UTC', enabled: true
+    });
+    const habitSchedule = await createReminderSchedule('u', {
+      kind: 'habit', habitId: habitRecord.id, time: '08:00', daysOfWeek: [1, 3, 5], timezone: 'UTC', enabled: true
+    });
+
+    await grant('u', false);
+    let schedules = await listReminderSchedules('u');
+    assert.deepEqual(
+      schedules.map((schedule) => [schedule.id, schedule.enabled, schedule.pausedDueToDowngrade]),
+      [
+        [checkin.id, true, false],
+        [custom.id, false, true],
+        [habitSchedule.id, false, true]
+      ]
+    );
+
+    await grant('u', true);
+    schedules = await listReminderSchedules('u');
+    assert.equal(schedules.find((schedule) => schedule.id === custom.id)?.enabled, false);
+    const pausedCustom = schedules.find((schedule) => schedule.id === custom.id)!;
+    const enabledCustom = await updateReminderSchedule('u', custom.id, {
+      expectedRevision: pausedCustom.revision,
+      enabled: true
+    });
+    assert.equal(enabledCustom.enabled, true);
+    assert.equal(enabledCustom.pausedDueToDowngrade, false);
+  } finally { db.close(); }
+});
+
+test('expired refresh writer cannot replace newer projection', async () => {
+  const db = await setup();
+  try {
+    const oldLease = await claimEntitlementRefresh('u');
+    assert.ok(oldLease);
+    await db.client.execute("UPDATE billing_entitlements SET refresh_lease_expires_at='1970-01-01T00:00:00.000Z'");
+    const newLease = await claimEntitlementRefresh('u');
+    assert.ok(newLease);
+    assert.equal(await saveBillingEntitlement('u', snapshot(true), newLease), true);
+    assert.equal(await saveBillingEntitlement('u', snapshot(false), oldLease), false);
+    assert.equal((await getBillingEntitlement('u'))?.plan, 'pro');
+    assert.equal((await db.client.execute('SELECT plan FROM billing_access_projection')).rows[0]!.plan, 'pro');
+  } finally { db.close(); }
+});
+
+test('billing identity is stable, opaque and environment scoped', async () => {
+  const db = await setup();
+  try {
+    const first = await getOrCreateBillingCustomer('u');
+    assert.match(first.appUserId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    assert.equal((await getOrCreateBillingCustomer('u')).appUserId, first.appUserId);
+    assert.notEqual((await getOrCreateBillingCustomer('other')).appUserId, first.appUserId);
+  } finally { db.close(); }
+});
+
+test('webhook signatures bind raw bytes and reject old delivery timestamps', () => {
+  const now = Date.now();
+  const timestamp = String(Math.floor(now / 1000));
+  const body = '{"event":{"id":"one"}}';
+  const secret = 'test-only';
+  const signature = `t=${timestamp},v1=${crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`;
+  assert.equal(verifyWebhookSignature(body, signature, secret, now), true);
+  assert.equal(verifyWebhookSignature(body + ' ', signature, secret, now), false);
+  assert.equal(verifyWebhookSignature(body, signature, secret, now + 301_000), false);
+});
+
+test('provider normalization covers lifecycle, source union, environment isolation and unknown products', () => {
+  const config = getBillingConfig();
+  config.environment = 'staging';
+  config.revenueCat.projectId = 'project-staging';
+  const now = new Date('2026-06-15T12:00:00.000Z');
+  const future = '2026-07-15T12:00:00.000Z';
+  const past = '2026-06-14T12:00:00.000Z';
+  const baseFacts = {
+    store: 'paddle',
+    is_sandbox: true,
+    expires_date: future,
+    purchase_date: '2026-06-01T12:00:00.000Z'
+  };
+  const customer = (subscriptions: Record<string, unknown>, productId = 'allmydays_pro_monthly') => ({
+    subscriber: {
+      entitlements: {
+        pro: { product_identifier: productId, purchase_date: '2026-06-01T12:00:00.000Z', expires_date: future }
+      },
+      subscriptions
+    }
+  });
+
+  const trial = normalizeCustomerInfo(customer({
+    allmydays_pro_monthly: { ...baseFacts, period_type: 'trial' }
+  }), config, now);
+  assert.deepEqual([trial.plan, trial.status, trial.cadence, trial.source], ['pro', 'trial', 'monthly', 'paddle']);
+
+  const paid = normalizeCustomerInfo(customer({
+    allmydays_pro_annual: { ...baseFacts }
+  }, 'allmydays_pro_annual'), config, now);
+  assert.deepEqual([paid.plan, paid.status, paid.cadence], ['pro', 'active', 'annual']);
+
+  const canceled = normalizeCustomerInfo(customer({
+    allmydays_pro_monthly: { ...baseFacts, unsubscribe_detected_at: '2026-06-10T12:00:00.000Z' }
+  }), config, now);
+  assert.equal(canceled.status, 'canceled');
+  assert.equal(canceled.cancelAtPeriodEnd, true);
+  assert.equal(canceled.isPro, true);
+
+  const grace = normalizeCustomerInfo({
+    subscriber: {
+      entitlements: { pro: { product_identifier: 'allmydays_pro_monthly', expires_date: past,
+        grace_period_expires_date: future } },
+      subscriptions: { allmydays_pro_monthly: { ...baseFacts, expires_date: past, grace_period_expires_date: future } }
+    }
+  }, config, now);
+  assert.deepEqual([grace.isPro, grace.status, grace.currentPeriodEndsAt], [true, 'grace', future]);
+
+  const refunded = normalizeCustomerInfo(customer({
+    allmydays_pro_monthly: { ...baseFacts, refunded_at: '2026-06-12T12:00:00.000Z' }
+  }), config, now);
+  assert.deepEqual([refunded.isPro, refunded.status], [false, 'refunded']);
+
+  const multiple = normalizeCustomerInfo(customer({
+    allmydays_pro_monthly: { ...baseFacts },
+    'co.allmydays.pro.annual': { ...baseFacts, store: 'app_store' }
+  }), config, now);
+  assert.deepEqual([multiple.isPro, multiple.source, multiple.subscriptions.length], [true, 'multiple', 2]);
+
+  const foreignEnvironment = normalizeCustomerInfo(customer({
+    allmydays_pro_monthly: { ...baseFacts, is_sandbox: false }
+  }), config, now);
+  assert.deepEqual([foreignEnvironment.isPro, foreignEnvironment.plan], [false, 'free']);
+
+  assert.throws(() => normalizeCustomerInfo(customer({
+    unconfigured_product: { ...baseFacts }
+  }, 'unconfigured_product'), config, now), (error: any) =>
+    error.statusCode === 503 && error.statusMessage === 'Billing product mapping is not configured');
+
+  const free = normalizeCustomerInfo({ subscriber: { entitlements: {}, subscriptions: {} } }, config, now);
+  assert.deepEqual([free.isPro, free.status], [false, 'expired']);
+});
+
+test('duplicate webhook intake retains unfinished durable work', async () => {
+  const db = await setup();
+  try {
+    const event = { provider: 'revenuecat' as const, projectId: 'test', environment: 'test',
+      eventId: 'one', eventType: 'RENEWAL', eventTimestampAt: new Date().toISOString(),
+      appUserId: null, relatedAppUserIds: [], userId: null, productId: null, metadata: {} };
+    const first = await insertWebhookInboxEvent(event);
+    const second = await insertWebhookInboxEvent(event);
+    assert.equal(first.id, second.id);
+    assert.equal(second.status, 'pending');
+    assert.equal(await db.count('billing_webhook_inbox'), 1);
+  } finally { db.close(); }
+});
+
+test('verified lifecycle events are transactionally deduplicated and distinguish state transitions', async () => {
+  const db = await setup();
+  try {
+    let sequence = 0;
+    const applyEvent = async (eventType: string, next: NormalizedEntitlementSnapshot) => {
+      sequence += 1;
+      const eventTimestampAt = new Date(Date.UTC(2026, 0, sequence)).toISOString();
+      const inbox = await insertWebhookInboxEvent({
+        provider: 'revenuecat', projectId: 'test', environment: 'test',
+        eventId: `lifecycle-${sequence}`, eventType, eventTimestampAt,
+        appUserId: 'provider-user', relatedAppUserIds: [], userId: 'u',
+        productId: next.productId, metadata: {}
+      });
+      const inboxClaim = await claimWebhookInboxEvent(inbox.id);
+      const refreshClaim = await claimEntitlementRefresh('u');
+      assert.ok(inboxClaim);
+      assert.ok(refreshClaim);
+      assert.equal(await saveBillingEntitlement('u', next, refreshClaim, {
+        id: inbox.id, leaseToken: inboxClaim.token, eventTimestampAt, eventType
+      }), true);
+      return inbox;
+    };
+
+    const trial = { ...snapshot(true), status: 'trial' as const,
+      trialStartsAt: '2026-01-01T00:00:00.000Z', trialEndsAt: '2026-01-08T00:00:00.000Z' };
+    await applyEvent('INITIAL_PURCHASE', trial);
+    await applyEvent('RENEWAL', { ...snapshot(true), status: 'active' });
+    await applyEvent('BILLING_ISSUE', { ...snapshot(true), status: 'billing_issue' });
+    await applyEvent('RENEWAL', { ...snapshot(true), status: 'active' });
+    await applyEvent('CANCELLATION', { ...snapshot(true), status: 'canceled', cancelAtPeriodEnd: true });
+    await applyEvent('UNCANCELLATION', { ...snapshot(true), status: 'active' });
+    await applyEvent('EXPIRATION', snapshot(false));
+    await applyEvent('CANCELLATION', { ...snapshot(false), status: 'refunded' });
+
+    const events = await db.client.execute('SELECT event_name, dedupe_key FROM billing_analytics_outbox ORDER BY created_at, event_name');
+    assert.deepEqual(new Set(events.rows.map(row => String(row.event_name))), new Set([
+      'billing_trial_started',
+      'billing_trial_converted',
+      'billing_renewal_failed',
+      'billing_renewal_recovered',
+      'billing_cancellation_requested',
+      'billing_cancellation_reversed',
+      'billing_entitlement_expired',
+      'billing_refunded_or_revoked'
+    ]));
+    const duplicate = await insertWebhookInboxEvent({
+      provider: 'revenuecat', projectId: 'test', environment: 'test',
+      eventId: 'lifecycle-8', eventType: 'CANCELLATION', eventTimestampAt: new Date(Date.UTC(2026, 0, 8)).toISOString(),
+      appUserId: 'provider-user', relatedAppUserIds: [], userId: 'u', productId: null, metadata: {}
+    });
+    assert.equal(duplicate.status, 'processed');
+    assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_analytics_outbox')).rows[0]!.n, 8);
+  } finally { db.close(); }
+});
+
+test('reservation cannot charge more than available bytes; unused cancellation is idempotent', async () => {
+  const db = await setup();
+  try {
+    await assert.rejects(createMediaUploadReservation({
+      userId: 'u', mediaId: 'oversized-image', expectedBytes: 8 * 1024 * 1024 + 1,
+      contentType: 'image/jpeg', allowedPathnames: ['users/u/media/oversized-image/original.jpg']
+    }), (error: any) => error.statusCode === 413);
+    await assert.rejects(createMediaUploadReservation({
+      userId: 'u', mediaId: 'video-preview', expectedBytes: 100,
+      contentType: 'video/mp4', allowedPathnames: ['users/u/media/video-preview/thumb.jpg']
+    }), (error: any) => error.statusCode === 400);
+    const reserve = (id: string) => createMediaUploadReservation({ userId: 'u', mediaId: id,
+      expectedBytes: 150_000_000, contentType: 'video/mp4', allowedPathnames: [`users/u/media/${id}/original.mp4`] });
+    const results = await Promise.allSettled([reserve('one'), reserve('two')]);
+    const successes = results.filter((r) => r.status === 'fulfilled');
+    assert.equal(successes.length, 1, results.map((result) => result.status === 'rejected'
+      ? String(result.reason?.message || result.reason) : 'fulfilled').join(' | '));
+    const id = (successes[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof reserve>>>).value.id;
+    await cancelMediaUploadReservation('u', id);
+    await cancelMediaUploadReservation('u', id);
+    assert.equal((await getMediaUploadReservation('u', id))?.status, 'canceled');
+  } finally { db.close(); }
+});
+
+test('media upload ledger validates ownership, part retries, actual bytes, expiration and deletion accounting', async () => {
+  const db = await setup();
+  try {
+    const pathname = 'users/u/media/media-one/original.jpg';
+    const reservation = await createMediaUploadReservation({
+      userId: 'u', mediaId: 'media-one', expectedBytes: 100, contentType: 'image/jpeg', allowedPathnames: [pathname]
+    });
+    await bindMediaMultipartUpload({
+      userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-one', contentType: 'image/jpeg'
+    });
+    await recordMediaUploadPart({
+      userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-one', partNumber: 1, byteSize: 60
+    });
+    await recordMediaUploadPart({
+      userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-one', partNumber: 1, byteSize: 60
+    });
+    assert.equal((await getMediaUploadReservation('u', reservation.id))?.acceptedBytes, 60);
+    await assert.rejects(recordMediaUploadPart({
+      userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-one', partNumber: 1, byteSize: 61
+    }), (error: any) => error.statusCode === 409);
+    await assert.rejects(recordMediaUploadPart({
+      userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-one', partNumber: 2, byteSize: 50
+    }), (error: any) => error.statusCode === 409);
+    await assert.rejects(completeMediaUploadReservation(reservation.id, [{
+      pathname, mediaId: 'media-one', role: 'original', byteSize: 120
+    }], 'other'), (error: any) => error.statusCode === 404);
+
+    const stored = await completeMediaUploadReservation(reservation.id, [{
+      pathname, mediaId: 'media-one', role: 'original', byteSize: 120
+    }], 'u');
+    const replay = await completeMediaUploadReservation(reservation.id, [{
+      pathname, mediaId: 'media-one', role: 'original', byteSize: 120
+    }], 'u');
+    assert.equal(replay.id, stored.id);
+    assert.equal(await db.count('media_storage_objects'), 1);
+    assert.equal((await getMediaUploadReservation('u', reservation.id))?.status, 'completed');
+
+    const previewPath = 'users/u/media/media-one/thumb.jpg';
+    const previewReservation = await createMediaUploadReservation({
+      userId: 'u', mediaId: 'media-one', expectedBytes: 20, contentType: 'image/jpeg', allowedPathnames: [previewPath]
+    });
+    await completeMediaUploadReservation(previewReservation.id, [{
+      pathname: previewPath, mediaId: 'media-one', role: 'preview', byteSize: 20
+    }], 'u');
+    const timestamp = new Date().toISOString();
+    await db.client.execute({
+      sql: `INSERT INTO media (user_id, id, original_pathname, thumb_pathname, original_content_type,
+        thumb_content_type, original_bytes, thumb_bytes, source, created_at, updated_at)
+        VALUES ('u', 'media-one', ?, ?, 'image/jpeg', 'image/jpeg', 120, 20, 'journal', ?, ?)`,
+      args: [pathname, previewPath, timestamp, timestamp]
+    });
+    await markOrphanMediaForDeletion('u', 'media-one');
+    const allocation = await db.client.execute({ sql: 'SELECT status, byte_size FROM media_storage_objects WHERE pathname=?', args: [pathname] });
+    assert.deepEqual([allocation.rows[0]!.status, Number(allocation.rows[0]!.byte_size)], ['pending_delete', 120]);
+    await markMediaStorageObjectDeleted('u', pathname);
+    assert.equal((await db.client.execute({ sql: 'SELECT count(*) AS n FROM media_storage_objects WHERE pathname=?', args: [pathname] })).rows[0]!.n, 0);
+
+    const expiringPath = 'users/u/media/media-two/thumb.jpg';
+    const expiring = await createMediaUploadReservation({
+      userId: 'u', mediaId: 'media-two', expectedBytes: 10, contentType: 'image/jpeg', allowedPathnames: [expiringPath], leaseDurationMs: 1_000
+    });
+    await db.client.execute({ sql: "UPDATE media_upload_reservations SET lease_expires_at='1970-01-01T00:00:00.000Z' WHERE id=?", args: [expiring.id] });
+    assert.equal(await getActiveReservationForPath('u', expiringPath, expiring.id), null);
+  } finally { db.close(); }
+});
+
+test('multipart upload path meters received bytes instead of trusting Content-Length', async () => {
+  const db = await setup();
+  try {
+    const pathname = 'users/u/media/media-stream/original.jpg';
+    const reservation = await createMediaUploadReservation({
+      userId: 'u', mediaId: 'media-stream', expectedBytes: 5, contentType: 'image/jpeg', allowedPathnames: [pathname]
+    });
+    await bindMediaMultipartUpload({
+      userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-stream', contentType: 'image/jpeg'
+    });
+    let providerBytes = 0;
+    setBlobUploadPartForTesting(async (partNumber, body) => {
+      assert.equal(partNumber, 1);
+      providerBytes = body.byteLength;
+      return { partNumber, etag: 'actual-body' };
+    });
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]));
+        controller.enqueue(new Uint8Array([3, 4]));
+        controller.close();
+      }
+    });
+    const request = { headers: { 'content-length': '1' }, method: 'PUT',
+      url: `/api/media/blob/upload/${pathname}?reservationId=${reservation.id}&uploadId=upload-stream&partNumber=1` };
+    const event = createH3Event(request as any, {} as any);
+    (event as any).context.params = { action: 'upload', pathname };
+    (event as any).web = { request: new Request(`https://example.test${request.url}`, {
+      method: 'PUT', body, duplex: 'half'
+    } as any) };
+
+    const result = await handleReservedMultipartUpload(event, 'u', 'desktop');
+    assert.equal((result as any).data.etag, 'actual-body');
+    assert.equal(providerBytes, 4);
+    assert.equal((await getMediaUploadReservation('u', reservation.id))?.acceptedBytes, 4);
+  } finally {
+    setBlobUploadPartForTesting(null);
+    db.close();
+  }
+});
+
+test('new reminder configuration requires explicit consent and cannot bypass Free tier', async () => {
+  const db = await setup();
+  try {
+    assert.equal((await ensureReminderAccountSettings('u')).deliveryOptIn, false);
+    const input = { kind: 'checkin' as const, time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' };
+    const schedule = await createReminderSchedule('u', input);
+    assert.equal(schedule.enabled, false);
+    await assert.rejects(createReminderSchedule('u', input), (e: any) => e.statusCode === 409);
+    await assert.rejects(createReminderSchedule('u', { ...input, kind: 'custom', title: 'Custom' }), (e: any) => e.statusCode === 409);
+  } finally { db.close(); }
+});
+
+test('FCM token reassignment leaves one enabled account owner', async () => {
+  const db = await setup();
+  try {
+    const input = { deviceId: 'device-one', fcmToken: 'test-fcm-token', platform: 'ios' as const };
+    await upsertPushDeviceToken('a', input);
+    await upsertPushDeviceToken('b', input);
+    assert.equal((await listEnabledPushDeviceTokens('a')).length, 0);
+    assert.equal((await listEnabledPushDeviceTokens('b')).length, 1);
+  } finally { db.close(); }
+});
+
+test('FCM adapter classifies definitive, transient and ambiguous outcomes and emits safe deep-link data', async () => {
+  const previous = {
+    project: process.env.FCM_PROJECT_ID,
+    email: process.env.FCM_CLIENT_EMAIL,
+    key: process.env.FCM_PRIVATE_KEY
+  };
+  try {
+    const keyPair = await crypto.webcrypto.subtle.generateKey(
+      { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const privateBytes = await crypto.webcrypto.subtle.exportKey('pkcs8', keyPair.privateKey);
+    const base64 = Buffer.from(privateBytes).toString('base64').match(/.{1,64}/g)!.join('\n');
+    process.env.FCM_PROJECT_ID = 'test-project';
+    process.env.FCM_CLIENT_EMAIL = 'messaging@test-project.iam.gserviceaccount.com';
+    process.env.FCM_PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----\n${base64}\n-----END PRIVATE KEY-----`;
+    const message = {
+      token: 'opaque-device-token',
+      notification: { title: 'All My Days', body: 'A gentle reminder is ready.' },
+      data: {
+        destination: 'habits', date: '2026-06-15', recordId: 'habit-id',
+        occurrenceId: crypto.randomUUID(), kind: 'habit', sourceKind: 'habit-milestone'
+      }
+    };
+    assert.equal(reminderNotificationDataSchema.safeParse(message.data).success, true);
+    assert.equal(reminderNotificationDataSchema.safeParse({ ...message.data, destination: '/private/path' }).success, false);
+
+    const outcome = async (sendResponse: () => Promise<Response>) => {
+      resetFcmTokenCacheForTesting();
+      let calls = 0;
+      return await sendFcmMessage(undefined, message, {
+        fetchImpl: (async () => {
+          calls += 1;
+          if (calls === 1) return Response.json({ access_token: 'access', expires_in: 3600 });
+          return await sendResponse();
+        }) as typeof fetch
+      });
+    };
+    const invalid = await outcome(async () => Response.json({
+      error: { status: 'INVALID_ARGUMENT', details: [{ errorCode: 'UNREGISTERED' }] }
+    }, { status: 400 }));
+    assert.deepEqual([invalid.ok, 'kind' in invalid ? invalid.kind : null], [false, 'invalid_token']);
+
+    const mismatch = await outcome(async () => Response.json({
+      error: { status: 'PERMISSION_DENIED', details: [{ errorCode: 'SENDER_ID_MISMATCH' }] }
+    }, { status: 403 }));
+    assert.deepEqual([mismatch.ok, 'kind' in mismatch ? mismatch.kind : null], [false, 'permanent']);
+
+    resetFcmTokenCacheForTesting();
+    const oauthOutage = await sendFcmMessage(undefined, message, {
+      fetchImpl: (async () => { throw new Error('network unavailable'); }) as typeof fetch
+    });
+    assert.deepEqual([oauthOutage.ok, 'kind' in oauthOutage ? oauthOutage.kind : null], [false, 'transient']);
+
+    const unknown = await outcome(async () => { throw new Error('connection reset after submit'); });
+    assert.deepEqual([unknown.ok, 'kind' in unknown ? unknown.kind : null], [false, 'unknown']);
+  } finally {
+    resetFcmTokenCacheForTesting();
+    if (previous.project === undefined) delete process.env.FCM_PROJECT_ID; else process.env.FCM_PROJECT_ID = previous.project;
+    if (previous.email === undefined) delete process.env.FCM_CLIENT_EMAIL; else process.env.FCM_CLIENT_EMAIL = previous.email;
+    if (previous.key === undefined) delete process.env.FCM_PRIVATE_KEY; else process.env.FCM_PRIVATE_KEY = previous.key;
+  }
+});
+
+test('timezone primitives choose one repeated occurrence and preserve quiet hours', () => {
+  const first = calculateNextDueUtc('01:30', [0], 'America/New_York', new Date('2026-11-01T04:00:00Z'));
+  assert.equal(first, '2026-11-01T05:30:00.000Z');
+  const next = calculateNextDueUtc('01:30', [0], 'America/New_York', new Date('2026-11-01T05:31:00Z'));
+  assert.equal(next, '2026-11-08T06:30:00.000Z');
+  assert.equal(validateScheduleTime('07:59').valid, false);
+  assert.equal(validateScheduleTime('08:00').valid, true);
+});
+
+test('concurrent reminder submissions reserve one account slot; lost sender becomes unknown', async () => {
+  const db = await setup();
+  try {
+    await ensureReminderAccountSettings('u');
+    await db.client.execute("UPDATE reminder_account_settings SET delivery_opt_in=1 WHERE user_id='u'");
+    const schedule = await createReminderSchedule('u', {
+      kind: 'checkin', time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
+    });
+    const now = new Date('2026-09-08T20:00:00.000Z');
+    for (const id of ['first', 'second']) {
+      await db.client.execute({
+        sql: `INSERT INTO reminder_delivery_outbox
+          (id, occurrence_key, schedule_id, schedule_revision, user_id, kind, local_day,
+           due_utc, expires_at, status, lease_token, lease_expires_at, payload, created_at, updated_at)
+          VALUES (?, ?, ?, 1, 'u', 'checkin', '2026-09-08', ?, ?, 'processing', ?, ?, ?, ?, ?)`,
+        args: [id, id, schedule.id, now.toISOString(), '2026-09-08T20:15:00.000Z', id,
+          '2026-09-08T20:01:00.000Z', JSON.stringify({ scheduleRefs: [{ id: schedule.id, revision: 1 }] }), now.toISOString(), now.toISOString()]
+      });
+    }
+    const results = await Promise.all([
+      reserveReminderSubmission('first', 'first', now), reserveReminderSubmission('second', 'second', now)
+    ]);
+    assert.equal(results.filter(Boolean).length, 1);
+    assert.equal(await reserveReminderSubmission(results[0] ? 'first' : 'second', results[0] ? 'first' : 'second', now), false);
+    await recoverUnknownReminderSubmissions(new Date('2026-09-08T20:02:00.000Z'));
+    const rows = await db.client.execute("SELECT status FROM reminder_delivery_outbox WHERE submitted_at IS NOT NULL");
+    assert.equal(rows.rows[0]!.status, 'unknown');
+    assert.equal(await reserveReminderSubmission(results[0] ? 'first' : 'second', results[0] ? 'first' : 'second', now), false);
+  } finally { db.close(); }
+});
+
+test('legacy reminder migration is atomic, once-only and never grants delivery consent', async () => {
+  const db = await setup();
+  try {
+    await db.client.execute({ sql: 'INSERT INTO user_preferences VALUES (?, ?, ?)',
+      args: ['u', JSON.stringify({ dailyReminderEnabled: true, dailyReminderTime: '19:30', storyTimeZone: 'Asia/Kolkata' }), new Date().toISOString()] });
+    await Promise.all([ensureReminderAccountSettings('u'), ensureReminderAccountSettings('u')]);
+    const settings = await ensureReminderAccountSettings('u');
+    assert.equal(settings.deliveryOptIn, false);
+    const schedules = await listReminderSchedules('u');
+    assert.equal(schedules.length, 1);
+    assert.equal(schedules[0]!.enabled, false);
+    assert.equal(schedules[0]!.time, '19:30');
+    assert.equal(settings.timezone, 'Asia/Kolkata');
+  } finally { db.close(); }
+});
+
+test('concurrent schedule edits cannot silently overwrite each other; confirmed timezone recalculates work', async () => {
+  const db = await setup();
+  try {
+    const schedule = await createReminderSchedule('u', { kind: 'checkin', time: '20:00',
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC' });
+    const edits = await Promise.allSettled([
+      updateReminderSchedule('u', schedule.id, { time: '19:00' }),
+      updateReminderSchedule('u', schedule.id, { time: '18:00' })
+    ]);
+    assert.equal(edits.filter((edit) => edit.status === 'fulfilled').length, 1);
+    await updateReminderAccountSettings('u', { timezone: 'Asia/Kolkata', deliveryOptIn: true });
+    const revised = (await listReminderSchedules('u'))[0]!;
+    assert.equal(revised.timezone, 'Asia/Kolkata');
+    assert.equal(revised.revision, 3);
+    assert.equal(revised.enabled, false);
+  } finally { db.close(); }
+});
+
+test('per-habit quota counts enabled schedules, and final enable slot is atomic', async () => {
+  const db = await setup();
+  try {
+    await grant('u', true);
+    const schedules = [];
+    for (let index = 0; index < 21; index++) {
+      const created = await createHabit('u', habit(`habit ${index}`));
+      schedules.push(await createReminderSchedule('u', { kind: 'habit', habitId: created.id,
+        time: '20:00', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: index < 19 }));
+    }
+    const enabled = await Promise.allSettled(schedules.slice(19).map((schedule) =>
+      updateReminderSchedule('u', schedule.id, { enabled: true })));
+    assert.equal(enabled.filter((result) => result.status === 'fulfilled').length, 1);
+    assert.equal((await listReminderSchedules('u')).filter((schedule) => schedule.enabled).length, 20);
+  } finally { db.close(); }
+});
+
+test('Free export streams every page with preferences and date precision, excludes other accounts and secrets', async () => {
+  const db = await setup();
+  try {
+    const timestamp = new Date().toISOString();
+    const inserts = Array.from({ length: 205 }, (_, index) => ({
+      sql: 'INSERT INTO days (user_id, date, summary, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      args: ['u', new Date(Date.UTC(2020, 0, index + 1)).toISOString().slice(0, 10), `day ${index}`, 'none', timestamp, timestamp]
+    }));
+    await db.client.batch(inserts, 'write');
+    await db.client.execute({ sql: inserts[0]!.sql, args: ['other', '2020-01-01', 'PRIVATE_OTHER_ACCOUNT', 'none', timestamp, timestamp] });
+    await db.client.execute({ sql: 'INSERT INTO user_preferences VALUES (?, ?, ?)',
+      args: ['u', JSON.stringify({ storyTimeZone: 'Asia/Kolkata' }), timestamp] });
+    await createPhase('u', { title: 'A phase', startDate: '2019-01-01', startDatePrecision: 'year',
+      startDateApproximate: true, endDate: '2019-12-31', endDatePrecision: 'year' });
+    await getOrCreateBillingCustomer('u');
+    const text = await new Response(accountExportStream('u')).text();
+    const exported = JSON.parse(text);
+    assert.equal(exported.version, 2);
+    assert.equal(exported.days.length, 205);
+    assert.equal(new Set(exported.days.map((day: { date: string }) => day.date)).size, 205);
+    assert.equal(exported.phases[0].startDatePrecision, 'year');
+    assert.equal(exported.phases[0].startDateApproximate, true);
+    assert.equal(exported.preferences.storyTimeZone, 'Asia/Kolkata');
+    assert.equal(text.includes('PRIVATE_OTHER_ACCOUNT'), false);
+    assert.equal(Object.hasOwn(exported, 'billingCustomers'), false);
+    assert.equal(Object.hasOwn(exported.days[0], 'userId'), false);
+  } finally { db.close(); }
+});
+
+test('account switch invalidates late purchase results and serializes SDK identity changes behind the old sheet', async () => {
+  const session = createBillingSession();
+  session.setOwner('A');
+  const old = session.capture();
+  const events: string[] = [];
+  let finish!: () => void;
+  const sheet = new Promise<void>((resolve) => { finish = resolve; });
+  const purchase = session.serial(async () => { old(); events.push('A sheet'); await sheet; old(); });
+  await Promise.resolve();
+  session.setOwner('B');
+  const current = session.capture();
+  const login = session.serial(async () => { current(); events.push('B identity'); });
+  assert.deepEqual(events, ['A sheet']);
+  finish();
+  await assert.rejects(purchase, /account changed/);
+  await login;
+  assert.deepEqual(events, ['A sheet', 'B identity']);
+  session.setOwner(null);
+  assert.throws(current, /account changed/);
+  assert.throws(() => session.capture(), /Sign in/);
+});
+
+test('purchase outcome classification uses provider codes, never message string matching', () => {
+  assert.equal(billingPurchaseFailure({ errorCode: 1 }), 'cancelled');
+  assert.equal(billingPurchaseFailure({ code: '20' }), 'pending');
+  assert.equal(billingPurchaseFailure({ code: '7' }), 'account_mismatch');
+  assert.equal(billingPurchaseFailure({ errorCode: 13 }), 'account_mismatch');
+  assert.equal(billingPurchaseFailure({ message: 'Cancellation request failed' }), 'failed');
+});
+
+test('billing mutation errors preserve real H3 nesting and never turn outages into upgrade prompts', () => {
+  assert.deepEqual(billingMutationProblem({
+    response: {
+      _data: {
+        statusCode: 409,
+        statusMessage: 'Quota exceeded for active_habits',
+        data: { code: 'quota_exceeded', resource: 'active_habits', used: 3, limit: 3 }
+      }
+    }
+  }), {
     code: 'quota_exceeded',
     resource: 'active_habits',
-    used: 3,
-    limit: 3,
-    requestedDelta: 1,
-    remainingCapacity: 0
-  };
-  const parsed = quotaExceededErrorSchema.parse(validError);
-  assert.equal(parsed.code, 'quota_exceeded');
-  assert.equal(parsed.resource, 'active_habits');
-});
-
-test('Group 1: database trigger enforcements on Free vs Pro for habits', async () => {
-  const { close } = await setupTestDb();
-  try {
-    const freeUser = 'user-free-1';
-
-    // Free user creates 3 active habits
-    await createHabit(freeUser, testHabit('Habit 1'));
-    await createHabit(freeUser, testHabit('Habit 2'));
-    await createHabit(freeUser, testHabit('Habit 3'));
-
-    // 4th active habit fails via trigger
-    await assert.rejects(
-      async () => {
-        await createHabit(freeUser, testHabit('Habit 4'));
-      },
-      (err: any) => {
-        return err?.statusCode === 409 && err?.data?.resource === 'active_habits';
-      }
-    );
-
-    // Pro user can create beyond 3 habits
-    const proUser = 'user-pro-1';
-    await saveBillingEntitlement(proUser, {
-      isPro: true,
-      plan: 'pro',
-      cadence: 'annual',
-      source: 'web',
-      status: 'active',
-      trialStartsAt: null,
-      trialEndsAt: null,
-      currentPeriodStartsAt: '2026-09-01T00:00:00.000Z',
-      currentPeriodEndsAt: '2027-09-01T00:00:00.000Z',
-      cancelAtPeriodEnd: false,
-      lastVerifiedAt: '2026-09-07T00:00:00.000Z',
-      rawSnapshot: {}
-    });
-
-    for (let i = 1; i <= 5; i++) {
-      await createHabit(proUser, testHabit(`Pro Habit ${i}`));
+    message: 'Quota exceeded for active_habits'
+  });
+  assert.deepEqual(billingMutationProblem({
+    data: {
+      statusMessage: 'Billing verification is temporarily unavailable',
+      data: { code: 'billing_unavailable', message: 'Retry billing verification before expanding this resource.' }
     }
+  }), {
+    code: 'billing_unavailable',
+    resource: null,
+    message: 'Retry billing verification before expanding this resource.'
+  });
+  assert.equal(billingMutationProblem(new Error('ordinary validation failure')), null);
+});
+
+test('media backfill is bounded, resumable, metadata-aware and rerun-safe', async () => {
+  const db = await setup();
+  try {
+    const now = new Date().toISOString();
+    const rows = Array.from({ length: 55 }, (_, index) => ({
+      sql: `INSERT INTO media (user_id, id, original_pathname, thumb_pathname, original_content_type,
+        thumb_content_type, original_bytes, thumb_bytes, source, created_at, updated_at)
+        VALUES (?, ?, ?, ?, 'image/jpeg', 'image/jpeg', ?, ?, 'journal', ?, ?)`,
+      args: ['u', `m${String(index).padStart(3, '0')}`, `users/u/media/m${index}/original.jpg`,
+        `users/u/media/m${index}/thumb.jpg`, index === 0 ? null : 100, index === 0 ? null : 10, now, now]
+    }));
+    await db.client.batch(rows, 'write');
+    const resolver = async (pathname: string) => ({ size: pathname.includes('/thumb.') ? 10 : 100 });
+    const dry = await backfillMediaStorage('u', { dryRun: true, limit: 25, resolveMetadata: resolver });
+    assert.equal(dry.scanned, 25);
+    assert.ok(dry.nextCursor);
+    assert.equal(await db.count('media_storage_objects'), 0);
+
+    let cursor: string | null = null;
+    do {
+      const page = await backfillMediaStorage('u', { cursor, limit: 25, finalize: true, resolveMetadata: resolver });
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.equal(await db.count('media_storage_objects'), 110);
+    const state = await db.client.execute("SELECT media_accounting_state FROM billing_access_projection WHERE user_id='u'");
+    assert.equal(state.rows[0]!.media_accounting_state, 'ready');
+    const recovered = await db.client.execute("SELECT original_bytes, thumb_bytes FROM media WHERE user_id='u' AND id='m000'");
+    assert.deepEqual([Number(recovered.rows[0]!.original_bytes), Number(recovered.rows[0]!.thumb_bytes)], [100, 10]);
+
+    cursor = null;
+    do {
+      const page = await backfillMediaStorage('u', { cursor, limit: 25, finalize: true, resolveMetadata: resolver });
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.equal(await db.count('media_storage_objects'), 110);
+  } finally { db.close(); }
+});
+
+test('acquisition offer requires verified rollout age and can be claimed only once across devices', async () => {
+  const db = await setup();
+  const previous = process.env.BILLING_ACQUISITION_ROLLOUT_AT;
+  try {
+    process.env.BILLING_ACQUISITION_ROLLOUT_AT = '2026-01-01T00:00:00.000Z';
+    await recordAcquisitionOffer('old', '2025-12-31T23:59:59.000Z');
+    assert.equal(await claimAcquisitionOffer('old'), false);
+    await recordAcquisitionOffer('unknown', null);
+    assert.equal(await claimAcquisitionOffer('unknown'), false);
+    await recordAcquisitionOffer('new', '2026-01-01T00:00:00.000Z');
+    const claims = await Promise.all([claimAcquisitionOffer('new'), claimAcquisitionOffer('new')]);
+    assert.equal(claims.filter(Boolean).length, 1);
   } finally {
-    close();
+    if (previous === undefined) delete process.env.BILLING_ACQUISITION_ROLLOUT_AT;
+    else process.env.BILLING_ACQUISITION_ROLLOUT_AT = previous;
+    db.close();
   }
 });
 
-test('Group 1: database trigger enforcements on Free vs Pro for story items', async () => {
-  const { close } = await setupTestDb();
+test('client reconciliation refresh is coalesced per account', async () => {
+  const db = await setup();
   try {
-    const freeUser = 'user-free-story';
-
-    // Free user creates 4 phases and 4 events (total 8 items)
-    for (let i = 1; i <= 4; i++) {
-      await createPhase(freeUser, {
-        title: `Phase ${i}`,
-        startDate: `202${i}-01-01`,
-        endDate: `202${i}-12-31`
-      });
-      await createEvent(freeUser, { title: `Event ${i}`, eventDate: `202${i}-06-01` });
-    }
-
-    // 9th story item fails via trigger
-    await assert.rejects(
-      async () => {
-        await createEvent(freeUser, { title: 'Event 5 (Over quota)', eventDate: '2026-01-01' });
-      },
-      (err: any) => {
-        return err?.statusCode === 409 && err?.data?.resource === 'story_items';
-      }
-    );
-  } finally {
-    close();
-  }
+    const claims = await Promise.all([claimClientBillingRefresh('u', 60_000), claimClientBillingRefresh('u', 60_000)]);
+    assert.equal(claims.filter(Boolean).length, 1);
+    assert.equal(await claimClientBillingRefresh('u', 60_000), false);
+  } finally { db.close(); }
 });
 
-// ---------------------------------------------------------------------------
-// GROUP 2: Media reservation lifecycle & storage accounting
-// ---------------------------------------------------------------------------
-test('Group 2: media reservation lifecycle and accounting', async () => {
-  const { close } = await setupTestDb();
+test('billing analytics outbox deduplicates, leases, retries and completes', async () => {
+  const db = await setup();
   try {
-    const userId = 'user-media-1';
-    const mediaId = 'media-uuid-1';
-    const pathname1 = `users/${userId}/media/${mediaId}/original.jpg`;
-    const pathname2 = `users/${userId}/media/${mediaId}/thumb.jpg`;
-
-    // 1. Create reservation within limit (50 MB out of 250 MB free)
-    const reservation = await createMediaUploadReservation({
-      userId,
-      mediaId,
-      expectedBytes: 50 * 1024 * 1024,
-      allowedPathnames: [pathname1, pathname2]
-    });
-    assert.ok(reservation.id);
-    assert.equal(reservation.expectedBytes, 50 * 1024 * 1024);
-
-    // 2. Active reservation lookup matches path
-    const active = await getActiveReservationForPath(userId, pathname1);
-    assert.ok(active);
-    assert.equal(active.id, reservation.id);
-
-    // 3. Second reservation exceeding limit (attempt 210 MB + 50 MB reserved = 260 MB > 250 MB) fails
-    await assert.rejects(
-      async () => {
-        await createMediaUploadReservation({
-          userId,
-          mediaId: 'media-uuid-2',
-          expectedBytes: 210 * 1024 * 1024,
-          allowedPathnames: [`users/${userId}/media/media-uuid-2/original.mp4`]
-        });
-      },
-      (err: any) => err?.statusCode === 409 && err?.data?.resource === 'storage_bytes'
-    );
-
-    // 4. Complete upload records stored objects and completes reservation
-    await recordStoredMediaItem({
-      userId,
-      mediaId,
-      originalPathname: pathname1,
-      originalBytes: 45 * 1024 * 1024,
-      thumbPathname: pathname2,
-      thumbBytes: 2 * 1024 * 1024,
-      reservationId: reservation.id
-    });
-
-    // 5. Reservation is completed, no longer returned by getActiveReservationForPath
-    const completedLookup = await getActiveReservationForPath(userId, pathname1);
-    assert.equal(completedLookup, null);
-
-    // 6. Deleting media storage object reclaims space
-    await deleteMediaStorageObject(userId, pathname1);
-    await deleteMediaStorageObject(userId, pathname2);
-
-    // 7. Backfill scans media table and returns summary
-    const backfill = await backfillMediaStorage(userId);
-    assert.equal(typeof backfill.scanned, 'number');
-  } finally {
-    close();
-  }
-});
-
-// ---------------------------------------------------------------------------
-// GROUP 3: Identity & Webhook processing
-// ---------------------------------------------------------------------------
-test('Group 3: identity and customer appUserId mapping', async () => {
-  const { close } = await setupTestDb();
-  try {
-    const userId = 'user-identity-test';
-    const customer1 = await getOrCreateBillingCustomer(userId);
-    assert.ok(customer1.appUserId);
-    assert.equal(customer1.userId, userId);
-
-    // Repeat call returns the exact same appUserId
-    const customer2 = await getOrCreateBillingCustomer(userId);
-    assert.equal(customer2.appUserId, customer1.appUserId);
-
-    // Lookup by appUserId
-    const lookup = await getBillingCustomerByAppUserId(customer1.appUserId);
-    assert.ok(lookup);
-    assert.equal(lookup.userId, userId);
-  } finally {
-    close();
-  }
-});
-
-test('Group 3: webhook signature verification and idempotency', async () => {
-  const secret = 'test-rc-webhook-secret';
-  const now = Date.now();
-  const payload = JSON.stringify({ event: { id: 'evt_123', type: 'INITIAL_PURCHASE' } });
-
-  // Generate valid signature
-  const hmac = crypto.createHmac('sha256', secret);
-  hmac.update(`${now}.${payload}`);
-  const signature = `t=${now},v1=${hmac.digest('hex')}`;
-
-  // Valid verification
-  const valid = verifyWebhookSignature(payload, signature, String(now), secret);
-  assert.equal(valid, true);
-
-  // Tampered signature fails
-  const tampered = verifyWebhookSignature(payload + 'tampered', signature, String(now), secret);
-  assert.equal(tampered, false);
-
-  // Clock drift older than 5 minutes fails
-  const stale = verifyWebhookSignature(payload, signature, String(now - 6 * 60 * 1000), secret);
-  assert.equal(stale, false);
-
-  // Webhook inbox deduplication
-  const { close } = await setupTestDb();
-  try {
-    const res1 = await insertWebhookInboxEvent({
-      id: 'webhook-unique-1',
-      environment: 'production',
-      eventType: 'INITIAL_PURCHASE',
-      appUserId: 'app-user-1',
-      payload
-    });
-    assert.equal(res1.alreadyProcessed, false);
-
-    // Monotonic fencing generation test
-    await saveBillingEntitlement('user-fence-1', {
-      isPro: true,
-      plan: 'pro',
-      cadence: 'monthly',
-      source: 'web',
-      status: 'active',
-      trialStartsAt: null,
-      trialEndsAt: null,
-      currentPeriodStartsAt: '2026-09-01T00:00:00.000Z',
-      currentPeriodEndsAt: '2026-10-01T00:00:00.000Z',
-      cancelAtPeriodEnd: false,
-      lastVerifiedAt: '2026-09-07T00:00:00.000Z',
-      rawSnapshot: {}
-    });
-    const ent1 = await getBillingEntitlement('user-fence-1');
-    assert.equal(ent1?.fencingGeneration, 1);
-
-    await saveBillingEntitlement('user-fence-1', {
-      isPro: true,
-      plan: 'pro',
-      cadence: 'annual',
-      source: 'web',
-      status: 'active',
-      trialStartsAt: null,
-      trialEndsAt: null,
-      currentPeriodStartsAt: '2026-09-01T00:00:00.000Z',
-      currentPeriodEndsAt: '2027-09-01T00:00:00.000Z',
-      cancelAtPeriodEnd: false,
-      lastVerifiedAt: '2026-09-07T00:00:00.000Z',
-      rawSnapshot: {}
-    });
-    const ent2 = await getBillingEntitlement('user-fence-1');
-    assert.equal(ent2?.fencingGeneration, 2);
-  } finally {
-    close();
-  }
-});
-
-// ---------------------------------------------------------------------------
-// GROUP 4: Downgrade retention & over-quota behavior
-// ---------------------------------------------------------------------------
-test('Group 4: downgrade retention keeps items but enforces limits', async () => {
-  const { close } = await setupTestDb();
-  try {
-    const userId = 'user-downgrade-1';
-
-    // 1. Upgrade to Pro
-    await saveBillingEntitlement(userId, {
-      isPro: true,
-      plan: 'pro',
-      cadence: 'annual',
-      source: 'web',
-      status: 'active',
-      trialStartsAt: null,
-      trialEndsAt: null,
-      currentPeriodStartsAt: '2026-09-01T00:00:00.000Z',
-      currentPeriodEndsAt: '2027-09-01T00:00:00.000Z',
-      cancelAtPeriodEnd: false,
-      lastVerifiedAt: '2026-09-07T00:00:00.000Z',
-      rawSnapshot: {}
-    });
-
-    // 2. Create 5 active habits while Pro
-    const habitsList = [];
-    for (let i = 1; i <= 5; i++) {
-      const h = await createHabit(userId, testHabit(`Habit ${i}`));
-      habitsList.push(h);
-    }
-
-    // 3. Downgrade to Free
-    await saveBillingEntitlement(userId, {
-      isPro: false,
-      plan: 'free',
-      cadence: null,
-      source: null,
-      status: 'active',
-      trialStartsAt: null,
-      trialEndsAt: null,
-      currentPeriodStartsAt: null,
-      currentPeriodEndsAt: null,
-      cancelAtPeriodEnd: false,
-      lastVerifiedAt: '2026-09-07T00:00:00.000Z',
-      rawSnapshot: {}
-    });
-
-    // 4. Creating a 6th habit is rejected (user is over 3 habit Free limit)
-    await assert.rejects(
-      async () => {
-        await createHabit(userId, testHabit('Habit 6 (Over quota)'));
-      },
-      (err: any) => err?.statusCode === 409
-    );
-
-    // 5. Archiving down to 2 active habits allows creating a 3rd habit
-    await updateHabit(userId, habitsList[0]!.id, { archivedAt: '2026-09-07T00:00:00.000Z' });
-    await updateHabit(userId, habitsList[1]!.id, { archivedAt: '2026-09-07T00:00:00.000Z' });
-    await updateHabit(userId, habitsList[2]!.id, { archivedAt: '2026-09-07T00:00:00.000Z' });
-    // Now 2 active habits remain (habitsList[3] and habitsList[4])
-
-    // Should now allow creating 1 more active habit to reach 3
-    const habitNew = await createHabit(userId, testHabit('Habit 3 Replacement'));
-    assert.ok(habitNew.id);
-  } finally {
-    close();
-  }
-});
-
-// ---------------------------------------------------------------------------
-// GROUP 5: Reminder system
-// ---------------------------------------------------------------------------
-test('Group 5: quiet hours, schedule creation, and budget', async () => {
-  // Quiet hours check
-  assert.equal(isTimeInQuietHours('22:00'), true);
-  assert.equal(isTimeInQuietHours('23:45'), true);
-  assert.equal(isTimeInQuietHours('02:15'), true);
-  assert.equal(isTimeInQuietHours('07:59'), true);
-  assert.equal(isTimeInQuietHours('08:00'), false);
-  assert.equal(isTimeInQuietHours('12:30'), false);
-  assert.equal(isTimeInQuietHours('21:59'), false);
-
-  assert.equal(validateScheduleTime('23:00').valid, false);
-  assert.equal(validateScheduleTime('09:30').valid, true);
-
-  // Delivery budget check
-  const now = new Date('2026-09-07T14:00:00.000Z');
-  const allowed = canDeliverNotification('2026-09-07T12:00:00.000Z', 1, now);
-  assert.equal(allowed.allowed, true);
-
-  // Rejected if under 60 minutes
-  const spaced = canDeliverNotification('2026-09-07T13:30:00.000Z', 1, now);
-  assert.equal(spaced.allowed, false);
-
-  // Rejected if daily budget (3) reached
-  const budgetFull = canDeliverNotification('2026-09-07T11:00:00.000Z', 3, now);
-  assert.equal(budgetFull.allowed, false);
-
-  const { close } = await setupTestDb();
-  try {
-    const freeUser = 'user-reminders-free';
-
-    // Free user creates 1 check-in schedule
-    const s1 = await createReminderSchedule(freeUser, {
-      kind: 'checkin',
-      time: '20:00',
-      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
-      timezone: 'America/New_York'
-    });
-    assert.ok(s1.id);
-    assert.equal(s1.kind, 'checkin');
-
-    // Free user cannot create second check-in schedule
-    await assert.rejects(
-      async () => {
-        await createReminderSchedule(freeUser, {
-          kind: 'checkin',
-          time: '21:00',
-          daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
-          timezone: 'America/New_York'
-        });
-      },
-      (err: any) => err?.statusCode === 409
-    );
-
-    // Free user cannot create custom schedule
-    await assert.rejects(
-      async () => {
-        await createReminderSchedule(freeUser, {
-          kind: 'custom',
-          time: '19:00',
-          daysOfWeek: [1, 3, 5],
-          timezone: 'America/New_York'
-        });
-      },
-      (err: any) => err?.statusCode === 409
-    );
-
-    // Single device token ownership test
-    const tokenStr = 'fcm-shared-device-token-xyz';
-    await upsertPushDeviceToken('user-A', {
-      deviceId: 'device-1',
-      fcmToken: tokenStr,
-      platform: 'ios'
-    });
-    const deviceA = await getMostRecentActiveDevice('user-A');
-    assert.equal(deviceA?.fcmToken, tokenStr);
-    assert.equal(deviceA?.enabled, 1);
-
-    // User B registers the same token
-    await upsertPushDeviceToken('user-B', {
-      deviceId: 'device-2',
-      fcmToken: tokenStr,
-      platform: 'ios'
-    });
-    const deviceB = await getMostRecentActiveDevice('user-B');
-    assert.equal(deviceB?.fcmToken, tokenStr);
-    assert.equal(deviceB?.enabled, 1);
-
-    // User A's token is now deactivated / revoked
-    const deviceARevoked = await getMostRecentActiveDevice('user-A');
-    assert.equal(deviceARevoked, null);
-  } finally {
-    close();
-  }
-});
-
-// ---------------------------------------------------------------------------
-// GROUP 6: Structured export
-// ---------------------------------------------------------------------------
-test('Group 6: structured export format and sanitization', async () => {
-  const { close } = await setupTestDb();
-  try {
-    const userId = 'user-export-test';
-    // Create habit and day
-    await createHabit(userId, testHabit('Export Habit'));
-
-    // Verify repository data can be queried cleanly
-    const schedules = await listReminderSchedules(userId);
-    assert.equal(Array.isArray(schedules), true);
-  } finally {
-    close();
-  }
+    await enqueueBillingAnalytics('u', 'quota_hit', 'quota:u:story:8', { resource: 'story_items', usage: 8, limit: 8 });
+    await enqueueBillingAnalytics('u', 'quota_hit', 'quota:u:story:8', { resource: 'story_items', usage: 9, limit: 8 });
+    assert.equal(await db.count('billing_analytics_outbox'), 1);
+    const first = await claimBillingAnalytics(10);
+    assert.equal(first.length, 1);
+    assert.equal((await claimBillingAnalytics(10)).length, 0);
+    await finishBillingAnalytics(first[0]!.id, first[0]!.leaseToken!, false, 'provider_unavailable');
+    await db.client.execute("UPDATE billing_analytics_outbox SET next_attempt_at='1970-01-01T00:00:00.000Z'");
+    const retry = await claimBillingAnalytics(10);
+    assert.equal(retry.length, 1);
+    assert.notEqual(retry[0]!.leaseToken, first[0]!.leaseToken);
+    await finishBillingAnalytics(retry[0]!.id, retry[0]!.leaseToken!, true);
+    const completed = await db.client.execute('SELECT status, attempts FROM billing_analytics_outbox');
+    assert.deepEqual([completed.rows[0]!.status, Number(completed.rows[0]!.attempts)], ['delivered', 2]);
+  } finally { db.close(); }
 });

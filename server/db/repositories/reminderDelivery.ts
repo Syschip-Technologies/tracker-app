@@ -1,0 +1,65 @@
+import { eq } from 'drizzle-orm';
+import { fromDate, toCalendarDate } from '@internationalized/date';
+import { executeD1Batch, getDb } from '../client';
+import { reminderAccountSettings, reminderDeliveryOutbox } from '../schema';
+
+/** Commit the submission boundary and account budget in one serialized D1 write.
+ * A process lost beyond this boundary must never blindly resubmit to FCM.
+ */
+export async function reserveReminderSubmission(id: string, leaseToken: string, now = new Date()) {
+  const timestamp = now.toISOString();
+  const spacingCutoff = new Date(now.getTime() - 60 * 60_000).toISOString();
+  const account = await getDb().select({ timezone: reminderAccountSettings.timezone }).from(reminderAccountSettings)
+    .innerJoin(reminderDeliveryOutbox, eq(reminderAccountSettings.userId, reminderDeliveryOutbox.userId))
+    .where(eq(reminderDeliveryOutbox.id, id)).get();
+  if (!account) return false;
+  const localNow = fromDate(now, account.timezone);
+  if (localNow.hour < 8 || localNow.hour >= 22) return false;
+  const dayStart = toCalendarDate(localNow);
+  const dayEnd = dayStart.add({ days: 1 });
+  const rollingStart = dayStart.subtract({ days: 6 });
+  const results = await executeD1Batch([{
+    sql: `UPDATE reminder_delivery_outbox SET submitted_at=?, updated_at=?
+      WHERE id=? AND lease_token=? AND status='processing' AND submitted_at IS NULL
+        AND lease_expires_at > ? AND expires_at > ?
+        AND EXISTS (SELECT 1 FROM reminder_account_settings a
+          WHERE a.user_id=reminder_delivery_outbox.user_id AND a.delivery_opt_in=1 AND a.timezone=?)
+        AND json_array_length(reminder_delivery_outbox.payload, '$.scheduleRefs') > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM json_each(reminder_delivery_outbox.payload, '$.scheduleRefs') ref
+          WHERE NOT EXISTS (
+            SELECT 1 FROM reminder_schedules s WHERE s.id=json_extract(ref.value, '$.id')
+              AND s.user_id=reminder_delivery_outbox.user_id AND s.enabled=1
+              AND s.revision=json_extract(ref.value, '$.revision')
+          )
+        )
+        AND NOT EXISTS (SELECT 1 FROM reminder_delivery_outbox other
+          WHERE other.user_id=reminder_delivery_outbox.user_id AND other.id != reminder_delivery_outbox.id
+            AND other.submitted_at > ?)
+        AND (SELECT count(*) FROM reminder_delivery_outbox other
+          WHERE other.user_id=reminder_delivery_outbox.user_id
+            AND other.submitted_at >= ? AND other.submitted_at < ?) < 3
+        AND (kind != 'resurfacing' OR (
+          NOT EXISTS (SELECT 1 FROM reminder_delivery_outbox other
+            WHERE other.user_id=reminder_delivery_outbox.user_id AND other.kind='resurfacing'
+              AND other.submitted_at >= ? AND other.submitted_at < ?)
+          AND (SELECT count(*) FROM reminder_delivery_outbox other
+            WHERE other.user_id=reminder_delivery_outbox.user_id AND other.kind='resurfacing'
+              AND other.submitted_at >= ?) < 3
+        )) RETURNING id`,
+    params: [timestamp, timestamp, id, leaseToken, timestamp, timestamp, account.timezone, spacingCutoff,
+      dayStart.toDate(account.timezone).toISOString(), dayEnd.toDate(account.timezone).toISOString(),
+      dayStart.toDate(account.timezone).toISOString(), dayEnd.toDate(account.timezone).toISOString(),
+      rollingStart.toDate(account.timezone).toISOString()]
+  }]);
+  return (results[0] as { results?: Array<{ id: string }> })?.results?.some((row) => row.id === id) === true;
+}
+
+export async function recoverUnknownReminderSubmissions(now = new Date()) {
+  await executeD1Batch([{
+    sql: `UPDATE reminder_delivery_outbox SET status='unknown', diagnostic_code='submission_worker_lost',
+      lease_token=NULL, lease_expires_at=NULL, next_attempt_at=NULL, updated_at=?
+      WHERE status='processing' AND submitted_at IS NOT NULL AND lease_expires_at <= ?`,
+    params: [now.toISOString(), now.toISOString()]
+  }]);
+}

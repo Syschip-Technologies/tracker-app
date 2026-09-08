@@ -16,6 +16,7 @@ import {
 } from '~~/lib/domain/media';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { removeOrphanedMediaAllocation } from '~~/server/utils/reservedMultipartUpload';
+import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 
 const BodySchema = z.object({
   mediaId: z.string().min(1),
@@ -145,5 +146,6 @@ export default defineEventHandler(async (event) => {
   event.node.res.statusCode = 201;
 
   const items = await listMediaForDay(userId, date);
+  await Promise.allSettled([armAcquisitionOffer(event, userId)]);
   return { items };
 });

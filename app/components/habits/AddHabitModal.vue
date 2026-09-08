@@ -10,6 +10,7 @@ const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 const { weekStartsOn } = useUserPreferences();
 const { useMobileShell } = useMobileShellRuntime();
+const billingPaywall = useBillingPaywall();
 
 // Safer modal model: simple mirror
 const modalOpen = computed({
@@ -979,14 +980,21 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
         close();
         resetForm();
       } else {
-        const createRequest = persistHabit(parsed.data);
+        await persistHabit(parsed.data);
         close();
         resetForm();
-        saving.value = false;
-        await createRequest;
       }
     } catch (e: any) {
       console.error('[AddHabit] save failed', e);
+      const billingProblem = billingPaywall.handleMutationError(e);
+      if (billingProblem) {
+        toast?.add({
+          title: billingProblem.code === 'quota_exceeded' ? 'Plan allowance reached' : 'Billing check unavailable',
+          description: billingProblem.message,
+          color: billingProblem.code === 'quota_exceeded' ? 'warning' : 'error'
+        });
+        return;
+      }
       if (isEditing && isDuplicateTitleError(e)) {
         duplicateTitleError.value = 'A habit with this name already exists.';
         focusedField.value = 'title';
@@ -1058,7 +1066,8 @@ onMounted(() => {
     }"
   >
     <template #content>
-      <UCard :ui="{
+      <UCard
+        :ui="{
         root: useMobileShell ? 'h-dvh min-h-0 overflow-y-auto rounded-none border-0 ring-0 shadow-none' : 'min-h-0 max-h-[calc(100dvh-4rem)] overflow-y-auto border-0 ring-0 shadow-none',
         body: useMobileShell ? 'min-h-dvh flex flex-col px-4 py-4' : undefined
       }">

@@ -7,6 +7,7 @@ import {
 } from '~~/server/utils/analytics';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { storyEventCreateSchema } from '~~/lib/domain/story';
+import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -19,6 +20,7 @@ export default defineEventHandler(async (event) => {
   const eventsCount = await countStoryEventsForUser(userId);
   await Promise.allSettled([
     syncAnalyticsUserProperties(userId),
+    armAcquisitionOffer(event, userId),
     ...(eventsCount === 1
       ? [captureServerAnalyticsEvent(userId, 'first_memory_saved', { source: 'story' })]
       : [])

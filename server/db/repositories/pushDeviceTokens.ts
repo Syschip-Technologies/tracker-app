@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { getDb } from '../client';
+import { executeD1Batch, getDb } from '../client';
 import { pushDeviceTokens } from '../schema';
 
 export type PushDevicePlatform = 'ios' | 'android' | 'unknown';
@@ -24,8 +24,7 @@ export async function upsertPushDeviceToken(userId: string, input: UpsertPushDev
   const db = getDb();
   const now = nowIso();
 
-  // Atomically revoke any existing association of this fcmToken to other users
-  await db
+  const revokePreviousOwner = db
     .update(pushDeviceTokens)
     .set({
       enabled: 0,
@@ -33,18 +32,7 @@ export async function upsertPushDeviceToken(userId: string, input: UpsertPushDev
       updatedAt: now
     })
     .where(and(eq(pushDeviceTokens.fcmToken, input.fcmToken), sql`${pushDeviceTokens.userId} != ${userId}`))
-    .run();
-
-  const existing = await db
-    .select({
-      createdAt: pushDeviceTokens.createdAt
-    })
-    .from(pushDeviceTokens)
-    .where(and(
-      eq(pushDeviceTokens.userId, userId),
-      eq(pushDeviceTokens.deviceId, input.deviceId)
-    ))
-    .get() as { createdAt: string } | undefined;
+    .toSQL();
 
   const payload = {
     userId,
@@ -54,13 +42,13 @@ export async function upsertPushDeviceToken(userId: string, input: UpsertPushDev
     provider: input.provider ?? 'fcm',
     appVersion: input.appVersion ?? null,
     enabled: 1,
-    createdAt: existing?.createdAt ?? now,
+    createdAt: now,
     updatedAt: now,
     lastSeenAt: now,
     revokedAt: null
   };
 
-  await db
+  const bindCurrentOwner = db
     .insert(pushDeviceTokens)
     .values(payload)
     .onConflictDoUpdate({
@@ -76,7 +64,11 @@ export async function upsertPushDeviceToken(userId: string, input: UpsertPushDev
         revokedAt: payload.revokedAt
       }
     })
-    .run();
+    .toSQL();
+
+  // D1 batches are transactional. A token can therefore never remain enabled
+  // for both the previous and current account between these two writes.
+  await executeD1Batch([revokePreviousOwner, bindCurrentOwner]);
 
   return payload;
 }
@@ -88,9 +80,11 @@ export async function revokePushDeviceToken(userId: string, input: RevokePushDev
 
   if (input.deviceId) {
     conditions.push(eq(pushDeviceTokens.deviceId, input.deviceId));
-  } else if (input.fcmToken) {
+  }
+  if (input.fcmToken) {
     conditions.push(eq(pushDeviceTokens.fcmToken, input.fcmToken));
-  } else {
+  }
+  if (!input.deviceId && !input.fcmToken) {
     return { revoked: false };
   }
 

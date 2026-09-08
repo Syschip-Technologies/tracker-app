@@ -1,6 +1,8 @@
 
 export interface BillingConfig {
   enabled: boolean;
+  operationsSecret: string;
+  acquisitionRolloutAt: string | null;
   quotaEnforcementEnabled: boolean;
   environment: 'development' | 'staging' | 'production' | 'test';
   channels: {
@@ -76,6 +78,8 @@ export function getBillingConfig(): BillingConfig {
 
   return {
     enabled: billingRuntime.enabled ?? (process.env.NUXT_BILLING_ENABLED === 'true'),
+    operationsSecret: billingRuntime.operationsSecret || envValue('BILLING_OPERATIONS_SECRET'),
+    acquisitionRolloutAt: billingRuntime.acquisitionRolloutAt || envValue('BILLING_ACQUISITION_ROLLOUT_AT') || null,
     quotaEnforcementEnabled: billingRuntime.quotaEnforcementEnabled ?? (process.env.NUXT_BILLING_QUOTA_ENFORCEMENT === 'true'),
     environment: env,
     channels: {

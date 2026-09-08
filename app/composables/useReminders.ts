@@ -8,10 +8,38 @@ import type {
 
 export function useReminders() {
   const api = useAppApi();
+  const user = useSupabaseUser();
   const schedules = useState<ReminderSchedule[]>('reminder_schedules', () => []);
   const settings = useState<ReminderAccountSettings | null>('reminder_settings', () => null);
   const isLoading = useState<boolean>('reminders_loading', () => false);
   const error = useState<string | null>('reminders_error', () => null);
+  const ownerUserId = useState<string | null>('reminders_owner_user_id', () => null);
+
+  const currentUserId = () => {
+    const current = user.value as { id?: string; sub?: string } | null;
+    return current?.id || current?.sub || null;
+  };
+
+  function resetReminderState() {
+    schedules.value = [];
+    settings.value = null;
+    isLoading.value = false;
+    error.value = null;
+  }
+
+  const initialUserId = currentUserId();
+  if (ownerUserId.value !== initialUserId) {
+    resetReminderState();
+    ownerUserId.value = initialUserId;
+  }
+
+  if (import.meta.client) {
+    watch(() => currentUserId(), (userId) => {
+      if (ownerUserId.value === userId) return;
+      resetReminderState();
+      ownerUserId.value = userId;
+    });
+  }
 
   async function fetchSchedules() {
     isLoading.value = true;
@@ -71,9 +99,11 @@ export function useReminders() {
     isLoading.value = true;
     error.value = null;
     try {
+      const current = schedules.value.find((schedule) => schedule.id === id);
+      if (!current) throw new Error('Reload reminders before editing this schedule');
       const res = await api.fetchApi<{ schedule: ReminderSchedule }>(`/api/reminders/schedules/${id}`, {
         method: 'PUT',
-        body: patch
+        body: { ...patch, expectedRevision: current.revision }
       });
       const idx = schedules.value.findIndex((s) => s.id === id);
       if (idx !== -1) {
@@ -120,13 +150,6 @@ export function useReminders() {
     } finally {
       isLoading.value = false;
     }
-  }
-
-  function resetReminderState() {
-    schedules.value = [];
-    settings.value = null;
-    isLoading.value = false;
-    error.value = null;
   }
 
   return {

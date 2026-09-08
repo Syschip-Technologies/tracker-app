@@ -35,9 +35,9 @@ CREATE TABLE IF NOT EXISTS billing_customers (
   account_created_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  PRIMARY KEY (environment, user_id),
-  UNIQUE (environment, app_user_id)
+  PRIMARY KEY (environment, user_id)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_customers_app_user_env ON billing_customers(environment, app_user_id);
 
 CREATE TABLE IF NOT EXISTS billing_entitlements (
   user_id TEXT NOT NULL,
@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS billing_entitlements (
   refresh_generation INTEGER NOT NULL DEFAULT 0,
   refresh_lease_token TEXT,
   refresh_lease_expires_at TEXT,
+  last_client_refresh_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (environment, user_id)
@@ -100,9 +101,9 @@ CREATE TABLE IF NOT EXISTS billing_webhook_inbox (
   processed_at TEXT,
   diagnostic_code TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  UNIQUE (provider, project_id, environment, event_id)
+  updated_at TEXT NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_inbox_identity ON billing_webhook_inbox(provider, project_id, environment, event_id);
 CREATE INDEX IF NOT EXISTS idx_billing_inbox_due ON billing_webhook_inbox(status, next_attempt_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_billing_inbox_app_user ON billing_webhook_inbox(environment, app_user_id);
 
@@ -138,15 +139,15 @@ CREATE TABLE IF NOT EXISTS billing_analytics_outbox (
   delivered_at TEXT,
   diagnostic_code TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  UNIQUE (environment, dedupe_key)
+  updated_at TEXT NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_analytics_dedupe ON billing_analytics_outbox(environment, dedupe_key);
 CREATE INDEX IF NOT EXISTS idx_billing_analytics_due ON billing_analytics_outbox(status, next_attempt_at, created_at);
 
 CREATE TABLE IF NOT EXISTS media_storage_objects (
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL,
-  pathname TEXT NOT NULL UNIQUE,
+  pathname TEXT NOT NULL,
   media_id TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('original', 'preview')),
   byte_size INTEGER CHECK (byte_size IS NULL OR byte_size >= 0),
@@ -157,15 +158,17 @@ CREATE TABLE IF NOT EXISTS media_storage_objects (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_media_storage_pathname ON media_storage_objects(pathname);
 CREATE INDEX IF NOT EXISTS idx_media_storage_user_status ON media_storage_objects(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_media_storage_media_id ON media_storage_objects(user_id, media_id);
+CREATE INDEX IF NOT EXISTS idx_media_user_created_at ON media(user_id, created_at);
 
 CREATE TABLE IF NOT EXISTS media_upload_reservations (
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL,
   batch_id TEXT,
   media_id TEXT NOT NULL,
-  pathname TEXT NOT NULL UNIQUE,
+  pathname TEXT NOT NULL,
   expected_bytes INTEGER NOT NULL CHECK (expected_bytes > 0),
   accepted_bytes INTEGER NOT NULL DEFAULT 0 CHECK (accepted_bytes >= 0),
   allowed_pathnames TEXT NOT NULL,
@@ -180,6 +183,7 @@ CREATE TABLE IF NOT EXISTS media_upload_reservations (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_media_reservations_pathname ON media_upload_reservations(pathname);
 CREATE INDEX IF NOT EXISTS idx_media_reservations_user_status ON media_upload_reservations(user_id, status, lease_expires_at);
 
 CREATE TRIGGER IF NOT EXISTS media_allocation_immutable BEFORE UPDATE OF user_id, original_pathname, thumb_pathname ON media
@@ -288,6 +292,7 @@ CREATE TABLE IF NOT EXISTS reminder_delivery_outbox (
   lease_expires_at TEXT,
   diagnostic_code TEXT,
   payload TEXT NOT NULL,
+  submitted_at TEXT,
   delivered_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -311,7 +316,7 @@ WHEN
       AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
       THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
   ), 0) = 0)
-  OR (NEW.kind = 'habit' AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'habit') >=
+  OR (NEW.kind = 'habit' AND NEW.enabled = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'habit' AND enabled = 1) >=
     COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
   OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
     SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -331,13 +336,20 @@ WHEN
 BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END;
 
 CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
-WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND NEW.kind IN ('weekly_reflection', 'custom', 'habit')
-  AND COALESCE((
+WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND (
+  (NEW.kind != 'resurfacing' AND COALESCE((
     SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
       AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
       AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
       THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-  ), 0) = 0
+  ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
+    SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
+      AND kind NOT IN ('habit', 'resurfacing') AND enabled=1
+  )))
+  OR (NEW.kind='habit' AND (SELECT count(*) FROM reminder_schedules
+    WHERE user_id=NEW.user_id AND kind='habit' AND enabled=1) >=
+    COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan='pro'), 0))
+)
 BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END;
 
 CREATE TRIGGER IF NOT EXISTS habits_active_quota_insert BEFORE INSERT ON habits

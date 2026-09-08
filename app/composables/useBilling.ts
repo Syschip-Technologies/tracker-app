@@ -1,167 +1,222 @@
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useAppApi } from './useAppApi';
-import { isCapacitorNativeRuntime } from '~~/app/utils/capacitorRuntime';
+import { getCapacitorNativePlatform, isCapacitorNativeRuntime } from '~~/app/utils/capacitorRuntime';
+import { createBillingSdk, type PurchaseChannel } from '~~/app/utils/billingSdk';
+import { createBillingSession, billingPurchaseFailure, type BillingOffer } from '~~/lib/domain/billingClient';
 import type { BillingStatusResponse, BillingCadence } from '~~/lib/domain/billing';
+
+type BillingRuntime = { session: ReturnType<typeof createBillingSession>; sdk: ReturnType<typeof createBillingSdk>; watching: boolean };
 
 export function useBilling() {
   const api = useAppApi();
   const config = useRuntimeConfig();
-
+  const user = useSupabaseUser();
+  const analytics = useAnalytics();
+  const app = useNuxtApp() as ReturnType<typeof useNuxtApp> & { billingRuntime?: BillingRuntime };
+  const runtime = app.billingRuntime ??= { session: createBillingSession(), sdk: createBillingSdk(), watching: false };
   const status = useState<BillingStatusResponse | null>('billing_status', () => null);
-  const isLoading = useState<boolean>('billing_loading', () => false);
-  const isPurchasing = useState<boolean>('billing_purchasing', () => false);
-  const isRestoring = useState<boolean>('billing_restoring', () => false);
+  const isLoading = useState('billing_loading', () => false);
+  const isPurchasing = useState('billing_purchasing', () => false);
+  const isRestoring = useState('billing_restoring', () => false);
+  const isCatalogLoading = useState('billing_catalog_loading', () => false);
+  const pendingPurchase = useState('billing_pending_purchase', () => false);
   const error = useState<string | null>('billing_error', () => null);
-
+  const offers = useState<BillingOffer[]>('billing_offers', () => []);
+  const channel: PurchaseChannel = isCapacitorNativeRuntime()
+    ? getCapacitorNativePlatform() === 'ios' ? 'apple' : 'google' : 'paddle';
   const isPro = computed(() => Boolean(status.value?.isPro));
-  const usage = computed(() => status.value?.usage ?? null);
-  const capabilities = computed(() => status.value?.capabilities ?? null);
+  const busy = computed(() => isPurchasing.value || isRestoring.value || isCatalogLoading.value);
+  const canPurchase = computed(() => status.value?.accessStatus === 'confirmed_free'
+    && status.value.purchaseChannels[channel].enabled && !pendingPurchase.value && !busy.value);
 
-  async function fetchStatus(forceRefresh = false) {
-    isLoading.value = true;
-    error.value = null;
-    try {
-      const endpoint = forceRefresh ? '/api/billing/refresh' : '/api/billing/status';
-      const result = await api.fetchApi<BillingStatusResponse>(endpoint, {
-        method: forceRefresh ? 'POST' : 'GET'
-      });
-      status.value = result;
-      return result;
-    } catch (err: any) {
-      error.value = err?.data?.message || err?.message || 'Failed to load billing status';
-      throw err;
-    } finally {
-      isLoading.value = false;
-    }
-  }
-
-  async function initSdk(appUserId: string) {
-    if (!import.meta.client) return;
-
-    if (isCapacitorNativeRuntime()) {
-      try {
-        const { Purchases } = await import('@revenuecat/purchases-capacitor');
-        const apiKey = (config.public as Record<string, any>).billing?.revenueCatPublicKey || '';
-        if (apiKey) {
-          await Purchases.configure({ apiKey, appUserID: appUserId });
-        }
-      } catch (err) {
-        console.warn('[billing] native SDK configuration failed:', err);
-      }
-    } else {
-      try {
-        const { Purchases } = await import('@revenuecat/purchases-js');
-        const apiKey = (config.public as Record<string, any>).billing?.revenueCatPublicKey || '';
-        if (apiKey) {
-          Purchases.configure(apiKey, appUserId);
-        }
-      } catch (err) {
-        console.warn('[billing] web SDK configuration failed:', err);
-      }
-    }
-  }
-
-  async function purchase(cadence: BillingCadence = 'annual') {
-    isPurchasing.value = true;
-    error.value = null;
-
-    try {
-      // 1. Get authenticated customer appUserId
-      const customer = await api.fetchApi<{ appUserId: string }>('/api/billing/customer');
-      await initSdk(customer.appUserId);
-
-      if (isCapacitorNativeRuntime()) {
-        const { Purchases } = await import('@revenuecat/purchases-capacitor');
-        const offerings = await Purchases.getOfferings();
-        const currentOffering = offerings.current;
-        if (!currentOffering) {
-          throw new Error('No subscription offerings currently available');
-        }
-
-        const pkg = cadence === 'annual'
-          ? (currentOffering.annual || currentOffering.availablePackages[0])
-          : (currentOffering.monthly || currentOffering.availablePackages[0]);
-
-        if (!pkg) {
-          throw new Error(`Package for ${cadence} subscription not found`);
-        }
-
-        await Purchases.purchasePackage({ aPackage: pkg });
-      } else {
-        const { Purchases } = await import('@revenuecat/purchases-js');
-        const offerings = await Purchases.getSharedInstance().getOfferings();
-        const currentOffering = offerings.current;
-        if (!currentOffering) {
-          throw new Error('No subscription offerings currently available');
-        }
-
-        const pkg = cadence === 'annual'
-          ? (currentOffering.annual || currentOffering.availablePackages[0])
-          : (currentOffering.monthly || currentOffering.availablePackages[0]);
-
-        if (!pkg) {
-          throw new Error(`Package for ${cadence} subscription not found`);
-        }
-
-        await Purchases.getSharedInstance().purchasePackage(pkg);
-      }
-
-      // 2. Reconcile with server
-      await fetchStatus(true);
-      return status.value;
-    } catch (err: any) {
-      // Check if user cancelled
-      if (err?.userCancelled || err?.code === '1' || /cancel/i.test(err?.message || '')) {
-        // User cancelled, do not treat as fatal error
-        return null;
-      }
-      error.value = err?.message || 'Purchase could not be completed';
-      throw err;
-    } finally {
-      isPurchasing.value = false;
-    }
-  }
-
-  async function restorePurchases() {
-    isRestoring.value = true;
-    error.value = null;
-
-    try {
-      if (isCapacitorNativeRuntime()) {
-        const { Purchases } = await import('@revenuecat/purchases-capacitor');
-        await Purchases.restorePurchases();
-      }
-      // Reconcile server
-      await fetchStatus(true);
-      return status.value;
-    } catch (err: any) {
-      error.value = err?.message || 'Failed to restore purchases';
-      throw err;
-    } finally {
-      isRestoring.value = false;
-    }
-  }
+  const currentUserId = () => {
+    const current = user.value as { id?: string; sub?: string } | null;
+    return current?.id || current?.sub || null;
+  };
 
   function resetBillingState() {
     status.value = null;
+    offers.value = [];
     isLoading.value = false;
     isPurchasing.value = false;
     isRestoring.value = false;
+    isCatalogLoading.value = false;
+    pendingPurchase.value = false;
     error.value = null;
+    useState<boolean>('billing_contextual_paywall_open', () => false).value = false;
+    useState<unknown>('billing_contextual_paywall_reason', () => null).value = null;
   }
 
-  return {
-    status,
-    isLoading,
-    isPurchasing,
-    isRestoring,
-    error,
-    isPro,
-    usage,
-    capabilities,
-    fetchStatus,
-    purchase,
-    restorePurchases,
-    resetBillingState
-  };
+  function syncOwner() {
+    if (runtime.session.setOwner(currentUserId())) {
+      resetBillingState();
+      // Do not change the SDK identity while an old account's store sheet is open.
+      void runtime.session.serial(() => runtime.sdk.reset()).catch(() => undefined);
+    }
+  }
+  syncOwner();
+  if (import.meta.client && !runtime.watching) {
+    runtime.watching = true;
+    app.runWithContext(() => watch(currentUserId, syncOwner, { flush: 'sync' }));
+  }
+  const guard = () => { syncOwner(); return runtime.session.capture(); };
+
+  async function fetchStatus(forceRefresh = false, timeoutMs = 10_000) {
+    const current = guard();
+    isLoading.value = true;
+    try {
+      const result = await api.fetchApi<BillingStatusResponse>(forceRefresh ? '/api/billing/refresh' : '/api/billing/status', {
+        method: forceRefresh ? 'POST' : 'GET', signal: AbortSignal.timeout(timeoutMs)
+      });
+      current();
+      status.value = result;
+      if (result.isPro) pendingPurchase.value = false;
+      return result;
+    } catch (cause) {
+      current();
+      error.value = 'Purchases could not be verified. Check your connection and retry.';
+      throw cause;
+    } finally {
+      try { current(); isLoading.value = false; } catch { /* old account */ }
+    }
+  }
+
+  async function configureSdk(current: () => void) {
+    current();
+    const customer = await api.fetchApi<{ appUserId: string; products: Record<PurchaseChannel, Record<BillingCadence, string>> }>('/api/billing/customer');
+    current();
+    const keys = config.public.billing;
+    const apiKey = channel === 'paddle' ? keys.revenueCatWebKey : channel === 'apple' ? keys.revenueCatIosKey : keys.revenueCatAndroidKey;
+    await runtime.sdk.configure(channel, apiKey, customer.appUserId, () => {
+      try { current(); void fetchStatus(true).catch(() => undefined); } catch { /* old listener */ }
+    });
+    current();
+    return customer.products[channel];
+  }
+
+  async function loadOffers() {
+    if (!import.meta.client || busy.value) return;
+    const current = guard();
+    isCatalogLoading.value = true;
+    error.value = null;
+    try {
+      return await runtime.session.serial(async () => {
+        current();
+        const latest = await fetchStatus();
+        current();
+        if (!latest.purchaseChannels[channel].enabled) throw new Error('Subscriptions are not available on this platform yet. Your history remains available.');
+        const catalog = await configureSdk(current);
+        const loaded = await runtime.sdk.loadOffers(catalog);
+        current();
+        offers.value = loaded;
+        return loaded;
+      });
+    } catch (cause) {
+      current();
+      error.value = cause instanceof Error ? cause.message : 'Subscription prices could not load. Try again.';
+      offers.value = [];
+    } finally {
+      try { current(); isCatalogLoading.value = false; } catch { /* old account */ }
+    }
+  }
+
+  async function reconcilePurchase(current: () => void) {
+    pendingPurchase.value = true;
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      current();
+      try {
+        const result = await fetchStatus(true, Math.max(1, Math.min(10_000, deadline - Date.now())));
+        current();
+        if (result.isPro) return result;
+      } catch { current(); }
+      if (Date.now() + 3_000 >= deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+    }
+    current();
+    error.value = 'Purchase received. Access is still syncing; use Refresh purchases to retry. Do not purchase again.';
+    return status.value;
+  }
+
+  async function transact(cadence?: BillingCadence) {
+    if (!import.meta.client || busy.value) return null;
+    if (cadence && (!canPurchase.value || !offers.value.some((offer) => offer.cadence === cadence))) return null;
+    const current = guard();
+    const loading = cadence ? isPurchasing : isRestoring;
+    loading.value = true;
+    error.value = null;
+    let submitted = false;
+    try {
+      return await runtime.session.serial(async () => {
+        current();
+        await configureSdk(current);
+        current();
+        if (cadence) {
+          const latest = await fetchStatus(true);
+          current();
+          if (latest.accessStatus !== 'confirmed_free') return latest;
+          const offer = offers.value.find((item) => item.cadence === cadence);
+          analytics.capture('purchase_started', { platform: channel, cadence, product_id: offer?.productId,
+            offering_id: offer?.offeringId, eligible_trial: Boolean(offer?.trial) });
+          submitted = true;
+          pendingPurchase.value = true;
+          await runtime.sdk.purchase(cadence);
+        } else await runtime.sdk.restore();
+        current();
+        if (!cadence) {
+          const restored = await fetchStatus(true);
+          current();
+          if (!restored.isPro) error.value = 'No active purchase is verified for this account. If it belongs to another All My Days account, sign in there or contact support; do not buy again.';
+          else analytics.capture('purchase_restored', { platform: channel, provider: restored.source, cadence: restored.cadence });
+          return restored;
+        }
+        return await reconcilePurchase(current);
+      });
+    } catch (cause) {
+      current();
+      const kind = billingPurchaseFailure(cause);
+      if (kind === 'cancelled') { pendingPurchase.value = false; return null; }
+      if (kind === 'pending') {
+        pendingPurchase.value = true;
+        error.value = 'Payment is pending approval. No additional purchase is needed. Refresh purchases after approval.';
+        analytics.capture('purchase_pending', { platform: channel, cadence: cadence ?? null });
+        return null;
+      }
+      error.value = kind === 'account_mismatch'
+        ? 'This purchase belongs to another All My Days account. Sign in to the original account or contact support; do not buy again.'
+        : 'The purchase could not be completed. Check your connection and refresh purchases before trying again.';
+      if (kind === 'account_mismatch') pendingPurchase.value = false;
+      else if (submitted) error.value = 'The store outcome is not confirmed. Refresh purchases before attempting another charge; contact support if it remains unresolved.';
+      analytics.capture('purchase_failed', { platform: channel, cadence: cadence ?? null, reason: kind });
+      throw cause;
+    } finally {
+      try { current(); loading.value = false; } catch { /* old account */ }
+    }
+  }
+
+  async function manageSubscription(source: PurchaseChannel) {
+    const current = guard();
+    error.value = null;
+    if (!status.value?.subscriptions.some((subscription) => subscription.source === source)) return;
+    if (channel !== 'paddle' && source !== channel) {
+      error.value = `This subscription is managed through ${source === 'paddle' ? 'your Paddle receipt on the web' : source === 'apple' ? 'Apple subscription settings' : 'Google Play subscriptions'}. Use that source to change or cancel it.`;
+      return;
+    }
+    try {
+      const url = source === 'apple' ? 'https://apps.apple.com/account/subscriptions'
+        : source === 'google' ? 'https://play.google.com/store/account/subscriptions'
+          : await runtime.session.serial(async () => { await configureSdk(current); return runtime.sdk.webManagementUrl(); });
+      current();
+      if (channel === 'paddle') window.open(url, '_blank', 'noopener,noreferrer');
+      else await (await import('@capacitor/browser')).Browser.open({ url });
+    } catch (cause) {
+      current();
+      error.value = cause instanceof Error ? cause.message : 'Open the subscription settings for the purchasing source.';
+    }
+  }
+
+  return { status, isLoading, isPurchasing, isRestoring, isCatalogLoading, pendingPurchase, error, offers, canPurchase, channel,
+    isPro, usage: computed(() => status.value?.usage ?? null), capabilities: computed(() => status.value?.capabilities ?? null),
+    fetchStatus, loadOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
+    restorePurchases: () => transact(), manageSubscription, resetBillingState };
 }

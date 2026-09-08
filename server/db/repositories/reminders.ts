@@ -1,14 +1,14 @@
 import crypto from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { createError } from 'h3';
-import { getDb } from '../client';
+import { executeD1Batch, getDb } from '../client';
 import {
   habits,
   reminderAccountSettings,
   reminderDeliveryOutbox,
   reminderSchedules
 } from '../schema';
-import { getProjectedPlan } from './billing';
+import { getAccountBillingStatus } from '~~/server/utils/entitlements';
 import { fetchLegacyReminderPreference } from './userPreferences';
 import { PLAN_LIMITS, type PlanId } from '~~/lib/domain/billing';
 import {
@@ -40,6 +40,7 @@ export interface CreateScheduleInput {
 }
 
 export interface UpdateScheduleInput {
+  expectedRevision?: number;
   title?: string | null;
   destination?: ReminderDestination;
   time?: string;
@@ -92,6 +93,23 @@ function defaultDestination(kind: ReminderKind): ReminderDestination {
   if (kind === 'habit') return 'habits';
   if (kind === 'weekly_reflection' || kind === 'resurfacing') return 'story';
   return 'home';
+}
+
+function billingUnavailable(): never {
+  throw createError({
+    statusCode: 503,
+    statusMessage: 'Billing verification is temporarily unavailable',
+    data: { code: 'billing_unavailable', message: 'Retry billing verification before enabling this reminder.' }
+  });
+}
+
+async function expansionPlan(userId: string, advanced: boolean): Promise<PlanId> {
+  const status = await getAccountBillingStatus(userId);
+  if (advanced && status.plan !== 'pro'
+    && (status.accessStatus === 'verification_unavailable' || status.accessStatus === 'purchase_pending')) {
+    billingUnavailable();
+  }
+  return status.plan;
 }
 
 function assertScheduleShape(input: {
@@ -175,7 +193,7 @@ function databaseMessage(error: unknown) {
 
 async function countSchedules(userId: string, kind: ReminderKind) {
   const condition = kind === 'habit'
-    ? sql`${reminderSchedules.kind} = 'habit'`
+    ? sql`${reminderSchedules.kind} = 'habit' AND ${reminderSchedules.enabled} = 1`
     : sql`${reminderSchedules.kind} NOT IN ('habit', 'resurfacing')`;
   const row = await getDb().select({ count: sql<number>`count(*)` })
     .from(reminderSchedules)
@@ -206,37 +224,29 @@ export async function ensureReminderAccountSettings(userId: string): Promise<Rem
     ? legacy.storyTimeZone
     : 'UTC';
   const now = nowIso();
-  await db.insert(reminderAccountSettings).values({
+  const settingsInsert = db.insert(reminderAccountSettings).values({
     userId,
     deliveryOptIn: 0,
     timezone,
     legacyMigratedAt: now,
     createdAt: now,
     updatedAt: now
-  }).onConflictDoNothing().run();
+  }).onConflictDoNothing().toSQL();
 
+  const statements = [];
   if (legacy.present) {
     const time = validateScheduleTime(legacy.time).valid ? legacy.time : '20:00';
-    await db.insert(reminderSchedules).values({
-      id: crypto.randomUUID(),
-      userId,
-      kind: 'checkin',
-      habitId: null,
-      title: null,
-      destination: 'journal',
-      time,
-      daysOfWeek: JSON.stringify(EVERY_DAY),
-      timezone,
-      enabled: 0,
-      pausedDueToDowngrade: 0,
-      revision: 1,
-      nextDueUtc: calculateNextDueUtc(time, [...EVERY_DAY], timezone),
-      createdAt: now,
-      updatedAt: now
-    }).onConflictDoNothing().run().catch((error) => {
-      if (!databaseMessage(error).includes('quota_exceeded:reminder_schedules')) throw error;
+    statements.push({
+      sql: `INSERT INTO reminder_schedules
+        (id, user_id, kind, destination, time, days_of_week, timezone, enabled, revision, next_due_utc, created_at, updated_at)
+        SELECT ?, ?, 'checkin', 'journal', ?, ?, ?, 0, 1, ?, ?, ?
+        WHERE NOT EXISTS (SELECT 1 FROM reminder_account_settings WHERE user_id=?)
+          AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind NOT IN ('habit', 'resurfacing'))`,
+      params: [crypto.randomUUID(), userId, time, JSON.stringify(EVERY_DAY), timezone,
+        calculateNextDueUtc(time, [...EVERY_DAY], timezone), now, now, userId, userId]
     });
   }
+  await executeD1Batch([...statements, settingsInsert]);
 
   row = await db.select().from(reminderAccountSettings)
     .where(eq(reminderAccountSettings.userId, userId)).get();
@@ -258,16 +268,31 @@ export async function updateReminderAccountSettings(
     throw createError({ statusCode: 400, statusMessage: 'Select a valid IANA timezone.' });
   }
   const now = nowIso();
-  await getDb().update(reminderAccountSettings).set({
-    deliveryOptIn: input.deliveryOptIn === undefined ? (current.deliveryOptIn ? 1 : 0) : (input.deliveryOptIn ? 1 : 0),
-    timezone,
+  const db = getDb();
+  const statements = [db.update(reminderAccountSettings).set({
+    ...(input.deliveryOptIn === undefined ? {} : { deliveryOptIn: input.deliveryOptIn ? 1 : 0 }),
+    ...(input.timezone === undefined ? {} : { timezone }),
     updatedAt: now
-  }).where(eq(reminderAccountSettings.userId, userId)).run();
-  return {
-    deliveryOptIn: input.deliveryOptIn ?? current.deliveryOptIn,
-    timezone,
-    legacyMigratedAt: current.legacyMigratedAt
-  };
+  }).where(eq(reminderAccountSettings.userId, userId)).toSQL()];
+  if (input.timezone !== undefined && timezone !== current.timezone) {
+    const schedules = await listReminderSchedules(userId);
+    for (const schedule of schedules) {
+      statements.push(db.update(reminderSchedules).set({
+        timezone, revision: sql`${reminderSchedules.revision} + 1`, updatedAt: now,
+        nextDueUtc: calculateNextDueUtc(schedule.time, schedule.daysOfWeek, timezone)
+      }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, schedule.id),
+        eq(reminderSchedules.revision, schedule.revision))).toSQL());
+    }
+  }
+  if (input.deliveryOptIn === false || timezone !== current.timezone) {
+    statements.push(db.update(reminderDeliveryOutbox).set({
+      status: 'suppressed', diagnosticCode: 'account_settings_changed', updatedAt: now
+    }).where(and(eq(reminderDeliveryOutbox.userId, userId),
+      sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
+      sql`${reminderDeliveryOutbox.submittedAt} IS NULL`)).toSQL());
+  }
+  await executeD1Batch(statements);
+  return ensureReminderAccountSettings(userId);
 }
 
 export async function listReminderSchedules(userId: string): Promise<ReminderSchedule[]> {
@@ -287,7 +312,7 @@ export async function getReminderSchedule(userId: string, id: string): Promise<R
 export async function createReminderSchedule(userId: string, input: CreateScheduleInput): Promise<ReminderSchedule> {
   await ensureReminderAccountSettings(userId);
   const db = getDb();
-  const plan = await getProjectedPlan(userId);
+  const plan = await expansionPlan(userId, isAdvanced(input.kind));
   const days = normalizedDays(input.daysOfWeek);
   const destination = input.destination ?? defaultDestination(input.kind);
   assertScheduleShape({ ...input, destination, daysOfWeek: days });
@@ -301,7 +326,7 @@ export async function createReminderSchedule(userId: string, input: CreateSchedu
 
   const used = await countSchedules(userId, input.kind);
   const limit = input.kind === 'habit' ? PLAN_LIMITS[plan].maxHabitSchedules : PLAN_LIMITS[plan].maxAccountSchedules;
-  if (input.kind !== 'resurfacing' && used >= limit) quotaError(plan, input.kind, used);
+  if (input.kind !== 'resurfacing' && (input.kind !== 'habit' || input.enabled === true) && used >= limit) quotaError(plan, input.kind, used);
 
   const id = crypto.randomUUID();
   const now = nowIso();
@@ -338,6 +363,10 @@ export async function updateReminderSchedule(
 ): Promise<ReminderSchedule> {
   const existing = await getReminderSchedule(userId, id);
   if (!existing) throw createError({ statusCode: 404, statusMessage: 'Schedule not found' });
+  if (patch.expectedRevision !== undefined && patch.expectedRevision !== existing.revision) {
+    throw createError({ statusCode: 409, data: { code: 'reminder_revision_conflict' },
+      statusMessage: 'This reminder changed elsewhere. Reload it before saving again.' });
+  }
   const next = {
     ...existing,
     title: patch.title === undefined ? existing.title : patch.title,
@@ -349,7 +378,7 @@ export async function updateReminderSchedule(
   };
   assertScheduleShape(next);
 
-  const plan = await getProjectedPlan(userId);
+  const plan = await expansionPlan(userId, next.enabled && !existing.enabled && isAdvanced(existing.kind));
   if (next.enabled && !existing.enabled && isAdvanced(existing.kind) && plan !== 'pro') {
     quotaError(plan, existing.kind, await countSchedules(userId, existing.kind));
   }
@@ -361,7 +390,7 @@ export async function updateReminderSchedule(
 
   const now = nowIso();
   try {
-    await getDb().update(reminderSchedules).set({
+    const updated = await getDb().update(reminderSchedules).set({
       title: next.title?.trim() || null,
       destination: next.destination,
       time: next.time,
@@ -369,10 +398,13 @@ export async function updateReminderSchedule(
       timezone: next.timezone,
       enabled: next.enabled ? 1 : 0,
       pausedDueToDowngrade: patch.enabled === undefined ? (existing.pausedDueToDowngrade ? 1 : 0) : 0,
-      revision: existing.revision + 1,
+      revision: (patch.expectedRevision ?? existing.revision) + 1,
       nextDueUtc: calculateNextDueUtc(next.time, next.daysOfWeek, next.timezone),
       updatedAt: now
-    }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id))).run();
+    }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id),
+      eq(reminderSchedules.revision, patch.expectedRevision ?? existing.revision))).returning({ id: reminderSchedules.id }).get();
+    if (!updated) throw createError({ statusCode: 409, data: { code: 'reminder_revision_conflict' },
+      statusMessage: 'This reminder changed elsewhere. Reload it before saving again.' });
   } catch (error) {
     await mapCreateError(error, userId, plan, existing.kind);
   }

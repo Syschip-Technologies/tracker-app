@@ -71,7 +71,7 @@ Required Android setup:
 Required iOS setup:
 
 - Create the matching Firebase iOS app for bundle id `co.allmydays.app`.
-- Add the Firebase iOS config file in Xcode when the Firebase app is ready.
+- Add `GoogleService-Info.plist` to the App target in Xcode when the Firebase app is ready.
 - In Apple Developer/Xcode, enable Push Notifications for the app id.
 - Create/upload an APNs key or certificate to Firebase Cloud Messaging.
 - Keep `ios/App/App/App.entitlements` in development until release signing is ready, then switch `aps-environment` to `production` for release builds.
@@ -86,22 +86,11 @@ FCM_PRIVATE_KEY=<firebase-service-account-private-key-with-newlines-or-\n-escape
 
 Missing FCM secrets disable server sends without breaking web builds, mobile generation, local development, or Capacitor sync.
 
-Dev-only push test:
-
-```bash
-curl -X POST http://127.0.0.1:3104/api/dev/push-test \
-  -H 'content-type: application/json' \
-  -d '{"token":"<device-fcm-token>"}'
-```
-
-This route is hidden outside development.
-
 ## Native Verification
 
 ```bash
-pnpm mobile:generate
-pnpm mobile:sync
-./scripts/agent mobile w4 android-bundled
+NUXT_PUBLIC_MOBILE_API_ORIGIN=https://<qualified-api-origin> pnpm mobile:sync
+./scripts/agent mobile <slot> android-bundled
 ```
 
 Useful checks:
@@ -111,9 +100,11 @@ Useful checks:
 - Login/session persists across app restart without `tracker.auth.native.session.v1`.
 - Camera/photo and notification permission prompts appear only after user-initiated actions.
 - Sign-out revokes the current device token where available.
+- Reminder taps open their validated journal, habit, Story, or home destination while signed in.
+- Background and terminated-app FCM delivery is qualified on both platforms before enabling server dispatch.
 
 ## Deferred Risks
 
-- App icons, final splash art, signing, TestFlight, Play Store setup, final reminder scheduling/copy, and full mobile navigation are intentionally out of scope.
+- App icons, final splash art, signing, TestFlight, Play Store setup, and full mobile navigation remain separate release work.
 - The current mobile bundle still includes broad app code; later passes should reduce native bundle size and convert mobile screens deliberately.
 - Native verification requires local Xcode/iOS simulator and Android SDK/emulator/device availability.

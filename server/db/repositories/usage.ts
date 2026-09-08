@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, eq, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, lte, or, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
@@ -9,10 +9,17 @@ import {
   mediaUploadReservations
 } from '../schema';
 import { BILLING_POLICY_VERSION } from '~~/lib/domain/billing';
-import { MEDIA_PREVIEW_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES } from '~~/lib/domain/media';
+import {
+  MEDIA_IMAGE_MAX_BYTES,
+  MEDIA_PREVIEW_MAX_BYTES,
+  MEDIA_VIDEO_MAX_BYTES,
+  isImageMediaContentType,
+  isVideoMediaContentType
+} from '~~/lib/domain/media';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
-import { mapQuotaError } from '~~/server/utils/entitlements';
+import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import { setMediaAccountingState, syncBillingRuntimeProjection } from './billing';
+import { headMediaBlob } from '~~/server/utils/blobMedia';
 
 const DEFAULT_LEASE_DURATION_MS = 60 * 60 * 1000;
 const MAX_RESERVATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -56,22 +63,52 @@ async function ensureMediaAccountingReady(userId: string) {
     billingUnavailable('Media accounting is temporarily locked for reconciliation. Retry shortly.');
   }
 
-  const rows = await getDb().select({
-    originalPathname: media.originalPathname,
-    originalBytes: media.originalBytes,
-    thumbPathname: media.thumbPathname,
-    thumbBytes: media.thumbBytes
-  }).from(media).where(eq(media.userId, userId)).all();
-  const hasUnknownBytes = rows.some((row) => (
-    (row.originalPathname && row.originalBytes == null)
-    || (row.thumbPathname && row.thumbBytes == null)
-  ));
-  if (hasUnknownBytes) {
+  const unknown = await getDb().select({ count: sql<number>`count(*)` }).from(media).where(and(
+    eq(media.userId, userId),
+    sql`(${media.originalBytes} IS NULL OR ${media.originalBytes} < 0 OR ${media.thumbBytes} IS NULL OR ${media.thumbBytes} < 0)`
+  )).get();
+  if ((unknown?.count ?? 0) > 0) {
     billingUnavailable('Existing media sizes must be reconciled before another upload can start.');
   }
-
-  await backfillMediaStorage(userId);
-  await setMediaAccountingState(userId, 'ready');
+  const now = nowIso();
+  await executeD1Batch([
+    {
+      sql: `INSERT OR IGNORE INTO billing_access_projection
+        (user_id, environment, plan, entitlement_generation, policy_version, media_accounting_state, updated_at)
+        VALUES (?, ?, 'free', 0, ?, 'pending', ?)`,
+      params: [userId, getBillingConfig().environment, BILLING_POLICY_VERSION, now]
+    },
+    {
+      sql: `INSERT OR IGNORE INTO media_storage_objects
+        (id, user_id, pathname, media_id, role, byte_size, status, delete_attempts, created_at, updated_at)
+        SELECT lower(hex(randomblob(16))), user_id, original_pathname, id, 'original', original_bytes,
+          'stored', 0, created_at, ? FROM media WHERE user_id=? AND original_bytes IS NOT NULL AND original_bytes >= 0`,
+      params: [now, userId]
+    },
+    {
+      sql: `INSERT OR IGNORE INTO media_storage_objects
+        (id, user_id, pathname, media_id, role, byte_size, status, delete_attempts, created_at, updated_at)
+        SELECT lower(hex(randomblob(16))), user_id, thumb_pathname, id, 'preview', thumb_bytes,
+          'stored', 0, created_at, ? FROM media WHERE user_id=? AND thumb_bytes IS NOT NULL AND thumb_bytes >= 0`,
+      params: [now, userId]
+    },
+    {
+      sql: `UPDATE billing_access_projection SET media_accounting_state='ready', updated_at=?
+        WHERE user_id=? AND media_accounting_state='pending' AND NOT EXISTS (
+          SELECT 1 FROM media m WHERE m.user_id=? AND (
+            NOT EXISTS (SELECT 1 FROM media_storage_objects o WHERE o.pathname=m.original_pathname
+              AND o.user_id=m.user_id AND o.media_id=m.id AND o.role='original' AND o.byte_size=m.original_bytes)
+            OR NOT EXISTS (SELECT 1 FROM media_storage_objects o WHERE o.pathname=m.thumb_pathname
+              AND o.user_id=m.user_id AND o.media_id=m.id AND o.role='preview' AND o.byte_size=m.thumb_bytes)
+          ))`,
+      params: [now, userId, userId]
+    }
+  ]);
+  const initialized = await getDb().select({ state: billingAccessProjection.mediaAccountingState })
+    .from(billingAccessProjection).where(eq(billingAccessProjection.userId, userId)).get();
+  if (initialized?.state !== 'ready') {
+    billingUnavailable('Existing media ownership could not be reconciled automatically. Retry after operator review.');
+  }
 }
 
 export interface CreateReservationArgs {
@@ -79,6 +116,7 @@ export interface CreateReservationArgs {
   batchId?: string | null;
   mediaId: string;
   expectedBytes: number;
+  contentType: string;
   allowedPathnames: string[];
   leaseDurationMs?: number;
 }
@@ -94,7 +132,14 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
   const pathname = uniquePathnames[0]!;
   assertReservationPath(args.userId, args.mediaId, pathname);
   const filename = pathname.split('/').at(-1) || '';
-  const maxBytes = filename.startsWith('thumb.') ? MEDIA_PREVIEW_MAX_BYTES : MEDIA_VIDEO_MAX_BYTES;
+  const isPreview = filename.startsWith('thumb.');
+  const supportedContentType = isImageMediaContentType(args.contentType) || isVideoMediaContentType(args.contentType);
+  if (!supportedContentType || (isPreview && !isImageMediaContentType(args.contentType))) {
+    throw createError({ statusCode: 400, statusMessage: 'Unsupported media reservation content type' });
+  }
+  const maxBytes = isPreview
+    ? MEDIA_PREVIEW_MAX_BYTES
+    : isVideoMediaContentType(args.contentType) ? MEDIA_VIDEO_MAX_BYTES : MEDIA_IMAGE_MAX_BYTES;
   if (!filename.startsWith('thumb.') && !filename.startsWith('original.')) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported media reservation pathname' });
   }
@@ -102,6 +147,7 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
     throw createError({ statusCode: 413, statusMessage: 'Reserved media object exceeds the file safety limit' });
   }
   await ensureMediaAccountingReady(args.userId);
+  await assertQuotaAvailable(args.userId, 'storage_bytes', args.expectedBytes);
 
   const db = getDb();
   const conflictingObject = await db.select({
@@ -134,7 +180,7 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
       allowedPathnames: JSON.stringify([pathname]),
       status: 'active',
       uploadId: null,
-      contentType: null,
+      contentType: args.contentType,
       partsJson: '{}',
       leaseExpiresAt,
       absoluteExpiresAt,
@@ -183,6 +229,9 @@ export async function bindMediaMultipartUpload(args: {
   if (!reservation) throw createError({ statusCode: 409, statusMessage: 'Upload reservation expired' });
   if (reservation.uploadId && reservation.uploadId !== args.uploadId) {
     throw createError({ statusCode: 409, statusMessage: 'Upload reservation is already bound' });
+  }
+  if (reservation.contentType && reservation.contentType !== args.contentType) {
+    throw createError({ statusCode: 409, statusMessage: 'Upload content type does not match its reservation' });
   }
   const now = nowIso();
   await getDb().update(mediaUploadReservations).set({
@@ -534,45 +583,96 @@ export async function markReservationCleanupComplete(id: string, revision: numbe
   )).run();
 }
 
-export async function backfillMediaStorage(userId?: string, options: { dryRun?: boolean } = {}) {
+export async function backfillMediaStorage(userId: string, options: {
+  dryRun?: boolean;
+  cursor?: string | null;
+  limit?: number;
+  finalize?: boolean;
+  resolveMetadata?: (pathname: string, contentType?: string | null) => Promise<{ size: number } | null>;
+} = {}) {
   const db = getDb();
   const now = nowIso();
+  // Unknown rows may produce four D1 statements (two objects plus recovered sizes).
+  // Keep each batch below D1's conservative 100-statement operational ceiling.
+  const limit = Math.max(1, Math.min(25, Math.trunc(options.limit ?? 25)));
+  if (!options.dryRun && !options.cursor) await setMediaAccountingState(userId, 'locked');
   const rows = await db.select().from(media)
-    .where(userId ? eq(media.userId, userId) : sql`1 = 1`).all();
+    .where(and(eq(media.userId, userId), options.cursor ? gt(media.id, options.cursor) : undefined))
+    .orderBy(asc(media.id)).limit(limit + 1).all();
+  const page = rows.slice(0, limit);
+  const hasMore = rows.length > limit;
   let knownObjects = 0;
   let unknownObjects = 0;
+  let missingObjects = 0;
   let totalBytes = 0;
   const statements: Array<{ sql: string; params: unknown[] }> = [];
+  const resolveMetadata = options.resolveMetadata ?? headMediaBlob;
 
-  for (const item of rows) {
+  for (const item of page) {
     for (const object of [
-      { pathname: item.originalPathname, bytes: item.originalBytes, role: 'original' },
-      { pathname: item.thumbPathname, bytes: item.thumbBytes, role: 'preview' }
+      { pathname: item.originalPathname, bytes: item.originalBytes, contentType: item.originalContentType, role: 'original' },
+      { pathname: item.thumbPathname, bytes: item.thumbBytes, contentType: item.thumbContentType, role: 'preview' }
     ] as const) {
       if (!object.pathname) continue;
-      if (object.bytes == null || object.bytes < 0) {
+      let byteSize = object.bytes;
+      if (byteSize == null || byteSize < 0) {
+        const metadata = await resolveMetadata(object.pathname, object.contentType);
+        byteSize = metadata?.size ?? null;
+      }
+      if (byteSize == null || byteSize < 0) {
         unknownObjects += 1;
+        missingObjects += 1;
         continue;
       }
       knownObjects += 1;
-      totalBytes += object.bytes;
+      totalBytes += byteSize;
       statements.push({
         sql: `INSERT OR IGNORE INTO media_storage_objects
           (id, user_id, pathname, media_id, role, byte_size, status, delete_attempts, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, 'stored', 0, ?, ?)`,
-        params: [crypto.randomUUID(), item.userId, object.pathname, item.id, object.role, object.bytes, item.createdAt || now, now]
+        params: [crypto.randomUUID(), item.userId, object.pathname, item.id, object.role, byteSize, item.createdAt || now, now]
       });
+      if (object.bytes == null || object.bytes < 0) {
+        statements.push({
+          sql: `UPDATE media SET ${object.role === 'original' ? 'original_bytes' : 'thumb_bytes'}=?
+            WHERE user_id=? AND id=? AND ${object.role === 'original' ? 'original_pathname' : 'thumb_pathname'}=?
+              AND ${object.role === 'original' ? 'original_bytes' : 'thumb_bytes'} IS NULL`,
+          params: [byteSize, userId, item.id, object.pathname]
+        });
+      }
     }
   }
 
   if (!options.dryRun && statements.length) await executeD1Batch(statements);
-  if (!options.dryRun && userId && unknownObjects === 0) await setMediaAccountingState(userId, 'ready');
+  const nextCursor = hasMore ? page.at(-1)!.id : null;
+  if (!options.dryRun && options.finalize && !hasMore && unknownObjects === 0) {
+    const mismatch = await db.select({ count: sql<number>`count(*)` }).from(media).where(and(
+      eq(media.userId, userId),
+      sql`NOT EXISTS (SELECT 1 FROM media_storage_objects o WHERE o.pathname=${media.originalPathname}
+        AND o.user_id=${media.userId} AND o.media_id=${media.id} AND o.role='original' AND o.byte_size=${media.originalBytes})
+        OR NOT EXISTS (SELECT 1 FROM media_storage_objects o WHERE o.pathname=${media.thumbPathname}
+        AND o.user_id=${media.userId} AND o.media_id=${media.id} AND o.role='preview' AND o.byte_size=${media.thumbBytes})`
+    )).get();
+    if ((mismatch?.count ?? 0) === 0) await setMediaAccountingState(userId, 'ready');
+  }
+  const [referenced, accounted] = await Promise.all([
+    db.select({ bytes: sql<number>`coalesce(sum(coalesce(${media.originalBytes}, 0) + coalesce(${media.thumbBytes}, 0)), 0)` })
+      .from(media).where(eq(media.userId, userId)).get(),
+    db.select({ bytes: sql<number>`coalesce(sum(${mediaStorageObjects.byteSize}), 0)` })
+      .from(mediaStorageObjects).where(and(eq(mediaStorageObjects.userId, userId),
+        sql`${mediaStorageObjects.status} IN ('stored', 'pending_delete', 'cleanup_pending')`)).get()
+  ]);
   return {
-    scanned: rows.length,
+    scanned: page.length,
     knownObjects,
     unknownObjects,
-    inserted: options.dryRun ? 0 : knownObjects,
+    missingObjects,
+    processedObjects: options.dryRun ? 0 : knownObjects,
     totalBytes,
+    nextCursor,
+    referencedKnownBytes: referenced?.bytes ?? 0,
+    accountedBytes: accounted?.bytes ?? 0,
+    aggregateDifferenceBytes: (accounted?.bytes ?? 0) - (referenced?.bytes ?? 0),
     policyVersion: BILLING_POLICY_VERSION,
     environment: getBillingConfig().environment,
     dryRun: Boolean(options.dryRun)

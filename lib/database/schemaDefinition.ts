@@ -474,8 +474,7 @@ export const expectedSchema = {
       account_created_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      PRIMARY KEY (environment, user_id),
-      UNIQUE (environment, app_user_id)
+      PRIMARY KEY (environment, user_id)
     )`
   },
   billing_entitlements: {
@@ -484,7 +483,7 @@ export const expectedSchema = {
       'trial_starts_at', 'trial_ends_at', 'current_period_starts_at',
       'current_period_ends_at', 'grace_ends_at', 'billing_issue_at', 'cancel_at_period_end',
       'pending_sync', 'last_event_at', 'last_verified_at', 'verified_project_id',
-      'refresh_generation', 'refresh_lease_token', 'refresh_lease_expires_at', 'created_at', 'updated_at'
+      'refresh_generation', 'refresh_lease_token', 'refresh_lease_expires_at', 'last_client_refresh_at', 'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE billing_entitlements (
       user_id TEXT NOT NULL,
@@ -510,6 +509,7 @@ export const expectedSchema = {
       refresh_generation INTEGER NOT NULL DEFAULT 0,
       refresh_lease_token TEXT,
       refresh_lease_expires_at TEXT,
+      last_client_refresh_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       PRIMARY KEY (environment, user_id)
@@ -556,8 +556,7 @@ export const expectedSchema = {
       processed_at TEXT,
       diagnostic_code TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      UNIQUE (provider, project_id, environment, event_id)
+      updated_at TEXT NOT NULL
     )`
   },
   billing_acquisition_offers: {
@@ -600,8 +599,7 @@ export const expectedSchema = {
       delivered_at TEXT,
       diagnostic_code TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      UNIQUE (environment, dedupe_key)
+      updated_at TEXT NOT NULL
     )`
   },
   media_storage_objects: {
@@ -689,9 +687,10 @@ export const expectedSchema = {
   },
   reminder_delivery_outbox: {
     columns: [
-      'id', 'occurrence_key', 'schedule_id', 'schedule_revision', 'user_id', 'due_utc', 'target_device_id',
-      'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'diagnostic_code',
-      'payload', 'delivered_at', 'created_at', 'updated_at'
+      'id', 'occurrence_key', 'schedule_id', 'schedule_revision', 'user_id', 'kind', 'local_day',
+      'resurfacing_key', 'due_utc', 'expires_at', 'target_device_id', 'status', 'attempts', 'next_attempt_at',
+      'lease_token', 'lease_expires_at', 'diagnostic_code', 'payload', 'submitted_at', 'delivered_at',
+      'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE reminder_delivery_outbox (
       id TEXT PRIMARY KEY NOT NULL,
@@ -712,6 +711,7 @@ export const expectedSchema = {
       lease_expires_at TEXT,
       diagnostic_code TEXT,
       payload TEXT NOT NULL,
+      submitted_at TEXT,
       delivered_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -972,7 +972,7 @@ export const expectedTriggersAndIndexes: string[] = [
         AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
         THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
     ), 0) = 0)
-    OR (NEW.kind = 'habit' AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'habit') >=
+    OR (NEW.kind = 'habit' AND NEW.enabled = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'habit' AND enabled = 1) >=
       COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
     OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
       SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -992,13 +992,20 @@ export const expectedTriggersAndIndexes: string[] = [
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
-  WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND NEW.kind IN ('weekly_reflection', 'custom', 'habit')
-    AND COALESCE((
+  WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND (
+    (NEW.kind != 'resurfacing' AND COALESCE((
       SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
         AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
         THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
-    ), 0) = 0
+    ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
+      SELECT 1 FROM reminder_schedules WHERE user_id=NEW.user_id AND id!=NEW.id
+        AND kind NOT IN ('habit', 'resurfacing') AND enabled=1
+    )))
+    OR (NEW.kind='habit' AND (SELECT count(*) FROM reminder_schedules
+      WHERE user_id=NEW.user_id AND kind='habit' AND enabled=1) >=
+      COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan='pro'), 0))
+  )
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS habits_active_quota_insert

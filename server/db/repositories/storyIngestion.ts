@@ -77,10 +77,15 @@ function mapDraftRow(row: DraftRow): StoryIngestionDraftV1 {
   });
 }
 
-async function mapDatabaseError(error: unknown, phaseItemIds: string[] = [], userId?: string): Promise<never> {
+async function mapDatabaseError(
+  error: unknown,
+  phaseItemIds: string[] = [],
+  userId?: string,
+  requestedStoryItems = 0
+): Promise<never> {
   const message = String((error as Error)?.message ?? error);
   if (userId && message.includes('quota_exceeded:story_items')) {
-    await mapQuotaError(error, userId, 'story_items');
+    await mapQuotaError(error, userId, 'story_items', requestedStoryItems);
   }
   if (message.includes('story_ingestion_quota')) {
     const nextDay = new Date();
@@ -88,6 +93,13 @@ async function mapDatabaseError(error: unknown, phaseItemIds: string[] = [], use
     throw createError({ statusCode: 429, statusMessage: 'Life Setup limit reached for today', data: { code: 'quota_exceeded', retryAfter: nextDay.toISOString() } });
   }
   if (message.includes('story_ingestion_attempt_conflict') || message.includes('story_commit_guard_conflict')) {
+    // A canonical Story write can advance the mutation version and consume the
+    // last allowance between validation and this guarded batch. Preserve the
+    // atomic rollback, but report the now-authoritative quota when that is what
+    // prevents this selection from being committed.
+    if (userId && requestedStoryItems > 0) {
+      await assertQuotaAvailable(userId, 'story_items', requestedStoryItems);
+    }
     throw createError({ statusCode: 409, statusMessage: 'Life Setup changed elsewhere', data: { code: 'revision_conflict' } });
   }
   if (message.includes('story_phase_overlap')) {
@@ -714,7 +726,12 @@ export async function commitStoryIngestionDraft(args: {
         return existingReceipt;
       }
     }
-    await mapDatabaseError(error, selected.filter((item) => item.kind === 'phase').map((item) => item.id), args.userId);
+    await mapDatabaseError(
+      error,
+      selected.filter((item) => item.kind === 'phase').map((item) => item.id),
+      args.userId,
+      selected.length
+    );
   }
   try { await effects.invalidateAppDataCache(args.userId); } catch { /* committed writes stay successful */ }
   try { await effects.invalidateHomeResurfacingCache(args.userId); } catch { /* committed writes stay successful */ }

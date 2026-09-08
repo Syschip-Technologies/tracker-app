@@ -410,6 +410,8 @@ export default defineNuxtConfig({
       paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
       appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
       googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
+      operationsSecret: process.env.BILLING_OPERATIONS_SECRET || '',
+      acquisitionRolloutAt: process.env.BILLING_ACQUISITION_ROLLOUT_AT || '',
       revenueCatSecretKey: process.env.REVENUECAT_SECRET_KEY || '',
       revenueCatWebhookSecret: process.env.REVENUECAT_WEBHOOK_SECRET || '',
       revenueCatWebhookAuthSecret: process.env.REVENUECAT_WEBHOOK_AUTH_SECRET || '',

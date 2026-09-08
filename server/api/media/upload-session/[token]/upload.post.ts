@@ -1,4 +1,4 @@
-import { createError } from 'h3';
+import { createError, getQuery } from 'h3';
 import { blob } from 'hub:blob';
 import { attachMediaToDay } from '~~/server/db/repositories/media';
 import { attachMediaToEvent, attachMediaToEventDraft, attachMediaToPhase } from '~~/server/db/repositories/story';
@@ -25,6 +25,9 @@ import {
   getActiveReservationForPath,
   getMediaUploadReservation
 } from '~~/server/db/repositories/usage';
+import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
+
+const MAX_MULTIPART_ENVELOPE_BYTES = 1024 * 1024;
 
 function formTextPart(parts: Awaited<ReturnType<typeof readMultipartFormData>>, name: string) {
   const part = parts?.find((p) => p.name === name) ?? null;
@@ -52,6 +55,39 @@ function formMediaKind(parts: Awaited<ReturnType<typeof readMultipartFormData>>)
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
   const session = await requireValidMediaUploadToken(token);
+
+  // Reservation IDs travel outside the multipart envelope so ownership and a
+  // byte ceiling are established before the request stream is buffered.
+  const query = getQuery(event);
+  const requestedMediaId = typeof query.mediaId === 'string' ? query.mediaId : '';
+  const requestedOriginalReservationId = typeof query.originalReservationId === 'string'
+    ? query.originalReservationId : '';
+  const requestedThumbReservationId = typeof query.thumbReservationId === 'string'
+    ? query.thumbReservationId : '';
+  if (!requestedMediaId || !requestedOriginalReservationId || !requestedThumbReservationId) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: 'Upload reservation required; reload before uploading',
+      data: { code: 'upload_reservation_required' }
+    });
+  }
+  const reservations = await Promise.all([
+    getMediaUploadReservation(session.userId, requestedOriginalReservationId),
+    getMediaUploadReservation(session.userId, requestedThumbReservationId)
+  ]);
+  if (reservations.some((reservation) => (
+    !reservation
+    || reservation.mediaId !== requestedMediaId
+    || !['active', 'completed'].includes(reservation.status)
+  ))) {
+    throw createError({ statusCode: 409, statusMessage: 'Upload reservation does not match this file' });
+  }
+  const reservedBytes = reservations.reduce((total, reservation) => total + reservation!.expectedBytes, 0);
+  await readBoundedRequestBytes(
+    event,
+    reservedBytes + MAX_MULTIPART_ENVELOPE_BYTES,
+    'Upload body exceeds its reserved size'
+  );
 
   const parts = await readMultipartFormData(event);
   const original = parts?.find((p) => p.name === 'original') ?? null;
@@ -116,10 +152,13 @@ export default defineEventHandler(async (event) => {
   const basePrefix = `users/${session.userId}/media/${mediaId}`;
   if (
     !mediaId
+    || mediaId !== requestedMediaId
     || originalPathname !== `${basePrefix}/original.${extForMediaContentType(originalType)}`
     || thumbPathname !== `${basePrefix}/thumb.${extForMediaContentType(thumbType)}`
     || !originalReservationId
     || !thumbReservationId
+    || originalReservationId !== requestedOriginalReservationId
+    || thumbReservationId !== requestedThumbReservationId
   ) {
     throw createError({
       statusCode: 409,
@@ -128,10 +167,6 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const reservations = await Promise.all([
-    getMediaUploadReservation(session.userId, originalReservationId),
-    getMediaUploadReservation(session.userId, thumbReservationId)
-  ]);
   const expectedReservations = [
     { reservation: reservations[0], id: originalReservationId, pathname: originalPathname, bytes: originalBytes, role: 'original' as const, data: original.data, contentType: originalType },
     { reservation: reservations[1], id: thumbReservationId, pathname: thumbPathname, bytes: thumbBytes, role: 'preview' as const, data: thumb.data, contentType: thumbType }
@@ -142,6 +177,7 @@ export default defineEventHandler(async (event) => {
       || item.reservation.mediaId !== mediaId
       || item.reservation.pathname !== item.pathname
       || item.reservation.expectedBytes !== item.bytes
+      || item.reservation.contentType !== item.contentType
       || !['active', 'completed'].includes(item.reservation.status)
     ) {
       throw createError({ statusCode: 409, statusMessage: 'Upload reservation does not match this file' });

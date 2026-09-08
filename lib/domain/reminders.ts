@@ -51,6 +51,8 @@ export const reminderOutboxPayloadSchema = z.object({
   kind: z.enum(REMINDER_KINDS),
   destination: z.enum(REMINDER_DESTINATIONS),
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone']).nullable().default(null),
   opaqueRecordId: z.string().min(1).max(200).nullable(),
   occurrenceId: z.string().uuid(),
   scheduleRefs: z.array(z.object({
@@ -60,6 +62,16 @@ export const reminderOutboxPayloadSchema = z.object({
   resurfacingKey: z.string().min(1).max(500).nullable()
 });
 export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
+
+export const reminderNotificationDataSchema = z.object({
+  destination: z.enum(REMINDER_DESTINATIONS),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  recordId: z.string().max(200),
+  occurrenceId: z.string().uuid(),
+  kind: z.enum(REMINDER_KINDS),
+  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone']).or(z.literal(''))
+});
+export type ReminderNotificationData = z.infer<typeof reminderNotificationDataSchema>;
 
 /**
  * Checks if a 24-hour time string ("HH:mm") falls within quiet hours (22:00 to 08:00).

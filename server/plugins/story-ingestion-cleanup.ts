@@ -3,6 +3,7 @@ import { syncBillingRuntimeProjection } from '~~/server/db/repositories/billing'
 import { processDueRevenueCatInboxEvents, reconcileDueEntitlements } from '~~/server/utils/billingReconciliation';
 import { runMediaCleanupSweep } from '~~/server/utils/mediaCleanup';
 import { evaluateAndDispatchReminders } from '~~/server/utils/reminderScheduler';
+import { deliverDueBillingAnalytics, enqueueDailyBillingUsage } from '~~/server/utils/billingAnalyticsDelivery';
 
 async function runMinuteWork() {
   await syncBillingRuntimeProjection();
@@ -10,7 +11,8 @@ async function runMinuteWork() {
     processDueRevenueCatInboxEvents(20),
     reconcileDueEntitlements(10),
     runMediaCleanupSweep(20),
-    evaluateAndDispatchReminders()
+    evaluateAndDispatchReminders(),
+    deliverDueBillingAnalytics(25)
   ]);
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) {
@@ -24,6 +26,7 @@ export default defineNitroPlugin((nitroApp) => {
       context.waitUntil(runMinuteWork());
     }
     if (controller.cron === '0 * * * *') {
+      context.waitUntil(enqueueDailyBillingUsage(100));
       context.waitUntil(expireStoryIngestionDrafts()
         .then((count) => {
           if (count > 0) console.info('[story-ingestion] cleanup_completed', { operation: 'cleanup', count });

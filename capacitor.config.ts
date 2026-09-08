@@ -31,8 +31,8 @@ const config: CapacitorConfig = {
       iconColor: '#5B5BD6',
       presentationOptions: ['banner', 'list']
     },
-    PushNotifications: {
-      presentationOptions: ['banner', 'list']
+    FirebaseMessaging: {
+      presentationOptions: ['alert', 'badge', 'sound']
     }
   },
   ...(process.env.CAPACITOR_DEV_SERVER_URL
