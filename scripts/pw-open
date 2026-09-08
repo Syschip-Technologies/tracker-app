@@ -9,7 +9,7 @@ PW_CLI_CONFIG="${PW_CLI_CONFIG:-"$REPO_ROOT/.playwright/cli.config.json"}"
 PW_CLI_WINDOW_WIDTH="${PW_CLI_WINDOW_WIDTH:-1536}"
 PW_CLI_WINDOW_HEIGHT="${PW_CLI_WINDOW_HEIGHT:-768}"
 DEFAULT_PATH="/app"
-SLOTS=(w1 w2 w3 w4 w5)
+SLOTS=(w1 w2 w3 w4 w5 w6)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
@@ -75,7 +75,7 @@ EOF
 usage() {
   cat <<EOF
 Usage:
-  ./scripts/agent pw-open <root|w1..w5> [path]
+  ./scripts/agent pw-open <root|w1..w6> [path]
 
 Examples:
   ./scripts/agent pw-open root
@@ -97,6 +97,7 @@ target_base_url() {
     w3) echo "http://127.0.0.1:3103" ;;
     w4) echo "http://127.0.0.1:3104" ;;
     w5) echo "http://127.0.0.1:3105" ;;
+    w6) echo "http://127.0.0.1:3106" ;;
     *) die "Invalid Playwright target: $1" ;;
   esac
 }
@@ -277,7 +278,7 @@ main() {
   local path_arg="${2:-$DEFAULT_PATH}"
   [[ -n "$target" ]] || { usage; exit 2; }
   case "$target" in
-    root|w1|w2|w3|w4|w5) ;;
+    root|w1|w2|w3|w4|w5|w6) ;;
     -h|--help) usage; exit 0 ;;
     *) die "Invalid target: $target" ;;
   esac
