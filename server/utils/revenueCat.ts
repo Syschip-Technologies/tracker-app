@@ -1,7 +1,17 @@
 import crypto from 'node:crypto';
 import { createError } from 'h3';
-import { getBillingConfig } from './billingConfig';
+import { getBillingConfig, type BillingConfig } from './billingConfig';
 import type { BillingCadence, BillingSource, SubscriptionLifecycleState } from '~~/lib/domain/billing';
+
+export interface NormalizedSubscription {
+  source: Exclude<BillingSource, 'multiple'>;
+  productId: string;
+  cadence: BillingCadence;
+  state: SubscriptionLifecycleState;
+  currentPeriodEndsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  isActive: boolean;
+}
 
 export interface NormalizedEntitlementSnapshot {
   isPro: boolean;
@@ -9,272 +19,237 @@ export interface NormalizedEntitlementSnapshot {
   cadence: BillingCadence | null;
   source: BillingSource | null;
   status: SubscriptionLifecycleState;
+  productId: string | null;
+  subscriptions: NormalizedSubscription[];
   trialStartsAt: string | null;
   trialEndsAt: string | null;
   currentPeriodStartsAt: string | null;
   currentPeriodEndsAt: string | null;
+  graceEndsAt: string | null;
+  billingIssueAt: string | null;
   cancelAtPeriodEnd: boolean;
   lastVerifiedAt: string;
-  rawSnapshot: Record<string, unknown>;
+  verifiedProjectId: string;
+}
+
+const WEBHOOK_CLOCK_TOLERANCE_SECONDS = 5 * 60;
+const REVENUECAT_RESPONSE_LIMIT_BYTES = 512 * 1024;
+const REVENUECAT_TIMEOUT_MS = 10_000;
+
+function parseSignatureHeader(header: string) {
+  let timestamp: string | null = null;
+  const signatures: string[] = [];
+  for (const part of header.split(',')) {
+    const separator = part.indexOf('=');
+    if (separator < 1) continue;
+    const key = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    if (key === 't') timestamp = value;
+    if (key === 'v1' && /^[a-f0-9]{64}$/i.test(value)) signatures.push(value.toLowerCase());
+  }
+  return { timestamp, signatures };
 }
 
 export function verifyWebhookSignature(
   rawBody: string | Buffer,
   signatureHeader: string | null | undefined,
-  timestampHeader: string | null | undefined,
-  signatureSecret: string
+  signatureSecret: string,
+  nowMs = Date.now()
 ): boolean {
-  if (!signatureSecret) return true; // If not configured in dev/test, bypass
-  if (!signatureHeader) return false;
+  if (!signatureSecret || !signatureHeader) return false;
+  const { timestamp, signatures } = parseSignatureHeader(signatureHeader);
+  if (!timestamp || signatures.length === 0 || !/^\d+$/.test(timestamp)) return false;
+  const timestampSeconds = Number(timestamp);
+  if (!Number.isSafeInteger(timestampSeconds)) return false;
+  if (Math.abs(Math.floor(nowMs / 1000) - timestampSeconds) > WEBHOOK_CLOCK_TOLERANCE_SECONDS) return false;
 
-  const nowMs = Date.now();
-  const maxDriftMs = 5 * 60 * 1000;
+  const expected = crypto
+    .createHmac('sha256', signatureSecret)
+    .update(timestamp)
+    .update('.')
+    .update(rawBody)
+    .digest();
 
-  // Validate timestampHeader if provided
-  if (timestampHeader) {
-    const ts = Number.parseInt(timestampHeader.trim(), 10);
-    if (!Number.isFinite(ts) || Math.abs(nowMs - ts) > maxDriftMs) {
-      return false;
-    }
-  }
+  return signatures.some((candidate) => {
+    const provided = Buffer.from(candidate, 'hex');
+    return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+  });
+}
 
-  let sigTimestamp: string | null = null;
-  const candidateSignatures: string[] = [];
+function sourceForStore(store: unknown): Exclude<BillingSource, 'multiple'> | null {
+  const normalized = String(store || '').toLowerCase();
+  if (normalized === 'app_store' || normalized === 'mac_app_store') return 'apple';
+  if (normalized === 'play_store') return 'google';
+  if (normalized === 'paddle') return 'paddle';
+  return null;
+}
 
-  // Parse t=...,v1=... format if present
-  if (signatureHeader.includes('v1=')) {
-    const parts = signatureHeader.split(/[,;]\s*/);
-    for (const part of parts) {
-      const [key, value] = part.split('=').map((s) => s?.trim());
-      if (key === 't' && value) {
-        sigTimestamp = value;
-      } else if (key === 'v1' && value) {
-        candidateSignatures.push(value);
-      }
-    }
-  } else {
-    candidateSignatures.push(signatureHeader.replace(/^sha256=/, '').trim());
-  }
+function configuredProduct(
+  productId: string,
+  source: Exclude<BillingSource, 'multiple'>,
+  config: BillingConfig,
+  productPlanIdentifier?: unknown
+): BillingCadence | null {
+  const products = config.catalog.products[source];
+  const basePlan = typeof productPlanIdentifier === 'string' ? productPlanIdentifier.trim() : '';
+  const identifiers = new Set([
+    productId,
+    basePlan ? `${productId}:${basePlan}` : '',
+    basePlan
+  ].filter(Boolean));
+  if (identifiers.has(products.monthly)) return 'monthly';
+  if (identifiers.has(products.annual)) return 'annual';
+  return null;
+}
 
-  // Validate timestamp in signature header if present
-  if (sigTimestamp) {
-    const ts = Number.parseInt(sigTimestamp, 10);
-    if (!Number.isFinite(ts) || Math.abs(nowMs - ts) > maxDriftMs) {
-      return false;
-    }
-  }
+function environmentMatches(isSandbox: boolean, environment: BillingConfig['environment']) {
+  return environment === 'production' ? !isSandbox : isSandbox;
+}
 
-  if (candidateSignatures.length === 0) {
-    return false;
-  }
+function validIso(value: unknown): string | null {
+  if (typeof value !== 'string' || !value) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+}
 
-  const effectiveTimestamp = sigTimestamp || timestampHeader?.trim();
-  const expectedSignatures: string[] = [];
-  if (effectiveTimestamp) {
-    expectedSignatures.push(
-      crypto
-        .createHmac('sha256', signatureSecret)
-        .update(`${effectiveTimestamp}.${rawBody}`)
-        .digest('hex')
-    );
-  }
-  expectedSignatures.push(
-    crypto
-      .createHmac('sha256', signatureSecret)
-      .update(rawBody)
-      .digest('hex')
-  );
-
-  for (const provided of candidateSignatures) {
-    for (const expected of expectedSignatures) {
-      if (provided.length === expected.length) {
-        try {
-          if (crypto.timingSafeEqual(Buffer.from(provided, 'hex'), Buffer.from(expected, 'hex'))) {
-            return true;
-          }
-        } catch {
-          // Invalid hex encoding
-        }
-      }
-    }
-  }
-
-  return false;
+function laterIso(values: Array<string | null>): string | null {
+  return values.filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;
 }
 
 export function normalizeCustomerInfo(
   customerData: Record<string, any>,
-  expectedEnvironment: string
+  config: BillingConfig = getBillingConfig(),
+  now = new Date()
 ): NormalizedEntitlementSnapshot {
-  const nowIso = new Date().toISOString();
-  const subscriber = customerData?.subscriber || customerData;
-  const entitlements = subscriber?.entitlements || {};
-  const proEntitlement = entitlements.pro;
-
-  if (!proEntitlement) {
-    return {
-      isPro: false,
-      plan: 'free',
-      cadence: null,
-      source: null,
-      status: 'active',
-      trialStartsAt: null,
-      trialEndsAt: null,
-      currentPeriodStartsAt: null,
-      currentPeriodEndsAt: null,
-      cancelAtPeriodEnd: false,
-      lastVerifiedAt: nowIso,
-      rawSnapshot: customerData
-    };
+  const subscriber = customerData?.subscriber;
+  if (!subscriber || typeof subscriber !== 'object') {
+    throw createError({ statusCode: 503, statusMessage: 'Billing provider returned an invalid customer record' });
   }
 
-  // Check sandbox vs production isolation:
-  const isSandbox = proEntitlement.is_sandbox === true;
-  if (expectedEnvironment === 'production' && isSandbox) {
-    // In production, sandbox purchase evidence alone is rejected
-    return {
-      isPro: false,
-      plan: 'free',
-      cadence: null,
-      source: null,
-      status: 'expired',
-      trialStartsAt: null,
-      trialEndsAt: null,
-      currentPeriodStartsAt: null,
-      currentPeriodEndsAt: null,
-      cancelAtPeriodEnd: false,
-      lastVerifiedAt: nowIso,
-      rawSnapshot: customerData
-    };
+  const entitlement = subscriber.entitlements?.[config.catalog.entitlementId];
+  const entitlementProductId = typeof entitlement?.product_identifier === 'string'
+    ? entitlement.product_identifier
+    : null;
+  const subscriptions = subscriber.subscriptions && typeof subscriber.subscriptions === 'object'
+    ? subscriber.subscriptions
+    : {};
+  const normalized: NormalizedSubscription[] = [];
+  const nowMs = now.getTime();
+
+  for (const [productId, facts] of Object.entries<Record<string, any>>(subscriptions)) {
+    const source = sourceForStore(facts?.store);
+    if (!source || !environmentMatches(Boolean(facts?.is_sandbox), config.environment)) continue;
+    const cadence = configuredProduct(productId, source, config, facts?.product_plan_identifier);
+    if (!cadence) continue;
+    if (entitlementProductId && productId !== entitlementProductId && Object.keys(subscriptions).length === 1) continue;
+
+    const expiresAt = validIso(facts?.expires_date);
+    const graceEndsAt = validIso(facts?.grace_period_expires_date);
+    const refundedAt = validIso(facts?.refunded_at);
+    const unsubscribedAt = validIso(facts?.unsubscribe_detected_at);
+    const billingIssueAt = validIso(facts?.billing_issues_detected_at);
+    const expiryMs = expiresAt ? Date.parse(expiresAt) : 0;
+    const graceMs = graceEndsAt ? Date.parse(graceEndsAt) : 0;
+    const revoked = Boolean(refundedAt);
+    const active = !revoked && Math.max(expiryMs, graceMs) > nowMs;
+    let state: SubscriptionLifecycleState = 'expired';
+    if (revoked) state = 'refunded';
+    else if (active && graceMs > expiryMs && expiryMs <= nowMs) state = 'grace';
+    else if (active && String(facts?.period_type || '').toLowerCase() === 'trial') state = 'trial';
+    else if (active && billingIssueAt) state = 'billing_issue';
+    else if (active && unsubscribedAt) state = 'canceled';
+    else if (active) state = 'active';
+
+    normalized.push({
+      source,
+      productId,
+      cadence,
+      state,
+      currentPeriodEndsAt: graceMs > expiryMs ? graceEndsAt : expiresAt,
+      cancelAtPeriodEnd: Boolean(unsubscribedAt),
+      isActive: active
+    });
   }
 
-  // Determine active/expiration state
-  const expiresDateStr = proEntitlement.expires_date || null;
-  const purchaseDateStr = proEntitlement.purchase_date || null;
-  const unsubscribeDetectedAtStr = proEntitlement.unsubscribe_detected_at || null;
-  const gracePeriodExpiresDateStr = proEntitlement.grace_period_expires_date || null;
-
-  const nowMs = Date.now();
-  const expiresMs = expiresDateStr ? new Date(expiresDateStr).getTime() : Number.POSITIVE_INFINITY;
-  const graceMs = gracePeriodExpiresDateStr ? new Date(gracePeriodExpiresDateStr).getTime() : 0;
-
-  const isExpired = expiresMs < nowMs && graceMs < nowMs;
-  const isGrace = expiresMs < nowMs && graceMs >= nowMs;
-
-  let status: SubscriptionLifecycleState = 'active';
-  if (isExpired) {
-    status = 'expired';
-  } else if (isGrace) {
-    status = 'grace';
-  } else if (proEntitlement.period_type === 'trial') {
-    status = 'trial';
-  } else if (unsubscribeDetectedAtStr) {
-    status = 'canceled';
-  }
-
-  const isPro = !isExpired && (status === 'active' || status === 'trial' || status === 'grace' || status === 'canceled');
-
-  // Map store / source
-  let source: BillingSource = 'paddle';
-  const store = String(proEntitlement.store || '').toLowerCase();
-  if (store.includes('app_store') || store.includes('mac_app_store')) {
-    source = 'apple';
-  } else if (store.includes('play_store')) {
-    source = 'google';
-  } else if (store.includes('paddle') || store.includes('stripe') || store.includes('rc_billing')) {
-    source = 'paddle';
-  }
-
-  // Map cadence
-  const productId = String(proEntitlement.product_identifier || '').toLowerCase();
-  let cadence: BillingCadence = 'monthly';
-  if (productId.includes('annual') || productId.includes('year')) {
-    cadence = 'annual';
-  }
+  const activeSubscriptions = normalized.filter((subscription) => subscription.isActive);
+  const sources = new Set(activeSubscriptions.map((subscription) => subscription.source));
+  const accessEndsAt = laterIso(activeSubscriptions.map((subscription) => subscription.currentPeriodEndsAt));
+  const primary = [...activeSubscriptions].sort((a, b) =>
+    String(b.currentPeriodEndsAt).localeCompare(String(a.currentPeriodEndsAt))
+  )[0] ?? null;
+  const entitlementPurchaseAt = validIso(entitlement?.purchase_date);
+  const entitlementExpiresAt = validIso(entitlement?.expires_date);
+  const entitlementGraceAt = validIso(entitlement?.grace_period_expires_date);
+  const entitlementBillingIssueAt = validIso(entitlement?.billing_issues_detected_at);
+  const isPro = activeSubscriptions.length > 0;
 
   return {
     isPro,
     plan: isPro ? 'pro' : 'free',
-    cadence,
-    source,
-    status,
-    trialStartsAt: proEntitlement.period_type === 'trial' ? purchaseDateStr : null,
-    trialEndsAt: proEntitlement.period_type === 'trial' ? expiresDateStr : null,
-    currentPeriodStartsAt: purchaseDateStr,
-    currentPeriodEndsAt: expiresDateStr,
-    cancelAtPeriodEnd: Boolean(unsubscribeDetectedAtStr),
-    lastVerifiedAt: nowIso,
-    rawSnapshot: customerData
+    cadence: primary?.cadence ?? null,
+    source: sources.size > 1 ? 'multiple' : primary?.source ?? null,
+    status: primary?.state ?? 'expired',
+    productId: primary?.productId ?? null,
+    subscriptions: normalized,
+    trialStartsAt: primary?.state === 'trial' ? entitlementPurchaseAt : null,
+    trialEndsAt: primary?.state === 'trial' ? entitlementExpiresAt : null,
+    currentPeriodStartsAt: entitlementPurchaseAt,
+    currentPeriodEndsAt: accessEndsAt,
+    graceEndsAt: entitlementGraceAt,
+    billingIssueAt: entitlementBillingIssueAt,
+    cancelAtPeriodEnd: activeSubscriptions.length > 0 && activeSubscriptions.every((item) => item.cancelAtPeriodEnd),
+    lastVerifiedAt: now.toISOString(),
+    verifiedProjectId: config.revenueCat.projectId
   };
 }
 
 export async function fetchRevenueCatCustomerInfo(
-  appUserId: string
+  appUserId: string,
+  options: { fetchImpl?: typeof fetch; config?: BillingConfig } = {}
 ): Promise<NormalizedEntitlementSnapshot> {
-  const config = getBillingConfig();
-  if (!config.revenueCat.secretKey) {
-    // Return Free state if RevenueCat is not configured
-    return {
-      isPro: false,
-      plan: 'free',
-      cadence: null,
-      source: null,
-      status: 'active',
-      trialStartsAt: null,
-      trialEndsAt: null,
-      currentPeriodStartsAt: null,
-      currentPeriodEndsAt: null,
-      cancelAtPeriodEnd: false,
-      lastVerifiedAt: new Date().toISOString(),
-      rawSnapshot: {}
-    };
+  const config = options.config ?? getBillingConfig();
+  if (!config.revenueCat.secretKey || !config.revenueCat.projectId) {
+    throw createError({ statusCode: 503, statusMessage: 'Billing verification is not configured' });
   }
 
-  const endpoint = `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`;
-
-  try {
-    const response = await fetch(endpoint, {
+  const response = await (options.fetchImpl ?? fetch)(
+    `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`,
+    {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${config.revenueCat.secretKey}`,
-        'Content-Type': 'application/json',
         Accept: 'application/json'
       },
-      signal: AbortSignal.timeout(10_000)
-    });
-
-    if (response.status === 404) {
-      // User has no subscriptions yet in RevenueCat
-      return {
-        isPro: false,
-        plan: 'free',
-        cadence: null,
-        source: null,
-        status: 'active',
-        trialStartsAt: null,
-        trialEndsAt: null,
-        currentPeriodStartsAt: null,
-        currentPeriodEndsAt: null,
-        cancelAtPeriodEnd: false,
-        lastVerifiedAt: new Date().toISOString(),
-        rawSnapshot: {}
-      };
+      signal: AbortSignal.timeout(REVENUECAT_TIMEOUT_MS)
     }
+  ).catch(() => {
+    throw createError({ statusCode: 503, statusMessage: 'Billing verification is temporarily unavailable' });
+  });
 
-    if (!response.ok) {
-      throw createError({
-        statusCode: 503,
-        statusMessage: `RevenueCat API error: ${response.status}`
-      });
-    }
-
-    const data = await response.json();
-    return normalizeCustomerInfo(data, config.environment);
-  } catch (error: any) {
-    if (error?.statusCode) throw error;
+  if (response.status === 404) {
+    return normalizeCustomerInfo({ subscriber: { entitlements: {}, subscriptions: {} } }, config);
+  }
+  if (!response.ok) {
+    const retryable = response.status === 429 || response.status >= 500;
     throw createError({
-      statusCode: 503,
-      statusMessage: `Failed to contact billing provider: ${error.message || error}`
+      statusCode: retryable ? 503 : 502,
+      statusMessage: retryable ? 'Billing verification is temporarily unavailable' : 'Billing verification failed'
     });
   }
+
+  const contentLength = Number(response.headers.get('content-length') || 0);
+  if (contentLength > REVENUECAT_RESPONSE_LIMIT_BYTES) {
+    throw createError({ statusCode: 503, statusMessage: 'Billing provider response exceeded the safety limit' });
+  }
+  const body = await response.text();
+  if (Buffer.byteLength(body) > REVENUECAT_RESPONSE_LIMIT_BYTES) {
+    throw createError({ statusCode: 503, statusMessage: 'Billing provider response exceeded the safety limit' });
+  }
+  let parsed: Record<string, any>;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw createError({ statusCode: 503, statusMessage: 'Billing provider returned invalid data' });
+  }
+  return normalizeCustomerInfo(parsed, config);
 }

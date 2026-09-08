@@ -441,9 +441,10 @@ export const expectedSchema = {
     )`
   },
   billing_plan_limits: {
-    columns: ['plan', 'max_active_habits', 'max_story_items', 'max_storage_bytes', 'max_account_schedules', 'max_habit_schedules', 'created_at', 'updated_at'],
+    columns: ['plan', 'policy_version', 'max_active_habits', 'max_story_items', 'max_storage_bytes', 'max_account_schedules', 'max_habit_schedules', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE billing_plan_limits (
       plan TEXT PRIMARY KEY NOT NULL,
+      policy_version INTEGER NOT NULL,
       max_active_habits INTEGER NOT NULL,
       max_story_items INTEGER NOT NULL,
       max_storage_bytes INTEGER NOT NULL,
@@ -453,89 +454,160 @@ export const expectedSchema = {
       updated_at TEXT NOT NULL
     )`
   },
+  billing_runtime_state: {
+    columns: ['id', 'environment', 'policy_version', 'quota_enforcement_enabled', 'reminder_dispatch_enabled', 'updated_at'],
+    createSql: `CREATE TABLE billing_runtime_state (
+      id INTEGER PRIMARY KEY NOT NULL,
+      environment TEXT NOT NULL,
+      policy_version INTEGER NOT NULL,
+      quota_enforcement_enabled INTEGER NOT NULL DEFAULT 0,
+      reminder_dispatch_enabled INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    )`
+  },
   billing_customers: {
-    columns: ['user_id', 'environment', 'app_user_id', 'revenue_cat_id', 'created_at', 'updated_at'],
+    columns: ['user_id', 'environment', 'app_user_id', 'account_created_at', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE billing_customers (
-      user_id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
       environment TEXT NOT NULL,
       app_user_id TEXT NOT NULL,
-      revenue_cat_id TEXT,
+      account_created_at TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (environment, user_id),
+      UNIQUE (environment, app_user_id)
     )`
   },
   billing_entitlements: {
     columns: [
-      'user_id', 'is_pro', 'plan', 'cadence', 'source', 'status',
+      'user_id', 'environment', 'is_pro', 'plan', 'cadence', 'source', 'status', 'product_id', 'subscriptions_json',
       'trial_starts_at', 'trial_ends_at', 'current_period_starts_at',
-      'current_period_ends_at', 'cancel_at_period_end', 'last_verified_at',
-      'fencing_generation', 'raw_snapshot', 'created_at', 'updated_at'
+      'current_period_ends_at', 'grace_ends_at', 'billing_issue_at', 'cancel_at_period_end',
+      'pending_sync', 'last_event_at', 'last_verified_at', 'verified_project_id',
+      'refresh_generation', 'refresh_lease_token', 'refresh_lease_expires_at', 'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE billing_entitlements (
-      user_id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
       is_pro INTEGER NOT NULL DEFAULT 0,
       plan TEXT NOT NULL DEFAULT 'free',
       cadence TEXT,
       source TEXT,
-      status TEXT NOT NULL DEFAULT 'active',
+      status TEXT NOT NULL,
+      product_id TEXT,
+      subscriptions_json TEXT NOT NULL DEFAULT '[]',
       trial_starts_at TEXT,
       trial_ends_at TEXT,
       current_period_starts_at TEXT,
       current_period_ends_at TEXT,
+      grace_ends_at TEXT,
+      billing_issue_at TEXT,
       cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+      pending_sync INTEGER NOT NULL DEFAULT 0,
+      last_event_at TEXT,
       last_verified_at TEXT NOT NULL,
-      fencing_generation INTEGER NOT NULL DEFAULT 1,
-      raw_snapshot TEXT,
+      verified_project_id TEXT NOT NULL,
+      refresh_generation INTEGER NOT NULL DEFAULT 0,
+      refresh_lease_token TEXT,
+      refresh_lease_expires_at TEXT,
       created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (environment, user_id)
+    )`
+  },
+  billing_access_projection: {
+    columns: ['user_id', 'environment', 'plan', 'valid_until', 'entitlement_generation', 'policy_version', 'media_accounting_state', 'updated_at'],
+    createSql: `CREATE TABLE billing_access_projection (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      environment TEXT NOT NULL,
+      plan TEXT NOT NULL,
+      valid_until TEXT,
+      entitlement_generation INTEGER NOT NULL DEFAULT 0,
+      policy_version INTEGER NOT NULL,
+      media_accounting_state TEXT NOT NULL DEFAULT 'pending',
       updated_at TEXT NOT NULL
     )`
   },
   billing_webhook_inbox: {
     columns: [
-      'id', 'provider', 'environment', 'event_type', 'app_user_id', 'user_id',
-      'payload', 'status', 'attempts', 'lease_token', 'lease_expires_at',
-      'processed_at', 'last_error', 'created_at', 'updated_at'
+      'id', 'provider', 'project_id', 'environment', 'event_id', 'event_type', 'event_timestamp_at',
+      'app_user_id', 'related_app_user_ids', 'user_id', 'product_id', 'metadata_json', 'status',
+      'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'processed_at',
+      'diagnostic_code', 'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE billing_webhook_inbox (
       id TEXT PRIMARY KEY NOT NULL,
-      provider TEXT NOT NULL DEFAULT 'revenuecat',
+      provider TEXT NOT NULL,
+      project_id TEXT NOT NULL,
       environment TEXT NOT NULL,
+      event_id TEXT NOT NULL,
       event_type TEXT NOT NULL,
-      app_user_id TEXT NOT NULL,
+      event_timestamp_at TEXT NOT NULL,
+      app_user_id TEXT,
+      related_app_user_ids TEXT NOT NULL DEFAULT '[]',
       user_id TEXT,
-      payload TEXT NOT NULL,
+      product_id TEXT,
+      metadata_json TEXT NOT NULL DEFAULT '{}',
       status TEXT NOT NULL DEFAULT 'pending',
       attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT,
       lease_token TEXT,
       lease_expires_at TEXT,
       processed_at TEXT,
-      last_error TEXT,
+      diagnostic_code TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      UNIQUE (provider, project_id, environment, event_id)
     )`
   },
   billing_acquisition_offers: {
     columns: [
-      'user_id', 'first_qualifying_action_at', 'shown_at', 'dismissed_at',
+      'user_id', 'environment', 'account_created_at', 'first_qualifying_action_at', 'eligible_at', 'claimed_at', 'shown_at', 'dismissed_at',
       'converted_at', 'last_contextual_touch_at', 'last_contextual_resource',
       'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE billing_acquisition_offers (
-      user_id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      account_created_at TEXT,
       first_qualifying_action_at TEXT,
+      eligible_at TEXT,
+      claimed_at TEXT,
       shown_at TEXT,
       dismissed_at TEXT,
       converted_at TEXT,
       last_contextual_touch_at TEXT,
       last_contextual_resource TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (environment, user_id)
+    )`
+  },
+  billing_analytics_outbox: {
+    columns: ['id', 'user_id', 'environment', 'event_name', 'dedupe_key', 'properties_json', 'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'delivered_at', 'diagnostic_code', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE billing_analytics_outbox (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      event_name TEXT NOT NULL,
+      dedupe_key TEXT NOT NULL,
+      properties_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT,
+      lease_token TEXT,
+      lease_expires_at TEXT,
+      delivered_at TEXT,
+      diagnostic_code TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (environment, dedupe_key)
     )`
   },
   media_storage_objects: {
     columns: [
       'id', 'user_id', 'pathname', 'media_id', 'role', 'byte_size',
-      'status', 'reservation_id', 'created_at', 'updated_at'
+      'status', 'reservation_id', 'delete_attempts', 'last_error_code', 'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE media_storage_objects (
       id TEXT PRIMARY KEY NOT NULL,
@@ -543,36 +615,58 @@ export const expectedSchema = {
       pathname TEXT NOT NULL,
       media_id TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'original',
-      byte_size INTEGER NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'stored',
+      byte_size INTEGER,
+      status TEXT NOT NULL,
       reservation_id TEXT,
+      delete_attempts INTEGER NOT NULL DEFAULT 0,
+      last_error_code TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`
   },
   media_upload_reservations: {
     columns: [
-      'id', 'user_id', 'batch_id', 'media_id', 'expected_bytes',
-      'allowed_pathnames', 'status', 'lease_expires_at', 'created_at', 'updated_at'
+      'id', 'user_id', 'batch_id', 'media_id', 'pathname', 'expected_bytes', 'accepted_bytes',
+      'allowed_pathnames', 'status', 'upload_id', 'content_type', 'parts_json', 'lease_expires_at', 'absolute_expires_at',
+      'last_activity_at', 'revision', 'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE media_upload_reservations (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL,
       batch_id TEXT,
       media_id TEXT NOT NULL,
+      pathname TEXT NOT NULL,
       expected_bytes INTEGER NOT NULL,
+      accepted_bytes INTEGER NOT NULL DEFAULT 0,
       allowed_pathnames TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'active',
+      upload_id TEXT,
+      content_type TEXT,
+      parts_json TEXT NOT NULL DEFAULT '{}',
       lease_expires_at TEXT NOT NULL,
+      absolute_expires_at TEXT NOT NULL,
+      last_activity_at TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  reminder_account_settings: {
+    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE reminder_account_settings (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      delivery_opt_in INTEGER NOT NULL DEFAULT 0,
+      timezone TEXT NOT NULL,
+      legacy_migrated_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`
   },
   reminder_schedules: {
     columns: [
-      'id', 'user_id', 'kind', 'habit_id', 'title', 'time',
+      'id', 'user_id', 'kind', 'habit_id', 'title', 'destination', 'time',
       'days_of_week', 'timezone', 'enabled', 'paused_due_to_downgrade',
-      'next_due_utc', 'last_delivered_at', 'created_at', 'updated_at'
+      'revision', 'next_due_utc', 'last_delivered_at', 'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE reminder_schedules (
       id TEXT PRIMARY KEY NOT NULL,
@@ -580,11 +674,13 @@ export const expectedSchema = {
       kind TEXT NOT NULL,
       habit_id TEXT,
       title TEXT,
+      destination TEXT NOT NULL DEFAULT 'home',
       time TEXT NOT NULL,
       days_of_week TEXT NOT NULL,
       timezone TEXT NOT NULL,
-      enabled INTEGER NOT NULL DEFAULT 1,
+      enabled INTEGER NOT NULL DEFAULT 0,
       paused_due_to_downgrade INTEGER NOT NULL DEFAULT 0,
+      revision INTEGER NOT NULL DEFAULT 1,
       next_due_utc TEXT NOT NULL,
       last_delivered_at TEXT,
       created_at TEXT NOT NULL,
@@ -593,22 +689,30 @@ export const expectedSchema = {
   },
   reminder_delivery_outbox: {
     columns: [
-      'id', 'schedule_id', 'user_id', 'due_utc', 'target_device_token_id',
-      'status', 'lease_token', 'lease_expires_at', 'attempts', 'last_error',
-      'payload', 'created_at', 'updated_at'
+      'id', 'occurrence_key', 'schedule_id', 'schedule_revision', 'user_id', 'due_utc', 'target_device_id',
+      'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'diagnostic_code',
+      'payload', 'delivered_at', 'created_at', 'updated_at'
     ],
     createSql: `CREATE TABLE reminder_delivery_outbox (
       id TEXT PRIMARY KEY NOT NULL,
+      occurrence_key TEXT NOT NULL UNIQUE,
       schedule_id TEXT NOT NULL,
+      schedule_revision INTEGER NOT NULL,
       user_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('checkin', 'weekly_reflection', 'custom', 'habit', 'resurfacing')),
+      local_day TEXT NOT NULL,
+      resurfacing_key TEXT,
       due_utc TEXT NOT NULL,
-      target_device_token_id TEXT,
+      expires_at TEXT NOT NULL,
+      target_device_id TEXT,
       status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT,
       lease_token TEXT,
       lease_expires_at TEXT,
-      attempts INTEGER NOT NULL DEFAULT 0,
-      last_error TEXT,
+      diagnostic_code TEXT,
       payload TEXT NOT NULL,
+      delivered_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`
@@ -778,31 +882,143 @@ export const expectedTriggersAndIndexes: string[] = [
   END`,
 
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_customers_app_user_env ON billing_customers(environment, app_user_id)`,
-  `CREATE INDEX IF NOT EXISTS idx_billing_inbox_status ON billing_webhook_inbox(status, created_at)`,
-  `CREATE INDEX IF NOT EXISTS idx_billing_inbox_app_user ON billing_webhook_inbox(app_user_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_inbox_identity ON billing_webhook_inbox(provider, project_id, environment, event_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_inbox_due ON billing_webhook_inbox(status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_inbox_app_user ON billing_webhook_inbox(environment, app_user_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_analytics_dedupe ON billing_analytics_outbox(environment, dedupe_key)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_analytics_due ON billing_analytics_outbox(status, next_attempt_at, created_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_storage_pathname ON media_storage_objects(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_storage_user_status ON media_storage_objects(user_id, status)`,
   `CREATE INDEX IF NOT EXISTS idx_media_storage_media_id ON media_storage_objects(user_id, media_id)`,
   `CREATE INDEX IF NOT EXISTS idx_media_reservations_user_status ON media_upload_reservations(user_id, status, lease_expires_at)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_reservations_pathname ON media_upload_reservations(pathname)`,
   `CREATE INDEX IF NOT EXISTS idx_media_user_created_at ON media(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_day_media_day_sort ON day_media(user_id, day_date, sort_order, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_user_kind ON reminder_schedules(user_id, kind, enabled)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_habit_once ON reminder_schedules(user_id, habit_id) WHERE kind = 'habit'`,
   `CREATE INDEX IF NOT EXISTS idx_reminder_schedules_due ON reminder_schedules(enabled, next_due_utc)`,
-  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_status_due ON reminder_delivery_outbox(status, due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_due ON reminder_delivery_outbox(status, next_attempt_at, due_utc)`,
+  `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_user_day ON reminder_delivery_outbox(user_id, local_day, status)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_outbox_resurfacing_once ON reminder_delivery_outbox(user_id, resurfacing_key) WHERE resurfacing_key IS NOT NULL`,
+
+  `CREATE TRIGGER IF NOT EXISTS media_allocation_immutable BEFORE UPDATE OF user_id, original_pathname, thumb_pathname ON media
+  WHEN OLD.user_id != NEW.user_id OR OLD.original_pathname != NEW.original_pathname OR OLD.thumb_pathname != NEW.thumb_pathname
+  BEGIN SELECT RAISE(ABORT, 'media_allocation_immutable'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS media_storage_allocation_immutable BEFORE UPDATE OF user_id, pathname, media_id, role ON media_storage_objects
+  WHEN OLD.user_id != NEW.user_id OR OLD.pathname != NEW.pathname OR OLD.media_id != NEW.media_id OR OLD.role != NEW.role
+  BEGIN SELECT RAISE(ABORT, 'media_allocation_immutable'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS media_reservation_allocation_immutable BEFORE UPDATE OF user_id, media_id, pathname, allowed_pathnames ON media_upload_reservations
+  WHEN OLD.user_id != NEW.user_id OR OLD.media_id != NEW.media_id OR OLD.pathname != NEW.pathname OR OLD.allowed_pathnames != NEW.allowed_pathnames
+  BEGIN SELECT RAISE(ABORT, 'media_allocation_immutable'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS day_media_accounting_guard BEFORE INSERT ON day_media
+  WHEN NOT EXISTS (
+    SELECT 1 FROM media m
+    JOIN media_storage_objects original ON original.pathname = m.original_pathname
+      AND original.user_id = m.user_id AND original.media_id = m.id AND original.role = 'original' AND original.status = 'stored'
+    JOIN media_storage_objects preview ON preview.pathname = m.thumb_pathname
+      AND preview.user_id = m.user_id AND preview.media_id = m.id AND preview.role = 'preview' AND preview.status = 'stored'
+    WHERE m.user_id = NEW.user_id AND m.id = NEW.media_id
+  )
+  BEGIN SELECT RAISE(ABORT, 'upload_reservation_required'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS story_event_media_accounting_guard BEFORE INSERT ON story_event_media
+  WHEN NOT EXISTS (
+    SELECT 1 FROM media m
+    JOIN media_storage_objects original ON original.pathname = m.original_pathname
+      AND original.user_id = m.user_id AND original.media_id = m.id AND original.role = 'original' AND original.status = 'stored'
+    JOIN media_storage_objects preview ON preview.pathname = m.thumb_pathname
+      AND preview.user_id = m.user_id AND preview.media_id = m.id AND preview.role = 'preview' AND preview.status = 'stored'
+    WHERE m.user_id = NEW.user_id AND m.id = NEW.media_id
+  )
+  BEGIN SELECT RAISE(ABORT, 'upload_reservation_required'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS story_phase_media_accounting_guard BEFORE INSERT ON story_phase_media
+  WHEN NOT EXISTS (
+    SELECT 1 FROM media m
+    JOIN media_storage_objects original ON original.pathname = m.original_pathname
+      AND original.user_id = m.user_id AND original.media_id = m.id AND original.role = 'original' AND original.status = 'stored'
+    JOIN media_storage_objects preview ON preview.pathname = m.thumb_pathname
+      AND preview.user_id = m.user_id AND preview.media_id = m.id AND preview.role = 'preview' AND preview.status = 'stored'
+    WHERE m.user_id = NEW.user_id AND m.id = NEW.media_id
+  )
+  BEGIN SELECT RAISE(ABORT, 'upload_reservation_required'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS story_event_media_drafts_accounting_guard BEFORE INSERT ON story_event_media_drafts
+  WHEN NOT EXISTS (
+    SELECT 1 FROM media m
+    JOIN media_storage_objects original ON original.pathname = m.original_pathname
+      AND original.user_id = m.user_id AND original.media_id = m.id AND original.role = 'original' AND original.status = 'stored'
+    JOIN media_storage_objects preview ON preview.pathname = m.thumb_pathname
+      AND preview.user_id = m.user_id AND preview.media_id = m.id AND preview.role = 'preview' AND preview.status = 'stored'
+    WHERE m.user_id = NEW.user_id AND m.id = NEW.media_id
+  )
+  BEGIN SELECT RAISE(ABORT, 'upload_reservation_required'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedule_allocation_immutable BEFORE UPDATE OF user_id, kind, habit_id ON reminder_schedules
+  WHEN OLD.user_id != NEW.user_id OR OLD.kind != NEW.kind OR OLD.habit_id IS NOT NEW.habit_id
+  BEGIN SELECT RAISE(ABORT, 'reminder_schedule_allocation_immutable'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedule_insert_guard BEFORE INSERT ON reminder_schedules
+  WHEN
+    (NEW.kind = 'resurfacing' AND EXISTS (
+      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'resurfacing'
+    ))
+    OR (NEW.kind = 'habit' AND COALESCE((
+      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
+    ), 0) = 0)
+    OR (NEW.kind = 'habit' AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind = 'habit') >=
+      COALESCE((SELECT max_habit_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
+    OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
+      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
+    ), 0) = 0 AND (NEW.kind != 'checkin' OR EXISTS (
+      SELECT 1 FROM reminder_schedules WHERE user_id = NEW.user_id AND kind NOT IN ('habit', 'resurfacing')
+    )))
+    OR (NEW.kind NOT IN ('habit', 'resurfacing') AND COALESCE((
+      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
+    ), 0) = 1 AND (SELECT COUNT(*) FROM reminder_schedules WHERE user_id = NEW.user_id AND kind NOT IN ('habit', 'resurfacing')) >=
+      COALESCE((SELECT max_account_schedules FROM billing_plan_limits WHERE plan = 'pro'), 0))
+  BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedule_enable_guard BEFORE UPDATE OF enabled ON reminder_schedules
+  WHEN OLD.enabled = 0 AND NEW.enabled = 1 AND NEW.kind IN ('weekly_reflection', 'custom', 'habit')
+    AND COALESCE((
+      SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+        THEN 1 ELSE 0 END FROM billing_access_projection WHERE user_id = NEW.user_id
+    ), 0) = 0
+  BEGIN SELECT RAISE(ABORT, 'quota_exceeded:reminder_schedules'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS habits_active_quota_insert
   BEFORE INSERT ON habits
   WHEN NEW.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM habits WHERE user_id = NEW.user_id AND id = NEW.id)
+    AND COALESCE((SELECT quota_enforcement_enabled FROM billing_runtime_state WHERE id = 1), 0) = 1
     AND (
       SELECT COUNT(*) FROM habits
       WHERE user_id = NEW.user_id AND archived_at IS NULL
-    ) >= (
+    ) >= COALESCE((
       SELECT max_active_habits FROM billing_plan_limits
       WHERE plan = COALESCE((
-        SELECT plan FROM billing_entitlements
-        WHERE user_id = NEW.user_id AND is_pro = 1
+        SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+          AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+          THEN 'pro' ELSE 'free' END
+        FROM billing_access_projection WHERE user_id = NEW.user_id
       ), 'free')
-    )
+    ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:active_habits');
   END`,
@@ -810,58 +1026,106 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE TRIGGER IF NOT EXISTS habits_active_quota_update
   BEFORE UPDATE OF archived_at ON habits
   WHEN OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL
+    AND COALESCE((SELECT quota_enforcement_enabled FROM billing_runtime_state WHERE id = 1), 0) = 1
     AND (
       SELECT COUNT(*) FROM habits
       WHERE user_id = NEW.user_id AND archived_at IS NULL AND id != NEW.id
-    ) >= (
+    ) >= COALESCE((
       SELECT max_active_habits FROM billing_plan_limits
       WHERE plan = COALESCE((
-        SELECT plan FROM billing_entitlements
-        WHERE user_id = NEW.user_id AND is_pro = 1
+        SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+          AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+          THEN 'pro' ELSE 'free' END
+        FROM billing_access_projection WHERE user_id = NEW.user_id
       ), 'free')
-    )
+    ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:active_habits');
   END`,
 
   `CREATE TRIGGER IF NOT EXISTS story_events_quota_insert
   BEFORE INSERT ON story_events
-  WHEN (
+  WHEN NOT EXISTS (SELECT 1 FROM story_events WHERE user_id = NEW.user_id AND id = NEW.id)
+    AND COALESCE((SELECT quota_enforcement_enabled FROM billing_runtime_state WHERE id = 1), 0) = 1 AND (
       (SELECT COUNT(*) FROM story_events WHERE user_id = NEW.user_id) +
       (SELECT COUNT(*) FROM story_phases WHERE user_id = NEW.user_id)
-    ) >= (
+    ) >= COALESCE((
       SELECT max_story_items FROM billing_plan_limits
       WHERE plan = COALESCE((
-        SELECT plan FROM billing_entitlements
-        WHERE user_id = NEW.user_id AND is_pro = 1
+        SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+          AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+          THEN 'pro' ELSE 'free' END
+        FROM billing_access_projection WHERE user_id = NEW.user_id
       ), 'free')
-    )
+    ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:story_items');
   END`,
 
   `CREATE TRIGGER IF NOT EXISTS story_phases_quota_insert
   BEFORE INSERT ON story_phases
-  WHEN (
+  WHEN NOT EXISTS (SELECT 1 FROM story_phases WHERE user_id = NEW.user_id AND id = NEW.id)
+    AND COALESCE((SELECT quota_enforcement_enabled FROM billing_runtime_state WHERE id = 1), 0) = 1 AND (
       (SELECT COUNT(*) FROM story_events WHERE user_id = NEW.user_id) +
       (SELECT COUNT(*) FROM story_phases WHERE user_id = NEW.user_id)
-    ) >= (
+    ) >= COALESCE((
       SELECT max_story_items FROM billing_plan_limits
       WHERE plan = COALESCE((
-        SELECT plan FROM billing_entitlements
-        WHERE user_id = NEW.user_id AND is_pro = 1
+        SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+          AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+          THEN 'pro' ELSE 'free' END
+        FROM billing_access_projection WHERE user_id = NEW.user_id
       ), 'free')
-    )
+    ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:story_items');
   END`,
 
-  `CREATE TRIGGER IF NOT EXISTS push_device_tokens_single_owner
+  `CREATE TRIGGER IF NOT EXISTS media_reservation_accounting_guard BEFORE INSERT ON media_upload_reservations
+  WHEN COALESCE((SELECT media_accounting_state FROM billing_access_projection WHERE user_id = NEW.user_id), 'pending') != 'ready'
+  BEGIN SELECT RAISE(ABORT, 'media_accounting_pending'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS media_reservation_quota_insert BEFORE INSERT ON media_upload_reservations
+  WHEN COALESCE((SELECT quota_enforcement_enabled FROM billing_runtime_state WHERE id = 1), 0) = 1
+    AND ((SELECT COALESCE(SUM(byte_size), 0) FROM media_storage_objects WHERE user_id = NEW.user_id AND status IN ('stored', 'pending_delete', 'cleanup_pending')) +
+      (SELECT COALESCE(SUM(expected_bytes), 0) FROM media_upload_reservations WHERE user_id = NEW.user_id AND status IN ('active', 'cleanup_pending')) + NEW.expected_bytes) >
+      COALESCE((SELECT max_storage_bytes FROM billing_plan_limits WHERE plan = COALESCE((SELECT CASE WHEN plan = 'pro'
+        AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+        THEN 'pro' ELSE 'free' END FROM billing_access_projection WHERE user_id = NEW.user_id), 'free')), 0)
+  BEGIN SELECT RAISE(ABORT, 'quota_exceeded:storage_bytes'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS media_reservation_quota_complete BEFORE UPDATE OF status ON media_upload_reservations
+  WHEN OLD.status = 'active' AND NEW.status = 'completed'
+    AND COALESCE((SELECT quota_enforcement_enabled FROM billing_runtime_state WHERE id = 1), 0) = 1
+    AND ((SELECT COALESCE(SUM(byte_size), 0) FROM media_storage_objects WHERE user_id = NEW.user_id AND status IN ('stored', 'pending_delete', 'cleanup_pending')) +
+      (SELECT COALESCE(SUM(expected_bytes), 0) FROM media_upload_reservations WHERE user_id = NEW.user_id AND id != NEW.id AND status IN ('active', 'cleanup_pending'))) >
+      COALESCE((SELECT max_storage_bytes FROM billing_plan_limits WHERE plan = COALESCE((SELECT CASE WHEN plan = 'pro'
+        AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
+        THEN 'pro' ELSE 'free' END FROM billing_access_projection WHERE user_id = NEW.user_id), 'free')), 0)
+  BEGIN SELECT RAISE(ABORT, 'quota_exceeded:storage_bytes'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS push_device_tokens_single_owner_insert
   BEFORE INSERT ON push_device_tokens
   BEGIN
     UPDATE push_device_tokens
-    SET enabled = 0, revoked_at = NEW.created_at
+    SET enabled = 0, revoked_at = NEW.created_at, updated_at = NEW.created_at
     WHERE fcm_token = NEW.fcm_token AND user_id != NEW.user_id AND enabled = 1;
+  END`,
+
+  `CREATE TRIGGER IF NOT EXISTS push_device_tokens_single_owner_update
+  BEFORE UPDATE OF fcm_token, enabled ON push_device_tokens
+  WHEN NEW.enabled = 1
+  BEGIN
+    UPDATE push_device_tokens
+    SET enabled = 0, revoked_at = NEW.updated_at, updated_at = NEW.updated_at
+    WHERE fcm_token = NEW.fcm_token AND (user_id != NEW.user_id OR device_id != NEW.device_id) AND enabled = 1;
   END`
 ];
 
@@ -871,10 +1135,13 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS push_device_tokens',
   'DROP TABLE IF EXISTS media_upload_reservations',
   'DROP TABLE IF EXISTS media_storage_objects',
+  'DROP TABLE IF EXISTS billing_analytics_outbox',
   'DROP TABLE IF EXISTS billing_acquisition_offers',
   'DROP TABLE IF EXISTS billing_webhook_inbox',
+  'DROP TABLE IF EXISTS billing_access_projection',
   'DROP TABLE IF EXISTS billing_entitlements',
   'DROP TABLE IF EXISTS billing_customers',
+  'DROP TABLE IF EXISTS billing_runtime_state',
   'DROP TABLE IF EXISTS billing_plan_limits',
   'DROP TABLE IF EXISTS story_commit_guards',
   'DROP TABLE IF EXISTS story_ingestion_attempts',

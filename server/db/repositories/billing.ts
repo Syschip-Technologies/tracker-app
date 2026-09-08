@@ -1,342 +1,568 @@
 import crypto from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
-import { getDb } from '../client';
+import { and, asc, eq, lte, or, sql } from 'drizzle-orm';
+import { executeD1Batch, getDb } from '../client';
 import {
+  billingAccessProjection,
+  billingAcquisitionOffers,
   billingCustomers,
   billingEntitlements,
-  billingWebhookInbox,
-  billingAcquisitionOffers
+  billingPlanLimits,
+  billingRuntimeState,
+  billingWebhookInbox
 } from '../schema';
+import { BILLING_POLICY_VERSION, PLAN_LIMITS } from '~~/lib/domain/billing';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import type { NormalizedEntitlementSnapshot } from '~~/server/utils/revenueCat';
 
 const nowIso = () => new Date().toISOString();
+const NEVER_VERIFIED_AT = '1970-01-01T00:00:00.000Z';
 
 export interface BillingCustomer {
   userId: string;
   environment: string;
   appUserId: string;
-  revenueCatId?: string | null;
+  accountCreatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+function configuredEnvironment(environmentOverride?: string) {
+  return environmentOverride || getBillingConfig().environment;
+}
+
+export async function syncBillingRuntimeProjection() {
+  const config = getBillingConfig();
+  const now = nowIso();
+  const values = (plan: 'free' | 'pro') => {
+    const limits = PLAN_LIMITS[plan];
+    return [
+      plan,
+      BILLING_POLICY_VERSION,
+      limits.maxActiveHabits,
+      limits.maxStoryItems,
+      limits.maxStorageBytes,
+      limits.maxAccountSchedules,
+      limits.maxHabitSchedules,
+      now,
+      now
+    ];
+  };
+
+  await executeD1Batch([
+    {
+      sql: `INSERT INTO billing_plan_limits
+        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
+          max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
+          max_storage_bytes=excluded.max_storage_bytes, max_account_schedules=excluded.max_account_schedules,
+          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at`,
+      params: values('free')
+    },
+    {
+      sql: `INSERT INTO billing_plan_limits
+        (plan, policy_version, max_active_habits, max_story_items, max_storage_bytes, max_account_schedules, max_habit_schedules, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(plan) DO UPDATE SET policy_version=excluded.policy_version,
+          max_active_habits=excluded.max_active_habits, max_story_items=excluded.max_story_items,
+          max_storage_bytes=excluded.max_storage_bytes, max_account_schedules=excluded.max_account_schedules,
+          max_habit_schedules=excluded.max_habit_schedules, updated_at=excluded.updated_at`,
+      params: values('pro')
+    },
+    {
+      sql: `INSERT INTO billing_runtime_state
+        (id, environment, policy_version, quota_enforcement_enabled, reminder_dispatch_enabled, updated_at)
+        VALUES (1, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET environment=excluded.environment, policy_version=excluded.policy_version,
+          quota_enforcement_enabled=excluded.quota_enforcement_enabled,
+          reminder_dispatch_enabled=excluded.reminder_dispatch_enabled, updated_at=excluded.updated_at`,
+      params: [
+        config.environment,
+        BILLING_POLICY_VERSION,
+        config.quotaEnforcementEnabled ? 1 : 0,
+        config.reminders.enabled ? 1 : 0,
+        now
+      ]
+    }
+  ]);
+}
+
 export async function getOrCreateBillingCustomer(
   userId: string,
-  environmentOverride?: string
+  environmentOverride?: string,
+  accountCreatedAt?: string | null
 ): Promise<BillingCustomer> {
   const db = getDb();
-  const config = getBillingConfig();
-  const environment = environmentOverride || config.environment;
+  const environment = configuredEnvironment(environmentOverride);
+  const where = and(eq(billingCustomers.userId, userId), eq(billingCustomers.environment, environment));
+  const existing = await db.select().from(billingCustomers).where(where).get();
+  if (existing) return existing as BillingCustomer;
 
-  const existing = await db
-    .select()
-    .from(billingCustomers)
-    .where(and(eq(billingCustomers.userId, userId), eq(billingCustomers.environment, environment)))
-    .get();
-
-  if (existing) {
-    return existing as BillingCustomer;
-  }
-
-  const appUserId = crypto.randomUUID();
   const now = nowIso();
-
   try {
     await db.insert(billingCustomers).values({
       userId,
       environment,
-      appUserId,
+      appUserId: crypto.randomUUID(),
+      accountCreatedAt: accountCreatedAt ?? null,
       createdAt: now,
       updatedAt: now
     }).run();
-  } catch (err) {
-    // If concurrent insert happened, fetch and return
-    const retry = await db
-      .select()
-      .from(billingCustomers)
-      .where(and(eq(billingCustomers.userId, userId), eq(billingCustomers.environment, environment)))
-      .get();
-    if (retry) return retry as BillingCustomer;
-    throw err;
+  } catch (error) {
+    const raced = await db.select().from(billingCustomers).where(where).get();
+    if (!raced) throw error;
+    return raced as BillingCustomer;
   }
+  return (await db.select().from(billingCustomers).where(where).get()) as BillingCustomer;
+}
 
-  return {
+export async function getBillingCustomerByAppUserId(appUserId: string, environmentOverride?: string) {
+  const environment = configuredEnvironment(environmentOverride);
+  const row = await getDb().select().from(billingCustomers).where(and(
+    eq(billingCustomers.environment, environment),
+    eq(billingCustomers.appUserId, appUserId)
+  )).get();
+  return (row as BillingCustomer | undefined) ?? null;
+}
+
+export async function getBillingEntitlement(userId: string, environmentOverride?: string) {
+  const environment = configuredEnvironment(environmentOverride);
+  return await getDb().select().from(billingEntitlements).where(and(
+    eq(billingEntitlements.userId, userId),
+    eq(billingEntitlements.environment, environment)
+  )).get() ?? null;
+}
+
+async function ensureEntitlementRow(userId: string, environment: string) {
+  const config = getBillingConfig();
+  const now = nowIso();
+  await getDb().insert(billingEntitlements).values({
     userId,
     environment,
-    appUserId,
-    revenueCatId: null,
+    isPro: 0,
+    plan: 'free',
+    status: 'expired',
+    subscriptionsJson: '[]',
+    lastVerifiedAt: NEVER_VERIFIED_AT,
+    verifiedProjectId: config.revenueCat.projectId || 'unconfigured',
     createdAt: now,
     updatedAt: now
-  };
+  }).onConflictDoNothing({ target: [billingEntitlements.environment, billingEntitlements.userId] }).run();
 }
 
-export async function getBillingCustomerByAppUserId(
-  appUserId: string
-): Promise<BillingCustomer | null> {
-  const db = getDb();
-  const row = await db
-    .select()
-    .from(billingCustomers)
-    .where(eq(billingCustomers.appUserId, appUserId))
-    .get();
-  return (row as BillingCustomer) ?? null;
+export interface EntitlementRefreshLease {
+  token: string;
+  generation: number;
+  environment: string;
 }
 
-export async function getBillingEntitlement(userId: string) {
-  const db = getDb();
-  const row = await db
-    .select()
-    .from(billingEntitlements)
-    .where(eq(billingEntitlements.userId, userId))
-    .get();
-  return row ?? null;
+export async function claimEntitlementRefresh(
+  userId: string,
+  options: { leaseMs?: number; environment?: string } = {}
+): Promise<EntitlementRefreshLease | null> {
+  const environment = configuredEnvironment(options.environment);
+  await syncBillingRuntimeProjection();
+  await ensureEntitlementRow(userId, environment);
+  const token = crypto.randomUUID();
+  const now = nowIso();
+  const leaseExpiresAt = new Date(Date.now() + (options.leaseMs ?? 30_000)).toISOString();
+  await getDb().update(billingEntitlements).set({
+    refreshLeaseToken: token,
+    refreshLeaseExpiresAt: leaseExpiresAt,
+    refreshGeneration: sql`${billingEntitlements.refreshGeneration} + 1`,
+    updatedAt: now
+  }).where(and(
+    eq(billingEntitlements.userId, userId),
+    eq(billingEntitlements.environment, environment),
+    sql`(${billingEntitlements.refreshLeaseToken} IS NULL OR ${billingEntitlements.refreshLeaseExpiresAt} <= ${now})`
+  )).run();
+
+  const row = await getBillingEntitlement(userId, environment);
+  if (!row || row.refreshLeaseToken !== token) return null;
+  return { token, generation: row.refreshGeneration, environment };
 }
 
 export async function saveBillingEntitlement(
   userId: string,
-  snapshot: NormalizedEntitlementSnapshot
+  snapshot: NormalizedEntitlementSnapshot,
+  lease: EntitlementRefreshLease,
+  inbox?: { id: string; leaseToken: string; eventTimestampAt: string; eventType: string } | null
 ) {
-  const db = getDb();
   const now = nowIso();
-
-  const existing = await db
-    .select({ fencingGeneration: billingEntitlements.fencingGeneration })
-    .from(billingEntitlements)
-    .where(eq(billingEntitlements.userId, userId))
-    .get();
-
-  const nextGeneration = (existing?.fencingGeneration ?? 0) + 1;
-
-  await db
-    .insert(billingEntitlements)
-    .values({
-      userId,
-      isPro: snapshot.isPro ? 1 : 0,
-      plan: snapshot.plan,
-      cadence: snapshot.cadence,
-      source: snapshot.source,
-      status: snapshot.status,
-      trialStartsAt: snapshot.trialStartsAt,
-      trialEndsAt: snapshot.trialEndsAt,
-      currentPeriodStartsAt: snapshot.currentPeriodStartsAt,
-      currentPeriodEndsAt: snapshot.currentPeriodEndsAt,
-      cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd ? 1 : 0,
-      lastVerifiedAt: snapshot.lastVerifiedAt,
-      fencingGeneration: nextGeneration,
-      rawSnapshot: JSON.stringify(snapshot.rawSnapshot),
-      createdAt: now,
-      updatedAt: now
-    })
-    .onConflictDoUpdate({
-      target: [billingEntitlements.userId],
-      set: {
-        isPro: snapshot.isPro ? 1 : 0,
-        plan: snapshot.plan,
-        cadence: snapshot.cadence,
-        source: snapshot.source,
-        status: snapshot.status,
-        trialStartsAt: snapshot.trialStartsAt,
-        trialEndsAt: snapshot.trialEndsAt,
-        currentPeriodStartsAt: snapshot.currentPeriodStartsAt,
-        currentPeriodEndsAt: snapshot.currentPeriodEndsAt,
-        cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd ? 1 : 0,
-        lastVerifiedAt: snapshot.lastVerifiedAt,
-        fencingGeneration: nextGeneration,
-        rawSnapshot: JSON.stringify(snapshot.rawSnapshot),
-        updatedAt: now
-      }
-    })
-    .run();
+  const committedLeaseToken = `committed:${lease.token}`;
+  const statements = [
+    {
+      sql: `UPDATE billing_entitlements SET is_pro=?, plan=?, cadence=?, source=?, status=?, product_id=?,
+        subscriptions_json=?, trial_starts_at=?, trial_ends_at=?, current_period_starts_at=?, current_period_ends_at=?,
+        grace_ends_at=?, billing_issue_at=?, cancel_at_period_end=?, pending_sync=0, last_verified_at=?,
+        verified_project_id=?, last_event_at=CASE
+          WHEN ? IS NULL THEN last_event_at
+          WHEN last_event_at IS NULL OR last_event_at < ? THEN ?
+          ELSE last_event_at
+        END, refresh_lease_token=?,
+        refresh_lease_expires_at=NULL, updated_at=?
+        WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?`,
+      params: [
+        snapshot.isPro ? 1 : 0,
+        snapshot.plan,
+        snapshot.cadence,
+        snapshot.source,
+        snapshot.status,
+        snapshot.productId,
+        JSON.stringify(snapshot.subscriptions),
+        snapshot.trialStartsAt,
+        snapshot.trialEndsAt,
+        snapshot.currentPeriodStartsAt,
+        snapshot.currentPeriodEndsAt,
+        snapshot.graceEndsAt,
+        snapshot.billingIssueAt,
+        snapshot.cancelAtPeriodEnd ? 1 : 0,
+        snapshot.lastVerifiedAt,
+        snapshot.verifiedProjectId,
+        inbox?.eventTimestampAt ?? null,
+        inbox?.eventTimestampAt ?? null,
+        inbox?.eventTimestampAt ?? null,
+        committedLeaseToken,
+        now,
+        lease.environment,
+        userId,
+        lease.generation,
+        lease.token
+      ]
+    },
+    {
+      sql: `INSERT INTO billing_access_projection
+        (user_id, environment, plan, valid_until, entitlement_generation, policy_version, media_accounting_state, updated_at)
+        SELECT user_id, environment,
+          CASE WHEN is_pro=1 AND current_period_ends_at > ? THEN 'pro' ELSE 'free' END,
+          CASE WHEN is_pro=1 THEN current_period_ends_at ELSE NULL END,
+          refresh_generation, ?,
+          COALESCE((SELECT media_accounting_state FROM billing_access_projection WHERE user_id=?), 'pending'), ?
+        FROM billing_entitlements WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?
+        ON CONFLICT(user_id) DO UPDATE SET environment=excluded.environment, plan=excluded.plan,
+          valid_until=excluded.valid_until, entitlement_generation=excluded.entitlement_generation,
+          policy_version=excluded.policy_version, updated_at=excluded.updated_at`,
+      params: [now, BILLING_POLICY_VERSION, userId, now, lease.environment, userId, lease.generation, committedLeaseToken]
+    },
+    {
+      sql: `UPDATE reminder_schedules SET enabled=0, paused_due_to_downgrade=1,
+        revision=revision+1, updated_at=?
+        WHERE user_id=? AND enabled=1 AND kind != 'resurfacing'
+        AND id != COALESCE((
+          SELECT id FROM reminder_schedules
+          WHERE user_id=? AND kind='checkin' AND days_of_week='[0,1,2,3,4,5,6]'
+          ORDER BY created_at, id LIMIT 1
+        ), '')
+        AND EXISTS (
+          SELECT 1 FROM billing_access_projection p
+          JOIN billing_entitlements e ON e.user_id=p.user_id AND e.environment=p.environment
+          WHERE p.user_id=? AND p.plan='free' AND p.entitlement_generation=?
+            AND e.refresh_generation=? AND e.refresh_lease_token=?
+        )`,
+      params: [now, userId, userId, userId, lease.generation, lease.generation, committedLeaseToken]
+    },
+    {
+      sql: `UPDATE reminder_delivery_outbox SET status='suppressed', diagnostic_code='downgrade',
+        lease_token=NULL, lease_expires_at=NULL, next_attempt_at=NULL, updated_at=?
+        WHERE user_id=? AND status IN ('pending', 'processing')
+          AND EXISTS (
+            SELECT 1 FROM reminder_schedules s
+            WHERE s.id=reminder_delivery_outbox.schedule_id
+              AND s.user_id=? AND s.revision != reminder_delivery_outbox.schedule_revision
+          )
+          AND EXISTS (
+            SELECT 1 FROM billing_entitlements e
+            WHERE e.environment=? AND e.user_id=? AND e.refresh_generation=?
+              AND e.refresh_lease_token=?
+          )`,
+      params: [now, userId, userId, lease.environment, userId, lease.generation, committedLeaseToken]
+    }
+  ];
+  if (inbox) {
+    const eventName = billingLifecycleAnalyticsEvent(inbox.eventType);
+    if (eventName) {
+      statements.push({
+        sql: `INSERT OR IGNORE INTO billing_analytics_outbox
+          (id, user_id, environment, event_name, dedupe_key, properties_json, status, attempts, next_attempt_at, created_at, updated_at)
+          SELECT ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1 FROM billing_entitlements
+            WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?
+          )`,
+        params: [
+          crypto.randomUUID(),
+          userId,
+          lease.environment,
+          eventName,
+          `${inbox.id}:${eventName}`,
+          JSON.stringify({ source: snapshot.source, cadence: snapshot.cadence, productId: snapshot.productId }),
+          now,
+          now,
+          now,
+          lease.environment,
+          userId,
+          lease.generation,
+          committedLeaseToken
+        ]
+      });
+    }
+    statements.push({
+      sql: `UPDATE billing_webhook_inbox SET status='processed', processed_at=?, lease_token=NULL,
+        lease_expires_at=NULL, diagnostic_code=NULL, updated_at=? WHERE id=? AND lease_token=?
+        AND EXISTS (
+          SELECT 1 FROM billing_entitlements
+          WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?
+        )`,
+      params: [
+        now,
+        now,
+        inbox.id,
+        inbox.leaseToken,
+        lease.environment,
+        userId,
+        lease.generation,
+        committedLeaseToken
+      ]
+    });
+  }
+  statements.push({
+    sql: `UPDATE billing_entitlements SET refresh_lease_token=NULL, updated_at=?
+      WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?`,
+    params: [now, lease.environment, userId, lease.generation, committedLeaseToken]
+  });
+  await executeD1Batch(statements);
+  const saved = await getBillingEntitlement(userId, lease.environment);
+  return Boolean(saved && saved.refreshGeneration === lease.generation && saved.lastVerifiedAt === snapshot.lastVerifiedAt);
 }
 
-export async function insertWebhookInboxEvent(event: {
-  id: string;
-  provider?: string;
+function billingLifecycleAnalyticsEvent(eventType: string) {
+  const mapping: Record<string, string> = {
+    INITIAL_PURCHASE: 'billing_verified_purchase',
+    RENEWAL: 'billing_renewed',
+    CANCELLATION: 'billing_cancellation_requested',
+    UNCANCELLATION: 'billing_cancellation_reversed',
+    EXPIRATION: 'billing_entitlement_expired',
+    BILLING_ISSUE: 'billing_renewal_failed',
+    PRODUCT_CHANGE: 'billing_product_changed',
+    TRANSFER: 'billing_subscription_transfer',
+    SUBSCRIPTION_EXTENDED: 'billing_subscription_extended'
+  };
+  return mapping[eventType] ?? null;
+}
+
+export async function releaseEntitlementRefresh(lease: EntitlementRefreshLease, userId: string) {
+  await getDb().update(billingEntitlements).set({
+    refreshLeaseToken: null,
+    refreshLeaseExpiresAt: null,
+    updatedAt: nowIso()
+  }).where(and(
+    eq(billingEntitlements.environment, lease.environment),
+    eq(billingEntitlements.userId, userId),
+    eq(billingEntitlements.refreshGeneration, lease.generation),
+    eq(billingEntitlements.refreshLeaseToken, lease.token)
+  )).run();
+}
+
+export interface WebhookInboxInput {
+  provider: 'revenuecat';
+  projectId: string;
   environment: string;
+  eventId: string;
   eventType: string;
-  appUserId: string;
-  userId?: string | null;
-  payload: string;
-}): Promise<{ alreadyProcessed: boolean }> {
+  eventTimestampAt: string;
+  appUserId: string | null;
+  relatedAppUserIds: string[];
+  userId: string | null;
+  productId: string | null;
+  metadata: Record<string, string | number | boolean | null>;
+}
+
+export async function insertWebhookInboxEvent(event: WebhookInboxInput) {
   const db = getDb();
-  const existing = await db
-    .select({ status: billingWebhookInbox.status })
-    .from(billingWebhookInbox)
-    .where(eq(billingWebhookInbox.id, event.id))
-    .get();
-
-  if (existing) {
-    if (existing.status === 'processed') {
-      return { alreadyProcessed: true };
-    }
-    return { alreadyProcessed: false };
-  }
-
+  const id = `${event.provider}:${event.projectId}:${event.environment}:${event.eventId}`;
   const now = nowIso();
   await db.insert(billingWebhookInbox).values({
-    id: event.id,
-    provider: event.provider || 'revenuecat',
+    id,
+    provider: event.provider,
+    projectId: event.projectId,
     environment: event.environment,
+    eventId: event.eventId,
     eventType: event.eventType,
+    eventTimestampAt: event.eventTimestampAt,
     appUserId: event.appUserId,
-    userId: event.userId ?? null,
-    payload: event.payload,
+    relatedAppUserIds: JSON.stringify(event.relatedAppUserIds),
+    userId: event.userId,
+    productId: event.productId,
+    metadataJson: JSON.stringify(event.metadata),
     status: 'pending',
     attempts: 0,
+    nextAttemptAt: now,
     createdAt: now,
     updatedAt: now
-  }).run();
-
-  return { alreadyProcessed: false };
+  }).onConflictDoNothing({ target: [billingWebhookInbox.provider, billingWebhookInbox.projectId, billingWebhookInbox.environment, billingWebhookInbox.eventId] }).run();
+  const row = await db.select().from(billingWebhookInbox).where(eq(billingWebhookInbox.id, id)).get();
+  return { id, status: row?.status ?? 'pending', duplicate: row?.createdAt !== now };
 }
 
-export async function claimPendingWebhookInbox(
-  leaseToken: string,
-  leaseDurationMs = 60_000,
-  limit = 10
-) {
-  const db = getDb();
+export async function claimWebhookInboxEvent(id: string, leaseMs = 30_000) {
+  const token = crypto.randomUUID();
   const now = nowIso();
-  const expiresAt = new Date(Date.now() + leaseDurationMs).toISOString();
+  const leaseExpiresAt = new Date(Date.now() + leaseMs).toISOString();
+  await getDb().update(billingWebhookInbox).set({
+    status: 'processing',
+    attempts: sql`${billingWebhookInbox.attempts} + 1`,
+    leaseToken: token,
+    leaseExpiresAt,
+    updatedAt: now
+  }).where(and(
+    eq(billingWebhookInbox.id, id),
+    sql`(${billingWebhookInbox.status}='pending' OR ${billingWebhookInbox.status}='failed' OR (${billingWebhookInbox.status}='processing' AND ${billingWebhookInbox.leaseExpiresAt} <= ${now}))`,
+    sql`(${billingWebhookInbox.nextAttemptAt} IS NULL OR ${billingWebhookInbox.nextAttemptAt} <= ${now})`
+  )).run();
+  const row = await getDb().select().from(billingWebhookInbox).where(eq(billingWebhookInbox.id, id)).get();
+  return row?.leaseToken === token ? { token, row } : null;
+}
 
-  // Claim pending or expired processing items
-  const items = await db
-    .select()
+export async function getWebhookInboxEvent(id: string) {
+  return await getDb().select().from(billingWebhookInbox).where(eq(billingWebhookInbox.id, id)).get() ?? null;
+}
+
+export async function listDueWebhookInboxEvents(limit = 20) {
+  const now = nowIso();
+  return await getDb().select({ id: billingWebhookInbox.id })
     .from(billingWebhookInbox)
-    .where(
-      sql`${billingWebhookInbox.status} = 'pending' OR (${billingWebhookInbox.status} = 'processing' AND ${billingWebhookInbox.leaseExpiresAt} < ${now})`
-    )
-    .limit(limit)
-    .all();
-
-  for (const item of items) {
-    await db
-      .update(billingWebhookInbox)
-      .set({
-        status: 'processing',
-        leaseToken,
-        leaseExpiresAt: expiresAt,
-        attempts: sql`${billingWebhookInbox.attempts} + 1`,
-        updatedAt: now
-      })
-      .where(eq(billingWebhookInbox.id, item.id))
-      .run();
-  }
-
-  return items;
+    .where(and(
+      or(
+        eq(billingWebhookInbox.status, 'pending'),
+        eq(billingWebhookInbox.status, 'failed'),
+        and(eq(billingWebhookInbox.status, 'processing'), lte(billingWebhookInbox.leaseExpiresAt, now))
+      ),
+      or(sql`${billingWebhookInbox.nextAttemptAt} IS NULL`, lte(billingWebhookInbox.nextAttemptAt, now))
+    ))
+    .orderBy(asc(billingWebhookInbox.nextAttemptAt), asc(billingWebhookInbox.createdAt))
+    .limit(Math.max(1, Math.min(100, Math.trunc(limit))));
 }
 
-export async function markWebhookInboxProcessed(id: string, leaseToken?: string) {
+export async function markWebhookInboxRetry(id: string, leaseToken: string, diagnosticCode: string) {
   const db = getDb();
+  const row = await db.select({ attempts: billingWebhookInbox.attempts }).from(billingWebhookInbox).where(eq(billingWebhookInbox.id, id)).get();
+  const attempts = row?.attempts ?? 1;
+  const delayMs = Math.min(60 * 60_000, 30_000 * (2 ** Math.min(attempts - 1, 6)));
   const now = nowIso();
-  await db
-    .update(billingWebhookInbox)
-    .set({
-      status: 'processed',
-      processedAt: now,
-      updatedAt: now,
-      leaseToken: null,
-      leaseExpiresAt: null
-    })
-    .where(
-      leaseToken
-        ? and(eq(billingWebhookInbox.id, id), eq(billingWebhookInbox.leaseToken, leaseToken))
-        : eq(billingWebhookInbox.id, id)
-    )
-    .run();
+  await db.update(billingWebhookInbox).set({
+    status: 'failed',
+    nextAttemptAt: new Date(Date.now() + delayMs).toISOString(),
+    leaseToken: null,
+    leaseExpiresAt: null,
+    diagnosticCode,
+    updatedAt: now
+  }).where(and(eq(billingWebhookInbox.id, id), eq(billingWebhookInbox.leaseToken, leaseToken))).run();
 }
 
-export async function markWebhookInboxFailed(
-  id: string,
-  error: string,
-  leaseToken?: string
-) {
-  const db = getDb();
+export async function markWebhookInboxIgnored(id: string, leaseToken: string, diagnosticCode: string) {
   const now = nowIso();
-  await db
-    .update(billingWebhookInbox)
-    .set({
-      status: 'failed',
-      lastError: error,
-      updatedAt: now,
-      leaseToken: null,
-      leaseExpiresAt: null
-    })
-    .where(
-      leaseToken
-        ? and(eq(billingWebhookInbox.id, id), eq(billingWebhookInbox.leaseToken, leaseToken))
-        : eq(billingWebhookInbox.id, id)
-    )
-    .run();
+  await getDb().update(billingWebhookInbox).set({
+    status: 'ignored',
+    processedAt: now,
+    leaseToken: null,
+    leaseExpiresAt: null,
+    diagnosticCode,
+    updatedAt: now
+  }).where(and(eq(billingWebhookInbox.id, id), eq(billingWebhookInbox.leaseToken, leaseToken))).run();
+}
+
+function offerWhere(userId: string, environment: string) {
+  return and(eq(billingAcquisitionOffers.userId, userId), eq(billingAcquisitionOffers.environment, environment));
 }
 
 export async function getAcquisitionOffer(userId: string) {
-  const db = getDb();
-  const row = await db
-    .select()
-    .from(billingAcquisitionOffers)
-    .where(eq(billingAcquisitionOffers.userId, userId))
-    .get();
-  return row ?? null;
+  const environment = configuredEnvironment();
+  return await getDb().select().from(billingAcquisitionOffers).where(offerWhere(userId, environment)).get() ?? null;
 }
 
 export async function recordAcquisitionOffer(userId: string, resource?: string) {
   const db = getDb();
+  const environment = configuredEnvironment();
   const now = nowIso();
-  const existing = await getAcquisitionOffer(userId);
-  if (existing) {
-    await db
-      .update(billingAcquisitionOffers)
-      .set({
-        shownAt: existing.shownAt || now,
-        lastContextualTouchAt: now,
-        lastContextualResource: resource || existing.lastContextualResource,
-        updatedAt: now
-      })
-      .where(eq(billingAcquisitionOffers.userId, userId))
-      .run();
-    return (await getAcquisitionOffer(userId))!;
-  }
-
-  await db
-    .insert(billingAcquisitionOffers)
-    .values({
-      userId,
-      firstQualifyingActionAt: now,
-      shownAt: now,
-      lastContextualTouchAt: now,
-      lastContextualResource: resource ?? null,
-      createdAt: now,
+  await db.insert(billingAcquisitionOffers).values({
+    userId,
+    environment,
+    firstQualifyingActionAt: now,
+    lastContextualTouchAt: resource ? now : null,
+    lastContextualResource: resource ?? null,
+    createdAt: now,
+    updatedAt: now
+  }).onConflictDoUpdate({
+    target: [billingAcquisitionOffers.environment, billingAcquisitionOffers.userId],
+    set: {
+      lastContextualTouchAt: resource ? now : undefined,
+      lastContextualResource: resource,
       updatedAt: now
-    })
-    .run();
-
-  return (await getAcquisitionOffer(userId))!;
+    }
+  }).run();
+  return await getAcquisitionOffer(userId);
 }
 
 export async function dismissAcquisitionOffer(userId: string) {
-  const db = getDb();
-  const now = nowIso();
-  await db
-    .update(billingAcquisitionOffers)
-    .set({
-      dismissedAt: now,
-      updatedAt: now
-    })
-    .where(eq(billingAcquisitionOffers.userId, userId))
-    .run();
+  const environment = configuredEnvironment();
+  await getDb().update(billingAcquisitionOffers).set({ dismissedAt: nowIso(), updatedAt: nowIso() }).where(offerWhere(userId, environment)).run();
 }
 
 export async function convertAcquisitionOffer(userId: string) {
-  const db = getDb();
+  const environment = configuredEnvironment();
+  await getDb().update(billingAcquisitionOffers).set({ convertedAt: nowIso(), updatedAt: nowIso() }).where(offerWhere(userId, environment)).run();
+}
+
+export async function setMediaAccountingState(userId: string, state: 'pending' | 'ready' | 'locked') {
+  const config = getBillingConfig();
   const now = nowIso();
-  await db
-    .update(billingAcquisitionOffers)
-    .set({
-      convertedAt: now,
-      updatedAt: now
-    })
-    .where(eq(billingAcquisitionOffers.userId, userId))
-    .run();
+  await getDb().insert(billingAccessProjection).values({
+    userId,
+    environment: config.environment,
+    plan: 'free',
+    validUntil: null,
+    entitlementGeneration: 0,
+    policyVersion: BILLING_POLICY_VERSION,
+    mediaAccountingState: state,
+    updatedAt: now
+  }).onConflictDoUpdate({
+    target: [billingAccessProjection.userId],
+    set: { mediaAccountingState: state, updatedAt: now }
+  }).run();
+}
+
+export async function getProjectedPlan(userId: string, now = nowIso()) {
+  const row = await getDb().select().from(billingAccessProjection).where(eq(billingAccessProjection.userId, userId)).get();
+  return row?.environment === configuredEnvironment() && row.plan === 'pro' && row.validUntil && row.validUntil > now ? 'pro' : 'free';
+}
+
+export async function readPersistedPlanLimits(plan: 'free' | 'pro') {
+  return await getDb().select().from(billingPlanLimits).where(eq(billingPlanLimits.plan, plan)).get();
+}
+
+export async function getBillingRuntimeState() {
+  return await getDb().select().from(billingRuntimeState).where(eq(billingRuntimeState.id, 1)).get();
+}
+
+export async function listDueEntitlementRefreshUsers(limit = 10) {
+  const config = getBillingConfig();
+  const nowMs = Date.now();
+  const staleBefore = new Date(nowMs - 5 * 60_000).toISOString();
+  const nearExpiry = new Date(nowMs + 6 * 60 * 60_000).toISOString();
+  return await getDb().select({ userId: billingEntitlements.userId })
+    .from(billingEntitlements)
+    .where(and(
+      eq(billingEntitlements.environment, config.environment),
+      lte(billingEntitlements.updatedAt, staleBefore),
+      or(
+        eq(billingEntitlements.pendingSync, 1),
+        and(
+          eq(billingEntitlements.isPro, 1),
+          lte(billingEntitlements.lastVerifiedAt, staleBefore),
+          lte(billingEntitlements.currentPeriodEndsAt, nearExpiry)
+        )
+      )
+    ))
+    .orderBy(asc(billingEntitlements.updatedAt))
+    .limit(Math.max(1, Math.min(50, Math.trunc(limit))));
 }

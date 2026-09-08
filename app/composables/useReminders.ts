@@ -1,9 +1,15 @@
 import { useAppApi } from './useAppApi';
-import type { ReminderSchedule, ReminderKind } from '~~/lib/domain/reminders';
+import type {
+  ReminderAccountSettings,
+  ReminderDestination,
+  ReminderKind,
+  ReminderSchedule
+} from '~~/lib/domain/reminders';
 
 export function useReminders() {
   const api = useAppApi();
   const schedules = useState<ReminderSchedule[]>('reminder_schedules', () => []);
+  const settings = useState<ReminderAccountSettings | null>('reminder_settings', () => null);
   const isLoading = useState<boolean>('reminders_loading', () => false);
   const error = useState<string | null>('reminders_error', () => null);
 
@@ -11,7 +17,11 @@ export function useReminders() {
     isLoading.value = true;
     error.value = null;
     try {
-      const res = await api.fetchApi<{ schedules: ReminderSchedule[] }>('/api/reminders/schedules');
+      const res = await api.fetchApi<{
+        settings: ReminderAccountSettings;
+        schedules: ReminderSchedule[];
+      }>('/api/reminders/schedules');
+      settings.value = res.settings;
       schedules.value = res.schedules;
       return res.schedules;
     } catch (err: any) {
@@ -26,6 +36,7 @@ export function useReminders() {
     kind: ReminderKind;
     habitId?: string | null;
     title?: string | null;
+    destination?: ReminderDestination;
     time: string;
     daysOfWeek: number[];
     timezone: string;
@@ -51,6 +62,7 @@ export function useReminders() {
   async function updateSchedule(id: string, patch: {
     habitId?: string | null;
     title?: string | null;
+    destination?: ReminderDestination;
     time?: string;
     daysOfWeek?: number[];
     timezone?: string;
@@ -92,13 +104,41 @@ export function useReminders() {
     }
   }
 
+  async function updateSettings(patch: Partial<Pick<ReminderAccountSettings, 'deliveryOptIn' | 'timezone'>>) {
+    isLoading.value = true;
+    error.value = null;
+    try {
+      const res = await api.fetchApi<{ settings: ReminderAccountSettings }>('/api/reminders/settings', {
+        method: 'PUT',
+        body: patch
+      });
+      settings.value = res.settings;
+      return res.settings;
+    } catch (err: any) {
+      error.value = err?.data?.message || err?.message || 'Failed to update reminder settings';
+      throw err;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  function resetReminderState() {
+    schedules.value = [];
+    settings.value = null;
+    isLoading.value = false;
+    error.value = null;
+  }
+
   return {
     schedules,
+    settings,
     isLoading,
     error,
     fetchSchedules,
     createSchedule,
     updateSchedule,
-    deleteSchedule
+    deleteSchedule,
+    updateSettings,
+    resetReminderState
   };
 }

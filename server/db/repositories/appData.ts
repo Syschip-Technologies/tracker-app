@@ -1,11 +1,12 @@
-import { getDb } from '../client';
-import { dayHabits, dayMedia, days, habits, media, billingEntitlements } from '../schema';
+import { executeD1Batch, getDb } from '../client';
+import { dayHabits, dayMedia, days, habits, media } from '../schema';
 import { unwrapRows } from '../utils';
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
+import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import type { MediaKind } from '~~/lib/domain/media';
 import {
   dayColorSchema,
@@ -414,94 +415,32 @@ export async function saveAppData(userId: string, payload: unknown) {
   const validHabitIds = new Set(parsed.habits.map((habit) => habit.id));
   const now = nowIso();
   const db = getDb();
+  const existingHabits = parsed.habits.length
+    ? await db.select({ id: habits.id }).from(habits).where(eq(habits.userId, userId)).all()
+    : [];
+  const existingIds = new Set(existingHabits.map((habit) => habit.id));
+  const requestedDelta = parsed.habits.filter((habit) => !existingIds.has(habit.id)).length;
+  await assertQuotaAvailable(userId, 'active_habits', requestedDelta);
 
-  if (parsed.habits.length > 0) {
-    const existingHabits = await db
-      .select({ id: habits.id, archivedAt: habits.archivedAt })
-      .from(habits)
-      .where(eq(habits.userId, userId))
-      .all();
-    const existingActiveIds = new Set(existingHabits.filter((h) => !h.archivedAt).map((h) => h.id));
-    const newActiveHabits = parsed.habits.filter((h) => !existingActiveIds.has(h.id));
-    if (newActiveHabits.length > 0) {
-      const entitlement = await db
-        .select()
-        .from(billingEntitlements)
-        .where(eq(billingEntitlements.userId, userId))
-        .get();
-      const isPro = entitlement ? Boolean(entitlement.isPro) : false;
-      const limit = isPro ? 200 : 3;
-      const currentActive = existingActiveIds.size;
-      if (currentActive + newActiveHabits.length > limit) {
-        throw createError({
-          statusCode: 409,
-          statusMessage: 'Imported active habits exceed account quota',
-          data: {
-            code: 'quota_exceeded',
-            resource: 'active_habits',
-            used: currentActive,
-            limit,
-            requestedDelta: newActiveHabits.length,
-            remainingCapacity: Math.max(0, limit - currentActive)
-          }
-        });
-      }
-    }
-  }
-
-  if (parsed.days.length === 0) {
-    // No journal entries to persist; still upsert habits to keep titles in sync
-    for (const habit of parsed.habits) {
-      await db.insert(habits)
-        .values({
-          id: habit.id,
-          title: habit.title,
-          startDate: habit.startDate,
-          completedAt: habit.completedAt ?? null,
-          description: habit.description ?? null,
-          createdAt: habit.createdAt ?? now,
-          updatedAt: habit.updatedAt ?? now,
-          userId
-        })
-        .onConflictDoUpdate({
-          target: [habits.userId, habits.id],
-          set: {
-            title: habit.title,
-            startDate: habit.startDate,
-            completedAt: habit.completedAt ?? null,
-            description: habit.description ?? null,
-            updatedAt: habit.updatedAt ?? now
-          }
-        })
-        .run();
-    }
-    invalidateAppDataCache(userId);
-    return;
-  }
-
+  const statements: Array<{ sql: string; params?: unknown[] }> = [];
   for (const habit of parsed.habits) {
-    await db.insert(habits)
-      .values({
-        id: habit.id,
-        title: habit.title,
-        startDate: habit.startDate,
-        completedAt: habit.completedAt ?? null,
-        description: habit.description ?? null,
-        createdAt: habit.createdAt ?? now,
-        updatedAt: habit.updatedAt ?? now,
+    statements.push({
+      sql: `INSERT INTO habits
+        (id, title, start_date, completed_at, description, created_at, updated_at, user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, id) DO UPDATE SET title=excluded.title, start_date=excluded.start_date,
+          completed_at=excluded.completed_at, description=excluded.description, updated_at=excluded.updated_at`,
+      params: [
+        habit.id,
+        habit.title,
+        habit.startDate,
+        habit.completedAt ?? null,
+        habit.description ?? null,
+        habit.createdAt ?? now,
+        habit.updatedAt ?? now,
         userId
-      })
-      .onConflictDoUpdate({
-        target: [habits.userId, habits.id],
-        set: {
-          title: habit.title,
-          startDate: habit.startDate,
-          completedAt: habit.completedAt ?? null,
-          description: habit.description ?? null,
-          updatedAt: habit.updatedAt ?? now
-        }
-      })
-      .run();
+      ]
+    });
   }
 
   for (const day of parsed.days) {
@@ -510,49 +449,37 @@ export async function saveAppData(userId: string, payload: unknown) {
       statusSelections: day.statusSelections,
       tagIds: day.tagIds
     });
-    await db.insert(days)
-      .values({
-        date: day.date,
-        text: day.text ?? '',
-        journalEntry: day.journalEntry ?? null,
-        color: metadata.color,
-        statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
-        tagIdsJson: serializeTagIds(metadata.tagIds),
-        createdAt: day.createdAt ?? now,
-        updatedAt: day.updatedAt ?? now,
-        userId
-      })
-      .onConflictDoUpdate({
-        target: [days.userId, days.date],
-        set: {
-          text: day.text ?? '',
-          journalEntry: day.journalEntry ?? null,
-          color: metadata.color,
-          statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
-          tagIdsJson: serializeTagIds(metadata.tagIds),
-          updatedAt: day.updatedAt ?? now
-        }
-      })
-      .run();
-
-    await db.delete(dayHabits)
-      .where(and(eq(dayHabits.dayDate, day.date), eq(dayHabits.userId, userId)))
-      .run();
+    statements.push({
+      sql: `INSERT INTO days
+        (date, text, journal_entry, color, status_selections_json, tag_ids_json, created_at, updated_at, user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, date) DO UPDATE SET text=excluded.text, journal_entry=excluded.journal_entry,
+          color=excluded.color, status_selections_json=excluded.status_selections_json,
+          tag_ids_json=excluded.tag_ids_json, updated_at=excluded.updated_at`,
+      params: [day.date, day.text ?? '', day.journalEntry ?? null, metadata.color,
+        serializeStatusSelections(metadata.statusSelections), serializeTagIds(metadata.tagIds),
+        day.createdAt ?? now, day.updatedAt ?? now, userId]
+    });
+    statements.push({ sql: 'DELETE FROM day_habits WHERE day_date=? AND user_id=?', params: [day.date, userId] });
 
     const uniqueHabitIds = Array.from(new Set(day.completedHabits ?? []))
       .filter((habitId) => validHabitIds.has(habitId));
-
-    if (uniqueHabitIds.length > 0) {
-      const links = uniqueHabitIds.map((habitId) => ({ dayDate: day.date, habitId, userId }));
-      await db.insert(dayHabits)
-        .values(links)
-        .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
-        .run();
+    for (const habitId of uniqueHabitIds) {
+      statements.push({
+        sql: 'INSERT OR IGNORE INTO day_habits (day_date, habit_id, user_id) VALUES (?, ?, ?)',
+        params: [day.date, habitId, userId]
+      });
     }
   }
 
+  try {
+    await executeD1Batch(statements);
+  } catch (error) {
+    await mapQuotaError(error, userId, 'active_habits', requestedDelta);
+  }
+
   invalidateAppDataCache(userId);
-  invalidateJournalMetaCache(userId);
+  if (parsed.days.length) invalidateJournalMetaCache(userId);
 }
 
 export async function upsertDayEntry(userId: string, dateKey: string, patch: Partial<any>) {

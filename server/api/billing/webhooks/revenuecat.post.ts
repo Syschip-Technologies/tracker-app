@@ -1,98 +1,131 @@
-import { createError, readRawBody } from 'h3';
+import crypto from 'node:crypto';
+import { createError, getHeader, readRawBody } from 'h3';
+import { z } from 'zod';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
-import { verifyWebhookSignature, fetchRevenueCatCustomerInfo } from '~~/server/utils/revenueCat';
+import { verifyWebhookSignature } from '~~/server/utils/revenueCat';
 import {
-  insertWebhookInboxEvent,
   getBillingCustomerByAppUserId,
-  saveBillingEntitlement,
-  markWebhookInboxProcessed,
-  markWebhookInboxFailed
+  insertWebhookInboxEvent
 } from '~~/server/db/repositories/billing';
+import { processRevenueCatInboxEvent } from '~~/server/utils/billingReconciliation';
+
+const MAX_WEBHOOK_BYTES = 256 * 1024;
+
+const webhookEnvelopeSchema = z.object({
+  api_version: z.string().optional(),
+  event: z.object({
+    id: z.string().min(1).max(200),
+    type: z.string().min(1).max(100),
+    event_timestamp_ms: z.number().int().nonnegative(),
+    environment: z.enum(['SANDBOX', 'PRODUCTION']),
+    app_user_id: z.string().min(1).max(512).nullable().optional(),
+    original_app_user_id: z.string().min(1).max(512).nullable().optional(),
+    transferred_from: z.array(z.string().min(1).max(512)).max(20).optional(),
+    transferred_to: z.array(z.string().min(1).max(512)).max(20).optional(),
+    aliases: z.array(z.string().min(1).max(512)).max(20).optional(),
+    product_id: z.string().min(1).max(512).nullable().optional(),
+    entitlement_ids: z.array(z.string().max(200)).max(20).optional(),
+    period_type: z.string().max(100).nullable().optional(),
+    store: z.string().max(100).nullable().optional()
+  }).passthrough()
+}).passthrough();
+
+function secureTokenMatches(actual: string, expected: string) {
+  const actualDigest = crypto.createHash('sha256').update(actual).digest();
+  const expectedDigest = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(actualDigest, expectedDigest);
+}
+
+function webhookEnvironmentMatches(eventEnvironment: 'SANDBOX' | 'PRODUCTION', configured: string) {
+  return configured === 'production' ? eventEnvironment === 'PRODUCTION' : eventEnvironment === 'SANDBOX';
+}
 
 export default defineEventHandler(async (event) => {
   const config = getBillingConfig();
-
-  // 1. Check machine authentication secret if configured
-  if (config.revenueCat.webhookAuthSecret) {
-    const authHeader = getHeader(event, 'authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (token !== config.revenueCat.webhookAuthSecret) {
-      throw createError({ statusCode: 401, statusMessage: 'Unauthorized webhook' });
-    }
+  if (!config.revenueCat.projectId || !config.revenueCat.webhookAuthSecret) {
+    throw createError({ statusCode: 503, statusMessage: 'Billing webhook is not configured' });
+  }
+  if (config.environment === 'production' && !config.revenueCat.webhookSignatureSecret) {
+    throw createError({ statusCode: 503, statusMessage: 'Billing webhook signing is not configured' });
   }
 
-  // 2. Read raw body for HMAC signature verification
-  const rawBody = await readRawBody(event);
-  if (!rawBody) {
+  const authorization = getHeader(event, 'authorization') || '';
+  const bearer = authorization.replace(/^Bearer\s+/i, '').trim();
+  if (!bearer || !secureTokenMatches(bearer, config.revenueCat.webhookAuthSecret)) {
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized webhook' });
+  }
+
+  const rawBody = await readRawBody(event, false);
+  if (!rawBody?.length) {
     throw createError({ statusCode: 400, statusMessage: 'Missing webhook payload' });
   }
-
-  const signatureHeader = getHeader(event, 'x-revenuecat-signature') || getHeader(event, 'x-signature');
-  const timestampHeader = getHeader(event, 'x-revenuecat-request-timestamp') || getHeader(event, 'x-timestamp');
+  if (rawBody.length > MAX_WEBHOOK_BYTES) {
+    throw createError({ statusCode: 413, statusMessage: 'Webhook payload is too large' });
+  }
 
   if (config.revenueCat.webhookSignatureSecret) {
-    const isValidSignature = verifyWebhookSignature(
-      rawBody,
-      signatureHeader,
-      timestampHeader,
-      config.revenueCat.webhookSignatureSecret
-    );
-    if (!isValidSignature) {
+    const signature = getHeader(event, 'x-revenuecat-webhook-signature');
+    if (!verifyWebhookSignature(rawBody, signature, config.revenueCat.webhookSignatureSecret)) {
+      console.warn('[billing] webhook_signature_invalid', { provider: 'revenuecat' });
       throw createError({ statusCode: 403, statusMessage: 'Invalid webhook signature' });
     }
   }
 
-  // 3. Parse JSON payload
-  let payload: any;
+  let parsedJson: unknown;
   try {
-    payload = JSON.parse(rawBody);
+    parsedJson = JSON.parse(rawBody.toString('utf8'));
   } catch {
     throw createError({ statusCode: 400, statusMessage: 'Invalid JSON payload' });
   }
-
-  const eventData = payload.event || payload;
-  const eventId = eventData.id || `rc_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const eventType = eventData.type || 'UNKNOWN';
-  const appUserId = eventData.app_user_id || eventData.original_app_user_id;
-
-  if (!appUserId) {
-    // Acknowledge safely if event has no app_user_id
-    return { ok: true, ignored: true, reason: 'missing_app_user_id' };
+  const parsed = webhookEnvelopeSchema.safeParse(parsedJson);
+  if (!parsed.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid webhook schema' });
   }
 
-  // Find mapped user ID
-  const customer = await getBillingCustomerByAppUserId(appUserId);
-  const userId = customer?.userId ?? null;
+  const eventData = parsed.data.event;
+  if (!webhookEnvironmentMatches(eventData.environment, config.environment)) {
+    throw createError({ statusCode: 403, statusMessage: 'Webhook environment mismatch' });
+  }
 
-  // 4. Durably persist to inbox before processing
-  const { alreadyProcessed } = await insertWebhookInboxEvent({
-    id: eventId,
+  const relatedIds = Array.from(new Set([
+    eventData.app_user_id,
+    eventData.original_app_user_id,
+    ...(eventData.aliases ?? []),
+    ...(eventData.transferred_from ?? []),
+    ...(eventData.transferred_to ?? [])
+  ].filter((value): value is string => Boolean(value))));
+  const primaryAppUserId = eventData.app_user_id || eventData.original_app_user_id || null;
+  const primaryCustomer = primaryAppUserId
+    ? await getBillingCustomerByAppUserId(primaryAppUserId, config.environment)
+    : null;
+  const timestamp = new Date(eventData.event_timestamp_ms);
+  if (!Number.isFinite(timestamp.getTime())) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid webhook timestamp' });
+  }
+
+  const inbox = await insertWebhookInboxEvent({
+    provider: 'revenuecat',
+    projectId: config.revenueCat.projectId,
     environment: config.environment,
-    eventType,
-    appUserId,
-    userId,
-    payload: rawBody
+    eventId: eventData.id,
+    eventType: eventData.type,
+    eventTimestampAt: timestamp.toISOString(),
+    appUserId: primaryAppUserId,
+    relatedAppUserIds: relatedIds,
+    userId: primaryCustomer?.userId ?? null,
+    productId: eventData.product_id ?? null,
+    metadata: {
+      providerEnvironment: eventData.environment,
+      store: eventData.store ?? null,
+      periodType: eventData.period_type ?? null,
+      entitlementMatched: Boolean(eventData.entitlement_ids?.includes(config.catalog.entitlementId))
+    }
   });
 
-  if (alreadyProcessed) {
-    return { ok: true, duplicate: true };
-  }
-
-  // 5. Process reconciliation if mapped account is known
-  if (userId) {
-    try {
-      const snapshot = await fetchRevenueCatCustomerInfo(appUserId);
-      await saveBillingEntitlement(userId, snapshot);
-      await markWebhookInboxProcessed(eventId);
-    } catch (err: any) {
-      await markWebhookInboxFailed(eventId, err.message || String(err));
-      // Re-throw so upstream can retry if needed, or return success if durable intake succeeded
-      return { ok: true, status: 'pending_retry', error: err.message };
-    }
-  } else {
-    // Unmapped user ID - mark as processed / ignored
-    await markWebhookInboxProcessed(eventId);
-  }
-
-  return { ok: true };
+  const processed = await processRevenueCatInboxEvent(inbox.id);
+  return {
+    ok: true,
+    duplicate: inbox.duplicate,
+    status: processed.status
+  };
 });

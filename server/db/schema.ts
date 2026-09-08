@@ -465,6 +465,7 @@ export const pushDeviceTokens = sqliteTable('push_device_tokens', {
 
 export const billingPlanLimits = sqliteTable('billing_plan_limits', {
   plan: text('plan').primaryKey(),
+  policyVersion: integer('policy_version').notNull(),
   maxActiveHabits: integer('max_active_habits').notNull(),
   maxStoryItems: integer('max_story_items').notNull(),
   maxStorageBytes: integer('max_storage_bytes').notNull(),
@@ -474,60 +475,103 @@ export const billingPlanLimits = sqliteTable('billing_plan_limits', {
   updatedAt: text('updated_at').notNull()
 });
 
+export const billingRuntimeState = sqliteTable('billing_runtime_state', {
+  id: integer('id').primaryKey(),
+  environment: text('environment').notNull(),
+  policyVersion: integer('policy_version').notNull(),
+  quotaEnforcementEnabled: integer('quota_enforcement_enabled').notNull().default(0),
+  reminderDispatchEnabled: integer('reminder_dispatch_enabled').notNull().default(0),
+  updatedAt: text('updated_at').notNull()
+});
+
 export const billingCustomers = sqliteTable('billing_customers', {
-  userId: text('user_id').primaryKey(),
+  userId: text('user_id').notNull(),
   environment: text('environment').notNull(),
   appUserId: text('app_user_id').notNull(),
-  revenueCatId: text('revenue_cat_id'),
+  accountCreatedAt: text('account_created_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
+  pk: primaryKey({ columns: [table.environment, table.userId] }),
   appUserEnvIdx: uniqueIndex('idx_billing_customers_app_user_env').on(table.environment, table.appUserId)
 }));
 
 export const billingEntitlements = sqliteTable('billing_entitlements', {
-  userId: text('user_id').primaryKey(),
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
   isPro: integer('is_pro').notNull().default(0),
   plan: text('plan').notNull().default('free'),
   cadence: text('cadence'),
   source: text('source'),
-  status: text('status').notNull().default('active'),
+  status: text('status').notNull(),
+  productId: text('product_id'),
+  subscriptionsJson: text('subscriptions_json').notNull().default('[]'),
   trialStartsAt: text('trial_starts_at'),
   trialEndsAt: text('trial_ends_at'),
   currentPeriodStartsAt: text('current_period_starts_at'),
   currentPeriodEndsAt: text('current_period_ends_at'),
+  graceEndsAt: text('grace_ends_at'),
+  billingIssueAt: text('billing_issue_at'),
   cancelAtPeriodEnd: integer('cancel_at_period_end').notNull().default(0),
+  pendingSync: integer('pending_sync').notNull().default(0),
+  lastEventAt: text('last_event_at'),
   lastVerifiedAt: text('last_verified_at').notNull(),
-  fencingGeneration: integer('fencing_generation').notNull().default(1),
-  rawSnapshot: text('raw_snapshot'),
+  verifiedProjectId: text('verified_project_id').notNull(),
+  refreshGeneration: integer('refresh_generation').notNull().default(0),
+  refreshLeaseToken: text('refresh_lease_token'),
+  refreshLeaseExpiresAt: text('refresh_lease_expires_at'),
   createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.environment, table.userId] })
+}));
+
+export const billingAccessProjection = sqliteTable('billing_access_projection', {
+  userId: text('user_id').primaryKey(),
+  environment: text('environment').notNull(),
+  plan: text('plan').notNull(),
+  validUntil: text('valid_until'),
+  entitlementGeneration: integer('entitlement_generation').notNull().default(0),
+  policyVersion: integer('policy_version').notNull(),
+  mediaAccountingState: text('media_accounting_state').notNull().default('pending'),
   updatedAt: text('updated_at').notNull()
 });
 
 export const billingWebhookInbox = sqliteTable('billing_webhook_inbox', {
   id: text('id').primaryKey(),
-  provider: text('provider').notNull().default('revenuecat'),
+  provider: text('provider').notNull(),
+  projectId: text('project_id').notNull(),
   environment: text('environment').notNull(),
+  eventId: text('event_id').notNull(),
   eventType: text('event_type').notNull(),
-  appUserId: text('app_user_id').notNull(),
+  eventTimestampAt: text('event_timestamp_at').notNull(),
+  appUserId: text('app_user_id'),
+  relatedAppUserIds: text('related_app_user_ids').notNull().default('[]'),
   userId: text('user_id'),
-  payload: text('payload').notNull(),
+  productId: text('product_id'),
+  metadataJson: text('metadata_json').notNull().default('{}'),
   status: text('status').notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
   leaseToken: text('lease_token'),
   leaseExpiresAt: text('lease_expires_at'),
   processedAt: text('processed_at'),
-  lastError: text('last_error'),
+  diagnosticCode: text('diagnostic_code'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
-  statusIdx: index('idx_billing_inbox_status').on(table.status, table.createdAt),
-  appUserIdx: index('idx_billing_inbox_app_user').on(table.appUserId)
+  eventIdentityIdx: uniqueIndex('idx_billing_inbox_identity').on(table.provider, table.projectId, table.environment, table.eventId),
+  statusIdx: index('idx_billing_inbox_due').on(table.status, table.nextAttemptAt, table.createdAt),
+  appUserIdx: index('idx_billing_inbox_app_user').on(table.environment, table.appUserId)
 }));
 
 export const billingAcquisitionOffers = sqliteTable('billing_acquisition_offers', {
-  userId: text('user_id').primaryKey(),
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  accountCreatedAt: text('account_created_at'),
   firstQualifyingActionAt: text('first_qualifying_action_at'),
+  eligibleAt: text('eligible_at'),
+  claimedAt: text('claimed_at'),
   shownAt: text('shown_at'),
   dismissedAt: text('dismissed_at'),
   convertedAt: text('converted_at'),
@@ -535,17 +579,42 @@ export const billingAcquisitionOffers = sqliteTable('billing_acquisition_offers'
   lastContextualResource: text('last_contextual_resource'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
-});
+}, (table) => ({
+  pk: primaryKey({ columns: [table.environment, table.userId] })
+}));
+
+export const billingAnalyticsOutbox = sqliteTable('billing_analytics_outbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  environment: text('environment').notNull(),
+  eventName: text('event_name').notNull(),
+  dedupeKey: text('dedupe_key').notNull(),
+  propertiesJson: text('properties_json').notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at'),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  deliveredAt: text('delivered_at'),
+  diagnosticCode: text('diagnostic_code'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  dedupeIdx: uniqueIndex('idx_billing_analytics_dedupe').on(table.environment, table.dedupeKey),
+  dueIdx: index('idx_billing_analytics_due').on(table.status, table.nextAttemptAt, table.createdAt)
+}));
 
 export const mediaStorageObjects = sqliteTable('media_storage_objects', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
   pathname: text('pathname').notNull(),
   mediaId: text('media_id').notNull(),
-  role: text('role').notNull().default('original'),
-  byteSize: integer('byte_size').notNull().default(0),
-  status: text('status').notNull().default('stored'),
+  role: text('role').notNull(),
+  byteSize: integer('byte_size'),
+  status: text('status').notNull(),
   reservationId: text('reservation_id'),
+  deleteAttempts: integer('delete_attempts').notNull().default(0),
+  lastErrorCode: text('last_error_code'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
@@ -559,15 +628,33 @@ export const mediaUploadReservations = sqliteTable('media_upload_reservations', 
   userId: text('user_id').notNull(),
   batchId: text('batch_id'),
   mediaId: text('media_id').notNull(),
+  pathname: text('pathname').notNull(),
   expectedBytes: integer('expected_bytes').notNull(),
+  acceptedBytes: integer('accepted_bytes').notNull().default(0),
   allowedPathnames: text('allowed_pathnames').notNull(),
   status: text('status').notNull().default('active'),
+  uploadId: text('upload_id'),
+  contentType: text('content_type'),
+  partsJson: text('parts_json').notNull().default('{}'),
   leaseExpiresAt: text('lease_expires_at').notNull(),
+  absoluteExpiresAt: text('absolute_expires_at').notNull(),
+  lastActivityAt: text('last_activity_at').notNull(),
+  revision: integer('revision').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
-  userStatusIdx: index('idx_media_reservations_user_status').on(table.userId, table.status, table.leaseExpiresAt)
+  userStatusIdx: index('idx_media_reservations_user_status').on(table.userId, table.status, table.leaseExpiresAt),
+  pathnameIdx: uniqueIndex('idx_media_reservations_pathname').on(table.pathname)
 }));
+
+export const reminderAccountSettings = sqliteTable('reminder_account_settings', {
+  userId: text('user_id').primaryKey(),
+  deliveryOptIn: integer('delivery_opt_in').notNull().default(0),
+  timezone: text('timezone').notNull(),
+  legacyMigratedAt: text('legacy_migrated_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
 
 export const reminderSchedules = sqliteTable('reminder_schedules', {
   id: text('id').primaryKey(),
@@ -575,11 +662,13 @@ export const reminderSchedules = sqliteTable('reminder_schedules', {
   kind: text('kind').notNull(),
   habitId: text('habit_id'),
   title: text('title'),
+  destination: text('destination').notNull().default('home'),
   time: text('time').notNull(),
   daysOfWeek: text('days_of_week').notNull(),
   timezone: text('timezone').notNull(),
-  enabled: integer('enabled').notNull().default(1),
+  enabled: integer('enabled').notNull().default(0),
   pausedDueToDowngrade: integer('paused_due_to_downgrade').notNull().default(0),
+  revision: integer('revision').notNull().default(1),
   nextDueUtc: text('next_due_utc').notNull(),
   lastDeliveredAt: text('last_delivered_at'),
   createdAt: text('created_at').notNull(),
@@ -591,19 +680,28 @@ export const reminderSchedules = sqliteTable('reminder_schedules', {
 
 export const reminderDeliveryOutbox = sqliteTable('reminder_delivery_outbox', {
   id: text('id').primaryKey(),
+  occurrenceKey: text('occurrence_key').notNull().unique(),
   scheduleId: text('schedule_id').notNull(),
+  scheduleRevision: integer('schedule_revision').notNull(),
   userId: text('user_id').notNull(),
+  kind: text('kind').notNull(),
+  localDay: text('local_day').notNull(),
+  resurfacingKey: text('resurfacing_key'),
   dueUtc: text('due_utc').notNull(),
-  targetDeviceTokenId: text('target_device_token_id'),
+  expiresAt: text('expires_at').notNull(),
+  targetDeviceId: text('target_device_id'),
   status: text('status').notNull().default('pending'),
+  nextAttemptAt: text('next_attempt_at'),
   leaseToken: text('lease_token'),
   leaseExpiresAt: text('lease_expires_at'),
   attempts: integer('attempts').notNull().default(0),
-  lastError: text('last_error'),
+  diagnosticCode: text('diagnostic_code'),
   payload: text('payload').notNull(),
+  deliveredAt: text('delivered_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
-  statusDueIdx: index('idx_reminder_outbox_status_due').on(table.status, table.dueUtc)
+  statusDueIdx: index('idx_reminder_outbox_due').on(table.status, table.nextAttemptAt, table.dueUtc),
+  userDayIdx: index('idx_reminder_outbox_user_day').on(table.userId, table.localDay, table.status),
+  resurfacingOnceIdx: uniqueIndex('idx_reminder_outbox_resurfacing_once').on(table.userId, table.resurfacingKey)
 }));
-

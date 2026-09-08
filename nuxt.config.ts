@@ -19,6 +19,8 @@ const vidstackProdPlayerUi = fileURLToPath(new URL('./node_modules/vidstack/prod
 const vidstackProdPlyrLayout = fileURLToPath(new URL('./node_modules/vidstack/prod/define/plyr-layout.js', import.meta.url))
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
+const billingEnvironment = process.env.NUXT_BILLING_ENVIRONMENT
+  || (appEnv === 'production' ? 'production' : appEnv === 'preview' ? 'staging' : 'development')
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
 const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
 const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
@@ -387,6 +389,9 @@ export default defineNuxtConfig({
       clientEmail: process.env.FCM_CLIENT_EMAIL || '',
       privateKey: process.env.FCM_PRIVATE_KEY || ''
     },
+    reminders: {
+      enabled: process.env.NUXT_REMINDERS_ENABLED === 'true'
+    },
     hubRemoteDev: {
       previewD1DatabaseId: previewD1DatabaseId ?? '',
       previewKvNamespaceId: previewKvNamespaceId ?? '',
@@ -399,6 +404,12 @@ export default defineNuxtConfig({
       dist: sentryDist
     },
     billing: {
+      enabled: process.env.NUXT_BILLING_ENABLED === 'true',
+      quotaEnforcementEnabled: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT === 'true',
+      environment: billingEnvironment,
+      paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+      appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
+      googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
       revenueCatSecretKey: process.env.REVENUECAT_SECRET_KEY || '',
       revenueCatWebhookSecret: process.env.REVENUECAT_WEBHOOK_SECRET || '',
       revenueCatWebhookAuthSecret: process.env.REVENUECAT_WEBHOOK_AUTH_SECRET || '',
@@ -407,7 +418,13 @@ export default defineNuxtConfig({
     public: {
       appEnv,
       billing: {
-        revenueCatPublicKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_PUBLIC_KEY || process.env.REVENUECAT_PUBLIC_KEY || ''
+        enabled: process.env.NUXT_BILLING_ENABLED === 'true',
+        paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+        appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
+        googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
+        revenueCatWebKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY || '',
+        revenueCatIosKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY || '',
+        revenueCatAndroidKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY || ''
       },
       analytics: {
         enabled: analyticsEnabled

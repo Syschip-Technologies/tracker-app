@@ -5,7 +5,7 @@ import { getDb, executeD1Batch } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
 import { unwrapFirstRow, unwrapRows } from '../utils';
 import { invalidateAppDataCache } from './appData';
-import { mapQuotaError } from '~~/server/utils/entitlements';
+import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import {
   habitCreateSchema,
   habitUpdateSchema,
@@ -321,6 +321,7 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
 
   const effectiveFrom = resolveEffectiveFrom(parsed.config.applyScope ?? 'future', parsed.config.effectiveFrom, startDate);
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed.config, now);
+  await assertQuotaAvailable(userId, 'active_habits', 1);
 
   try {
     await executeD1Batch([
@@ -345,7 +346,7 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
       }
     ]);
   } catch (error) {
-    mapQuotaError(error, 'active_habits');
+    await mapQuotaError(error, userId, 'active_habits');
   }
 
   invalidateAppDataCache(userId);
@@ -426,13 +427,20 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   if (parsed.missedEntryMode !== undefined) updatePayload.missedEntryMode = parsed.missedEntryMode;
   if (parsed.archivedAt !== undefined) updatePayload.archivedAt = parsed.archivedAt ?? null;
   const db = getDb();
+  if (parsed.archivedAt === null) {
+    const existing = await db.select({ archivedAt: habits.archivedAt }).from(habits).where(and(
+      eq(habits.userId, userId),
+      eq(habits.id, habitId)
+    )).get();
+    if (existing?.archivedAt) await assertQuotaAvailable(userId, 'active_habits', 1);
+  }
   try {
     await db.update(habits)
       .set(updatePayload)
       .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
       .run();
   } catch (error) {
-    mapQuotaError(error, 'active_habits');
+    await mapQuotaError(error, userId, 'active_habits');
   }
 
   invalidateAppDataCache(userId);

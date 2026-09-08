@@ -1,0 +1,33 @@
+import { createError, readBody } from 'h3';
+import { z } from 'zod';
+import { createMediaUploadReservation } from '~~/server/db/repositories/usage';
+import { disableCache } from '~~/server/utils/auth';
+import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
+
+const reservationInputSchema = z.object({
+  mediaId: z.string().min(1),
+  expectedBytes: z.number().int().positive(),
+  allowedPathnames: z.array(z.string().min(1)).length(1),
+  batchId: z.string().min(1).nullable().optional()
+});
+
+export default defineEventHandler(async (event) => {
+  disableCache(event);
+  const token = getRouterParam(event, 'token');
+  const session = await requireValidMediaUploadToken(token);
+  const parsed = reservationInputSchema.safeParse(await readBody(event));
+  if (!parsed.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid reservation input', data: parsed.error.format() });
+  }
+  const pathname = parsed.data.allowedPathnames[0]!;
+  if (!pathname.startsWith(`${session.uploadPrefix}/${parsed.data.mediaId}/`)) {
+    throw createError({ statusCode: 403, statusMessage: 'Invalid pathname in reservation' });
+  }
+  return await createMediaUploadReservation({
+    userId: session.userId,
+    mediaId: parsed.data.mediaId,
+    expectedBytes: parsed.data.expectedBytes,
+    allowedPathnames: [pathname],
+    batchId: parsed.data.batchId
+  });
+});

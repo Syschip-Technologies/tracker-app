@@ -27,13 +27,13 @@ import {
   storyIngestionDrafts,
   storyMutationVersions,
   storyPhases,
-  userPreferences,
-  billingEntitlements
+  userPreferences
 } from '../schema';
 import { listEvents, listPhases } from './story';
 import { invalidateAppDataCache } from './appData';
 import { invalidateHomeResurfacingCache } from './home';
 import { captureServerAnalyticsEvent, syncAnalyticsUserProperties } from '~~/server/utils/analytics';
+import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 
 type Clock = { now: () => Date };
 const systemClock: Clock = { now: () => new Date() };
@@ -77,14 +77,10 @@ function mapDraftRow(row: DraftRow): StoryIngestionDraftV1 {
   });
 }
 
-function mapDatabaseError(error: unknown, phaseItemIds: string[] = []): never {
+async function mapDatabaseError(error: unknown, phaseItemIds: string[] = [], userId?: string): Promise<never> {
   const message = String((error as Error)?.message ?? error);
-  if (message.includes('quota_exceeded:story_items')) {
-    throw createError({
-      statusCode: 409,
-      statusMessage: 'Story items quota exceeded',
-      data: { code: 'quota_exceeded', resource: 'story_items' }
-    });
+  if (userId && message.includes('quota_exceeded:story_items')) {
+    await mapQuotaError(error, userId, 'story_items');
   }
   if (message.includes('story_ingestion_quota')) {
     const nextDay = new Date();
@@ -437,7 +433,7 @@ export async function claimStoryIngestionAttempt(args: {
       && recheck.contentDigest === args.contentDigest && recheck.sourceKind === args.sourceKind) {
       return { draft: await getStoryIngestionDraft(args.userId, args.draftId, clock), replay: true };
     }
-    mapDatabaseError(error);
+    await mapDatabaseError(error);
   }
   return { draft: await getStoryIngestionDraft(args.userId, args.draftId, clock), replay: false };
 }
@@ -610,26 +606,8 @@ export async function commitStoryIngestionDraft(args: {
       throw createError({ statusCode: 409, statusMessage: 'Story changed during validation', data: { code: 'version_conflict' } });
     }
 
-    // 4. Check Story quota for selected items
-    const totalSelected = selected.length;
-    const existingCount = existingPhases.length + existingEvents.length;
-    const entitlement = await db.select().from(billingEntitlements).where(eq(billingEntitlements.userId, args.userId)).get();
-    const isPro = entitlement ? Boolean(entitlement.isPro) : false;
-    const limit = isPro ? 5000 : 8;
-    if (existingCount + totalSelected > limit) {
-      throw createError({
-        statusCode: 409,
-        statusMessage: 'Selected Story items exceed account quota',
-        data: {
-          code: 'quota_exceeded',
-          resource: 'story_items',
-          used: existingCount,
-          limit,
-          requestedDelta: totalSelected,
-          remainingCapacity: Math.max(0, limit - existingCount)
-        }
-      });
-    }
+    // 4. Refresh the centralized access projection before the guarded batch.
+    await assertQuotaAvailable(args.userId, 'story_items', selected.length);
 
     const canonicalPhases: StoryPhase[] = [];
     let nextSort = (sortRow?.max ?? -1) + 1;
@@ -736,7 +714,7 @@ export async function commitStoryIngestionDraft(args: {
         return existingReceipt;
       }
     }
-    mapDatabaseError(error, selected.filter((item) => item.kind === 'phase').map((item) => item.id));
+    await mapDatabaseError(error, selected.filter((item) => item.kind === 'phase').map((item) => item.id), args.userId);
   }
   try { await effects.invalidateAppDataCache(args.userId); } catch { /* committed writes stay successful */ }
   try { await effects.invalidateHomeResurfacingCache(args.userId); } catch { /* committed writes stay successful */ }

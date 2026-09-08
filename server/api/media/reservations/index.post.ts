@@ -6,7 +6,7 @@ import { createMediaUploadReservation } from '~~/server/db/repositories/usage';
 const reservationInputSchema = z.object({
   mediaId: z.string().min(1),
   expectedBytes: z.number().int().positive(),
-  allowedPathnames: z.array(z.string().min(1)).min(1),
+  allowedPathnames: z.array(z.string().min(1)).length(1),
   batchId: z.string().nullable().optional()
 });
 
