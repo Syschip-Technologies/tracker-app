@@ -16,7 +16,7 @@ fi
 REPO_ROOT="$INTEGRATION_ROOT"
 cd "$REPO_ROOT"
 
-SLOTS=(w1 w2 w3 w4 w5)
+SLOTS=(w1 w2 w3 w4 w5 w6)
 
 SLOT_BASE="${SLOT_BASE:-"$REPO_ROOT/_slots"}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
@@ -36,7 +36,7 @@ GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 AGENT_PLANNER_MODEL_DEFAULT="gpt-5.6-sol"
 AGENT_WORKER_MODEL_DEFAULT="gpt-5.6-sol"
 AGENT_PLANNER_REASONING_EFFORT_DEFAULT="high"
-AGENT_WORKER_REASONING_EFFORT_DEFAULT="medium"
+AGENT_WORKER_REASONING_EFFORT_DEFAULT="high"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
@@ -204,6 +204,7 @@ slot_port() {
     w3) echo "3103" ;;
     w4) echo "3104" ;;
     w5) echo "3105" ;;
+    w6) echo "3106" ;;
     *) echo "" ;;
   esac
 }
@@ -404,27 +405,27 @@ usage() {
 Usage:
   ./scripts/agent init
   ./scripts/agent plan <ui|api|ui+api> "Title..."
-  ./scripts/agent start-worker <T0001> [w1..w5] [--goal]
-  ./scripts/agent start <w1..w5> <T0001> [--goal]
-  ./scripts/agent dev <root|w1..w5> [--force]
-  ./scripts/agent mobile <w1..w5> [android-live|android-connect|android-bundled|status] [api-origin]
-  ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]
-  ./scripts/agent new-session <planner|w1..w5>
-  ./scripts/agent new <planner|w1..w5>
-  ./scripts/agent resume <planner|w1..w5>
-  ./scripts/agent r <planner|w1..w5>
+  ./scripts/agent start-worker <T0001> [w1..w6] [--goal]
+  ./scripts/agent start <w1..w6> <T0001> [--goal]
+  ./scripts/agent dev <root|w1..w6> [--force]
+  ./scripts/agent mobile <w1..w6> [android-live|android-connect|android-bundled|status] [api-origin]
+  ./scripts/agent mobile-gate-android <root|w1..w6> [api-origin]
+  ./scripts/agent new-session <planner|w1..w6>
+  ./scripts/agent new <planner|w1..w6>
+  ./scripts/agent resume <planner|w1..w6>
+  ./scripts/agent r <planner|w1..w6>
   ./scripts/agent resume-planner
   ./scripts/agent sync-config
-  ./scripts/agent sync <w1..w5>
-  ./scripts/agent pr <w1..w5>
-  ./scripts/agent pw-open <root|w1..w5> [/app|/app/...]
-  ./scripts/agent pw <root|w1..w5> <playwright-cli command...>
-  ./scripts/agent pw-close <root|w1..w5|all>
-  ./scripts/agent pw-login <root|w1..w5>
-  ./scripts/agent pw-reset <root|w1..w5>
-  ./scripts/agent pw-auth --login [root|w1..w5]
-  ./scripts/agent pw-auth --reset <root|w1..w5>
-  ./scripts/agent pw-auth --status [root|w1..w5|all]
+  ./scripts/agent sync <w1..w6>
+  ./scripts/agent pr <w1..w6>
+  ./scripts/agent pw-open <root|w1..w6> [/app|/app/...]
+  ./scripts/agent pw <root|w1..w6> <playwright-cli command...>
+  ./scripts/agent pw-close <root|w1..w6|all>
+  ./scripts/agent pw-login <root|w1..w6>
+  ./scripts/agent pw-reset <root|w1..w6>
+  ./scripts/agent pw-auth --login [root|w1..w6]
+  ./scripts/agent pw-auth --reset <root|w1..w6>
+  ./scripts/agent pw-auth --status [root|w1..w6|all]
   ./scripts/agent pw-install [chromium|firefox|webkit]
   ./scripts/agent status
 
@@ -599,15 +600,15 @@ cmd_start_worker() {
         [[ -z "$tid" ]] || die "Ticket specified more than once."
         tid="$1"
         ;;
-      w[1-5])
+      w[1-6])
         [[ -z "$slot" ]] || die "Slot specified more than once."
         slot="$1"
         ;;
-      *) die "Usage: ./scripts/agent start-worker <T0001> [w1..w5] [--goal]" ;;
+      *) die "Usage: ./scripts/agent start-worker <T0001> [w1..w6] [--goal]" ;;
     esac
     shift
   done
-  [[ -n "$tid" ]] || die "Usage: ./scripts/agent start-worker <T0001> [w1..w5] [--goal]"
+  [[ -n "$tid" ]] || die "Usage: ./scripts/agent start-worker <T0001> [w1..w6] [--goal]"
 
   # Ensure ticket exists (Planner may reserve ids without creating ticket files).
   resolve_ticket_file "$tid" >/dev/null
@@ -644,7 +645,7 @@ cmd_start_worker() {
   cache_root="$wt_path/.cache"
   cache_xdg="$cache_root/xdg"
 
-  # Ensure worktree-local caches and disable jiti FS cache to avoid EACCES when node_modules is shared/symlinked.
+  # Keep caches slot-local and disable jiti FS cache to avoid cross-clone contention.
   local start_mode_arg=""
   if [[ "$execution_mode" == "goal" ]]; then
     start_mode_arg=" --goal"
@@ -696,8 +697,13 @@ cmd_init() {
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
 
   local base
-  base="$(base_ref)"
+  base="$(base_branch)"
   git fetch origin --prune >/dev/null 2>&1 || true
+  git show-ref --verify --quiet "refs/remotes/origin/$base" || die "Missing origin/$base. Push/set the base branch on origin before creating clone slots."
+
+  local remote_url
+  remote_url="$(git config --get remote.origin.url 2>/dev/null || true)"
+  [[ -n "$remote_url" ]] || die "Missing remote.origin.url. Independent clone slots require an origin remote for sync and PR."
 
   for s in "${SLOTS[@]}"; do
     local path="$SLOT_BASE/$s"
@@ -709,10 +715,13 @@ cmd_init() {
     strip_playwright_mcp_config "$slot_home/config.toml"
     mkdir -p "$PLAYWRIGHT_CLI_PROFILE_ROOT" "$(playwright_cli_profile_dir root)" "$(playwright_cli_profile_dir "$s")" "$OPS_DIR/artifacts/$s/pw-cli" >/dev/null 2>&1 || true
     if [[ -d "$path" ]]; then
-      echo "OK: $s exists at $path"
+      [[ -d "$path/.git" ]] || die "Slot path exists but is not an independent clone: $path"
+      echo "OK: $s clone exists at $path"
     else
-      echo "Creating worktree $s at $path (branch $slot_branch) from $base"
-      git worktree add -b "$slot_branch" "$path" "$base" >/dev/null
+      echo "Creating independent clone $s at $path (branch $slot_branch from origin/$base)"
+      git clone --branch "$base" "$remote_url" "$path" >/dev/null
+      git -C "$path" fetch origin --prune >/dev/null 2>&1 || true
+      git -C "$path" checkout -B "$slot_branch" "origin/$base" >/dev/null
     fi
 
     # Each slot needs its own dependency tree. pnpm shares package contents through
@@ -731,9 +740,10 @@ cmd_init() {
 
     if slot_tid="$(resolve_slot_ticket "$s" 2>/dev/null || true)" && [[ -n "$slot_tid" ]]; then
       local slot_ticket_file
-      slot_ticket_file="$(resolve_ticket_file "$slot_tid" 2>/dev/null || true)"
-      if [[ -n "$slot_ticket_file" ]]; then
+      if slot_ticket_file="$(resolve_ticket_file "$slot_tid" 2>/dev/null)"; then
         write_slot_override "$s" "$slot_ticket_file"
+      else
+        echo "WARN: Could not refresh $s override for mapped ticket $slot_tid; continuing initialization." >&2
       fi
     elif [[ -f "$slot_home/AGENTS.override.md" ]]; then
       # Refresh existing overrides even if slot->ticket mapping is missing.
@@ -745,6 +755,8 @@ cmd_init() {
         write_slot_override "$s" "$existing_ticket_file"
       fi
     fi
+    # Optional override refresh must never terminate provisioning of later slots.
+    true
   done
 
   if ! ls "$OPS_DIR/playwright-browsers" 2>/dev/null | grep -qiE '^chromium-'; then
@@ -846,7 +858,7 @@ cmd_start() {
   need git
   need codex
   local slot="${1:-}"; local tid="${2:-}"
-  [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w5> <T0001> [--goal]"
+  [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w6> <T0001> [--goal]"
   shift 2
   local execution_mode="standard"
   while [[ $# -gt 0 ]]; do
@@ -855,7 +867,7 @@ cmd_start() {
         [[ "$execution_mode" == "standard" ]] || die "--goal specified more than once."
         execution_mode="goal"
         ;;
-      *) die "Usage: ./scripts/agent start <w1..w5> <T0001> [--goal]" ;;
+      *) die "Usage: ./scripts/agent start <w1..w6> <T0001> [--goal]" ;;
     esac
     shift
   done
@@ -935,7 +947,7 @@ cmd_start() {
   echo ""
   echo "Launching Codex Worker..."
 
-  # Ensure Codex (and any commands it runs) inherit worktree-safe cache settings.
+  # Ensure Codex (and any commands it runs) inherit slot-local cache settings.
   # Keep Jiti cache writes local to the slot so worker processes stay isolated.
   local cache_xdg
   cache_xdg="$wt_path/.cache/xdg"
@@ -979,13 +991,13 @@ cmd_dev() {
     case "$1" in
       --force|-f) force=1 ;;
       *)
-        [[ -z "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w5> [--force]"
+        [[ -z "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w6> [--force]"
         target="$1"
         ;;
     esac
     shift
   done
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w5> [--force]"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w6> [--force]"
 
   local wt_path port base_url dev_log_file title
   if [[ "$target" == "root" ]]; then
@@ -997,7 +1009,7 @@ cmd_dev() {
   else
     [[ " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid dev target. Use: root or ${SLOTS[*]}"
     wt_path="$SLOT_BASE/$target"
-    [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+    [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
     ensure_slot_env_files "$wt_path"
     port="$(slot_port "$target")"
     [[ -n "$port" ]] || die "Invalid slot: $target"
@@ -1539,12 +1551,12 @@ cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w5> [android-live|android-connect|android-bundled|status] [api-origin]"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w6> [android-live|android-connect|android-bundled|status] [api-origin]"
   [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, status)"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
 
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
   if [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]]; then
     need pnpm
     ensure_slot_env_files "$wt_path"
@@ -1606,7 +1618,7 @@ cmd_mobile() {
         export CAPACITOR_DEV_SERVER_URL="$phone_base_url"
         export NUXT_PUBLIC_MOBILE_API_ORIGIN="$phone_base_url"
         if [[ ! -f .output/public/index.html ]]; then
-          echo "Generating the missing Capacitor web shell for this clean worktree..."
+          echo "Generating the missing Capacitor web shell for this clean slot clone..."
           pnpm mobile:generate
         fi
         pnpm exec cap sync android
@@ -1687,7 +1699,7 @@ cmd_mobile_gate_android() {
   local target="${1:-}"
   local api_origin="${2:-${MOBILE_GATE_API_ORIGIN:-https://preview.allmydays.co}}"
   local package_name="co.allmydays.app"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent mobile-gate-android <root|w1..w6> [api-origin]"
   [[ "$target" == "root" || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: root or ${SLOTS[*]}"
 
   api_origin="${api_origin%/}"
@@ -1698,7 +1710,7 @@ cmd_mobile_gate_android() {
     wt_path="$REPO_ROOT"
   else
     wt_path="$SLOT_BASE/$target"
-    [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+    [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
     ensure_slot_env_files "$wt_path"
   fi
 
@@ -1839,7 +1851,7 @@ NODE
 cmd_new_session() {
   need codex
   local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent new-session <planner|w1..w5>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent new-session <planner|w1..w6>"
 
   if [[ "$target" == "planner" ]]; then
     write_planner_override
@@ -1858,7 +1870,7 @@ cmd_new_session() {
 
   [[ " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: planner or ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$target"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
   ensure_slot_env_files "$wt_path"
   bootstrap_codex_home "$CODEX_HOME_ROOT/$target"
   strip_playwright_mcp_config "$CODEX_HOME_ROOT/$target/config.toml"
@@ -1882,14 +1894,14 @@ cmd_new_session() {
 cmd_resume() {
   need codex
   local slot="${1:-}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <planner|w1..w5>"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <planner|w1..w6>"
   if [[ "$slot" == "planner" ]]; then
     cmd_resume_planner
     return
   fi
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
   local model effort
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
@@ -1931,10 +1943,10 @@ cmd_resume_planner() {
 cmd_sync() {
   need git
   local slot="${1:-}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent sync <w1..w5>"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent sync <w1..w6>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
 
   local base
   base="$(base_branch)"
@@ -1963,11 +1975,11 @@ cmd_sync() {
 cmd_pr() {
   need git
   local slot="${1:-}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent pr <w1..w5>"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent pr <w1..w6>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
 
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
 
   local branch base
   branch="$(git -C "$wt_path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
@@ -2026,13 +2038,13 @@ cmd_pw_auth() {
 
 cmd_pw_login() {
   local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-login <root|w1..w5>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-login <root|w1..w6>"
   bash "$REPO_ROOT/scripts/pw-auth" --login "$target"
 }
 
 cmd_pw_reset() {
   local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-reset <root|w1..w5>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-reset <root|w1..w6>"
   bash "$REPO_ROOT/scripts/pw-auth" --reset "$target"
 }
 
@@ -2044,7 +2056,7 @@ cmd_pw() {
   need playwright-cli
   local target="${1:-}"
   shift || true
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw <root|w1..w5> <playwright-cli command...>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw <root|w1..w6> <playwright-cli command...>"
   [[ "$target" == "root" || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: root or ${SLOTS[*]}"
   [[ $# -gt 0 ]] || die "Missing playwright-cli command."
   playwright-cli -s="$target" "$@"
@@ -2053,7 +2065,7 @@ cmd_pw() {
 cmd_pw_close() {
   need playwright-cli
   local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-close <root|w1..w5|all>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-close <root|w1..w6|all>"
   if [[ "$target" == "all" ]]; then
     playwright-cli close-all
     return
