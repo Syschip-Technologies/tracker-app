@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { StoryEvent, StoryPhase } from '../lib/domain/story.ts'
-import { buildStoryLifeArc } from '../lib/domain/storyLifeArc.ts'
+import { buildStoryLifeArc, storyYearProgressPercent } from '../lib/domain/storyLifeArc.ts'
 import { assignStoryPhaseLanes, buildMobileStoryTimeline } from '../lib/domain/storyMobileTimeline.ts'
 import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules.ts'
 import { userPreferencesSchema } from '../lib/domain/userPreferences.ts'
@@ -38,7 +38,7 @@ test('mobile ribbons preserve overlapping phases across compressed years at mobi
   const timeline = buildMobileStoryTimeline({ phases, events: [memory('m', '2025-06-01')], birthDate: '2019-01-01', todayDate: '2026-09-06' })
   const measured = timeline.rows.map((row, index) => ({ row, top: index * 80, height: 80 }))
   const result = buildMobileStoryRibbons(measured, phases, '2019-01-01', '2026-09-06')
-  assert.equal(result.model.bandThickness * MOBILE_STORY_RIBBON_SCALE, 4)
+  assert.equal(result.model.bandThickness * MOBILE_STORY_RIBBON_SCALE, 6)
   assert.ok(result.breaks.length)
   for (const id of ['a', 'b']) assert.ok(result.model.fillPaths.some(path => path.phaseId === id))
   assert.ok(result.model.fillPaths.every(path => !/NaN|Infinity/.test(path.d)))
@@ -65,7 +65,7 @@ test('assigns stable parallel lanes to overlapping phases', () => {
   assert.deepEqual([...lanes.entries()], [['a', 0], ['b', 1], ['c', 2]])
 })
 
-test('compresses two or more empty years while keeping crossing phase rails', () => {
+test('groups skipped years while keeping one anchor dot per year', () => {
   const result = buildMobileStoryTimeline({
     phases: [phase('long', '2020-01-01', '2025-01-01')],
     events: [memory('trip', '2025-06-01')],
@@ -78,15 +78,7 @@ test('compresses two or more empty years while keeping crossing phase rails', ()
   assert.deepEqual(gap.years, [2024, 2023, 2022, 2021])
   assert.deepEqual(gap.lanes, [{ phaseId: 'long', lane: 0 }])
 
-  const expanded = buildMobileStoryTimeline({
-    phases: [phase('long', '2020-01-01', '2025-01-01')],
-    events: [memory('trip', '2025-06-01')],
-    birthDate: '1990-01-01',
-    todayDate: '2026-09-05',
-    expandedGapKeys: new Set([gap.key])
-  })
-  assert.equal(expanded.rows.some(row => row.key === gap.key), false)
-  assert.ok(expanded.rows.some(row => row.kind === 'year' && row.year === 2023))
+  assert.equal(gap.years.length, 4)
 })
 
 test('keeps a single empty year explicit and renders every phase only once', () => {
@@ -101,7 +93,7 @@ test('keeps a single empty year explicit and renders every phase only once', () 
   assert.deepEqual(sameDayKinds, ['memory', 'phase-start'])
   assert.equal(result.rows.filter(row => row.kind === 'phase-start' && row.phase.id === 'ending').length, 1)
   assert.equal(result.rows.filter(row => row.kind === 'phase-start' && row.phase.id === 'starting').length, 1)
-  assert.ok(result.rows.some(row => row.kind === 'year' && row.year === 2023))
+  assert.ok(result.rows.some(row => row.kind === 'gap' && row.years.includes(2023)))
 })
 
 test('builds a life arc with current and estimated years', () => {
@@ -132,6 +124,12 @@ test('keeps the current year available after the lifespan estimate is exceeded',
   assert.equal(result.percent, 100)
   assert.equal(result.daysAhead, 0)
   assert.equal(result.years.at(-1)?.state, 'current')
+})
+
+test('calculates calendar-year progress without timezone drift', () => {
+  assert.equal(storyYearProgressPercent('2026-01-01'), 0)
+  assert.equal(storyYearProgressPercent('2026-12-31'), 100)
+  assert.equal(storyYearProgressPercent('not-a-date'), 0)
 })
 
 test('allows old ongoing phases but rejects invalid future boundaries', () => {
@@ -174,5 +172,7 @@ test('blocks a fourth overlapping phase', () => {
 test('keeps story card tint as the compatibility default', () => {
   const preferences = userPreferencesSchema.parse({})
   assert.equal(preferences.storyCardAccentMode, 'tint')
+  assert.equal(preferences.mobileStoryProgressMode, 'life')
   assert.equal(userPreferencesSchema.parse({ storyCardAccentMode: 'dots' }).storyCardAccentMode, 'dots')
+  assert.equal(userPreferencesSchema.parse({ mobileStoryProgressMode: 'year' }).mobileStoryProgressMode, 'year')
 })

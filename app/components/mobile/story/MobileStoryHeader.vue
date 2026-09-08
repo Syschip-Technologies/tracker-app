@@ -4,20 +4,22 @@ import type { StoryTimelineDensity } from '~~/lib/domain/storyMobileTimeline'
 const props = withDefaults(defineProps<{
   loading?: boolean
   density?: StoryTimelineDensity
-  lifeProgress?: number | null
+  progress?: number | null
+  progressLabel?: string
 }>(), {
   loading: false,
   density: 'compact',
-  lifeProgress: null
+  progress: null,
+  progressLabel: 'Life progress'
 })
 const emit = defineEmits<{ density: []; add: []; search: []; life: [] }>()
 const menuOpen = ref(false)
 const isExpanded = computed(() => props.density === 'expanded')
 const densityToggleIcon = computed(() => isExpanded.value ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2')
 const densityToggleLabel = computed(() => isExpanded.value ? 'Compact timeline cards' : 'Expand timeline cards')
-const normalizedLifeProgress = computed(() => props.lifeProgress == null
+const normalizedProgress = computed(() => props.progress == null
   ? null
-  : Math.min(100, Math.max(0, Math.round(props.lifeProgress))))
+  : Math.min(100, Math.max(0, Math.round(props.progress))))
 const menuItems = computed(() => [[
   { label: 'Search', icon: 'i-lucide-search', onSelect: () => { menuOpen.value = false; emit('search') } },
   { label: 'Life Arc', icon: 'i-lucide-chart-no-axes-column-increasing', onSelect: () => { menuOpen.value = false; emit('life') } }
@@ -54,23 +56,23 @@ const menuItems = computed(() => [[
       </template>
     </div>
     <div
-      v-if="normalizedLifeProgress != null && !loading"
-      class="pointer-events-none absolute bottom-[-1px] left-[max(var(--mobile-page-x),var(--native-safe-area-left))] right-[max(var(--mobile-page-x),var(--native-safe-area-right))] z-20 h-px"
+      v-if="normalizedProgress != null && !loading"
+      class="pointer-events-none absolute bottom-[-1px] left-0 right-0 z-20 h-px"
       role="progressbar"
-      aria-label="Life progress"
+      :aria-label="props.progressLabel"
       aria-valuemin="0"
       aria-valuemax="100"
-      :aria-valuenow="normalizedLifeProgress"
+      :aria-valuenow="normalizedProgress"
     >
-      <span class="absolute left-0 top-0 h-0.5 bg-[color:var(--mobile-ledger-header-text)]" :style="{ width: `${normalizedLifeProgress}%` }" />
+      <span class="absolute left-0 top-0 h-0.5 bg-[color:var(--mobile-ledger-header-text)]" :style="{ width: `${normalizedProgress}%` }" />
       <span
         class="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--mobile-ledger-header-text)] ring-2 ring-[color:var(--mobile-ledger-header)]"
-        :style="{ left: `${normalizedLifeProgress}%` }"
+        :style="{ left: `clamp(4px, ${normalizedProgress}%, calc(100% - 4px))` }"
       />
       <span
         class="absolute top-1.5 -translate-x-1/2 text-[9px] font-extrabold tabular-nums leading-none text-[color:var(--mobile-ledger-heading)]"
-        :style="{ left: `${normalizedLifeProgress}%` }"
-      >{{ normalizedLifeProgress }}%</span>
+        :style="{ left: `clamp(18px, ${normalizedProgress}%, calc(100% - 18px))` }"
+      >{{ normalizedProgress }}%</span>
     </div>
   </header>
 </template>

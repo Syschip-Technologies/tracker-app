@@ -14,7 +14,7 @@ const color = (id: string) => {
   const key = routed.value.model.phaseDisplayColorKeyById[id]
   return !key || key === 'default-time' ? 'var(--mobile-ledger-divider)' : `var(--story-phase-${key}, var(--story-phase-neutral-500))`
 }
-const connectors = shallowRef<{ key: string; d: string; color: string; y: number }[]>([])
+const connectors = shallowRef<{ key: string; d: string; color: string }[]>([])
 let observer: ResizeObserver | undefined
 let frame = 0
 let disposed = false
@@ -39,9 +39,9 @@ async function measure() {
   const paths = [...svg.value.querySelectorAll<SVGPathElement>('[data-phase-path]')]
   connectors.value = next.flatMap(({ row, top }) => {
     if (row.kind !== 'memory' && row.kind !== 'phase-start') return []
-    const y = top + 20
+    const cardY = top + 20
     let x = spineX
-    let targetY = y
+    let targetY = cardY
     let tone = 'var(--mobile-ledger-divider)'
     if (row.kind !== 'memory') {
       const points = paths.filter(path => path.dataset.phasePath === row.phase.id).flatMap(path => [path.getPointAtLength(0), path.getPointAtLength(path.getTotalLength())])
@@ -49,7 +49,12 @@ async function measure() {
       if (target) { x = target.x * scale; targetY = target.y * scale }
       tone = color(row.phase.id)
     }
-    return [{ key: row.key, y, color: tone, d: `M ${x} ${targetY} C 40 ${targetY}, 40 ${y}, 52 ${y}` }]
+    const pointerHalfHeight = 5
+    return [{
+      key: row.key,
+      color: tone,
+      d: `M ${x} ${targetY} L 52 ${cardY - pointerHalfHeight} L 52 ${cardY + pointerHalfHeight} Z`
+    }]
   })
 }
 function schedule() {
@@ -91,7 +96,7 @@ onBeforeUnmount(() => { disposed = true; observer?.disconnect(); cancelAnimation
         <path v-for="path in routed.model.fillPaths" :key="path.id" :d="path.d" :fill="path.render === 'fill' ? (path.gradient ? `url(#${maskId}-${path.id})` : color(path.phaseId)) : 'none'" :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${maskId}-${path.id})` : color(path.phaseId)) : 'none'" :stroke-width="path.strokeWidth" :stroke-linecap="path.linecap" :stroke-linejoin="path.linejoin" :opacity="path.fillOpacity ?? 1" />
         <path v-for="path in routed.model.hitPaths" :key="`measure-${path.id}`" :data-phase-path="path.phaseId" :d="path.d" fill="none" stroke="none" />
       </g>
-      <path v-for="connector in connectors" :key="connector.key" :d="connector.d" :stroke="connector.color" stroke-width="1" fill="none" />
+      <path v-for="connector in connectors" :key="connector.key" :d="connector.d" :fill="connector.color" opacity="0.78" />
     </g>
   </svg>
 </template>

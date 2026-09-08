@@ -59,10 +59,8 @@ export function buildMobileStoryTimeline(args: {
   events: StoryEvent[];
   birthDate: string;
   todayDate: string;
-  expandedGapKeys?: ReadonlySet<string>;
 }) {
   const { phases, events, birthDate, todayDate } = args;
-  const expandedGapKeys = args.expandedGapKeys ?? new Set<string>();
   const laneByPhaseId = assignStoryPhaseLanes(phases, todayDate);
   const rowsByYear = new Map<number, StoryTimelineRow[]>();
   const addRow = (year: number, row: StoryTimelineRow) => {
@@ -123,23 +121,7 @@ export function buildMobileStoryTimeline(args: {
       year -= 1;
     }
 
-    if (emptyYears.length < 2) {
-      for (const emptyYear of emptyYears) {
-        const dateKey = `${emptyYear}-07-01`;
-        rows.push({ key: `year:${emptyYear}`, kind: 'year', year: emptyYear, dateKey, lanes: activeLanesAt(phases, laneByPhaseId, dateKey, todayDate) });
-      }
-      continue;
-    }
-
     const key = `gap:${emptyYears[0]}:${emptyYears.at(-1)}`;
-    if (expandedGapKeys.has(key)) {
-      for (const emptyYear of emptyYears) {
-        const dateKey = `${emptyYear}-07-01`;
-        rows.push({ key: `year:${emptyYear}`, kind: 'year', year: emptyYear, dateKey, lanes: activeLanesAt(phases, laneByPhaseId, dateKey, todayDate) });
-      }
-      continue;
-    }
-
     const midpointYear = emptyYears[Math.floor(emptyYears.length / 2)]!;
     const midpointDate = `${midpointYear}-07-01`;
     rows.push({

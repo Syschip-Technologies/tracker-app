@@ -70,6 +70,7 @@ const {
   storyTimeZone,
   storyDescriptionDisplayMode,
   storyCardAccentMode,
+  mobileStoryProgressMode,
   storyCategories,
   storyLifeExpectancyYears,
   storyShowStats,
@@ -747,6 +748,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :birth-date="storyBirthDate"
         :lifespan-years="storyLifeExpectancyYears"
         :show-stats="storyShowStats"
+        :progress-mode="mobileStoryProgressMode"
         :card-accent-mode="storyCardAccentMode"
         :week-starts-on="weekStartsOn"
         :loading="prefsLoading || storyLoading || storyWaitingForData"

@@ -36,6 +36,7 @@ export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(
 export const journalCardStatusColoringModeSchema = z.enum(JOURNAL_CARD_STATUS_COLORING_MODES);
 export const storyDescriptionDisplayModeSchema = z.enum(['both', 'events', 'phases', 'neither']);
 export const storyCardAccentModeSchema = z.enum(['dots', 'tint', 'none']);
+export const mobileStoryProgressModeSchema = z.enum(['life', 'year']);
 export const habitChartRangeModeSchema = z.enum(['recent', 'calendar']);
 export const habitChartRecentPresetSchema = z.enum(['1w', '1m', '3m', '6m', '1y', 'all']);
 export const habitChartModalPreferenceSchema = z.object({
@@ -182,6 +183,7 @@ const userPreferencesShape = z.object({
   storyBirthDate: dateKeySchema.nullable().default(null),
   storyTimeZone: z.string().min(1).max(64).nullable().default(null),
   storyShowStats: z.boolean().default(true),
+  mobileStoryProgressMode: mobileStoryProgressModeSchema.default('life'),
   storyLifeExpectancyYears: z.number().int().min(40).max(130).default(80),
   storyDescriptionDisplayMode: storyDescriptionDisplayModeSchema.default('both'),
   storyCardAccentMode: storyCardAccentModeSchema.default('tint'),
@@ -224,6 +226,7 @@ export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
 export type JournalCardStatusColoringMode = z.infer<typeof journalCardStatusColoringModeSchema>;
 export type StoryDescriptionDisplayMode = z.infer<typeof storyDescriptionDisplayModeSchema>;
 export type StoryCardAccentMode = z.infer<typeof storyCardAccentModeSchema>;
+export type MobileStoryProgressMode = z.infer<typeof mobileStoryProgressModeSchema>;
 export type HabitChartRangeMode = z.infer<typeof habitChartRangeModeSchema>;
 export type HabitChartRecentPreset = z.infer<typeof habitChartRecentPresetSchema>;
 export type HabitChartModalPreference = z.infer<typeof habitChartModalPreferenceSchema>;

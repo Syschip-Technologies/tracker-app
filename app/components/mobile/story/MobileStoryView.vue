@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
-import type { StoryCardAccentMode } from '~~/lib/domain/userPreferences'
+import type { MobileStoryProgressMode, StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story'
 import { buildMobileStoryTimeline, type StoryTimelineDensity } from '~~/lib/domain/storyMobileTimeline'
-import { buildStoryLifeArc } from '~~/lib/domain/storyLifeArc'
+import { buildStoryLifeArc, storyYearProgressPercent } from '~~/lib/domain/storyLifeArc'
 import type { MobileStoryEditorKind, MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory'
 
 const props = withDefaults(defineProps<{
@@ -17,6 +17,7 @@ const props = withDefaults(defineProps<{
   error?: string | null
   example?: boolean
   showStats?: boolean
+  progressMode?: MobileStoryProgressMode
   cardAccentMode?: StoryCardAccentMode
   initialKind?: 'memory' | 'phase' | null
   initialId?: string | null
@@ -32,6 +33,7 @@ const props = withDefaults(defineProps<{
   error: null,
   example: false,
   showStats: true,
+  progressMode: 'life',
   cardAccentMode: 'tint',
   initialKind: null,
   initialId: null,
@@ -60,7 +62,6 @@ const selectionReadonly = ref(false)
 const detailReturnsExternal = ref(false)
 const deleteOpen = ref(false)
 const deleting = ref(false)
-const expandedGapKeys = ref(new Set<string>())
 const visibleRows = ref(100)
 const density = ref<StoryTimelineDensity>('compact')
 const searchQuery = ref('')
@@ -111,13 +112,17 @@ const timeline = computed(() => props.birthDate
       phases: props.phases,
       events: props.events,
       birthDate: props.birthDate,
-      todayDate: today.value,
-      expandedGapKeys: expandedGapKeys.value
+      todayDate: today.value
     })
   : { rows: [], laneCount: 1 })
 const rows = computed(() => timeline.value.rows.slice(0, visibleRows.value))
 const canLoadMore = computed(() => visibleRows.value < timeline.value.rows.length)
 const lifeSummary = computed(() => props.birthDate ? buildStoryLifeArc({ birthDate: props.birthDate, todayDate: today.value, lifespanYears: props.lifespanYears, phases: props.phases, events: props.events }) : null)
+const headerProgress = computed(() => props.progressMode === 'year'
+  ? storyYearProgressPercent(today.value)
+  : lifeSummary.value?.percent ?? null)
+const headerProgressLabel = computed(() => props.progressMode === 'year' ? 'Year progress' : 'Life progress')
+const hasStoryItems = computed(() => props.phases.length > 0 || props.events.length > 0)
 const timelineYears = computed(() => {
   const newest = Number(today.value.slice(0, 4))
   const oldest = Number((props.birthDate ?? today.value).slice(0, 4))
@@ -196,23 +201,16 @@ async function confirmDelete() {
   }
 }
 
-function toggleGap(key: string) {
-  const next = new Set(expandedGapKeys.value)
-  next.has(key) ? next.delete(key) : next.add(key)
-  expandedGapKeys.value = next
-}
-
 async function scrollToYear(year: number, behavior: ScrollBehavior) {
   const revision = ++yearScrollRevision
-  const gap = timeline.value.rows.find(row => row.kind === 'gap' && row.years.includes(year))
-  if (gap?.kind === 'gap') toggleGap(gap.key)
-  await nextTick()
-  if (revision !== yearScrollRevision) return
-  const targetIndex = timeline.value.rows.findIndex(row => row.key === `year:${year}`)
+  const targetIndex = timeline.value.rows.findIndex(row => (
+    (row.kind === 'year' && row.year === year)
+    || (row.kind === 'gap' && row.years.includes(year))
+  ))
   if (targetIndex >= 0) visibleRows.value = Math.max(visibleRows.value, targetIndex + 1)
   await nextTick()
   if (revision !== yearScrollRevision) return
-  document.querySelector(`[data-story-row-key="year:${year}"]`)?.scrollIntoView({ behavior, block: 'center' })
+  document.querySelector(`[data-story-year="${year}"]`)?.scrollIntoView({ behavior, block: 'center' })
 }
 
 async function saveSetup() {
@@ -279,11 +277,12 @@ onBeforeUnmount(() => loadObserver?.disconnect())
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)]">
+  <div class="mobile-story-page flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)]">
     <MobileStoryHeader
       :loading="loading"
       :density="density"
-      :life-progress="showStats ? lifeSummary?.percent : null"
+      :progress="showStats ? headerProgress : null"
+      :progress-label="headerProgressLabel"
       @density="setDensity(density === 'compact' ? 'expanded' : 'compact')"
       @add="addSheetOpen = true"
       @search="searchSheetOpen = true"
@@ -315,12 +314,12 @@ onBeforeUnmount(() => loadObserver?.disconnect())
     </div>
 
     <template v-else>
-      <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && lifeSummary ? 'pt-3' : ''">
+      <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && headerProgress != null ? 'pt-3' : ''">
         <div v-if="example" class="mx-[var(--mobile-page-x)] mt-3 flex items-center gap-3 rounded-md border border-primary/20 bg-primary/8 px-3 py-2.5">
           <p class="min-w-0 flex-1 text-xs leading-relaxed text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
           <UButton color="neutral" variant="ghost" size="xs" label="Hide example" @click="emit('dismissExample')" />
         </div>
-        <MobileStoryTimeline v-if="rows.length && birthDate" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="birthDate" :today-date="today" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" @gap="toggleGap" />
+        <MobileStoryTimeline v-if="hasStoryItems && rows.length && birthDate" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="birthDate" :today-date="today" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" />
         <div v-else class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center text-center">
           <UIcon name="i-lucide-waypoints" class="size-8 text-primary" />
           <h2 class="mt-3 font-display text-lg font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
@@ -331,7 +330,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
           <UButton color="neutral" variant="soft" icon="i-lucide-chevron-down" label="Load more" class="rounded-full" @click="visibleRows += 100" />
         </div>
       </main>
-      <MobileStoryScrollAssist v-if="rows.length" :years="timelineYears" @select="scrollToYear($event, 'auto')" />
+      <MobileStoryScrollAssist v-if="hasStoryItems && rows.length" :years="timelineYears" @select="scrollToYear($event, 'auto')" />
 
     </template>
 
@@ -370,3 +369,16 @@ onBeforeUnmount(() => loadObserver?.disconnect())
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>
 </template>
+
+<style>
+html:has(.mobile-story-page),
+html:has(.mobile-story-page) body {
+  scrollbar-width: none;
+}
+
+html:has(.mobile-story-page)::-webkit-scrollbar,
+html:has(.mobile-story-page) body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+</style>
