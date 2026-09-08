@@ -16,7 +16,6 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: []; delete: [] }>()
 
 const toast = useToast()
-const actionMenuOpen = ref(false)
 const sharePreviewOpen = ref(false)
 const sharing = ref(false)
 const slideshowOpen = ref(false)
@@ -42,10 +41,6 @@ const fileName = computed(() => `${safeDownloadFileName(title.value, 'my-story')
 const exportSurfaceStyle = computed(() => ({
   background: `radial-gradient(130% 120% at 50% 24%, color-mix(in srgb, ${props.categoryColor || 'var(--story-phase-neutral-500)'} 18%, var(--mobile-ledger-card)) 0%, var(--mobile-ledger-card) 72%)`
 }))
-const actionItems = computed(() => [[
-  { label: `Delete ${props.kind}`, icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { actionMenuOpen.value = false; emit('delete') } }
-]])
-
 const openMedia = (index: number) => {
   slideshowIndex.value = index
   slideshowOpen.value = true
@@ -76,29 +71,34 @@ const shareCard = async () => {
 </script>
 
 <template>
-  <MobileFullscreenSurface v-model:open="open" :title="surfaceTitle" header-tone="ledger">
+  <MobileFullscreenSurface v-model:open="open" :title="title || surfaceTitle" header-tone="ledger" header-layout="title-leading" :footer-visible="false">
     <template #close>
       <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to My Story" @click="open = false" />
     </template>
     <template #done>
-      <UButton v-if="!readonly" class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-pencil" :aria-label="`Edit ${kind}`" @click="emit('edit')" />
-      <span v-else />
+      <div class="flex items-center gap-1">
+        <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-share-2" :aria-label="`Share ${kind}`" @click="sharePreviewOpen = true" />
+        <UButton v-if="!readonly" class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-pencil" :aria-label="`Edit ${kind}`" @click="emit('edit')" />
+        <UButton v-if="!readonly" class="mobile-icon-button mobile-icon-button--close mobile-icon-button--header" color="error" variant="soft" size="xs" square icon="i-lucide-trash-2" :aria-label="`Delete ${kind}`" @click="emit('delete')" />
+      </div>
     </template>
-    <div v-if="item" class="mobile-page space-y-5 py-5">
-      <section>
-        <h1 class="text-balance font-display text-[clamp(1.5rem,7vw,2rem)] font-black leading-tight text-[color:var(--mobile-ledger-heading)]">{{ title }}</h1>
-        <div class="mt-3 flex flex-col gap-2 text-sm font-semibold text-[color:var(--mobile-ledger-muted)]">
-          <span class="inline-flex items-center gap-2"><UIcon name="i-lucide-calendar-days" class="size-4 shrink-0" aria-hidden="true" />{{ dateLabel }}</span>
-          <span v-if="phase && durationLabel" class="inline-flex items-center gap-2"><UIcon name="i-lucide-hourglass" class="size-4 shrink-0" aria-hidden="true" />{{ durationLabel }}</span>
-          <span v-if="categoryLabel" class="inline-flex items-center gap-2" :style="{ color: categoryColor }">
-            <span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: categoryColor }" />{{ categoryLabel }}
-          </span>
-        </div>
+    <div v-if="item" class="mobile-page space-y-5 py-4">
+      <section class="mobile-group flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3 text-[13px] font-semibold text-[color:var(--mobile-ledger-muted)]">
+        <span class="inline-flex min-w-0 items-center gap-2">
+          <UIcon name="i-lucide-calendar-days" class="size-4 shrink-0" aria-hidden="true" />
+          <span class="text-pretty">{{ dateLabel }}</span>
+        </span>
+        <span v-if="phase && durationLabel" class="inline-flex items-center gap-2">
+          <UIcon name="i-lucide-hourglass" class="size-4 shrink-0" aria-hidden="true" />{{ durationLabel }}
+        </span>
+        <span v-if="categoryLabel" class="inline-flex items-center gap-2 text-[color:var(--mobile-ledger-text)]">
+          <span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: categoryColor }" />{{ categoryLabel }}
+        </span>
       </section>
 
       <section v-if="media.length" class="grid grid-cols-2 gap-1.5 overflow-hidden rounded-md">
         <button v-for="(entry, index) in media" :key="entry.id" type="button" class="relative min-h-28 overflow-hidden bg-[color:var(--mobile-ledger-field)]" :class="index === 0 && media.length % 2 === 1 ? 'col-span-2 aspect-[16/9]' : 'aspect-[4/5]'" @click="openMedia(index)">
-          <img :src="entry.thumbUrl" class="size-full object-cover" :alt="`${title} media ${index + 1}`" loading="lazy">
+          <img :src="entry.thumbUrl" class="size-full object-contain" :alt="`${title} media ${index + 1}`" loading="lazy">
           <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-8 text-white drop-shadow-lg" />
         </button>
       </section>
@@ -112,15 +112,6 @@ const shareCard = async () => {
       </section>
     </div>
 
-    <template #footer>
-      <div v-if="item" class="grid gap-2" :class="readonly ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_44px]'">
-        <UButton color="primary" variant="solid" icon="i-lucide-share-2" class="min-h-11 justify-center rounded-full" @click="sharePreviewOpen = true">Share</UButton>
-        <UDropdownMenu v-if="!readonly" v-model:open="actionMenuOpen" :items="actionItems" :content="{ align: 'end' }">
-          <UButton color="neutral" variant="soft" square icon="i-lucide-ellipsis-vertical" class="size-11 rounded-full" :aria-label="`${surfaceTitle} actions`" />
-        </UDropdownMenu>
-      </div>
-    </template>
-
     <MobileBottomSheet v-model:open="sharePreviewOpen" title="Share card" description="Preview the image before sharing." :layer="120" roomy-bottom>
       <div class="py-3">
         <article ref="exportCard" class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] p-5 text-[color:var(--mobile-ledger-text)] shadow-[var(--mobile-ledger-shadow)]" :style="exportSurfaceStyle">
@@ -133,7 +124,7 @@ const shareCard = async () => {
             <span>{{ dateLabel }}</span>
             <span v-if="categoryLabel" class="inline-flex items-center gap-1.5" :style="{ color: categoryColor }"><span class="size-2 rounded-full" :style="{ backgroundColor: categoryColor }" />{{ categoryLabel }}</span>
           </div>
-          <img v-if="media[0]" :src="media[0].thumbUrl" class="mt-4 aspect-video w-full rounded-md object-cover" alt="">
+          <img v-if="media[0]" :src="media[0].thumbUrl" class="mt-4 aspect-video w-full rounded-md bg-[color:var(--mobile-ledger-field)] object-contain" alt="">
           <p v-if="item?.description" class="mt-4 line-clamp-6 whitespace-pre-wrap text-sm leading-relaxed">{{ item.description }}</p>
         </article>
       </div>
