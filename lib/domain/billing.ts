@@ -21,9 +21,11 @@ export const subscriptionLifecycleStateSchema = z.enum([
   'active',
   'trial',
   'grace',
-  'past_due',
+  'billing_issue',
   'canceled',
-  'expired'
+  'expired',
+  'refunded',
+  'revoked'
 ]);
 export type SubscriptionLifecycleState = z.infer<typeof subscriptionLifecycleStateSchema>;
 
@@ -76,6 +78,8 @@ export const PLAN_LIMITS = {
   }
 } as const;
 
+export const BILLING_POLICY_VERSION = 1;
+
 export type PlanLimits = typeof PLAN_LIMITS[PlanId];
 
 export function getPlanLimits(isPro: boolean): PlanLimits {
@@ -123,6 +127,21 @@ export const billingStatusResponseSchema = z.object({
   currentPeriodEndsAt: z.string().nullable(),
   cancelAtPeriodEnd: z.boolean(),
   lastVerifiedAt: z.string().nullable(),
+  pendingSync: z.boolean(),
+  subscriptions: z.array(z.object({
+    source: z.enum(['paddle', 'apple', 'google']),
+    productId: z.string(),
+    cadence: billingCadenceSchema,
+    state: subscriptionLifecycleStateSchema,
+    currentPeriodEndsAt: z.string().nullable(),
+    cancelAtPeriodEnd: z.boolean(),
+    isActive: z.boolean()
+  })),
+  purchaseChannels: z.object({
+    paddle: z.object({ enabled: z.boolean(), reason: z.string().nullable() }),
+    apple: z.object({ enabled: z.boolean(), reason: z.string().nullable() }),
+    google: z.object({ enabled: z.boolean(), reason: z.string().nullable() })
+  }),
   usage: billingUsageSummarySchema,
   capabilities: z.object({
     canCreateHabit: z.boolean(),
@@ -151,7 +170,7 @@ export function evaluateQuotaState(used: number, limit: number, requestedDelta =
 
 export function formatBytes(bytes: number, decimals = 1): string {
   if (bytes <= 0) return '0 B';
-  const k = 1024;
+  const k = 1000;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   const value = (bytes / Math.pow(k, i)).toFixed(decimals);

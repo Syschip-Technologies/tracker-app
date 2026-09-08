@@ -1,9 +1,12 @@
 import { requireUserId, disableCache } from '~~/server/utils/auth';
-import { listReminderSchedules } from '~~/server/db/repositories/reminders';
+import { ensureReminderAccountSettings, listReminderSchedules } from '~~/server/db/repositories/reminders';
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event);
-  const schedules = await listReminderSchedules(userId);
+  const userId = await requireUserId(event, { allowDemo: false });
+  const [settings, schedules] = await Promise.all([
+    ensureReminderAccountSettings(userId),
+    listReminderSchedules(userId)
+  ]);
   disableCache(event);
-  return { schedules };
+  return { settings, schedules };
 });

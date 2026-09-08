@@ -1,6 +1,6 @@
 import { createError } from 'h3';
 import { requireUserId, disableCache } from '~~/server/utils/auth';
-import { cancelMediaUploadReservation } from '~~/server/db/repositories/usage';
+import { cancelOwnedMediaReservation } from '~~/server/utils/reservedMultipartUpload';
 
 export default defineEventHandler(async (event) => {
   disableCache(event);
@@ -10,6 +10,5 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Missing reservation ID' });
   }
 
-  await cancelMediaUploadReservation(userId, id);
-  return { ok: true };
+  return { ok: true, ...await cancelOwnedMediaReservation(userId, id) };
 });

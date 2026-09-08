@@ -1,7 +1,17 @@
 import { z } from 'zod';
+import {
+  CalendarDate,
+  Time,
+  fromDate,
+  getDayOfWeek,
+  toCalendarDateTime,
+  toZoned
+} from '@internationalized/date';
 
 export const REMINDER_KINDS = ['checkin', 'weekly_reflection', 'custom', 'habit', 'resurfacing'] as const;
 export type ReminderKind = typeof REMINDER_KINDS[number];
+export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story'] as const;
+export type ReminderDestination = typeof REMINDER_DESTINATIONS[number];
 
 export const QUIET_HOURS_START_HOUR = 22; // 10:00 PM
 export const QUIET_HOURS_END_HOUR = 8;    // 8:00 AM
@@ -14,11 +24,13 @@ export const reminderScheduleSchema = z.object({
   kind: z.enum(REMINDER_KINDS),
   habitId: z.string().nullable().optional(),
   title: z.string().nullable().optional(),
+  destination: z.enum(REMINDER_DESTINATIONS),
   time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
   daysOfWeek: z.array(z.number().int().min(0).max(6)),
   timezone: z.string().min(1),
   enabled: z.boolean(),
   pausedDueToDowngrade: z.boolean(),
+  revision: z.number().int().positive(),
   nextDueUtc: z.string(),
   lastDeliveredAt: z.string().nullable().optional(),
   createdAt: z.string(),
@@ -26,6 +38,28 @@ export const reminderScheduleSchema = z.object({
 });
 
 export type ReminderSchedule = z.infer<typeof reminderScheduleSchema>;
+
+export const reminderAccountSettingsSchema = z.object({
+  deliveryOptIn: z.boolean(),
+  timezone: z.string().min(1),
+  legacyMigratedAt: z.string().nullable()
+});
+export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
+
+export const reminderOutboxPayloadSchema = z.object({
+  version: z.literal(1),
+  kind: z.enum(REMINDER_KINDS),
+  destination: z.enum(REMINDER_DESTINATIONS),
+  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  opaqueRecordId: z.string().min(1).max(200).nullable(),
+  occurrenceId: z.string().uuid(),
+  scheduleRefs: z.array(z.object({
+    id: z.string().min(1),
+    revision: z.number().int().positive()
+  })).min(1).max(20),
+  resurfacingKey: z.string().min(1).max(500).nullable()
+});
+export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
 
 /**
  * Checks if a 24-hour time string ("HH:mm") falls within quiet hours (22:00 to 08:00).
@@ -52,6 +86,15 @@ export function validateScheduleTime(timeStr: string): { valid: boolean; error?:
   return { valid: true };
 }
 
+export function isValidReminderTimezone(timezone: string): boolean {
+  try {
+    fromDate(new Date(0), timezone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Calculates the next UTC instant when a schedule is due.
  * timeStr: "HH:mm" in schedule's timezone
@@ -69,100 +112,30 @@ export function calculateNextDueUtc(
   const targetMinute = Number.parseInt(minuteStr!, 10);
   const daysSet = new Set(daysOfWeek.length > 0 ? daysOfWeek : [0, 1, 2, 3, 4, 5, 6]);
 
-  // Search up to 14 days in the future for the next occurrence
-  for (let dayOffset = 0; dayOffset <= 14; dayOffset++) {
-    // Generate candidate date in local target timezone
-    const testDate = new Date(now.getTime() + dayOffset * 24 * 60 * 60 * 1000);
-
-    // Get the year, month, day in target timezone
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      weekday: 'narrow'
-    });
-
-    const parts = formatter.formatToParts(testDate);
-    const year = Number(parts.find((p) => p.type === 'year')?.value);
-    const month = Number(parts.find((p) => p.type === 'month')?.value);
-    const day = Number(parts.find((p) => p.type === 'day')?.value);
-
-    // Approximate UTC candidate by ISO string formatting then shifting
-    // Using Intl to find the exact UTC offset for this local date & time
-    const localIsoNoTz = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(targetHour).padStart(2, '0')}:${String(targetMinute).padStart(2, '0')}:00`;
-
-    // Determine UTC offset for this instant in the given timezone
-    const utcCandidate = resolveLocalTimeToUtc(localIsoNoTz, timezone);
-    if (!utcCandidate) continue;
-
-    // Check weekday in target timezone
-    const dowStr = new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(utcCandidate);
-    const dowMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-    const dow = dowMap[dowStr] ?? 0;
-
-    if (!daysSet.has(dow)) {
-      continue;
-    }
-
-    // Must be strictly after `now` (with at least 5s margin)
-    if (utcCandidate.getTime() > now.getTime() + 5000) {
-      return utcCandidate.toISOString();
-    }
+  let localDate: CalendarDate;
+  try {
+    const localNow = fromDate(now, timezone);
+    localDate = new CalendarDate(localNow.year, localNow.month, localNow.day);
+  } catch {
+    throw new RangeError('Invalid IANA timezone');
   }
 
-  // Fallback 24h from now
-  return new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  for (let dayOffset = 0; dayOffset <= 14; dayOffset += 1) {
+    const date = localDate.add({ days: dayOffset });
+    if (!daysSet.has(getDayOfWeek(date, 'en-US', 'sun'))) continue;
+    const localDateTime = toCalendarDateTime(date, new Time(targetHour, targetMinute));
+    // "compatible" advances nonexistent spring-forward times and chooses the first
+    // occurrence of repeated fall-back times, so each logical occurrence is unique.
+    const candidate = toZoned(localDateTime, timezone, 'compatible').toDate();
+    if (candidate.getTime() > now.getTime() + 5000) return candidate.toISOString();
+  }
+
+  throw new RangeError('Could not calculate the next reminder occurrence');
 }
 
-/**
- * Resolves a local ISO datetime string (e.g. "2026-09-08T20:00:00") in a given IANA timezone to its exact UTC Date.
- */
-function resolveLocalTimeToUtc(localIso: string, timezone: string): Date | null {
-  try {
-    // 1. Parse parts
-    const [datePart, timePart] = localIso.split('T');
-    const [yStr, mStr, dStr] = datePart!.split('-');
-    const [hStr, minStr] = timePart!.split(':');
-    const y = Number(yStr);
-    const m = Number(mStr);
-    const d = Number(dStr);
-    const h = Number(hStr);
-    const min = Number(minStr);
-
-    // Guess as UTC
-    const guessUtc = Date.UTC(y, m - 1, d, h, min, 0);
-    const guessDate = new Date(guessUtc);
-
-    // See what time it produces in the target timezone
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    });
-
-    const parts = formatter.formatToParts(guessDate);
-    const tzYear = Number(parts.find((p) => p.type === 'year')?.value);
-    const tzMonth = Number(parts.find((p) => p.type === 'month')?.value);
-    const tzDay = Number(parts.find((p) => p.type === 'day')?.value);
-    let tzHour = Number(parts.find((p) => p.type === 'hour')?.value);
-    if (tzHour === 24) tzHour = 0;
-    const tzMin = Number(parts.find((p) => p.type === 'minute')?.value);
-
-    // Compute diff in ms
-    const tzAsUtc = Date.UTC(tzYear, tzMonth - 1, tzDay, tzHour, tzMin, 0);
-    const diffMs = tzAsUtc - guessUtc;
-
-    // Offset the guess by diff
-    return new Date(guessUtc - diffMs);
-  } catch {
-    return null;
-  }
+export function localDateKey(now: Date, timezone: string): string {
+  const local = fromDate(now, timezone);
+  return `${String(local.year).padStart(4, '0')}-${String(local.month).padStart(2, '0')}-${String(local.day).padStart(2, '0')}`;
 }
 
 /**

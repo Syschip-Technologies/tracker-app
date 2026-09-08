@@ -1,6 +1,5 @@
 import { createError } from 'h3';
 import { blob } from 'hub:blob';
-import { randomUUID } from 'node:crypto';
 import { attachMediaToDay } from '~~/server/db/repositories/media';
 import { attachMediaToEvent, attachMediaToEventDraft, attachMediaToPhase } from '~~/server/db/repositories/story';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
@@ -19,6 +18,13 @@ import {
 } from '~~/lib/domain/media';
 import { disableCache } from '~~/server/utils/auth';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
+import { removeOrphanedMediaAllocation, removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
+import {
+  cancelMediaUploadReservation,
+  completeMediaUploadReservation,
+  getActiveReservationForPath,
+  getMediaUploadReservation
+} from '~~/server/db/repositories/usage';
 
 function formTextPart(parts: Awaited<ReturnType<typeof readMultipartFormData>>, name: string) {
   const part = parts?.find((p) => p.name === name) ?? null;
@@ -43,14 +49,6 @@ function formMediaKind(parts: Awaited<ReturnType<typeof readMultipartFormData>>)
   return (MEDIA_KIND_VALUES as readonly string[]).includes(value) ? value as MediaKind : null;
 }
 
-function isStorageLimitError(err: unknown) {
-  const message = String((err as any)?.message || err || '').toLowerCase();
-  return message.includes('quota')
-    || message.includes('storage')
-    || message.includes('limit exceeded')
-    || message.includes('insufficient');
-}
-
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
   const session = await requireValidMediaUploadToken(token);
@@ -65,8 +63,7 @@ export default defineEventHandler(async (event) => {
 
   const mediaKind = formMediaKind(parts);
   if (!mediaKind) {
-    disableCache(event);
-    return { ok: false, error: 'Missing media kind' };
+    throw createError({ statusCode: 400, statusMessage: 'Missing media kind' });
   }
 
   const requestedDayDateRaw = formTextPart(parts, 'dayDate');
@@ -85,63 +82,107 @@ export default defineEventHandler(async (event) => {
     : isImageMediaContentType(originalType);
 
   if (!originalMatchesKind || !isSupportedPreviewContentType(thumbType)) {
-    disableCache(event);
-    return { ok: false, error: 'Unsupported file type' };
+    throw createError({ statusCode: 400, statusMessage: 'Unsupported file type' });
   }
   if (mediaKind === 'video' && thumbType !== IMAGE_MEDIA_CONTENT_TYPES[0]) {
-    disableCache(event);
-    return { ok: false, error: 'Video preview must be JPEG' };
+    throw createError({ statusCode: 400, statusMessage: 'Video preview must be JPEG' });
   }
 
   const originalBytes = original.data?.length ?? 0;
   const thumbBytes = thumb.data?.length ?? 0;
   if (originalBytes <= 0 || thumbBytes <= 0) {
-    disableCache(event);
-    return { ok: false, error: 'Empty upload' };
+    throw createError({ statusCode: 400, statusMessage: 'Empty upload' });
   }
   if (originalBytes > maxOriginalBytesForMediaKind(mediaKind) || thumbBytes > MEDIA_PREVIEW_MAX_BYTES) {
-    disableCache(event);
-    return { ok: false, error: 'File too large' };
+    throw createError({ statusCode: 413, statusMessage: 'File too large' });
   }
 
   const durationMs = formDuration(parts, 'durationMs');
   const posterTimeMs = formDuration(parts, 'posterTimeMs');
   if (mediaKind === 'video') {
     if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs <= 0) {
-      disableCache(event);
-      return { ok: false, error: 'Invalid video duration' };
+      throw createError({ statusCode: 400, statusMessage: 'Invalid video duration' });
     }
     if (posterTimeMs !== null && posterTimeMs > durationMs) {
-      disableCache(event);
-      return { ok: false, error: 'Invalid video preview time' };
+      throw createError({ statusCode: 400, statusMessage: 'Invalid video preview time' });
     }
   }
 
-  const mediaId = randomUUID();
+  const mediaId = formTextPart(parts, 'mediaId').trim();
+  const originalPathname = formTextPart(parts, 'originalPathname').trim();
+  const thumbPathname = formTextPart(parts, 'thumbPathname').trim();
+  const originalReservationId = formTextPart(parts, 'originalReservationId').trim();
+  const thumbReservationId = formTextPart(parts, 'thumbReservationId').trim();
   const basePrefix = `users/${session.userId}/media/${mediaId}`;
-  const originalPathname = `${basePrefix}/original.${extForMediaContentType(originalType)}`;
-  const thumbPathname = `${basePrefix}/thumb.${extForMediaContentType(thumbType)}`;
+  if (
+    !mediaId
+    || originalPathname !== `${basePrefix}/original.${extForMediaContentType(originalType)}`
+    || thumbPathname !== `${basePrefix}/thumb.${extForMediaContentType(thumbType)}`
+    || !originalReservationId
+    || !thumbReservationId
+  ) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: 'Upload reservation required; reload before uploading',
+      data: { code: 'upload_reservation_required' }
+    });
+  }
+
+  const reservations = await Promise.all([
+    getMediaUploadReservation(session.userId, originalReservationId),
+    getMediaUploadReservation(session.userId, thumbReservationId)
+  ]);
+  const expectedReservations = [
+    { reservation: reservations[0], id: originalReservationId, pathname: originalPathname, bytes: originalBytes, role: 'original' as const, data: original.data, contentType: originalType },
+    { reservation: reservations[1], id: thumbReservationId, pathname: thumbPathname, bytes: thumbBytes, role: 'preview' as const, data: thumb.data, contentType: thumbType }
+  ];
+  for (const item of expectedReservations) {
+    if (
+      !item.reservation
+      || item.reservation.mediaId !== mediaId
+      || item.reservation.pathname !== item.pathname
+      || item.reservation.expectedBytes !== item.bytes
+      || !['active', 'completed'].includes(item.reservation.status)
+    ) {
+      throw createError({ statusCode: 409, statusMessage: 'Upload reservation does not match this file' });
+    }
+  }
+
+  const createdPaths = new Set<string>();
 
   try {
-    await blob.put(originalPathname, original.data, {
-      access: 'private',
-      contentType: originalType,
-      customMetadata: { userId: session.userId, source: 'phone', mediaId }
-    });
-    await blob.put(thumbPathname, thumb.data, {
-      access: 'private',
-      contentType: thumbType,
-      customMetadata: { userId: session.userId, source: 'phone', mediaId }
-    });
+    for (const item of expectedReservations) {
+      if (item.reservation!.status === 'active') {
+        if (!await getActiveReservationForPath(session.userId, item.pathname, item.id)) {
+          throw createError({ statusCode: 409, statusMessage: 'Upload reservation expired' });
+        }
+        await blob.put(item.pathname, item.data, {
+          access: 'private',
+          contentType: item.contentType,
+          customMetadata: { userId: session.userId, source: 'phone', mediaId, reservationId: item.id }
+        });
+        createdPaths.add(item.pathname);
+      }
+      const metadata = await blob.head(item.pathname);
+      if (metadata?.size !== item.bytes || metadata.contentType !== item.contentType) {
+        throw createError({ statusCode: 409, statusMessage: 'Stored media metadata does not match its reservation' });
+      }
+      await completeMediaUploadReservation(item.id, [{
+        pathname: item.pathname,
+        mediaId,
+        role: item.role,
+        byteSize: item.bytes
+      }], session.userId);
+    }
   } catch (err) {
-    console.error('[media] Phone upload blob.put failed', err);
-    disableCache(event);
-    return {
-      ok: false,
-      error: isStorageLimitError(err)
-        ? 'Storage limit exceeded'
-        : 'Upload failed'
-    };
+    for (const item of expectedReservations) {
+      if (!createdPaths.has(item.pathname)) continue;
+      const removed = await removeOwnedMediaBlob(session.userId, item.pathname)
+        .then(() => true)
+        .catch(() => false);
+      await cancelMediaUploadReservation(session.userId, item.id, removed).catch(() => undefined);
+    }
+    throw err;
   }
 
   try {
@@ -176,7 +217,7 @@ export default defineEventHandler(async (event) => {
       await attachMediaToDay(session.userId, requestedDayDate, mediaInput);
     }
   } catch (err) {
-    await blob.delete([originalPathname, thumbPathname]).catch(() => {});
+    await removeOrphanedMediaAllocation(session.userId, mediaId).catch(() => undefined);
     throw err;
   }
 

@@ -4,10 +4,15 @@ import { readonly, ref, type Ref } from 'vue'
 type MultipartState = {
   pathname: string
   uploadId: string
+  reservationId: string
 }
 
 type MultipartResult = {
   pathname: string
+}
+
+type ReservationResult = {
+  id: string
 }
 
 const joinPath = (...parts: Array<string | undefined>) => {
@@ -44,22 +49,59 @@ export function useAppMultipartUpload() {
     const prefix = options.prefix
     const queryOptions = options.fetchOptions?.query ?? {}
     const request = ofetch.create({ baseURL, ...options.fetchOptions })
+    const apiRequest = ofetch.create(options.fetchOptions ?? {})
 
-    const create = (file: File) => request<MultipartState>(
-      joinPath('/create', prefix, file.name),
-      { method: 'POST', headers: { 'x-nuxthub-file-content-type': file.type } }
+    const unwrap = <T>(value: T | { data: T }): T => (
+      value && typeof value === 'object' && 'data' in value ? value.data : value
     )
+    const reservationEndpoint = baseURL.includes('/upload-session/')
+      ? baseURL.replace(/\/blob\/?$/, '/reservations')
+      : '/api/media/reservations'
+
+    const reserve = async (file: File) => {
+      if (!prefix) throw new Error('A media upload prefix is required')
+      const pathname = [prefix, file.name].map(part => part.replace(/^\/+|\/+$/g, '')).join('/')
+      const segments = prefix.split('/').filter(Boolean)
+      const mediaIndex = segments.lastIndexOf('media')
+      const mediaId = mediaIndex >= 0 ? segments[mediaIndex + 1] : null
+      if (!mediaId) throw new Error('A media allocation ID is required')
+      const reservation = await apiRequest<ReservationResult>(reservationEndpoint, {
+        method: 'POST',
+        body: { mediaId, expectedBytes: file.size, allowedPathnames: [pathname] }
+      })
+      return { reservation, pathname }
+    }
+
+    const create = async (file: File): Promise<MultipartState> => {
+      const { reservation, pathname } = await reserve(file)
+      try {
+        const response = await request<Omit<MultipartState, 'reservationId'> | { data: Omit<MultipartState, 'reservationId'> }>(
+          joinPath('/create', prefix, file.name),
+          {
+            method: 'POST',
+            query: { ...queryOptions, reservationId: reservation.id },
+            headers: { 'x-nuxthub-file-content-type': file.type }
+          }
+        )
+        const state = unwrap(response)
+        if (state.pathname !== pathname) throw new Error('Storage returned an unexpected pathname')
+        return { ...state, reservationId: reservation.id }
+      } catch (error) {
+        await apiRequest(`${reservationEndpoint}/${encodeURIComponent(reservation.id)}`, { method: 'DELETE' }).catch(() => undefined)
+        throw error
+      }
+    }
     const upload = (part: { partNumber: number, chunkBody: Blob }, state: MultipartState) => request<unknown>(
       `/upload/${state.pathname}`,
-      { method: 'PUT', query: { ...queryOptions, uploadId: state.uploadId, partNumber: part.partNumber }, body: part.chunkBody }
-    )
-    const complete = (parts: unknown[], state: MultipartState) => request<MultipartResult>(
+      { method: 'PUT', query: { ...queryOptions, uploadId: state.uploadId, partNumber: part.partNumber, reservationId: state.reservationId }, body: part.chunkBody }
+    ).then(unwrap)
+    const complete = (parts: unknown[], state: MultipartState) => request<MultipartResult | { data: MultipartResult }>(
       `/complete/${state.pathname}`,
-      { method: 'POST', query: { ...queryOptions, uploadId: state.uploadId }, body: { parts } }
-    )
+      { method: 'POST', query: { ...queryOptions, uploadId: state.uploadId, reservationId: state.reservationId }, body: { parts } }
+    ).then(unwrap)
     const abort = (state: MultipartState) => request<unknown>(`/abort/${state.pathname}`, {
       method: 'DELETE',
-      query: { ...queryOptions, uploadId: state.uploadId }
+      query: { ...queryOptions, uploadId: state.uploadId, reservationId: state.reservationId }
     })
 
     return (file) => {
@@ -99,12 +141,7 @@ export function useAppMultipartUpload() {
       }
       const start = async () => {
         if (blobProvider === 'vercel-blob') {
-          return await import('@vercel/blob/client').then(({ upload }) => upload(file.name, file, {
-            access: 'public',
-            multipart: true,
-            handleUploadUrl: joinPath(baseURL, 'multipart', file.name || ''),
-            onUploadProgress: uploadProgress => { progress.value = uploadProgress.percentage }
-          }))
+          throw new Error('Reserved media uploads require the configured R2 provider')
         }
         try {
           await Promise.all(Array.from({ length: concurrent }, () => {
