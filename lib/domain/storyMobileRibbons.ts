@@ -2,7 +2,7 @@ import type { StoryPhase } from './story'
 import type { StoryTimelineRow } from './storyMobileTimeline'
 import { buildStoryRibbonModel, STORY_RIBBON_BAND_THICKNESS_PX } from './storySpineRouting'
 
-export const MOBILE_STORY_RIBBON_SCALE = 4 / STORY_RIBBON_BAND_THICKNESS_PX
+export const MOBILE_STORY_RIBBON_SCALE = 6 / STORY_RIBBON_BAND_THICKNESS_PX
 export const MOBILE_STORY_SPINE_X = 25
 
 export type MeasuredStoryRow = { row: StoryTimelineRow; top: number; height: number }

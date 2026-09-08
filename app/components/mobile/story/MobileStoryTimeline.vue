@@ -18,7 +18,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   memory: [event: StoryEvent]
   phase: [phase: StoryPhase]
-  gap: [key: string]
 }>()
 
 const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -46,23 +45,31 @@ const cardSurfaceStyle = (item: StoryEvent | StoryPhase) => ({
       :data-story-row-key="row.key"
       :data-story-year="row.kind === 'year' ? row.year : undefined"
       class="grid min-w-0 grid-cols-[52px_minmax(0,1fr)] px-[var(--mobile-page-x)]"
-      :class="row.kind === 'year' ? 'min-h-7' : row.kind === 'gap' ? 'min-h-14' : 'min-h-[58px] pb-2'"
+      :class="row.kind === 'year' ? 'h-0 min-h-0 overflow-hidden' : row.kind === 'gap' ? 'min-h-6 py-2' : 'min-h-[58px] pb-2'"
     >
-      <div class="relative min-h-full" aria-hidden="true">
-        <span v-if="row.kind === 'memory'" class="absolute left-[20px] top-[15px] size-2.5 rounded-full border-2 border-[color:var(--mobile-ledger-page)] ring-1 ring-current" :style="{ color: itemColor(row.event), backgroundColor: itemColor(row.event) }" />
-        <span v-else-if="row.kind === 'year'" class="absolute left-[22px] top-2.5 size-[7px] rounded-full bg-[color:var(--mobile-ledger-border)]" />
-      </div>
+      <template v-if="row.kind === 'year'">
+        <div aria-hidden="true" />
+        <div />
+      </template>
 
-      <div v-if="row.kind === 'year'" class="flex min-h-7 items-center">
-        <h2 class="text-[10px] font-bold tracking-[0.08em] text-[color:var(--mobile-ledger-muted)] opacity-75">{{ row.year }}</h2>
-      </div>
+      <template v-else-if="row.kind === 'gap'">
+        <div class="flex flex-col items-center justify-center gap-[3px]" aria-hidden="true">
+          <span
+            v-for="year in row.years"
+            :key="year"
+            :data-story-year="year"
+            class="size-1 rounded-full bg-[color:var(--mobile-ledger-muted)] opacity-55"
+          />
+        </div>
+        <div />
+      </template>
 
-      <button v-else-if="row.kind === 'gap'" type="button" class="my-1 flex min-h-12 w-full items-center justify-center gap-3 rounded-md text-[color:var(--mobile-ledger-muted)] active:bg-[color:var(--mobile-ledger-field)]" :aria-label="`Show years ${row.oldestYear} to ${row.newestYear}`" @click="emit('gap', row.key)">
-        <UIcon name="i-lucide-ellipsis-vertical" class="size-5" />
-        <span class="text-xs font-semibold tabular-nums">{{ row.oldestYear }}–{{ row.newestYear }}</span>
-      </button>
+      <template v-else>
+        <div class="relative min-h-full" aria-hidden="true">
+          <span v-if="row.kind === 'memory'" class="absolute left-[20px] top-[15px] size-2.5 rounded-full border-2 border-[color:var(--mobile-ledger-page)] ring-1 ring-current" :style="{ color: itemColor(row.event), backgroundColor: itemColor(row.event) }" />
+        </div>
 
-      <button v-else-if="row.kind === 'memory'" type="button" class="min-w-0 rounded-md px-3 py-2.5 text-left shadow-sm active:translate-y-px" :style="cardSurfaceStyle(row.event)" @click="emit('memory', row.event)">
+        <button v-if="row.kind === 'memory'" type="button" class="min-w-0 rounded-md px-3 py-2.5 text-left shadow-sm active:translate-y-px" :style="cardSurfaceStyle(row.event)" @click="emit('memory', row.event)">
         <div class="flex min-w-0 items-start justify-between gap-3">
           <div class="min-w-0">
             <h3 class="font-display text-sm font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ row.event.title }}</h3>
@@ -78,9 +85,9 @@ const cardSurfaceStyle = (item: StoryEvent | StoryPhase) => ({
             <span v-if="index === 2 && hiddenMediaCount(row.event)" class="absolute inset-0 grid place-items-center bg-black/55 text-xs font-black text-white">+{{ hiddenMediaCount(row.event) }}</span>
           </div>
         </div>
-      </button>
+        </button>
 
-      <button v-else type="button" class="min-w-0 rounded-md px-3 py-2 text-left shadow-sm active:translate-y-px" :style="cardSurfaceStyle(row.phase)" @click="emit('phase', row.phase)">
+        <button v-else type="button" class="min-w-0 rounded-md px-3 py-2 text-left shadow-sm active:translate-y-px" :style="cardSurfaceStyle(row.phase)" @click="emit('phase', row.phase)">
         <div class="flex min-w-0 items-start justify-between gap-3">
           <div class="min-w-0">
             <h3 class="font-display text-sm font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ row.phase.title }}</h3>
@@ -98,7 +105,8 @@ const cardSurfaceStyle = (item: StoryEvent | StoryPhase) => ({
             <span v-if="index === 2 && hiddenMediaCount(row.phase)" class="absolute inset-0 grid place-items-center bg-black/55 text-xs font-black text-white">+{{ hiddenMediaCount(row.phase) }}</span>
           </div>
         </div>
-      </button>
+        </button>
+      </template>
     </article>
   </div>
 </template>

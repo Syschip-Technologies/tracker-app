@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {
   BodyFont,
+  MobileStoryProgressMode,
   NeutralPalette,
   StoryCardAccentMode,
   StoryDescriptionDisplayMode,
@@ -97,6 +98,10 @@ const descriptionItems = [
   { label: 'Phases only', value: 'phases' },
   { label: 'None', value: 'neither' }
 ]
+const storyProgressItems = [
+  { label: 'Life', value: 'life' },
+  { label: 'Year', value: 'year' }
+]
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
 const tintSourceModel = computed(() => {
@@ -118,6 +123,7 @@ const updateColoring = (value: unknown) => void commit(() => preferences.setMobi
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
 const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
+const updateStoryProgressMode = (value: string | number) => void commit(() => preferences.setMobileStoryProgressMode(value as MobileStoryProgressMode))
 
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
 const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
@@ -423,8 +429,11 @@ onMounted(() => {
           <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
             <USelect :model-value="preferences.storyCardAccentMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Show life progress" description="Show the life progress bar in My Story. Phase and memory counts remain visible.">
-            <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
+          <MobileSettingsControlRow title="Progress measure" description="Show progress through your estimated lifetime or through the current calendar year.">
+            <MobileSegmentedControl :model-value="preferences.mobileStoryProgressMode.value" :items="storyProgressItems" aria-label="My Story progress measure" compact @update:model-value="updateStoryProgressMode" />
+          </MobileSettingsControlRow>
+          <MobileSettingsControlRow title="Show progress" description="Show the selected progress measure along the bottom of the My Story header.">
+            <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show My Story progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Show descriptions" description="Choose which event and phase cards show description previews in My Story.">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />

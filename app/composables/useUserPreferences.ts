@@ -18,6 +18,7 @@ import {
   type JournalCardStatusColoringMode,
   type StoryDescriptionDisplayMode,
   type StoryCardAccentMode,
+  type MobileStoryProgressMode,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
 import type { ExampleVisibilityKey } from '~~/lib/domain/firstLoadExamples';
@@ -1020,6 +1021,11 @@ export function useUserPreferences() {
     }
   };
 
+  const setMobileStoryProgressMode = (value: MobileStoryProgressMode) => {
+    if (!['life', 'year'].includes(value) || state.value.mobileStoryProgressMode === value) return;
+    state.value = { ...state.value, mobileStoryProgressMode: value };
+  };
+
   const setStoryLifeExpectancyYears = (value: number) => {
     const next = Math.min(130, Math.max(40, Math.round(value)));
     if (state.value.storyLifeExpectancyYears === next) return;
@@ -1308,6 +1314,7 @@ export function useUserPreferences() {
     storyBirthDate: computed(() => state.value.storyBirthDate),
     storyTimeZone: computed(() => state.value.storyTimeZone),
     storyShowStats: computed(() => state.value.storyShowStats !== false),
+    mobileStoryProgressMode: computed(() => state.value.mobileStoryProgressMode ?? schemaDefaults.mobileStoryProgressMode),
     storyLifeExpectancyYears: computed(() => state.value.storyLifeExpectancyYears ?? schemaDefaults.storyLifeExpectancyYears),
     storyDescriptionDisplayMode: computed(() => state.value.storyDescriptionDisplayMode ?? schemaDefaults.storyDescriptionDisplayMode),
     storyCardAccentMode: computed(() => state.value.storyCardAccentMode ?? schemaDefaults.storyCardAccentMode),
@@ -1360,6 +1367,7 @@ export function useUserPreferences() {
     setStoryBirthDate,
     setStoryTimeZone,
     setStoryShowStats,
+    setMobileStoryProgressMode,
     setStoryLifeExpectancyYears,
     setStoryDescriptionDisplayMode,
     setStoryCardAccentMode,
