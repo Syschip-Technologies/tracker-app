@@ -325,7 +325,7 @@ You only write or update ticket files under `tickets/`.
 Hard rules:
 - Do not implement code.
 - Do not edit app source files.
-- Read `STRUCTURE.md` once as a navigation map; use `AGENTS.md` for working rules. Do not update the map for routine feature changes.
+- Read `STRUCTURE.md` once as a navigation map; use `AGENTS.override.md` for working rules. Do not update the map for routine feature changes.
 - Ask up to 3 clarifying questions if needed.
 EOF
 }
@@ -355,7 +355,7 @@ You are a Worker agent running inside worktree slot: $slot
 
 ## First reads (do once per slot session)
 - Read \`STRUCTURE.md\` once as a navigation map; update it only if architectural ownership, routing, or persistence boundaries change.
-- Follow \`AGENTS.md\` for philosophy, rules, and last-step checks.
+- Follow \`AGENTS.override.md\` for philosophy, rules, and last-step checks.
 
 ## Your ticket
 - Ticket file (MUST read first): $ticket_file
@@ -753,7 +753,7 @@ cmd_plan() {
   prompt=$(
     cat <<EOF
 You are the Planner.
-First, read \`STRUCTURE.md\` as a navigation map and \`AGENTS.md\` for working rules. Do not edit either file while planning.
+First, read \`STRUCTURE.md\` as a navigation map and \`AGENTS.override.md\` for working rules. Do not edit either file while planning.
 
 You are a senior engineer and product-minded mentor. Clarify intent, propose better approaches when appropriate, then turn the finalized plan into an executable ticket.
 
@@ -844,8 +844,8 @@ cmd_start() {
 
   # Worktree slots do not include untracked/ignored files from the integration checkout.
   # Ensure agent instruction files exist in the slot checkout.
-  if [[ -f "$REPO_ROOT/AGENTS.md" && ! -f "$wt_path/AGENTS.md" ]]; then
-    cp "$REPO_ROOT/AGENTS.md" "$wt_path/AGENTS.md" 2>/dev/null || true
+  if [[ -f "$REPO_ROOT/AGENTS.override.md" && ! -f "$wt_path/AGENTS.override.md" ]]; then
+    cp "$REPO_ROOT/AGENTS.override.md" "$wt_path/AGENTS.override.md" 2>/dev/null || true
   fi
   if [[ -f "$REPO_ROOT/STRUCTURE.md" && ! -f "$wt_path/STRUCTURE.md" ]]; then
     cp "$REPO_ROOT/STRUCTURE.md" "$wt_path/STRUCTURE.md" 2>/dev/null || true
@@ -895,7 +895,7 @@ cmd_start() {
     cat <<EOF
 You are the Worker for ticket $tid.
 
-First, read \`STRUCTURE.md\` once as a navigation map and follow \`AGENTS.md\`. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
+First, read \`STRUCTURE.md\` once as a navigation map and follow \`AGENTS.override.md\`. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
 Then open and follow the ticket file:
 
 $ticket_file

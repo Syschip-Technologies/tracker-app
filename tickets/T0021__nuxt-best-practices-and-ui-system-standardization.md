@@ -17,7 +17,7 @@ Nuxt guidance has already been reviewed and summarized in:
 
 - `LLM/nuxt-best-practices-review-2026-04-17.md`
 
-The repo `AGENTS.md` now includes a lean Nuxt-specific instruction section derived from that review. This ticket is the implementation pass that brings the app into alignment.
+The repo `AGENTS.override.md` now includes a lean Nuxt-specific instruction section derived from that review. This ticket is the implementation pass that brings the app into alignment.
 
 This work must stay pragmatic:
 

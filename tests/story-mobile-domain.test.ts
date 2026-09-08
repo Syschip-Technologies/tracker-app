@@ -89,7 +89,7 @@ test('compresses two or more empty years while keeping crossing phase rails', ()
   assert.ok(expanded.rows.some(row => row.kind === 'year' && row.year === 2023))
 })
 
-test('keeps a single empty year explicit and preserves same-date ordering', () => {
+test('keeps a single empty year explicit and renders every phase only once', () => {
   const result = buildMobileStoryTimeline({
     phases: [phase('ending', '2024-01-01', '2025-06-01'), phase('starting', '2025-06-01', null)],
     events: [memory('memory', '2025-06-01')],
@@ -98,7 +98,9 @@ test('keeps a single empty year explicit and preserves same-date ordering', () =
   })
   const sameDayKinds = result.rows.filter(row => row.dateKey === '2025-06-01').map(row => row.kind)
 
-  assert.deepEqual(sameDayKinds, ['phase-end', 'memory', 'phase-start'])
+  assert.deepEqual(sameDayKinds, ['memory', 'phase-start'])
+  assert.equal(result.rows.filter(row => row.kind === 'phase-start' && row.phase.id === 'ending').length, 1)
+  assert.equal(result.rows.filter(row => row.kind === 'phase-start' && row.phase.id === 'starting').length, 1)
   assert.ok(result.rows.some(row => row.kind === 'year' && row.year === 2023))
 })
 

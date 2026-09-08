@@ -43,7 +43,6 @@ const emit = defineEmits<{ dismissExample: []; clearEntry: []; returnExternal: [
 const today = computed(() => todayKey())
 const addSheetOpen = ref(false)
 const searchSheetOpen = ref(false)
-const yearSheetOpen = ref(false)
 const lifeArcOpen = ref(false)
 const editorOpen = ref(false)
 const editorKind = ref<MobileStoryEditorKind>('memory')
@@ -65,7 +64,6 @@ const expandedGapKeys = ref(new Set<string>())
 const visibleRows = ref(100)
 const density = ref<StoryTimelineDensity>('compact')
 const searchQuery = ref('')
-const jumpYear = ref(Number(todayKey().slice(0, 4)))
 const birthDateDraft = ref('')
 const setupError = ref('')
 const toast = useToast()
@@ -120,10 +118,10 @@ const timeline = computed(() => props.birthDate
 const rows = computed(() => timeline.value.rows.slice(0, visibleRows.value))
 const canLoadMore = computed(() => visibleRows.value < timeline.value.rows.length)
 const lifeSummary = computed(() => props.birthDate ? buildStoryLifeArc({ birthDate: props.birthDate, todayDate: today.value, lifespanYears: props.lifespanYears, phases: props.phases, events: props.events }) : null)
-const yearOptions = computed(() => {
+const timelineYears = computed(() => {
   const newest = Number(today.value.slice(0, 4))
   const oldest = Number((props.birthDate ?? today.value).slice(0, 4))
-  return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => ({ label: String(newest - index), value: newest - index }))
+  return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index)
 })
 const filteredResults = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase()
@@ -217,11 +215,6 @@ async function scrollToYear(year: number, behavior: ScrollBehavior) {
   document.querySelector(`[data-story-row-key="year:${year}"]`)?.scrollIntoView({ behavior, block: 'center' })
 }
 
-async function goToYear() {
-  await scrollToYear(jumpYear.value, 'smooth')
-  yearSheetOpen.value = false
-}
-
 async function saveSetup() {
   setupError.value = ''
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDateDraft.value) || birthDateDraft.value > today.value) {
@@ -290,10 +283,10 @@ onBeforeUnmount(() => loadObserver?.disconnect())
     <MobileStoryHeader
       :loading="loading"
       :density="density"
+      :life-progress="showStats ? lifeSummary?.percent : null"
       @density="setDensity(density === 'compact' ? 'expanded' : 'compact')"
       @add="addSheetOpen = true"
       @search="searchSheetOpen = true"
-      @year="yearSheetOpen = true"
       @life="lifeArcOpen = true"
     />
 
@@ -322,15 +315,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
     </div>
 
     <template v-else>
-      <div v-if="showStats && lifeSummary" class="shrink-0 border-b border-[color:var(--mobile-ledger-divider)] px-[var(--mobile-page-x)] py-2.5">
-        <div class="flex items-center gap-3">
-          <span class="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.1em] text-[color:var(--mobile-ledger-muted)]">Life · {{ lifeSummary.percent }}%</span>
-          <span class="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-[color:var(--mobile-ledger-divider)]"><span class="block h-full rounded-full bg-primary" :style="{ width: `${lifeSummary.percent}%` }" /></span>
-          <span class="shrink-0 text-[10px] font-bold text-[color:var(--mobile-ledger-muted)]">{{ phases.length }} phases · {{ events.length }} memories</span>
-        </div>
-      </div>
-
-      <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]">
+      <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && lifeSummary ? 'pt-3' : ''">
         <div v-if="example" class="mx-[var(--mobile-page-x)] mt-3 flex items-center gap-3 rounded-md border border-primary/20 bg-primary/8 px-3 py-2.5">
           <p class="min-w-0 flex-1 text-xs leading-relaxed text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
           <UButton color="neutral" variant="ghost" size="xs" label="Hide example" @click="emit('dismissExample')" />
@@ -346,7 +331,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
           <UButton color="neutral" variant="soft" icon="i-lucide-chevron-down" label="Load more" class="rounded-full" @click="visibleRows += 100" />
         </div>
       </main>
-      <MobileStoryScrollAssist v-if="rows.length" :years="yearOptions.map(option => option.value)" @select="scrollToYear($event, 'auto')" />
+      <MobileStoryScrollAssist v-if="rows.length" :years="timelineYears" @select="scrollToYear($event, 'auto')" />
 
     </template>
 
@@ -362,13 +347,6 @@ onBeforeUnmount(() => loadObserver?.disconnect())
           <span class="mt-2 font-display text-base font-extrabold text-[color:var(--mobile-ledger-heading)]">Phase</span>
           <span class="mt-1 text-xs text-[color:var(--mobile-ledger-muted)]">A chapter over time</span>
         </button>
-      </div>
-    </MobileBottomSheet>
-
-    <MobileBottomSheet v-model:open="yearSheetOpen" title="Jump to year" description="Choose a year on your timeline.">
-      <div class="flex items-center gap-2 py-4">
-        <USelect v-model="jumpYear" :items="yearOptions" value-key="value" size="lg" class="min-w-0 flex-1" />
-        <UButton color="primary" variant="solid" size="lg" label="Go" class="min-h-11 rounded-full px-6" @click="goToYear" />
       </div>
     </MobileBottomSheet>
 

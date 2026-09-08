@@ -85,7 +85,7 @@ const cardSurfaceStyle = (item: StoryEvent | StoryPhase) => ({
           <div class="min-w-0">
             <h3 class="font-display text-sm font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ row.phase.title }}</h3>
             <p class="mt-0.5 text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">
-              {{ row.kind === 'phase-start' ? 'Started' : 'Ended' }} · {{ formatStoryPhaseRangeLabel(row.phase.startDate, row.phase.endDate) }}
+              {{ formatStoryPhaseRangeLabel(row.phase.startDate, row.phase.endDate) }}
             </p>
           </div>
           <span v-if="cardAccentMode === 'dots'" class="mt-1 size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: itemColor(row.phase) }" />
