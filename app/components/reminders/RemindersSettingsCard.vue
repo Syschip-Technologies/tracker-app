@@ -164,12 +164,12 @@ async function saveSchedule() {
     editorOpen.value = false
   } catch (error: any) {
     const problem = billingMutationProblem(error)
-    if (problem.kind === 'quota') {
-      paywallOpen.value = true
-    }
-    formError.value = problem.kind === 'other'
-      ? error?.data?.statusMessage || error?.data?.message || error?.message || 'Could not save this reminder.'
-      : problem.message
+    if (problem?.code === 'quota_exceeded') paywallOpen.value = true
+    formError.value = problem?.message
+      ?? error?.data?.statusMessage
+      ?? error?.data?.message
+      ?? error?.message
+      ?? 'Could not save this reminder.'
   } finally {
     saving.value = false
   }
@@ -180,10 +180,10 @@ async function toggleSchedule(schedule: ReminderSchedule) {
     await reminders.updateSchedule(schedule.id, { enabled: !schedule.enabled })
   } catch (error: any) {
     const problem = billingMutationProblem(error)
-    if (problem.kind === 'quota') paywallOpen.value = true
+    if (problem?.code === 'quota_exceeded') paywallOpen.value = true
     toast.add({
       title: 'Could not update reminder',
-      description: problem.kind === 'other' ? error?.data?.statusMessage || error?.message : problem.message,
+      description: problem?.message ?? error?.data?.statusMessage ?? error?.message,
       color: 'error'
     })
   }

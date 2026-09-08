@@ -4,7 +4,7 @@ import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import { buildMediaAllocationStatement } from './media';
 import { markOrphanMediaForDeletion, recordStoredMediaItem } from './usage';
-import { dayMedia, media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
+import { media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
 import {
   storyBucketItemCreateSchema,
   storyBucketItemSchema,
@@ -526,7 +526,6 @@ export async function attachMediaToEvent(
 ): Promise<StoryEventMediaItem[]> {
   await ensureEventExists(userId, eventId);
 
-  const db = getDb();
   const now = nowIso();
   const sortOrder = await nextSortOrderForEvent(userId, eventId);
 
@@ -629,7 +628,6 @@ export async function attachMediaToPhase(
 ): Promise<StoryEventMediaItem[]> {
   await ensurePhaseExists(userId, phaseId);
 
-  const db = getDb();
   const now = nowIso();
   const sortOrder = await nextSortOrderForPhase(userId, phaseId);
 
@@ -738,7 +736,6 @@ export async function attachMediaToEventDraft(
   draftId: string,
   input: AttachStoryEventMediaInput
 ): Promise<StoryEventMediaItem[]> {
-  const db = getDb();
   const now = nowIso();
   const sortOrder = await nextSortOrderForDraft(userId, draftId);
 

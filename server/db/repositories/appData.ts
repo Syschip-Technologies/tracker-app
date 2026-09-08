@@ -2,7 +2,6 @@ import { executeD1Batch, getDb } from '../client';
 import { dayHabits, dayMedia, days, habits, media } from '../schema';
 import { unwrapRows } from '../utils';
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
-import { createError } from 'h3';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
