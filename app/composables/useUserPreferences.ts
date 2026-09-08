@@ -1022,7 +1022,7 @@ export function useUserPreferences() {
   };
 
   const setMobileStoryProgressMode = (value: MobileStoryProgressMode) => {
-    if (!['life', 'year'].includes(value) || state.value.mobileStoryProgressMode === value) return;
+    if (!['life', 'year', 'none'].includes(value) || state.value.mobileStoryProgressMode === value) return;
     state.value = { ...state.value, mobileStoryProgressMode: value };
   };
 

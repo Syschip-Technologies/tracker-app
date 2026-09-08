@@ -64,9 +64,9 @@ const menuItems = computed(() => [[
       aria-valuemax="100"
       :aria-valuenow="normalizedProgress"
     >
-      <span class="absolute left-0 top-0 h-0.5 bg-[color:var(--mobile-ledger-header-text)]" :style="{ width: `${normalizedProgress}%` }" />
+      <span class="absolute left-0 top-0 h-0.5 bg-[color:var(--story-header-progress)]" :style="{ width: `${normalizedProgress}%` }" />
       <span
-        class="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--mobile-ledger-header-text)] ring-2 ring-[color:var(--mobile-ledger-header)]"
+        class="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--story-header-progress)] ring-2 ring-[color:var(--mobile-ledger-header)]"
         :style="{ left: `clamp(4px, ${normalizedProgress}%, calc(100% - 4px))` }"
       />
       <span
@@ -76,3 +76,9 @@ const menuItems = computed(() => [[
     </div>
   </header>
 </template>
+
+<style scoped>
+header {
+  --story-header-progress: color-mix(in srgb, var(--story-phase-amber-500) 86%, var(--mobile-ledger-header-text));
+}
+</style>

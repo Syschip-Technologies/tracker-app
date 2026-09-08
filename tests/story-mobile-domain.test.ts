@@ -38,8 +38,8 @@ test('mobile ribbons preserve overlapping phases across compressed years at mobi
   const timeline = buildMobileStoryTimeline({ phases, events: [memory('m', '2025-06-01')], birthDate: '2019-01-01', todayDate: '2026-09-06' })
   const measured = timeline.rows.map((row, index) => ({ row, top: index * 80, height: 80 }))
   const result = buildMobileStoryRibbons(measured, phases, '2019-01-01', '2026-09-06')
-  assert.equal(result.model.bandThickness * MOBILE_STORY_RIBBON_SCALE, 6)
-  assert.ok(result.breaks.length)
+  assert.equal(result.model.bandThickness * MOBILE_STORY_RIBBON_SCALE, 9)
+  assert.equal(result.breaks.length, 1)
   for (const id of ['a', 'b']) assert.ok(result.model.fillPaths.some(path => path.phaseId === id))
   assert.ok(result.model.fillPaths.every(path => !/NaN|Infinity/.test(path.d)))
   assert.ok(result.anchors.every((anchor, index) => !index || anchor.y >= result.anchors[index - 1]!.y))
@@ -77,8 +77,26 @@ test('groups skipped years while keeping one anchor dot per year', () => {
   assert.ok(gap && gap.kind === 'gap')
   assert.deepEqual(gap.years, [2024, 2023, 2022, 2021])
   assert.deepEqual(gap.lanes, [{ phaseId: 'long', lane: 0 }])
+  assert.deepEqual(gap.disjointedYears, [])
 
   assert.equal(gap.years.length, 4)
+})
+
+test('marks only years outside active phases as disjointed', () => {
+  const result = buildMobileStoryTimeline({
+    phases: [phase('long', '2022-01-01', '2024-12-31')],
+    events: [memory('recent', '2025-06-01')],
+    birthDate: '2020-01-01',
+    todayDate: '2026-09-05'
+  })
+  const gaps = result.rows.filter(row => row.kind === 'gap')
+  const disjointedYears = gaps.flatMap(row => row.disjointedYears)
+  const measured = result.rows.map((row, index) => ({ row, top: index * 20, height: 20 }))
+  const ribbons = buildMobileStoryRibbons(measured, [phase('long', '2022-01-01', '2024-12-31')], '2020-01-01', '2026-09-05')
+
+  assert.deepEqual(disjointedYears, [2026, 2021, 2020])
+  assert.equal(disjointedYears.includes(2023), false)
+  assert.equal(ribbons.breaks.length, 3)
 })
 
 test('keeps a single empty year explicit and renders every phase only once', () => {
@@ -175,4 +193,5 @@ test('keeps story card tint as the compatibility default', () => {
   assert.equal(preferences.mobileStoryProgressMode, 'life')
   assert.equal(userPreferencesSchema.parse({ storyCardAccentMode: 'dots' }).storyCardAccentMode, 'dots')
   assert.equal(userPreferencesSchema.parse({ mobileStoryProgressMode: 'year' }).mobileStoryProgressMode, 'year')
+  assert.equal(userPreferencesSchema.parse({ mobileStoryProgressMode: 'none' }).mobileStoryProgressMode, 'none')
 })

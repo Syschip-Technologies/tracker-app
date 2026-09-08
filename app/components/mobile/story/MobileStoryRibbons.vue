@@ -14,6 +14,7 @@ const color = (id: string) => {
   const key = routed.value.model.phaseDisplayColorKeyById[id]
   return !key || key === 'default-time' ? 'var(--mobile-ledger-divider)' : `var(--story-phase-${key}, var(--story-phase-neutral-500))`
 }
+const isDefaultTime = (id: string) => routed.value.model.phaseDisplayColorKeyById[id] === 'default-time'
 const connectors = shallowRef<{ key: string; d: string; color: string }[]>([])
 let observer: ResizeObserver | undefined
 let frame = 0
@@ -41,19 +42,23 @@ async function measure() {
     if (row.kind !== 'memory' && row.kind !== 'phase-start') return []
     const cardY = top + 20
     let x = spineX
-    let targetY = cardY
     let tone = 'var(--mobile-ledger-divider)'
     if (row.kind !== 'memory') {
-      const points = paths.filter(path => path.dataset.phasePath === row.phase.id).flatMap(path => [path.getPointAtLength(0), path.getPointAtLength(path.getTotalLength())])
-      const target = points.sort((a, b) => b.y - a.y)[0]
-      if (target) { x = target.x * scale; targetY = target.y * scale }
+      const target = paths
+        .filter(path => path.dataset.phasePath === row.phase.id)
+        .flatMap((path) => {
+          const length = path.getTotalLength()
+          return Array.from({ length: 33 }, (_, index) => path.getPointAtLength((length * index) / 32))
+        })
+        .sort((left, right) => Math.abs((left.y * scale) - cardY) - Math.abs((right.y * scale) - cardY))[0]
+      if (target) x = target.x * scale
       tone = color(row.phase.id)
     }
     const pointerHalfHeight = 5
     return [{
       key: row.key,
       color: tone,
-      d: `M ${x} ${targetY} L 52 ${cardY - pointerHalfHeight} L 52 ${cardY + pointerHalfHeight} Z`
+      d: `M ${x} ${cardY} L 52 ${cardY - pointerHalfHeight} L 52 ${cardY + pointerHalfHeight} Z`
     }]
   })
 }
@@ -85,15 +90,10 @@ onBeforeUnmount(() => { disposed = true; observer?.disconnect(); cancelAnimation
         <stop offset="0%" :stop-color="color(path.phaseId)" :stop-opacity="path.gradient!.startOpacity" />
         <stop offset="100%" :stop-color="color(path.phaseId)" :stop-opacity="path.gradient!.endOpacity" />
       </linearGradient>
-      <mask :id="maskId" maskUnits="userSpaceOnUse" x="0" y="0" width="52" :height="height">
-        <rect width="52" :height="height" fill="white" />
-        <path v-for="y in routed.breaks" :key="y" :d="`M 0 ${y - 3} L 52 ${y + 3} M 0 ${y + 3} L 52 ${y + 9}`" stroke="black" stroke-width="3" />
-      </mask>
     </defs>
-    <g :mask="`url(#${maskId})`">
-      <path :d="`M ${spineX} 12 V ${Math.max(12, height - 96)}`" stroke="var(--mobile-ledger-divider)" fill="none" />
+    <g>
       <g :transform="`scale(${scale})`">
-        <path v-for="path in routed.model.fillPaths" :key="path.id" :d="path.d" :fill="path.render === 'fill' ? (path.gradient ? `url(#${maskId}-${path.id})` : color(path.phaseId)) : 'none'" :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${maskId}-${path.id})` : color(path.phaseId)) : 'none'" :stroke-width="path.strokeWidth" :stroke-linecap="path.linecap" :stroke-linejoin="path.linejoin" :opacity="path.fillOpacity ?? 1" />
+        <path v-for="path in routed.model.fillPaths" :key="path.id" :d="path.d" :fill="path.render === 'fill' ? (path.gradient ? `url(#${maskId}-${path.id})` : color(path.phaseId)) : 'none'" :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${maskId}-${path.id})` : color(path.phaseId)) : 'none'" :stroke-width="isDefaultTime(path.phaseId) ? 1 / scale : path.strokeWidth" :stroke-linecap="path.linecap" :stroke-linejoin="path.linejoin" :opacity="path.fillOpacity ?? 1" />
         <path v-for="path in routed.model.hitPaths" :key="`measure-${path.id}`" :data-phase-path="path.phaseId" :d="path.d" fill="none" stroke="none" />
       </g>
       <path v-for="connector in connectors" :key="connector.key" :d="connector.d" :fill="connector.color" opacity="0.78" />
