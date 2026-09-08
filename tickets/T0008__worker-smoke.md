@@ -19,7 +19,7 @@ Make a trivial, low-risk one-line change to the repo root `README.md`:
 
 ### Step Plan
 
-1. Read `STRUCTURE.md` once and follow `AGENTS.md`.
+1. Read `STRUCTURE.md` once and follow `AGENTS.override.md`.
 2. Append the one-line marker to `README.md` (no other changes).
 3. Run `pnpm -s gate --skip-typecheck` and fix any failures until it exits `0`.
 4. Use Playwright MCP (headed, 1536×768):

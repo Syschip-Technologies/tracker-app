@@ -38,14 +38,14 @@ async function measure() {
   if (disposed || !svg.value) return
   const paths = [...svg.value.querySelectorAll<SVGPathElement>('[data-phase-path]')]
   connectors.value = next.flatMap(({ row, top }) => {
-    if (row.kind !== 'memory' && row.kind !== 'phase-start' && row.kind !== 'phase-end') return []
+    if (row.kind !== 'memory' && row.kind !== 'phase-start') return []
     const y = top + 20
     let x = spineX
     let targetY = y
     let tone = 'var(--mobile-ledger-divider)'
     if (row.kind !== 'memory') {
       const points = paths.filter(path => path.dataset.phasePath === row.phase.id).flatMap(path => [path.getPointAtLength(0), path.getPointAtLength(path.getTotalLength())])
-      const target = points.sort((a, b) => row.kind === 'phase-start' ? b.y - a.y : a.y - b.y)[0]
+      const target = points.sort((a, b) => b.y - a.y)[0]
       if (target) { x = target.x * scale; targetY = target.y * scale }
       tone = color(row.phase.id)
     }

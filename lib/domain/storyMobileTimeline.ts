@@ -16,7 +16,7 @@ type StoryTimelineBaseRow = {
 export type StoryTimelineRow = StoryTimelineBaseRow & (
   | { kind: 'year'; year: number }
   | { kind: 'memory'; event: StoryEvent }
-  | { kind: 'phase-start' | 'phase-end'; phase: StoryPhase }
+  | { kind: 'phase-start'; phase: StoryPhase }
   | { kind: 'gap'; newestYear: number; oldestYear: number; years: number[] }
 );
 
@@ -49,7 +49,6 @@ function activeLanesAt(phases: StoryPhase[], laneByPhaseId: Map<string, number>,
 }
 
 function rowTypeOrder(row: StoryTimelineRow) {
-  if (row.kind === 'phase-end') return 0;
   if (row.kind === 'memory') return 1;
   if (row.kind === 'phase-start') return 2;
   return 3;
@@ -92,16 +91,6 @@ export function buildMobileStoryTimeline(args: {
       lanes: activeLanesAt(phases, laneByPhaseId, phase.startDate, todayDate),
       phase
     });
-    if (phase.endDate) {
-      const endYear = Number(phase.endDate.slice(0, 4));
-      addRow(endYear, {
-        key: `phase-end:${phase.id}`,
-        kind: 'phase-end',
-        dateKey: phase.endDate,
-        lanes: activeLanesAt(phases, laneByPhaseId, phase.endDate, todayDate),
-        phase
-      });
-    }
   }
 
   const dataYears = [
