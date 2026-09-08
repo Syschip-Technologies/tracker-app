@@ -98,40 +98,43 @@ async function save() {
 
 <template>
   <div class="flex items-stretch gap-2">
-    <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-left" @click="open = true">
+    <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" @click="open = true">
       <span class="flex min-w-0 items-center gap-2">
         <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :class="selected ? '' : 'border-dashed bg-transparent'" :style="selected ? { backgroundColor: swatchColor(selected.swatch) } : undefined" />
         <span class="min-w-0 flex-1 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">{{ selected?.label ?? 'None' }}</span>
       </span>
       <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
     </button>
-    <UButton color="neutral" variant="soft" label="Edit" class="shrink-0 rounded-full px-3" aria-label="Edit story categories" @click="beginEdit" />
+    <UButton color="neutral" variant="soft" icon="i-lucide-settings-2" square class="size-11 shrink-0 rounded-full" aria-label="Edit story categories" @click="beginEdit" />
   </div>
 
-  <MobileBottomSheet v-model:open="open" title="Category" :avoid-tab-bar="false" header-tone="ledger" roomy-bottom>
-    <div class="grid grid-cols-2 gap-2 pt-2">
-      <button v-for="category in categories.filter(item => item.enabled)" :key="category.id" type="button" class="flex min-h-11 items-center gap-2 rounded-md bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm font-bold" @click="choose(category.id)">
-        <span class="size-3 shrink-0 rounded-full" :style="{ backgroundColor: swatchColor(category.swatch) }" />
-        <span class="min-w-0 flex-1">{{ category.label }}</span>
-        <UIcon v-if="model === category.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
-      </button>
-      <button type="button" class="flex min-h-11 items-center gap-2 rounded-md bg-[color:var(--mobile-ledger-field)] px-3 text-left text-sm font-bold" @click="choose(null)">
-        <span class="size-3 shrink-0 rounded-full border border-dashed border-[color:var(--mobile-ledger-muted)]" />
-        <span class="min-w-0 flex-1">None</span>
-        <UIcon v-if="!model" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
-      </button>
+  <MobileBottomSheet v-model:open="open" title="Choose category" :avoid-tab-bar="false" roomy-bottom>
+    <div class="mobile-group mt-2">
+      <MobileActionRow v-for="category in categories.filter(item => item.enabled)" :key="category.id" :title="category.label" @click="choose(category.id)">
+        <template #leading><span class="size-3 shrink-0 rounded-full" :style="{ backgroundColor: swatchColor(category.swatch) }" /></template>
+        <template #trailing><UIcon v-if="model === category.id" name="i-lucide-check" class="size-5 shrink-0 text-primary" /><span v-else class="size-5" /></template>
+      </MobileActionRow>
+      <MobileActionRow title="None" @click="choose(null)">
+        <template #leading><span class="size-3 shrink-0 rounded-full border border-dashed border-[color:var(--mobile-ledger-muted)]" /></template>
+        <template #trailing><UIcon v-if="!model" name="i-lucide-check" class="size-5 shrink-0 text-primary" /><span v-else class="size-5" /></template>
+      </MobileActionRow>
     </div>
   </MobileBottomSheet>
 
-  <MobileBottomSheet v-model:open="editing" title="Edit categories" :avoid-tab-bar="false" header-tone="ledger" roomy-bottom :dismissible="!saving">
+  <MobileBottomSheet v-model:open="editing" title="Edit categories" description="Rename, recolor, or reorder your categories." :avoid-tab-bar="false" roomy-bottom :dismissible="!saving">
     <div ref="listEl" class="space-y-2 pt-2">
-      <div v-for="category in draft" :key="category.id" :data-mobile-reorder-id="category.id" class="mobile-reorder-row flex min-h-12 items-center gap-2 rounded-md bg-[color:var(--mobile-ledger-field)] px-2" :data-reorder-active="reorder.activeId.value === category.id || undefined">
-        <button type="button" data-reorder-handle class="grid size-10 shrink-0 touch-none place-items-center text-[color:var(--mobile-ledger-muted)]" aria-label="Hold and drag to reorder" @pointerdown="reorder.start($event, category.id)">
-          <UIcon name="i-lucide-grip-vertical" class="size-4" />
-        </button>
-        <USelect v-model="category.swatch" :items="STORY_CATEGORY_SWATCH_OPTIONS" value-key="value" label-key="label" size="sm" class="w-24 shrink-0" />
-        <UInput v-model="category.label" size="sm" maxlength="40" class="min-w-0 flex-1" aria-label="Category name" />
-        <UButton color="error" variant="soft" size="xs" square icon="i-lucide-trash-2" class="shrink-0 rounded-full" aria-label="Delete category" @click="requestDelete(category)" />
+      <div v-for="category in draft" :key="category.id" :data-mobile-reorder-id="category.id" class="mobile-reorder-row rounded-[var(--mobile-surface-radius)] bg-[color:var(--mobile-ledger-field)] p-2.5" :data-reorder-active="reorder.activeId.value === category.id || undefined">
+        <div class="flex min-w-0 items-center gap-2">
+          <button type="button" data-reorder-handle class="grid size-10 shrink-0 touch-none place-items-center text-[color:var(--mobile-ledger-muted)]" aria-label="Hold and drag to reorder" @pointerdown="reorder.start($event, category.id)">
+            <UIcon name="i-lucide-grip-vertical" class="size-4" />
+          </button>
+          <UInput v-model="category.label" size="md" maxlength="40" class="min-w-0 flex-1" aria-label="Category name" />
+          <UButton color="error" variant="soft" square icon="i-lucide-trash-2" class="mobile-icon-button shrink-0 rounded-full" aria-label="Delete category" @click="requestDelete(category)" />
+        </div>
+        <div class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 pl-10">
+          <span class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">Color</span>
+          <USelect v-model="category.swatch" :items="STORY_CATEGORY_SWATCH_OPTIONS" value-key="value" label-key="label" size="sm" class="min-w-0 w-full" :aria-label="`${category.label} color`" />
+        </div>
       </div>
       <UAlert v-if="error" color="error" variant="soft" :title="error" />
     </div>

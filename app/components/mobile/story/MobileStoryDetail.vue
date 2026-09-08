@@ -39,6 +39,9 @@ const durationLabel = computed(() => phase.value
 const media = computed(() => props.item?.media ?? [])
 const slideshowItems = computed(() => media.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `${title.value} media` })))
 const fileName = computed(() => `${safeDownloadFileName(title.value, 'my-story')}.png`)
+const exportSurfaceStyle = computed(() => ({
+  background: `radial-gradient(130% 120% at 50% 24%, color-mix(in srgb, ${props.categoryColor || 'var(--story-phase-neutral-500)'} 18%, var(--mobile-ledger-card)) 0%, var(--mobile-ledger-card) 72%)`
+}))
 const actionItems = computed(() => [[
   { label: `Delete ${props.kind}`, icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { actionMenuOpen.value = false; emit('delete') } }
 ]])
@@ -81,19 +84,14 @@ const shareCard = async () => {
       <UButton v-if="!readonly" class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-pencil" :aria-label="`Edit ${kind}`" @click="emit('edit')" />
       <span v-else />
     </template>
-    <template #content-header>
-      <div class="h-1 shrink-0" :style="{ backgroundColor: categoryColor || 'var(--story-phase-neutral-500)' }" />
-    </template>
-
     <div v-if="item" class="mobile-page space-y-5 py-5">
       <section>
         <h1 class="text-balance font-display text-[clamp(1.5rem,7vw,2rem)] font-black leading-tight text-[color:var(--mobile-ledger-heading)]">{{ title }}</h1>
-        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm font-semibold text-[color:var(--mobile-ledger-muted)]">
-          <span>{{ dateLabel }}</span>
-          <span v-if="phase" aria-hidden="true">·</span>
-          <span v-if="phase">{{ durationLabel }}</span>
-          <span v-if="categoryLabel" class="inline-flex items-center gap-1.5" :style="{ color: categoryColor }">
-            <span class="size-2 rounded-full" :style="{ backgroundColor: categoryColor }" />{{ categoryLabel }}
+        <div class="mt-3 flex flex-col gap-2 text-sm font-semibold text-[color:var(--mobile-ledger-muted)]">
+          <span class="inline-flex items-center gap-2"><UIcon name="i-lucide-calendar-days" class="size-4 shrink-0" aria-hidden="true" />{{ dateLabel }}</span>
+          <span v-if="phase && durationLabel" class="inline-flex items-center gap-2"><UIcon name="i-lucide-hourglass" class="size-4 shrink-0" aria-hidden="true" />{{ durationLabel }}</span>
+          <span v-if="categoryLabel" class="inline-flex items-center gap-2" :style="{ color: categoryColor }">
+            <span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: categoryColor }" />{{ categoryLabel }}
           </span>
         </div>
       </section>
@@ -105,25 +103,33 @@ const shareCard = async () => {
         </button>
       </section>
 
-      <section v-if="item.description" class="space-y-2">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[color:var(--mobile-ledger-muted)]">{{ kind === 'phase' ? 'About this phase' : 'Notes' }}</h2>
-        <p class="whitespace-pre-wrap text-[15px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
-      </section>
+      <MobileRowGroup v-if="item.description" :label="kind === 'phase' ? 'About this phase' : 'Notes'">
+        <p class="whitespace-pre-wrap p-4 text-[15px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
+      </MobileRowGroup>
 
-      <div class="grid gap-2" :class="readonly ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_auto]'">
-        <UButton color="neutral" variant="soft" icon="i-lucide-share-2" class="min-h-11 justify-center rounded-full" @click="sharePreviewOpen = true">Share</UButton>
-        <UDropdownMenu v-if="!readonly" v-model:open="actionMenuOpen" :items="actionItems">
+      <section v-else class="mobile-group px-4 py-5 text-center">
+        <p class="text-sm text-[color:var(--mobile-ledger-muted)]">No description was added.</p>
+      </section>
+    </div>
+
+    <template #footer>
+      <div v-if="item" class="grid gap-2" :class="readonly ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_44px]'">
+        <UButton color="primary" variant="solid" icon="i-lucide-share-2" class="min-h-11 justify-center rounded-full" @click="sharePreviewOpen = true">Share</UButton>
+        <UDropdownMenu v-if="!readonly" v-model:open="actionMenuOpen" :items="actionItems" :content="{ align: 'end' }">
           <UButton color="neutral" variant="soft" square icon="i-lucide-ellipsis-vertical" class="size-11 rounded-full" :aria-label="`${surfaceTitle} actions`" />
         </UDropdownMenu>
       </div>
-    </div>
+    </template>
 
-    <MobileBottomSheet v-model:open="sharePreviewOpen" title="Share card" description="Preview the image that will be shared." :layer="120">
+    <MobileBottomSheet v-model:open="sharePreviewOpen" title="Share card" description="Preview the image before sharing." :layer="120" roomy-bottom>
       <div class="py-3">
-        <article ref="exportCard" class="overflow-hidden rounded-md bg-[color:var(--mobile-ledger-card)] p-5 text-[color:var(--mobile-ledger-text)]" :style="{ borderTop: `4px solid ${categoryColor || 'var(--ui-primary)'}` }">
-          <p class="text-xs font-bold text-[color:var(--mobile-ledger-muted)]">All My Days · My Story</p>
-          <h2 class="mt-3 font-display text-2xl font-black leading-tight text-[color:var(--mobile-ledger-heading)]">{{ title }}</h2>
-          <div class="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-[color:var(--mobile-ledger-muted)]">
+        <article ref="exportCard" class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] p-5 text-[color:var(--mobile-ledger-text)] shadow-[var(--mobile-ledger-shadow)]" :style="exportSurfaceStyle">
+          <div class="flex items-center gap-2 text-xs font-bold text-[color:var(--mobile-ledger-muted)]">
+            <UIcon name="ri:signpost-line" class="size-4" aria-hidden="true" />
+            <span>All My Days · My Story</span>
+          </div>
+          <h2 class="mt-3 text-balance font-display text-2xl font-black leading-tight text-[color:var(--mobile-ledger-heading)]">{{ title }}</h2>
+          <div class="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-[color:var(--mobile-ledger-muted)]">
             <span>{{ dateLabel }}</span>
             <span v-if="categoryLabel" class="inline-flex items-center gap-1.5" :style="{ color: categoryColor }"><span class="size-2 rounded-full" :style="{ backgroundColor: categoryColor }" />{{ categoryLabel }}</span>
           </div>
