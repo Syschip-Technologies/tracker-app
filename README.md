@@ -43,7 +43,7 @@ Recommended Sentry alerts (dashboard-side):
 - `pnpm dev` — local dev server with HMR (fastest for UI work).
 - `pnpm lint` — correctness-first lint (no formatting wars).
 - `pnpm typecheck` — TypeScript typecheck (strict, tuned for low churn).
-- `pnpm gate` — `lint` → `typecheck` → `build` (what CI should run).
+- `pnpm gate` — parallel `lint` + `typecheck`, then `build` (what CI should run; use `--serial` when needed).
 - `pnpm preview` — temporary remote Cloudflare dev session (preview bindings).
 - `pnpm deploy:staging` — deploy the preview Worker (updates preview backend).
 - `pnpm deploy:prod` — deploy the production Worker (updates prod backend).

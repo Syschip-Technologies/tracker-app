@@ -22,7 +22,8 @@ If you’re new to this, start here:
   - Keep TypeScript `strict` enabled.
   - Avoid high-friction flags (like `noUncheckedIndexedAccess`) by default unless the team explicitly opts in.
 - Gate is the single command that CI/devs run:
-  - `pnpm -s gate` = `lint` → `typecheck` → `build`
+  - `pnpm -s gate` = parallel `lint` + `typecheck` → `build`
+  - `pnpm -s gate --serial` = sequential fallback for debugging or constrained environments
   - Escape hatches (use sparingly):
     - `pnpm -s gate --skip-lint`
     - `pnpm -s gate --skip-typecheck`
@@ -31,7 +32,7 @@ If you’re new to this, start here:
 
 - Scripts (small, repo-local wrappers)
 - `scripts/lint` (ESLint v9 arg-safe wrapper)
-- `scripts/gate` (runs lint + typecheck + build; sets slot-safe cache env)
+- `scripts/gate` (runs cached lint and typecheck in parallel, then build; sets slot-safe cache env)
 
 - ESLint config (flat)
 - `eslint.config.mjs` (uses `@nuxt/eslint-config/flat` and local overrides)
