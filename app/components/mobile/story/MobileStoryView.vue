@@ -128,6 +128,8 @@ const timelineYears = computed(() => {
   const oldest = Number((props.birthDate ?? today.value).slice(0, 4))
   return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index)
 })
+const searchDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const formatSearchDate = (dateKey: string) => searchDateFormatter.format(new Date(`${dateKey}T00:00:00.000Z`))
 const filteredResults = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase()
   if (!query) return []
@@ -289,42 +291,49 @@ onBeforeUnmount(() => loadObserver?.disconnect())
       @life="lifeArcOpen = true"
     />
 
-    <div v-if="!birthDate && !loading" class="mobile-page flex min-h-0 flex-1 items-center justify-center py-6">
-      <section class="w-full rounded-md bg-[color:var(--mobile-ledger-card)] p-5 text-center">
-        <UIcon name="i-lucide-waypoints" class="mx-auto size-8 text-primary" />
-        <h2 class="mt-3 font-display text-xl font-extrabold text-[color:var(--mobile-ledger-heading)]">Start your story</h2>
-        <p class="mx-auto mt-2 max-w-64 text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Your birth date anchors the timeline. It stays private and can be changed in Settings.</p>
-        <div class="mx-auto mt-5 max-w-52">
-          <DatePopoverPicker v-model="birthDateDraft" :max="today" :week-starts-on="weekStartsOn" />
+    <div v-if="!birthDate && !loading" class="mobile-page flex min-h-0 flex-1 items-center justify-center py-8">
+      <section class="w-full max-w-md text-center">
+        <span class="mx-auto grid size-12 place-items-center rounded-full bg-primary/10 text-primary">
+          <UIcon name="i-lucide-waypoints" class="size-6" />
+        </span>
+        <h2 class="mt-4 text-balance font-display text-2xl font-extrabold tracking-tight text-[color:var(--mobile-ledger-heading)]">Start your story</h2>
+        <p class="mx-auto mt-2 max-w-xs text-pretty text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Choose your birth date to place memories and life phases on your timeline. It stays private and can be changed later.</p>
+        <div class="mobile-group mx-auto mt-6 max-w-sm p-4 text-left">
+          <UFormField label="Birth date" :error="setupError || undefined">
+            <DatePopoverPicker v-model="birthDateDraft" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
+          </UFormField>
         </div>
-        <p v-if="setupError" class="mt-2 text-sm text-error">{{ setupError }}</p>
-        <UButton color="primary" variant="solid" size="lg" class="mt-5 min-h-11 justify-center rounded-full px-7" @click="saveSetup">Continue</UButton>
+        <UButton color="primary" variant="solid" size="lg" class="mt-5 min-h-11 justify-center rounded-full px-7" icon="i-lucide-arrow-right" trailing @click="saveSetup">Continue</UButton>
       </section>
     </div>
 
-    <div v-else-if="loading" class="mobile-page flex-1 space-y-3 py-4" aria-label="Loading My Story">
-      <USkeleton v-for="width in ['70%', '92%', '78%', '88%']" :key="width" class="app-skeleton h-20 rounded-md" :style="{ width }" />
+    <div v-else-if="loading" class="mobile-page flex-1 space-y-2.5 py-4" aria-label="Loading My Story">
+      <div v-for="index in 5" :key="index" class="grid grid-cols-[52px_minmax(0,1fr)]">
+        <div class="relative"><USkeleton class="app-skeleton absolute left-5 top-5 size-2.5 rounded-full" /></div>
+        <USkeleton class="app-skeleton h-[68px] w-full rounded-[var(--mobile-surface-radius)]" />
+      </div>
     </div>
 
-    <div v-else-if="error" class="mobile-page flex flex-1 items-center py-6">
-      <div class="w-full space-y-3">
+    <div v-else-if="error" class="mobile-page flex flex-1 items-center py-8">
+      <div class="mx-auto w-full max-w-md space-y-4">
         <UAlert color="error" variant="soft" title="Could not load My Story" :description="error" />
-        <UButton color="primary" variant="solid" label="Try again" class="rounded-full" @click="retry" />
+        <div class="flex justify-center"><UButton color="primary" variant="solid" label="Try again" icon="i-lucide-refresh-cw" class="min-h-11 rounded-full px-6" @click="retry" /></div>
       </div>
     </div>
 
     <template v-else>
       <main class="relative min-h-[calc(100dvh-var(--mobile-page-header-height)-var(--mobile-tabbar-height))]" :class="showStats && headerProgress != null ? 'pt-3' : ''">
-        <div v-if="example" class="mx-[var(--mobile-page-x)] mt-3 flex items-center gap-3 rounded-md border border-primary/20 bg-primary/8 px-3 py-2.5">
-          <p class="min-w-0 flex-1 text-xs leading-relaxed text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
-          <UButton color="neutral" variant="ghost" size="xs" label="Hide example" @click="emit('dismissExample')" />
+        <div v-if="example" class="mobile-group mx-[var(--mobile-page-x)] mt-4 flex items-center gap-3 px-3.5 py-3">
+          <UIcon name="i-lucide-info" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <p class="min-w-0 flex-1 text-[13px] leading-snug text-[color:var(--mobile-ledger-text)]">This example shows how phases and memories fit together.</p>
+          <UButton color="neutral" variant="soft" size="xs" label="Hide" class="shrink-0 rounded-full" @click="emit('dismissExample')" />
         </div>
         <MobileStoryTimeline v-if="hasStoryItems && rows.length && birthDate" :rows="rows" :phases="phases" :categories="categories" :density="density" :card-accent-mode="cardAccentMode" :birth-date="birthDate" :today-date="today" @memory="selectItem({ kind: 'memory', item: $event })" @phase="selectItem({ kind: 'phase', item: $event })" />
-        <div v-else class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center text-center">
-          <UIcon name="i-lucide-waypoints" class="size-8 text-primary" />
-          <h2 class="mt-3 font-display text-lg font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
-          <p class="mt-1 max-w-64 text-sm text-[color:var(--mobile-ledger-muted)]">Add a memory or a phase of life. They will form a timeline over time.</p>
-          <UButton color="primary" variant="solid" class="mt-5 rounded-full px-6" label="Add to My Story" icon="i-lucide-plus" @click="addSheetOpen = true" />
+        <div v-else class="mobile-page flex min-h-[55dvh] flex-col items-center justify-center py-10 text-center">
+          <span class="grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-waypoints" class="size-6" /></span>
+          <h2 class="mt-4 text-balance font-display text-xl font-extrabold text-[color:var(--mobile-ledger-heading)]">Your story starts here</h2>
+          <p class="mt-2 max-w-xs text-pretty text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Add a memory from one day or a phase that spans part of your life.</p>
+          <UButton color="primary" variant="solid" class="mt-5 min-h-11 rounded-full px-6" label="Add to My Story" icon="i-lucide-plus" @click="addSheetOpen = true" />
         </div>
         <div v-if="canLoadMore" ref="loadSentinel" class="flex justify-center pb-24 pt-2">
           <UButton color="neutral" variant="soft" icon="i-lucide-chevron-down" label="Load more" class="rounded-full" @click="visibleRows += 100" />
@@ -334,32 +343,27 @@ onBeforeUnmount(() => loadObserver?.disconnect())
 
     </template>
 
-    <MobileBottomSheet v-model:open="addSheetOpen" title="Add to My Story" description="Choose what you want to remember.">
-      <div class="grid grid-cols-2 gap-2 py-3">
-        <button type="button" class="flex min-h-28 flex-col items-center justify-center rounded-md bg-[color:var(--mobile-ledger-field)] px-3 text-center" @click="openEditor('memory')">
-          <UIcon name="i-lucide-sparkles" class="size-6 text-primary" />
-          <span class="mt-2 font-display text-base font-extrabold text-[color:var(--mobile-ledger-heading)]">Memory</span>
-          <span class="mt-1 text-xs text-[color:var(--mobile-ledger-muted)]">A moment on one day</span>
-        </button>
-        <button type="button" class="flex min-h-28 flex-col items-center justify-center rounded-md bg-[color:var(--mobile-ledger-field)] px-3 text-center" @click="openEditor('phase')">
-          <UIcon name="i-lucide-route" class="size-6 text-primary" />
-          <span class="mt-2 font-display text-base font-extrabold text-[color:var(--mobile-ledger-heading)]">Phase</span>
-          <span class="mt-1 text-xs text-[color:var(--mobile-ledger-muted)]">A chapter over time</span>
-        </button>
+    <MobileBottomSheet v-model:open="addSheetOpen" title="Add to My Story" description="What would you like to add?" roomy-bottom>
+      <div class="mobile-group mt-2">
+        <MobileActionRow title="Memory" description="A meaningful moment on one day" icon="i-lucide-sparkles" @click="openEditor('memory')" />
+        <MobileActionRow title="Phase" description="A chapter that lasted over time" icon="i-lucide-signpost" @click="openEditor('phase')" />
       </div>
     </MobileBottomSheet>
 
-    <MobileBottomSheet v-model:open="searchSheetOpen" title="Search My Story" :avoid-tab-bar="false">
-      <div class="space-y-3 py-3">
-        <UInput v-model="searchQuery" autofocus size="lg" icon="i-lucide-search" placeholder="Search memories and phases..." />
-        <p v-if="searchQuery && !filteredResults.length" class="py-8 text-center text-sm text-[color:var(--mobile-ledger-muted)]">No matching memories or phases.</p>
-        <button v-for="result in filteredResults" :key="`${result.kind}:${result.item.id}`" type="button" class="flex min-h-14 w-full items-center gap-3 rounded-md bg-[color:var(--mobile-ledger-field)] px-3 text-left" @click="selectItem(result)">
-          <span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: `var(--story-phase-${storyCategoryColorKey(categories, result.item.categoryId, result.item.colorKey)}-500)` }" />
-          <span class="min-w-0 flex-1">
-            <span class="block text-sm font-bold text-[color:var(--mobile-ledger-heading)]">{{ result.item.title }}</span>
-            <span class="block text-xs text-[color:var(--mobile-ledger-muted)]">{{ result.date }}</span>
-          </span>
-        </button>
+    <MobileBottomSheet v-model:open="searchSheetOpen" title="Search My Story" :avoid-tab-bar="false" roomy-bottom>
+      <div class="space-y-3 pt-2">
+        <UInput v-model="searchQuery" autofocus size="lg" :icon="searchQuery ? undefined : 'i-lucide-search'" placeholder="Search memories and phases..." class="w-full" />
+        <div v-if="filteredResults.length" class="mobile-group">
+          <MobileActionRow v-for="result in filteredResults" :key="`${result.kind}:${result.item.id}`" :title="result.item.title" :description="`${result.kind === 'memory' ? 'Memory' : 'Phase'} · ${formatSearchDate(result.date)}`" @click="selectItem(result)">
+            <template #leading><span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: `var(--story-phase-${storyCategoryColorKey(categories, result.item.categoryId, result.item.colorKey)}-500)` }" /></template>
+          </MobileActionRow>
+        </div>
+        <div v-else-if="searchQuery" class="py-10 text-center">
+          <UIcon name="i-lucide-search-x" class="mx-auto size-6 text-[color:var(--mobile-ledger-muted)]" />
+          <p class="mt-2 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">No matches found</p>
+          <p class="mt-1 text-xs text-[color:var(--mobile-ledger-muted)]">Try a different word or phrase.</p>
+        </div>
+        <p v-else class="px-2 py-8 text-center text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Search titles and descriptions across your memories and phases.</p>
       </div>
     </MobileBottomSheet>
 
