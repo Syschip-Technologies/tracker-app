@@ -16,6 +16,10 @@ const D1_PROXY_MAX_RETRIES = 2;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export function normalizeD1ProxyRows(rows: unknown[], method: string): unknown[] | undefined {
+  return method === 'get' ? rows[0] as unknown[] | undefined : rows;
+}
+
 function describeD1ProxyError(error: unknown): string {
   const err = error as {
     data?: {
@@ -161,11 +165,9 @@ export function getDb() {
     }
 
     const rows = queryResult.results?.rows || [];
-    if (method === 'get') {
-      return { rows: rows.length ? rows[0] : [] };
-    }
-
-    return { rows };
+    // Drizzle types every proxy response as an array, while its `.get()` path
+    // expects one row or undefined at runtime.
+    return { rows: normalizeD1ProxyRows(rows, method) as unknown[] };
   }, { schema }) as unknown as DbClient;
 
   return cachedDb;
