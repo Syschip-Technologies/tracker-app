@@ -47,7 +47,7 @@ import { resolveStoryIngestionConfig } from '../lib/domain/storyIngestionConfig'
 import { storyEventSchema, storyPhaseSchema, storyPhaseUpdateSchema, type StoryPhase } from '../lib/domain/story';
 import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/schemaDefinition';
 import * as databaseSchema from '../server/db/schema';
-import { setD1BatchExecutorForTesting, setDbClientForTesting } from '../server/db/client';
+import { normalizeD1ProxyRows, setD1BatchExecutorForTesting, setDbClientForTesting } from '../server/db/client';
 import {
   claimStoryIngestionAttempt,
   commitStoryIngestionDraft,
@@ -66,6 +66,12 @@ function deferred<T>() {
 }
 
 const tickPromises = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test('remote D1 get returns undefined when no row exists', () => {
+  assert.equal(normalizeD1ProxyRows([], 'get'), undefined);
+  assert.deepEqual(normalizeD1ProxyRows([['row']], 'get'), ['row']);
+  assert.deepEqual(normalizeD1ProxyRows([], 'all'), []);
+});
 
 function draftFixture(overrides: Partial<StoryIngestionDraftV1> = {}): StoryIngestionDraftV1 {
   return storyIngestionDraftV1Schema.parse({
