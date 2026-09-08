@@ -16,6 +16,10 @@ const D1_PROXY_MAX_RETRIES = 2;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export function normalizeD1ProxyRows(rows: unknown[], method: string) {
+  return method === 'get' ? rows[0] : rows;
+}
+
 function describeD1ProxyError(error: unknown): string {
   const err = error as {
     data?: {
@@ -161,11 +165,7 @@ export function getDb() {
     }
 
     const rows = queryResult.results?.rows || [];
-    if (method === 'get') {
-      return { rows: rows.length ? rows[0] : [] };
-    }
-
-    return { rows };
+    return { rows: normalizeD1ProxyRows(rows, method) };
   }, { schema }) as unknown as DbClient;
 
   return cachedDb;
