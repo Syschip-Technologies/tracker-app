@@ -99,8 +99,9 @@ const descriptionItems = [
   { label: 'None', value: 'neither' }
 ]
 const storyProgressItems = [
-  { label: 'Life', value: 'life' },
-  { label: 'Year', value: 'year' }
+  { label: 'Life progress', value: 'life' },
+  { label: 'Year progress', value: 'year' },
+  { label: 'None', value: 'none' }
 ]
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
@@ -429,11 +430,8 @@ onMounted(() => {
           <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
             <USelect :model-value="preferences.storyCardAccentMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
           </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Progress measure" description="Show progress through your estimated lifetime or through the current calendar year.">
-            <MobileSegmentedControl :model-value="preferences.mobileStoryProgressMode.value" :items="storyProgressItems" aria-label="My Story progress measure" compact @update:model-value="updateStoryProgressMode" />
-          </MobileSettingsControlRow>
-          <MobileSettingsControlRow title="Show progress" description="Show the selected progress measure along the bottom of the My Story header.">
-            <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show My Story progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
+          <MobileSettingsControlRow title="Header progress" description="Choose what the thin line under the My Story header tracks. Select None to hide the line.">
+            <USelect :model-value="preferences.mobileStoryProgressMode.value" :items="storyProgressItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="My Story header progress" @update:model-value="updateStoryProgressMode" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Show descriptions" description="Choose which event and phase cards show description previews in My Story.">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />

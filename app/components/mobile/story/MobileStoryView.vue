@@ -120,7 +120,9 @@ const canLoadMore = computed(() => visibleRows.value < timeline.value.rows.lengt
 const lifeSummary = computed(() => props.birthDate ? buildStoryLifeArc({ birthDate: props.birthDate, todayDate: today.value, lifespanYears: props.lifespanYears, phases: props.phases, events: props.events }) : null)
 const headerProgress = computed(() => props.progressMode === 'year'
   ? storyYearProgressPercent(today.value)
-  : lifeSummary.value?.percent ?? null)
+  : props.progressMode === 'life'
+    ? lifeSummary.value?.percent ?? null
+    : null)
 const headerProgressLabel = computed(() => props.progressMode === 'year' ? 'Year progress' : 'Life progress')
 const hasStoryItems = computed(() => props.phases.length > 0 || props.events.length > 0)
 const timelineYears = computed(() => {
@@ -283,7 +285,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
     <MobileStoryHeader
       :loading="loading"
       :density="density"
-      :progress="showStats ? headerProgress : null"
+      :progress="headerProgress"
       :progress-label="headerProgressLabel"
       @density="setDensity(density === 'compact' ? 'expanded' : 'compact')"
       @add="addSheetOpen = true"
@@ -376,12 +378,19 @@ onBeforeUnmount(() => loadObserver?.disconnect())
 
 <style>
 html:has(.mobile-story-page),
-html:has(.mobile-story-page) body {
-  scrollbar-width: none;
+html:has(.mobile-story-page) body,
+html:has(.mobile-story-page) .mobile-app-frame,
+html:has(.mobile-story-page) .mobile-app-content,
+.mobile-story-page {
+  scrollbar-width: none !important;
 }
 
 html:has(.mobile-story-page)::-webkit-scrollbar,
-html:has(.mobile-story-page) body::-webkit-scrollbar {
+html:has(.mobile-story-page) body::-webkit-scrollbar,
+html:has(.mobile-story-page) .mobile-app-frame::-webkit-scrollbar,
+html:has(.mobile-story-page) .mobile-app-content::-webkit-scrollbar,
+.mobile-story-page::-webkit-scrollbar {
+  display: none;
   width: 0;
   height: 0;
 }

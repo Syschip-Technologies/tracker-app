@@ -43,13 +43,15 @@ const itemColor = (item: StoryEvent | StoryPhase) => safeColorKey(storyCategoryC
       </template>
 
       <template v-else-if="row.kind === 'gap'">
-        <div class="flex flex-col items-center justify-center gap-[3px]" aria-hidden="true">
+        <div class="flex flex-col items-center justify-center" aria-hidden="true">
           <span
             v-for="year in row.years"
             :key="year"
             :data-story-year="year"
-            class="size-1 rounded-full bg-[color:var(--mobile-ledger-muted)] opacity-55"
-          />
+            class="grid h-[7px] w-2 place-items-center"
+          >
+            <span v-if="row.disjointedYears.includes(year)" class="size-1 rounded-full bg-[color:var(--mobile-ledger-muted)] opacity-55" />
+          </span>
         </div>
         <div />
       </template>

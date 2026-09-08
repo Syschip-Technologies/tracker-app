@@ -2,7 +2,7 @@ import type { StoryPhase } from './story'
 import type { StoryTimelineRow } from './storyMobileTimeline'
 import { buildStoryRibbonModel, STORY_RIBBON_BAND_THICKNESS_PX } from './storySpineRouting'
 
-export const MOBILE_STORY_RIBBON_SCALE = 6 / STORY_RIBBON_BAND_THICKNESS_PX
+export const MOBILE_STORY_RIBBON_SCALE = 9 / STORY_RIBBON_BAND_THICKNESS_PX
 export const MOBILE_STORY_SPINE_X = 25
 
 export type MeasuredStoryRow = { row: StoryTimelineRow; top: number; height: number }
@@ -42,5 +42,12 @@ export function buildMobileStoryRibbons(rows: MeasuredStoryRow[], phases: StoryP
       topY: newest.y, bottomY: oldest.y, clipTopY: newest.y, clipBottomY: oldest.y
     }] : []
   })
-  return { model, anchors, breaks: rows.filter(({ row }) => row.kind === 'gap').map(({ top, height }) => top + height / 2) }
+  const breaks = rows.flatMap(({ row, top, height }) => {
+    if (row.kind !== 'gap' || !row.years.length) return []
+    return row.disjointedYears.map((year) => {
+      const index = row.years.indexOf(year)
+      return top + ((index + 0.5) / row.years.length) * height
+    })
+  })
+  return { model, anchors, breaks }
 }

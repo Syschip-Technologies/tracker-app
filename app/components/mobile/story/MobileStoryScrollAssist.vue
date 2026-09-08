@@ -18,11 +18,13 @@ const thumbRatio = computed(() => scrubbing.value ? scrubRatio.value : scrollRat
 const elementTop = (ratio: number) => `calc(${ratio * 100}% - ${ratio * thumbSize}px)`
 const elementCenter = (ratio: number) => `calc(${thumbSize / 2}px + ${ratio * 100}% - ${ratio * thumbSize}px)`
 const thumbStyle = computed(() => ({ top: elementTop(thumbRatio.value) }))
+const thumbLabelStyle = computed(() => ({ top: elementCenter(thumbRatio.value) }))
 const markerYears = computed(() => {
   const keep = new Set<number>([props.years[0], props.years.at(-1)].filter((year): year is number => typeof year === 'number'))
   for (const year of props.years) if (year % 10 === 0) keep.add(year)
   return props.years.filter(year => keep.has(year))
 })
+const activeYearIsMarker = computed(() => markerYears.value.includes(activeYear.value))
 const markerStyle = (year: number) => {
   const index = props.years.indexOf(year)
   const ratio = props.years.length > 1 && index >= 0 ? index / (props.years.length - 1) : 0
@@ -152,6 +154,11 @@ onBeforeUnmount(() => {
         :class="year === activeYear ? 'bg-[color:var(--story-scroll-marker-active)] text-[color:var(--story-scroll-marker-active-text)]' : 'bg-[color:var(--story-scroll-marker)] text-[color:var(--story-scroll-marker-text)]'"
         :style="markerStyle(year)"
       >{{ year }}</span>
+      <span
+        v-if="scrubbing && !activeYearIsMarker"
+        class="absolute right-10 -translate-y-1/2 rounded-full bg-primary px-2.5 py-1 text-[10px] font-extrabold tabular-nums text-[color:var(--ui-primary-foreground)] shadow-sm"
+        :style="thumbLabelStyle"
+      >{{ activeYear }}</span>
       <button
         type="button"
         class="pointer-events-auto absolute right-[-7px] grid size-11 touch-none select-none place-items-center rounded-full bg-transparent active:scale-95 motion-reduce:transition-none"
@@ -179,7 +186,7 @@ onBeforeUnmount(() => {
   --story-scroll-thumb-text: color-mix(in srgb, var(--mobile-ledger-heading) 78%, var(--mobile-ledger-muted));
   --story-scroll-marker: color-mix(in srgb, var(--mobile-ledger-heading) 10%, var(--mobile-ledger-card));
   --story-scroll-marker-text: color-mix(in srgb, var(--mobile-ledger-heading) 72%, var(--mobile-ledger-muted));
-  --story-scroll-marker-active: color-mix(in srgb, var(--mobile-ledger-heading) 22%, var(--mobile-ledger-card));
-  --story-scroll-marker-active-text: var(--mobile-ledger-heading);
+  --story-scroll-marker-active: var(--ui-primary);
+  --story-scroll-marker-active-text: var(--ui-primary-foreground);
 }
 </style>

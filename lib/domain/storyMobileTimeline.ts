@@ -17,10 +17,13 @@ export type StoryTimelineRow = StoryTimelineBaseRow & (
   | { kind: 'year'; year: number }
   | { kind: 'memory'; event: StoryEvent }
   | { kind: 'phase-start'; phase: StoryPhase }
-  | { kind: 'gap'; newestYear: number; oldestYear: number; years: number[] }
+  | { kind: 'gap'; newestYear: number; oldestYear: number; years: number[]; disjointedYears: number[] }
 );
 
 const endForPhase = (phase: StoryPhase, todayDate: string) => phase.endDate ?? todayDate;
+const phaseCoversYear = (phase: StoryPhase, year: number, todayDate: string) => (
+  phase.startDate <= `${year}-12-31` && endForPhase(phase, todayDate) >= `${year}-01-01`
+);
 
 export function assignStoryPhaseLanes(phases: StoryPhase[], todayDate: string) {
   const laneEnds: string[] = [];
@@ -130,6 +133,7 @@ export function buildMobileStoryTimeline(args: {
       newestYear: emptyYears[0]!,
       oldestYear: emptyYears.at(-1)!,
       years: emptyYears,
+      disjointedYears: emptyYears.filter((emptyYear) => !phases.some((phase) => phaseCoversYear(phase, emptyYear, todayDate))),
       dateKey: midpointDate,
       lanes: activeLanesAt(phases, laneByPhaseId, midpointDate, todayDate)
     });
