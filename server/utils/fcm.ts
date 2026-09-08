@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3';
+import { useRuntimeConfig } from '#imports';
 
 type FcmCredentials = {
   projectId: string;
@@ -76,7 +77,10 @@ async function fetchWithDeadline(fetchImpl: FetchLike, input: string, init: Requ
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetchImpl(input, { ...init, signal: controller.signal });
+    const response = await fetchImpl(input, { ...init, signal: controller.signal });
+    // Keep the deadline active through body consumption, not just response headers.
+    const payload: unknown = await response.json();
+    return { ok: response.ok, status: response.status, payload };
   } finally {
     clearTimeout(timer);
   }
@@ -108,7 +112,7 @@ async function signJwt(credentials: FcmCredentials) {
 }
 
 function credentialCacheKey(credentials: FcmCredentials) {
-  return `${credentials.projectId}:${credentials.clientEmail}`;
+  return `${credentials.projectId}:${credentials.clientEmail}:${credentials.privateKey}`;
 }
 
 async function getAccessToken(credentials: FcmCredentials, fetchImpl: FetchLike): Promise<string | null> {
@@ -126,7 +130,7 @@ async function getAccessToken(credentials: FcmCredentials, fetchImpl: FetchLike)
       assertion
     })
   }, OAUTH_TIMEOUT_MS);
-  const payload = await response.json().catch(() => ({})) as {
+  const payload = response.payload as {
     access_token?: string;
     expires_in?: number;
     error?: string;
@@ -155,8 +159,7 @@ function safeCode(payload: unknown): string {
 }
 
 function classifyRejectedSend(status: number, code: string): FcmFailureKind {
-  if (['UNREGISTERED', 'SENDER_ID_MISMATCH'].includes(code)) return 'invalid_token';
-  if (status === 404 && code === 'NOT_FOUND') return 'invalid_token';
+  if (code === 'UNREGISTERED') return 'invalid_token';
   if (status === 408 || status === 429 || status >= 500) return 'transient';
   return 'permanent';
 }
@@ -184,7 +187,7 @@ export async function sendFcmMessage(
     const status = Number((error as { status?: number })?.status) || undefined;
     return {
       ok: false,
-      kind: isAbort(error) || status === 429 || Boolean(status && status >= 500) ? 'transient' : 'permanent',
+      kind: !status || status === 429 || status >= 500 ? 'transient' : 'permanent',
       status,
       code: isAbort(error) ? 'fcm_oauth_timeout' : 'fcm_oauth_failed'
     };
@@ -202,8 +205,9 @@ export async function sendFcmMessage(
       },
       SEND_TIMEOUT_MS
     );
-    const payload = await response.json().catch(() => ({})) as { name?: string };
+    const payload = response.payload as { name?: string };
     if (response.ok && payload.name) return { ok: true, name: payload.name };
+    if (response.ok) return { ok: false, kind: 'unknown', code: 'fcm_response_unknown' };
     const code = safeCode(payload);
     return { ok: false, kind: classifyRejectedSend(response.status, code), status: response.status, code };
   } catch (error) {

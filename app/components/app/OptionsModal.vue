@@ -145,7 +145,6 @@ const statusGroupDraft = ref<JournalStatusSeries | null>(null);
 const deletedStatusOptionIds = ref<Array<{ seriesId: string; optionId: string }>>([]);
 const statusGroupSaving = ref(false);
 const nativePushRegistering = ref(false);
-const nativePushTesting = ref(false);
 const nativePushStatus = ref<string | null>(null);
 const nativePushAvailable = computed(() => import.meta.client && isCapacitorNativeRuntime());
 const showDevelopmentOptions = import.meta.dev;
@@ -873,60 +872,6 @@ const enableNativePushNotifications = async () => {
   }
 };
 
-const sendNativePushTest = async () => {
-  if (!nativePushAvailable.value || nativePushTesting.value) return;
-
-  nativePushTesting.value = true;
-  nativePushStatus.value = null;
-  try {
-    const result = await appApi.fetchApi<{
-      ok: boolean;
-      attempted: number;
-      sent: number;
-      disabled?: boolean;
-    }>('/api/native/push-test', {
-      method: 'POST',
-      body: {
-        title: 'All My Days test',
-        body: 'Push notifications are connected.'
-      }
-    });
-
-    if (result.ok) {
-      nativePushStatus.value = `Sent ${result.sent} of ${result.attempted} test notification${result.attempted === 1 ? '' : 's'}.`;
-      toast.add({
-        title: 'Test notification sent',
-        description: 'Check this device notification shade if it was in the background.',
-        color: 'success',
-        icon: 'i-lucide-send'
-      });
-      return;
-    }
-
-    const message = result.disabled
-      ? 'FCM server credentials are not configured for this environment.'
-      : 'No test notification was accepted by FCM.';
-    nativePushStatus.value = message;
-    toast.add({
-      title: 'Test notification not sent',
-      description: message,
-      color: 'warning',
-      icon: 'i-lucide-circle-alert'
-    });
-  } catch (error) {
-    const statusMessage = (error as any)?.statusMessage || (error as any)?.data?.statusMessage;
-    const message = String(statusMessage || (error as any)?.message || error || 'Could not send a test notification.');
-    nativePushStatus.value = message;
-    toast.add({
-      title: 'Test notification failed',
-      description: message,
-      color: 'error',
-      icon: 'i-lucide-circle-alert'
-    });
-  } finally {
-    nativePushTesting.value = false;
-  }
-};
 </script>
 
 <template>
@@ -1564,15 +1509,6 @@ const sendNativePushTest = async () => {
                         @click="enableNativePushNotifications"
                       >
                         {{ notificationsEnabled ? 'Refresh Device Registration' : 'Enable Notifications' }}
-                      </UButton>
-                      <UButton
-                        color="neutral"
-                        variant="outline"
-                        icon="i-lucide-send"
-                        :loading="nativePushTesting"
-                        @click="sendNativePushTest"
-                      >
-                        Send Test
                       </UButton>
                     </div>
                     <p v-if="nativePushStatus" class="text-xs text-muted">

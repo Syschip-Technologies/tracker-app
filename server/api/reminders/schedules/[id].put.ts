@@ -5,6 +5,7 @@ import { updateReminderSchedule } from '~~/server/db/repositories/reminders';
 import { REMINDER_DESTINATIONS } from '~~/lib/domain/reminders';
 
 const UpdateSchema = z.object({
+  expectedRevision: z.number().int().positive(),
   title: z.string().max(100).nullable().optional(),
   destination: z.enum(REMINDER_DESTINATIONS).optional(),
   time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/).optional(),

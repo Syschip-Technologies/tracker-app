@@ -3,6 +3,7 @@ import { useAppApi } from './useAppApi';
 export interface ReserveUploadArgs {
   mediaId: string;
   expectedBytes: number;
+  contentType: string;
   allowedPathnames: string[];
   batchId?: string | null;
   leaseDurationMs?: number;

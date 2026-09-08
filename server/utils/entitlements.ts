@@ -13,11 +13,13 @@ import {
   claimEntitlementRefresh,
   getBillingEntitlement,
   getProjectedPlan,
+  recordContextualOfferTouch,
   releaseEntitlementRefresh,
   saveBillingEntitlement,
   syncBillingRuntimeProjection,
   type EntitlementRefreshLease
 } from '../db/repositories/billing';
+import { enqueueBillingAnalytics } from '../db/repositories/billingAnalytics';
 import { fetchRevenueCatCustomerInfo, type NormalizedSubscription } from './revenueCat';
 import { getBillingConfig, getPurchaseChannelStatus } from './billingConfig';
 import {
@@ -98,7 +100,7 @@ export async function getAccountUsage(userId: string, planOverride?: 'free' | 'p
     )).get(),
     db.select({ count: sql<number>`count(*)` }).from(reminderSchedules).where(and(
       eq(reminderSchedules.userId, userId),
-      eq(reminderSchedules.kind, 'habit')
+      eq(reminderSchedules.kind, 'habit'), eq(reminderSchedules.enabled, 1)
     )).get()
   ]);
 
@@ -209,6 +211,12 @@ export async function assertQuotaAvailable(userId: string, resource: QuotaResour
       data: { code: 'billing_unavailable', message: 'Retry billing verification before expanding this resource.' }
     });
   }
+  await Promise.allSettled([
+    recordContextualOfferTouch(userId, resource),
+    enqueueBillingAnalytics(userId, 'quota_hit', `quota:${new Date().toISOString().slice(0, 10)}:${userId}:${resource}:${used}:${limit}`, {
+      resource, usage: used, limit, requested_delta: requestedDelta, platform: 'server'
+    })
+  ]);
   throw createError({
     statusCode: 409,
     statusMessage: `Quota exceeded for ${resource}`,
@@ -244,6 +252,12 @@ export async function mapQuotaError(
   const status = await getAccountBillingStatus(userId);
   const { used, limit } = quotaValues(status, resource);
   const remainingCapacity = Math.max(0, limit - used);
+  await Promise.allSettled([
+    recordContextualOfferTouch(userId, resource),
+    enqueueBillingAnalytics(userId, 'quota_hit', `quota:${new Date().toISOString().slice(0, 10)}:${userId}:${resource}:${used}:${limit}`, {
+      resource, usage: used, limit, requested_delta: requestedDelta, platform: 'server'
+    })
+  ]);
   throw createError({
     statusCode: 409,
     statusMessage: `Quota exceeded for ${resource}`,

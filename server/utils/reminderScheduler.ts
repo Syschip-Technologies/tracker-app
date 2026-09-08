@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
+import { fromDate } from '@internationalized/date';
 import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import type { H3Event } from 'h3';
-import { getDb } from '~~/server/db/client';
+import { executeD1Batch, getDb } from '~~/server/db/client';
 import {
   dayMedia,
   days,
@@ -27,6 +28,7 @@ import {
 } from '~~/lib/domain/reminders';
 import { sendFcmMessage, type FcmMessage } from '~~/server/utils/fcm';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
+import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '~~/server/db/repositories/reminderDelivery';
 
 const DUE_BATCH_LIMIT = 100;
 const OUTBOX_BATCH_LIMIT = 50;
@@ -44,6 +46,8 @@ type Evaluation = {
   code?: string;
   opaqueRecordId?: string | null;
   resurfacingKey?: string | null;
+  targetDate?: string | null;
+  sourceKind?: ReminderOutboxPayload['sourceKind'];
 };
 
 function parseDays(value: string): number[] {
@@ -115,7 +119,7 @@ async function habitEligible(schedule: ScheduleRow, date: string): Promise<Evalu
   if (status.satisfied !== false) {
     return { eligible: false, code: status.satisfied ? 'habit_period_satisfied' : 'habit_has_no_goal' };
   }
-  return { eligible: true, opaqueRecordId: schedule.habitId };
+  return { eligible: true, opaqueRecordId: schedule.habitId, targetDate: date, sourceKind: 'habit-milestone' };
 }
 
 async function resurfacingEligible(schedule: ScheduleRow, date: string, expectedKey?: string | null): Promise<Evaluation> {
@@ -147,10 +151,19 @@ async function resurfacingEligible(schedule: ScheduleRow, date: string, expected
       sql`${reminderDeliveryOutbox.localDay} >= ${rollingStart}`
     )).get();
   if ((count?.count ?? 0) >= 3) return { eligible: false, code: 'resurfacing_weekly_budget' };
+  const opaqueRecordId = card.sourceKind === 'story-event' && card.sourceId.startsWith('event:')
+    ? card.sourceId.slice('event:'.length)
+    : card.sourceKind === 'phase-start' && card.sourceId.startsWith('phase:') && card.sourceId.endsWith(':start')
+      ? card.sourceId.slice('phase:'.length, -':start'.length)
+      : card.sourceKind === 'habit-milestone' && card.sourceId.startsWith('habit:')
+        ? card.sourceId.split(':')[1] || null
+        : null;
   return {
     eligible: true,
-    opaqueRecordId: card.sourceId,
-    resurfacingKey: card.resurfacingKey
+    opaqueRecordId,
+    resurfacingKey: card.resurfacingKey,
+    targetDate: card.sourceDate,
+    sourceKind: card.sourceKind
   };
 }
 
@@ -161,7 +174,10 @@ async function evaluateSchedule(schedule: ScheduleRow, now: Date, expectedResurf
   if (!current || !current.enabled || current.revision !== schedule.revision) {
     return { eligible: false, code: 'schedule_obsolete' };
   }
-  if (isTimeInQuietHours(current.time)) return { eligible: false, code: 'quiet_hours' };
+  const localNow = fromDate(now, current.timezone);
+  if (isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) {
+    return { eligible: false, code: 'quiet_hours' };
+  }
   if (isAdvancedKind(current.kind) && await getProjectedPlan(current.userId, now.toISOString()) !== 'pro') {
     return { eligible: false, code: 'pro_required' };
   }
@@ -192,6 +208,9 @@ async function advanceSchedule(schedule: ScheduleRow, now: Date) {
 }
 
 function occurrenceKey(schedules: ScheduleRow[]) {
+  if (schedules[0]!.kind === 'habit') {
+    return `habit:${schedules[0]!.userId}:${schedules[0]!.nextDueUtc.slice(0, 16)}`;
+  }
   return schedules
     .map((schedule) => `${schedule.id}:${schedule.revision}:${schedule.nextDueUtc}`)
     .sort()
@@ -216,13 +235,15 @@ async function enqueueOccurrence(
     kind: primary.kind as ReminderOutboxPayload['kind'],
     destination: primary.destination as ReminderOutboxPayload['destination'],
     localDate,
+    targetDate: evaluation.targetDate ?? localDate,
+    sourceKind: evaluation.sourceKind ?? null,
     opaqueRecordId: schedules.length === 1 ? (evaluation.opaqueRecordId ?? null) : null,
     occurrenceId,
     scheduleRefs: schedules.map((schedule) => ({ id: schedule.id, revision: schedule.revision })),
     resurfacingKey: evaluation.resurfacingKey ?? null
   };
   reminderOutboxPayloadSchema.parse(payload);
-  await getDb().insert(reminderDeliveryOutbox).values({
+  const insert = getDb().insert(reminderDeliveryOutbox).values({
     id: occurrenceId,
     occurrenceKey: occurrenceKey(logicalSchedules),
     scheduleId: primary.id,
@@ -239,7 +260,17 @@ async function enqueueOccurrence(
     payload: JSON.stringify(payload),
     createdAt: now.toISOString(),
     updatedAt: now.toISOString()
-  }).onConflictDoNothing().run();
+  }).onConflictDoNothing().toSQL();
+  const advances = logicalSchedules.map((schedule) => getDb().update(reminderSchedules).set({
+    nextDueUtc: calculateNextDueUtc(schedule.time, parseDays(schedule.daysOfWeek), schedule.timezone, now),
+    updatedAt: now.toISOString()
+  }).where(and(
+    eq(reminderSchedules.id, schedule.id),
+    eq(reminderSchedules.userId, schedule.userId),
+    eq(reminderSchedules.revision, schedule.revision),
+    eq(reminderSchedules.nextDueUtc, schedule.nextDueUtc)
+  )).toSQL());
+  await executeD1Batch([insert, ...advances]);
   return true;
 }
 
@@ -273,8 +304,8 @@ async function enqueueDueReminders(now: Date) {
 
   for (const unit of groupDueSchedules(rows)) {
     const dueMs = Math.min(...unit.map((schedule) => Date.parse(schedule.nextDueUtc)));
-    for (const schedule of unit) await advanceSchedule(schedule, now);
     if (!Number.isFinite(dueMs) || now.getTime() - dueMs > MAX_STALE_MS) {
+      for (const schedule of unit) await advanceSchedule(schedule, now);
       result.skipped += unit.length;
       continue;
     }
@@ -288,11 +319,15 @@ async function enqueueDueReminders(now: Date) {
       }
     }
     if (!eligibleSchedules.length) {
+      for (const schedule of unit) await advanceSchedule(schedule, now);
       result.suppressed += unit.length;
       continue;
     }
     if (await enqueueOccurrence(eligibleSchedules, unit, evaluation, now)) result.enqueued += 1;
-    else result.skipped += eligibleSchedules.length;
+    else {
+      result.skipped += eligibleSchedules.length;
+      for (const schedule of unit) await advanceSchedule(schedule, now);
+    }
   }
   return result;
 }
@@ -307,6 +342,7 @@ async function claimOutbox(row: OutboxRow, now: Date): Promise<OutboxRow | null>
     updatedAt: now.toISOString()
   }).where(and(
     eq(reminderDeliveryOutbox.id, row.id),
+    sql`${reminderDeliveryOutbox.submittedAt} IS NULL`,
     sql`(${reminderDeliveryOutbox.status} = 'pending' OR (${reminderDeliveryOutbox.status} = 'processing' AND ${reminderDeliveryOutbox.leaseExpiresAt} <= ${now.toISOString()}))`,
     lte(reminderDeliveryOutbox.nextAttemptAt, now.toISOString()),
     gt(reminderDeliveryOutbox.expiresAt, now.toISOString())
@@ -338,6 +374,7 @@ async function retryOutbox(row: OutboxRow, code: string, now: Date) {
   }
   await getDb().update(reminderDeliveryOutbox).set({
     status: 'pending',
+    submittedAt: null,
     diagnosticCode: code,
     nextAttemptAt: next.toISOString(),
     leaseToken: null,
@@ -402,10 +439,11 @@ function privacySafeMessage(row: OutboxRow, payload: ReminderOutboxPayload, toke
     notification: { title: 'All My Days', body: 'A gentle reminder is ready.' },
     data: {
       destination: payload.destination,
-      date: payload.localDate,
+      date: payload.targetDate ?? payload.localDate,
       recordId: payload.opaqueRecordId ?? '',
       occurrenceId: payload.occurrenceId,
-      kind: payload.kind
+      kind: payload.kind,
+      sourceKind: payload.sourceKind ?? ''
     },
     android: { ttl: '900s', collapseKey: collapseId, priority: 'NORMAL' },
     apns: {
@@ -463,7 +501,27 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
     return 'suppressed';
   }
   const candidates = [devices[targetIndex]!, ...devices.filter((_, index) => index !== targetIndex)];
+  if (!await reserveReminderSubmission(row.id, row.leaseToken!, now)) {
+    await finishOutbox(row, 'suppressed', 'submission_budget_or_lease');
+    return 'suppressed';
+  }
   for (const device of candidates) {
+    const latestDevices = await listEnabledPushDeviceTokens(row.userId);
+    const latestSchedules = await currentScheduleRefs(payload);
+    if (!await accountDeliveryEnabled(row.userId)
+      || !latestDevices.some((current) => current.deviceId === device.deviceId && current.fcmToken === device.fcmToken)
+      || latestSchedules.length !== payload.scheduleRefs.length
+      || latestSchedules.some((schedule) => !schedule.enabled)) {
+      await finishOutbox(row, 'suppressed', 'opt_out_or_device_changed');
+      return 'suppressed';
+    }
+    const stillEligible = await Promise.all(latestSchedules.map((schedule) => (
+      evaluateSchedule(schedule, now, payload.resurfacingKey)
+    )));
+    if (!stillEligible.some((evaluation) => evaluation.eligible)) {
+      await finishOutbox(row, 'suppressed', 'content_or_entitlement_changed');
+      return 'suppressed';
+    }
     const sent = await sendFcmMessage(undefined, privacySafeMessage(row, payload, device.fcmToken));
     if (sent.ok) {
       await getDb().update(reminderDeliveryOutbox).set({ targetDeviceId: device.deviceId })
@@ -480,7 +538,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
       return 'failed';
     }
     if (sent.kind === 'invalid_token') {
-      await revokePushDeviceToken(row.userId, { deviceId: device.deviceId });
+      await revokePushDeviceToken(row.userId, { deviceId: device.deviceId, fcmToken: device.fcmToken });
       continue;
     }
     if (sent.kind === 'transient') {
@@ -499,6 +557,7 @@ async function deliverClaimed(row: OutboxRow, now: Date) {
 }
 
 async function dispatchOutbox(now: Date) {
+  await recoverUnknownReminderSubmissions(now);
   const expired = await getDb().update(reminderDeliveryOutbox).set({
     status: 'suppressed',
     diagnosticCode: 'occurrence_expired',

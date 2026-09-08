@@ -798,6 +798,7 @@ async function uploadOne(item: UploadItem) {
             body: {
               mediaId: item.mediaId,
               expectedBytes: original.size,
+              contentType: original.type,
               allowedPathnames: [originalPathname],
               batchId: item.batchId
             }
@@ -811,6 +812,7 @@ async function uploadOne(item: UploadItem) {
             body: {
               mediaId: item.mediaId,
               expectedBytes: thumb.size,
+              contentType: thumb.type,
               allowedPathnames: [thumbPathname],
               batchId: item.batchId
             }
@@ -847,8 +849,13 @@ async function uploadOne(item: UploadItem) {
           form.append('posterTimeMs', String(item.posterTimeMs));
         }
 
+        const uploadQuery = new URLSearchParams({
+          mediaId: item.mediaId,
+          originalReservationId: item.originalReservationId,
+          thumbReservationId: item.thumbReservationId
+        });
         res = await postFormDataWithProgress<{ ok: boolean; error?: string; mediaId?: string; dayDate?: string }>(
-          url,
+          `${url}?${uploadQuery.toString()}`,
           form,
           (p) => (item.progress = p),
           abortController.signal

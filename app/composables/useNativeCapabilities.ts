@@ -11,8 +11,8 @@ export type NativeKeyboardState = {
 }
 
 export type PushRegistrationResult =
-  | { ok: true; token: string }
-  | { ok: false; reason: 'not-native' | 'not-configured' | 'permission-denied' | 'registration-failed'; message?: string }
+  | { ok: true }
+  | { ok: false; reason: 'not-native' | 'not-configured' | 'permission-denied' | 'signed-out' | 'account-changed' | 'registration-failed'; message?: string }
 
 export type NativeHapticImpactStyle = 'light' | 'medium' | 'heavy'
 export type NativeStatusBarSurfaceTone = 'light' | 'dark'
@@ -86,6 +86,12 @@ export function useNativeCapabilities() {
   const pushConfigured = useState<boolean | null>('native.push.configured', () => null)
   const api = useAppApi()
   const colorMode = useColorMode()
+  const supabaseUser = useSupabaseUser()
+
+  const activeUserId = () => {
+    const user = supabaseUser.value as { id?: string; sub?: string } | null
+    return user?.id || user?.sub || null
+  }
 
   const isNative = () => isCapacitorNativeRuntime()
 
@@ -241,29 +247,34 @@ export function useNativeCapabilities() {
       return { receive: 'denied' } as const
     }
 
-    const { FirebaseMessaging } = await import('@capacitor-firebase/messaging')
+    const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
     return await FirebaseMessaging.checkPermissions()
   }
 
-  const registerDeviceToken = async (token: string) => {
+  const registerDeviceToken = async (token: string, expectedUserId: string) => {
     const deviceId = await getNativeAppDeviceId()
     if (!deviceId) return
 
-    await nativeSecureSet(PUSH_TOKEN_KEY, token)
     await api.fetchApi('/api/native/push-token', {
       method: 'POST',
       body: {
+        expectedUserId,
         deviceId,
         fcmToken: token,
         platform: getCapacitorNativePlatform(),
         provider: 'fcm'
       }
     })
+    if (activeUserId() !== expectedUserId) {
+      throw new Error('push_account_changed')
+    }
+    await nativeSecureSet(PUSH_TOKEN_KEY, token)
   }
 
   const revokeDeviceToken = async (authorizationToken?: string | null) => {
     if (!isNative()) return
 
+    const ownerAtStart = activeUserId()
     const deviceId = await getNativeAppDeviceId()
     const token = await nativeSecureGet<string>(PUSH_TOKEN_KEY)
     try {
@@ -282,10 +293,16 @@ export function useNativeCapabilities() {
     } catch (error) {
       console.warn('[native] failed to revoke push token', error)
     } finally {
-      await nativeSecureRemove(PUSH_TOKEN_KEY)
-      if (await isPushNotificationsConfigured()) {
-        const { FirebaseMessaging } = await import('@capacitor-firebase/messaging')
-        await FirebaseMessaging.deleteToken().catch(() => undefined)
+      const currentOwner = activeUserId()
+      const currentToken = await nativeSecureGet<string>(PUSH_TOKEN_KEY)
+      // A delayed logout cleanup must not delete a token that a newly signed-in
+      // account has already rebound on this device.
+      if (currentToken === token && (!currentOwner || currentOwner === ownerAtStart)) {
+        await nativeSecureRemove(PUSH_TOKEN_KEY)
+        if (await isPushNotificationsConfigured()) {
+          const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
+          await FirebaseMessaging.deleteToken().catch(() => undefined)
+        }
       }
     }
   }
@@ -302,15 +319,23 @@ export function useNativeCapabilities() {
       }
     }
 
+    const expectedUserId = activeUserId()
+    if (!expectedUserId) {
+      return { ok: false, reason: 'signed-out', message: 'Sign in before enabling notifications' }
+    }
+
     try {
-      const { FirebaseMessaging } = await import('@capacitor-firebase/messaging')
+      const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
       const result = await FirebaseMessaging.getToken()
       if (!result?.token) {
         return { ok: false, reason: 'registration-failed', message: 'No FCM token received' }
       }
-      await registerDeviceToken(result.token)
-      return { ok: true, token: result.token }
+      await registerDeviceToken(result.token, expectedUserId)
+      return { ok: true }
     } catch (error: any) {
+      if (activeUserId() !== expectedUserId || String(error?.message || '').includes('push_account_changed')) {
+        return { ok: false, reason: 'account-changed', message: 'The signed-in account changed. Try again.' }
+      }
       return {
         ok: false,
         reason: 'registration-failed',
@@ -331,7 +356,7 @@ export function useNativeCapabilities() {
       }
     }
 
-    const { FirebaseMessaging } = await import('@capacitor-firebase/messaging')
+    const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
     const permission = await FirebaseMessaging.requestPermissions()
     if (permission.receive !== 'granted') {
       return { ok: false, reason: 'permission-denied' }
@@ -343,13 +368,25 @@ export function useNativeCapabilities() {
   const registerPushIfAlreadyPermitted = async () => {
     if (!isNative() || !(await isPushNotificationsConfigured())) return
 
-    const { FirebaseMessaging } = await import('@capacitor-firebase/messaging')
+    const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
     const permission = await FirebaseMessaging.checkPermissions()
     if (permission.receive !== 'granted') {
       return
     }
 
-    void registerCurrentPushDevice()
+    return await registerCurrentPushDevice()
+  }
+
+  const registerRefreshedPushToken = async (token: string) => {
+    const expectedUserId = activeUserId()
+    if (!expectedUserId || !token) return false
+    try {
+      await registerDeviceToken(token, expectedUserId)
+      return true
+    } catch (error) {
+      console.warn('[native] ignored stale push token refresh', error)
+      return false
+    }
   }
 
   return {
@@ -374,6 +411,7 @@ export function useNativeCapabilities() {
     isPushNotificationsConfigured,
     requestAndRegisterPushDevice,
     registerPushIfAlreadyPermitted,
+    registerRefreshedPushToken,
     revokeDeviceToken
   }
 }

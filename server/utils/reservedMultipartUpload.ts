@@ -12,6 +12,7 @@ import {
   recordMediaUploadPart
 } from '~~/server/db/repositories/usage';
 import { isImageMediaContentType, isVideoMediaContentType } from '~~/lib/domain/media';
+import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 
 function reservationIdFromEvent(event: H3Event) {
   const value = getQuery(event).reservationId;
@@ -53,6 +54,10 @@ export async function handleReservedMultipartUpload(
   if (!['create', 'upload', 'complete', 'abort'].includes(String(action))) {
     throw createError({ statusCode: 405, statusMessage: 'Unsupported upload action' });
   }
+  const requiredMethod = action === 'upload' ? 'PUT' : action === 'abort' ? 'DELETE' : 'POST';
+  if (event.method !== requiredMethod) {
+    throw createError({ statusCode: 405, statusMessage: 'Unsupported upload method' });
+  }
 
   const reservationId = reservationIdFromEvent(event);
   const reservation = await getMediaUploadReservation(userId, reservationId);
@@ -72,11 +77,35 @@ export async function handleReservedMultipartUpload(
   if (action === 'upload') {
     const uploadId = typeof query.uploadId === 'string' ? query.uploadId : '';
     const partNumber = Number(query.partNumber);
-    const byteSize = Number(getHeader(event, 'content-length') || 0);
     if (!uploadId || uploadId !== reservation.uploadId) {
       throw createError({ statusCode: 409, statusMessage: 'Upload ID does not match its reservation' });
     }
-    await recordMediaUploadPart({ userId, reservationId, pathname, uploadId, partNumber, byteSize });
+    // NuxtHub's generic handler uses Content-Length as an allocation hint. Read
+    // the bounded stream ourselves so accounting is based on bytes received,
+    // then pass that exact payload to the provider without consuming it twice.
+    const body = await readBoundedRequestBytes(
+      event,
+      reservation.expectedBytes,
+      'Upload part exceeds its reserved size'
+    );
+    await recordMediaUploadPart({
+      userId,
+      reservationId,
+      pathname,
+      uploadId,
+      partNumber,
+      byteSize: body.byteLength
+    });
+    try {
+      const multipart = await blob.resumeMultipartUpload(pathname, uploadId);
+      return { action: 'upload', data: await multipart.uploadPart(partNumber, body) };
+    } catch (error) {
+      throw createError({
+        statusCode: 502,
+        statusMessage: 'Storage could not accept this upload part',
+        cause: error
+      });
+    }
   }
 
   const contentType = action === 'create'

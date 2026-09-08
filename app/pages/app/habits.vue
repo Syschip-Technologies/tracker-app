@@ -44,6 +44,8 @@ const { removeHabit, open: openHabitsManager } = useHabitsManager();
 const { isDemoMode } = useDemoMode();
 const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
+const route = useRoute();
+const router = useRouter();
 const modalOpeningId = ref<string | null>(null);
 
 const {
@@ -1347,6 +1349,36 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
   }
 }
 
+const handledReminderDestination = ref<string | null>(null)
+const clearReminderDestinationQuery = async () => {
+  const query = { ...route.query }
+  delete query.habitId
+  delete query.date
+  await router.replace({ query })
+}
+
+watch(
+  () => [route.query.habitId, route.query.date, habitsApi.hasLoaded.value, habitsPageResolved.value] as const,
+  async ([habitId, dateKey, loaded, resolved]) => {
+    if (typeof habitId !== 'string' || !habitId) {
+      handledReminderDestination.value = null
+      return
+    }
+    if (!loaded || !resolved) return
+    const validDate = typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+      ? dateKey
+      : todayKey.value
+    const key = `${habitId}:${validDate}`
+    if (handledReminderDestination.value === key) return
+    handledReminderDestination.value = key
+    if (activeHabitsById.value[habitId]) {
+      await openTodayModal(habitId, validDate)
+    }
+    await clearReminderDestinationQuery()
+  },
+  { immediate: true, flush: 'post' }
+)
+
 function openMobileHabitLog(payload: { habitId: string; dateKey: string }) {
   void openTodayModal(payload.habitId, payload.dateKey)
 }
@@ -1806,7 +1838,7 @@ function handleSaved() {
               class="habit-example-helper-card relative z-20 w-full max-w-[20rem] rounded-md border border-default/70 bg-[color:var(--example-helper-bg)] px-5 py-4 shadow-sm lg:absolute lg:top-1/2 lg:-translate-y-1/2"
             >
               <p class="text-left text-sm leading-relaxed text-toned">
-                This is an example habit. <br />
+                This is an example habit. <br>
                 You can create almost any kind of habit, hover over the central label to log completion, and access chart view from the menu on the top right.
               </p>
               <div class="my-3 h-px bg-[color:var(--home-panel-divider)]" />

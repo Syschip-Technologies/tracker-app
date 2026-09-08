@@ -51,7 +51,7 @@ function parseSignatureHeader(header: string) {
 }
 
 export function verifyWebhookSignature(
-  rawBody: string | Buffer,
+  rawBody: string | Buffer | Uint8Array,
   signatureHeader: string | null | undefined,
   signatureSecret: string,
   nowMs = Date.now()
@@ -172,11 +172,26 @@ export function normalizeCustomerInfo(
   }
 
   const activeSubscriptions = normalized.filter((subscription) => subscription.isActive);
+  const entitlementAccessEndsAt = laterIso([validIso(entitlement?.expires_date), validIso(entitlement?.grace_period_expires_date)]);
+  const entitlementFacts = entitlementProductId ? subscriptions[entitlementProductId] : null;
+  const entitlementSource = sourceForStore(entitlementFacts?.store);
+  const entitlementClaimsActiveAccess = Boolean(
+    entitlementProductId
+    && entitlementAccessEndsAt
+    && Date.parse(entitlementAccessEndsAt) > nowMs
+    && entitlementSource
+    && environmentMatches(Boolean(entitlementFacts?.is_sandbox), config.environment)
+  );
+  if (entitlementClaimsActiveAccess && !normalized.some(item => item.productId === entitlementProductId)) {
+    throw createError({ statusCode: 503, statusMessage: 'Billing product mapping is not configured' });
+  }
   const sources = new Set(activeSubscriptions.map((subscription) => subscription.source));
   const accessEndsAt = laterIso(activeSubscriptions.map((subscription) => subscription.currentPeriodEndsAt));
   const primary = [...activeSubscriptions].sort((a, b) =>
     String(b.currentPeriodEndsAt).localeCompare(String(a.currentPeriodEndsAt))
-  )[0] ?? null;
+  )[0] ?? normalized.find(subscription => subscription.state === 'refunded')
+    ?? normalized[0]
+    ?? null;
   const entitlementPurchaseAt = validIso(entitlement?.purchase_date);
   const entitlementExpiresAt = validIso(entitlement?.expires_date);
   const entitlementGraceAt = validIso(entitlement?.grace_period_expires_date);

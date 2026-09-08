@@ -6,6 +6,7 @@ import { createMediaUploadReservation } from '~~/server/db/repositories/usage';
 const reservationInputSchema = z.object({
   mediaId: z.string().min(1),
   expectedBytes: z.number().int().positive(),
+  contentType: z.string().min(1).max(100),
   allowedPathnames: z.array(z.string().min(1)).length(1),
   batchId: z.string().nullable().optional()
 });
@@ -32,6 +33,7 @@ export default defineEventHandler(async (event) => {
     userId,
     mediaId: parsed.data.mediaId,
     expectedBytes: parsed.data.expectedBytes,
+    contentType: parsed.data.contentType,
     allowedPathnames: parsed.data.allowedPathnames,
     batchId: parsed.data.batchId
   });

@@ -43,6 +43,8 @@ function parseRelatedIds(value: string) {
 
 function diagnosticCode(error: unknown) {
   const statusCode = Number((error as any)?.statusCode || 0);
+  const message = String((error as any)?.statusMessage || (error as any)?.message || '');
+  if (message.includes('product mapping')) return 'billing_product_mapping_unknown';
   if (statusCode === 429) return 'provider_rate_limited';
   if (statusCode >= 500) return 'provider_unavailable';
   return 'reconciliation_failed';

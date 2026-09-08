@@ -1,8 +1,10 @@
+import { createError } from 'h3';
 import { z } from 'zod';
 import { upsertPushDeviceToken } from '~~/server/db/repositories/pushDeviceTokens';
 import { requireUserId } from '~~/server/utils/auth';
 
 const bodySchema = z.object({
+  expectedUserId: z.string().min(1).max(128),
   deviceId: z.string().min(8).max(128),
   fcmToken: z.string().min(16).max(4096),
   platform: z.enum(['ios', 'android', 'unknown']).default('unknown'),
@@ -13,6 +15,13 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event, { allowDemo: false });
   const body = bodySchema.parse(await readBody(event));
+  if (body.expectedUserId !== userId) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: 'The signed-in account changed during push registration.',
+      data: { code: 'push_account_changed' }
+    });
+  }
   const token = await upsertPushDeviceToken(userId, body);
   return {
     ok: true,

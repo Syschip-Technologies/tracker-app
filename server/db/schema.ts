@@ -520,6 +520,7 @@ export const billingEntitlements = sqliteTable('billing_entitlements', {
   refreshGeneration: integer('refresh_generation').notNull().default(0),
   refreshLeaseToken: text('refresh_lease_token'),
   refreshLeaseExpiresAt: text('refresh_lease_expires_at'),
+  lastClientRefreshAt: text('last_client_refresh_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
@@ -697,6 +698,7 @@ export const reminderDeliveryOutbox = sqliteTable('reminder_delivery_outbox', {
   attempts: integer('attempts').notNull().default(0),
   diagnosticCode: text('diagnostic_code'),
   payload: text('payload').notNull(),
+  submittedAt: text('submitted_at'),
   deliveredAt: text('delivered_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()

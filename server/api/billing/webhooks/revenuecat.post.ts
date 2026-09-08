@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { createError, getHeader, readRawBody } from 'h3';
+import { createError, getHeader } from 'h3';
 import { z } from 'zod';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { verifyWebhookSignature } from '~~/server/utils/revenueCat';
@@ -8,6 +8,7 @@ import {
   insertWebhookInboxEvent
 } from '~~/server/db/repositories/billing';
 import { processRevenueCatInboxEvent } from '~~/server/utils/billingReconciliation';
+import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 
 const MAX_WEBHOOK_BYTES = 256 * 1024;
 
@@ -55,12 +56,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized webhook' });
   }
 
-  const rawBody = await readRawBody(event, false);
-  if (!rawBody?.length) {
+  const rawBody = await readBoundedRequestBytes(event, MAX_WEBHOOK_BYTES, 'Webhook payload is too large');
+  if (!rawBody.byteLength) {
     throw createError({ statusCode: 400, statusMessage: 'Missing webhook payload' });
-  }
-  if (rawBody.length > MAX_WEBHOOK_BYTES) {
-    throw createError({ statusCode: 413, statusMessage: 'Webhook payload is too large' });
   }
 
   if (config.revenueCat.webhookSignatureSecret) {
@@ -73,7 +71,7 @@ export default defineEventHandler(async (event) => {
 
   let parsedJson: unknown;
   try {
-    parsedJson = JSON.parse(rawBody.toString('utf8'));
+    parsedJson = JSON.parse(new TextDecoder().decode(rawBody));
   } catch {
     throw createError({ statusCode: 400, statusMessage: 'Invalid JSON payload' });
   }
