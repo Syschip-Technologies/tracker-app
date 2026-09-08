@@ -4,8 +4,22 @@ import type { BillingCadence } from '~~/lib/domain/billing';
 import type { BillingOffer } from '~~/lib/domain/billingClient';
 
 export type PurchaseChannel = 'paddle' | 'apple' | 'google';
-type Catalog = Record<BillingCadence, string>;
+export type BillingProductCatalog = Record<BillingCadence, string>;
+type Catalog = BillingProductCatalog;
+type OfferPolicy = { hasUsedTrial: boolean; returningPaddleCatalog: Catalog };
 const duration = (count: number, unit: string) => `${count} ${unit.toLowerCase()}${count === 1 ? '' : 's'}`;
+
+export function resolvePaddleOfferCatalog(catalog: Catalog, policy: OfferPolicy) {
+  if (!policy.hasUsedTrial) return catalog;
+  if (!policy.returningPaddleCatalog.monthly || !policy.returningPaddleCatalog.annual) {
+    throw new Error('Returning-customer subscription prices are not configured. Contact support before purchasing again.');
+  }
+  return policy.returningPaddleCatalog;
+}
+
+export function visibleTrialPeriod<T>(hasUsedTrial: boolean, period: T | null | undefined): T | null {
+  return hasUsedTrial ? null : period ?? null;
+}
 
 /** One adapter per Nuxt app, lazy-loaded only after an authenticated user action. */
 export function createBillingSdk() {
@@ -46,19 +60,20 @@ export function createBillingSdk() {
     }
   }
 
-  async function loadOffers(catalog: Catalog): Promise<BillingOffer[]> {
+  async function loadOffers(catalog: Catalog, policy: OfferPolicy): Promise<BillingOffer[]> {
     packages = {};
     const offers: BillingOffer[] = [];
     if (channel === 'paddle') {
       const { Purchases } = await import('@revenuecat/purchases-js');
       const offering = (await Purchases.getSharedInstance().getOfferings()).current;
       if (!offering) throw new Error('Subscription prices are unavailable. Try again.');
+      const selectedCatalog = resolvePaddleOfferCatalog(catalog, policy);
       for (const cadence of ['annual', 'monthly'] as const) {
-        const pkg = offering[cadence];
-        if (!pkg || pkg.webBillingProduct.identifier !== catalog[cadence]) continue;
+        const pkg = offering.availablePackages.find(candidate => candidate.webBillingProduct.identifier === selectedCatalog[cadence]);
+        if (!pkg) continue;
         const product = pkg.webBillingProduct;
         if (product.normalPeriodDuration !== (cadence === 'annual' ? 'P1Y' : 'P1M')) continue;
-        const trial = product.freeTrialPhase?.period;
+        const trial = visibleTrialPeriod(policy.hasUsedTrial, product.freeTrialPhase?.period);
         packages[cadence] = pkg;
         offers.push({ cadence, productId: product.identifier, offeringId: offering.identifier,
           price: product.price.formattedPrice, currency: product.price.currency, amount: product.price.amountMicros / 1_000_000,
@@ -71,7 +86,11 @@ export function createBillingSdk() {
       const eligibility = channel === 'apple'
         ? await Purchases.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: Object.values(catalog) }) : {};
       for (const cadence of ['annual', 'monthly'] as const) {
-        const pkg = offering[cadence];
+        const pkg = offering.availablePackages.find((candidate) => {
+          const product = candidate.product;
+          const identifier = channel === 'google' ? product.defaultOption?.storeProductId : product.identifier;
+          return identifier === catalog[cadence];
+        });
         if (!pkg) continue;
         const product = pkg.product;
         const identifier = channel === 'google' ? product.defaultOption?.storeProductId : product.identifier;
@@ -79,10 +98,13 @@ export function createBillingSdk() {
         let trial: string | null = null;
         if (channel === 'apple' && eligibility[product.identifier]?.status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE
           && product.introPrice?.price === 0) {
-          trial = duration(product.introPrice.periodNumberOfUnits * product.introPrice.cycles, product.introPrice.periodUnit);
+          trial = visibleTrialPeriod(policy.hasUsedTrial,
+            duration(product.introPrice.periodNumberOfUnits * product.introPrice.cycles, product.introPrice.periodUnit));
         }
         const freePeriod = product.defaultOption?.freePhase?.billingPeriod;
-        if (channel === 'google' && freePeriod) trial = duration(freePeriod.value, freePeriod.unit);
+        if (channel === 'google' && freePeriod) {
+          trial = visibleTrialPeriod(policy.hasUsedTrial, duration(freePeriod.value, freePeriod.unit));
+        }
         packages[cadence] = pkg;
         offers.push({ cadence, productId: identifier, offeringId: offering.identifier,
           price: product.priceString, currency: product.currencyCode, amount: product.price, trial });

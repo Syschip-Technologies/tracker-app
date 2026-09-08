@@ -29,6 +29,11 @@ const KNOWN_EVENT_TYPES = new Set([
   'SUBSCRIPTION_EXTENDED',
   'TEMPORARY_ENTITLEMENT_GRANT'
 ]);
+let revenueCatCustomerFetcher: typeof fetchRevenueCatCustomerInfo = fetchRevenueCatCustomerInfo;
+
+export function setRevenueCatCustomerFetcherForTesting(fetcher: typeof fetchRevenueCatCustomerInfo | null) {
+  revenueCatCustomerFetcher = fetcher ?? fetchRevenueCatCustomerInfo;
+}
 
 function parseRelatedIds(value: string) {
   try {
@@ -48,6 +53,23 @@ function diagnosticCode(error: unknown) {
   if (statusCode === 429) return 'provider_rate_limited';
   if (statusCode >= 500) return 'provider_unavailable';
   return 'reconciliation_failed';
+}
+
+function parseEventFacts(row: Awaited<ReturnType<typeof getWebhookInboxEvent>>) {
+  let metadata: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(row?.metadataJson || '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) metadata = parsed;
+  } catch { /* malformed legacy metadata has no lifecycle hints */ }
+  const stringFact = (key: string) => typeof metadata[key] === 'string' && metadata[key]
+    ? String(metadata[key]).slice(0, 512)
+    : null;
+  return {
+    transactionId: stringFact('transactionId'),
+    originalTransactionId: stringFact('originalTransactionId'),
+    periodType: stringFact('periodType'),
+    cancelReason: stringFact('cancelReason')
+  };
 }
 
 export async function processRevenueCatInboxEvent(id: string) {
@@ -72,6 +94,7 @@ export async function processRevenueCatInboxEvent(id: string) {
     relatedIds.map((appUserId) => getBillingCustomerByAppUserId(appUserId, row.environment))
   )).filter((customer): customer is NonNullable<typeof customer> => Boolean(customer));
   const users = Array.from(new Map(customers.map((customer) => [customer.userId, customer])).values());
+  const eventFacts = parseEventFacts(row);
 
   if (users.length === 0) {
     if (claim.row.attempts >= 5) {
@@ -87,14 +110,20 @@ export async function processRevenueCatInboxEvent(id: string) {
       const refreshLease = await claimEntitlementRefresh(customer.userId, { environment: row.environment });
       if (!refreshLease) throw createError({ statusCode: 503, statusMessage: 'Account reconciliation is already running' });
       try {
-        const snapshot = await fetchRevenueCatCustomerInfo(customer.appUserId);
+        const snapshot = await revenueCatCustomerFetcher(customer.appUserId);
         const saved = await saveBillingEntitlement(
           customer.userId,
           snapshot,
           refreshLease,
-          index === users.length - 1
-            ? { id, leaseToken: claim.token, eventTimestampAt: row.eventTimestampAt, eventType: row.eventType }
-            : null
+          {
+            id,
+            leaseToken: claim.token,
+            eventTimestampAt: row.eventTimestampAt,
+            eventType: row.eventType,
+            productId: row.productId,
+            finalizeInbox: index === users.length - 1,
+            ...eventFacts
+          }
         );
         if (!saved) throw createError({ statusCode: 503, statusMessage: 'A newer reconciliation superseded this event' });
       } catch (error) {

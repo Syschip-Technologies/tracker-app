@@ -30,6 +30,10 @@ export interface BillingConfig {
       monthly: string;
       annual: string;
     }>;
+    returningPaddleProducts: {
+      monthly: string;
+      annual: string;
+    };
     basePricesUsd: {
       free: number;
       proMonthly: number;
@@ -108,12 +112,16 @@ export function getBillingConfig(): BillingConfig {
         apple: { monthly: product('apple', 'monthly'), annual: product('apple', 'annual') },
         google: { monthly: product('google', 'monthly'), annual: product('google', 'annual') }
       },
+      returningPaddleProducts: {
+        monthly: envValue('BILLING_PRODUCT_PADDLE_PRO_MONTHLY_RETURNING'),
+        annual: envValue('BILLING_PRODUCT_PADDLE_PRO_ANNUAL_RETURNING')
+      },
       basePricesUsd: DEFAULT_BASE_PRICES
     }
   };
 }
 
-export function getPurchaseChannelStatus(config = getBillingConfig()) {
+export function getPurchaseChannelStatus(config = getBillingConfig(), options: { hasUsedTrial?: boolean } = {}) {
   const serverConfigured = Boolean(
     config.enabled
     && config.revenueCat.secretKey
@@ -124,6 +132,10 @@ export function getPurchaseChannelStatus(config = getBillingConfig()) {
     if (!config.channels[channel]) return { enabled: false, reason: 'channel_disabled' } as const;
     if (!serverConfigured || !config.revenueCat.publicKeys[channel]) {
       return { enabled: false, reason: 'channel_misconfigured' } as const;
+    }
+    if (channel === 'paddle' && options.hasUsedTrial
+      && (!config.catalog.returningPaddleProducts.monthly || !config.catalog.returningPaddleProducts.annual)) {
+      return { enabled: false, reason: 'returning_offer_misconfigured' } as const;
     }
     return { enabled: true, reason: null } as const;
   };

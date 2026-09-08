@@ -168,6 +168,93 @@ export interface EntitlementRefreshLease {
   environment: string;
 }
 
+export interface BillingWebhookFacts {
+  id: string;
+  leaseToken: string;
+  eventTimestampAt: string;
+  eventType: string;
+  productId?: string | null;
+  transactionId?: string | null;
+  originalTransactionId?: string | null;
+  periodType?: string | null;
+  cancelReason?: string | null;
+  finalizeInbox?: boolean;
+}
+
+type LifecycleEvent = { name: string; dedupeIdentity: string };
+
+function laterTimestamp(left: string | null | undefined, right: string | null | undefined) {
+  if (!left) return right ?? null;
+  if (!right) return left;
+  return left >= right ? left : right;
+}
+
+function deriveLifecycleEvents(
+  userId: string,
+  snapshot: NormalizedEntitlementSnapshot,
+  previous: Awaited<ReturnType<typeof getBillingEntitlement>>,
+  inbox: BillingWebhookFacts
+) {
+  const identity = inbox.originalTransactionId || inbox.transactionId || inbox.id;
+  const historical = Boolean(previous?.lastEventAt && inbox.eventTimestampAt < previous.lastEventAt);
+  const trialEvidence = inbox.periodType?.toUpperCase() === 'TRIAL'
+    || (inbox.eventType === 'INITIAL_PURCHASE' && snapshot.status === 'trial');
+  const trialEverStartedAt = previous?.trialEverStartedAt || snapshot.trialStartsAt
+    || (trialEvidence ? inbox.eventTimestampAt : null);
+  let trialConvertedAt = previous?.trialConvertedAt ?? null;
+  let lastBillingIssueAt = laterTimestamp(previous?.lastBillingIssueAt, snapshot.billingIssueAt);
+  let lastBillingRecoveryAt = previous?.lastBillingRecoveryAt ?? null;
+  let lastRenewalEventAt = previous?.lastRenewalEventAt ?? null;
+  const events: LifecycleEvent[] = [];
+  const add = (name: string, suffix = identity) => events.push({
+    name,
+    dedupeIdentity: `billing:${userId}:${name}:${suffix}`
+  });
+
+  if (trialEvidence && !previous?.trialEverStartedAt) add('billing_trial_started');
+
+  if (inbox.eventType === 'RENEWAL') {
+    lastRenewalEventAt = laterTimestamp(lastRenewalEventAt, inbox.eventTimestampAt);
+    if (!historical && trialEverStartedAt && !trialConvertedAt && inbox.eventTimestampAt >= trialEverStartedAt) {
+      add('billing_trial_converted');
+      trialConvertedAt = inbox.eventTimestampAt;
+    } else if (!historical && lastBillingIssueAt
+      && (!lastBillingRecoveryAt || lastBillingIssueAt > lastBillingRecoveryAt)
+      && inbox.eventTimestampAt >= lastBillingIssueAt) {
+      add('billing_renewal_recovered', inbox.transactionId || inbox.id);
+      lastBillingRecoveryAt = inbox.eventTimestampAt;
+    } else if (!historical) add('billing_renewed', inbox.transactionId || identity);
+  } else if (trialEvidence && !trialConvertedAt && previous?.lastRenewalEventAt
+    && previous.lastRenewalEventAt > inbox.eventTimestampAt) {
+    // A delayed initial-trial webhook may arrive after the renewal refresh/event.
+    add('billing_trial_converted');
+    trialConvertedAt = previous.lastRenewalEventAt;
+  } else if (!historical) {
+    if (inbox.eventType === 'BILLING_ISSUE') {
+      lastBillingIssueAt = laterTimestamp(lastBillingIssueAt, inbox.eventTimestampAt);
+      add('billing_renewal_failed', inbox.transactionId || inbox.id);
+    } else if (inbox.eventType === 'CANCELLATION'
+      && (snapshot.status === 'refunded' || snapshot.status === 'revoked'
+        || inbox.cancelReason?.toUpperCase() === 'CUSTOMER_SUPPORT')) {
+      add('billing_refunded_or_revoked', inbox.transactionId || inbox.id);
+    } else {
+      const mapping: Record<string, string> = {
+        INITIAL_PURCHASE: 'billing_verified_purchase',
+        CANCELLATION: 'billing_cancellation_requested',
+        UNCANCELLATION: 'billing_cancellation_reversed',
+        EXPIRATION: 'billing_entitlement_expired',
+        PRODUCT_CHANGE: 'billing_product_changed',
+        TRANSFER: 'billing_subscription_transfer',
+        SUBSCRIPTION_EXTENDED: 'billing_subscription_extended'
+      };
+      const name = mapping[inbox.eventType];
+      if (name) add(name, inbox.transactionId || identity);
+    }
+  }
+
+  return { events, trialEvidence, trialConvertedAt, lastBillingIssueAt, lastBillingRecoveryAt, lastRenewalEventAt };
+}
+
 export async function claimEntitlementRefresh(
   userId: string,
   options: { leaseMs?: number; environment?: string } = {}
@@ -198,7 +285,7 @@ export async function saveBillingEntitlement(
   userId: string,
   snapshot: NormalizedEntitlementSnapshot,
   lease: EntitlementRefreshLease,
-  inbox?: { id: string; leaseToken: string; eventTimestampAt: string; eventType: string } | null
+  inbox?: BillingWebhookFacts | null
 ) {
   const now = nowIso();
   const [previous, offerTouch] = await Promise.all([
@@ -208,11 +295,20 @@ export async function saveBillingEntitlement(
   const touchAt = offerTouch?.lastContextualTouchAt ?? offerTouch?.shownAt ?? null;
   const attributed = Boolean(touchAt && Date.parse(touchAt) >= Date.now() - 7 * 24 * 60 * 60_000);
   const committedLeaseToken = `committed:${lease.token}`;
+  const lifecycle = inbox ? deriveLifecycleEvents(userId, snapshot, previous, inbox) : null;
   const statements = [
     {
       sql: `UPDATE billing_entitlements SET is_pro=?, plan=?, cadence=?, source=?, status=?, product_id=?,
-        subscriptions_json=?, trial_starts_at=?, trial_ends_at=?, current_period_starts_at=?, current_period_ends_at=?,
-        grace_ends_at=?, billing_issue_at=?, cancel_at_period_end=?, pending_sync=0, last_verified_at=?,
+        subscriptions_json=?, trial_starts_at=?, trial_ends_at=?,
+        trial_ever_started_at=COALESCE(trial_ever_started_at, ?, ?), trial_converted_at=COALESCE(trial_converted_at, ?),
+        current_period_starts_at=?, current_period_ends_at=?, grace_ends_at=?, billing_issue_at=?,
+        last_billing_issue_at=CASE WHEN ? IS NULL THEN last_billing_issue_at
+          WHEN last_billing_issue_at IS NULL OR last_billing_issue_at < ? THEN ? ELSE last_billing_issue_at END,
+        last_billing_recovery_at=CASE WHEN ? IS NULL THEN last_billing_recovery_at
+          WHEN last_billing_recovery_at IS NULL OR last_billing_recovery_at < ? THEN ? ELSE last_billing_recovery_at END,
+        last_renewal_event_at=CASE WHEN ? IS NULL THEN last_renewal_event_at
+          WHEN last_renewal_event_at IS NULL OR last_renewal_event_at < ? THEN ? ELSE last_renewal_event_at END,
+        cancel_at_period_end=?, pending_sync=0, last_verified_at=?,
         verified_project_id=?, last_event_at=CASE
           WHEN ? IS NULL THEN last_event_at
           WHEN last_event_at IS NULL OR last_event_at < ? THEN ?
@@ -230,10 +326,22 @@ export async function saveBillingEntitlement(
         JSON.stringify(snapshot.subscriptions),
         snapshot.trialStartsAt,
         snapshot.trialEndsAt,
+        snapshot.trialStartsAt,
+        lifecycle?.trialEvidence ? inbox?.eventTimestampAt ?? null : null,
+        lifecycle?.trialConvertedAt ?? null,
         snapshot.currentPeriodStartsAt,
         snapshot.currentPeriodEndsAt,
         snapshot.graceEndsAt,
         snapshot.billingIssueAt,
+        lifecycle?.lastBillingIssueAt ?? snapshot.billingIssueAt,
+        lifecycle?.lastBillingIssueAt ?? snapshot.billingIssueAt,
+        lifecycle?.lastBillingIssueAt ?? snapshot.billingIssueAt,
+        lifecycle?.lastBillingRecoveryAt ?? null,
+        lifecycle?.lastBillingRecoveryAt ?? null,
+        lifecycle?.lastBillingRecoveryAt ?? null,
+        lifecycle?.lastRenewalEventAt ?? null,
+        lifecycle?.lastRenewalEventAt ?? null,
+        lifecycle?.lastRenewalEventAt ?? null,
         snapshot.cancelAtPeriodEnd ? 1 : 0,
         snapshot.lastVerifiedAt,
         snapshot.verifiedProjectId,
@@ -297,8 +405,7 @@ export async function saveBillingEntitlement(
     }
   ];
   if (inbox) {
-    const eventName = billingLifecycleAnalyticsEvent(inbox.eventType, snapshot.status, previous?.status ?? null);
-    if (eventName) {
+    for (const event of lifecycle?.events ?? []) {
       statements.push({
         sql: `INSERT OR IGNORE INTO billing_analytics_outbox
           (id, user_id, environment, event_name, dedupe_key, properties_json, status, attempts, next_attempt_at, created_at, updated_at)
@@ -311,9 +418,9 @@ export async function saveBillingEntitlement(
           crypto.randomUUID(),
           userId,
           lease.environment,
-          eventName,
-          `${inbox.id}:${eventName}`,
-          JSON.stringify({ provider: snapshot.source, cadence: snapshot.cadence, product_id: snapshot.productId,
+          event.name,
+          event.dedupeIdentity,
+          JSON.stringify({ provider: snapshot.source, cadence: snapshot.cadence, product_id: inbox.productId ?? snapshot.productId,
             platform: snapshot.source === 'paddle' ? 'web' : snapshot.source,
             attributed_touch_at: attributed ? touchAt : null,
             attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null }),
@@ -326,32 +433,34 @@ export async function saveBillingEntitlement(
           committedLeaseToken
         ]
       });
-      if (snapshot.isPro && ['INITIAL_PURCHASE', 'RENEWAL'].includes(inbox.eventType)) {
-        statements.push({
-          sql: `UPDATE billing_acquisition_offers SET converted_at=COALESCE(converted_at, ?), updated_at=?
-            WHERE environment=? AND user_id=? AND converted_at IS NULL`,
-          params: [now, now, lease.environment, userId]
-        });
-      }
     }
-    statements.push({
-      sql: `UPDATE billing_webhook_inbox SET status='processed', processed_at=?, lease_token=NULL,
-        lease_expires_at=NULL, diagnostic_code=NULL, updated_at=? WHERE id=? AND lease_token=?
-        AND EXISTS (
-          SELECT 1 FROM billing_entitlements
-          WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?
-        )`,
-      params: [
-        now,
-        now,
-        inbox.id,
-        inbox.leaseToken,
-        lease.environment,
-        userId,
-        lease.generation,
-        committedLeaseToken
-      ]
-    });
+    if (snapshot.isPro && ['INITIAL_PURCHASE', 'RENEWAL'].includes(inbox.eventType)) {
+      statements.push({
+        sql: `UPDATE billing_acquisition_offers SET converted_at=COALESCE(converted_at, ?), updated_at=?
+          WHERE environment=? AND user_id=? AND converted_at IS NULL`,
+        params: [now, now, lease.environment, userId]
+      });
+    }
+    if (inbox.finalizeInbox !== false) {
+      statements.push({
+        sql: `UPDATE billing_webhook_inbox SET status='processed', processed_at=?, lease_token=NULL,
+          lease_expires_at=NULL, diagnostic_code=NULL, updated_at=? WHERE id=? AND lease_token=?
+          AND EXISTS (
+            SELECT 1 FROM billing_entitlements
+            WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?
+          )`,
+        params: [
+          now,
+          now,
+          inbox.id,
+          inbox.leaseToken,
+          lease.environment,
+          userId,
+          lease.generation,
+          committedLeaseToken
+        ]
+      });
+    }
   }
   statements.push({
     sql: `UPDATE billing_entitlements SET refresh_lease_token=NULL, updated_at=?
@@ -361,25 +470,6 @@ export async function saveBillingEntitlement(
   await executeD1Batch(statements);
   const saved = await getBillingEntitlement(userId, lease.environment);
   return Boolean(saved && saved.refreshGeneration === lease.generation && saved.lastVerifiedAt === snapshot.lastVerifiedAt);
-}
-
-function billingLifecycleAnalyticsEvent(eventType: string, nextStatus: string, previousStatus: string | null) {
-  if (nextStatus === 'refunded' || nextStatus === 'revoked') return 'billing_refunded_or_revoked';
-  if (eventType === 'INITIAL_PURCHASE' && nextStatus === 'trial') return 'billing_trial_started';
-  if (eventType === 'RENEWAL' && previousStatus === 'trial') return 'billing_trial_converted';
-  if (eventType === 'RENEWAL' && previousStatus === 'billing_issue') return 'billing_renewal_recovered';
-  const mapping: Record<string, string> = {
-    INITIAL_PURCHASE: 'billing_verified_purchase',
-    RENEWAL: 'billing_renewed',
-    CANCELLATION: 'billing_cancellation_requested',
-    UNCANCELLATION: 'billing_cancellation_reversed',
-    EXPIRATION: 'billing_entitlement_expired',
-    BILLING_ISSUE: 'billing_renewal_failed',
-    PRODUCT_CHANGE: 'billing_product_changed',
-    TRANSFER: 'billing_subscription_transfer',
-    SUBSCRIPTION_EXTENDED: 'billing_subscription_extended'
-  };
-  return mapping[eventType] ?? null;
 }
 
 export async function releaseEntitlementRefresh(lease: EntitlementRefreshLease, userId: string) {

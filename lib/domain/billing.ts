@@ -124,6 +124,7 @@ export const billingStatusResponseSchema = z.object({
   source: billingSourceSchema.nullable(),
   subscriptionState: subscriptionLifecycleStateSchema.nullable(),
   trialEndsAt: z.string().nullable(),
+  hasUsedTrial: z.boolean(),
   currentPeriodEndsAt: z.string().nullable(),
   cancelAtPeriodEnd: z.boolean(),
   lastVerifiedAt: z.string().nullable(),

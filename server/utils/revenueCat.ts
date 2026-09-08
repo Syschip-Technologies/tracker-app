@@ -91,6 +91,7 @@ function configuredProduct(
   productPlanIdentifier?: unknown
 ): BillingCadence | null {
   const products = config.catalog.products[source];
+  const returningProducts = source === 'paddle' ? config.catalog.returningPaddleProducts : null;
   const basePlan = typeof productPlanIdentifier === 'string' ? productPlanIdentifier.trim() : '';
   const identifiers = new Set([
     productId,
@@ -99,6 +100,8 @@ function configuredProduct(
   ].filter(Boolean));
   if (identifiers.has(products.monthly)) return 'monthly';
   if (identifiers.has(products.annual)) return 'annual';
+  if (returningProducts && identifiers.has(returningProducts.monthly)) return 'monthly';
+  if (returningProducts && identifiers.has(returningProducts.annual)) return 'annual';
   return null;
 }
 

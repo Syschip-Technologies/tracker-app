@@ -7,6 +7,7 @@ import { buildStoryExampleEvent, buildStoryExamplePhase } from '~~/lib/domain/fi
 import type { StoryEventCreateInput, StoryEventMediaItem, StoryEventUpdateInput, StoryPhaseCreateInput, StoryPhaseUpdateInput } from '~~/lib/domain/story';
 import type { StoryIngestionItem } from '~~/lib/domain/storyIngestion';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
+import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { extForType, normalizeMediaFile } from '~~/app/utils/mediaClient';
 import { todayKey } from '~/utils/dates';
 
@@ -60,6 +61,11 @@ const toast = useToast();
 const appApi = useAppApi();
 const createMultipartUploader = useAppMultipartUpload();
 const billingPaywall = useBillingPaywall();
+const billing = useBilling();
+const lifeSetupStoryQuota = computed(() => ({
+  used: billing.status.value?.usage.storyItems.used ?? null,
+  limit: billing.status.value?.usage.storyItems.limit ?? null
+}));
 
 const {
   phases,
@@ -140,6 +146,7 @@ const lifeSetup = useStoryLifeSetup({
     });
   }
 });
+const lifeSetupBillingCommitProblem = computed(() => billingMutationProblem(lifeSetup.lastCommitError.value));
 const { data: hydratedLifeSetupCapabilities } = useAsyncData(
   'page:story:life-setup-capabilities',
   () => lifeSetup.loadCapabilities(),
@@ -166,6 +173,7 @@ const trackedLifeSetupStarts = new Set<string>();
 const openLifeSetup = async () => {
   const resume = lifeSetupHasDraft.value;
   if (!(await lifeSetup.openFlow())) return;
+  if (!billing.status.value) void billing.fetchStatus().catch(() => undefined);
   const draftId = lifeSetup.draft.value?.id;
   if (draftId && !trackedLifeSetupStarts.has(draftId)) {
     trackedLifeSetupStarts.add(draftId);
@@ -181,7 +189,22 @@ const handleLifeSetupProcess = async (take: Parameters<typeof lifeSetup.processS
   }
 };
 const handleLifeSetupSaveReview = (items: StoryIngestionItem[]) => lifeSetup.scheduleReviewSave(items);
-const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => { await lifeSetup.commit(items); };
+const handleLifeSetupCommit = async (items: StoryIngestionItem[]) => {
+  const receipt = await lifeSetup.commit(items);
+  if (receipt) {
+    void billing.fetchStatus().catch(() => undefined);
+    return;
+  }
+  if (lifeSetup.lastCommitError.value) {
+    const problem = billingPaywall.handleMutationError(lifeSetup.lastCommitError.value);
+    if (problem) void billing.fetchStatus(true).catch(() => undefined);
+  }
+};
+watch([() => lifeSetupStoryQuota.value.used, () => lifeSetupStoryQuota.value.limit], ([used, limit], previous) => {
+  if (used === previous?.[0] && limit === previous?.[1]) return;
+  const problem = billingMutationProblem(lifeSetup.lastCommitError.value);
+  if (problem?.code === 'billing_unavailable' || problem?.resource === 'story_items') lifeSetup.clearCommitError();
+});
 const handleLifeSetupSaveLater = async (items: StoryIngestionItem[] | null) => {
   const draftId = lifeSetup.draft.value?.id;
   try {
@@ -1023,6 +1046,9 @@ const handleConfirm = () => {
           :conflict="lifeSetup.conflict.value"
           :error="lifeSetup.error.value"
           :problem-item-ids="lifeSetup.problemItemIds.value"
+          :commit-retry-available="!!lifeSetupBillingCommitProblem"
+          :story-usage="lifeSetupStoryQuota.used"
+          :story-limit="lifeSetupStoryQuota.limit"
           mobile
           @close="lifeSetup.closeFlow"
           @save-capture="lifeSetup.saveCapture"
@@ -1035,6 +1061,7 @@ const handleConfirm = () => {
           @replace-source="handleLifeSetupReplaceSource"
           @add-item="lifeSetup.addItem"
           @check-status="lifeSetup.checkStatus"
+          @upgrade="billingPaywall.open.value = true; billingPaywall.reason.value = 'story_items'"
         />
       </MobileFullscreenSurface>
 
@@ -1063,6 +1090,9 @@ const handleConfirm = () => {
             :conflict="lifeSetup.conflict.value"
             :error="lifeSetup.error.value"
             :problem-item-ids="lifeSetup.problemItemIds.value"
+            :commit-retry-available="!!lifeSetupBillingCommitProblem"
+            :story-usage="lifeSetupStoryQuota.used"
+            :story-limit="lifeSetupStoryQuota.limit"
             @close="lifeSetup.closeFlow"
             @save-capture="lifeSetup.saveCapture"
             @save-later="handleLifeSetupSaveLater"
@@ -1074,6 +1104,7 @@ const handleConfirm = () => {
             @replace-source="handleLifeSetupReplaceSource"
             @add-item="lifeSetup.addItem"
             @check-status="lifeSetup.checkStatus"
+            @upgrade="billingPaywall.open.value = true; billingPaywall.reason.value = 'story_items'"
           />
         </template>
       </UModal>

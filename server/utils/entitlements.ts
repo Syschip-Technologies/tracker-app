@@ -179,7 +179,8 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     lastVerifiedAt: entitlement?.lastVerifiedAt === '1970-01-01T00:00:00.000Z' ? null : entitlement?.lastVerifiedAt ?? null,
     pendingSync: Boolean(entitlement?.pendingSync),
     subscriptions: parseSubscriptions(entitlement?.subscriptionsJson),
-    purchaseChannels: getPurchaseChannelStatus(config),
+    hasUsedTrial: Boolean(entitlement?.trialEverStartedAt),
+    purchaseChannels: getPurchaseChannelStatus(config, { hasUsedTrial: Boolean(entitlement?.trialEverStartedAt) }),
     usage,
     capabilities: {
       canCreateHabit: usage.activeHabits.used < limits.maxActiveHabits,

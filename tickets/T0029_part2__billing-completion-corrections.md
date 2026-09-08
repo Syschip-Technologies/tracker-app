@@ -1,6 +1,6 @@
 # T0029 Part 2 — Close verified integration and recovery gaps
 
-Status: Ready for implementation.
+Status: Complete locally; external provider and signed-device qualification remain release gates.
 Parent: [T0029](T0029__billing-entitlements-and-usage-limits.md).
 Review baseline: `8beb3502`, 2026-09-08. Review only; application code was not changed and tests/builds were not rerun.
 
@@ -65,9 +65,15 @@ Evidence: `MobileHabitsManager.vue:restore` still catches reactivation failure a
 
 ## Completion evidence
 
-- [ ] All five corrections above are implemented in existing authoritative owners.
-- [ ] Focused `pnpm test:billing` and `pnpm test:life-setup` pass, with added regressions testing the affected production flows rather than replacement business logic or source-text assertions.
-- [ ] Parent acceptance/progress and native/operator documentation reflect actual implementation and verified evidence; remove the blanket local-completion claim until these corrections are complete.
-- [ ] Handoff distinguishes deferred end-process checks from external provider/device qualification and production activation. The original 34/34 and 53/53 results are historical evidence, not proof of the previously untested flows.
+- [x] All five corrections above are implemented in existing authoritative owners.
+- [x] Focused `pnpm test:billing` and `pnpm test:life-setup` pass, with added regressions testing the affected production flows rather than replacement business logic or source-text assertions.
+- [x] Parent acceptance/progress and native/operator documentation reflect actual implementation and verified evidence; remove the blanket local-completion claim until these corrections are complete.
+- [x] Handoff distinguishes deferred end-process checks from external provider/device qualification and production activation. The original 34/34 and 53/53 results are historical evidence, not proof of the previously untested flows.
+
+Implementation evidence (2026-09-08): Life Setup now presents authoritative remaining capacity, preserves the review through quota recovery, and reuses the same confirmation identity on explicit retry. iOS forwards all installed-plugin callbacks; native sync validates both ignored Firebase app files and applies the plugin's SPM symlink requirement. Verified trial history is monotonic, returning Paddle packages are separately configured and backend-recognized, and native trial copy is suppressed for known prior account trials. Lifecycle analytics uses whitelisted webhook transaction facts plus durable transition markers and covers reordered refreshes, repeated economic events, recurring issue/recovery cycles, and multi-account transfers. Habit restore and multipart completion retain structured quota failures through the authenticated transport and cleanup paths. Production scheduler tests cover concurrent enqueue, content/opt-out suppression, invalid-token fallback, and ambiguous sends.
+
+Focused evidence: `pnpm test:billing` passes 42/42 and `pnpm test:life-setup` passes 55/55. The required one-time UI pattern detector reported no findings. The new Firebase configuration validator passes its syntax check. Build, typecheck, lint, mobile generation, signed-device testing, provider sandbox qualification, migration/backfill, activation, and production configuration were not run and remain explicitly separate.
+
+The inspected Guided Life Setup repository guard and commit-offer integration are required billing quota/acquisition integrations, not unrelated feature changes. This continuation adds only the missing review capacity/recovery UI and does not alter extraction, capture, or rollout behavior.
 
 Once these corrections and their focused regressions pass, the local ticket can be considered complete. Do not initiate another open-ended architecture review or unrelated polish pass.
