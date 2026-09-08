@@ -15,7 +15,31 @@ export const analyticsEventNames = [
   'life_setup_extraction_result',
   'life_setup_review_opened',
   'life_setup_committed',
-  'life_setup_discarded'
+  'life_setup_discarded',
+  'paywall_viewed',
+  'paywall_dismissed',
+  'billing_plan_selected',
+  'purchase_started',
+  'purchase_pending',
+  'purchase_failed',
+  'purchase_restored',
+  'billing_trial_started',
+  'billing_trial_converted',
+  'billing_verified_purchase',
+  'billing_renewed',
+  'billing_renewal_failed',
+  'billing_renewal_recovered',
+  'billing_cancellation_requested',
+  'billing_cancellation_reversed',
+  'billing_entitlement_expired',
+  'billing_refunded_or_revoked',
+  'billing_product_changed',
+  'billing_subscription_transfer',
+  'billing_subscription_extended',
+  'quota_approaching',
+  'quota_hit',
+  'quota_upgrade_converted',
+  'billing_usage_snapshot'
 ] as const
 
 export type AnalyticsEventName = typeof analyticsEventNames[number]

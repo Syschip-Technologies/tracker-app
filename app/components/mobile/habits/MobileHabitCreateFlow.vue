@@ -17,6 +17,7 @@ const { weekStartsOn } = useUserPreferences()
 const toast = useToast()
 const { useMobileShell } = useMobileShellRuntime()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
+const billingPaywall = useBillingPaywall()
 
 const flowOpen = computed({
   get: () => isOpen.value,
@@ -517,6 +518,11 @@ async function saveHabit() {
     reset()
     close()
   } catch (cause) {
+    const billingProblem = billingPaywall.handleMutationError(cause)
+    if (billingProblem) {
+      error.value = billingProblem.message
+      return
+    }
     const message = cause instanceof Error ? cause.message : String(cause ?? '')
     if (/already exists|duplicate/i.test(message)) {
       step.value = 1

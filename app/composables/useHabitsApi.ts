@@ -65,9 +65,9 @@ export type ModalHabit = {
   }
 }
 
-export function useHabitsApi() {
+export function useHabitsApi(options: { appApi?: ReturnType<typeof useAppApi> } = {}) {
   const nuxtApp = useNuxtApp();
-  const appApi = useAppApi();
+  const appApi = options.appApi ?? useAppApi();
   const items = useState<Habit[]>('habits.api.items', () => []);
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
@@ -745,6 +745,34 @@ export function useHabitsApi() {
     return true;
   };
 
+  const setArchived = async (habitId: string, archivedAt: string | null) => {
+    beginMutation();
+    const snapshot = items.value.slice();
+    const existing = snapshot.find(habit => habit.id === habitId);
+    if (!existing) {
+      endMutation();
+      throw new Error('Habit not found');
+    }
+    items.value = snapshot.map(habit => habit.id === habitId ? { ...habit, archivedAt } : habit);
+    persist();
+    try {
+      const updated = await appApi.fetchApi<Habit>(`/api/habits/${habitId}`, {
+        method: 'PUT',
+        body: { archivedAt }
+      });
+      items.value = items.value.map(habit => habit.id === habitId ? { ...habit, ...updated } : habit);
+      lastFetchedAt.value = Date.now();
+      persist();
+      return updated;
+    } catch (error) {
+      items.value = items.value.map(habit => habit.id === habitId ? existing : habit);
+      persist();
+      throw error;
+    } finally {
+      endMutation();
+    }
+  };
+
   // Auth integration: mirror journal behavior so caches reset per session
   if (isClient) {
     const authListenerKey = '__trackerHabitsAuthListenerAttached';
@@ -798,6 +826,7 @@ export function useHabitsApi() {
     hasLoaded,
     error,
     refresh,
+    setArchived,
     setItems,
     setItemsFromSnapshot,
     createFromModal,

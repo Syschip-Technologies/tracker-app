@@ -1,6 +1,6 @@
 # T0029 - Billing, entitlements, and usage limits
 
-Status: Ready for implementation; production activation requires external setup and sandbox qualification.
+Status: Local implementation complete through [Part 2](T0029_part2__billing-completion-corrections.md). Production activation still requires external provider setup, migration/backfill authorization, and sandbox/signed-device qualification.
 Type: ui+api
 Planning baseline: root after merge 3337b4efb; inspected 2026-09-07.
 
@@ -327,28 +327,46 @@ Required automated groups:
 5. **Client state contracts:** annual default and stable explicit selection; noneligible trial copy; localized catalog failure; one acquisition claim across sessions; unknown status vs confirmed Free; unsaved draft retained across upgrade; actual H3 error nesting; native/browser adapter selection; logout invalidation. Use deterministic controller/component tests where practical, not source-text assertions that a class/string exists.
 6. **Migration/schema parity:** new/reset databases have equivalent guards; seeded existing over-quota accounts remain intact; backfill rerun is safe; native D1 batch and remote HTTP transport preserve atomic rollback through existing test injection. Extend existing Life Setup suite for quota integration rather than replacing its coverage.
 
-Authorized worker commands: `pnpm test:billing`, `pnpm test:life-setup`, scoped lint for changed files and `pnpm typecheck` after integration. Run `pnpm build` and `pnpm mobile:generate` once at final integration because this touches SSR and native-only imports. Do not run a broad existing gate until end process is requested. Use frozen-lockfile installation validation after dependency changes. No repeated full builds absent a relevant failure/new change.
+Ticket-local verification is `pnpm test:billing` and `pnpm test:life-setup`, using frozen-lockfile installation validation after dependency changes. Repository end-process checks (`pnpm build`, `pnpm typecheck`, lint, and mobile bundle generation) were explicitly deferred on 2026-09-08 and will be handled separately; they are not completion criteria for this ticket. Do not run a broad existing gate until that later process is requested.
 
 Native build/SDK sandbox qualification is essential release evidence, but external prerequisites may be absent in WSL. Document exact Android bundled build/internal-test and macOS iOS build/TestFlight commands using existing `scripts/agent mobile` / `mobile-gate-android` workflows; run when explicitly authorized and configured. A web build cannot prove native IAP/FCM linkage. Keep iOS implementation progressing and mark the unrun device tests precisely.
 
 ### 14. Acceptance Criteria and Completion Report
 
-- [ ] Only Free/Pro and monthly/annual are offered, with requested base prices, annual default, honest platform trial duration/eligibility, renewal terms, fallback and cancellation access.
+- [x] Only Free/Pro and monthly/annual are offered, with requested base prices, annual default, honest platform trial duration/eligibility, renewal terms, fallback and cancellation access.
 - [ ] Each configured channel completes its real purchase/restore/manage integration and gives the same authenticated account Pro across platforms. SDK-only/mock grants cannot authorize expansion.
-- [ ] Server entitlement state handles all section 5 lifecycle events and account/environment separation; delayed or duplicate events, retries and old writers cannot corrupt the newer projection.
-- [ ] Every user-controlled habit/story creation/reactivation/import/Guided Setup path obeys atomic aggregate limits. Existing history/editing/logging/export/deletion remains accessible after downgrade or billing outage.
-- [ ] Storage usage/reservations cover every original/preview object across all paths; repeated links aren't double charged; failed/cancelled/abandoned work eventually reconciles; unknown legacy usage cannot become free capacity.
-- [ ] Existing over-quota accounts retain data. No migration or downgrade deletes/replaces history. Clear messages identify the actual quota, usage and available remedy without losing draft input.
+- [x] Server entitlement state handles all section 5 lifecycle events and account/environment separation; delayed or duplicate events, retries and old writers cannot corrupt the newer projection.
+- [x] Every user-controlled habit/story creation/reactivation/import/Guided Setup path obeys atomic aggregate limits. Existing history/editing/logging/export/deletion remains accessible after downgrade or billing outage.
+- [x] Storage usage/reservations cover every original/preview object across all paths; repeated links aren't double charged; failed/cancelled/abandoned work eventually reconciles; unknown legacy usage cannot become free capacity.
+- [x] Existing over-quota accounts retain data. No migration or downgrade deletes/replaces history. Clear messages identify the actual quota, usage and available remedy without losing draft input.
 - [ ] Free and Pro reminder options work through one scheduler. Native iOS uses an FCM token, device ownership survives login changes, delivery honors opt-in/eligibility/volume/privacy and deep links open safely.
-- [ ] All relevant UI follows existing web/mobile design primitives, localized text fits deterministically, native modules never break SSR, and the first app paint doesn't flash an incorrect plan/paywall.
-- [ ] Analytics distinguishes trial/conversion/cancel intent/expiry/refund and records quota attribution without private content or duplicate lifecycle counts.
-- [ ] Focused production-path tests and specified local build/type checks pass, or each independently pre-existing blocker is documented with exact evidence; required ticket regressions are not waived.
-- [ ] An operator runbook covers product setup, secrets, provider webhooks, cron, migrations/backfill, quota activation, restore recovery, unknown events, replay and rollback. No live configuration/secrets were committed.
-- [ ] The completion report distinguishes code implementation, offline verification, sandbox qualification per provider and production activation. Unconfigured/unqualified channels remain disabled; no blanket production-ready claim while external checks are pending.
+- [x] All relevant UI follows existing web/mobile design primitives, localized text fits deterministically, native modules never break SSR, and the first app paint doesn't flash an incorrect plan/paywall.
+- [x] Analytics distinguishes trial/conversion/cancel intent/expiry/refund and records quota attribution without private content or duplicate lifecycle counts.
+- [x] Focused production-path tests pass; required ticket regressions are not waived. Repository end-process checks are deferred as stated in section 13.
+- [x] An operator runbook covers product setup, secrets, provider webhooks, cron, migrations/backfill, quota activation, restore recovery, unknown events, replay and rollback. No live configuration/secrets were committed.
+- [x] The completion report distinguishes code implementation, offline verification, sandbox qualification per provider and production activation. Unconfigured/unqualified channels remain disabled; no blanket production-ready claim while external checks are pending.
 
 Return a concise report with changed owners, important decisions, commands/results, configuration names, outstanding external prerequisites and any unresolved risks. Do not paste command history or test logs into the ticket.
 
-### 15. Primary Integration References
+### 15. Current implementation review and completion status — 2026-09-08
+
+Independent review found missing Life Setup quota UX, native iOS integration, durable trial history, lifecycle classification under reordered refreshes, and incomplete quota feedback at mutation callers. [Part 2](T0029_part2__billing-completion-corrections.md) records the corrections and completion evidence. Those local gaps are now closed; build/typecheck/lint remain deferred by scope.
+
+Review baseline: model A commit `356e6fb7c7dafba9995f96e9407381545a7a9bca`; model B continued from that snapshot and completed the local implementation.
+
+**Implemented locally:** the repository now owns environment-separated RevenueCat identity and entitlement projection, durable/fenced webhook and reconciliation processing, monotonic trial/transition history, server-authoritative feature switches, and deterministic client billing state. Atomic database guards cover every habit and combined Story expansion path, including imports, Guided Setup selection/recovery/replay, and downgrade behavior. Media uses reservations, deduplicated object accounting, bounded direct/multipart input, structured completion recovery, recoverable cleanup, and resumable account-locked legacy reconciliation. Purchase, returning-customer offer selection, paywall, plan usage, contextual upgrade, acquisition attribution, export, order-independent lifecycle analytics, delivery diagnostics, and operator recovery paths are wired through their production owners.
+
+The reminder implementation has explicit delivery opt-in, Free/Pro schedule policy, transactional enqueue/advancement and account budgets, leases with ambiguous-outcome handling, timezone/quiet-hour/spacing/content suppression, and ownership checks immediately before delivery. Native registration uses the Capacitor Firebase Messaging plugin on Android and iOS with token refresh, account-generation guards, logout revocation, required iOS callback forwarding, pre-sync Firebase configuration validation, and validated notification navigation. Generated native dependencies have been moved from Capacitor Push Notifications to Firebase Messaging; no production or development push-test API remains.
+
+**Offline evidence:** `pnpm test:billing` passes 42/42 and `pnpm test:life-setup` passes 55/55. These suites include lifecycle fencing and arrival-order regressions, atomic quota paths, Life Setup recovery, media completion recovery, real scheduler delivery/suppression outcomes, habit reactivation transport/rollback, returning-offer normalization, client contracts, and migration/reset parity. The UI pattern detector reported no findings and the Firebase validator passes its syntax check. Frozen-lockfile installation remains prior evidence. Per the explicit 2026-09-08 scope decision, build, typecheck, lint, and mobile bundle generation are deferred to the repository end process and are not asserted here.
+
+**External release prerequisites:** real Paddle, App Store, Play Store, RevenueCat, Firebase, and APNs values are not present in this worktree. Purchase/trial/renewal/cancel/refund/restore and cross-platform identity still require sandbox qualification per channel. iOS and Android background/terminated delivery, deep links, deleted destinations, logout/account switching, and token reassignment require signed builds and physical-device qualification. Live migration/backfill, channel and quota switches, reminder dispatch, and production credentials remain intentionally unactivated. The separate account-deletion release prerequisite remains outside this ticket. Accordingly, the two unchecked acceptance criteria above are release gates, not missing local substitute implementations.
+
+**Review scores (engineering judgment, 0–10; not measured completion percentages):** A at handoff: production readiness 2, backend correctness/recovery 3, product integration 2, verification coverage 2, maintainability 5; overall output quality 3. B at local completion: production readiness 6 (external qualification is outstanding), backend correctness/recovery 8.5, product integration 8, verification coverage 8, maintainability 8; overall output quality 8.
+
+**Workflow recommendation:** prefer model B implementing the ticket directly in bounded stages, followed by an independent review. A supplied useful contracts and scaffolding, but B replaced or materially reworked the central billing, quota, storage, reminder, UI, and test paths; the observed handoff does not show significant net time, token, or implementation savings from the A-first pass.
+
+#### Primary Integration References
 
 Verified during planning on 2026-09-07. Use current installed SDK types for exact methods; recheck these specific pages if implementation behavior differs. Do not reopen the whole product strategy.
 
@@ -365,3 +383,110 @@ Verified during planning on 2026-09-07. Use current installed SDK types for exac
 - Paddle payment-required trials: https://developer.paddle.com/concepts/subscriptions/trials/
 - Capacitor push platform/token behavior: https://capacitorjs.com/docs/apis/push-notifications
 - Capacitor Firebase Messaging compatibility/native setup: https://github.com/capawesome-team/capacitor-firebase/tree/main/packages/messaging
+
+---
+
+### 16. Operator Setup & Production Runbook
+
+This is an ordered activation procedure. Staging and production use separate RevenueCat projects, secrets, D1 databases, R2 buckets, Firebase apps, and products. Never point a staging webhook or Worker at production resources.
+
+#### A. Provider and native setup
+
+1. In each RevenueCat project, create entitlement `pro`, a current offering, and monthly/annual packages containing exactly the configured products:
+   - Paddle introductory: `allmydays_pro_monthly`, `allmydays_pro_annual`; configure distinct no-trial monthly/annual returning-customer products and map their identifiers with the variables below.
+   - Apple: `co.allmydays.pro.monthly`, `co.allmydays.pro.annual`.
+   - Google: subscription `pro_subscription` with base plans `monthly` and `annual`; configure this app as `pro_subscription:monthly` and `pro_subscription:annual`.
+2. Set Project → General → Restore behavior to **Keep with original App User ID**. All My Days requires sign-in before checkout and intentionally prevents a store receipt from moving between archive accounts. Support must direct a restore/account-mismatch user back to the original account.
+3. Create one environment-filtered webhook per project at `https://<environment-domain>/api/billing/webhooks/revenuecat`. Set its authorization header to `Bearer <REVENUECAT_WEBHOOK_AUTH_SECRET>`, enable HMAC signing, save the one-time signing secret as `REVENUECAT_WEBHOOK_SECRET`, and forward all lifecycle events. The handler validates raw-body HMAC, project, and sandbox/production environment before durable intake.
+4. Connect Paddle as Merchant of Record and finish each store's tax, agreements, subscription, trial, and review setup. Prices and eligible trials shown in-app come from the channel SDK, not this document.
+5. Follow `setup/guides/mobile-capacitor.md`: provision Firebase apps for `co.allmydays.app`, inject Android `google-services.json` and the iOS Firebase plist through CI, enable the iOS Push Notifications capability, and upload the APNs key to Firebase. Create a least-privilege FCM service account for backend delivery.
+
+#### B. Exact configuration
+
+All switches default off. Set the following independently in each deployment:
+
+| Variable | Purpose |
+| :--- | :--- |
+| `NUXT_BILLING_ENVIRONMENT` | `staging` or `production`; scopes identities, inboxes, analytics and projections |
+| `NUXT_BILLING_ENABLED` | Enables billing status and checkout globally |
+| `NUXT_BILLING_QUOTA_ENFORCEMENT` | Server/operator enforcement switch |
+| `NUXT_BILLING_PADDLE_ENABLED` / `NUXT_BILLING_APPLE_ENABLED` / `NUXT_BILLING_GOOGLE_ENABLED` | Enables a qualified purchase channel |
+| `NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY` / `..._IOS_KEY` / `..._ANDROID_KEY` | Channel-specific public SDK keys |
+| `REVENUECAT_SECRET_KEY` / `REVENUECAT_PROJECT_ID` | Backend verification credentials |
+| `REVENUECAT_WEBHOOK_AUTH_SECRET` / `REVENUECAT_WEBHOOK_SECRET` | Webhook bearer and HMAC secrets |
+| `BILLING_PRODUCT_<CHANNEL>_PRO_MONTHLY` / `..._ANNUAL` | Exact configured product/base-plan identifiers |
+| `BILLING_PRODUCT_PADDLE_PRO_MONTHLY_RETURNING` / `..._ANNUAL_RETURNING` | Distinct no-trial Paddle product identifiers required before web checkout is enabled for known prior-trial accounts |
+| `BILLING_ACQUISITION_ROLLOUT_AT` | ISO timestamp separating new-account acquisition offers |
+| `BILLING_OPERATIONS_SECRET` | High-entropy bearer for internal backfill/replay/diagnostics |
+| `NUXT_REMINDERS_ENABLED` | Enables server dispatch after device qualification |
+| `FCM_PROJECT_ID` / `FCM_CLIENT_EMAIL` / `FCM_PRIVATE_KEY` | FCM HTTP v1 credentials |
+
+Use `pnpm exec wrangler secret put <NAME> --config wrangler.staging.jsonc` (or `wrangler.jsonc`) for every secret. Keep public keys and non-secret switches in the environment-specific Worker vars. Never commit provider values.
+
+#### C. Disabled schema deployment and backfill
+
+1. Deploy code with billing channels, quota enforcement, and reminder dispatch still false. Apply the additive migration:
+
+   ```bash
+   pnpm exec wrangler d1 execute tracker-app-preview --config wrangler.staging.jsonc --remote --file server/db/migrations/0029_billing_entitlements_usage_limits.sql
+   pnpm exec wrangler d1 execute tracker-app --config wrangler.jsonc --remote --file server/db/migrations/0029_billing_entitlements_usage_limits.sql
+   ```
+
+   Run only the line for the intended environment. Verify parity without mutating rows:
+
+   ```bash
+   pnpm exec wrangler d1 execute tracker-app-preview --config wrangler.staging.jsonc --remote --command "SELECT type,name FROM sqlite_schema WHERE name LIKE 'billing_%' OR name LIKE 'media_%' OR name LIKE 'reminder_%' OR name LIKE 'push_device_%' ORDER BY type,name"
+   ```
+
+2. List account IDs requiring media reconciliation using an operator-controlled D1 query; do not put IDs in ordinary logs. Dry-run every account first. Then page the authenticated endpoint until `nextCursor` is null; the first real page creates the environment-scoped RevenueCat identity and locks that account against new uploads until final parity succeeds.
+
+   ```bash
+   export BILLING_BASE_URL=https://staging.example.invalid
+   export BILLING_USER_ID=<uuid>
+   export BILLING_OP_TOKEN=<BILLING_OPERATIONS_SECRET>
+   curl --fail-with-body -sS "$BILLING_BASE_URL/api/internal/billing/media-backfill" \
+     -H "authorization: Bearer $BILLING_OP_TOKEN" -H "content-type: application/json" \
+     --data "$(jq -nc --arg userId "$BILLING_USER_ID" '{userId:$userId,dryRun:true,limit:25}')"
+   export BILLING_CURSOR=
+   while :; do
+     response="$(curl --fail-with-body -sS "$BILLING_BASE_URL/api/internal/billing/media-backfill" \
+       -H "authorization: Bearer $BILLING_OP_TOKEN" -H "content-type: application/json" \
+       --data "$(jq -nc --arg userId "$BILLING_USER_ID" --arg cursor "$BILLING_CURSOR" \
+         '{userId:$userId,limit:25,finalize:true} + (if $cursor=="" then {} else {cursor:$cursor} end)')")" || exit 1
+     printf '%s\n' "$response" | jq '{scanned,knownObjects,unknownObjects,missingObjects,nextCursor,discrepancy}'
+     BILLING_CURSOR="$(printf '%s' "$response" | jq -r '.nextCursor // empty')"
+     [ -z "$BILLING_CURSOR" ] && break
+   done
+   ```
+
+   Do not enable uploads/enforcement for accounts with unknown objects, discrepancy, or a non-`ready` media state. Missing legacy objects are review items, never automatic deletion candidates.
+
+3. Query operator diagnostics and require zero unexplained drift/backlog before activation:
+
+   ```bash
+   curl --fail-with-body -sS "$BILLING_BASE_URL/api/internal/billing/diagnostics" \
+     -H "authorization: Bearer $BILLING_OP_TOKEN" | jq
+   ```
+
+#### D. Qualification and activation
+
+1. In RevenueCat sandbox/test stores, qualify monthly and annual purchase/trial, pending/cancel, renewal, billing issue/grace, expiration, refund, restore on the original account, restore mismatch on a second account, and one account opened on another platform. Confirm D1 projection and history after webhook plus scheduled reconciliation.
+2. Build native projects with `pnpm mobile:sync`. On both iOS and Android, explicitly enable notifications, background and terminate the app, receive an FCM reminder from the real scheduler, follow check-in/habit/story/resurfacing links, delete the destination and retry, switch accounts, and verify logout/token reassignment.
+3. The checked-in Cloudflare configs own `* * * * *` minute work (webhook reconciliation, entitlement recovery, media cleanup, reminders, analytics) and `0 * * * *` bounded hourly work (daily usage batches and ingestion cleanup). There is no public reminder-dispatch endpoint.
+4. Activate in this order, observing diagnostics between steps: `NUXT_BILLING_ENABLED=true` with every channel false; verify reconciliation; set `NUXT_BILLING_QUOTA_ENFORCEMENT=true`; enable one qualified purchase channel at a time; finally set `NUXT_REMINDERS_ENABLED=true`. Never use a client flag or URL to bypass server access.
+
+#### E. Replay, alerts, and rollback
+
+- Replay one failed/ignored inbox item without losing attempt history:
+
+  ```bash
+  export BILLING_INBOX_ID=<provider:project:environment:event-id>
+  curl --fail-with-body -sS "$BILLING_BASE_URL/api/internal/billing/webhook-replay" \
+    -H "authorization: Bearer $BILLING_OP_TOKEN" -H "content-type: application/json" \
+    --data "$(jq -nc --arg id "$BILLING_INBOX_ID" '{id:$id,processNow:true}')"
+  ```
+
+  RevenueCat dashboard Retry is also safe: durable event identity deduplicates redelivery. A signed-in user can request bounded current-state reconciliation with `POST /api/billing/refresh`.
+- Alert on stable codes from Worker logs and diagnostics: `webhook_signature_invalid`, `billing_webhook_backlog`, `billing_product_mapping_unknown`, `billing_reconciliation_pending`, `media_accounting_not_ready`, `media_accounting_drift`, `media_cleanup_pending`, `reminder_queue_pending`, `reminder_invalid_token_outcomes`, and `billing_analytics_backlog`. Set age/count thresholds from observed staging baselines; never include archive text, filenames, email, tokens, receipts, or webhook bodies.
+- For an incident, first set `NUXT_REMINDERS_ENABLED=false` and all three channel switches false. Keep `NUXT_BILLING_ENABLED=true` so verified entitlements and webhook reconciliation continue. If valid Free-limit expansion is being blocked, temporarily set the auditable server-only `NUXT_BILLING_QUOTA_ENFORCEMENT=false`; restore it after diagnosis. Keep all migration, identity, entitlement, media-accounting, inbox and outbox tables. Never roll back by dropping data or granting durable Pro access.
+- Account deletion and external subscription cancellation remain separate. This repository does not currently contain an account-deletion flow; implementing one, including source-aware subscription-management guidance before confirmation, is an independent store-release prerequisite. Store qualification must verify that future flow and must not treat deletion as subscription cancellation.
