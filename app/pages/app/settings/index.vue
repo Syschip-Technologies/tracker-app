@@ -57,6 +57,8 @@ const confirmSignOut = async () => {
       </MobileRowGroup>
 
       <MobileRowGroup label="Account">
+        <MobileListRow title="Plan & Usage" icon="i-lucide-sparkles" icon-style="plain" :to="destination('/app/settings/billing')" />
+        <MobileListRow title="Reminders" icon="i-lucide-clock" icon-style="plain" :to="destination('/app/settings/reminders')" />
         <MobileListRow v-if="showNotifications" title="Notifications" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
         <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>

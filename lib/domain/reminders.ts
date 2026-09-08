@@ -1,0 +1,179 @@
+import { z } from 'zod';
+import {
+  CalendarDate,
+  Time,
+  fromDate,
+  getDayOfWeek,
+  toCalendarDateTime,
+  toZoned
+} from '@internationalized/date';
+
+export const REMINDER_KINDS = ['checkin', 'weekly_reflection', 'custom', 'habit', 'resurfacing'] as const;
+export type ReminderKind = typeof REMINDER_KINDS[number];
+export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story'] as const;
+export type ReminderDestination = typeof REMINDER_DESTINATIONS[number];
+
+export const QUIET_HOURS_START_HOUR = 22; // 10:00 PM
+export const QUIET_HOURS_END_HOUR = 8;    // 8:00 AM
+export const MAX_DAILY_DELIVERIES_BUDGET = 3;
+export const MIN_DELIVERY_SPACING_MS = 60 * 60 * 1000; // 60 minutes
+
+export const reminderScheduleSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1),
+  kind: z.enum(REMINDER_KINDS),
+  habitId: z.string().nullable().optional(),
+  title: z.string().nullable().optional(),
+  destination: z.enum(REMINDER_DESTINATIONS),
+  time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
+  daysOfWeek: z.array(z.number().int().min(0).max(6)),
+  timezone: z.string().min(1),
+  enabled: z.boolean(),
+  pausedDueToDowngrade: z.boolean(),
+  revision: z.number().int().positive(),
+  nextDueUtc: z.string(),
+  lastDeliveredAt: z.string().nullable().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+export type ReminderSchedule = z.infer<typeof reminderScheduleSchema>;
+
+export const reminderAccountSettingsSchema = z.object({
+  deliveryOptIn: z.boolean(),
+  timezone: z.string().min(1),
+  legacyMigratedAt: z.string().nullable()
+});
+export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
+
+export const reminderOutboxPayloadSchema = z.object({
+  version: z.literal(1),
+  kind: z.enum(REMINDER_KINDS),
+  destination: z.enum(REMINDER_DESTINATIONS),
+  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone']).nullable().default(null),
+  opaqueRecordId: z.string().min(1).max(200).nullable(),
+  occurrenceId: z.string().uuid(),
+  scheduleRefs: z.array(z.object({
+    id: z.string().min(1),
+    revision: z.number().int().positive()
+  })).min(1).max(20),
+  resurfacingKey: z.string().min(1).max(500).nullable()
+});
+export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
+
+export const reminderNotificationDataSchema = z.object({
+  destination: z.enum(REMINDER_DESTINATIONS),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  recordId: z.string().max(200),
+  occurrenceId: z.string().uuid(),
+  kind: z.enum(REMINDER_KINDS),
+  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone']).or(z.literal(''))
+});
+export type ReminderNotificationData = z.infer<typeof reminderNotificationDataSchema>;
+
+/**
+ * Checks if a 24-hour time string ("HH:mm") falls within quiet hours (22:00 to 08:00).
+ */
+export function isTimeInQuietHours(timeStr: string): boolean {
+  const [hourStr] = timeStr.split(':');
+  const hour = Number.parseInt(hourStr || '0', 10);
+  return hour >= QUIET_HOURS_START_HOUR || hour < QUIET_HOURS_END_HOUR;
+}
+
+/**
+ * Validates whether a time string is allowed for reminder configuration.
+ */
+export function validateScheduleTime(timeStr: string): { valid: boolean; error?: string } {
+  if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr)) {
+    return { valid: false, error: 'Time must be in HH:mm 24-hour format.' };
+  }
+  if (isTimeInQuietHours(timeStr)) {
+    return {
+      valid: false,
+      error: 'Quiet hours are 22:00 to 08:00. Please select a time between 08:00 and 21:59.'
+    };
+  }
+  return { valid: true };
+}
+
+export function isValidReminderTimezone(timezone: string): boolean {
+  try {
+    fromDate(new Date(0), timezone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Calculates the next UTC instant when a schedule is due.
+ * timeStr: "HH:mm" in schedule's timezone
+ * daysOfWeek: array of integers (0 = Sunday, 1 = Monday, ..., 6 = Saturday)
+ * timezone: IANA timezone string (e.g. "America/New_York", "UTC")
+ */
+export function calculateNextDueUtc(
+  timeStr: string,
+  daysOfWeek: number[],
+  timezone: string,
+  now = new Date()
+): string {
+  const [hourStr, minuteStr] = timeStr.split(':');
+  const targetHour = Number.parseInt(hourStr!, 10);
+  const targetMinute = Number.parseInt(minuteStr!, 10);
+  const daysSet = new Set(daysOfWeek.length > 0 ? daysOfWeek : [0, 1, 2, 3, 4, 5, 6]);
+
+  let localDate: CalendarDate;
+  try {
+    const localNow = fromDate(now, timezone);
+    localDate = new CalendarDate(localNow.year, localNow.month, localNow.day);
+  } catch {
+    throw new RangeError('Invalid IANA timezone');
+  }
+
+  for (let dayOffset = 0; dayOffset <= 14; dayOffset += 1) {
+    const date = localDate.add({ days: dayOffset });
+    if (!daysSet.has(getDayOfWeek(date, 'en-US', 'sun'))) continue;
+    const localDateTime = toCalendarDateTime(date, new Time(targetHour, targetMinute));
+    // "compatible" advances nonexistent spring-forward times and chooses the first
+    // occurrence of repeated fall-back times, so each logical occurrence is unique.
+    const candidate = toZoned(localDateTime, timezone, 'compatible').toDate();
+    if (candidate.getTime() > now.getTime() + 5000) return candidate.toISOString();
+  }
+
+  throw new RangeError('Could not calculate the next reminder occurrence');
+}
+
+export function localDateKey(now: Date, timezone: string): string {
+  const local = fromDate(now, timezone);
+  return `${String(local.year).padStart(4, '0')}-${String(local.month).padStart(2, '0')}-${String(local.day).padStart(2, '0')}`;
+}
+
+/**
+ * Evaluates whether a new notification can be delivered according to the account-wide budget.
+ */
+export function canDeliverNotification(
+  lastDeliveredAt: string | null | undefined,
+  deliveriesTodayCount: number,
+  now = new Date()
+): { allowed: boolean; reason?: string } {
+  if (deliveriesTodayCount >= MAX_DAILY_DELIVERIES_BUDGET) {
+    return {
+      allowed: false,
+      reason: `Daily delivery budget of ${MAX_DAILY_DELIVERIES_BUDGET} reached.`
+    };
+  }
+
+  if (lastDeliveredAt) {
+    const lastDeliveredTime = new Date(lastDeliveredAt).getTime();
+    if (now.getTime() - lastDeliveredTime < MIN_DELIVERY_SPACING_MS) {
+      return {
+        allowed: false,
+        reason: 'Minimum 60-minute spacing between notifications required.'
+      };
+    }
+  }
+
+  return { allowed: true };
+}

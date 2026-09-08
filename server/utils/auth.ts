@@ -114,6 +114,21 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
 }
 
+/** Provider-verified account creation time for acquisition eligibility. Failure is
+ * intentionally represented as null so unknown-age accounts never receive it. */
+export async function getVerifiedAccountCreatedAt(event: H3Event, expectedUserId: string) {
+  try {
+    const supabase = await serverSupabaseClient(event);
+    const token = getBearerToken(event) ?? undefined;
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || data.user?.id !== expectedUserId || !data.user.created_at) return null;
+    const timestamp = Date.parse(data.user.created_at);
+    return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function isDemoRequest(event: H3Event): Promise<boolean> {
   const meta = getRequestAuth(event);
   if (meta) return meta.isDemo;

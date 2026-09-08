@@ -1,16 +1,42 @@
 import { expireStoryIngestionDrafts } from '~~/server/db/repositories/storyIngestion';
+import { syncBillingRuntimeProjection } from '~~/server/db/repositories/billing';
+import { processDueRevenueCatInboxEvents, reconcileDueEntitlements } from '~~/server/utils/billingReconciliation';
+import { runMediaCleanupSweep } from '~~/server/utils/mediaCleanup';
+import { evaluateAndDispatchReminders } from '~~/server/utils/reminderScheduler';
+import { deliverDueBillingAnalytics, enqueueDailyBillingUsage } from '~~/server/utils/billingAnalyticsDelivery';
+
+async function runMinuteWork() {
+  await syncBillingRuntimeProjection();
+  const results = await Promise.allSettled([
+    processDueRevenueCatInboxEvents(20),
+    reconcileDueEntitlements(10),
+    runMediaCleanupSweep(20),
+    evaluateAndDispatchReminders(),
+    deliverDueBillingAnalytics(25)
+  ]);
+  const failures = results.filter(result => result.status === 'rejected');
+  if (failures.length) {
+    console.error('[scheduled-work] minute_tick_failed', { code: 'scheduled_work_failed', failures: failures.length });
+  }
+}
 
 export default defineNitroPlugin((nitroApp) => {
-  nitroApp.hooks.hook('cloudflare:scheduled', ({ context }) => {
-    context.waitUntil(expireStoryIngestionDrafts()
-      .then((count) => {
-        if (count > 0) console.info('[story-ingestion] cleanup_completed', { operation: 'cleanup', count });
-      })
-      .catch((error) => {
-        console.error('[story-ingestion] cleanup_failed', {
-          operation: 'cleanup',
-          code: String((error as Error)?.name ?? 'unknown')
-        });
-      }));
+  nitroApp.hooks.hook('cloudflare:scheduled', ({ controller, context }) => {
+    if (controller.cron === '* * * * *') {
+      context.waitUntil(runMinuteWork());
+    }
+    if (controller.cron === '0 * * * *') {
+      context.waitUntil(enqueueDailyBillingUsage(100));
+      context.waitUntil(expireStoryIngestionDrafts()
+        .then((count) => {
+          if (count > 0) console.info('[story-ingestion] cleanup_completed', { operation: 'cleanup', count });
+        })
+        .catch((error) => {
+          console.error('[story-ingestion] cleanup_failed', {
+            operation: 'cleanup',
+            code: String((error as Error)?.name ?? 'unknown')
+          });
+        }));
+    }
   });
 });

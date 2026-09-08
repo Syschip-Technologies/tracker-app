@@ -12,11 +12,14 @@ import { dateKeySchema } from '~~/lib/domain/appData'
 import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { getEnabledJournalStatusSeries } from '~~/lib/domain/journal'
 
-type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'notifications'
+import PlanUsageCard from '~/components/billing/PlanUsageCard.vue'
+import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue'
+
+type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile' | 'billing' | 'reminders' | 'notifications'
 
 definePageMeta({
   appView: 'settings',
-  validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'notifications'].includes(String(route.params.section))
+  validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'billing', 'reminders', 'notifications'].includes(String(route.params.section))
 })
 
 const route = useRoute()
@@ -27,6 +30,8 @@ const title = computed(() => ({
   habits: 'Habits',
   story: 'My Story',
   profile: 'Profile',
+  billing: 'Plan & Usage',
+  reminders: 'Reminders',
   notifications: 'Notifications'
 })[section.value])
 
@@ -248,11 +253,9 @@ watch(statusSettings.series, (items) => {
 
 // Native push controls are intentionally isolated from the unused daily reminder fields.
 const push = usePushRegistration()
-const appApi = useAppApi()
 const pushPermission = ref<'prompt' | 'granted' | 'denied' | 'unknown'>('unknown')
 const pushMessage = ref<string | null>(null)
 const pushTone = ref<'neutral' | 'success' | 'error'>('neutral')
-const testingPush = ref(false)
 
 const refreshPushPermission = async () => {
   if (!isNative.value) {
@@ -283,26 +286,6 @@ const registerPush = async () => {
         ? 'Notifications are blocked in system settings.'
         : (result?.message || 'Could not register this device.')
     void haptics.error()
-  }
-}
-
-const testPush = async () => {
-  testingPush.value = true
-  pushMessage.value = null
-  try {
-    const result = await appApi.fetchApi<{ ok: boolean; sent: number; attempted: number; disabled?: boolean }>('/api/native/push-test', {
-      method: 'POST',
-      body: { title: 'All My Days test', body: 'Push notifications are connected.' }
-    })
-    pushTone.value = result.ok ? 'success' : 'error'
-    pushMessage.value = result.ok ? 'Test notification sent.' : (result.disabled ? 'Push delivery is not configured for this environment.' : 'No registered device accepted the test.')
-    void (result.ok ? haptics.success() : haptics.error())
-  } catch {
-    pushTone.value = 'error'
-    pushMessage.value = 'Could not send a test notification.'
-    void haptics.error()
-  } finally {
-    testingPush.value = false
   }
 }
 
@@ -461,6 +444,14 @@ onMounted(() => {
         <UAlert v-if="profileError" color="error" variant="soft" :title="profileError" />
       </template>
 
+      <template v-else-if="section === 'billing'">
+        <PlanUsageCard />
+      </template>
+
+      <template v-else-if="section === 'reminders'">
+        <RemindersSettingsCard />
+      </template>
+
       <template v-else-if="section === 'notifications'">
         <div v-if="!isNative && !isPreview" class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]">
           <UIcon name="i-lucide-smartphone" class="size-8" />
@@ -478,9 +469,6 @@ onMounted(() => {
               <UButton color="primary" :variant="pushPermission === 'granted' ? 'soft' : 'solid'" :loading="push.registering.value" @click="registerPush">
                 {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
               </UButton>
-            </MobileSettingsControlRow>
-            <MobileSettingsControlRow title="Delivery test">
-              <UButton color="neutral" variant="soft" :loading="testingPush" :disabled="pushPermission !== 'granted'" @click="testPush">Send test</UButton>
             </MobileSettingsControlRow>
           </MobileRowGroup>
           <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />

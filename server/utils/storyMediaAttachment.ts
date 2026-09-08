@@ -12,6 +12,7 @@ import {
   MEDIA_MAX_DIMENSION_PX,
   MEDIA_PREVIEW_MAX_BYTES
 } from '~~/lib/domain/media';
+import { removeOrphanedMediaAllocation } from '~~/server/utils/reservedMultipartUpload';
 
 const BodySchema = z.object({
   mediaId: z.string().min(1),
@@ -52,7 +53,7 @@ export async function parseStoryMediaAttachment(event: H3Event, userId: string) 
   const thumbBytes = thumbHead?.size ?? null;
 
   const cleanupUploads = async () => {
-    await blob.delete([parsed.originalPathname, parsed.thumbPathname]).catch(() => {});
+    await removeOrphanedMediaAllocation(userId, parsed.mediaId).catch(() => undefined);
   };
 
   if (!originalType || !thumbType) {

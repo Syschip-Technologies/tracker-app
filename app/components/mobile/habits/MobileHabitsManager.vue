@@ -6,6 +6,7 @@ const emit = defineEmits<{ add: [] }>()
 const manager = useHabitsManager()
 const habitsApi = useHabitsApi()
 const toast = useToast()
+const billingPaywall = useBillingPaywall()
 const { openEdit: openEditHabit } = useAddHabit()
 
 const draftOrder = ref<Habit[]>([])
@@ -62,14 +63,16 @@ async function remove() {
 
 async function restore(habit: Habit) {
   restoringId.value = habit.id
-  const snapshot = habitsApi.items.value.slice()
-  habitsApi.items.value = snapshot.map((item) => item.id === habit.id ? { ...item, archivedAt: null } : item)
   try {
-    await $fetch(`/api/habits/${habit.id}`, { method: 'PUT', body: { archivedAt: null } })
+    await manager.restoreHabit(habit.id)
     toast.add({ title: 'Habit restored', color: 'success' })
-  } catch {
-    habitsApi.items.value = snapshot
-    toast.add({ title: 'Habit not restored', color: 'error' })
+  } catch (error) {
+    const problem = billingPaywall.handleMutationError(error)
+    toast.add({
+      title: problem?.code === 'quota_exceeded' ? 'Habit allowance reached' : 'Habit not restored',
+      description: problem?.message ?? 'Try again when your connection is stable.',
+      color: problem?.code === 'quota_exceeded' ? 'warning' : 'error'
+    })
   } finally {
     restoringId.value = null
   }
