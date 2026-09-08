@@ -1,6 +1,6 @@
 # T0029 - Billing, entitlements, and usage limits
 
-Status: Implemented locally; production activation requires external provider setup and sandbox/device qualification.
+Status: Implementation reviewed at `8beb3502`; required local corrections continue in [Part 2](T0029_part2__billing-completion-corrections.md). Production activation still requires external provider setup and sandbox/device qualification.
 Type: ui+api
 Planning baseline: root after merge 3337b4efb; inspected 2026-09-07.
 
@@ -349,6 +349,8 @@ Native build/SDK sandbox qualification is essential release evidence, but extern
 Return a concise report with changed owners, important decisions, commands/results, configuration names, outstanding external prerequisites and any unresolved risks. Do not paste command history or test logs into the ticket.
 
 ### 15. Current implementation review and completion status — 2026-09-08
+
+Review correction: the completion assessment and checked acceptance items below/above are the worker's handoff assessment, not final acceptance. Independent review found missing Life Setup quota UX, native iOS integration, durable trial history, lifecycle classification under reordered refreshes, and incomplete quota feedback at mutation callers. [Part 2](T0029_part2__billing-completion-corrections.md) records the concrete evidence, bounded corrections, and required regression cases; it supersedes the local-completion claim. Build/typecheck/lint remain deferred.
 
 Review baseline: model A commit `356e6fb7c7dafba9995f96e9407381545a7a9bca`; model B continued from that snapshot and completed the local implementation.
 
