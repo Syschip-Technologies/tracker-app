@@ -44,7 +44,7 @@ const emit = defineEmits<{ dismissExample: []; clearEntry: []; returnExternal: [
 
 const today = computed(() => todayKey())
 const addSheetOpen = ref(false)
-const searchSheetOpen = ref(false)
+const searchOpen = ref(false)
 const lifeArcOpen = ref(false)
 const editorOpen = ref(false)
 const editorKind = ref<MobileStoryEditorKind>('memory')
@@ -64,7 +64,6 @@ const deleteOpen = ref(false)
 const deleting = ref(false)
 const visibleRows = ref(100)
 const density = ref<StoryTimelineDensity>('compact')
-const searchQuery = ref('')
 const birthDateDraft = ref('')
 const setupError = ref('')
 const toast = useToast()
@@ -130,17 +129,6 @@ const timelineYears = computed(() => {
   const oldest = Number((props.birthDate ?? today.value).slice(0, 4))
   return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index)
 })
-const searchDateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-const formatSearchDate = (dateKey: string) => searchDateFormatter.format(new Date(`${dateKey}T00:00:00.000Z`))
-const filteredResults = computed(() => {
-  const query = searchQuery.value.trim().toLocaleLowerCase()
-  if (!query) return []
-  return [
-    ...props.events.filter(item => `${item.title} ${item.description ?? ''}`.toLocaleLowerCase().includes(query)).map(item => ({ kind: 'memory' as const, item, date: item.eventDate })),
-    ...props.phases.filter(item => `${item.title} ${item.description ?? ''}`.toLocaleLowerCase().includes(query)).map(item => ({ kind: 'phase' as const, item, date: item.startDate }))
-  ].sort((left, right) => right.date.localeCompare(left.date))
-})
-
 const selectedCategory = computed(() => selection.value ? resolveStoryCategory(props.categories, selection.value.item.categoryId) : null)
 const usedCategoryIds = computed(() => [...new Set([...props.events, ...props.phases].flatMap(item => item.categoryId ? [item.categoryId] : []))])
 const selectedColor = computed(() => selection.value
@@ -152,7 +140,7 @@ function selectItem(next: Exclude<MobileStorySelection, null>, readonly = false,
   selectionReadonly.value = readonly
   detailReturnsExternal.value = returnExternal
   detailOpen.value = true
-  searchSheetOpen.value = false
+  searchOpen.value = false
 }
 
 function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryPhase | null = null, date = today.value, draft?: { title?: string; description?: string | null }, returnExternal = false) {
@@ -289,7 +277,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
       :progress-label="headerProgressLabel"
       @density="setDensity(density === 'compact' ? 'expanded' : 'compact')"
       @add="addSheetOpen = true"
-      @search="searchSheetOpen = true"
+      @search="searchOpen = true"
       @life="lifeArcOpen = true"
     />
 
@@ -352,26 +340,11 @@ onBeforeUnmount(() => loadObserver?.disconnect())
       </div>
     </MobileBottomSheet>
 
-    <MobileBottomSheet v-model:open="searchSheetOpen" title="Search My Story" :avoid-tab-bar="false" roomy-bottom>
-      <div class="space-y-3 pt-2">
-        <UInput v-model="searchQuery" autofocus size="lg" :icon="searchQuery ? undefined : 'i-lucide-search'" placeholder="Search memories and phases..." class="w-full" />
-        <div v-if="filteredResults.length" class="mobile-group">
-          <MobileActionRow v-for="result in filteredResults" :key="`${result.kind}:${result.item.id}`" :title="result.item.title" :description="`${result.kind === 'memory' ? 'Memory' : 'Phase'} · ${formatSearchDate(result.date)}`" @click="selectItem(result)">
-            <template #leading><span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: `var(--story-phase-${storyCategoryColorKey(categories, result.item.categoryId, result.item.colorKey)}-500)` }" /></template>
-          </MobileActionRow>
-        </div>
-        <div v-else-if="searchQuery" class="py-10 text-center">
-          <UIcon name="i-lucide-search-x" class="mx-auto size-6 text-[color:var(--mobile-ledger-muted)]" />
-          <p class="mt-2 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">No matches found</p>
-          <p class="mt-1 text-xs text-[color:var(--mobile-ledger-muted)]">Try a different word or phrase.</p>
-        </div>
-        <p v-else class="px-2 py-8 text-center text-sm leading-relaxed text-[color:var(--mobile-ledger-muted)]">Search titles and descriptions across your memories and phases.</p>
-      </div>
-    </MobileBottomSheet>
+    <MobileStorySearch v-model:open="searchOpen" :events="events" :phases="phases" :categories="categories" @select="selectItem" />
 
     <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" @edit="openEditor(selection.kind, selection.item)" @delete="deleteOpen = true" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
-    <MobileStoryLifeArc v-if="birthDate" v-model:open="lifeArcOpen" :birth-date="birthDate" :today-date="today" :lifespan-years="lifespanYears" :phases="phases" :events="events" :categories="categories" :show-stats="showStats" @phase="lifeArcOpen = false; selectItem({ kind: 'phase', item: $event })" @memory="lifeArcOpen = false; selectItem({ kind: 'memory', item: $event })" />
+    <MobileStoryLifeArc v-if="birthDate" v-model:open="lifeArcOpen" :birth-date="birthDate" :today-date="today" :lifespan-years="lifespanYears" :phases="phases" :events="events" :categories="categories" :show-stats="showStats" @phase="lifeArcOpen = false; selectItem({ kind: 'phase', item: $event })" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>
 </template>
