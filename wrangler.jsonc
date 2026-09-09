@@ -14,8 +14,8 @@
   "vars": {
     "NUXT_PUBLIC_APP_ENV": "production",
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "true",
-    "NUXT_ACCOUNT_EXPORTS_ENABLED": "false",
-    "NUXT_ACCOUNT_DELETION_ENABLED": "false"
+    "NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED": "false",
+    "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false"
   },
 
   "compatibility_date": "2025-04-25",

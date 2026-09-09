@@ -63,6 +63,35 @@ function toReadableStream(chunks: AsyncIterable<Uint8Array>) {
   });
 }
 
+function toFixedLengthStream(chunks: AsyncIterable<Uint8Array>, byteSize: number) {
+  const FixedLengthStream = (globalThis as any).FixedLengthStream as
+    | (new (expectedLength: number) => { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> })
+    | undefined;
+  if (!FixedLengthStream) throw new Error('archive_fixed_length_stream_unavailable');
+  const stream = new FixedLengthStream(byteSize);
+  const writer = stream.writable.getWriter();
+  const completion = (async () => {
+    let written = 0;
+    try {
+      for await (const chunk of chunks) {
+        written += chunk.byteLength;
+        if (written > byteSize) throw new Error('archive_source_size_mismatch');
+        await writer.write(chunk);
+      }
+      if (written !== byteSize) throw new Error('archive_source_size_mismatch');
+      await writer.close();
+    } catch (error) {
+      await writer.abort(error).catch(() => undefined);
+      throw error;
+    }
+  })();
+  return {
+    body: stream.readable,
+    completion,
+    abort: async (error: unknown) => await writer.abort(error).catch(() => undefined)
+  };
+}
+
 async function collectStagedObject(chunks: AsyncIterable<Uint8Array>) {
   const parts: Uint8Array[] = [];
   let size = 0;
@@ -157,12 +186,23 @@ const productionStorage: AccountArchiveStorage = {
       ? bucket.resumeMultipartUpload(pathname, uploadId)
       : await blob.resumeMultipartUpload(pathname, uploadId);
     if (!upload) throw new Error('archive_multipart_unavailable');
-    const body = toReadableStream(chunks);
     const timeoutMs = Math.min(8 * 60_000, Math.max(
       STORAGE_TIMEOUT_MS,
       Math.ceil(byteSize / (1024 * 1024)) * 2_000
     ));
-    const result = await withDeadline(upload.uploadPart(partNumber, body), 'multipart_part', timeoutMs);
+    const fixed = bucket ? toFixedLengthStream(chunks, byteSize) : null;
+    let result: any;
+    try {
+      const uploaded = withDeadline(
+        Promise.resolve().then(() => upload.uploadPart(partNumber, fixed?.body ?? toReadableStream(chunks))),
+        'multipart_part',
+        timeoutMs
+      );
+      [result] = await Promise.all([uploaded, fixed?.completion ?? Promise.resolve()]);
+    } catch (error) {
+      await fixed?.abort(error);
+      throw error;
+    }
     const etag = String(result?.etag || result?.entityTag || '');
     if (!etag) throw new Error('archive_multipart_part_invalid');
     return { partNumber, etag };

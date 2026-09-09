@@ -13,9 +13,12 @@ export default defineEventHandler((event) => {
   const needsAccountDataSecret = !process.env.ACCOUNT_DATA_OPERATIONS_SECRET
   const needsAccountDeletionHmacSecret = !process.env.ACCOUNT_DELETION_HMAC_SECRET
   const needsMediaUploadSecret = !process.env.MEDIA_UPLOAD_SESSION_SECRET
+  const needsAccountExportsFlag = !process.env.NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED
+  const needsAccountDeletionFlag = !process.env.NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED
 
   if (!needsSupabaseUrl && !needsSupabaseKey && !needsSupabaseServiceKey
-    && !needsAccountDataSecret && !needsAccountDeletionHmacSecret && !needsMediaUploadSecret) {
+    && !needsAccountDataSecret && !needsAccountDeletionHmacSecret && !needsMediaUploadSecret
+    && !needsAccountExportsFlag && !needsAccountDeletionFlag) {
     return
   }
 
@@ -34,6 +37,8 @@ export default defineEventHandler((event) => {
   const accountDataOperationsSecret = platformEnv.ACCOUNT_DATA_OPERATIONS_SECRET
   const accountDeletionHmacSecret = platformEnv.ACCOUNT_DELETION_HMAC_SECRET
   const mediaUploadSessionSecret = platformEnv.MEDIA_UPLOAD_SESSION_SECRET
+  const accountExportsFlag = platformEnv.NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED
+  const accountDeletionFlag = platformEnv.NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED
 
   if (needsSupabaseUrl && typeof supabaseUrl === 'string' && supabaseUrl) {
     process.env.SUPABASE_URL = supabaseUrl
@@ -54,5 +59,11 @@ export default defineEventHandler((event) => {
   }
   if (needsMediaUploadSecret && typeof mediaUploadSessionSecret === 'string' && mediaUploadSessionSecret) {
     process.env.MEDIA_UPLOAD_SESSION_SECRET = mediaUploadSessionSecret
+  }
+  if (needsAccountExportsFlag && typeof accountExportsFlag === 'string' && accountExportsFlag) {
+    process.env.NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED = accountExportsFlag
+  }
+  if (needsAccountDeletionFlag && typeof accountDeletionFlag === 'string' && accountDeletionFlag) {
+    process.env.NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED = accountDeletionFlag
   }
 })

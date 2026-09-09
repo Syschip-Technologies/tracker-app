@@ -1,3 +1,8 @@
+import {
+  ACCOUNT_DATA_DELETION_ENV,
+  ACCOUNT_DATA_EXPORTS_ENV
+} from '~~/lib/config/accountDataRuntime'
+
 export default defineEventHandler((event) => {
   const needsSupabaseUrl = !process.env.SUPABASE_URL
   const needsSupabaseKey = !process.env.SUPABASE_KEY && !process.env.SUPABASE_ANON_KEY
@@ -5,9 +10,12 @@ export default defineEventHandler((event) => {
   const needsAccountDataSecret = !process.env.ACCOUNT_DATA_OPERATIONS_SECRET
   const needsAccountDeletionHmacSecret = !process.env.ACCOUNT_DELETION_HMAC_SECRET
   const needsMediaUploadSecret = !process.env.MEDIA_UPLOAD_SESSION_SECRET
+  const needsAccountExportsFlag = !process.env[ACCOUNT_DATA_EXPORTS_ENV]
+  const needsAccountDeletionFlag = !process.env[ACCOUNT_DATA_DELETION_ENV]
 
   if (!needsSupabaseUrl && !needsSupabaseKey && !needsSupabaseServiceKey
-    && !needsAccountDataSecret && !needsAccountDeletionHmacSecret && !needsMediaUploadSecret) {
+    && !needsAccountDataSecret && !needsAccountDeletionHmacSecret && !needsMediaUploadSecret
+    && !needsAccountExportsFlag && !needsAccountDeletionFlag) {
     return
   }
 
@@ -26,6 +34,8 @@ export default defineEventHandler((event) => {
   const accountDataOperationsSecret = platformEnv.ACCOUNT_DATA_OPERATIONS_SECRET
   const accountDeletionHmacSecret = platformEnv.ACCOUNT_DELETION_HMAC_SECRET
   const mediaUploadSessionSecret = platformEnv.MEDIA_UPLOAD_SESSION_SECRET
+  const accountExportsFlag = platformEnv[ACCOUNT_DATA_EXPORTS_ENV]
+  const accountDeletionFlag = platformEnv[ACCOUNT_DATA_DELETION_ENV]
 
   if (needsSupabaseUrl && typeof supabaseUrl === 'string' && supabaseUrl) {
     process.env.SUPABASE_URL = supabaseUrl
@@ -46,5 +56,11 @@ export default defineEventHandler((event) => {
   }
   if (needsMediaUploadSecret && typeof mediaUploadSessionSecret === 'string' && mediaUploadSessionSecret) {
     process.env.MEDIA_UPLOAD_SESSION_SECRET = mediaUploadSessionSecret
+  }
+  if (needsAccountExportsFlag && typeof accountExportsFlag === 'string' && accountExportsFlag) {
+    process.env[ACCOUNT_DATA_EXPORTS_ENV] = accountExportsFlag
+  }
+  if (needsAccountDeletionFlag && typeof accountDeletionFlag === 'string' && accountDeletionFlag) {
+    process.env[ACCOUNT_DATA_DELETION_ENV] = accountDeletionFlag
   }
 })

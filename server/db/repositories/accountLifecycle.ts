@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
-import { createError } from 'h3';
+import { createError, type H3Event } from 'h3';
 import { useRuntimeConfig } from '#imports';
+import { resolveAccountDataCodeGates } from '~~/lib/config/accountDataRuntime';
 import { executeD1Batch, getDb } from '../client';
 import {
   accountLifecycle, accountRuntimeState, accountDeletionChallenges, accountDeletionJobs, billingCustomers
@@ -47,17 +48,22 @@ export async function requireActiveAccountLifecycle(
   return row;
 }
 
-export async function getAccountDataFeatureFlags() {
-  const config = useRuntimeConfig();
+export async function getAccountDataFeatureFlags(event?: H3Event) {
+  const config = useRuntimeConfig(event);
   const configured = config.accountData as {
     exportRequestsEnabled?: boolean;
     deletionAcceptanceEnabled?: boolean;
   } | undefined;
+  const platformEnv = (event?.context as any)?._platform?.cloudflare?.env
+    ?? (event?.context as any)?.cloudflare?.env
+    ?? (globalThis as any).__env__
+    ?? process.env;
+  const codeGates = resolveAccountDataCodeGates(configured, platformEnv);
   const row = await getDb().select().from(accountRuntimeState)
     .where(eq(accountRuntimeState.id, 1)).get();
   return {
-    exportRequestsEnabled: Boolean(configured?.exportRequestsEnabled && row?.exportRequestsEnabled === 1),
-    deletionAcceptanceEnabled: Boolean(configured?.deletionAcceptanceEnabled && row?.deletionAcceptanceEnabled === 1)
+    exportRequestsEnabled: codeGates.exportRequestsEnabled && row?.exportRequestsEnabled === 1,
+    deletionAcceptanceEnabled: codeGates.deletionAcceptanceEnabled && row?.deletionAcceptanceEnabled === 1
   };
 }
 
@@ -71,11 +77,12 @@ export async function acceptAccountDeletion(input: {
   now?: string;
 }) {
   const now = input.now ?? nowIso();
+  const acceptanceMarker = crypto.randomUUID();
   await executeD1Batch([
     {
-      sql: `UPDATE account_deletion_challenges SET state='consumed',updated_at=?
+      sql: `UPDATE account_deletion_challenges SET state='consumed',proof_digest=?,updated_at=?
         WHERE id=? AND user_id=? AND state='verified' AND proof_digest=? AND session_digest=? AND proof_expires_at>?`,
-      params: [now, input.challengeId, input.userId, input.proofDigest, input.sessionDigest, now]
+      params: [acceptanceMarker, now, input.challengeId, input.userId, input.proofDigest, input.sessionDigest, now]
     },
     {
       sql: `INSERT INTO account_deletion_jobs
@@ -98,30 +105,65 @@ export async function acceptAccountDeletion(input: {
                         ON linked.environment=mine.environment AND linked.app_user_id=related.value
                       WHERE linked.user_id<>mine.user_id))))
             FROM billing_customers mine WHERE mine.user_id=?),'[]'),?,?,?
-        WHERE changes()=1
+        WHERE EXISTS (SELECT 1 FROM account_deletion_challenges
+          WHERE id=? AND user_id=? AND state='consumed' AND proof_digest=?)
+          AND EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=? AND state='active')
         ON CONFLICT(user_id) DO NOTHING`,
-      params: [input.jobId, input.userId, input.requestKey, input.userId, now, now, now]
+      params: [
+        input.jobId, input.userId, input.requestKey, input.userId, now, now, now,
+        input.challengeId, input.userId, acceptanceMarker, input.userId
+      ]
     },
     {
       sql: `UPDATE account_lifecycle SET state='deleting',
         deletion_job_id=(SELECT id FROM account_deletion_jobs WHERE user_id=?),
         deletion_accepted_at=COALESCE(deletion_accepted_at,?),updated_at=?
         WHERE user_id=? AND state='active'
-          AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE user_id=?)`,
-      params: [input.userId, now, now, input.userId, input.userId]
+          AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
+          AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
+      params: [
+        input.userId, now, now, input.userId, input.jobId, input.userId, input.requestKey,
+        input.challengeId, acceptanceMarker
+      ]
     },
     {
       sql: `UPDATE account_export_jobs SET state='cleanup',phase='cleanup',next_attempt_at=?,
         lease_token=NULL,lease_expires_at=NULL,updated_at=?
-        WHERE user_id=? AND state IN ('queued','preparing','ready','failed')`,
-      params: [now, now, input.userId]
+        WHERE user_id=? AND state IN ('queued','preparing','ready','failed')
+          AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
+          AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
+      params: [
+        now, now, input.userId, input.jobId, input.userId, input.requestKey,
+        input.challengeId, acceptanceMarker
+      ]
     },
-    { sql: `UPDATE reminder_schedules SET enabled=0,updated_at=? WHERE user_id=?`, params: [now, input.userId] },
     {
-      sql: `UPDATE push_device_tokens SET enabled=0,revoked_at=COALESCE(revoked_at,?),updated_at=? WHERE user_id=?`,
-      params: [now, now, input.userId]
+      sql: `UPDATE reminder_schedules SET enabled=0,updated_at=? WHERE user_id=?
+        AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
+        AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
+      params: [
+        now, input.userId, input.jobId, input.userId, input.requestKey,
+        input.challengeId, acceptanceMarker
+      ]
     },
-    { sql: `DELETE FROM billing_analytics_outbox WHERE user_id=?`, params: [input.userId] }
+    {
+      sql: `UPDATE push_device_tokens SET enabled=0,revoked_at=COALESCE(revoked_at,?),updated_at=? WHERE user_id=?
+        AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
+        AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
+      params: [
+        now, now, input.userId, input.jobId, input.userId, input.requestKey,
+        input.challengeId, acceptanceMarker
+      ]
+    },
+    {
+      sql: `DELETE FROM billing_analytics_outbox WHERE user_id=?
+        AND EXISTS (SELECT 1 FROM account_deletion_jobs WHERE id=? AND user_id=? AND request_key=?)
+        AND EXISTS (SELECT 1 FROM account_deletion_challenges WHERE id=? AND proof_digest=?)`,
+      params: [
+        input.userId, input.jobId, input.userId, input.requestKey,
+        input.challengeId, acceptanceMarker
+      ]
+    },
   ]);
   const job = await getDb().select().from(accountDeletionJobs)
     .where(eq(accountDeletionJobs.userId, input.userId)).get();

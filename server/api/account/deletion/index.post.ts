@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 202);
     return { accepted: true, operationId: existing.id, acceptedAt: existing.acceptedAt };
   }
-  if (!(await getAccountDataFeatureFlags()).deletionAcceptanceEnabled) {
+  if (!(await getAccountDataFeatureFlags(event)).deletionAcceptanceEnabled) {
     throw createError({ statusCode: 503, statusMessage: 'Account deletion is temporarily unavailable' });
   }
   assertAccountDeletionCapabilities();

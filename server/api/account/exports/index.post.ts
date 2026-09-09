@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
   const userId = await requireUserId(event, { allowDemo: false });
   disableCache(event);
-  const flags = await getAccountDataFeatureFlags();
+  const flags = await getAccountDataFeatureFlags(event);
   if (!flags.exportRequestsEnabled) {
     throw createError({ statusCode: 503, statusMessage: 'Account export requests are temporarily unavailable' });
   }

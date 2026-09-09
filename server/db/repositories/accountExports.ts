@@ -168,9 +168,11 @@ async function* journalRows(
   let cursor: string | null = initialCursor;
   let emitted = 0;
   while (true) {
+    const limit = Math.min(PAGE_SIZE, maxRows - emitted);
+    if (limit <= 0) return;
     const rows = await getDb().select().from(days).where(and(
       eq(days.userId, userId), cursor ? gt(days.date, cursor) : undefined
-    )).orderBy(asc(days.date)).limit(PAGE_SIZE).all();
+    )).orderBy(asc(days.date)).limit(limit).all();
     for (const row of rows) {
       const statusSelections = parsedObject(row.statusSelectionsJson, `day:${row.date}:statuses`);
       const selectedTagIds = parsedArray(row.tagIdsJson, `day:${row.date}:tags`);
@@ -190,7 +192,7 @@ async function* journalRows(
       emitted += 1;
       if (emitted >= maxRows) return;
     }
-    if (rows.length < PAGE_SIZE) return;
+    if (rows.length < limit) return;
     cursor = rows.at(-1)!.date;
   }
 }
@@ -204,30 +206,34 @@ async function* habitConfigRows(
   let cursor = initialCursor;
   let emitted = 0;
   while (true) {
+    const limit = Math.min(PAGE_SIZE, maxRows - emitted);
+    if (limit <= 0) return;
     const rows = await getDb().select().from(habitConfigVersions).where(and(
       eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId),
       cursor ? or(
         gt(habitConfigVersions.effectiveFrom, cursor.effectiveFrom),
         and(eq(habitConfigVersions.effectiveFrom, cursor.effectiveFrom), gt(habitConfigVersions.id, cursor.id))
       ) : undefined
-    )).orderBy(asc(habitConfigVersions.effectiveFrom), asc(habitConfigVersions.id)).limit(PAGE_SIZE).all();
-    for (const row of rows) yield exportHabitConfigSchema.parse({
-    id: row.id, effectiveFrom: row.effectiveFrom, trackingMode: row.trackingMode, direction: row.direction,
-    booleanCount: row.booleanCount, booleanOncePerDay: Boolean(row.booleanOncePerDay),
-    booleanInterval: row.booleanInterval, booleanUnit: row.booleanUnit,
-    measurementCategory: row.measurementCategory, measurementUnit: row.measurementUnit,
-    measurementTimeFormat: row.measurementTimeFormat, measurementGoalValue: row.measurementGoalValue,
-    measurementGoalUnit: row.measurementGoalUnit,
-    measurementGoalParts: parseStoredJson(row.measurementGoalParts, `habit-config:${row.id}:goal-parts`),
-    measurementEveryInterval: row.measurementEveryInterval, measurementEveryUnit: row.measurementEveryUnit,
-    measurementEveryCount: row.measurementEveryCount,
-    measurementCountLabelSingular: row.measurementCountLabelSingular,
-    measurementCountLabelPlural: row.measurementCountLabelPlural,
-      customCountLabel: Boolean(row.customCountLabel), createdAt: row.createdAt, updatedAt: row.updatedAt
-    });
-    emitted += 1;
-    if (emitted >= maxRows) return;
-    if (rows.length < PAGE_SIZE) return;
+    )).orderBy(asc(habitConfigVersions.effectiveFrom), asc(habitConfigVersions.id)).limit(limit).all();
+    for (const row of rows) {
+      yield exportHabitConfigSchema.parse({
+        id: row.id, effectiveFrom: row.effectiveFrom, trackingMode: row.trackingMode, direction: row.direction,
+        booleanCount: row.booleanCount, booleanOncePerDay: Boolean(row.booleanOncePerDay),
+        booleanInterval: row.booleanInterval, booleanUnit: row.booleanUnit,
+        measurementCategory: row.measurementCategory, measurementUnit: row.measurementUnit,
+        measurementTimeFormat: row.measurementTimeFormat, measurementGoalValue: row.measurementGoalValue,
+        measurementGoalUnit: row.measurementGoalUnit,
+        measurementGoalParts: parseStoredJson(row.measurementGoalParts, `habit-config:${row.id}:goal-parts`),
+        measurementEveryInterval: row.measurementEveryInterval, measurementEveryUnit: row.measurementEveryUnit,
+        measurementEveryCount: row.measurementEveryCount,
+        measurementCountLabelSingular: row.measurementCountLabelSingular,
+        measurementCountLabelPlural: row.measurementCountLabelPlural,
+        customCountLabel: Boolean(row.customCountLabel), createdAt: row.createdAt, updatedAt: row.updatedAt
+      });
+      emitted += 1;
+      if (emitted >= maxRows) return;
+    }
+    if (rows.length < limit) return;
     const last = rows.at(-1)!;
     cursor = { effectiveFrom: last.effectiveFrom, id: last.id };
   }
@@ -242,21 +248,25 @@ async function* habitHistoryRows(
   let cursor = initialCursor;
   let emitted = 0;
   while (true) {
+    const limit = Math.min(PAGE_SIZE, maxRows - emitted);
+    if (limit <= 0) return;
     const rows = await getDb().select().from(habitEntries).where(and(
       eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId),
       cursor ? or(
         gt(habitEntries.entryDate, cursor.entryDate),
         and(eq(habitEntries.entryDate, cursor.entryDate), gt(habitEntries.id, cursor.id))
       ) : undefined
-    )).orderBy(asc(habitEntries.entryDate), asc(habitEntries.id)).limit(PAGE_SIZE).all();
-    for (const row of rows) yield exportHabitEntrySchema.parse({
-      id: row.id, date: row.entryDate, valueNumber: row.valueNumber, valueCount: row.valueCount,
-      valueParts: parseStoredJson(row.valueParts, `habit-entry:${row.id}:parts`), note: row.note,
-      createdAt: row.createdAt, updatedAt: row.updatedAt
-    });
-    emitted += 1;
-    if (emitted >= maxRows) return;
-    if (rows.length < PAGE_SIZE) return;
+    )).orderBy(asc(habitEntries.entryDate), asc(habitEntries.id)).limit(limit).all();
+    for (const row of rows) {
+      yield exportHabitEntrySchema.parse({
+        id: row.id, date: row.entryDate, valueNumber: row.valueNumber, valueCount: row.valueCount,
+        valueParts: parseStoredJson(row.valueParts, `habit-entry:${row.id}:parts`), note: row.note,
+        createdAt: row.createdAt, updatedAt: row.updatedAt
+      });
+      emitted += 1;
+      if (emitted >= maxRows) return;
+    }
+    if (rows.length < limit) return;
     const last = rows.at(-1)!;
     cursor = { entryDate: last.entryDate, id: last.id };
   }
@@ -312,21 +322,25 @@ async function* phaseRows(
   let cursor = initialCursor;
   let emitted = 0;
   while (true) {
+    const limit = Math.min(PAGE_SIZE, maxRows - emitted);
+    if (limit <= 0) return;
     const rows = await getDb().select().from(storyPhases).where(and(
       eq(storyPhases.userId, userId), cursor ? gt(storyPhases.id, cursor) : undefined
-    )).orderBy(asc(storyPhases.id)).limit(PAGE_SIZE).all();
-    for (const row of rows) yield exportStoryPhaseSchema.parse({
-      id: row.id, title: row.title, description: row.description, startDate: row.startDate,
-      startDatePrecision: row.startDatePrecision, startDateApproximate: Boolean(row.startDateApproximate),
-      endDate: row.endDate, endDatePrecision: row.endDatePrecision,
-      endDateApproximate: Boolean(row.endDateApproximate), categoryId: row.categoryId,
-      categoryUnresolved: Boolean(row.categoryId && !knownCategoryIds.has(row.categoryId)),
-      color: row.colorKey, order: row.sortOrder, mediaIds: await storyMediaIds(userId, 'phase', row.id),
-      createdAt: row.createdAt, updatedAt: row.updatedAt
-    });
-    emitted += 1;
-    if (emitted >= maxRows) return;
-    if (rows.length < PAGE_SIZE) return;
+    )).orderBy(asc(storyPhases.id)).limit(limit).all();
+    for (const row of rows) {
+      yield exportStoryPhaseSchema.parse({
+        id: row.id, title: row.title, description: row.description, startDate: row.startDate,
+        startDatePrecision: row.startDatePrecision, startDateApproximate: Boolean(row.startDateApproximate),
+        endDate: row.endDate, endDatePrecision: row.endDatePrecision,
+        endDateApproximate: Boolean(row.endDateApproximate), categoryId: row.categoryId,
+        categoryUnresolved: Boolean(row.categoryId && !knownCategoryIds.has(row.categoryId)),
+        color: row.colorKey, order: row.sortOrder, mediaIds: await storyMediaIds(userId, 'phase', row.id),
+        createdAt: row.createdAt, updatedAt: row.updatedAt
+      });
+      emitted += 1;
+      if (emitted >= maxRows) return;
+    }
+    if (rows.length < limit) return;
     cursor = rows.at(-1)!.id;
   }
 }
@@ -340,21 +354,25 @@ async function* eventRows(
   let cursor = initialCursor;
   let emitted = 0;
   while (true) {
+    const limit = Math.min(PAGE_SIZE, maxRows - emitted);
+    if (limit <= 0) return;
     const rows = await getDb().select().from(storyEvents).where(and(
       eq(storyEvents.userId, userId), cursor ? gt(storyEvents.id, cursor) : undefined
-    )).orderBy(asc(storyEvents.id)).limit(PAGE_SIZE).all();
-    for (const row of rows) yield exportStoryEventSchema.parse({
-      id: row.id, title: row.title, description: row.description, date: row.eventDate,
-      datePrecision: row.eventDatePrecision, dateApproximate: Boolean(row.eventDateApproximate),
-      categoryId: row.categoryId,
-      categoryUnresolved: Boolean(row.categoryId && !knownCategoryIds.has(row.categoryId)),
-      legacyCategory: row.category, color: row.colorKey,
-      phaseId: row.phaseId, mediaIds: await storyMediaIds(userId, 'event', row.id),
-      createdAt: row.createdAt, updatedAt: row.updatedAt
-    });
-    emitted += 1;
-    if (emitted >= maxRows) return;
-    if (rows.length < PAGE_SIZE) return;
+    )).orderBy(asc(storyEvents.id)).limit(limit).all();
+    for (const row of rows) {
+      yield exportStoryEventSchema.parse({
+        id: row.id, title: row.title, description: row.description, date: row.eventDate,
+        datePrecision: row.eventDatePrecision, dateApproximate: Boolean(row.eventDateApproximate),
+        categoryId: row.categoryId,
+        categoryUnresolved: Boolean(row.categoryId && !knownCategoryIds.has(row.categoryId)),
+        legacyCategory: row.category, color: row.colorKey,
+        phaseId: row.phaseId, mediaIds: await storyMediaIds(userId, 'event', row.id),
+        createdAt: row.createdAt, updatedAt: row.updatedAt
+      });
+      emitted += 1;
+      if (emitted >= maxRows) return;
+    }
+    if (rows.length < limit) return;
     cursor = rows.at(-1)!.id;
   }
 }
@@ -367,16 +385,20 @@ async function* planRows(
   let cursor = initialCursor;
   let emitted = 0;
   while (true) {
+    const limit = Math.min(PAGE_SIZE, maxRows - emitted);
+    if (limit <= 0) return;
     const rows = await getDb().select().from(storyPlans).where(and(
       eq(storyPlans.userId, userId), cursor ? gt(storyPlans.id, cursor) : undefined
-    )).orderBy(asc(storyPlans.id)).limit(PAGE_SIZE).all();
-    for (const row of rows) yield exportStoryPlanSchema.parse({
-      id: row.id, title: row.title, description: row.description, targetDate: row.targetDate,
-      status: row.status, color: row.colorKey, createdAt: row.createdAt, updatedAt: row.updatedAt
-    });
-    emitted += 1;
-    if (emitted >= maxRows) return;
-    if (rows.length < PAGE_SIZE) return;
+    )).orderBy(asc(storyPlans.id)).limit(limit).all();
+    for (const row of rows) {
+      yield exportStoryPlanSchema.parse({
+        id: row.id, title: row.title, description: row.description, targetDate: row.targetDate,
+        status: row.status, color: row.colorKey, createdAt: row.createdAt, updatedAt: row.updatedAt
+      });
+      emitted += 1;
+      if (emitted >= maxRows) return;
+    }
+    if (rows.length < limit) return;
     cursor = rows.at(-1)!.id;
   }
 }
@@ -406,9 +428,11 @@ export async function* mediaRows(
   let cursor = initialCursor;
   let emitted = 0;
   while (true) {
+    const limit = Math.min(PAGE_SIZE, maxRows - emitted);
+    if (limit <= 0) return;
     const rows = await getDb().select().from(media).where(and(
       eq(media.userId, userId), savedMediaPredicate(), cursor ? gt(media.id, cursor) : undefined
-    )).orderBy(asc(media.id)).limit(PAGE_SIZE).all();
+    )).orderBy(asc(media.id)).limit(limit).all();
     for (const row of rows) {
       if (!Number.isSafeInteger(row.originalBytes) || (row.originalBytes ?? -1) < 0) {
         throw new Error('media_unavailable');
@@ -424,7 +448,7 @@ export async function* mediaRows(
       emitted += 1;
       if (emitted >= maxRows) return;
     }
-    if (rows.length < PAGE_SIZE) return;
+    if (rows.length < limit) return;
     cursor = rows.at(-1)!.id;
   }
 }
@@ -466,17 +490,27 @@ async function collectPage<T>(items: AsyncIterable<T>) {
   return rows;
 }
 
-function boundedJsonValues<T>(rows: T[]) {
+function boundedJsonValues<T>(rows: T[], first: boolean, suffix = '') {
   const values: string[] = [];
   let bytes = 0;
+  const suffixBytes = textEncoder.encode(suffix).byteLength;
   for (const row of rows) {
     const value = JSON.stringify(row);
-    const valueBytes = textEncoder.encode(value).byteLength + (values.length ? 1 : 0);
-    if (values.length && bytes + valueBytes > SNAPSHOT_PAGE_BYTES) break;
+    const delimiterBytes = values.length || !first ? 1 : 0;
+    const valueBytes = textEncoder.encode(value).byteLength + delimiterBytes;
+    if (bytes + valueBytes + suffixBytes > SNAPSHOT_PAGE_BYTES) {
+      if (!values.length) throw new Error('export_row_too_large');
+      break;
+    }
     values.push(value);
     bytes += valueBytes;
   }
   return { values, consumed: values.length };
+}
+
+function boundedFragment(fragment: string) {
+  if (textEncoder.encode(fragment).byteLength > SNAPSHOT_PAGE_BYTES) throw new Error('export_row_too_large');
+  return fragment;
 }
 
 function arrayFragment(values: string[], first: boolean) {
@@ -505,7 +539,10 @@ export async function nextAccountExportDataFragment(
       settings: { ...preferenceExport.settings, reminders },
       metadata: preferenceExport.metadata
     }).slice(0, -1);
-    return { fragment: `${header},"journalEntries":[`, next: { section: 'journal', cursor: null, first: true } };
+    return {
+      fragment: boundedFragment(`${header},"journalEntries":[`),
+      next: { section: 'journal', cursor: null, first: true }
+    };
   }
 
   const prefs = cursor.section === 'journal' || cursor.section === 'phases' || cursor.section === 'events'
@@ -514,7 +551,7 @@ export async function nextAccountExportDataFragment(
 
   if (cursor.section === 'journal') {
     const rows = await collectPage(journalRows(userId, prefs!, cursor.cursor, SNAPSHOT_PAGE_ROWS));
-    const page = boundedJsonValues(rows);
+    const page = boundedJsonValues(rows, cursor.first, '],"habits":[');
     const included = rows.slice(0, page.consumed);
     const final = page.consumed === rows.length && rows.length < SNAPSHOT_PAGE_ROWS;
     return {
@@ -534,7 +571,7 @@ export async function nextAccountExportDataFragment(
     }
     const base = JSON.stringify(mapHabitBase(row)).slice(0, -1);
     return {
-      fragment: `${cursor.first ? '' : ','}${base},"configurations":[`,
+      fragment: boundedFragment(`${cursor.first ? '' : ','}${base},"configurations":[`),
       next: { section: 'habit-configurations', habitId: row.id, habitCursor: row.id, cursor: null, first: true }
     };
   }
@@ -542,7 +579,7 @@ export async function nextAccountExportDataFragment(
   if (cursor.section === 'habit-configurations') {
     const pair = cursor.cursor ? { effectiveFrom: cursor.cursor.first, id: cursor.cursor.id } : null;
     const rows = await collectPage(habitConfigRows(userId, cursor.habitId, pair, SNAPSHOT_PAGE_ROWS));
-    const page = boundedJsonValues(rows);
+    const page = boundedJsonValues(rows, cursor.first, '],"entries":[');
     const included = rows.slice(0, page.consumed);
     const final = page.consumed === rows.length && rows.length < SNAPSHOT_PAGE_ROWS;
     const last = included.at(-1);
@@ -558,7 +595,7 @@ export async function nextAccountExportDataFragment(
   if (cursor.section === 'habit-entries') {
     const pair = cursor.cursor ? { entryDate: cursor.cursor.first, id: cursor.cursor.id } : null;
     const rows = await collectPage(habitHistoryRows(userId, cursor.habitId, pair, SNAPSHOT_PAGE_ROWS));
-    const page = boundedJsonValues(rows);
+    const page = boundedJsonValues(rows, cursor.first, ']}');
     const included = rows.slice(0, page.consumed);
     const final = page.consumed === rows.length && rows.length < SNAPSHOT_PAGE_ROWS;
     const last = included.at(-1);
@@ -579,12 +616,12 @@ export async function nextAccountExportDataFragment(
       : cursor.section === 'plans'
         ? await collectPage(planRows(userId, cursor.cursor, SNAPSHOT_PAGE_ROWS))
         : await collectPage(mediaRows(userId, cursor.cursor, SNAPSHOT_PAGE_ROWS));
-  const page = boundedJsonValues(pageRows);
-  const included = pageRows.slice(0, page.consumed) as Array<{ id: string }>;
-  const final = page.consumed === pageRows.length && pageRows.length < SNAPSHOT_PAGE_ROWS;
   const suffix = cursor.section === 'phases' ? '],"events":['
     : cursor.section === 'events' ? '],"plans":['
       : cursor.section === 'plans' ? ']},"media":[' : ']}';
+  const page = boundedJsonValues(pageRows, cursor.first, suffix);
+  const included = pageRows.slice(0, page.consumed) as Array<{ id: string }>;
+  const final = page.consumed === pageRows.length && pageRows.length < SNAPSHOT_PAGE_ROWS;
   const nextSection = cursor.section === 'phases' ? 'events'
     : cursor.section === 'events' ? 'plans'
       : cursor.section === 'plans' ? 'media' : null;

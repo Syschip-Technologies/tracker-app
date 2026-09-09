@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -393,8 +394,7 @@ export default defineNuxtConfig({
       enabled: process.env.NUXT_REMINDERS_ENABLED === 'true'
     },
     accountData: {
-      exportRequestsEnabled: process.env.NUXT_ACCOUNT_EXPORTS_ENABLED === 'true',
-      deletionAcceptanceEnabled: process.env.NUXT_ACCOUNT_DELETION_ENABLED === 'true',
+      ...ACCOUNT_DATA_RUNTIME_DEFAULTS,
       operationsSecret: process.env.ACCOUNT_DATA_OPERATIONS_SECRET || '',
       deletionHmacSecret: process.env.ACCOUNT_DELETION_HMAC_SECRET || '',
       supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || ''

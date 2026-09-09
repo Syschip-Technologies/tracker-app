@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
   const userId = await requireUserId(event, { allowDemo: false });
   disableCache(event);
-  if (!(await getAccountDataFeatureFlags()).deletionAcceptanceEnabled) {
+  if (!(await getAccountDataFeatureFlags(event)).deletionAcceptanceEnabled) {
     throw createError({ statusCode: 503, statusMessage: 'Account deletion is temporarily unavailable' });
   }
   assertAccountDeletionCapabilities();
