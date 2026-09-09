@@ -800,6 +800,25 @@ export const expectedSchema = {
       PRIMARY KEY (job_id,generation,pathname)
     )`
   },
+  account_export_generations: {
+    columns: ['job_id','generation','snapshot_sealed_at','plan_cursor_json','progress_at','scratch_expires_at','entry_count','central_offset','central_size','created_at'],
+    createSql: `CREATE TABLE account_export_generations (
+      job_id TEXT NOT NULL, generation INTEGER NOT NULL, snapshot_sealed_at TEXT, plan_cursor_json TEXT,
+      progress_at TEXT NOT NULL, scratch_expires_at TEXT NOT NULL, entry_count INTEGER,
+      central_offset INTEGER, central_size INTEGER, created_at TEXT NOT NULL,
+      PRIMARY KEY (job_id,generation)
+    )`
+  },
+  account_export_entries: {
+    columns: ['job_id','generation','entry_index','path','byte_size','crc32','local_offset','central_offset','source_kind','source_ref','created_at'],
+    createSql: `CREATE TABLE account_export_entries (
+      job_id TEXT NOT NULL, generation INTEGER NOT NULL, entry_index INTEGER NOT NULL,
+      path TEXT NOT NULL, byte_size INTEGER NOT NULL, crc32 INTEGER NOT NULL,
+      local_offset INTEGER NOT NULL, central_offset INTEGER NOT NULL,
+      source_kind TEXT NOT NULL, source_ref TEXT NOT NULL, created_at TEXT NOT NULL,
+      PRIMARY KEY (job_id,generation,entry_index)
+    )`
+  },
   account_deletion_challenges: {
     columns: ['id','user_id','session_digest','email_digest','state','verify_attempts','proof_digest','proof_expires_at','expires_at','created_at','updated_at'],
     createSql: `CREATE TABLE account_deletion_challenges (
@@ -904,6 +923,11 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_path ON account_export_artifacts(pathname)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_sequence ON account_export_artifacts(job_id,generation,document_path,sequence)`,
   `CREATE INDEX IF NOT EXISTS idx_account_export_pins_pathname ON account_export_media_pins(pathname,expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_export_pins_job_media ON account_export_media_pins(job_id,generation,media_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_export_generations_progress ON account_export_generations(progress_at,scratch_expires_at)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_entries_path ON account_export_entries(job_id,generation,path)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_export_entries_local ON account_export_entries(job_id,generation,local_offset)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_export_entries_central ON account_export_entries(job_id,generation,central_offset)`,
   `CREATE INDEX IF NOT EXISTS idx_account_deletion_challenges_user ON account_deletion_challenges(user_id,created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_account_deletions_due ON account_deletion_jobs(state,next_attempt_at,accepted_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS story_ingestion_drafts_single_active_idx
@@ -1332,6 +1356,14 @@ export const expectedTriggersAndIndexes: string[] = [
    WHEN NOT EXISTS (SELECT 1 FROM account_export_jobs
      WHERE id=NEW.job_id AND generation=NEW.generation AND state='preparing')
    BEGIN SELECT RAISE(ABORT, 'export_job_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS account_export_generation_job_guard BEFORE INSERT ON account_export_generations
+   WHEN NOT EXISTS (SELECT 1 FROM account_export_jobs
+     WHERE id=NEW.job_id AND generation=NEW.generation AND state IN ('queued','preparing'))
+   BEGIN SELECT RAISE(ABORT, 'export_job_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS account_export_entry_job_guard BEFORE INSERT ON account_export_entries
+   WHEN NOT EXISTS (SELECT 1 FROM account_export_jobs
+     WHERE id=NEW.job_id AND generation=NEW.generation AND state='preparing')
+   BEGIN SELECT RAISE(ABORT, 'export_job_inactive'); END`,
   `CREATE TRIGGER IF NOT EXISTS media_storage_pin_delete_guard BEFORE DELETE ON media_storage_objects
    WHEN EXISTS (SELECT 1 FROM account_export_media_pins
      WHERE pathname=OLD.pathname AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -1390,6 +1422,8 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS account_deletion_challenges',
   'DROP TABLE IF EXISTS account_deletion_jobs',
   'DROP TABLE IF EXISTS account_export_parts',
+  'DROP TABLE IF EXISTS account_export_entries',
+  'DROP TABLE IF EXISTS account_export_generations',
   'DROP TABLE IF EXISTS account_export_artifacts',
   'DROP TABLE IF EXISTS account_export_media_pins',
   'DROP TABLE IF EXISTS account_export_jobs',

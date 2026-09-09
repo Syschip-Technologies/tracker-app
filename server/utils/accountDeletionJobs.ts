@@ -49,11 +49,15 @@ async function claimOneDeletionJob() {
   )).get() ?? null;
 }
 
-async function revokeAuth(job: DeletionJob) {
+async function deleteAuthIdentity(job: DeletionJob) {
   if (!job.authUserDeleted) {
     const { error } = await getAccountDeletionAdminClient().auth.admin.deleteUser(job.userId, false);
-    if (error && !/not found|already/i.test(error.message)) throw new Error('auth_delete_temporary');
+    if (error && error.code !== 'user_not_found') throw new Error('auth_delete_temporary');
   }
+}
+
+async function revokeAuth(job: DeletionJob) {
+  await deleteAuthIdentity(job);
   await getDb().update(accountDeletionJobs).set({
     authUserDeleted: 1, phase: 'storage', updatedAt: nowIso(), nextAttemptAt: nowIso()
   }).where(ownedLease(job)).run();
@@ -188,7 +192,7 @@ export const ACCOUNT_DELETION_DATABASE_TABLES = [
   'account_export_jobs', 'account_deletion_challenges'
 ] as const;
 
-async function purgeDatabase(job: DeletionJob) {
+async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
   const billingRefs = providerRefs(job);
   const statements = [
     ...billingRefs.flatMap(ref => ref.shared ? [{
@@ -256,7 +260,7 @@ async function purgeDatabase(job: DeletionJob) {
           OR EXISTS (SELECT 1 FROM json_each(related_app_user_ids) WHERE value=?))`,
       params: [ref.environment, job.userId, ref.appUserId, ref.appUserId]
     }]),
-    ...ACCOUNT_DELETION_DATABASE_TABLES.map(table => {
+    ...ACCOUNT_DELETION_DATABASE_TABLES.filter(table => !preserveStorageWork || !table.startsWith('account_export_')).map(table => {
     if (table === 'account_export_parts' || table === 'account_export_artifacts') {
       return { sql: `DELETE FROM ${table} WHERE job_id IN (SELECT id FROM account_export_jobs WHERE user_id=?)`, params: [job.userId] };
     }
@@ -264,11 +268,12 @@ async function purgeDatabase(job: DeletionJob) {
     })
   ];
   await executeD1Batch(statements);
+  if (preserveStorageWork) return;
   await getDb().update(accountDeletionJobs).set({ phase: 'providers', updatedAt: nowIso(), nextAttemptAt: nowIso() })
     .where(ownedLease(job)).run();
 }
 
-type ProviderRef = { environment: string; appUserId: string; shared?: boolean };
+type ProviderRef = { environment: string; appUserId: string; shared?: boolean; preserveShared?: boolean };
 function providerRefs(job: DeletionJob): ProviderRef[] {
   try {
     const value = JSON.parse(job.providerRefsJson);
@@ -280,8 +285,17 @@ function providerRefs(job: DeletionJob): ProviderRef[] {
 
 async function purgeProviders(job: DeletionJob) {
   const refs = providerRefs(job);
+  // A failed first auth attempt must not hold up reachable storage/content.
+  // Reconcile both providers here, after local purge, before final verification.
+  let authFailure: unknown;
+  try {
+    await deleteAuthIdentity(job);
+    await getDb().update(accountDeletionJobs).set({ authUserDeleted: 1, updatedAt: nowIso() })
+      .where(ownedLease(job)).run();
+  } catch (error) { authFailure = error; }
   for (const ref of refs.filter(item => !item.shared)) await revenueCatCustomerDeleter(ref.appUserId);
-  if (refs.some(ref => ref.shared)) throw new Error('revenuecat_alias_conflict_rejected');
+  if (refs.some(ref => ref.shared && !ref.preserveShared)) throw new Error('revenuecat_alias_conflict_rejected');
+  if (authFailure) throw authFailure;
   await getDb().update(accountDeletionJobs).set({
     revenueCatDeleted: 1, phase: 'verify', updatedAt: nowIso(), nextAttemptAt: nowIso()
   }).where(ownedLease(job)).run();
@@ -372,6 +386,19 @@ export async function processOneAccountDeletionJob() {
       .where(and(eq(accountDeletionJobs.id, job.id), eq(accountDeletionJobs.leaseToken, job.leaseToken!))).run();
     return { processed: true, operationId: job.id };
   } catch (error) {
+    if (job.phase === 'revoke') {
+      // Keep the failure visible, but attempt local erasure on the next tick.
+      await getDb().update(accountDeletionJobs).set({
+        phase: 'storage', errorCode: 'auth_cleanup_failed', nextAttemptAt: nowIso(),
+        leaseToken: null, leaseExpiresAt: null, updatedAt: nowIso()
+      }).where(ownedLease(job)).run();
+      return { processed: true, operationId: job.id, failed: true };
+    }
+    if (job.phase === 'storage') {
+      // Keep export/reservation/ledger identities until R2 confirms erasure.
+      // Saved text and profile data can be removed even while R2 is unavailable.
+      await purgeDatabase(job, true).catch(() => undefined);
+    }
     await handleFailure(job, error);
     return { processed: true, operationId: job.id, failed: true };
   }
@@ -410,7 +437,8 @@ export async function resolveSharedDeletionProviderIdentity(jobId: string) {
   if (!refs.some(ref => ref.shared)) return null;
   const now = nowIso();
   await getDb().update(accountDeletionJobs).set({
-    state: 'retrying', phase: 'verify', revenueCatDeleted: 1, attempts: 0,
+    state: 'retrying', phase: 'providers', attempts: 0,
+    providerRefsJson: JSON.stringify(refs.map(ref => ref.shared ? { ...ref, preserveShared: true } : ref)),
     errorCode: null, nextAttemptAt: now, updatedAt: now
   }).where(and(eq(accountDeletionJobs.id, jobId), eq(accountDeletionJobs.state, 'needs_attention'))).run();
   return await getDb().select().from(accountDeletionJobs).where(eq(accountDeletionJobs.id, jobId)).get() ?? null;

@@ -100,14 +100,23 @@ async function cleanupRegisteredPaths(args: {
 }) {
   const paths = readRegisteredPaths(args.storage);
   const retained: StoredNativePath[] = [];
+  const removed = new Set<string>();
   for (const item of paths) {
     if (!args.shouldDelete(item)) {
       retained.push(item);
       continue;
     }
-    try { await args.deleteNativeFile(item.uri); } catch { retained.push(item); }
+    try {
+      await args.deleteNativeFile(item.uri);
+      removed.add(item.uri);
+    } catch { retained.push(item); }
   }
-  writeRegisteredPaths(args.storage, retained);
+  // A different recorder can register a new take while filesystem deletion is
+  // in flight. Merge the latest registry so cleanup never erases its retry path.
+  const latest = readRegisteredPaths(args.storage).filter((item) => !removed.has(item.uri));
+  writeRegisteredPaths(args.storage, [...new Map(
+    [...retained, ...latest].map((item) => [item.uri, item])
+  ).values()]);
 }
 
 export async function cleanupStaleLifeSetupRecordings(overrides: Partial<LifeSetupRecorderDependencies> = {}) {

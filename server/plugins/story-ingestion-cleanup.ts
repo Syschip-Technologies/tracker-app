@@ -8,20 +8,15 @@ import { processOneAccountDeletionJob, retireCompletedDeletionTombstones } from 
 import { processOneAccountExportJob } from '~~/server/utils/accountExportJobs';
 
 async function runMinuteWork() {
-  await syncBillingRuntimeProjection();
-  // Destructive intent gets the first bounded slot so export work cannot delay
-  // revocation/cleanup. Both processors are lease-safe across overlapping crons.
-  await processOneAccountDeletionJob().catch((error) => {
-    console.error('[account-deletion] tick_failed', { code: String((error as Error)?.name || 'unknown') });
-    return { processed: false };
-  });
-  await processOneAccountExportJob().catch((error) => {
-    console.error('[account-export] tick_failed', { code: String((error as Error)?.name || 'unknown') });
-  });
+  // Start destructive intent first. Provider or export latency must not delay
+  // reminders, and billing configuration failure must not block account erasure.
   const results = await Promise.allSettled([
+    processOneAccountDeletionJob(),
+    processOneAccountExportJob(),
+    runMediaCleanupSweep(20),
+    syncBillingRuntimeProjection(),
     processDueRevenueCatInboxEvents(20),
     reconcileDueEntitlements(10),
-    runMediaCleanupSweep(20),
     evaluateAndDispatchReminders(),
     deliverDueBillingAnalytics(25)
   ]);

@@ -2,7 +2,7 @@ import { createError } from 'h3';
 import { z } from 'zod';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import {
-  getDeletionChallenge, recordDeletionChallengeFailure, verifyDeletionChallenge
+  getDeletionChallenge, claimDeletionVerificationAttempt, verifyDeletionChallenge
 } from '~~/server/db/repositories/accountLifecycle';
 import {
   accountDeletionEmailDigest, accountDeletionProofDigest, accountDeletionSessionDigest,
@@ -29,10 +29,15 @@ export default defineEventHandler(async (event) => {
     || challenge.sessionDigest !== sessionDigest || challenge.verifyAttempts >= 5) {
     throw createError({ statusCode: 400, statusMessage: 'Verification code is invalid or expired' });
   }
+  // Reserve the bounded attempt before any verification-provider work so
+  // concurrent requests can never exceed the five-call budget.
+  if (!await claimDeletionVerificationAttempt(userId, body.challengeId, sessionDigest)) {
+    throw createError({ statusCode: 400, statusMessage: 'Verification code is invalid or expired' });
+  }
   const identity = await verifiedAccountIdentity(event, userId);
   const emailDigest = accountDeletionEmailDigest(identity.email);
-  if (challenge.emailDigest !== emailDigest || !await verifyAccountDeletionOtp(identity.email, body.token, userId)) {
-    await recordDeletionChallengeFailure(userId, body.challengeId);
+  if (challenge.emailDigest !== emailDigest
+    || !await verifyAccountDeletionOtp(identity.email, body.token, userId)) {
     throw createError({ statusCode: 400, statusMessage: 'Verification code is invalid or expired' });
   }
   const proof = createAccountDeletionProof();

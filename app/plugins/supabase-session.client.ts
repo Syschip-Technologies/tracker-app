@@ -1,4 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
+import {
+  isAuthoritativeMissingAccountError,
+  purgeCurrentAccountClientData
+} from '~/utils/accountDeletionClient';
 
 const CLAIMS_REFRESH_TIMEOUT_MS = 1500;
 
@@ -9,6 +13,8 @@ export default defineNuxtPlugin(async () => {
     const supabase = useSupabaseClient();
     const currentSession = useSupabaseSession();
     const currentUser = useSupabaseUser();
+    const nuxtState = useNuxtApp().payload.state as Record<string, unknown>;
+    const { resetAnalyticsUser } = useAnalytics();
     const {
       ready: authBootstrapReady,
       resolving: authResolving,
@@ -47,6 +53,7 @@ export default defineNuxtPlugin(async () => {
       }
     };
 
+    let lastAuthenticatedSession: { userId: string; accessToken: string } | null = null;
     const applySessionState = (session: Session | null) => {
       currentSession.value = session as any;
 
@@ -56,6 +63,25 @@ export default defineNuxtPlugin(async () => {
       }
 
       currentUser.value = session.user as any;
+      lastAuthenticatedSession = { userId: session.user.id, accessToken: session.access_token };
+    };
+
+    const purgeRemotelyDeletedSession = async (candidate: NonNullable<typeof lastAuthenticatedSession>) => {
+      const validation = await supabase.auth.getUser(candidate.accessToken)
+        .catch((error) => ({ data: { user: null }, error } as any));
+      if (validation.data.user || !isAuthoritativeMissingAccountError(validation.error)) return;
+      const currentId = () => {
+        const value = currentUser.value as { id?: string; sub?: string } | null;
+        return value?.id || value?.sub || null;
+      };
+      const isNotAnotherAccount = () => !currentId() || currentId() === candidate.userId;
+      const cleaned = await purgeCurrentAccountClientData(candidate.userId, {
+        nuxtState,
+        isAccountCurrent: isNotAnotherAccount
+      });
+      if (!cleaned || !isNotAnotherAccount()) return;
+      resetAnalyticsUser();
+      window.location.replace('/login?accountDeleted=1');
     };
 
     const refreshClaims = async (session: Session) => {
@@ -81,6 +107,9 @@ export default defineNuxtPlugin(async () => {
     };
 
     const hydratedSession = currentSession.value as Session | null;
+    if (hydratedSession?.user) {
+      lastAuthenticatedSession = { userId: hydratedSession.user.id, accessToken: hydratedSession.access_token };
+    }
     if (hydratedSession || currentUser.value) {
       authBootstrapReady.value = true;
       authResolving.value = false;
@@ -130,11 +159,17 @@ export default defineNuxtPlugin(async () => {
           void refreshClaims(session);
         }
       } else if (event === 'SIGNED_OUT') {
+        const deletedCandidate = lastAuthenticatedSession;
         currentSession.value = null;
         currentUser.value = null;
+        lastAuthenticatedSession = null;
         authBootstrapReady.value = true;
         authResolving.value = false;
         serviceUnavailable.value = false;
+        // Admin hard deletion can invalidate refresh before another API request
+        // reaches the lifecycle gate. Only an authoritative missing-user result
+        // triggers private-data purge; ordinary sign-out and network/JWT errors do not.
+        if (deletedCandidate) void purgeRemotelyDeletedSession(deletedCandidate);
       }
     });
   });

@@ -1,17 +1,18 @@
 import crypto from 'node:crypto';
-import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { executeD1Batch, getDb } from '../db/client';
 import {
-  accountExportArtifacts, accountExportJobs, accountExportMediaPins, accountExportParts
+  accountExportArtifacts, accountExportEntries, accountExportGenerations,
+  accountExportJobs, accountExportMediaPins, accountExportParts
 } from '../db/schema';
 import {
-  acquireExportPins, createManifest, getContentRevision, nextAccountExportDataFragment,
+  acquireExportPinsPage, createManifest, getContentRevision, nextAccountExportDataFragment,
   nextAccountJournalMarkdownFragment, releaseExportPins, renewExportPins, type AccountExportDataCursor
 } from '../db/repositories/accountExports';
 import { ACCOUNT_EXPORT_RETENTION_MS } from '~~/lib/domain/accountExport';
 import {
-  combineCrc32, crc32, crc32Update, finalizedCrc32, planZipEntries, zipCentralRecord, zipFooter, zipLocalHeader,
-  type ZipStoreEntry
+  ZIP64_CENTRAL_FIXED_BYTES, ZIP64_FOOTER_BYTES, combineCrc32, crc32, crc32Update,
+  finalizedCrc32, zipCentralRecord, zipFooter, zipLocalHeader, zipPathBytes, type ZipStoreEntry
 } from '~~/lib/archive/zipStore';
 import { getAccountArchiveStorage, type ArchiveUploadedPart } from './accountArchiveStorage';
 
@@ -29,17 +30,18 @@ const MAX_ARCHIVE_ARTIFACTS = 100_000;
 const SNAPSHOT_FRAGMENT_MAX_BYTES = 2 * 1024 * 1024;
 const PARTS_PER_TICK = 2;
 const STALLED_AFTER_MS = 24 * 60 * 60 * 1000;
+const SCRATCH_MAX_MS = 7 * 24 * 60 * 60 * 1000;
+const SNAPSHOT_STEPS_PER_TICK = 6;
+const SNAPSHOT_TICK_MS = 15_000;
+const PLAN_PAGE_ROWS = 25;
 
 type ExportJob = typeof accountExportJobs.$inferSelect;
-type PlannedSource = ZipStoreEntry & {
-  chunks: Array<{ pathname: string; byteSize: number; sourceOffset: number }>;
-};
-type SourceDefinition = Omit<PlannedSource, 'localOffset'>;
+type ExportGeneration = typeof accountExportGenerations.$inferSelect;
+type ExportEntry = typeof accountExportEntries.$inferSelect;
 
 const nowIso = () => new Date().toISOString();
-const renewedPinExpiry = () => new Date(Date.now() + ACCOUNT_EXPORT_RETENTION_MS + 86_400_000).toISOString();
 const scratchPath = (job: ExportJob, key: string) => (
-  `account-export-scratch/users/${job.userId}/${job.id}/${job.generation}/${job.leaseToken}/${key}`
+  `account-export-scratch/users/${job.userId}/${job.id}/${job.generation}/${key}`
 );
 const archivePath = (job: ExportJob) => (
   `account-exports/users/${job.userId}/${job.id}/${job.generation}/AllMyDays-Export.zip`
@@ -49,16 +51,46 @@ type SnapshotCursor =
   | { document: 'data'; sequence: number; state: AccountExportDataCursor }
   | { document: 'journal'; sequence: number; dayCursor: string | null }
   | { document: 'manifest'; sequence: 0 }
+  | { document: 'pins'; mediaCursor: string | null }
+  | { document: 'seal' }
   | { document: 'checksum' }
   | { document: 'reset' };
 
 function parseSnapshotCursor(value: string | null): SnapshotCursor {
   if (!value) return { document: 'data', sequence: 0, state: { section: 'header' } };
   const parsed = JSON.parse(value) as SnapshotCursor;
-  if (!parsed || !['data', 'journal', 'manifest', 'checksum', 'reset'].includes(parsed.document)) {
+  if (!parsed || !['data', 'journal', 'manifest', 'pins', 'seal', 'checksum', 'reset'].includes(parsed.document)) {
     throw new Error('snapshot_checkpoint_invalid');
   }
   return parsed;
+}
+
+async function ensureGeneration(job: ExportJob): Promise<ExportGeneration> {
+  const createdAt = job.generation === 1 ? job.createdAt : nowIso();
+  const scratchExpiresAt = new Date(Date.parse(createdAt) + SCRATCH_MAX_MS).toISOString();
+  await getDb().insert(accountExportGenerations).values({
+    jobId: job.id,
+    generation: job.generation,
+    progressAt: createdAt,
+    scratchExpiresAt,
+    createdAt
+  }).onConflictDoNothing().run();
+  const generation = await getDb().select().from(accountExportGenerations).where(and(
+    eq(accountExportGenerations.jobId, job.id),
+    eq(accountExportGenerations.generation, job.generation)
+  )).get();
+  if (!generation) throw new Error('export_generation_unavailable');
+  return generation;
+}
+
+function fencedGeneration(job: ExportJob) {
+  return and(
+    eq(accountExportGenerations.jobId, job.id),
+    eq(accountExportGenerations.generation, job.generation),
+    sql`EXISTS (SELECT 1 FROM account_export_jobs fence_job
+      WHERE fence_job.id=${job.id} AND fence_job.generation=${job.generation}
+        AND fence_job.lease_token=${job.leaseToken})`
+  );
 }
 
 async function stageFragment(
@@ -101,6 +133,13 @@ async function stageFragment(
         WHERE id=? AND generation=? AND state='preparing' AND phase='snapshot'
           AND lease_token=? AND snapshot_cursor_json IS ?`,
       params: [nextCursor, bytes.byteLength, now, job.id, job.generation, job.leaseToken, expectedCursor]
+    },
+    {
+      sql: `UPDATE account_export_generations SET progress_at=?
+        WHERE job_id=? AND generation=? AND EXISTS (
+          SELECT 1 FROM account_export_jobs WHERE id=? AND generation=?
+            AND lease_token=? AND snapshot_cursor_json=?)`,
+      params: [now, job.id, job.generation, job.id, job.generation, job.leaseToken, nextCursor]
     }
   ]);
   const current = await getDb().select({ cursor: accountExportJobs.snapshotCursorJson }).from(accountExportJobs)
@@ -109,6 +148,7 @@ async function stageFragment(
     await getAccountArchiveStorage().delete(pathname).catch(() => undefined);
     throw new Error('export_lease_lost');
   }
+  job.snapshotCursorJson = nextCursor;
 }
 
 async function ensureSnapshotIdentity(job: ExportJob): Promise<ExportJob> {
@@ -139,21 +179,34 @@ async function checksumNextPinnedMedia(job: ExportJob) {
   if (!bytes || bytes.byteLength !== length) throw new Error('media_unavailable');
   const nextState = crc32Update(pin.crcState, bytes);
   const nextOffset = pin.crcOffset + bytes.byteLength;
-  await getDb().update(accountExportMediaPins).set({
-    crcState: nextState,
-    crcOffset: nextOffset,
-    crc32: nextOffset === pin.byteSize ? finalizedCrc32(nextState) : null
-  }).where(and(
-    eq(accountExportMediaPins.jobId, job.id), eq(accountExportMediaPins.generation, job.generation),
-    eq(accountExportMediaPins.pathname, pin.pathname), eq(accountExportMediaPins.crcOffset, pin.crcOffset)
-  )).run();
+  const now = nowIso();
+  await executeD1Batch([{
+    sql: `UPDATE account_export_media_pins SET crc_state=?,crc_offset=?,crc32=?
+      WHERE job_id=? AND generation=? AND pathname=? AND crc_offset=?
+        AND EXISTS (SELECT 1 FROM account_export_jobs
+          WHERE id=? AND generation=? AND lease_token=? AND state='preparing')`,
+    params: [nextState, nextOffset, nextOffset === pin.byteSize ? finalizedCrc32(nextState) : null,
+      job.id, job.generation, pin.pathname, pin.crcOffset, job.id, job.generation, job.leaseToken]
+  }, {
+    sql: `UPDATE account_export_generations SET progress_at=?
+      WHERE job_id=? AND generation=? AND EXISTS (
+        SELECT 1 FROM account_export_media_pins WHERE job_id=? AND generation=?
+          AND pathname=? AND crc_offset=?)`,
+    params: [now, job.id, job.generation, job.id, job.generation, pin.pathname, nextOffset]
+  }]);
   return Math.max(1, bytes.byteLength);
 }
 
 async function finishSnapshotReset(job: ExportJob) {
-  await releaseExportPins(job.id, job.generation);
+  await releaseExportPins(job.id, job.generation, job.leaseToken!);
   await getDb().delete(accountExportArtifacts).where(and(
     eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation)
+  )).run();
+  await getDb().delete(accountExportEntries).where(and(
+    eq(accountExportEntries.jobId, job.id), eq(accountExportEntries.generation, job.generation)
+  )).run();
+  await getDb().delete(accountExportGenerations).where(and(
+    eq(accountExportGenerations.jobId, job.id), eq(accountExportGenerations.generation, job.generation)
   )).run();
   const attempts = job.captureAttempts + 1;
   if (attempts >= 3) throw new Error('snapshot_changed_too_often');
@@ -180,8 +233,60 @@ async function beginSnapshotReset(job: ExportJob) {
   )).run();
 }
 
+async function advanceSnapshotCursor(job: ExportJob, next: SnapshotCursor) {
+  const expected = job.snapshotCursorJson;
+  const nextJson = JSON.stringify(next);
+  const now = nowIso();
+  await executeD1Batch([{
+    sql: `UPDATE account_export_jobs SET snapshot_cursor_json=?,next_attempt_at=?,updated_at=?
+      WHERE id=? AND generation=? AND state='preparing' AND phase='snapshot'
+        AND lease_token=? AND snapshot_cursor_json IS ?`,
+    params: [nextJson, now, now, job.id, job.generation, job.leaseToken, expected]
+  }, {
+    sql: `UPDATE account_export_generations SET progress_at=?
+      WHERE job_id=? AND generation=? AND EXISTS (
+        SELECT 1 FROM account_export_jobs WHERE id=? AND generation=?
+          AND lease_token=? AND snapshot_cursor_json=?)`,
+    params: [now, job.id, job.generation, job.id, job.generation, job.leaseToken, nextJson]
+  }]);
+  const current = await getDb().select({ cursor: accountExportJobs.snapshotCursorJson }).from(accountExportJobs)
+    .where(eq(accountExportJobs.id, job.id)).get();
+  if (current?.cursor !== nextJson) throw new Error('export_lease_lost');
+  job.snapshotCursorJson = nextJson;
+}
+
+async function sealSnapshot(job: ExportJob) {
+  const expected = job.snapshotCursorJson;
+  const sealedAt = nowIso();
+  await executeD1Batch([{
+    sql: `UPDATE account_export_generations SET snapshot_sealed_at=?,progress_at=?
+      WHERE job_id=? AND generation=? AND snapshot_sealed_at IS NULL
+        AND EXISTS (SELECT 1 FROM account_export_jobs
+          WHERE id=? AND generation=? AND state='preparing' AND phase='snapshot'
+            AND lease_token=? AND snapshot_cursor_json IS ?)
+        AND EXISTS (SELECT 1 FROM account_lifecycle
+          WHERE user_id=? AND state='active' AND content_revision=?)`,
+    params: [sealedAt, sealedAt, job.id, job.generation, job.id, job.generation,
+      job.leaseToken, expected, job.userId, job.snapshotRevision]
+  }, {
+    sql: `UPDATE account_export_jobs SET snapshot_cursor_json=?,next_attempt_at=?,updated_at=?
+      WHERE id=? AND generation=? AND state='preparing' AND phase='snapshot'
+        AND lease_token=? AND snapshot_cursor_json IS ?
+        AND EXISTS (SELECT 1 FROM account_export_generations
+          WHERE job_id=? AND generation=? AND snapshot_sealed_at=?)`,
+    params: [JSON.stringify({ document: 'checksum' }), sealedAt, sealedAt,
+      job.id, job.generation, job.leaseToken, expected, job.id, job.generation, sealedAt]
+  }]);
+  const generation = await getDb().select().from(accountExportGenerations).where(and(
+    eq(accountExportGenerations.jobId, job.id), eq(accountExportGenerations.generation, job.generation)
+  )).get();
+  if (!generation?.snapshotSealedAt) return false;
+  job.snapshotCursorJson = JSON.stringify({ document: 'checksum' });
+  return true;
+}
+
 async function cleanupScratchBatch(job: ExportJob, limit = 50) {
-  const prefix = `account-export-scratch/users/${job.userId}/${job.id}/${job.generation}/`;
+  const prefix = `account-export-scratch/users/${job.userId}/${job.id}/`;
   const listed = await getAccountArchiveStorage().listPrefix(prefix, null, limit);
   if (listed.paths.some(pathname => !pathname.startsWith(prefix) || pathname.includes('..') || pathname.includes('\\'))) {
     throw new Error('archive_cleanup_path_invalid');
@@ -190,127 +295,255 @@ async function cleanupScratchBatch(job: ExportJob, limit = 50) {
   if (results.some(result => result.status === 'rejected')) throw new Error('archive_cleanup_failed');
   if (listed.paths.length) {
     await getDb().delete(accountExportArtifacts).where(and(
-      eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation),
+      eq(accountExportArtifacts.jobId, job.id),
       inArray(accountExportArtifacts.pathname, listed.paths)
     )).run();
   }
   if (listed.paths.length >= limit || listed.cursor) return false;
   await getDb().delete(accountExportArtifacts).where(and(
-    eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation)
+    eq(accountExportArtifacts.jobId, job.id)
   )).run();
   return true;
 }
 
-async function sourceDefinitions(job: ExportJob): Promise<SourceDefinition[]> {
-  const artifacts = await getDb().select().from(accountExportArtifacts).where(and(
-    eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation)
-  )).orderBy(asc(accountExportArtifacts.documentPath), asc(accountExportArtifacts.sequence))
-    .limit(MAX_ARCHIVE_ARTIFACTS + 1).all();
-  const pins = await getDb().select({
-    pathname: accountExportMediaPins.pathname,
-    byteSize: accountExportMediaPins.byteSize,
-    crc32: accountExportMediaPins.crc32,
-    zipPath: accountExportMediaPins.zipPath
-  }).from(accountExportMediaPins).where(and(
-    eq(accountExportMediaPins.jobId, job.id), eq(accountExportMediaPins.generation, job.generation)
-  )).orderBy(asc(accountExportMediaPins.mediaId)).limit(MAX_ARCHIVE_ENTRIES + 1).all();
-  if (artifacts.length > MAX_ARCHIVE_ARTIFACTS || pins.length + 3 > MAX_ARCHIVE_ENTRIES) {
-    throw new Error('archive_platform_limit');
+type PlanCursor = {
+  stage: 'documents' | 'media';
+  documentIndex: number;
+  sequence: number;
+  mediaCursor: string | null;
+  entryIndex: number;
+  archiveOffset: number;
+  centralSize: number;
+  documentBytes: number;
+  documentCrc: number | null;
+  artifactCount: number;
+};
+
+const DOCUMENT_PATHS = ['manifest.json', 'data.json', 'journal.md'] as const;
+
+function initialPlanCursor(): PlanCursor {
+  return {
+    stage: 'documents', documentIndex: 0, sequence: 0, mediaCursor: null,
+    entryIndex: 0, archiveOffset: 0, centralSize: 0,
+    documentBytes: 0, documentCrc: null, artifactCount: 0
+  };
+}
+
+function parsePlanCursor(value: string | null): PlanCursor {
+  if (!value) return initialPlanCursor();
+  const parsed = JSON.parse(value) as PlanCursor;
+  if (!parsed || !['documents', 'media'].includes(parsed.stage)
+    || !Number.isSafeInteger(parsed.entryIndex) || !Number.isSafeInteger(parsed.archiveOffset)) {
+    throw new Error('archive_plan_incomplete');
   }
-  const documents = new Map<string, typeof artifacts>();
-  for (const artifact of artifacts) {
-    const list = documents.get(artifact.documentPath) ?? [];
-    list.push(artifact);
-    documents.set(artifact.documentPath, list);
-  }
-  const documentSources = ['manifest.json', 'data.json', 'journal.md'].map(documentPath => {
-    const chunks = documents.get(documentPath) ?? [];
-    if (!chunks.length) throw new Error('archive_plan_incomplete');
-    let combined = 0;
-    let byteSize = 0;
-    for (let index = 0; index < chunks.length; index += 1) {
-      const chunk = chunks[index]!;
-      if (chunk.sequence !== index || chunk.crc32 == null || chunk.documentPath !== documentPath) {
-        throw new Error('archive_plan_incomplete');
-      }
-      combined = index === 0 ? chunk.crc32 : combineCrc32(combined, chunk.crc32, chunk.byteSize);
-      byteSize += chunk.byteSize;
+  return parsed;
+}
+
+function entryInsertStatement(job: ExportJob, entry: Omit<ExportEntry, 'jobId' | 'generation' | 'createdAt'>) {
+  return {
+    sql: `INSERT INTO account_export_entries
+      (job_id,generation,entry_index,path,byte_size,crc32,local_offset,central_offset,source_kind,source_ref,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    params: [job.id, job.generation, entry.entryIndex, entry.path, entry.byteSize, entry.crc32,
+      entry.localOffset, entry.centralOffset, entry.sourceKind, entry.sourceRef, nowIso()]
+  };
+}
+
+async function processDocumentPlanPage(job: ExportJob, generation: ExportGeneration, cursor: PlanCursor) {
+  const documentPath = DOCUMENT_PATHS[cursor.documentIndex];
+  if (!documentPath) throw new Error('archive_plan_incomplete');
+  const rows = await getDb().select().from(accountExportArtifacts).where(and(
+    eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation),
+    eq(accountExportArtifacts.documentPath, documentPath),
+    sql`${accountExportArtifacts.sequence} >= ${cursor.sequence}`
+  )).orderBy(asc(accountExportArtifacts.sequence)).limit(PLAN_PAGE_ROWS).all();
+  if (!rows.length && cursor.sequence === 0) throw new Error('archive_plan_incomplete');
+  let sequence = cursor.sequence;
+  let documentBytes = cursor.documentBytes;
+  let documentCrc = cursor.documentCrc;
+  const statements: Array<{ sql: string; params?: unknown[] }> = [];
+  for (const row of rows) {
+    if (row.sequence !== sequence || row.crc32 == null || cursor.artifactCount + (sequence - cursor.sequence) >= MAX_ARCHIVE_ARTIFACTS) {
+      throw new Error(row.sequence !== sequence || row.crc32 == null ? 'archive_plan_incomplete' : 'archive_platform_limit');
     }
-    let sourceOffset = 0;
-    const sourceChunks = chunks.map(chunk => {
-      const result = { pathname: chunk.pathname, byteSize: chunk.byteSize, sourceOffset };
-      sourceOffset += chunk.byteSize;
-      return result;
+    statements.push({
+      sql: `UPDATE account_export_artifacts SET entry_index=?,zip_path=?,local_offset=?
+        WHERE job_id=? AND generation=? AND artifact_key=? AND EXISTS (
+          SELECT 1 FROM account_export_jobs WHERE id=? AND generation=? AND lease_token=?)`,
+      params: [cursor.entryIndex, documentPath, documentBytes, job.id, job.generation, row.artifactKey,
+        job.id, job.generation, job.leaseToken]
     });
-    return {
-      path: documentPath, byteSize, crc32: combined,
-      chunks: sourceChunks
-    };
+    documentCrc = documentCrc == null ? row.crc32 : combineCrc32(documentCrc, row.crc32, row.byteSize);
+    documentBytes += row.byteSize;
+    sequence += 1;
+  }
+  let next: PlanCursor = {
+    ...cursor,
+    sequence,
+    documentBytes,
+    documentCrc,
+    artifactCount: cursor.artifactCount + rows.length
+  };
+  if (rows.length < PLAN_PAGE_ROWS) {
+    if (documentCrc == null) throw new Error('archive_plan_incomplete');
+    const entry = {
+      entryIndex: cursor.entryIndex,
+      path: documentPath,
+      byteSize: documentBytes,
+      crc32: documentCrc,
+      localOffset: cursor.archiveOffset,
+      centralOffset: cursor.centralSize,
+      sourceKind: 'artifact',
+      sourceRef: documentPath
+    } as const;
+    statements.push(entryInsertStatement(job, entry));
+    const nextOffset = cursor.archiveOffset + zipLocalHeader(entry).byteLength + documentBytes;
+    const nextCentral = cursor.centralSize + ZIP64_CENTRAL_FIXED_BYTES + zipPathBytes(documentPath).byteLength;
+    next = cursor.documentIndex + 1 < DOCUMENT_PATHS.length
+      ? { ...next, documentIndex: cursor.documentIndex + 1, sequence: 0,
+          entryIndex: cursor.entryIndex + 1, archiveOffset: nextOffset, centralSize: nextCentral,
+          documentBytes: 0, documentCrc: null }
+      : { ...next, stage: 'media', mediaCursor: null, sequence: 0,
+          entryIndex: cursor.entryIndex + 1, archiveOffset: nextOffset, centralSize: nextCentral,
+          documentBytes: 0, documentCrc: null };
+  }
+  const nextJson = JSON.stringify(next);
+  statements.push({
+    sql: `UPDATE account_export_generations SET plan_cursor_json=?,progress_at=?
+      WHERE job_id=? AND generation=? AND plan_cursor_json IS ? AND EXISTS (
+        SELECT 1 FROM account_export_jobs WHERE id=? AND generation=? AND lease_token=? AND state='preparing')`,
+    params: [nextJson, nowIso(), job.id, job.generation, generation.planCursorJson,
+      job.id, job.generation, job.leaseToken]
   });
-  const mediaSources = pins.map(item => {
-    if (item.crc32 == null || !item.zipPath) {
-      throw new Error('archive_plan_incomplete');
+  await executeD1Batch(statements);
+}
+
+async function processMediaPlanPage(job: ExportJob, generation: ExportGeneration, cursor: PlanCursor) {
+  const rows = await getDb().select().from(accountExportMediaPins).where(and(
+    eq(accountExportMediaPins.jobId, job.id), eq(accountExportMediaPins.generation, job.generation),
+    cursor.mediaCursor ? gt(accountExportMediaPins.mediaId, cursor.mediaCursor) : undefined
+  )).orderBy(asc(accountExportMediaPins.mediaId)).limit(PLAN_PAGE_ROWS).all();
+  let entryIndex = cursor.entryIndex;
+  let archiveOffset = cursor.archiveOffset;
+  let centralSize = cursor.centralSize;
+  const statements: Array<{ sql: string; params?: unknown[] }> = [];
+  for (const pin of rows) {
+    if (pin.crc32 == null || !pin.zipPath || entryIndex >= MAX_ARCHIVE_ENTRIES) {
+      throw new Error(entryIndex >= MAX_ARCHIVE_ENTRIES ? 'archive_platform_limit' : 'archive_plan_incomplete');
     }
-    return {
-      path: item.zipPath, byteSize: item.byteSize, crc32: item.crc32,
-      chunks: [{ pathname: item.pathname, byteSize: item.byteSize, sourceOffset: 0 }]
-    };
-  });
-  return [...documentSources, ...mediaSources];
-}
-
-async function plannedSources(job: ExportJob): Promise<PlannedSource[]> {
-  const sources = await sourceDefinitions(job);
-  const plan = planZipEntries(sources.map(({ path, byteSize, crc32 }) => ({ path, byteSize, crc32 })));
-  return sources.map((source, index) => ({ ...source, localOffset: plan.entries[index]!.localOffset }));
-}
-
-async function persistPlan(job: ExportJob) {
-  const sources = await sourceDefinitions(job);
-  const plan = planZipEntries(sources.map(({ path, byteSize, crc32 }) => ({ path, byteSize, crc32 })));
-  const multipartPartSize = chooseMultipartPartSize(plan.totalSize);
+    const entry = {
+      entryIndex, path: pin.zipPath, byteSize: pin.byteSize, crc32: pin.crc32,
+      localOffset: archiveOffset, centralOffset: centralSize,
+      sourceKind: 'media', sourceRef: pin.pathname
+    } as const;
+    statements.push(entryInsertStatement(job, entry), {
+      sql: `UPDATE account_export_media_pins SET entry_index=?,local_offset=?
+        WHERE job_id=? AND generation=? AND pathname=? AND EXISTS (
+          SELECT 1 FROM account_export_jobs WHERE id=? AND generation=? AND lease_token=?)`,
+      params: [entryIndex, archiveOffset, job.id, job.generation, pin.pathname,
+        job.id, job.generation, job.leaseToken]
+    });
+    archiveOffset += zipLocalHeader(entry).byteLength + pin.byteSize;
+    centralSize += ZIP64_CENTRAL_FIXED_BYTES + zipPathBytes(pin.zipPath).byteLength;
+    entryIndex += 1;
+  }
+  const next: PlanCursor = {
+    ...cursor,
+    mediaCursor: rows.at(-1)?.mediaId ?? cursor.mediaCursor,
+    entryIndex,
+    archiveOffset,
+    centralSize
+  };
   const now = nowIso();
-  await getDb().update(accountExportJobs).set({
-    phase: 'archive', archivePathname: archivePath(job), archiveBytes: plan.totalSize,
-    multipartPartSize, totalEntries: plan.entries.length,
-    totalBytes: plan.totalSize, progressEntries: 0, progressBytes: 0,
-    nextAttemptAt: now, updatedAt: now
-  }).where(and(
-    eq(accountExportJobs.id, job.id), eq(accountExportJobs.generation, job.generation),
-    eq(accountExportJobs.state, 'preparing'), eq(accountExportJobs.leaseToken, job.leaseToken!)
-  )).run();
+  if (rows.length < PLAN_PAGE_ROWS) {
+    const totalSize = archiveOffset + centralSize + ZIP64_FOOTER_BYTES;
+    const partSize = chooseMultipartPartSize(totalSize);
+    statements.push({
+      sql: `UPDATE account_export_generations SET plan_cursor_json=?,progress_at=?,entry_count=?,central_offset=?,central_size=?
+        WHERE job_id=? AND generation=? AND plan_cursor_json IS ? AND snapshot_sealed_at IS NOT NULL
+          AND EXISTS (SELECT 1 FROM account_export_jobs WHERE id=? AND generation=? AND lease_token=? AND state='preparing')`,
+      params: [JSON.stringify(next), now, entryIndex, archiveOffset, centralSize,
+        job.id, job.generation, generation.planCursorJson, job.id, job.generation, job.leaseToken]
+    }, {
+      sql: `UPDATE account_export_jobs SET phase='archive',archive_pathname=?,archive_bytes=?,multipart_part_size=?,
+          total_entries=?,total_bytes=?,progress_entries=0,progress_bytes=0,next_attempt_at=?,updated_at=?
+        WHERE id=? AND generation=? AND state='preparing' AND phase='snapshot' AND lease_token=?
+          AND EXISTS (SELECT 1 FROM account_export_generations WHERE job_id=? AND generation=?
+            AND entry_count=? AND central_offset=? AND central_size=?)`,
+      params: [archivePath(job), totalSize, partSize, entryIndex, totalSize, now, now,
+        job.id, job.generation, job.leaseToken, job.id, job.generation, entryIndex, archiveOffset, centralSize]
+    });
+  } else {
+    statements.push({
+      sql: `UPDATE account_export_generations SET plan_cursor_json=?,progress_at=?
+        WHERE job_id=? AND generation=? AND plan_cursor_json IS ? AND snapshot_sealed_at IS NOT NULL
+          AND EXISTS (SELECT 1 FROM account_export_jobs WHERE id=? AND generation=? AND lease_token=? AND state='preparing')`,
+      params: [JSON.stringify(next), now, job.id, job.generation, generation.planCursorJson,
+        job.id, job.generation, job.leaseToken]
+    });
+  }
+  await executeD1Batch(statements);
+}
+
+async function processPlan(job: ExportJob, generation: ExportGeneration) {
+  if (!generation.snapshotSealedAt) throw new Error('archive_plan_incomplete');
+  const cursor = parsePlanCursor(generation.planCursorJson);
+  if (cursor.stage === 'documents') await processDocumentPlanPage(job, generation, cursor);
+  else await processMediaPlanPage(job, generation, cursor);
 }
 
 async function processSnapshot(jobInput: ExportJob) {
   const job = await ensureSnapshotIdentity(jobInput);
-  await acquireExportPins(job, renewedPinExpiry());
-  const cursor = parseSnapshotCursor(job.snapshotCursorJson);
-  if (cursor.document === 'reset') {
-    if (!await cleanupScratchBatch(job)) return;
-    await finishSnapshotReset(job);
-    return;
+  let generation = await ensureGeneration(job);
+  const startedAt = Date.now();
+  for (let step = 0; step < SNAPSHOT_STEPS_PER_TICK && Date.now() - startedAt < SNAPSHOT_TICK_MS; step += 1) {
+    const cursor = parseSnapshotCursor(job.snapshotCursorJson);
+    if (cursor.document === 'reset') {
+      if (!await cleanupScratchBatch(job)) return;
+      await finishSnapshotReset(job);
+      return;
+    }
+    if (cursor.document === 'data') {
+      const result = await nextAccountExportDataFragment(job.userId, job.snapshotAt!, cursor.state);
+      await stageFragment(job, 'data.json', cursor.sequence, result.fragment, result.next
+        ? { document: 'data', sequence: cursor.sequence + 1, state: result.next }
+        : { document: 'journal', sequence: 0, dayCursor: null });
+      continue;
+    }
+    if (cursor.document === 'journal') {
+      const result = await nextAccountJournalMarkdownFragment(job.userId, cursor.dayCursor, cursor.sequence === 0);
+      await stageFragment(job, 'journal.md', cursor.sequence, result.fragment, result.done
+        ? { document: 'manifest', sequence: 0 }
+        : { document: 'journal', sequence: cursor.sequence + 1, dayCursor: result.nextCursor });
+      continue;
+    }
+    if (cursor.document === 'manifest') {
+      const manifest = await createManifest(job.userId, {
+        exportId: job.id, generatedAt: job.generatedAt, snapshotAt: job.snapshotAt!
+      });
+      await stageFragment(job, 'manifest.json', 0, `${JSON.stringify(manifest, null, 2)}\n`, {
+        document: 'pins', mediaCursor: null
+      });
+      continue;
+    }
+    if (cursor.document === 'pins') {
+      const page = await acquireExportPinsPage(job, generation.scratchExpiresAt, cursor.mediaCursor);
+      await advanceSnapshotCursor(job, page.done
+        ? { document: 'seal' }
+        : { document: 'pins', mediaCursor: page.nextCursor });
+      continue;
+    }
+    if (cursor.document === 'seal') {
+      if (!await sealSnapshot(job)) {
+        await beginSnapshotReset(job);
+        return;
+      }
+      generation = (await ensureGeneration(job));
+      continue;
+    }
+    break;
   }
-  if (cursor.document === 'data') {
-    const result = await nextAccountExportDataFragment(job.userId, job.snapshotAt!, cursor.state);
-    await stageFragment(job, 'data.json', cursor.sequence, result.fragment, result.next
-      ? { document: 'data', sequence: cursor.sequence + 1, state: result.next }
-      : { document: 'journal', sequence: 0, dayCursor: null });
-    return;
-  }
-  if (cursor.document === 'journal') {
-    const result = await nextAccountJournalMarkdownFragment(job.userId, cursor.dayCursor, cursor.sequence === 0);
-    await stageFragment(job, 'journal.md', cursor.sequence, result.fragment, result.done
-      ? { document: 'manifest', sequence: 0 }
-      : { document: 'journal', sequence: cursor.sequence + 1, dayCursor: result.nextCursor });
-    return;
-  }
-  if (cursor.document === 'manifest') {
-    const manifest = await createManifest(job.userId, {
-      exportId: job.id, generatedAt: job.generatedAt, snapshotAt: job.snapshotAt!
-    });
-    await stageFragment(job, 'manifest.json', 0, `${JSON.stringify(manifest, null, 2)}\n`, { document: 'checksum' });
-    return;
-  }
+  if (parseSnapshotCursor(job.snapshotCursorJson).document !== 'checksum') return;
   let checksumBudget = 32 * 1024 * 1024;
   while (checksumBudget > 0) {
     const processed = await checksumNextPinnedMedia(job);
@@ -318,11 +551,8 @@ async function processSnapshot(jobInput: ExportJob) {
     checksumBudget -= processed;
   }
   if (checksumBudget <= 0) return;
-  if (await getContentRevision(job.userId) !== job.snapshotRevision) {
-    await beginSnapshotReset(job);
-    return;
-  }
-  await persistPlan(job);
+  generation = await ensureGeneration(job);
+  await processPlan(job, generation);
 }
 
 export function chooseMultipartPartSize(totalSize: number) {

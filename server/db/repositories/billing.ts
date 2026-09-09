@@ -8,7 +8,8 @@ import {
   billingEntitlements,
   billingPlanLimits,
   billingRuntimeState,
-  billingWebhookInbox
+  billingWebhookInbox,
+  accountLifecycle
 } from '../schema';
 import { BILLING_POLICY_VERSION, PLAN_LIMITS } from '~~/lib/domain/billing';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
@@ -524,6 +525,44 @@ export async function insertWebhookInboxEvent(event: WebhookInboxInput) {
   }).onConflictDoNothing({ target: [billingWebhookInbox.provider, billingWebhookInbox.projectId, billingWebhookInbox.environment, billingWebhookInbox.eventId] }).run();
   const row = await db.select().from(billingWebhookInbox).where(eq(billingWebhookInbox.id, id)).get();
   return { id, status: row?.status ?? 'pending', duplicate: row?.createdAt !== now };
+}
+
+export async function insertActiveMappedWebhookInboxEvent(event: Omit<WebhookInboxInput, 'userId'>) {
+  const db = getDb();
+  const id = `${event.provider}:${event.projectId}:${event.environment}:${event.eventId}`;
+  const now = nowIso();
+  const receivedIds = [...new Set([event.appUserId, ...event.relatedAppUserIds]
+    .filter((value): value is string => Boolean(value)))];
+  if (!receivedIds.length) return null;
+  const receivedIdsJson = JSON.stringify(receivedIds);
+  const metadataJson = JSON.stringify(event.metadata);
+  // Resolve and sanitize provider identities inside the INSERT statement. This
+  // is atomic with the lifecycle check, so deletion acceptance cannot interleave
+  // after a lookup and leave a new personal webhook row behind.
+  await (db as any).run(sql`WITH active_identities AS (
+      SELECT customer.user_id,customer.app_user_id
+      FROM ${billingCustomers} customer
+      JOIN ${accountLifecycle} lifecycle ON lifecycle.user_id=customer.user_id AND lifecycle.state='active'
+      WHERE customer.environment=${event.environment}
+        AND customer.app_user_id IN (SELECT value FROM json_each(${receivedIdsJson}))
+    ), owner AS (
+      SELECT user_id,app_user_id FROM active_identities
+      ORDER BY CASE WHEN app_user_id=${event.appUserId} THEN 0 ELSE 1 END,user_id LIMIT 1
+    )
+    INSERT INTO ${billingWebhookInbox}
+      (id,provider,project_id,environment,event_id,event_type,event_timestamp_at,
+       app_user_id,related_app_user_ids,user_id,product_id,metadata_json,status,attempts,
+       next_attempt_at,created_at,updated_at)
+    SELECT ${id},${event.provider},${event.projectId},${event.environment},${event.eventId},
+      ${event.eventType},${event.eventTimestampAt},owner.app_user_id,
+      COALESCE((SELECT json_group_array(app_user_id) FROM (
+        SELECT app_user_id FROM active_identities ORDER BY app_user_id
+      )),'[]'),owner.user_id,${event.productId},${metadataJson},'pending',0,${now},${now},${now}
+    FROM owner
+    ON CONFLICT(provider,project_id,environment,event_id) DO NOTHING`);
+  const row = await db.select().from(billingWebhookInbox).where(eq(billingWebhookInbox.id, id)).get();
+  if (!row) return null;
+  return { id, status: row.status, duplicate: row.createdAt !== now };
 }
 
 export async function claimWebhookInboxEvent(id: string, leaseMs = 30_000) {

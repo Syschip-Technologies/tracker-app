@@ -20,7 +20,7 @@ import {
 import { markOrphanMediaForDeletion } from '../server/db/repositories/usage';
 import {
   acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge,
-  deletionSuppressedBillingIdentities
+  deletionSuppressedBillingIdentities, claimDeletionVerificationAttempt, verifyDeletionChallenge
 } from '../server/db/repositories/accountLifecycle';
 import {
   ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob,
@@ -37,7 +37,9 @@ import { parseSingleByteRange } from '../lib/http/singleByteRange';
 import { assertTrustedMutationOrigin } from '../server/utils/mutationOrigin';
 import { stripSensitiveAccountRequestContent, stripSensitiveUrl } from '../lib/observability/sentry-scrub';
 import {
-  isAuthoritativeMissingAccountError, shouldPurgeAccountStateKey, shouldPurgeAccountStorageKey
+  accountClientOperationIsCurrent, currentAccountClientEpoch, isAuthoritativeMissingAccountError,
+  purgeCurrentAccountClientData, redactPrivateNuxtState, shouldPurgeAccountStateKey,
+  shouldPurgeAccountStorageKey
 } from '../app/utils/accountDeletionClient';
 import {
   ACCOUNT_DATA_DELETION_ENV, ACCOUNT_DATA_EXPORTS_ENV, resolveAccountDataCodeGates
@@ -659,6 +661,7 @@ test('account client purge classifies scoped and legacy private storage without 
   assert.equal(shouldPurgeAccountStorageKey('tracker.journal.v3', userId), true);
   assert.equal(shouldPurgeAccountStorageKey('tracker.habits.v2', userId), true);
   assert.equal(shouldPurgeAccountStorageKey('tracker.story.setup.v1.anon', userId), true);
+  assert.equal(shouldPurgeAccountStorageKey('story.lifeSetup.tempAudio.v1', userId), false);
   assert.equal(shouldPurgeAccountStorageKey('sb-project-auth-token', userId), true);
   assert.equal(shouldPurgeAccountStorageKey(
     'tracker.journal.cache.v2.22222222-2222-4222-8222-222222222222', userId
@@ -670,6 +673,48 @@ test('account client purge classifies scoped and legacy private storage without 
   assert.equal(shouldPurgeAccountStateKey('reminders_owner_user_id'), true);
   assert.equal(shouldPurgeAccountStateKey('auth:draft-email'), true);
   assert.equal(shouldPurgeAccountStateKey('ui.sidebar.open'), false);
+});
+
+test('account client purge preserves live state shapes and stops when another account becomes current', async () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const otherUserId = '22222222-2222-4222-8222-222222222222';
+  const nuxtState: Record<string, unknown> = {
+    '$sjournal:data': { days: { '2026-09-08': { summary: 'private' } }, habits: [{ id: 'h1' }] },
+    '$sbilling_status': { subscriptions: [{ source: 'apple' }], plan: 'pro' },
+    '$sui.sidebar.open': true
+  };
+  redactPrivateNuxtState(nuxtState);
+  assert.deepEqual(nuxtState['$sjournal:data'], { days: { '2026-09-08': { summary: '' } }, habits: [] });
+  assert.deepEqual(nuxtState['$sbilling_status'], { subscriptions: [], plan: '' });
+  assert.equal(nuxtState['$sui.sidebar.open'], true);
+
+  const storage = {
+    [`tracker.journal.cache.v2.${userId}`]: 'private',
+    [`tracker.journal.cache.v2.${otherUserId}`]: 'other',
+    'story.lifeSetup.tempAudio.v1': '[{"uri":"retry-me"}]',
+    removeItem(key: string) { delete (this as Record<string, unknown>)[key]; }
+  } as unknown as Storage;
+  let accountCurrent = true;
+  let nativeCleanupCalled = false;
+  const before = currentAccountClientEpoch();
+  const cleaned = await purgeCurrentAccountClientData(userId, {
+    client: true,
+    native: true,
+    nuxtState,
+    localStorage: storage,
+    sessionStorage: null,
+    isAccountCurrent: () => accountCurrent,
+    cleanupRecordings: async () => { accountCurrent = false; },
+    cleanupNative: async () => { nativeCleanupCalled = true; }
+  });
+  assert.equal(cleaned, false);
+  assert.equal(nativeCleanupCalled, false);
+  assert.equal((storage as any)[`tracker.journal.cache.v2.${userId}`], undefined);
+  assert.equal((storage as any)[`tracker.journal.cache.v2.${otherUserId}`], 'other');
+  assert.equal((storage as any)['story.lifeSetup.tempAudio.v1'], '[{"uri":"retry-me"}]');
+  assert.equal(accountClientOperationIsCurrent({
+    expectedEpoch: before, expectedUserId: userId, currentUserId: userId
+  }), false);
 });
 
 test('account feature switches use nested Nuxt runtime names and remain fail-closed', () => {
@@ -1136,6 +1181,7 @@ test('RevenueCat transfer aliases stop for explicit resolution without deleting 
 
     assert.ok(await resolveSharedDeletionProviderIdentity(accepted.jobId));
     await processOneAccountDeletionJob();
+    await processOneAccountDeletionJob();
     const completed = await state.client.execute({
       sql: 'SELECT state,phase,revenuecat_deleted FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId]
     });
@@ -1145,6 +1191,58 @@ test('RevenueCat transfer aliases stop for explicit resolution without deleting 
   } finally {
     state.close();
   }
+});
+
+test('OTP verification atomically admits at most five concurrent provider attempts', async () => {
+  const state = await setup();
+  try {
+    const challenge = await createDeletionChallenge({ userId: 'otp-user', sessionDigest: 'session', emailDigest: 'email' });
+    assert.equal(await claimDeletionVerificationAttempt('otp-user', challenge.id, 'wrong-session'), false);
+    const claims = await Promise.all(Array.from({ length: 12 }, () =>
+      claimDeletionVerificationAttempt('otp-user', challenge.id, 'session')));
+    assert.equal(claims.filter(Boolean).length, 5);
+    assert.equal(await verifyDeletionChallenge({ userId: 'otp-user', challengeId: challenge.id,
+      sessionDigest: 'session', emailDigest: 'email', proofDigest: 'proof' }), true);
+    assert.equal(await claimDeletionVerificationAttempt('otp-user', challenge.id, 'session'), false);
+  } finally { state.close(); }
+});
+
+test('auth and R2 outages do not retain reachable journal data or lose cleanup identities', async () => {
+  const state = await setup();
+  const memory = memoryArchiveStorage([['users/u1/media/m1/original.jpg', new Uint8Array([1, 2, 3])]]);
+  let storageDown = true;
+  let authCalls = 0;
+  setAccountArchiveStorageForTesting({ ...memory.storage, async listPrefix(...args) {
+    if (storageDown) throw new Error('storage_unavailable');
+    return memory.storage.listPrefix(...args);
+  } });
+  setAccountDeletionClientFactoryForTesting(() => ({ auth: { admin: { async deleteUser() {
+    authCalls += 1;
+    return { error: authCalls === 1 ? { code: 'unexpected_failure', message: 'Unavailable' } : null };
+  } } } }) as any);
+  try {
+    const now = new Date(Date.now() - 3_600_000).toISOString();
+    await state.client.execute({ sql: `INSERT INTO days(user_id,date,summary,color,created_at,updated_at)
+      VALUES ('u1','2026-09-08','Private journal','neutral',?,?)`, args: [now, now] });
+    await state.client.execute({ sql: `INSERT INTO media_storage_objects
+      (id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+      VALUES ('object','u1','users/u1/media/m1/original.jpg','m1','original',3,'stored',?,?)`, args: [now, now] });
+    await state.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+      VALUES ('u1','deleting',0,?,?)`, args: [now, now] });
+    await state.client.execute({ sql: `INSERT INTO account_deletion_jobs(id,user_id,request_key,state,phase,
+      accepted_at,created_at,updated_at) VALUES ('outage-job','u1','outage-request','queued','revoke',?,?,?)`, args: [now, now, now] });
+    await processOneAccountDeletionJob();
+    await processOneAccountDeletionJob();
+    assert.equal((await state.client.execute("SELECT count(*) n FROM days WHERE user_id='u1'")).rows[0]?.n, 0);
+    assert.equal((await state.client.execute("SELECT count(*) n FROM media_storage_objects WHERE user_id='u1'")).rows[0]?.n, 1);
+    assert.equal((await state.client.execute("SELECT state FROM account_deletion_jobs WHERE id='outage-job'")).rows[0]?.state, 'retrying');
+    storageDown = false;
+    await state.client.execute("UPDATE account_deletion_jobs SET next_attempt_at=NULL WHERE id='outage-job'");
+    for (let step = 0; step < 12; step += 1) await processOneAccountDeletionJob();
+    assert.equal((await state.client.execute("SELECT state FROM account_deletion_jobs WHERE id='outage-job'")).rows[0]?.state, 'complete');
+    assert.equal(authCalls, 2);
+    assert.equal(memory.objects.size, 0);
+  } finally { state.close(); }
 });
 
 test('RevenueCat outage leaves accepted deletion retryable and later completes', async () => {
