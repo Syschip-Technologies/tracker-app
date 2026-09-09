@@ -551,8 +551,14 @@ function friendlyUploadFailure(message: string, rollbackSucceeded: boolean) {
     ? 'Storage limit exceeded.'
     : lowered.includes('too large') || lowered.includes('larger than') || lowered.includes('file too large')
       ? 'One selected file is over the upload limit.'
-      : message || 'Upload failed.';
-  return `${reason} ${rollbackSucceeded ? 'Cleanup completed.' : 'Some uploaded media could not be removed.'}`;
+      : lowered.includes('expired') || lowered.includes('invalid upload token')
+        ? EXPIRED_LINK_BANNER
+        : /network|timed out|timeout|failed to fetch|connection/.test(lowered)
+          ? 'The connection was interrupted. Check your connection and try again.'
+          : /unsupported|file type|format/.test(lowered)
+            ? 'One selected file could not be processed. Choose a supported photo or video.'
+            : 'We could not upload your media. Please try again shortly.';
+  return rollbackSucceeded ? reason : `${reason} Some files from this batch could not be removed. Check your media before retrying.`;
 }
 
 async function failAndRetainBatch(batchId: string, message: string) {
@@ -1024,7 +1030,7 @@ onBeforeUnmount(() => {
 
           <div
             v-if="showUploadPill"
-            class="rounded-xl border p-3 text-sm text-default transition-colors"
+            class="rounded-lg border p-4 text-sm text-default transition-colors"
             :class="uploadPillClass"
             role="status"
             aria-live="polite"
@@ -1032,10 +1038,10 @@ onBeforeUnmount(() => {
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 font-medium">
-                  <UIcon :name="uploadPillIcon" :class="uploadPillIconClass" />
+                  <UIcon :name="uploadPillIcon" class="size-5 shrink-0" :class="uploadPillIconClass" />
                   <span>{{ uploadPillTitle }}</span>
                 </div>
-                <div v-if="uploadPillDetail" class="mt-1 break-words text-xs text-muted">{{ uploadPillDetail }}</div>
+                <div v-if="uploadPillDetail" class="mt-2 break-words text-sm leading-relaxed text-muted">{{ uploadPillDetail }}</div>
               </div>
               <button
                 v-if="queueRunning && !rollbackRunning"
@@ -1045,37 +1051,34 @@ onBeforeUnmount(() => {
               >
                 Cancel
               </button>
-              <button
+              <UButton
                 v-else-if="banner"
-                class="min-h-11 shrink-0 rounded-md border border-default bg-default/70 px-3 py-2 text-xs font-medium text-default"
-                type="button"
+                class="min-h-11 min-w-11 shrink-0 justify-center"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-x"
+                aria-label="Dismiss upload message"
                 @click="dismissUploadMessage"
-              >
-                Dismiss
-              </button>
+              />
             </div>
             <div v-if="failedBatch && !processingUpload" class="mt-3 flex flex-wrap gap-2 border-t border-default pt-3">
-              <button
-                class="min-h-11 rounded-md bg-primary px-3 py-2 text-sm font-medium text-inverted"
-                type="button"
+              <UButton
+                class="min-h-11 justify-center"
+                color="primary"
+                variant="subtle"
+                icon="i-lucide-rotate-cw"
                 @click="retryFailedBatch"
               >
                 Retry batch
-              </button>
-              <button
-                class="min-h-11 rounded-md border border-default bg-default/70 px-3 py-2 text-sm font-medium text-default"
-                type="button"
-                @click="dismissFailedBatch"
-              >
-                Dismiss
-              </button>
-              <button
-                class="min-h-11 rounded-md border border-default bg-default/70 px-3 py-2 text-sm font-medium text-default"
-                type="button"
+              </UButton>
+              <UButton
+                class="min-h-11 justify-center whitespace-normal"
+                color="neutral"
+                variant="subtle"
                 @click="chooseDifferentFiles"
               >
-                Choose different
-              </button>
+                Choose other files
+              </UButton>
             </div>
           </div>
 
