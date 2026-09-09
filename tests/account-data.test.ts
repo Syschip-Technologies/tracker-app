@@ -37,6 +37,7 @@ import { combineCrc32, crc32, planZipEntries, zipCentralRecord, zipFooter, zipLo
 import { mediaHeaderMatchesContentType } from '../server/utils/mediaFormatValidation';
 import { parseSingleByteRange } from '../lib/http/singleByteRange';
 import { assertTrustedMutationOrigin } from '../server/utils/mutationOrigin';
+import { requireUserId } from '../server/utils/auth';
 import { stripSensitiveAccountRequestContent, stripSensitiveUrl } from '../lib/observability/sentry-scrub';
 import {
   accountClientOperationIsCurrent, currentAccountClientEpoch, invalidateCurrentAccountClientOperations,
@@ -1162,6 +1163,45 @@ test('account mutations require same-origin cookies while allowing bearer-authen
     () => assertTrustedMutationOrigin(event({})),
     (reason: any) => reason?.statusCode === 403
   );
+});
+
+test('explicit bearer auth survives stale SSR refresh cookies and invalid cookies fail as unauthorized', async () => {
+  const state = await setup();
+  const requestEvent = (headers: Record<string, string> = {}) => {
+    const request = new EventEmitter() as any;
+    request.method = 'POST';
+    request.url = '/api/media/upload-session';
+    request.headers = { host: 'app.example.test', ...headers };
+    const response = new EventEmitter() as any;
+    const responseHeaders = new Map<string, unknown>();
+    response.setHeader = (name: string, value: unknown) => responseHeaders.set(name.toLowerCase(), value);
+    response.getHeader = (name: string) => responseHeaders.get(name.toLowerCase());
+    response.removeHeader = (name: string) => responseHeaders.delete(name.toLowerCase());
+    return createH3Event(request, response);
+  };
+  try {
+    const now = new Date().toISOString();
+    await state.client.execute({
+      sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+        VALUES ('u1','active',0,?,?)`, args: [now, now]
+    });
+    setSupabaseServerAuthForTesting({
+      userError: Object.assign(new Error('Invalid Refresh Token: Already Used'), {
+        code: 'refresh_token_already_used'
+      }),
+      client: { auth: { getUser: async () => ({ data: { user: { id: 'u1' } }, error: null }) } }
+    });
+    assert.equal(await requireUserId(requestEvent({ authorization: 'Bearer current-token' }), {
+      allowDemo: false
+    }), 'u1');
+
+    await assert.rejects(
+      requireUserId(requestEvent({ cookie: 'sb-project-auth-token=stale' }), { allowDemo: false }),
+      (error: any) => error?.statusCode === 401
+    );
+  } finally {
+    state.close();
+  }
 });
 
 test('sensitive account and media requests are scrubbed before telemetry', () => {
