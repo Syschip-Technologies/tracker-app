@@ -17,24 +17,75 @@ CREATE TABLE IF NOT EXISTS account_lifecycle (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+-- Keep these as separate statements: D1 rejects a single compound SELECT across
+-- this many ownership tables. INSERT OR IGNORE preserves the same distinct-user
+-- result while allowing the migration to run through D1's normal import path.
 INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
-SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM (
-  SELECT user_id FROM habits UNION SELECT user_id FROM habit_config_versions UNION SELECT user_id FROM habit_entries
-  UNION SELECT user_id FROM days UNION SELECT user_id FROM day_habits UNION SELECT user_id FROM day_media
-  UNION SELECT user_id FROM media UNION SELECT user_id FROM media_storage_objects UNION SELECT user_id FROM media_upload_reservations
-  UNION SELECT user_id FROM story_phases UNION SELECT user_id FROM story_events UNION SELECT user_id FROM story_plans
-  UNION SELECT user_id FROM story_event_media UNION SELECT user_id FROM story_phase_media UNION SELECT user_id FROM story_event_media_drafts
-  UNION SELECT user_id FROM story_mutation_versions UNION SELECT user_id FROM story_ingestion_drafts
-  UNION SELECT user_id FROM story_ingestion_attempts UNION SELECT user_id FROM story_commit_guards
-  UNION SELECT user_id FROM home_resurfacing_daily_cache UNION SELECT user_id FROM home_resurfacing_history
-  UNION SELECT user_id FROM home_resurfacing_seen UNION SELECT user_id FROM user_preferences
-  UNION SELECT user_id FROM push_device_tokens UNION SELECT user_id FROM billing_customers
-  UNION SELECT user_id FROM billing_entitlements UNION SELECT user_id FROM billing_access_projection
-  UNION SELECT user_id FROM billing_webhook_inbox WHERE user_id IS NOT NULL
-  UNION SELECT user_id FROM billing_acquisition_offers UNION SELECT user_id FROM billing_analytics_outbox
-  UNION SELECT user_id FROM reminder_account_settings UNION SELECT user_id FROM reminder_schedules
-  UNION SELECT user_id FROM reminder_delivery_outbox
-);
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM habits;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM habit_config_versions;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM habit_entries;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM days;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM day_habits;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM day_media;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM media;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM media_storage_objects;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM media_upload_reservations;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_phases;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_events;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_plans;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_event_media;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_phase_media;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_event_media_drafts;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_mutation_versions;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_ingestion_drafts;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_ingestion_attempts;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM story_commit_guards;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM home_resurfacing_daily_cache;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM home_resurfacing_history;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM home_resurfacing_seen;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM user_preferences;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM push_device_tokens;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM billing_customers;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM billing_entitlements;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM billing_access_projection;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM billing_webhook_inbox WHERE user_id IS NOT NULL;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM billing_acquisition_offers;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM billing_analytics_outbox;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM reminder_account_settings;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM reminder_schedules;
+INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+SELECT user_id,'active',0,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z' FROM reminder_delivery_outbox;
 
 CREATE TABLE IF NOT EXISTS account_export_jobs (
   id TEXT PRIMARY KEY NOT NULL,
