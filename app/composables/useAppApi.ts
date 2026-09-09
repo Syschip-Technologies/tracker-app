@@ -131,10 +131,7 @@ export function useAppApi() {
     return `${origin}${normalizedPath}`
   }
 
-  const withNativeAuth = (options: AppApiOptions = {}, accessToken: string | null) => {
-    if (!isCapacitorNativeRuntime()) {
-      return options
-    }
+  const withClientAuth = (options: AppApiOptions = {}, accessToken: string | null) => {
     return {
       ...options,
       headers: mergeHeaders(options.headers, accessToken)
@@ -144,7 +141,7 @@ export function useAppApi() {
   const fetchApi = async <T = unknown>(path: string, options: AppApiOptions = {}) => {
     const account = import.meta.client ? requestAccount() : null
     const context = import.meta.client ? requestContext() : null
-    const requestOptions = withNativeAuth(options, account?.accessToken ?? null)
+    const requestOptions = withClientAuth(options, account?.accessToken ?? null)
     const fetcher = isCapacitorNativeRuntime() ? $fetch : requestFetch
     try {
       if (context) assertRequestContext(context)
@@ -162,7 +159,7 @@ export function useAppApi() {
   const fetchApiRaw = async <T = unknown>(path: string, options: AppApiOptions = {}) => {
     const account = import.meta.client ? requestAccount() : null
     const context = import.meta.client ? requestContext() : null
-    const requestOptions = withNativeAuth(options, account?.accessToken ?? null)
+    const requestOptions = withClientAuth(options, account?.accessToken ?? null)
     if (isCapacitorNativeRuntime()) {
       try {
         if (context) assertRequestContext(context)
