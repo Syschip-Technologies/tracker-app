@@ -1,6 +1,6 @@
 import { createError } from 'h3';
+import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
 
-const MEDIA_UPLOAD_SECRET = process.env.MEDIA_UPLOAD_SESSION_SECRET || 'dev-media-upload-secret';
 const MEDIA_UPLOAD_TTL_MS = 15 * 60 * 1000;
 const MEDIA_UPLOAD_VERSION = 1;
 const MEDIA_UPLOAD_SIGNATURE_BYTES = 16;
@@ -61,9 +61,13 @@ function decodeBase64UrlUtf8(value: string) {
 }
 
 async function signPayload(payload: string, bytes?: number) {
+  const secret = process.env.MEDIA_UPLOAD_SESSION_SECRET || '';
+  if (secret.length < 32) {
+    throw createError({ statusCode: 503, statusMessage: 'Phone media upload is not configured' });
+  }
   const key = await crypto.subtle.importKey(
     'raw',
-    textEncoder.encode(MEDIA_UPLOAD_SECRET),
+    textEncoder.encode(secret),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign']
@@ -272,6 +276,10 @@ export async function verifyMediaUploadToken(token: string | null | undefined, n
 export async function requireValidMediaUploadToken(token: string | null | undefined, now = Date.now()): Promise<MediaUploadSession> {
   const session = await verifyMediaUploadToken(token, now);
   if (!session) {
+    throw createError({ statusCode: 410, statusMessage: 'Upload link expired or invalid' });
+  }
+  const lifecycle = await getAccountLifecycle(session.userId);
+  if (!lifecycle || lifecycle.state !== 'active') {
     throw createError({ statusCode: 410, statusMessage: 'Upload link expired or invalid' });
   }
   return session;

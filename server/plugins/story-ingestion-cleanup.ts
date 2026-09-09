@@ -4,15 +4,28 @@ import { processDueRevenueCatInboxEvents, reconcileDueEntitlements } from '~~/se
 import { runMediaCleanupSweep } from '~~/server/utils/mediaCleanup';
 import { evaluateAndDispatchReminders } from '~~/server/utils/reminderScheduler';
 import { deliverDueBillingAnalytics, enqueueDailyBillingUsage } from '~~/server/utils/billingAnalyticsDelivery';
+import { processOneAccountDeletionJob, retireCompletedDeletionTombstones } from '~~/server/utils/accountDeletionJobs';
+import { processOneAccountExportJob } from '~~/server/utils/accountExportJobs';
 
 async function runMinuteWork() {
-  await syncBillingRuntimeProjection();
+  // Start destructive intent first. Provider or export latency must not delay
+  // reminders, and billing configuration failure must not block account erasure.
+  const billingAndReminderWork = async () => {
+    await syncBillingRuntimeProjection();
+    const results = await Promise.allSettled([
+      processDueRevenueCatInboxEvents(20),
+      reconcileDueEntitlements(10),
+      evaluateAndDispatchReminders(),
+      deliverDueBillingAnalytics(25)
+    ]);
+    const failures = results.filter(result => result.status === 'rejected');
+    if (failures.length) throw new Error(`scheduled_billing_work_failed:${failures.length}`);
+  };
   const results = await Promise.allSettled([
-    processDueRevenueCatInboxEvents(20),
-    reconcileDueEntitlements(10),
+    processOneAccountDeletionJob(),
+    processOneAccountExportJob(),
     runMediaCleanupSweep(20),
-    evaluateAndDispatchReminders(),
-    deliverDueBillingAnalytics(25)
+    billingAndReminderWork()
   ]);
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) {
@@ -26,6 +39,7 @@ export default defineNitroPlugin((nitroApp) => {
       context.waitUntil(runMinuteWork());
     }
     if (controller.cron === '0 * * * *') {
+      context.waitUntil(retireCompletedDeletionTombstones().catch(() => 0));
       context.waitUntil(enqueueDailyBillingUsage(100));
       context.waitUntil(expireStoryIngestionDrafts()
         .then((count) => {

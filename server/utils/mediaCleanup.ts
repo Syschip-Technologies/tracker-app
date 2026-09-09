@@ -1,4 +1,5 @@
 import { blob } from 'hub:blob';
+import { forgetSettledMultipart } from './accountStorageProducers';
 import {
   claimExpiredReservationForCleanup,
   listMediaCleanupWork,
@@ -22,7 +23,6 @@ async function removeReservationStorage(pathname: string, uploadId: string | nul
   }
   if (stored) {
     await blob.delete(pathname);
-    return;
   }
   if (!uploadId) return;
   try {
@@ -30,6 +30,7 @@ async function removeReservationStorage(pathname: string, uploadId: string | nul
   } catch (error) {
     if (!isStorageNotFound(error)) throw error;
   }
+  await forgetSettledMultipart(pathname, uploadId);
 }
 
 export async function runMediaCleanupSweep(limit = 20) {

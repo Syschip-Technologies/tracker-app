@@ -1,21 +1,22 @@
-import { createError, readBody } from 'h3';
+import { createError } from 'h3';
 import { z } from 'zod';
 import { requireUserId, disableCache } from '~~/server/utils/auth';
 import { createMediaUploadReservation } from '~~/server/db/repositories/usage';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const reservationInputSchema = z.object({
   mediaId: z.string().min(1),
   expectedBytes: z.number().int().positive(),
   contentType: z.string().min(1).max(100),
   allowedPathnames: z.array(z.string().min(1)).length(1),
-  batchId: z.string().nullable().optional()
-});
+  batchId: z.string().max(128).nullable().optional()
+}).strict();
 
 export default defineEventHandler(async (event) => {
   disableCache(event);
   const userId = await requireUserId(event);
 
-  const rawBody = await readBody(event);
+  const rawBody = await readBoundedJsonBody(event, 16 * 1024, 'Reservation request is too large');
   const parsed = reservationInputSchema.safeParse(rawBody);
   if (!parsed.success) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid reservation input', data: parsed.error.format() });

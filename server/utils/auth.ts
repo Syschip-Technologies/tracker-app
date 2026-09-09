@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3';
 import { createError, deleteCookie, getHeader, parseCookies, setResponseHeader } from 'h3';
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
+import { requireActiveAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
 
 type AuthMeta = {
   userId: string;
@@ -73,7 +74,7 @@ async function getValidatedBearerUserId(event: H3Event): Promise<string | null> 
   return data.user.id;
 }
 
-export async function requireUserId(event: H3Event, options: { allowDemo?: boolean } = {}) {
+export async function requireUserId(event: H3Event, options: { allowDemo?: boolean; allowDeleting?: boolean } = {}) {
   const allowDemo = options.allowDemo !== false;
   let claims: unknown = null;
   try {
@@ -90,12 +91,22 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   const userId = supabaseUser?.sub ?? supabaseUser?.id ?? null;
   if (userId) {
     setRequestAuth(event, { userId, source: 'supabase', isDemo: false });
+    if (!options.allowDeleting) {
+      await requireActiveAccountLifecycle(userId, async () => {
+        const supabase = await serverSupabaseClient(event);
+        const { data, error } = await supabase.auth.getUser();
+        return !error && data.user?.id === userId;
+      });
+    }
     return userId as string;
   }
 
   const bearerUserId = await getValidatedBearerUserId(event);
   if (bearerUserId) {
     setRequestAuth(event, { userId: bearerUserId, source: 'supabase', isDemo: false });
+    if (!options.allowDeleting) {
+      await requireActiveAccountLifecycle(bearerUserId, async () => true);
+    }
     return bearerUserId;
   }
 

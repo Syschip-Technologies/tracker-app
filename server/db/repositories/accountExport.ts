@@ -42,6 +42,7 @@ async function* exportRows(userId: string, section: ExportSection) {
       const { userId: _owner, ...content } = row;
       if (section.name === 'mediaManifest') {
         delete content.originalPathname;
+        delete content.displayPathname;
         delete content.thumbPathname;
         content.downloadPath = `/api/media/${encodeURIComponent(String(row.id))}`;
         content.previewPath = `/api/media/${encodeURIComponent(String(row.id))}/thumb`;

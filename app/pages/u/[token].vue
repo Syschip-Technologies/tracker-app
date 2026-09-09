@@ -49,13 +49,18 @@ type UploadItem = {
   error: string | null;
   attempts: number;
   preparedOriginal: File | null;
+  preparedDisplay: File | null;
   preparedThumb: File | null;
   originalPathname: string | null;
+  displayPathname: string | null;
   thumbPathname: string | null;
   originalReservationId: string | null;
+  displayReservationId: string | null;
   thumbReservationId: string | null;
   originalWidth: number | null;
   originalHeight: number | null;
+  displayWidth: number | null;
+  displayHeight: number | null;
   thumbWidth: number | null;
   thumbHeight: number | null;
   durationMs: number | null;
@@ -362,13 +367,18 @@ function queueBatch(files: File[], targetDayDate: string) {
       error: null,
       attempts: 0,
       preparedOriginal: null,
+      preparedDisplay: null,
       preparedThumb: null,
       originalPathname: null,
+      displayPathname: null,
       thumbPathname: null,
       originalReservationId: null,
+      displayReservationId: null,
       thumbReservationId: null,
       originalWidth: null,
       originalHeight: null,
+      displayWidth: null,
+      displayHeight: null,
       thumbWidth: null,
       thumbHeight: null,
       durationMs: null,
@@ -517,7 +527,8 @@ async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>)
 }
 
 async function cancelUploadReservations(item: UploadItem) {
-  const ids = [item.originalReservationId, item.thumbReservationId].filter((id): id is string => Boolean(id));
+  const ids = [item.originalReservationId, item.displayReservationId, item.thumbReservationId]
+    .filter((id): id is string => Boolean(id));
   if (!ids.length) return true;
   const results = await Promise.all(ids.map(async (id) => {
     try {
@@ -554,7 +565,7 @@ async function rollbackBatch(batchId: string) {
     const results = await Promise.all(batch.map(async (item) => {
       const attachedRemoved = await deleteAttachedMedia(item);
       if (!attachedRemoved) return false;
-      const pathsRemoved = await cleanupUploadedPaths([item.originalPathname, item.thumbPathname]);
+      const pathsRemoved = await cleanupUploadedPaths([item.originalPathname, item.displayPathname, item.thumbPathname]);
       const reservationsCanceled = await cancelUploadReservations(item);
       return item.cleanupSucceeded && pathsRemoved && reservationsCanceled;
     }));
@@ -661,12 +672,17 @@ async function prepareOne(item: UploadItem) {
       type: prepared.originalFile.type || 'image/jpeg',
       lastModified: prepared.originalFile.lastModified
     });
+    item.preparedDisplay = prepared.displayFile
+      ? new File([prepared.displayFile], 'display.jpg', { type: 'image/jpeg', lastModified: Date.now() })
+      : null;
     item.preparedThumb = new File([prepared.previewFile], 'thumb.jpg', {
       type: 'image/jpeg',
       lastModified: Date.now()
     });
     item.originalWidth = prepared.originalWidth;
     item.originalHeight = prepared.originalHeight;
+    item.displayWidth = prepared.displayWidth;
+    item.displayHeight = prepared.displayHeight;
     item.thumbWidth = prepared.previewWidth;
     item.thumbHeight = prepared.previewHeight;
     item.durationMs = prepared.durationMs;
@@ -797,6 +813,9 @@ async function uploadOne(item: UploadItem) {
         if (!s?.uploadPrefix) throw new Error('Upload session is not ready');
         const reservationEndpoint = `/api/media/upload-session/${encodeURIComponent(token.value)}/reservations`;
         const originalPathname = `${s.uploadPrefix}/${item.mediaId}/${original.name}`;
+        const displayPathname = item.preparedDisplay
+          ? `${s.uploadPrefix}/${item.mediaId}/${item.preparedDisplay.name}`
+          : null;
         const thumbPathname = `${s.uploadPrefix}/${item.mediaId}/${thumb.name}`;
         if (!item.originalReservationId) {
           const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
@@ -811,6 +830,20 @@ async function uploadOne(item: UploadItem) {
           });
           item.originalReservationId = reservation.id;
           item.originalPathname = originalPathname;
+        }
+        if (item.preparedDisplay && displayPathname && !item.displayReservationId) {
+          const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
+            method: 'POST',
+            body: {
+              mediaId: item.mediaId,
+              expectedBytes: item.preparedDisplay.size,
+              contentType: item.preparedDisplay.type,
+              allowedPathnames: [displayPathname],
+              batchId: item.batchId
+            }
+          });
+          item.displayReservationId = reservation.id;
+          item.displayPathname = displayPathname;
         }
         if (!item.thumbReservationId) {
           const reservation = await $fetch<{ id: string }>(reservationEndpoint, {
@@ -835,6 +868,11 @@ async function uploadOne(item: UploadItem) {
         form.append('mediaKind', item.mediaKind);
         form.append('mediaId', item.mediaId);
         form.append('originalPathname', originalPathname);
+        if (displayPathname && item.displayReservationId && item.preparedDisplay) {
+          form.append('displayPathname', displayPathname);
+          form.append('displayReservationId', item.displayReservationId);
+          form.append('display', item.preparedDisplay, item.preparedDisplay.name);
+        }
         form.append('thumbPathname', thumbPathname);
         form.append('originalReservationId', item.originalReservationId);
         form.append('thumbReservationId', item.thumbReservationId);
@@ -843,6 +881,10 @@ async function uploadOne(item: UploadItem) {
         if (item.originalWidth && item.originalHeight) {
           form.append('originalWidth', String(item.originalWidth));
           form.append('originalHeight', String(item.originalHeight));
+        }
+        if (item.displayWidth && item.displayHeight) {
+          form.append('displayWidth', String(item.displayWidth));
+          form.append('displayHeight', String(item.displayHeight));
         }
         if (item.thumbWidth && item.thumbHeight) {
           form.append('thumbWidth', String(item.thumbWidth));
@@ -858,6 +900,7 @@ async function uploadOne(item: UploadItem) {
         const uploadQuery = new URLSearchParams({
           mediaId: item.mediaId,
           originalReservationId: item.originalReservationId,
+          ...(item.displayReservationId ? { displayReservationId: item.displayReservationId } : {}),
           thumbReservationId: item.thumbReservationId
         });
         res = await postFormDataWithProgress<{ ok: boolean; error?: string; mediaId?: string; dayDate?: string }>(

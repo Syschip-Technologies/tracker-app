@@ -18,6 +18,7 @@
     "typecheck": "node ./node_modules/nuxt/bin/nuxt.mjs typecheck",
     "test:life-setup": "bash scripts/test-life-setup",
     "test:billing": "bash scripts/test-billing",
+    "test:account-data": "bash scripts/test-account-data",
     "gate": "bash scripts/gate",
     "gate:ui": "bash scripts/gate-ui"
   },

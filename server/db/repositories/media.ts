@@ -68,6 +68,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
       createdAt: dayMedia.createdAt,
       originalContentType: media.originalContentType,
       originalFilename: media.originalFilename,
+      displayPathname: media.displayPathname,
       thumbContentType: media.thumbContentType,
       originalWidth: media.originalWidth,
       originalHeight: media.originalHeight,
@@ -85,6 +86,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
     createdAt: string;
     originalContentType: string;
     originalFilename: string | null;
+    displayPathname: string | null;
     thumbContentType: string;
     originalWidth: number | null;
     originalHeight: number | null;
@@ -103,7 +105,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
       originalContentType: row.originalContentType,
       originalFilename: row.originalFilename ?? null,
       thumbContentType: row.thumbContentType,
-      originalUrl: `/api/media/${row.id}`,
+      originalUrl: `/api/media/${row.id}/display`,
       thumbUrl: `/api/media/${row.id}/thumb`,
       width,
       height,
@@ -117,14 +119,20 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
 export type AttachDayMediaInput = {
   mediaId: string;
   mediaKind: MediaKind;
+  originalFidelity?: 'source-preserved' | 'legacy-stored';
   originalPathname: string;
+  displayPathname?: string | null;
   thumbPathname: string;
   originalContentType: string;
+  displayContentType?: string | null;
   thumbContentType: string;
   originalBytes?: number | null;
+  displayBytes?: number | null;
   thumbBytes?: number | null;
   originalWidth?: number | null;
   originalHeight?: number | null;
+  displayWidth?: number | null;
+  displayHeight?: number | null;
   thumbWidth?: number | null;
   thumbHeight?: number | null;
   durationMs?: number | null;
@@ -140,31 +148,30 @@ export function buildMediaAllocationStatement(
 ): D1BatchStatement {
   return {
     sql: `INSERT INTO media
-      (user_id, id, media_kind, original_pathname, thumb_pathname, original_content_type, thumb_content_type,
-       original_bytes, thumb_bytes, original_width, original_height, thumb_width, thumb_height, duration_ms,
-       poster_time_ms, source, original_filename, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(user_id, id) DO UPDATE SET
-        media_kind=excluded.media_kind, original_pathname=excluded.original_pathname,
-        thumb_pathname=excluded.thumb_pathname, original_content_type=excluded.original_content_type,
-        thumb_content_type=excluded.thumb_content_type, original_bytes=excluded.original_bytes,
-        thumb_bytes=excluded.thumb_bytes, original_width=excluded.original_width,
-        original_height=excluded.original_height, thumb_width=excluded.thumb_width,
-        thumb_height=excluded.thumb_height, duration_ms=excluded.duration_ms,
-        poster_time_ms=excluded.poster_time_ms, source=excluded.source,
-        original_filename=excluded.original_filename, updated_at=excluded.updated_at`,
+      (user_id, id, media_kind, original_fidelity, original_pathname, display_pathname, thumb_pathname,
+       original_content_type, display_content_type, thumb_content_type, original_bytes, display_bytes, thumb_bytes,
+       original_width, original_height, display_width, display_height, thumb_width, thumb_height, duration_ms,
+      poster_time_ms, source, original_filename, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, id) DO NOTHING`,
     params: [
       userId,
       input.mediaId,
       input.mediaKind,
+      input.originalFidelity ?? 'source-preserved',
       input.originalPathname,
+      input.displayPathname ?? null,
       input.thumbPathname,
       input.originalContentType,
+      input.displayContentType ?? null,
       input.thumbContentType,
       input.originalBytes ?? null,
+      input.displayBytes ?? null,
       input.thumbBytes ?? null,
       normalizeDimension(input.originalWidth),
       normalizeDimension(input.originalHeight),
+      normalizeDimension(input.displayWidth),
+      normalizeDimension(input.displayHeight),
       normalizeDimension(input.thumbWidth),
       normalizeDimension(input.thumbHeight),
       normalizeDuration(input.durationMs),
@@ -214,6 +221,8 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
     mediaId: input.mediaId,
     originalPathname: input.originalPathname,
     originalBytes: input.originalBytes,
+    displayPathname: input.displayPathname,
+    displayBytes: input.displayBytes,
     thumbPathname: input.thumbPathname,
     thumbBytes: input.thumbBytes
   });
