@@ -1,7 +1,7 @@
 import { createError } from 'h3';
-import { blob } from 'hub:blob';
 import { discardEventMediaDraft } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -14,10 +14,10 @@ export default defineEventHandler(async (event) => {
 
   const deleted = await discardEventMediaDraft(userId, draftId);
   const paths = deleted
-    .filter((item): item is { originalPathname: string; thumbPathname: string } => !!item)
-    .flatMap((item) => [item.originalPathname, item.thumbPathname]);
+    .filter((item): item is { originalPathname: string; displayPathname: string | null; thumbPathname: string } => !!item)
+    .flatMap((item) => [item.originalPathname, item.displayPathname, item.thumbPathname].filter(Boolean) as string[]);
   if (paths.length) {
-    await blob.delete(paths).catch(() => {});
+    await Promise.allSettled(paths.map(pathname => removeOwnedMediaBlob(userId, pathname)));
   }
   return { ok: true };
 });

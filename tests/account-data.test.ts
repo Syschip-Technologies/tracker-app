@@ -1,0 +1,942 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { createEvent as createH3Event } from 'h3';
+import { createClient } from '@libsql/client';
+import { drizzle } from 'drizzle-orm/libsql';
+import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/schemaDefinition';
+import * as schema from '../server/db/schema';
+import { runNativeD1Batch } from '../lib/database/d1Batch';
+import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
+import { userPreferencesSchema } from '../lib/domain/userPreferences';
+import { accountExportDataSchema, safeExportMediaPath } from '../lib/domain/accountExport';
+import {
+  accountExportDataChunks, acquireExportPins, releaseExportPins, renewExportPins
+} from '../server/db/repositories/accountExports';
+import { markOrphanMediaForDeletion } from '../server/db/repositories/usage';
+import {
+  acceptAccountDeletion, billingIdentityIsDeletionSuppressed, createDeletionChallenge,
+  deletionSuppressedBillingIdentities
+} from '../server/db/repositories/accountLifecycle';
+import {
+  ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob,
+  resolveSharedDeletionProviderIdentity, setAccountDeletionRevenueCatDeleterForTesting
+} from '../server/utils/accountDeletionJobs';
+import { chooseMultipartPartSize, processOneAccountExportJob } from '../server/utils/accountExportJobs';
+import { setAccountArchiveStorageForTesting, type AccountArchiveStorage } from '../server/utils/accountArchiveStorage';
+import { setAccountDeletionClientFactoryForTesting } from '../server/utils/accountDeletionSecurity';
+import { combineCrc32, crc32, planZipEntries, zipCentralRecord, zipFooter, zipLocalHeader } from '../lib/archive/zipStore';
+import { mediaHeaderMatchesContentType } from '../server/utils/mediaFormatValidation';
+import { parseSingleByteRange } from '../lib/http/singleByteRange';
+import { assertTrustedMutationOrigin } from '../server/utils/mutationOrigin';
+import { stripSensitiveAccountRequestContent, stripSensitiveUrl } from '../lib/observability/sentry-scrub';
+import { shouldPurgeAccountStorageKey } from '../app/utils/accountDeletionClient';
+
+const ACCOUNT_TABLES = new Set([
+  'account_runtime_state', 'account_lifecycle', 'account_export_jobs', 'account_export_artifacts',
+  'account_export_parts', 'account_export_media_pins', 'account_deletion_challenges', 'account_deletion_jobs'
+]);
+
+async function setup() {
+  const client = createClient({ url: ':memory:' });
+  for (const table of Object.values(expectedSchema)) await client.execute(table.createSql);
+  await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)');
+  await client.execute(`CREATE VIRTUAL TABLE days_fts USING fts5(
+    summary, journal_entry, content='days', content_rowid='rowid'
+  )`);
+  await client.execute(`CREATE TRIGGER account_test_days_fts_insert AFTER INSERT ON days BEGIN
+    INSERT INTO days_fts(rowid,summary,journal_entry) VALUES (new.rowid,new.summary,coalesce(new.journal_entry,''));
+  END`);
+  await client.execute(`CREATE TRIGGER account_test_days_fts_delete AFTER DELETE ON days BEGIN
+    INSERT INTO days_fts(days_fts,rowid,summary,journal_entry)
+      VALUES ('delete',old.rowid,old.summary,coalesce(old.journal_entry,''));
+  END`);
+  await client.execute(`CREATE TRIGGER account_test_days_fts_update AFTER UPDATE ON days BEGIN
+    INSERT INTO days_fts(days_fts,rowid,summary,journal_entry)
+      VALUES ('delete',old.rowid,old.summary,coalesce(old.journal_entry,''));
+    INSERT INTO days_fts(rowid,summary,journal_entry) VALUES (new.rowid,new.summary,coalesce(new.journal_entry,''));
+  END`);
+  await client.execute("INSERT INTO account_runtime_state VALUES (1,1,1,'2026-09-08T00:00:00.000Z')");
+  for (const statement of expectedTriggersAndIndexes) await client.execute(statement);
+  setDbClientForTesting(drizzle(client, { schema }) as any);
+  const binding = {
+    prepare(sql: string) {
+      return { sql, args: [], bind: (...args: unknown[]) => ({ sql, args }) };
+    },
+    async batch(statements: Array<{ sql: string; args: unknown[] }>) {
+      const results = await client.batch(statements as any, 'write');
+      return results.map(result => ({ success: true, results: result.rows }));
+    }
+  };
+  setD1BatchExecutorForTesting(statements => runNativeD1Batch(binding, statements));
+  return {
+    client,
+    close() {
+      setDbClientForTesting(null);
+      setD1BatchExecutorForTesting(null);
+      setAccountArchiveStorageForTesting(null);
+      setAccountDeletionClientFactoryForTesting(null);
+      setAccountDeletionRevenueCatDeleterForTesting(null);
+      client.close();
+    }
+  };
+}
+
+async function collectText(chunks: AsyncIterable<string | Uint8Array>) {
+  let result = '';
+  for await (const chunk of chunks) result += typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk);
+  return result;
+}
+
+function byteConcat(parts: Uint8Array[]) {
+  const size = parts.reduce((sum, part) => sum + part.byteLength, 0);
+  const value = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    value.set(part, offset);
+    offset += part.byteLength;
+  }
+  return value;
+}
+
+function memoryArchiveStorage(initial: Array<[string, Uint8Array]> = [], options: { loseFirstCompletionResponse?: boolean } = {}) {
+  const objects = new Map(initial.map(([path, bytes]) => [path, bytes.slice()]));
+  const uploads = new Map<string, { pathname: string; parts: Map<number, Uint8Array> }>();
+  const writtenPaths: string[] = [];
+  let uploadSequence = 0;
+  let loseCompletionResponse = Boolean(options.loseFirstCompletionResponse);
+  let largestRead = 0;
+  const storage: AccountArchiveStorage = {
+    async put(pathname, chunks) {
+      writtenPaths.push(pathname);
+      const parts: Uint8Array[] = [];
+      for await (const chunk of chunks) parts.push(chunk.slice());
+      const bytes = byteConcat(parts);
+      objects.set(pathname, bytes);
+      return { size: bytes.byteLength, contentType: 'application/octet-stream' };
+    },
+    async head(pathname) {
+      const value = objects.get(pathname);
+      return value ? { size: value.byteLength, contentType: 'application/octet-stream' } : null;
+    },
+    async readRange(pathname, offset, length) {
+      largestRead = Math.max(largestRead, length);
+      const value = objects.get(pathname);
+      return value && offset + length <= value.byteLength ? value.slice(offset, offset + length) : null;
+    },
+    async delete(pathname) { objects.delete(pathname); },
+    async listPrefix(prefix, _cursor, limit = 100) {
+      return { paths: [...objects.keys()].filter(path => path.startsWith(prefix)).slice(0, limit), cursor: null };
+    },
+    async createMultipart(pathname) {
+      const uploadId = `upload-${++uploadSequence}`;
+      uploads.set(uploadId, { pathname, parts: new Map() });
+      return uploadId;
+    },
+    async uploadPart(pathname, uploadId, partNumber, chunks, byteSize) {
+      const upload = uploads.get(uploadId);
+      assert.equal(upload?.pathname, pathname);
+      const parts: Uint8Array[] = [];
+      for await (const chunk of chunks) parts.push(chunk.slice());
+      const bytes = byteConcat(parts);
+      assert.equal(bytes.byteLength, byteSize);
+      upload!.parts.set(partNumber, bytes);
+      return { partNumber, etag: `${uploadId}-${partNumber}` };
+    },
+    async completeMultipart(pathname, uploadId, parts) {
+      const upload = uploads.get(uploadId);
+      assert.equal(upload?.pathname, pathname);
+      objects.set(pathname, byteConcat(parts.map(part => upload!.parts.get(part.partNumber)!)));
+      uploads.delete(uploadId);
+      if (loseCompletionResponse) {
+        loseCompletionResponse = false;
+        throw new Error('simulated lost completion response');
+      }
+    },
+    async abortMultipart(_pathname, uploadId) { uploads.delete(uploadId); }
+  };
+  return { storage, objects, uploads, writtenPaths, largestRead: () => largestRead };
+}
+
+test('0030 migration matches reset columns and installs lifecycle invariants', async () => {
+  const client = createClient({ url: ':memory:' });
+  try {
+    for (const [name, definition] of Object.entries(expectedSchema)) {
+      if (ACCOUNT_TABLES.has(name) || name === 'media') continue;
+      await client.execute(definition.createSql);
+    }
+    await client.execute(`CREATE TABLE user_preferences (
+      user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL
+    )`);
+    await client.execute("INSERT INTO user_preferences VALUES ('legacy-pref','{}','2026-09-07T00:00:00.000Z')");
+    await client.execute(`INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+      VALUES ('legacy-day','2026-09-07','history',NULL,'neutral','2026-09-07T00:00:00.000Z','2026-09-07T00:00:00.000Z')`);
+    await client.execute(`CREATE TABLE media (
+      user_id TEXT NOT NULL,id TEXT NOT NULL,media_kind TEXT NOT NULL DEFAULT 'image',
+      original_pathname TEXT NOT NULL,thumb_pathname TEXT NOT NULL,original_content_type TEXT NOT NULL,
+      thumb_content_type TEXT NOT NULL,original_bytes INTEGER,thumb_bytes INTEGER,original_width INTEGER,
+      original_height INTEGER,thumb_width INTEGER,thumb_height INTEGER,duration_ms INTEGER,poster_time_ms INTEGER,
+      source TEXT NOT NULL,original_filename TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
+      PRIMARY KEY(user_id,id)
+    )`);
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0030_account_data_lifecycle.sql'), 'utf8'
+    ));
+    for (const name of ACCOUNT_TABLES) {
+      const columns = await client.execute(`PRAGMA table_info(${name})`);
+      assert.deepEqual(columns.rows.map(row => row.name), expectedSchema[name as keyof typeof expectedSchema].columns);
+    }
+    const mediaColumns = await client.execute('PRAGMA table_info(media)');
+    assert.deepEqual(mediaColumns.rows.map(row => row.name), expectedSchema.media.columns);
+    const roles = await client.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='media_storage_objects'");
+    assert.match(String(roles.rows[0]?.sql), /'original','display','preview'/);
+    const runtime = await client.execute('SELECT * FROM account_runtime_state WHERE id=1');
+    assert.equal(runtime.rows[0]?.export_requests_enabled, 0);
+    const initialized = await client.execute("SELECT user_id FROM account_lifecycle ORDER BY user_id");
+    assert.deepEqual(initialized.rows.map(row => row.user_id), ['legacy-day', 'legacy-pref']);
+
+    const now = '2026-09-08T00:00:00.000Z';
+    await client.execute({ sql: 'INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,\'active\',0,?,?)', args: ['u1', now, now] });
+    await client.execute({ sql: 'INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at) VALUES (?,\'2026-09-08\',\'x\',NULL,\'neutral\',?,?)', args: ['u1', now, now] });
+    const revision = await client.execute("SELECT content_revision FROM account_lifecycle WHERE user_id='u1'");
+    assert.equal(revision.rows[0]?.content_revision, 1);
+    await client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='u1'");
+    await assert.rejects(
+      client.execute({ sql: 'UPDATE days SET summary=\'late\' WHERE user_id=?', args: ['u1'] }),
+      /account_inactive/
+    );
+    await assert.rejects(
+      client.execute("INSERT INTO story_mutation_versions(user_id,version) VALUES ('u1',1)"),
+      /account_inactive/
+    );
+  } finally {
+    client.close();
+  }
+});
+
+test('canonical export maps explicit DTOs, originals, unresolved references, pins and revisions', async () => {
+  const state = await setup();
+  try {
+    const { client } = state;
+    const now = '2026-09-08T01:02:03.000Z';
+    const prefs = userPreferencesSchema.parse({ displayName: 'A <User>' });
+    await client.execute({ sql: 'INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,\'active\',0,?,?)', args: ['u1', now, now] });
+    await client.execute({ sql: 'INSERT INTO user_preferences(user_id,prefs,updated_at) VALUES (?,?,?)', args: ['u1', JSON.stringify(prefs), now] });
+    await client.execute({
+      sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,status_selections_json,tag_ids_json,created_at,updated_at)
+        VALUES ('u1','2026-09-07','Résumé','<script>never</script>','green','{"missing":"option"}','["missing-tag"]',?,?)`,
+      args: [now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+        VALUES ('o','u1','users/u1/media/m1/original.jpg','m1','original',3,'stored',?,?),
+               ('p','u1','users/u1/media/m1/thumb.jpg','m1','preview',3,'stored',?,?)`,
+      args: [now, now, now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO media(user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
+        original_content_type,thumb_content_type,original_bytes,thumb_bytes,source,original_filename,created_at,updated_at)
+        VALUES ('u1','m1','image','source-preserved','users/u1/media/m1/original.jpg','users/u1/media/m1/thumb.jpg',
+          'image/jpeg','image/jpeg',3,3,'desktop','résumé.jpg',?,?)`, args: [now, now]
+    });
+    await client.execute({ sql: "INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at) VALUES ('u1','2026-09-07','m1',0,?)", args: [now] });
+    await client.execute({
+      sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+        VALUES ('draft-o','u1','users/u1/media/draft-only/original.jpg','draft-only','original',3,'stored',?,?),
+               ('draft-p','u1','users/u1/media/draft-only/thumb.jpg','draft-only','preview',3,'stored',?,?)`,
+      args: [now, now, now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO media(user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
+        original_content_type,thumb_content_type,original_bytes,thumb_bytes,source,created_at,updated_at)
+        VALUES ('u1','draft-only','image','source-preserved','users/u1/media/draft-only/original.jpg',
+          'users/u1/media/draft-only/thumb.jpg','image/jpeg','image/jpeg',3,3,'phone',?,?)`,
+      args: [now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO story_event_media_drafts(user_id,draft_id,media_id,sort_order,created_at)
+        VALUES ('u1','draft-1','draft-only',0,?)`, args: [now]
+    });
+    await client.execute({
+      sql: `INSERT INTO habits(id,title,start_date,description,missed_entry_mode,sort_order,created_at,updated_at,user_id,current_config_id)
+        VALUES ('h1','Count carefully','2026-01-01','Pagination fixture','neutral',0,?,?,'u1','c100')`,
+      args: [now, now]
+    });
+    await client.batch(Array.from({ length: 101 }, (_, index) => ({
+      sql: `INSERT INTO habit_config_versions(id,user_id,habit_id,effective_from,tracking_mode,direction,
+        boolean_once_per_day,custom_count_label,created_at,updated_at)
+        VALUES (?,'u1','h1','2026-01-01','boolean','at-least',0,0,?,?)`,
+      args: [`c${String(index).padStart(3, '0')}`, now, now]
+    })) as any, 'write');
+    await client.batch(Array.from({ length: 101 }, (_, index) => ({
+      sql: `INSERT INTO habit_entries(id,user_id,habit_id,entry_date,value_count,note,created_at,updated_at)
+        VALUES (?,'u1','h1','2026-09-07',?,?,?,?)`,
+      args: [`e${String(index).padStart(3, '0')}`, index === 0 ? 0 : null, index === 0 ? '' : null, now, now]
+    })) as any, 'write');
+    await client.execute({
+      sql: `INSERT INTO story_phases(id,user_id,title,start_date,start_date_precision,start_date_approximate,
+        end_date,end_date_precision,end_date_approximate,category_id,color_key,description,sort_order,created_at,updated_at)
+        VALUES ('phase-1','u1','Open chapter','2001-01-01','year',1,NULL,NULL,0,'missing-category','violet',NULL,0,?,?)`,
+      args: [now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO story_events(id,user_id,title,event_date,event_date_precision,event_date_approximate,
+        category,category_id,color_key,description,phase_id,created_at,updated_at)
+        VALUES ('event-1','u1','Approximate milestone','2005-06-01','month',1,'legacy','missing-category',NULL,NULL,'phase-1',?,?)`,
+      args: [now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO story_plans(id,user_id,title,target_date,status,color_key,description,created_at,updated_at)
+        VALUES ('plan-1','u1','Someday',NULL,'planned',NULL,NULL,?,?)`, args: [now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO reminder_account_settings(user_id,delivery_opt_in,timezone,created_at,updated_at)
+        VALUES ('u1',1,'Asia/Kolkata',?,?)`, args: [now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO reminder_schedules(id,user_id,kind,title,destination,time,days_of_week,timezone,enabled,
+        paused_due_to_downgrade,revision,next_due_utc,created_at,updated_at)
+        VALUES ('schedule-1','u1','checkin','Reflect','home','20:00','[1,3]','Asia/Kolkata',0,1,1,?, ?,?)`,
+      args: [now, now, now]
+    });
+
+    const text = await collectText(accountExportDataChunks('u1', now));
+    const data = accountExportDataSchema.parse(JSON.parse(text));
+    assert.equal(data.profile.displayName, 'A <User>');
+    assert.deepEqual(data.journalEntries[0]?.unresolvedStatusReferences, ['missing:option']);
+    assert.deepEqual(data.journalEntries[0]?.unresolvedTagIds, ['missing-tag']);
+    assert.equal(data.media[0]?.path, safeExportMediaPath('m1', 'image/jpeg'));
+    assert.equal(data.media[0]?.path.endsWith('.jpg'), true);
+    assert.equal(data.media[0]?.originalFidelity, 'source-preserved');
+    assert.deepEqual(data.media.map(item => item.id), ['m1']);
+    assert.equal(data.habits[0]?.configurations.length, 101);
+    assert.equal(data.habits[0]?.entries.length, 101);
+    assert.equal(data.habits[0]?.entries[0]?.valueCount, 0);
+    assert.equal(data.habits[0]?.entries[1]?.valueCount, null);
+    assert.equal(data.story.phases[0]?.endDate, null);
+    assert.equal(data.story.phases[0]?.categoryUnresolved, true);
+    assert.equal(data.story.events[0]?.datePrecision, 'month');
+    assert.equal(data.story.events[0]?.dateApproximate, true);
+    assert.equal(data.story.plans[0]?.targetDate, null);
+    assert.equal(data.settings.reminders.schedules[0]?.pausedDueToDowngrade, true);
+    assert.equal('prefs' in data.settings, false);
+    await assert.rejects(client.execute({
+      sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+        VALUES ('duplicate-role','u1','users/u1/media/m1/other.jpg','m1','original',3,'stored',?,?)`,
+      args: [now, now]
+    }), /media_role_already_allocated/);
+
+    await client.execute({
+      sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generation,capture_attempts,generated_at,
+        progress_entries,progress_bytes,attempts,created_at,updated_at)
+        VALUES ('e1','u1','r1','preparing','snapshot',1,0,?,0,0,0,?,?)`, args: [now, now, now]
+    });
+    const job = (await client.execute("SELECT * FROM account_export_jobs WHERE id='e1'")).rows[0] as any;
+    const drizzleJob = { ...job, userId: 'u1', generation: 1, id: 'e1' } as any;
+    await acquireExportPins(drizzleJob, '2026-09-16T00:00:00.000Z');
+    assert.equal((await client.execute("SELECT count(*) AS n FROM account_export_media_pins")).rows[0]?.n, 1);
+    await renewExportPins('e1', 1, '2026-09-17T00:00:00.000Z');
+    assert.equal((await client.execute(
+      "SELECT expires_at FROM account_export_media_pins WHERE job_id='e1' AND generation=1"
+    )).rows[0]?.expires_at, '2026-09-17T00:00:00.000Z');
+    await assert.rejects(
+      client.execute("UPDATE media_storage_objects SET status='pending_delete' WHERE pathname='users/u1/media/m1/original.jpg'"),
+      /export_media_pinned/
+    );
+    await client.execute("DELETE FROM day_media WHERE user_id='u1' AND media_id='m1'");
+    assert.equal(await markOrphanMediaForDeletion('u1', 'm1'), null);
+    await releaseExportPins('e1', 1);
+    const released = await client.execute("SELECT role,status FROM media_storage_objects WHERE media_id='m1' ORDER BY role");
+    assert.deepEqual(released.rows.map(row => [row.role, row.status]), [
+      ['original', 'pending_delete'], ['preview', 'pending_delete']
+    ]);
+    assert.equal((await client.execute("SELECT count(*) AS n FROM media WHERE id='m1'")).rows[0]?.n, 0);
+    const revision = await client.execute("SELECT content_revision FROM account_lifecycle WHERE user_id='u1'");
+    assert.ok(Number(revision.rows[0]?.content_revision) >= 4);
+  } finally {
+    state.close();
+  }
+});
+
+test('ZIP64 STORE output opens in an independent ZIP reader and preserves bytes', () => {
+  const source = [
+    { path: 'manifest.json', bytes: new TextEncoder().encode('{"ok":true}\n') },
+    { path: 'journal.md', bytes: new TextEncoder().encode('# Héllo\n') },
+    { path: 'media/abc.jpg', bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }
+  ];
+  const plan = planZipEntries(source.map(item => ({ path: item.path, byteSize: item.bytes.byteLength, crc32: crc32(item.bytes) })));
+  const parts: Uint8Array[] = [];
+  for (let index = 0; index < source.length; index += 1) {
+    parts.push(zipLocalHeader(plan.entries[index]!), source[index]!.bytes);
+  }
+  for (const entry of plan.entries) parts.push(zipCentralRecord(entry));
+  parts.push(zipFooter(plan.entries.length, plan.centralOffset, plan.centralSize));
+  const archive = byteConcat(parts);
+  assert.equal(archive.byteLength, plan.totalSize);
+  const path = resolve(tmpdir(), `all-my-days-account-export-${process.pid}.zip`);
+  try {
+    writeFileSync(path, archive);
+    const checked = execFileSync('unzip', ['-t', path], { encoding: 'utf8' });
+    assert.match(checked, /No errors detected/);
+    assert.equal(execFileSync('unzip', ['-p', path, 'journal.md'], { encoding: 'utf8' }), '# Héllo\n');
+  } finally {
+    try { unlinkSync(path); } catch {}
+  }
+});
+
+test('fragment CRC checkpoints combine to the exact document CRC', () => {
+  const first = new TextEncoder().encode('{"first":"Héllo",');
+  const second = new TextEncoder().encode('"second":[1,2,3]}');
+  assert.equal(combineCrc32(crc32(first), crc32(second), second.byteLength), crc32(byteConcat([first, second])));
+  assert.equal(combineCrc32(crc32(first), crc32(new Uint8Array()), 0), crc32(first));
+});
+
+test('ZIP64 metadata preserves offsets above 4 GiB and saturated legacy counts without allocating payloads', () => {
+  const hugeSize = 0x1_0000_0000 + 123;
+  const plan = planZipEntries([
+    { path: 'large.bin', byteSize: hugeSize, crc32: 0 },
+    { path: 'tail.txt', byteSize: 1, crc32: 0 }
+  ]);
+  assert.ok(plan.entries[1]!.localOffset > 0xffffffff);
+  const central = zipCentralRecord(plan.entries[1]!);
+  const centralView = new DataView(central.buffer, central.byteOffset, central.byteLength);
+  const nameLength = centralView.getUint16(28, true);
+  const extraOffset = 46 + nameLength;
+  assert.equal(Number(centralView.getBigUint64(extraOffset + 20, true)), plan.entries[1]!.localOffset);
+
+  const count = 70_000;
+  const footer = zipFooter(count, plan.centralOffset, plan.centralSize);
+  const footerView = new DataView(footer.buffer, footer.byteOffset, footer.byteLength);
+  assert.equal(Number(footerView.getBigUint64(24, true)), count);
+  assert.equal(footerView.getUint16(84, true), 0xffff);
+  assert.equal(footerView.getUint16(86, true), 0xffff);
+  assert.equal(Number(footerView.getBigUint64(64, true)), plan.centralOffset + plan.centralSize);
+});
+
+test('multipart sizing stays streamed and below the R2 part-count ceiling', () => {
+  assert.equal(chooseMultipartPartSize(16 * 1024 * 1024), 16 * 1024 * 1024);
+  const largeArchive = 200 * 1024 * 1024 * 1024;
+  const partSize = chooseMultipartPartSize(largeArchive);
+  assert.ok(partSize > 16 * 1024 * 1024);
+  assert.ok(Math.ceil(largeArchive / partSize) <= 10_000);
+  assert.doesNotThrow(() => chooseMultipartPartSize(5 * 1024 * 1024 * 1024 * 1024));
+  assert.throws(() => chooseMultipartPartSize(5 * 1024 * 1024 * 1024 * 1024 + 1), /archive_platform_limit/);
+  assert.throws(() => chooseMultipartPartSize(Number.MAX_SAFE_INTEGER), /archive_platform_limit/);
+});
+
+test('single byte ranges support resume forms and reject ambiguous requests', () => {
+  assert.deepEqual(parseSingleByteRange('', 100), { start: 0, end: 99, partial: false });
+  assert.deepEqual(parseSingleByteRange('bytes=10-19', 100), { start: 10, end: 19, partial: true });
+  assert.deepEqual(parseSingleByteRange('bytes=90-', 100), { start: 90, end: 99, partial: true });
+  assert.deepEqual(parseSingleByteRange('bytes=-10', 100), { start: 90, end: 99, partial: true });
+  assert.deepEqual(parseSingleByteRange('bytes=100-', 100), { unsatisfiable: true });
+  assert.equal(parseSingleByteRange('bytes=0-1,4-5', 100), null);
+  assert.equal(parseSingleByteRange('items=0-1', 100), null);
+  assert.equal(parseSingleByteRange('bytes=5-4', 100), null);
+  assert.equal(parseSingleByteRange('', 0), null);
+});
+
+test('account mutations require same-origin cookies while allowing bearer-authenticated native calls', () => {
+  const event = (headers: Record<string, string>) => createH3Event({
+    headers: { host: 'app.example.test', ...headers }, method: 'POST', url: '/api/account/exports'
+  } as any, {} as any);
+  assert.doesNotThrow(() => assertTrustedMutationOrigin(event({ origin: 'http://app.example.test' })));
+  assert.doesNotThrow(() => assertTrustedMutationOrigin(event({ 'sec-fetch-site': 'same-origin' })));
+  assert.doesNotThrow(() => assertTrustedMutationOrigin(event({
+    origin: 'capacitor://localhost', authorization: 'Bearer signed-token'
+  })));
+  assert.throws(
+    () => assertTrustedMutationOrigin(event({ origin: 'https://evil.example' })),
+    (reason: any) => reason?.statusCode === 403
+  );
+  assert.throws(
+    () => assertTrustedMutationOrigin(event({})),
+    (reason: any) => reason?.statusCode === 403
+  );
+});
+
+test('sensitive account and media requests are scrubbed before telemetry', () => {
+  assert.equal(
+    stripSensitiveUrl('https://app.test/api/media/upload-session/private-token/blob/users/u/media/m/original.jpg?part=1'),
+    'https://app.test/api/media/upload-session/[redacted]'
+  );
+  assert.equal(
+    stripSensitiveUrl('https://app.test/api/media/blob/users/u/media/m/original.jpg?reservationId=secret'),
+    'https://app.test/api/media/blob/[private-media]'
+  );
+  const request: Record<string, any> = {
+    url: 'https://app.test/api/internal/account-data/deletions/operation-id/resolve',
+    data: { action: 'preserve-shared-provider-identity' },
+    query_string: 'proof=secret', cookies: { session: 'secret' },
+    headers: { authorization: 'Bearer operator-secret', 'Idempotency-Key': 'secret-key' }
+  };
+  stripSensitiveAccountRequestContent(request);
+  assert.equal(request.url, 'https://app.test/api/internal/account-data/deletions/[operation]/resolve');
+  assert.equal('data' in request, false);
+  assert.equal('query_string' in request, false);
+  assert.equal('cookies' in request, false);
+  assert.deepEqual(request.headers, {});
+});
+
+test('account client purge classifies scoped and legacy private storage without clearing another account', () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  assert.equal(shouldPurgeAccountStorageKey(`tracker.journal.cache.v2.${userId}`, userId), true);
+  assert.equal(shouldPurgeAccountStorageKey('tracker.journal.v1', userId), true);
+  assert.equal(shouldPurgeAccountStorageKey('tracker.story.setup.v1.anon', userId), true);
+  assert.equal(shouldPurgeAccountStorageKey('sb-project-auth-token', userId), true);
+  assert.equal(shouldPurgeAccountStorageKey(
+    'tracker.journal.cache.v2.22222222-2222-4222-8222-222222222222', userId
+  ), false);
+  assert.equal(shouldPurgeAccountStorageKey('tracker.ui.non-private', userId), false);
+});
+
+test('durable export worker produces a self-contained archive and recovers a lost completion response', async () => {
+  const state = await setup();
+  const original = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const memory = memoryArchiveStorage([
+    ['users/u1/media/m1/original.jpg', original]
+  ], { loseFirstCompletionResponse: true });
+  setAccountArchiveStorageForTesting(memory.storage);
+  try {
+    const now = new Date().toISOString();
+    await state.client.execute({
+      sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+        VALUES ('u1','active',0,?,?)`, args: [now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO user_preferences(user_id,prefs,updated_at) VALUES ('u1',?,?)`,
+      args: [JSON.stringify(userPreferencesSchema.parse({ displayName: 'Archive owner' })), now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+        VALUES ('u1','2026-09-08','A day','Line one\n<script>unsafe</script>\n![remote](https://example.test/private)','neutral',?,?)`, args: [now, now]
+    });
+    for (let day = 1; day <= 30; day += 1) {
+      await state.client.execute({
+        sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+          VALUES ('u1',?,?,'checkpoint text','neutral',?,?)`,
+        args: [`2026-08-${String(day).padStart(2, '0')}`, `Checkpoint ${day}`, now, now]
+      });
+    }
+    await state.client.execute({
+      sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+        VALUES ('o1','u1','users/u1/media/m1/original.jpg','m1','original',4,'stored',?,?),
+               ('p1','u1','users/u1/media/m1/thumb.jpg','m1','preview',1,'stored',?,?)`,
+      args: [now, now, now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO media(user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
+        original_content_type,thumb_content_type,original_bytes,thumb_bytes,source,original_filename,created_at,updated_at)
+        VALUES ('u1','m1','image','source-preserved','users/u1/media/m1/original.jpg','users/u1/media/m1/thumb.jpg',
+          'image/jpeg','image/jpeg',4,1,'desktop','original.jpg',?,?)`, args: [now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at)
+        VALUES ('u1','2026-09-08','m1',0,?)`, args: [now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generation,capture_attempts,
+        generated_at,progress_entries,progress_bytes,attempts,next_attempt_at,created_at,updated_at)
+        VALUES ('export-worker','u1','request-worker','queued','snapshot',1,0,?,0,0,0,?,?,?)`,
+      args: [now, now, now, now]
+    });
+
+    // Change export-owned data after the first durable page. The initial
+    // generation must be discarded and a fresh worker invocation must resume
+    // a clean generation rather than publish a mixed snapshot.
+    await processOneAccountExportJob();
+    await state.client.execute("UPDATE days SET summary='Revision-safe day' WHERE user_id='u1' AND date='2026-09-08'");
+    for (let step = 0; step < 100; step += 1) {
+      await processOneAccountExportJob();
+      const status = await state.client.execute("SELECT state,phase FROM account_export_jobs WHERE id='export-worker'");
+      if (status.rows[0]?.state === 'ready' && status.rows[0]?.phase === 'finalize') break;
+    }
+    const job = (await state.client.execute(
+      "SELECT state,generation,capture_attempts,archive_pathname,archive_bytes,ready_at,expires_at FROM account_export_jobs WHERE id='export-worker'"
+    )).rows[0]!;
+    assert.equal(job.state, 'ready');
+    assert.equal(job.generation, 2);
+    assert.equal(job.capture_attempts, 1);
+    assert.ok(job.ready_at);
+    assert.equal(Date.parse(String(job.expires_at)) - Date.parse(String(job.ready_at)), 7 * 24 * 60 * 60 * 1000);
+    const archive = memory.objects.get(String(job.archive_pathname));
+    assert.equal(archive?.byteLength, Number(job.archive_bytes));
+    assert.equal(memory.uploads.size, 0);
+    assert.ok(memory.largestRead() <= 16 * 1024 * 1024);
+    assert.ok(memory.writtenPaths.filter(path => path.includes('/data.json/')).length >= 2);
+    assert.ok(memory.writtenPaths.filter(path => path.includes('/journal.md/')).length >= 2);
+    assert.equal((await state.client.execute("SELECT count(*) AS n FROM account_export_media_pins")).rows[0]?.n, 0);
+    assert.equal([...memory.objects.keys()].some(path => path.startsWith('account-export-scratch/')), false);
+
+    const path = resolve(tmpdir(), `all-my-days-worker-export-${process.pid}.zip`);
+    try {
+      writeFileSync(path, archive!);
+      assert.match(execFileSync('unzip', ['-t', path], { encoding: 'utf8' }), /No errors detected/);
+      const data = accountExportDataSchema.parse(JSON.parse(execFileSync('unzip', ['-p', path, 'data.json'], { encoding: 'utf8' })));
+      assert.equal(data.journalEntries.length, 31);
+      assert.equal(data.journalEntries.find(entry => entry.date === '2026-09-08')?.summary, 'Revision-safe day');
+      assert.equal(
+        data.journalEntries.find(entry => entry.date === '2026-09-08')?.journalText,
+        'Line one\n<script>unsafe</script>\n![remote](https://example.test/private)'
+      );
+      const markdown = execFileSync('unzip', ['-p', path, 'journal.md'], { encoding: 'utf8' });
+      assert.match(markdown, /Line one\n&lt;script&gt;unsafe&lt;\/script&gt;/);
+      assert.match(markdown, /\\!\\\[remote\\\]\(https:\/\/example\.test\/private\)/);
+      assert.deepEqual(
+        new Uint8Array(execFileSync('unzip', ['-p', path, safeExportMediaPath('m1', 'image/jpeg')])),
+        original
+      );
+    } finally {
+      try { unlinkSync(path); } catch {}
+    }
+  } finally {
+    state.close();
+  }
+});
+
+test('media signatures reject common MIME spoofing and accept supported originals', () => {
+  assert.equal(mediaHeaderMatchesContentType(new Uint8Array([0xff,0xd8,0xff,0,0,0,0,0,0,0,0,0]), 'image/jpeg'), true);
+  assert.equal(mediaHeaderMatchesContentType(new TextEncoder().encode('not a jpeg file'), 'image/jpeg'), false);
+  const heic = new Uint8Array([0,0,0,20,102,116,121,112,104,101,105,99,0,0,0,0,109,105,102,49]);
+  const mp4 = new Uint8Array([0,0,0,20,102,116,121,112,105,115,111,109,0,0,0,0,109,112,52,50]);
+  const quickTime = new Uint8Array([0,0,0,20,102,116,121,112,113,116,32,32,0,0,0,0,113,116,32,32]);
+  const heicBrandOutsideFtyp = new Uint8Array([0,0,0,16,102,116,121,112,117,110,107,110,0,0,0,0,104,101,105,99]);
+  assert.equal(mediaHeaderMatchesContentType(heic, 'image/heic'), true);
+  assert.equal(mediaHeaderMatchesContentType(heic, 'video/mp4'), false);
+  assert.equal(mediaHeaderMatchesContentType(mp4, 'video/mp4'), true);
+  assert.equal(mediaHeaderMatchesContentType(quickTime, 'video/quicktime'), true);
+  assert.equal(mediaHeaderMatchesContentType(mp4, 'video/quicktime'), false);
+  assert.equal(mediaHeaderMatchesContentType(heicBrandOutsideFtyp, 'image/heic'), false);
+});
+
+test('missing originals fail safely and durable cleanup releases export pins', async () => {
+  const state = await setup();
+  const memory = memoryArchiveStorage();
+  setAccountArchiveStorageForTesting(memory.storage);
+  try {
+    const now = new Date().toISOString();
+    await state.client.batch([
+      { sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+        VALUES ('u1','active',0,?,?)`, args: [now, now] },
+      { sql: `INSERT INTO user_preferences(user_id,prefs,updated_at) VALUES ('u1',?,?)`,
+        args: [JSON.stringify(userPreferencesSchema.parse({})), now] },
+      { sql: `INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at)
+        VALUES ('u1','2026-09-08','Missing original',NULL,'neutral',?,?)`, args: [now, now] },
+      { sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+        VALUES ('o1','u1','users/u1/media/missing/original.jpg','missing','original',4,'stored',?,?),
+               ('p1','u1','users/u1/media/missing/thumb.jpg','missing','preview',1,'stored',?,?)`, args: [now, now, now, now] },
+      { sql: `INSERT INTO media(user_id,id,media_kind,original_fidelity,original_pathname,thumb_pathname,
+          original_content_type,thumb_content_type,original_bytes,thumb_bytes,source,created_at,updated_at)
+        VALUES ('u1','missing','image','source-preserved','users/u1/media/missing/original.jpg',
+          'users/u1/media/missing/thumb.jpg','image/jpeg','image/jpeg',4,1,'desktop',?,?)`, args: [now, now] },
+      { sql: `INSERT INTO day_media(user_id,day_date,media_id,sort_order,created_at)
+        VALUES ('u1','2026-09-08','missing',0,?)`, args: [now] },
+      { sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generation,capture_attempts,
+          generated_at,progress_entries,progress_bytes,attempts,next_attempt_at,created_at,updated_at)
+        VALUES ('missing-export','u1','missing-request','queued','snapshot',1,0,?,0,0,0,?,?,?)`,
+        args: [now, now, now, now] }
+    ] as any, 'write');
+    for (let step = 0; step < 30; step += 1) {
+      await processOneAccountExportJob();
+      const row = await state.client.execute("SELECT state,phase FROM account_export_jobs WHERE id='missing-export'");
+      if (row.rows[0]?.state === 'failed' && row.rows[0]?.phase === 'finalize') break;
+    }
+    const failed = await state.client.execute("SELECT state,error_code FROM account_export_jobs WHERE id='missing-export'");
+    assert.equal(failed.rows[0]?.state, 'failed');
+    assert.equal(failed.rows[0]?.error_code, 'media_unavailable');
+    assert.equal((await state.client.execute("SELECT count(*) AS n FROM account_export_media_pins")).rows[0]?.n, 0);
+    assert.equal([...memory.objects.keys()].some(path => path.startsWith('account-export-scratch/')), false);
+  } finally {
+    state.close();
+  }
+});
+
+test('deletion challenge resend limits are atomic at one per minute and five per hour', async () => {
+  const state = await setup();
+  try {
+    const base = Date.parse('2026-09-08T00:00:00.000Z');
+    await createDeletionChallenge({ userId: 'u1', sessionDigest: 'session', emailDigest: 'email', now: new Date(base) });
+    await assert.rejects(
+      createDeletionChallenge({ userId: 'u1', sessionDigest: 'session', emailDigest: 'email', now: new Date(base + 30_000) }),
+      /Too many verification requests/
+    );
+    for (let minute = 1; minute < 5; minute += 1) {
+      await createDeletionChallenge({
+        userId: 'u1', sessionDigest: 'session', emailDigest: 'email', now: new Date(base + minute * 61_000)
+      });
+    }
+    await assert.rejects(
+      createDeletionChallenge({ userId: 'u1', sessionDigest: 'session', emailDigest: 'email', now: new Date(base + 5 * 61_000) }),
+      /Too many verification requests/
+    );
+    assert.equal((await state.client.execute("SELECT count(*) AS n FROM account_deletion_challenges WHERE user_id='u1'")).rows[0]?.n, 5);
+  } finally {
+    state.close();
+  }
+});
+
+test('accepted deletion is irreversible, recoverable and verified without touching another account', async () => {
+  const state = await setup();
+  const objects = new Map<string, Uint8Array>([
+    ['users/u1/media/m1/original.jpg', new Uint8Array([1, 2, 3])],
+    ['account-export-scratch/users/u1/stale-job/1/old/page', new Uint8Array([7])],
+    ['account-exports/users/u1/stale-job/1/AllMyDays-Export.zip', new Uint8Array([8])],
+    ['users/u2/media/m2/original.jpg', new Uint8Array([4, 5, 6])]
+  ]);
+  let lateExportInjected = false;
+  const storage: AccountArchiveStorage = {
+    async put() { throw new Error('not used'); },
+    async head(pathname) { const value = objects.get(pathname); return value ? { size: value.byteLength, contentType: 'application/octet-stream' } : null; },
+    async readRange(pathname, offset, length) { return objects.get(pathname)?.slice(offset, offset + length) ?? null; },
+    async delete(pathname) { objects.delete(pathname); },
+    async listPrefix(prefix) {
+      if (prefix === 'users/u1/media/' && !lateExportInjected) {
+        objects.set('account-exports/users/u1/late-writer/1/AllMyDays-Export.zip', new Uint8Array([9]));
+        lateExportInjected = true;
+      }
+      return { paths: [...objects.keys()].filter(path => path.startsWith(prefix)).slice(0, 100), cursor: null };
+    },
+    async createMultipart() { throw new Error('not used'); },
+    async uploadPart() { throw new Error('not used'); },
+    async completeMultipart() { throw new Error('not used'); },
+    async abortMultipart() {}
+  };
+  setAccountArchiveStorageForTesting(storage);
+  setAccountDeletionClientFactoryForTesting(() => ({
+    auth: { admin: {
+      deleteUser: async () => ({ data: {}, error: null }),
+      signOut: async () => ({ error: null })
+    } }
+  } as any));
+  try {
+    const { client } = state;
+    const now = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const proofExpiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    for (const userId of ['u1', 'u2']) {
+      await client.execute({ sql: 'INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at) VALUES (?,\'active\',0,?,?)', args: [userId, now, now] });
+      await client.execute({ sql: 'INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at) VALUES (?,\'2026-09-08\',?,NULL,\'neutral\',?,?)', args: [userId, userId, now, now] });
+    }
+    await client.execute({
+      sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
+        VALUES ('u1-object','u1','users/u1/media/m1/original.jpg','m1','original',3,'stored',?,?)`, args: [now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO push_device_tokens(user_id,device_id,fcm_token,platform,provider,enabled,created_at,updated_at,last_seen_at)
+        VALUES ('u1','d1','secret-token','ios','fcm',1,?,?,?)`, args: [now, now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO account_deletion_challenges(id,user_id,session_digest,email_digest,state,verify_attempts,
+        proof_digest,proof_expires_at,expires_at,created_at,updated_at)
+        VALUES ('c1','u1','session','email','verified',0,'proof',?,?,?,?)`,
+      args: [proofExpiresAt, proofExpiresAt, now, now]
+    });
+    const accepted = await acceptAccountDeletion({
+      userId: 'u1', jobId: '11111111-1111-4111-8111-111111111111', requestKey: 'request',
+      challengeId: 'c1', proofDigest: 'proof', sessionDigest: 'session', now
+    });
+    assert.equal(accepted.jobId, '11111111-1111-4111-8111-111111111111');
+    const lifecycle = await client.execute("SELECT state FROM account_lifecycle WHERE user_id='u1'");
+    assert.equal(lifecycle.rows[0]?.state, 'deleting');
+    const token = await client.execute("SELECT enabled FROM push_device_tokens WHERE user_id='u1'");
+    assert.equal(token.rows[0]?.enabled, 0);
+    await assert.rejects(
+      client.execute({ sql: `UPDATE push_device_tokens SET enabled=1 WHERE user_id='u1'`, args: [] }),
+      /account_inactive/
+    );
+
+    for (let step = 0; step < 20; step += 1) {
+      await processOneAccountDeletionJob();
+      const result = await client.execute({ sql: 'SELECT state FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId] });
+      if (result.rows[0]?.state === 'complete') break;
+    }
+    const completed = await client.execute({ sql: 'SELECT state,phase,provider_refs_json FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId] });
+    assert.equal(completed.rows[0]?.state, 'complete');
+    assert.equal(completed.rows[0]?.phase, 'complete');
+    assert.equal(completed.rows[0]?.provider_refs_json, '[]');
+    assert.equal(objects.has('users/u1/media/m1/original.jpg'), false);
+    assert.equal([...objects.keys()].some(path => path.startsWith('account-export-scratch/users/u1/')), false);
+    assert.equal([...objects.keys()].some(path => path.startsWith('account-exports/users/u1/')), false);
+    assert.equal(objects.has('users/u2/media/m2/original.jpg'), true);
+    const ownDays = await client.execute("SELECT count(*) AS n FROM days WHERE user_id='u1'");
+    const otherDays = await client.execute("SELECT count(*) AS n FROM days WHERE user_id='u2'");
+    const searchable = await client.execute("SELECT d.user_id FROM days_fts JOIN days d ON d.rowid=days_fts.rowid WHERE days_fts MATCH 'u1 OR u2'");
+    assert.equal(ownDays.rows[0]?.n, 0);
+    assert.equal(otherDays.rows[0]?.n, 1);
+    assert.deepEqual(searchable.rows.map(row => row.user_id), ['u2']);
+  } finally {
+    state.close();
+  }
+});
+
+test('RevenueCat transfer aliases stop for explicit resolution without deleting another account', async () => {
+  const state = await setup();
+  setAccountArchiveStorageForTesting(memoryArchiveStorage().storage);
+  setAccountDeletionClientFactoryForTesting(() => ({
+    auth: { admin: { deleteUser: async () => ({ data: {}, error: null }) } }
+  } as any));
+  let providerCalls = 0;
+  setAccountDeletionRevenueCatDeleterForTesting(async () => { providerCalls += 1; });
+  try {
+    const now = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    for (const [userId, appUserId] of [['u1', 'provider-one'], ['u2', 'provider-two']]) {
+      await state.client.execute({
+        sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+          VALUES (?,'active',0,?,?)`, args: [userId, now, now]
+      });
+      await state.client.execute({
+        sql: `INSERT INTO billing_customers(user_id,environment,app_user_id,created_at,updated_at)
+          VALUES (?,'production',?,?,?)`, args: [userId, appUserId, now, now]
+      });
+    }
+    await state.client.execute({
+      sql: `INSERT INTO billing_webhook_inbox(id,provider,project_id,environment,event_id,event_type,
+        event_timestamp_at,app_user_id,related_app_user_ids,user_id,metadata_json,status,attempts,
+        created_at,updated_at)
+        VALUES ('transfer','revenuecat','project','production','event','TRANSFER',?,'provider-one',
+          '["provider-one","provider-two"]','u1','{}','processed',1,?,?)`, args: [now, now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO account_deletion_challenges(id,user_id,session_digest,email_digest,state,verify_attempts,
+        proof_digest,proof_expires_at,expires_at,created_at,updated_at)
+        VALUES ('transfer-challenge','u1','session','email','verified',0,'proof',?,?,?,?)`,
+      args: [expiresAt, expiresAt, now, now]
+    });
+    const accepted = await acceptAccountDeletion({
+      userId: 'u1', jobId: '33333333-3333-4333-8333-333333333333', requestKey: 'transfer-request',
+      challengeId: 'transfer-challenge', proofDigest: 'proof', sessionDigest: 'session', now
+    });
+    for (let step = 0; step < 20; step += 1) {
+      await processOneAccountDeletionJob();
+      const row = await state.client.execute({
+        sql: 'SELECT state FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId]
+      });
+      if (row.rows[0]?.state === 'needs_attention') break;
+    }
+    const customers = await state.client.execute(
+      'SELECT user_id,app_user_id FROM billing_customers ORDER BY user_id'
+    );
+    assert.deepEqual(customers.rows.map(row => [row.user_id, row.app_user_id]), [['u2', 'provider-two']]);
+    const event = await state.client.execute(
+      "SELECT app_user_id,related_app_user_ids,user_id FROM billing_webhook_inbox WHERE id='transfer'"
+    );
+    assert.equal(event.rows[0]?.app_user_id, 'provider-one');
+    assert.deepEqual(JSON.parse(String(event.rows[0]?.related_app_user_ids)), ['provider-one', 'provider-two']);
+    assert.equal(event.rows[0]?.user_id, 'u2');
+    const stopped = await state.client.execute({
+      sql: 'SELECT state,phase,error_code,provider_refs_json FROM account_deletion_jobs WHERE id=?',
+      args: [accepted.jobId]
+    });
+    assert.equal(providerCalls, 0);
+    assert.equal(stopped.rows[0]?.state, 'needs_attention');
+    assert.equal(stopped.rows[0]?.phase, 'providers');
+    assert.equal(stopped.rows[0]?.error_code, 'billing_cleanup_failed');
+    assert.equal(JSON.parse(String(stopped.rows[0]?.provider_refs_json))[0]?.shared, 1);
+
+    assert.ok(await resolveSharedDeletionProviderIdentity(accepted.jobId));
+    await processOneAccountDeletionJob();
+    const completed = await state.client.execute({
+      sql: 'SELECT state,phase,revenuecat_deleted FROM account_deletion_jobs WHERE id=?', args: [accepted.jobId]
+    });
+    assert.equal(completed.rows[0]?.state, 'complete');
+    assert.equal(completed.rows[0]?.phase, 'complete');
+    assert.equal(completed.rows[0]?.revenuecat_deleted, 1);
+  } finally {
+    state.close();
+  }
+});
+
+test('RevenueCat outage leaves accepted deletion retryable and later completes', async () => {
+  const state = await setup();
+  setAccountArchiveStorageForTesting(memoryArchiveStorage().storage);
+  let providerCalls = 0;
+  setAccountDeletionRevenueCatDeleterForTesting(async () => {
+    providerCalls += 1;
+    if (providerCalls === 1) throw new Error('revenuecat_delete_temporary');
+  });
+  try {
+    const now = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    await state.client.execute({
+      sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,deletion_job_id,deletion_accepted_at,created_at,updated_at)
+        VALUES ('u1','deleting',0,'55555555-5555-4555-8555-555555555555',?,?,?)`, args: [now, now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO account_deletion_jobs(id,user_id,request_key,state,phase,auth_user_deleted,
+        revenuecat_deleted,storage_sweep,late_storage_sweep,attempts,provider_refs_json,
+        accepted_at,created_at,updated_at)
+        VALUES ('55555555-5555-4555-8555-555555555555','u1','provider-outage','queued','providers',
+          1,0,2,1,0,?,?,?,?)`,
+      args: [JSON.stringify([{ environment: 'production', appUserId: 'provider-one', shared: false }]), now, now, now]
+    });
+    await processOneAccountDeletionJob();
+    const retrying = await state.client.execute({
+      sql: `SELECT state,phase,error_code FROM account_deletion_jobs
+        WHERE id='55555555-5555-4555-8555-555555555555'`
+    });
+    assert.equal(retrying.rows[0]?.state, 'retrying');
+    assert.equal(retrying.rows[0]?.phase, 'providers');
+    assert.equal(retrying.rows[0]?.error_code, 'billing_cleanup_failed');
+    await state.client.execute(`UPDATE account_deletion_jobs SET next_attempt_at='1970-01-01T00:00:00.000Z'
+      WHERE id='55555555-5555-4555-8555-555555555555'`);
+    await processOneAccountDeletionJob();
+    await processOneAccountDeletionJob();
+    const completed = await state.client.execute({
+      sql: `SELECT state,phase,revenuecat_deleted FROM account_deletion_jobs
+        WHERE id='55555555-5555-4555-8555-555555555555'`
+    });
+    assert.equal(providerCalls, 2);
+    assert.equal(completed.rows[0]?.state, 'complete');
+    assert.equal(completed.rows[0]?.phase, 'complete');
+    assert.equal(completed.rows[0]?.revenuecat_deleted, 1);
+  } finally {
+    state.close();
+  }
+});
+
+test('ownership inventory classifies every user-scoped reset table', () => {
+  const inventory = JSON.parse(readFileSync(resolve(process.cwd(), 'docs/account-data-ownership.json'), 'utf8'));
+  const expected = Object.entries(expectedSchema)
+    .filter(([, definition]) => /\buser_id\b/.test(definition.createSql))
+    .map(([name]) => name)
+    .sort();
+  const classified = new Set(Object.keys(inventory.userScopedTables));
+  assert.deepEqual(expected.filter(name => !classified.has(name)), []);
+  assert.deepEqual(
+    [...classified].filter(name => name in expectedSchema && !expected.includes(name)).sort(),
+    ['account_export_artifacts', 'account_export_parts']
+  );
+  assert.deepEqual([...inventory.globalTables].sort(), ['account_runtime_state', 'billing_plan_limits', 'billing_runtime_state']);
+  const deletionOwned = new Set<string>(ACCOUNT_DELETION_DATABASE_TABLES);
+  const separatelyOwned = new Set([
+    'account_lifecycle', 'account_deletion_jobs', 'media_storage_objects', 'media_upload_reservations'
+  ]);
+  assert.deepEqual(
+    Object.keys(inventory.userScopedTables).filter(name => !deletionOwned.has(name) && !separatelyOwned.has(name)),
+    []
+  );
+});
+
+test('deletion tombstones suppress delayed provider identities only in their environment', async () => {
+  const state = await setup();
+  try {
+    const now = '2026-09-08T03:00:00.000Z';
+    await state.client.execute({
+      sql: `INSERT INTO account_deletion_jobs(id,user_id,request_key,state,phase,auth_user_deleted,revenuecat_deleted,
+        storage_sweep,attempts,provider_refs_json,accepted_at,created_at,updated_at)
+        VALUES ('22222222-2222-4222-8222-222222222222','gone','request-gone','complete','complete',1,1,2,0,?,?,?,?)`,
+      args: [JSON.stringify([{ environment: 'production', appUserId: 'opaque-provider-id' }]), now, now, now]
+    });
+    assert.equal(await billingIdentityIsDeletionSuppressed('production', ['opaque-provider-id']), true);
+    assert.equal(await billingIdentityIsDeletionSuppressed('sandbox', ['opaque-provider-id']), false);
+    assert.equal(await billingIdentityIsDeletionSuppressed('production', ['someone-else']), false);
+    assert.deepEqual(
+      [...await deletionSuppressedBillingIdentities('production', ['opaque-provider-id', 'live-provider-id'])],
+      ['opaque-provider-id']
+    );
+  } finally {
+    state.close();
+  }
+});

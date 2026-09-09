@@ -4,9 +4,20 @@ import { processDueRevenueCatInboxEvents, reconcileDueEntitlements } from '~~/se
 import { runMediaCleanupSweep } from '~~/server/utils/mediaCleanup';
 import { evaluateAndDispatchReminders } from '~~/server/utils/reminderScheduler';
 import { deliverDueBillingAnalytics, enqueueDailyBillingUsage } from '~~/server/utils/billingAnalyticsDelivery';
+import { processOneAccountDeletionJob, retireCompletedDeletionTombstones } from '~~/server/utils/accountDeletionJobs';
+import { processOneAccountExportJob } from '~~/server/utils/accountExportJobs';
 
 async function runMinuteWork() {
   await syncBillingRuntimeProjection();
+  // Destructive intent gets the first bounded slot so export work cannot delay
+  // revocation/cleanup. Both processors are lease-safe across overlapping crons.
+  await processOneAccountDeletionJob().catch((error) => {
+    console.error('[account-deletion] tick_failed', { code: String((error as Error)?.name || 'unknown') });
+    return { processed: false };
+  });
+  await processOneAccountExportJob().catch((error) => {
+    console.error('[account-export] tick_failed', { code: String((error as Error)?.name || 'unknown') });
+  });
   const results = await Promise.allSettled([
     processDueRevenueCatInboxEvents(20),
     reconcileDueEntitlements(10),
@@ -26,6 +37,7 @@ export default defineNitroPlugin((nitroApp) => {
       context.waitUntil(runMinuteWork());
     }
     if (controller.cron === '0 * * * *') {
+      context.waitUntil(retireCompletedDeletionTombstones().catch(() => 0));
       context.waitUntil(enqueueDailyBillingUsage(100));
       context.waitUntil(expireStoryIngestionDrafts()
         .then((count) => {

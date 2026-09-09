@@ -123,7 +123,13 @@ export const expectedSchema = {
       'source',
       'original_filename',
       'created_at',
-      'updated_at'
+      'updated_at',
+      'display_pathname',
+      'original_fidelity',
+      'display_content_type',
+      'display_bytes',
+      'display_width',
+      'display_height'
     ],
     createSql: `CREATE TABLE media (
       user_id TEXT NOT NULL,
@@ -145,6 +151,12 @@ export const expectedSchema = {
       original_filename TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
+      display_pathname TEXT,
+      original_fidelity TEXT NOT NULL DEFAULT 'legacy-stored' CHECK (original_fidelity IN ('source-preserved','legacy-stored')),
+      display_content_type TEXT,
+      display_bytes INTEGER,
+      display_width INTEGER,
+      display_height INTEGER,
       PRIMARY KEY (user_id, id)
     )`
   },
@@ -618,9 +630,9 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       pathname TEXT NOT NULL,
       media_id TEXT NOT NULL,
-      role TEXT NOT NULL DEFAULT 'original',
-      byte_size INTEGER,
-      status TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'original' CHECK (role IN ('original','display','preview')),
+      byte_size INTEGER CHECK (byte_size IS NULL OR byte_size >= 0),
+      status TEXT NOT NULL CHECK (status IN ('stored','pending_delete','cleanup_pending')),
       reservation_id TEXT,
       delete_attempts INTEGER NOT NULL DEFAULT 0,
       last_error_code TEXT,
@@ -723,6 +735,95 @@ export const expectedSchema = {
       updated_at TEXT NOT NULL
     )`
   },
+  account_runtime_state: {
+    columns: ['id','export_requests_enabled','deletion_acceptance_enabled','updated_at'],
+    createSql: `CREATE TABLE account_runtime_state (
+      id INTEGER PRIMARY KEY NOT NULL CHECK (id=1),
+      export_requests_enabled INTEGER NOT NULL DEFAULT 0 CHECK (export_requests_enabled IN (0,1)),
+      deletion_acceptance_enabled INTEGER NOT NULL DEFAULT 0 CHECK (deletion_acceptance_enabled IN (0,1)),
+      updated_at TEXT NOT NULL
+    )`
+  },
+  account_lifecycle: {
+    columns: ['user_id','state','content_revision','deletion_job_id','deletion_accepted_at','created_at','updated_at'],
+    createSql: `CREATE TABLE account_lifecycle (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','deleting')),
+      content_revision INTEGER NOT NULL DEFAULT 0 CHECK (content_revision >= 0),
+      deletion_job_id TEXT,
+      deletion_accepted_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  account_export_jobs: {
+    columns: ['id','user_id','request_key','state','phase','generation','capture_attempts','snapshot_revision','snapshot_at','snapshot_cursor_json','generated_at','ready_at','expires_at','archive_pathname','multipart_upload_id','multipart_part_size','archive_bytes','progress_entries','progress_bytes','total_entries','total_bytes','lease_token','lease_expires_at','attempts','next_attempt_at','error_code','created_at','updated_at'],
+    createSql: `CREATE TABLE account_export_jobs (
+      id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, request_key TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','preparing','ready','failed','expired','cleanup')),
+      phase TEXT NOT NULL DEFAULT 'snapshot' CHECK (phase IN ('snapshot','archive','finalize','cleanup')),
+      generation INTEGER NOT NULL DEFAULT 1, capture_attempts INTEGER NOT NULL DEFAULT 0,
+      snapshot_revision INTEGER, snapshot_at TEXT, snapshot_cursor_json TEXT, generated_at TEXT NOT NULL, ready_at TEXT,
+      expires_at TEXT, archive_pathname TEXT, multipart_upload_id TEXT, multipart_part_size INTEGER, archive_bytes INTEGER,
+      progress_entries INTEGER NOT NULL DEFAULT 0, progress_bytes INTEGER NOT NULL DEFAULT 0,
+      total_entries INTEGER, total_bytes INTEGER, lease_token TEXT, lease_expires_at TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT, error_code TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )`
+  },
+  account_export_artifacts: {
+      columns: ['job_id','generation','artifact_key','document_path','sequence','pathname','byte_size','crc32','entry_index','zip_path','local_offset','created_at'],
+    createSql: `CREATE TABLE account_export_artifacts (
+      job_id TEXT NOT NULL, generation INTEGER NOT NULL, artifact_key TEXT NOT NULL,
+      document_path TEXT NOT NULL, sequence INTEGER NOT NULL CHECK (sequence >= 0),
+      pathname TEXT NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size >= 0), crc32 INTEGER, entry_index INTEGER,
+      zip_path TEXT, local_offset INTEGER, created_at TEXT NOT NULL,
+      PRIMARY KEY (job_id,generation,artifact_key)
+    )`
+  },
+  account_export_parts: {
+    columns: ['job_id','generation','part_number','etag','byte_size','created_at'],
+    createSql: `CREATE TABLE account_export_parts (
+      job_id TEXT NOT NULL, generation INTEGER NOT NULL, part_number INTEGER NOT NULL,
+      etag TEXT NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size > 0), created_at TEXT NOT NULL,
+      PRIMARY KEY (job_id,generation,part_number)
+    )`
+  },
+  account_export_media_pins: {
+      columns: ['job_id','generation','user_id','media_id','pathname','byte_size','crc32','crc_state','crc_offset','entry_index','zip_path','local_offset','expires_at','created_at'],
+    createSql: `CREATE TABLE account_export_media_pins (
+      job_id TEXT NOT NULL, generation INTEGER NOT NULL, user_id TEXT NOT NULL,
+      media_id TEXT NOT NULL, pathname TEXT NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size >= 0), crc32 INTEGER,
+      crc_state INTEGER NOT NULL DEFAULT 4294967295, crc_offset INTEGER NOT NULL DEFAULT 0 CHECK (crc_offset >= 0),
+      entry_index INTEGER, zip_path TEXT, local_offset INTEGER,
+      expires_at TEXT NOT NULL, created_at TEXT NOT NULL,
+      PRIMARY KEY (job_id,generation,pathname)
+    )`
+  },
+  account_deletion_challenges: {
+    columns: ['id','user_id','session_digest','email_digest','state','verify_attempts','proof_digest','proof_expires_at','expires_at','created_at','updated_at'],
+    createSql: `CREATE TABLE account_deletion_challenges (
+      id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, session_digest TEXT NOT NULL,
+      email_digest TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','verified','consumed','expired')),
+      verify_attempts INTEGER NOT NULL DEFAULT 0, proof_digest TEXT, proof_expires_at TEXT,
+      expires_at TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )`
+  },
+  account_deletion_jobs: {
+    columns: ['id','user_id','request_key','state','phase','auth_user_deleted','revenuecat_deleted','storage_cursor','storage_sweep','late_storage_sweep','lease_token','lease_expires_at','attempts','next_attempt_at','error_code','provider_refs_json','accepted_at','completed_at','retire_at','created_at','updated_at'],
+    createSql: `CREATE TABLE account_deletion_jobs (
+      id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL UNIQUE, request_key TEXT NOT NULL UNIQUE,
+      state TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','processing','retrying','needs_attention','complete')),
+      phase TEXT NOT NULL DEFAULT 'revoke' CHECK (phase IN ('revoke','storage','database','providers','verify','complete')),
+      auth_user_deleted INTEGER NOT NULL DEFAULT 0 CHECK (auth_user_deleted IN (0,1)),
+      revenuecat_deleted INTEGER NOT NULL DEFAULT 0 CHECK (revenuecat_deleted IN (0,1)),
+      storage_cursor TEXT, storage_sweep INTEGER NOT NULL DEFAULT 0,
+      late_storage_sweep INTEGER NOT NULL DEFAULT 0 CHECK (late_storage_sweep IN (0,1)), lease_token TEXT,
+      lease_expires_at TEXT, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT,
+      error_code TEXT, provider_refs_json TEXT NOT NULL DEFAULT '[]', accepted_at TEXT NOT NULL, completed_at TEXT, retire_at TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )`
+  },
   push_device_tokens: {
     columns: [
       'user_id', 'device_id', 'fcm_token', 'platform', 'provider',
@@ -748,7 +849,63 @@ export const expectedSchema = {
 
 export const expectedTables = Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>;
 
+const accountRevisionTables = [
+  'days', 'day_habits', 'day_media', 'habits', 'habit_config_versions', 'habit_entries',
+  'story_phases', 'story_events', 'story_plans', 'story_event_media', 'story_phase_media',
+  'user_preferences', 'reminder_account_settings', 'media'
+] as const;
+
+const accountRevisionTriggers = accountRevisionTables.flatMap((table) => [
+  `CREATE TRIGGER IF NOT EXISTS ${table}_account_active_insert BEFORE INSERT ON ${table}
+   WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS ${table}_account_active_update BEFORE UPDATE ON ${table}
+   WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS ${table}_account_revision_insert AFTER INSERT ON ${table}
+   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
+  `CREATE TRIGGER IF NOT EXISTS ${table}_account_revision_update AFTER UPDATE ON ${table}
+   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
+  `CREATE TRIGGER IF NOT EXISTS ${table}_account_revision_delete AFTER DELETE ON ${table}
+   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=OLD.user_id; END`
+]);
+
+const accountProducerInsertGuardTables = [
+  'billing_customers', 'billing_entitlements', 'billing_access_projection', 'billing_acquisition_offers',
+  'reminder_delivery_outbox', 'story_ingestion_drafts', 'story_ingestion_attempts',
+  'story_event_media_drafts', 'story_mutation_versions', 'story_commit_guards',
+  'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen',
+  'billing_analytics_outbox'
+] as const;
+
+const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
+  `CREATE TRIGGER IF NOT EXISTS ${table}_account_active_insert BEFORE INSERT ON ${table}
+   WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`
+));
+
+const accountProducerUpdateGuardTables = [
+  'billing_entitlements', 'billing_access_projection', 'billing_acquisition_offers',
+  'story_ingestion_drafts', 'story_event_media_drafts', 'story_mutation_versions',
+  'home_resurfacing_daily_cache', 'home_resurfacing_seen'
+] as const;
+
+const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table) => (
+  `CREATE TRIGGER IF NOT EXISTS ${table}_account_active_update BEFORE UPDATE ON ${table}
+   WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`
+));
+
 export const expectedTriggersAndIndexes: string[] = [
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_user_request ON account_export_jobs(user_id,request_key)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_one_active ON account_export_jobs(user_id) WHERE state IN ('queued','preparing')`,
+  `CREATE INDEX IF NOT EXISTS idx_account_exports_due ON account_export_jobs(state,next_attempt_at,created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_exports_user_created ON account_export_jobs(user_id,created_at)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_path ON account_export_artifacts(pathname)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_sequence ON account_export_artifacts(job_id,generation,document_path,sequence)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_export_pins_pathname ON account_export_media_pins(pathname,expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_deletion_challenges_user ON account_deletion_challenges(user_id,created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_deletions_due ON account_deletion_jobs(state,next_attempt_at,accepted_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS story_ingestion_drafts_single_active_idx
     ON story_ingestion_drafts(user_id)
     WHERE state IN ('capturing','processing','review','failed')`,
@@ -907,13 +1064,19 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_reminder_outbox_user_day ON reminder_delivery_outbox(user_id, local_day, status)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_outbox_resurfacing_once ON reminder_delivery_outbox(user_id, resurfacing_key) WHERE resurfacing_key IS NOT NULL`,
 
-  `CREATE TRIGGER IF NOT EXISTS media_allocation_immutable BEFORE UPDATE OF user_id, original_pathname, thumb_pathname ON media
-  WHEN OLD.user_id != NEW.user_id OR OLD.original_pathname != NEW.original_pathname OR OLD.thumb_pathname != NEW.thumb_pathname
+  `CREATE TRIGGER IF NOT EXISTS media_allocation_immutable BEFORE UPDATE OF user_id, original_pathname, display_pathname, thumb_pathname ON media
+  WHEN OLD.user_id != NEW.user_id OR OLD.original_pathname != NEW.original_pathname
+    OR OLD.display_pathname IS NOT NEW.display_pathname OR OLD.thumb_pathname != NEW.thumb_pathname
   BEGIN SELECT RAISE(ABORT, 'media_allocation_immutable'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS media_storage_allocation_immutable BEFORE UPDATE OF user_id, pathname, media_id, role ON media_storage_objects
   WHEN OLD.user_id != NEW.user_id OR OLD.pathname != NEW.pathname OR OLD.media_id != NEW.media_id OR OLD.role != NEW.role
   BEGIN SELECT RAISE(ABORT, 'media_allocation_immutable'); END`,
+
+  `CREATE TRIGGER IF NOT EXISTS media_storage_role_unique BEFORE INSERT ON media_storage_objects
+  WHEN EXISTS (SELECT 1 FROM media_storage_objects
+    WHERE user_id=NEW.user_id AND media_id=NEW.media_id AND role=NEW.role AND pathname!=NEW.pathname)
+  BEGIN SELECT RAISE(ABORT, 'media_role_already_allocated'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS media_reservation_allocation_immutable BEFORE UPDATE OF user_id, media_id, pathname, allowed_pathnames ON media_upload_reservations
   WHEN OLD.user_id != NEW.user_id OR OLD.media_id != NEW.media_id OR OLD.pathname != NEW.pathname OR OLD.allowed_pathnames != NEW.allowed_pathnames
@@ -927,6 +1090,9 @@ export const expectedTriggersAndIndexes: string[] = [
     JOIN media_storage_objects preview ON preview.pathname = m.thumb_pathname
       AND preview.user_id = m.user_id AND preview.media_id = m.id AND preview.role = 'preview' AND preview.status = 'stored'
     WHERE m.user_id = NEW.user_id AND m.id = NEW.media_id
+      AND (m.display_pathname IS NULL OR EXISTS (SELECT 1 FROM media_storage_objects display
+        WHERE display.pathname=m.display_pathname AND display.user_id=m.user_id
+          AND display.media_id=m.id AND display.role='display' AND display.status='stored'))
   )
   BEGIN SELECT RAISE(ABORT, 'upload_reservation_required'); END`,
 
@@ -938,6 +1104,9 @@ export const expectedTriggersAndIndexes: string[] = [
     JOIN media_storage_objects preview ON preview.pathname = m.thumb_pathname
       AND preview.user_id = m.user_id AND preview.media_id = m.id AND preview.role = 'preview' AND preview.status = 'stored'
     WHERE m.user_id = NEW.user_id AND m.id = NEW.media_id
+      AND (m.display_pathname IS NULL OR EXISTS (SELECT 1 FROM media_storage_objects display
+        WHERE display.pathname=m.display_pathname AND display.user_id=m.user_id
+          AND display.media_id=m.id AND display.role='display' AND display.status='stored'))
   )
   BEGIN SELECT RAISE(ABORT, 'upload_reservation_required'); END`,
 
@@ -949,6 +1118,9 @@ export const expectedTriggersAndIndexes: string[] = [
     JOIN media_storage_objects preview ON preview.pathname = m.thumb_pathname
       AND preview.user_id = m.user_id AND preview.media_id = m.id AND preview.role = 'preview' AND preview.status = 'stored'
     WHERE m.user_id = NEW.user_id AND m.id = NEW.media_id
+      AND (m.display_pathname IS NULL OR EXISTS (SELECT 1 FROM media_storage_objects display
+        WHERE display.pathname=m.display_pathname AND display.user_id=m.user_id
+          AND display.media_id=m.id AND display.role='display' AND display.status='stored'))
   )
   BEGIN SELECT RAISE(ABORT, 'upload_reservation_required'); END`,
 
@@ -960,6 +1132,9 @@ export const expectedTriggersAndIndexes: string[] = [
     JOIN media_storage_objects preview ON preview.pathname = m.thumb_pathname
       AND preview.user_id = m.user_id AND preview.media_id = m.id AND preview.role = 'preview' AND preview.status = 'stored'
     WHERE m.user_id = NEW.user_id AND m.id = NEW.media_id
+      AND (m.display_pathname IS NULL OR EXISTS (SELECT 1 FROM media_storage_objects display
+        WHERE display.pathname=m.display_pathname AND display.user_id=m.user_id
+          AND display.media_id=m.id AND display.role='display' AND display.status='stored'))
   )
   BEGIN SELECT RAISE(ABORT, 'upload_reservation_required'); END`,
 
@@ -1139,10 +1314,87 @@ export const expectedTriggersAndIndexes: string[] = [
     UPDATE push_device_tokens
     SET enabled = 0, revoked_at = NEW.updated_at, updated_at = NEW.updated_at
     WHERE fcm_token = NEW.fcm_token AND (user_id != NEW.user_id OR device_id != NEW.device_id) AND enabled = 1;
-  END`
+  END`,
+
+  `CREATE TRIGGER IF NOT EXISTS account_export_pin_stored_guard BEFORE INSERT ON account_export_media_pins
+   WHEN NOT EXISTS (SELECT 1 FROM account_export_jobs
+       WHERE id=NEW.job_id AND generation=NEW.generation AND state='preparing')
+     OR NOT EXISTS (SELECT 1 FROM media_storage_objects
+     WHERE pathname=NEW.pathname AND user_id=NEW.user_id AND media_id=NEW.media_id
+       AND role='original' AND status='stored' AND byte_size=NEW.byte_size)
+     OR EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'media_unavailable'); END`,
+  `CREATE TRIGGER IF NOT EXISTS account_export_artifact_job_guard BEFORE INSERT ON account_export_artifacts
+   WHEN NOT EXISTS (SELECT 1 FROM account_export_jobs
+     WHERE id=NEW.job_id AND generation=NEW.generation AND state='preparing')
+   BEGIN SELECT RAISE(ABORT, 'export_job_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS account_export_part_job_guard BEFORE INSERT ON account_export_parts
+   WHEN NOT EXISTS (SELECT 1 FROM account_export_jobs
+     WHERE id=NEW.job_id AND generation=NEW.generation AND state='preparing')
+   BEGIN SELECT RAISE(ABORT, 'export_job_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_pin_delete_guard BEFORE DELETE ON media_storage_objects
+   WHEN EXISTS (SELECT 1 FROM account_export_media_pins
+     WHERE pathname=OLD.pathname AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+   BEGIN SELECT RAISE(ABORT, 'export_media_pinned'); END`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_pin_status_guard BEFORE UPDATE OF status ON media_storage_objects
+   WHEN OLD.status='stored' AND NEW.status!='stored' AND EXISTS (SELECT 1 FROM account_export_media_pins
+     WHERE pathname=OLD.pathname AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+   BEGIN SELECT RAISE(ABORT, 'export_media_pinned'); END`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_account_active_insert BEFORE INSERT ON media_storage_objects
+   WHEN NEW.status='stored' AND EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS media_storage_account_active_update BEFORE UPDATE OF status ON media_storage_objects
+   WHEN NEW.status='stored' AND EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS media_reservation_account_active_insert BEFORE INSERT ON media_upload_reservations
+   WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS media_reservation_account_active_update BEFORE UPDATE ON media_upload_reservations
+   WHEN NEW.status IN ('active','completed') AND EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS billing_webhook_account_active_insert BEFORE INSERT ON billing_webhook_inbox
+   WHEN NEW.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS billing_webhook_account_active_update BEFORE UPDATE OF user_id ON billing_webhook_inbox
+   WHEN NEW.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS push_token_account_active_insert BEFORE INSERT ON push_device_tokens
+   WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS push_token_account_active_update BEFORE UPDATE OF enabled,fcm_token ON push_device_tokens
+   WHEN NEW.enabled=1 AND EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_active_insert BEFORE INSERT ON reminder_schedules
+   WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_active_update BEFORE UPDATE ON reminder_schedules
+   WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
+     AND NOT (OLD.enabled=1 AND NEW.enabled=0
+       AND OLD.kind=NEW.kind AND OLD.habit_id IS NEW.habit_id AND OLD.title IS NEW.title
+       AND OLD.destination=NEW.destination AND OLD.time=NEW.time AND OLD.days_of_week=NEW.days_of_week
+       AND OLD.timezone=NEW.timezone AND OLD.paused_due_to_downgrade=NEW.paused_due_to_downgrade)
+   BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`,
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_revision_insert AFTER INSERT ON reminder_schedules
+   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_revision_update
+   AFTER UPDATE OF kind,habit_id,title,destination,time,days_of_week,timezone,enabled,paused_due_to_downgrade ON reminder_schedules
+   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=NEW.user_id; END`,
+  `CREATE TRIGGER IF NOT EXISTS reminder_schedules_account_revision_delete AFTER DELETE ON reminder_schedules
+   BEGIN UPDATE account_lifecycle SET content_revision=content_revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=OLD.user_id; END`,
+  ...accountRevisionTriggers,
+  ...accountProducerInsertGuards,
+  ...accountProducerUpdateGuards
 ];
 
 export const dropStatements = [
+  'DROP TABLE IF EXISTS account_deletion_challenges',
+  'DROP TABLE IF EXISTS account_deletion_jobs',
+  'DROP TABLE IF EXISTS account_export_parts',
+  'DROP TABLE IF EXISTS account_export_artifacts',
+  'DROP TABLE IF EXISTS account_export_media_pins',
+  'DROP TABLE IF EXISTS account_export_jobs',
+  'DROP TABLE IF EXISTS account_lifecycle',
+  'DROP TABLE IF EXISTS account_runtime_state',
   'DROP TABLE IF EXISTS reminder_delivery_outbox',
   'DROP TABLE IF EXISTS reminder_schedules',
   'DROP TABLE IF EXISTS push_device_tokens',

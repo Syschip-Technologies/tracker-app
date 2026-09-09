@@ -23,6 +23,7 @@ const {
   serviceUnavailable
 } = useAuthBootstrap();
 const route = useRoute();
+const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
@@ -720,6 +721,14 @@ watch(activeTab, () => {
         variant="subtle"
         title="Authentication is temporarily unavailable"
         :description="authServiceUnavailableMessage"
+      />
+      <UAlert
+        v-if="accountDeletionConfirmed"
+        color="success"
+        variant="subtle"
+        icon="i-lucide-circle-check"
+        title="Account deletion started"
+        description="You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background."
       />
       <UAlert
         v-if="error"

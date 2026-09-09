@@ -1492,6 +1492,15 @@ const enableNativePushNotifications = async () => {
 
             <div v-else-if="activeSection === 'account'" class="max-w-5xl">
               <div class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                  <label class="text-sm font-medium">Your data</label>
+                  <div class="flex justify-start">
+                    <UButton to="/app/settings/data" color="neutral" variant="outline" icon="i-lucide-database">
+                      Export or delete account
+                    </UButton>
+                  </div>
+                </div>
+
                 <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Email</label>
                   <div class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</div>

@@ -1,0 +1,424 @@
+import crypto from 'node:crypto';
+import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { executeD1Batch, getDb } from '../db/client';
+import {
+  accountDeletionJobs, accountExportArtifacts, accountExportJobs, accountExportMediaPins,
+  mediaStorageObjects, mediaUploadReservations
+} from '../db/schema';
+import { getAccountArchiveStorage } from './accountArchiveStorage';
+import { getAccountDeletionAdminClient } from './accountDeletionSecurity';
+import { deleteRevenueCatCustomer } from './revenueCat';
+
+type DeletionJob = typeof accountDeletionJobs.$inferSelect;
+const LEASE_MS = 2 * 60 * 1000;
+const MAX_ATTEMPTS = 12;
+const TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const PRODUCER_QUIESCENCE_MS = 20 * 60 * 1000;
+const nowIso = () => new Date().toISOString();
+let revenueCatCustomerDeleter = deleteRevenueCatCustomer;
+
+function ownedLease(job: DeletionJob) {
+  if (!job.leaseToken) throw new Error('deletion_lease_missing');
+  return and(eq(accountDeletionJobs.id, job.id), eq(accountDeletionJobs.leaseToken, job.leaseToken));
+}
+
+async function claimOneDeletionJob() {
+  const now = nowIso();
+  const candidate = await getDb().select().from(accountDeletionJobs).where(and(
+    sql`${accountDeletionJobs.state} IN ('queued','processing','retrying')`,
+    or(isNull(accountDeletionJobs.nextAttemptAt), lte(accountDeletionJobs.nextAttemptAt, now)),
+    or(isNull(accountDeletionJobs.leaseExpiresAt), lte(accountDeletionJobs.leaseExpiresAt, now))
+  )).orderBy(
+    asc(accountDeletionJobs.nextAttemptAt), asc(accountDeletionJobs.updatedAt), asc(accountDeletionJobs.acceptedAt)
+  ).limit(1).get();
+  if (!candidate) return null;
+  const leaseToken = crypto.randomUUID();
+  await getDb().update(accountDeletionJobs).set({
+    state: 'processing', leaseToken, leaseExpiresAt: new Date(Date.now() + LEASE_MS).toISOString(), updatedAt: now
+  }).where(and(
+    eq(accountDeletionJobs.id, candidate.id),
+    eq(accountDeletionJobs.state, candidate.state),
+    eq(accountDeletionJobs.phase, candidate.phase),
+    candidate.leaseToken
+      ? eq(accountDeletionJobs.leaseToken, candidate.leaseToken)
+      : isNull(accountDeletionJobs.leaseToken),
+    or(isNull(accountDeletionJobs.leaseExpiresAt), lte(accountDeletionJobs.leaseExpiresAt, now))
+  )).run();
+  return await getDb().select().from(accountDeletionJobs).where(and(
+    eq(accountDeletionJobs.id, candidate.id), eq(accountDeletionJobs.leaseToken, leaseToken)
+  )).get() ?? null;
+}
+
+async function revokeAuth(job: DeletionJob) {
+  if (!job.authUserDeleted) {
+    const { error } = await getAccountDeletionAdminClient().auth.admin.deleteUser(job.userId, false);
+    if (error && !/not found|already/i.test(error.message)) throw new Error('auth_delete_temporary');
+  }
+  await getDb().update(accountDeletionJobs).set({
+    authUserDeleted: 1, phase: 'storage', updatedAt: nowIso(), nextAttemptAt: nowIso()
+  }).where(ownedLease(job)).run();
+}
+
+function assertTrackedObjectPath(pathname: string, allowedPrefix: string) {
+  if (!pathname.startsWith(allowedPrefix) || pathname.includes('..') || pathname.includes('\\')) {
+    throw new Error('storage_path_out_of_scope');
+  }
+}
+
+async function deleteTrackedObject(pathname: string, allowedPrefix: string) {
+  assertTrackedObjectPath(pathname, allowedPrefix);
+  await getAccountArchiveStorage().delete(pathname);
+}
+
+async function processStorage(job: DeletionJob) {
+  // Accepted deletion outranks export completion; removing pins first lets the
+  // authoritative media ledger transition to deletion safely.
+  await getDb().delete(accountExportMediaPins).where(eq(accountExportMediaPins.userId, job.userId)).run();
+
+  const reservations = await getDb().select().from(mediaUploadReservations)
+    .where(eq(mediaUploadReservations.userId, job.userId)).orderBy(asc(mediaUploadReservations.createdAt)).limit(20).all();
+  if (reservations.length) {
+    const mediaPrefix = `users/${job.userId}/media/`;
+    const outcomes = await Promise.allSettled(reservations.map(async (reservation) => {
+      assertTrackedObjectPath(reservation.pathname, mediaPrefix);
+      if (reservation.uploadId) {
+        await getAccountArchiveStorage().abortMultipart(reservation.pathname, reservation.uploadId);
+      }
+      await deleteTrackedObject(reservation.pathname, mediaPrefix);
+      await getDb().delete(mediaUploadReservations).where(and(
+        eq(mediaUploadReservations.userId, job.userId), eq(mediaUploadReservations.id, reservation.id)
+      )).run();
+    }));
+    if (outcomes.some(result => result.status === 'rejected')) {
+      throw new Error('storage_reservation_cleanup_failed');
+    }
+    return;
+  }
+
+  const exportJob = await getDb().select().from(accountExportJobs)
+    .where(eq(accountExportJobs.userId, job.userId)).limit(1).get();
+  if (exportJob) {
+    const scratchPrefix = `account-export-scratch/users/${job.userId}/${exportJob.id}/`;
+    const scratch = await getAccountArchiveStorage().listPrefix(scratchPrefix, null, 100);
+    if (scratch.paths.length) {
+      for (const pathname of scratch.paths) await deleteTrackedObject(pathname, scratchPrefix);
+      return;
+    }
+    if (exportJob.multipartUploadId && exportJob.archivePathname) {
+      assertTrackedObjectPath(exportJob.archivePathname, `account-exports/users/${job.userId}/${exportJob.id}/`);
+      await getAccountArchiveStorage().abortMultipart(exportJob.archivePathname, exportJob.multipartUploadId);
+    }
+    if (exportJob.archivePathname) {
+      await deleteTrackedObject(exportJob.archivePathname, `account-exports/users/${job.userId}/${exportJob.id}/`);
+    }
+    for (let generation = 1; generation <= exportJob.generation; generation += 1) {
+      await deleteTrackedObject(
+        `account-exports/users/${job.userId}/${exportJob.id}/${generation}/AllMyDays-Export.zip`,
+        `account-exports/users/${job.userId}/${exportJob.id}/${generation}/`
+      );
+    }
+    await getDb().delete(accountExportParts).where(eq(accountExportParts.jobId, exportJob.id)).run();
+    await getDb().delete(accountExportArtifacts).where(eq(accountExportArtifacts.jobId, exportJob.id)).run();
+    await getDb().delete(accountExportMediaPins).where(eq(accountExportMediaPins.jobId, exportJob.id)).run();
+    await getDb().delete(accountExportJobs).where(eq(accountExportJobs.id, exportJob.id)).run();
+    return;
+  }
+
+  for (const prefix of [
+    `account-export-scratch/users/${job.userId}/`,
+    `account-exports/users/${job.userId}/`
+  ]) {
+    const listed = await getAccountArchiveStorage().listPrefix(prefix, null, 100);
+    if (listed.paths.some(pathname => !pathname.startsWith(prefix) || pathname.includes('..') || pathname.includes('\\'))) {
+      throw new Error('storage_path_out_of_scope');
+    }
+    if (listed.paths.length) {
+      const outcomes = await Promise.allSettled(listed.paths.map(pathname => deleteTrackedObject(pathname, prefix)));
+      if (outcomes.some(result => result.status === 'rejected')) throw new Error('storage_export_cleanup_failed');
+      return;
+    }
+  }
+
+  const objects = await getDb().select().from(mediaStorageObjects)
+    .where(eq(mediaStorageObjects.userId, job.userId)).orderBy(asc(mediaStorageObjects.createdAt)).limit(25).all();
+  if (objects.length) {
+    const outcomes = await Promise.allSettled(objects.map(async (object) => {
+      await deleteTrackedObject(object.pathname, `users/${job.userId}/media/`);
+      await getDb().delete(mediaStorageObjects).where(and(
+        eq(mediaStorageObjects.userId, job.userId), eq(mediaStorageObjects.pathname, object.pathname)
+      )).run();
+    }));
+    if (outcomes.some(result => result.status === 'rejected')) throw new Error('storage_object_cleanup_failed');
+    return;
+  }
+
+  const listed = await getAccountArchiveStorage().listPrefix(`users/${job.userId}/media/`, job.storageCursor, 100);
+  if (listed.paths.length) {
+    for (const pathname of listed.paths) await deleteTrackedObject(pathname, `users/${job.userId}/media/`);
+    await getDb().update(accountDeletionJobs).set({
+      storageCursor: listed.cursor, storageSweep: listed.cursor ? job.storageSweep : job.storageSweep + 1,
+      updatedAt: nowIso(), nextAttemptAt: nowIso()
+    }).where(ownedLease(job)).run();
+    return;
+  }
+  if (job.storageSweep < 1) {
+    await getDb().update(accountDeletionJobs).set({
+      storageCursor: null, storageSweep: job.storageSweep + 1, updatedAt: nowIso(), nextAttemptAt: nowIso()
+    }).where(ownedLease(job)).run();
+    return;
+  }
+  await getDb().update(accountDeletionJobs).set({
+    phase: job.authUserDeleted && job.revenueCatDeleted ? 'verify' : 'database', storageCursor: null,
+    lateStorageSweep: Date.now() >= Date.parse(job.acceptedAt) + PRODUCER_QUIESCENCE_MS ? 1 : job.lateStorageSweep,
+    updatedAt: nowIso(), nextAttemptAt: nowIso()
+  }).where(ownedLease(job)).run();
+}
+
+export const ACCOUNT_DELETION_DATABASE_TABLES = [
+  'story_commit_guards',
+  'reminder_delivery_outbox', 'reminder_schedules', 'reminder_account_settings', 'push_device_tokens',
+  'billing_analytics_outbox', 'billing_acquisition_offers', 'billing_access_projection',
+  'billing_entitlements', 'billing_webhook_inbox', 'billing_customers',
+  'home_resurfacing_seen', 'home_resurfacing_history', 'home_resurfacing_daily_cache',
+  'story_ingestion_attempts', 'story_ingestion_drafts', 'story_mutation_versions',
+  'story_event_media_drafts', 'story_phase_media', 'story_event_media', 'day_media', 'day_habits',
+  'story_plans', 'story_events', 'story_phases', 'habit_entries', 'habit_config_versions', 'habits',
+  'media', 'days', 'user_preferences',
+  'account_export_parts', 'account_export_artifacts', 'account_export_media_pins',
+  'account_export_jobs', 'account_deletion_challenges'
+] as const;
+
+async function purgeDatabase(job: DeletionJob) {
+  const billingRefs = providerRefs(job);
+  const statements = [
+    ...billingRefs.flatMap(ref => ref.shared ? [{
+      // A provider identity shared by another account must survive until an
+      // operator resolves the provider conflict. Move any inbox ownership to
+      // that account before the selected user's generic rows are removed.
+      sql: `UPDATE billing_webhook_inbox SET
+          user_id=(SELECT other.user_id FROM billing_customers other
+            WHERE other.environment=? AND other.user_id<>? AND (
+              other.app_user_id=? OR EXISTS (SELECT 1 FROM json_each(billing_webhook_inbox.related_app_user_ids)
+                WHERE value=other.app_user_id))
+            ORDER BY other.user_id LIMIT 1), updated_at=?
+        WHERE environment=? AND (user_id=? OR app_user_id=?
+          OR EXISTS (SELECT 1 FROM json_each(related_app_user_ids) WHERE value=?))
+          AND EXISTS (SELECT 1 FROM billing_customers other
+            WHERE other.environment=? AND other.user_id<>? AND (
+              other.app_user_id=? OR EXISTS (SELECT 1 FROM json_each(billing_webhook_inbox.related_app_user_ids)
+                WHERE value=other.app_user_id)))`,
+      params: [
+        ref.environment, job.userId, ref.appUserId, nowIso(), ref.environment,
+        job.userId, ref.appUserId, ref.appUserId,
+        ref.environment, job.userId, ref.appUserId
+      ]
+    }] : [{
+      // Transfer/alias events may also belong to another live account. Keep
+      // that event, but remove the deleted provider identity and ownership.
+      sql: `UPDATE billing_webhook_inbox SET
+          app_user_id=CASE WHEN app_user_id=? THEN (
+            SELECT customer.app_user_id FROM json_each(related_app_user_ids) related
+            JOIN billing_customers customer
+              ON customer.environment=billing_webhook_inbox.environment
+             AND customer.app_user_id=related.value
+            LEFT JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id
+            WHERE related.value<>? AND customer.user_id<>?
+              AND (lifecycle.state IS NULL OR lifecycle.state='active')
+            ORDER BY customer.user_id LIMIT 1) ELSE app_user_id END,
+          related_app_user_ids=COALESCE((SELECT json_group_array(value)
+            FROM json_each(related_app_user_ids) WHERE value<>?),'[]'),
+          user_id=(SELECT customer.user_id FROM json_each(related_app_user_ids) related
+            JOIN billing_customers customer
+              ON customer.environment=billing_webhook_inbox.environment
+             AND customer.app_user_id=related.value
+            LEFT JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id
+            WHERE related.value<>? AND customer.user_id<>?
+              AND (lifecycle.state IS NULL OR lifecycle.state='active')
+            ORDER BY customer.user_id LIMIT 1), updated_at=?
+        WHERE environment=? AND (user_id=? OR app_user_id=?
+          OR EXISTS (SELECT 1 FROM json_each(related_app_user_ids) WHERE value=?))
+          AND EXISTS (SELECT 1 FROM json_each(related_app_user_ids) related
+            JOIN billing_customers customer ON customer.environment=? AND customer.app_user_id=related.value
+            LEFT JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id
+            WHERE related.value<>? AND customer.user_id<>?
+              AND (lifecycle.state IS NULL OR lifecycle.state='active'))`,
+      params: [
+        ref.appUserId, ref.appUserId, job.userId, ref.appUserId,
+        ref.appUserId, job.userId, nowIso(), ref.environment,
+        job.userId, ref.appUserId, ref.appUserId, ref.environment,
+        ref.appUserId, job.userId
+      ]
+    }, {
+      // Rows still referencing this now-unowned provider identity have no
+      // other live app account to preserve them for.
+      sql: `DELETE FROM billing_webhook_inbox WHERE environment=?
+        AND (user_id=? OR app_user_id=?
+          OR EXISTS (SELECT 1 FROM json_each(related_app_user_ids) WHERE value=?))`,
+      params: [ref.environment, job.userId, ref.appUserId, ref.appUserId]
+    }]),
+    ...ACCOUNT_DELETION_DATABASE_TABLES.map(table => {
+    if (table === 'account_export_parts' || table === 'account_export_artifacts') {
+      return { sql: `DELETE FROM ${table} WHERE job_id IN (SELECT id FROM account_export_jobs WHERE user_id=?)`, params: [job.userId] };
+    }
+    return { sql: `DELETE FROM ${table} WHERE user_id=?`, params: [job.userId] };
+    })
+  ];
+  await executeD1Batch(statements);
+  await getDb().update(accountDeletionJobs).set({ phase: 'providers', updatedAt: nowIso(), nextAttemptAt: nowIso() })
+    .where(ownedLease(job)).run();
+}
+
+type ProviderRef = { environment: string; appUserId: string; shared?: boolean };
+function providerRefs(job: DeletionJob): ProviderRef[] {
+  try {
+    const value = JSON.parse(job.providerRefsJson);
+    return Array.isArray(value) ? value.filter(item => item && typeof item.appUserId === 'string') : [];
+  } catch {
+    throw new Error('provider_refs_invalid');
+  }
+}
+
+async function purgeProviders(job: DeletionJob) {
+  const refs = providerRefs(job);
+  for (const ref of refs.filter(item => !item.shared)) await revenueCatCustomerDeleter(ref.appUserId);
+  if (refs.some(ref => ref.shared)) throw new Error('revenuecat_alias_conflict_rejected');
+  await getDb().update(accountDeletionJobs).set({
+    revenueCatDeleted: 1, phase: 'verify', updatedAt: nowIso(), nextAttemptAt: nowIso()
+  }).where(ownedLease(job)).run();
+}
+
+async function verifyAndComplete(job: DeletionJob) {
+  if (!job.authUserDeleted || !job.revenueCatDeleted) throw new Error('deletion_verification_failed');
+  if (!job.lateStorageSweep) {
+    const quiescesAt = new Date(Date.parse(job.acceptedAt) + PRODUCER_QUIESCENCE_MS).toISOString();
+    await getDb().update(accountDeletionJobs).set({
+      phase: 'storage', storageCursor: null, storageSweep: 0,
+      nextAttemptAt: quiescesAt > nowIso() ? quiescesAt : nowIso(), updatedAt: nowIso()
+    }).where(ownedLease(job)).run();
+    return;
+  }
+  const directlyOwned = ACCOUNT_DELETION_DATABASE_TABLES.filter(
+    table => table !== 'account_export_parts' && table !== 'account_export_artifacts'
+  );
+  const countExpressions = directlyOwned.map(
+    table => sql`(SELECT count(*) FROM ${sql.raw(table)} WHERE user_id=${job.userId})`
+  );
+  countExpressions.push(
+    sql`(SELECT count(*) FROM media_storage_objects WHERE user_id=${job.userId})`,
+    sql`(SELECT count(*) FROM media_upload_reservations WHERE user_id=${job.userId})`,
+    // Search joins this derived index back to its authoritative day owner.
+    // Verify the exact query boundary cannot expose any selected-user row.
+    sql`(SELECT count(*) FROM days_fts JOIN days ON days.rowid=days_fts.rowid WHERE days.user_id=${job.userId})`
+  );
+  const row = await (getDb() as any).get(sql`SELECT ${sql.join(countExpressions, sql` + `)} AS n`);
+  if (Number(row?.n ?? 0) !== 0) throw new Error('deletion_verification_failed');
+  for (const prefix of [
+    `users/${job.userId}/media/`,
+    `account-export-scratch/users/${job.userId}/`,
+    `account-exports/users/${job.userId}/`
+  ]) {
+    const listed = await getAccountArchiveStorage().listPrefix(prefix, null, 1);
+    if (!listed.paths.length) continue;
+    // A producer may have completed an already-in-flight object write after
+    // the late sweep inspected this prefix. Return to exact-prefix cleanup
+    // instead of accumulating failures in final verification.
+    await getDb().update(accountDeletionJobs).set({
+      phase: 'storage', storageCursor: null, storageSweep: 0, lateStorageSweep: 0,
+      nextAttemptAt: nowIso(), updatedAt: nowIso()
+    }).where(ownedLease(job)).run();
+    return;
+  }
+  const completedAt = nowIso();
+  await getDb().update(accountDeletionJobs).set({
+    state: 'complete', phase: 'complete', completedAt,
+    retireAt: new Date(Date.parse(completedAt) + TOMBSTONE_RETENTION_MS).toISOString(),
+    errorCode: null, nextAttemptAt: null, leaseToken: null, leaseExpiresAt: null, updatedAt: completedAt
+  }).where(ownedLease(job)).run();
+  console.info('[account-deletion] completed', { operationId: job.id });
+}
+
+function deletionErrorCode(error: unknown) {
+  const message = String((error as Error)?.message || '');
+  if (message.includes('auth')) return 'auth_cleanup_failed';
+  if (message.includes('revenuecat')) return 'billing_cleanup_failed';
+  if (message.includes('storage') || message.includes('blob') || message.includes('R2')) return 'storage_cleanup_failed';
+  if (message.includes('verification')) return 'completion_verification_failed';
+  return 'cleanup_failed';
+}
+
+async function handleFailure(job: DeletionJob, error: unknown) {
+  const attempts = job.attempts + 1;
+  const needsAttention = attempts >= MAX_ATTEMPTS || String((error as Error)?.message || '').includes('rejected');
+  const baseDelay = Math.min(6 * 60 * 60 * 1000, 60_000 * 2 ** Math.min(attempts - 1, 9));
+  const delay = Math.round(baseDelay * (0.75 + crypto.randomInt(0, 501) / 1000));
+  await getDb().update(accountDeletionJobs).set({
+    state: needsAttention ? 'needs_attention' : 'retrying', attempts,
+    errorCode: deletionErrorCode(error),
+    nextAttemptAt: needsAttention ? null : new Date(Date.now() + delay).toISOString(),
+    leaseToken: null, leaseExpiresAt: null, updatedAt: nowIso()
+  }).where(ownedLease(job)).run();
+}
+
+export async function processOneAccountDeletionJob() {
+  const job = await claimOneDeletionJob();
+  if (!job) return { processed: false };
+  try {
+    if (job.phase === 'revoke') await revokeAuth(job);
+    else if (job.phase === 'storage') await processStorage(job);
+    else if (job.phase === 'database') await purgeDatabase(job);
+    else if (job.phase === 'providers') await purgeProviders(job);
+    else if (job.phase === 'verify') await verifyAndComplete(job);
+    await getDb().update(accountDeletionJobs).set({ leaseToken: null, leaseExpiresAt: null, updatedAt: nowIso() })
+      .where(and(eq(accountDeletionJobs.id, job.id), eq(accountDeletionJobs.leaseToken, job.leaseToken!))).run();
+    return { processed: true, operationId: job.id };
+  } catch (error) {
+    await handleFailure(job, error);
+    return { processed: true, operationId: job.id, failed: true };
+  }
+}
+
+export async function retireCompletedDeletionTombstones() {
+  const now = nowIso();
+  const due = await getDb().select().from(accountDeletionJobs).where(and(
+    eq(accountDeletionJobs.state, 'complete'), lte(accountDeletionJobs.retireAt, now)
+  )).limit(25).all();
+  for (const job of due) {
+    await executeD1Batch([
+      { sql: 'DELETE FROM account_lifecycle WHERE user_id=? AND state=\'deleting\' AND deletion_job_id=?', params: [job.userId, job.id] },
+      { sql: 'DELETE FROM account_deletion_jobs WHERE id=? AND state=\'complete\' AND retire_at<=?', params: [job.id, now] }
+    ]);
+  }
+  return due.length;
+}
+
+export async function retryAccountDeletionJob(jobId: string) {
+  const current = await getDb().select({ state: accountDeletionJobs.state }).from(accountDeletionJobs)
+    .where(eq(accountDeletionJobs.id, jobId)).get();
+  if (current?.state !== 'needs_attention') return null;
+  const now = nowIso();
+  await getDb().update(accountDeletionJobs).set({
+    state: 'retrying', attempts: 0, nextAttemptAt: now, errorCode: null, updatedAt: now
+  }).where(and(eq(accountDeletionJobs.id, jobId), eq(accountDeletionJobs.state, 'needs_attention'))).run();
+  const job = await getDb().select().from(accountDeletionJobs).where(eq(accountDeletionJobs.id, jobId)).get();
+  return job?.state === 'retrying' ? job : null;
+}
+
+export async function resolveSharedDeletionProviderIdentity(jobId: string) {
+  const job = await getDb().select().from(accountDeletionJobs).where(eq(accountDeletionJobs.id, jobId)).get();
+  if (!job || job.state !== 'needs_attention' || job.errorCode !== 'billing_cleanup_failed') return null;
+  const refs = providerRefs(job);
+  if (!refs.some(ref => ref.shared)) return null;
+  const now = nowIso();
+  await getDb().update(accountDeletionJobs).set({
+    state: 'retrying', phase: 'verify', revenueCatDeleted: 1, attempts: 0,
+    errorCode: null, nextAttemptAt: now, updatedAt: now
+  }).where(and(eq(accountDeletionJobs.id, jobId), eq(accountDeletionJobs.state, 'needs_attention'))).run();
+  return await getDb().select().from(accountDeletionJobs).where(eq(accountDeletionJobs.id, jobId)).get() ?? null;
+}
+
+export function setAccountDeletionRevenueCatDeleterForTesting(
+  deleter: typeof deleteRevenueCatCustomer | null
+) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Test RevenueCat deletion injection is disabled outside tests');
+  revenueCatCustomerDeleter = deleter ?? deleteRevenueCatCustomer;
+}
