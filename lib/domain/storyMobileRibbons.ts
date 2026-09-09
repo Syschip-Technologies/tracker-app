@@ -3,6 +3,7 @@ import type { StoryTimelineRow } from './storyMobileTimeline'
 import type { StoryRibbonModel } from './storySpineRouting'
 import { buildStoryRibbonModel, STORY_RIBBON_BAND_THICKNESS_PX, STORY_RIBBON_TRACK_PITCH_PX } from './storySpineRouting'
 import { STORY_PHASE_MAX_SIMULTANEOUS } from './storyPhaseRules'
+import { parseDateKeyToUTC, utcDateToDateKey } from './storyLayout'
 
 export const MOBILE_STORY_RIBBON_SCALE = 9 / STORY_RIBBON_BAND_THICKNESS_PX
 export const MOBILE_STORY_RIBBON_BAND_THICKNESS_PX = STORY_RIBBON_BAND_THICKNESS_PX * MOBILE_STORY_RIBBON_SCALE
@@ -18,12 +19,33 @@ export const MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX = MOBILE_STORY_RIBBON_ENVELOPE_
 export const MOBILE_STORY_CARD_ANCHOR_Y_PX = 20
 export const MOBILE_STORY_MEMORY_MARKER_SIZE_PX = 10
 export const MOBILE_STORY_GAP_PADDING_Y_PX = 8
-export const MOBILE_STORY_YEAR_SLOT_HEIGHT_PX = 7
-export const MOBILE_STORY_YEAR_DOT_RADIUS_PX = 2
-const MOBILE_STORY_YEAR_DOT_CLEARANCE_PX = 2
+export const MOBILE_STORY_YEAR_SLOT_HEIGHT_PX = 11
+export const MOBILE_STORY_YEAR_DOT_RADIUS_PX = 1.5
+const MOBILE_STORY_YEAR_DOT_CLEARANCE_PX = 8
 
 export type MeasuredStoryRow = { row: StoryTimelineRow; top: number; height: number }
 export type MobileStoryYearBreak = { year: number; y: number }
+
+function gapYearSlots(row: Extract<StoryTimelineRow, { kind: 'gap' }>, top: number, height: number, birthDate: string, todayDate: string) {
+  const contentHeight = Math.max(0, height - (MOBILE_STORY_GAP_PADDING_Y_PX * 2))
+  const slotsHeight = row.years.length * MOBILE_STORY_YEAR_SLOT_HEIGHT_PX
+  const slotsTop = top + MOBILE_STORY_GAP_PADDING_Y_PX + (Math.max(0, contentHeight - slotsHeight) / 2)
+
+  return row.years.map((year, index) => {
+    const yearStart = `${year}-01-01`
+    const yearEnd = `${year}-12-31`
+    const startDate = yearStart < birthDate ? birthDate : yearStart
+    const endDate = yearEnd > todayDate ? todayDate : yearEnd
+    const startTime = parseDateKeyToUTC(startDate).getTime()
+    const endTime = parseDateKeyToUTC(endDate).getTime()
+
+    return {
+      year,
+      dateKey: utcDateToDateKey(new Date(startTime + ((endTime - startTime) / 2))),
+      y: slotsTop + ((index + 0.5) * MOBILE_STORY_YEAR_SLOT_HEIGHT_PX)
+    }
+  })
+}
 
 function splitDefaultTimePaths(model: StoryRibbonModel, breaks: MobileStoryYearBreak[]): StoryRibbonModel {
   if (!breaks.length) return model
@@ -78,6 +100,7 @@ function splitDefaultTimePaths(model: StoryRibbonModel, breaks: MobileStoryYearB
 export function buildMobileStoryRibbons(rows: MeasuredStoryRow[], phases: StoryPhase[], birthDate: string, todayDate: string) {
   const scale = MOBILE_STORY_RIBBON_SCALE
   const dates = new Map<string, number>()
+  const yearSlots: Array<MobileStoryYearBreak & { disjointed: boolean; dateKey: string }> = []
   const add = (date: string, y: number) => {
     const bounded = date < birthDate ? birthDate : date > todayDate ? todayDate : date
     if (!dates.has(bounded)) dates.set(bounded, y)
@@ -87,6 +110,11 @@ export function buildMobileStoryRibbons(rows: MeasuredStoryRow[], phases: StoryP
     if (row.kind === 'gap') {
       add(`${row.newestYear}-12-31`, top)
       add(`${row.oldestYear}-01-01`, top + height)
+      const disjointedYears = new Set(row.disjointedYears)
+      gapYearSlots(row, top, height, birthDate, todayDate).forEach((slot) => {
+        add(slot.dateKey, slot.y)
+        yearSlots.push({ ...slot, disjointed: disjointedYears.has(slot.year) })
+      })
     } else add(row.dateKey, top + MOBILE_STORY_CARD_ANCHOR_Y_PX)
   }
   const first = rows[0]
@@ -109,14 +137,8 @@ export function buildMobileStoryRibbons(rows: MeasuredStoryRow[], phases: StoryP
       topY: newest.y, bottomY: oldest.y, clipTopY: newest.y, clipBottomY: oldest.y
     }] : []
   })
-  const breaks: MobileStoryYearBreak[] = rows.flatMap(({ row, top, height }) => {
-    if (row.kind !== 'gap' || !row.years.length) return []
-    const contentTop = top + MOBILE_STORY_GAP_PADDING_Y_PX
-    const contentHeight = Math.max(0, height - (MOBILE_STORY_GAP_PADDING_Y_PX * 2))
-    return row.disjointedYears.map((year) => {
-      const index = row.years.indexOf(year)
-      return { year, y: contentTop + (((index + 0.5) / row.years.length) * contentHeight) }
-    })
-  })
+  const breaks: MobileStoryYearBreak[] = yearSlots
+    .filter(slot => slot.disjointed)
+    .map(({ year, y }) => ({ year, y }))
   return { model: splitDefaultTimePaths(routedModel, breaks), anchors, breaks }
 }
