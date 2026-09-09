@@ -1,12 +1,15 @@
 let testUser: { id?: string; sub?: string } | null = null;
 let testClient: any = null;
+let testUserError: unknown = null;
 
 export function setSupabaseServerAuthForTesting(input: {
   user?: { id?: string; sub?: string } | null;
   client?: any;
+  userError?: unknown;
 } | null) {
   testUser = input?.user ?? null;
   testClient = input?.client ?? null;
+  testUserError = input?.userError ?? null;
 }
 
 export async function serverSupabaseClient() {
@@ -15,5 +18,6 @@ export async function serverSupabaseClient() {
 }
 
 export async function serverSupabaseUser() {
+  if (testUserError) throw testUserError;
   return testUser;
 }

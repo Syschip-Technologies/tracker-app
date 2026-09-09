@@ -43,6 +43,15 @@ function isSupabaseSessionParseError(error: unknown): boolean {
   );
 }
 
+function isInvalidSupabaseSessionError(error: unknown): boolean {
+  const code = String((error as any)?.code ?? '');
+  const message = String((error as any)?.statusMessage ?? (error as any)?.message ?? '');
+  return (
+    /refresh_token_(?:already_used|not_found)/i.test(code) ||
+    /invalid refresh token|refresh token.*(?:already used|not found)|auth session missing/i.test(message)
+  );
+}
+
 function clearSupabaseAuthCookies(event: H3Event) {
   const cookies = parseCookies(event);
   for (const name of Object.keys(cookies)) {
@@ -76,11 +85,23 @@ async function getValidatedBearerUserId(event: H3Event): Promise<string | null> 
 
 export async function requireUserId(event: H3Event, options: { allowDemo?: boolean; allowDeleting?: boolean } = {}) {
   const allowDemo = options.allowDemo !== false;
+
+  // Explicit bearer authority must not be blocked by a stale ambient SSR cookie.
+  // This also avoids refresh-token rotation races for client-triggered API calls.
+  const bearerUserId = await getValidatedBearerUserId(event);
+  if (bearerUserId) {
+    setRequestAuth(event, { userId: bearerUserId, source: 'supabase', isDemo: false });
+    if (!options.allowDeleting) {
+      await requireActiveAccountLifecycle(bearerUserId, async () => true);
+    }
+    return bearerUserId;
+  }
+
   let claims: unknown = null;
   try {
     claims = await serverSupabaseUser(event);
   } catch (error) {
-    if (isSupabaseSessionParseError(error)) {
+    if (isSupabaseSessionParseError(error) || isInvalidSupabaseSessionError(error)) {
       clearSupabaseAuthCookies(event);
       claims = null;
     } else {
@@ -99,15 +120,6 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
       });
     }
     return userId as string;
-  }
-
-  const bearerUserId = await getValidatedBearerUserId(event);
-  if (bearerUserId) {
-    setRequestAuth(event, { userId: bearerUserId, source: 'supabase', isDemo: false });
-    if (!options.allowDeleting) {
-      await requireActiveAccountLifecycle(bearerUserId, async () => true);
-    }
-    return bearerUserId;
   }
 
   if (allowDemo) {
