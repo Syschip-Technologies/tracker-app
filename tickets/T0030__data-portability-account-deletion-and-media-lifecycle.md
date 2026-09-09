@@ -1,6 +1,6 @@
 # T0030 — Data portability, account deletion, and media lifecycle
 
-Status: Ready for implementation. Decisions below are resolved; implement this ticket, not another discovery/planning pass.
+Status: Repository implementation complete, including Part 2 and the final export-race, checksum-budget, and storage-producer corrections. Production enablement requires migrations through 0032 and the release qualification in `docs/account-data-operations.md`. Build/lint/typecheck and browser checks are handled separately.
 
 ## Objective
 

@@ -35,6 +35,7 @@
     "reminder_schedules": "export-delete",
     "reminder_delivery_outbox": "delete-temporary",
     "account_lifecycle": "retain-until-tombstone-retirement",
+    "account_storage_producers": "retain-until-storage-reconciled",
     "account_export_jobs": "delete-export-state",
     "account_export_artifacts": "delete-export-state",
     "account_export_entries": "delete-export-state",

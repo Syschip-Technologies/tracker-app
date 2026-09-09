@@ -15,6 +15,7 @@ import {
 import { isImageMediaContentType, isOriginalImageMediaContentType, isVideoMediaContentType } from '~~/lib/domain/media';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
+import { forgetSettledMultipart, runOwnedStorageProducer } from './accountStorageProducers';
 
 function reservationIdFromEvent(event: H3Event) {
   const value = getQuery(event).reservationId;
@@ -104,7 +105,8 @@ export async function handleReservedMultipartUpload(
     });
     try {
       const multipart = await blob.resumeMultipartUpload(pathname, uploadId);
-      return { action: 'upload', data: await multipart.uploadPart(partNumber, body) };
+      return { action: 'upload', data: await runOwnedStorageProducer(pathname, 'part',
+        () => multipart.uploadPart(partNumber, body), { uploadId, timeoutMs: 8 * 60_000 }) };
     } catch (error) {
       throw createError({
         statusCode: 502,
@@ -119,11 +121,16 @@ export async function handleReservedMultipartUpload(
     : reservation.contentType || undefined;
   let result;
   try {
-    result = await blob.handleMultipartUpload(event, {
+    const perform = () => blob.handleMultipartUpload(event, {
       access: 'private',
       contentType,
       customMetadata: { userId, source, mediaId: reservation.mediaId, reservationId }
     });
+    result = action === 'abort' ? await perform() : await runOwnedStorageProducer(
+      pathname, action === 'create' ? 'create' : 'complete', perform,
+      { uploadId: reservation.uploadId ?? undefined, createdUploadId: value => responseData(value)?.uploadId }
+    );
+    if (action === 'abort' && reservation.uploadId) await forgetSettledMultipart(pathname, reservation.uploadId);
   } catch (error) {
     if (action === 'complete' && (await getAccountLifecycle(userId))?.state !== 'active') {
       await removeReservedMediaBlob(userId, reservationId, pathname).catch(() => undefined);
@@ -142,6 +149,7 @@ export async function handleReservedMultipartUpload(
     } catch (error) {
       try {
         await (await blob.resumeMultipartUpload(pathname, data.uploadId)).abort();
+        await forgetSettledMultipart(pathname, data.uploadId);
         await cancelMediaUploadReservation(userId, reservationId, true);
       } catch {
         await cancelMediaUploadReservation(userId, reservationId, false).catch(() => undefined);

@@ -825,6 +825,15 @@ export const expectedSchema = {
       FOREIGN KEY (job_id,generation) REFERENCES account_export_generations(job_id,generation) ON DELETE CASCADE
     )`
   },
+  account_storage_producers: {
+    columns: ['id','user_id','pathname','operation','upload_id','state','started_at','deadline_at'],
+    createSql: `CREATE TABLE account_storage_producers (
+      id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, pathname TEXT NOT NULL,
+      operation TEXT NOT NULL CHECK (operation IN ('put','create','part','complete')),
+      upload_id TEXT, state TEXT NOT NULL CHECK (state IN ('pending','uncertain','multipart')),
+      started_at TEXT NOT NULL, deadline_at TEXT NOT NULL
+    )`
+  },
   account_deletion_challenges: {
     columns: ['id','user_id','session_digest','email_digest','state','verify_attempts','proof_digest','proof_expires_at','expires_at','created_at','updated_at'],
     createSql: `CREATE TABLE account_deletion_challenges (
@@ -922,6 +931,8 @@ const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table)
 ));
 
 export const expectedTriggersAndIndexes: string[] = [
+  `CREATE INDEX IF NOT EXISTS idx_account_storage_producers_owner ON account_storage_producers(user_id,state)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_storage_producers_upload ON account_storage_producers(pathname,upload_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_user_request ON account_export_jobs(user_id,request_key)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_exports_one_active ON account_export_jobs(user_id) WHERE state IN ('queued','preparing')`,
   `CREATE INDEX IF NOT EXISTS idx_account_exports_due ON account_export_jobs(state,next_attempt_at,created_at)`,

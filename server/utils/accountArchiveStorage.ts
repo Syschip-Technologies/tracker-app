@@ -1,6 +1,7 @@
 import { blob } from 'hub:blob';
 import { createError } from 'h3';
 import { hasRemoteR2BlobSupport, headMediaBlob, readMediaBlobRange } from './blobMedia';
+import { forgetSettledMultipart, runOwnedStorageProducer } from './accountStorageProducers';
 
 export type ArchiveObjectHead = { size: number; contentType: string };
 export type ArchiveUploadedPart = { partNumber: number; etag: string };
@@ -49,15 +50,31 @@ function nativeBucket(): any | null {
   return scope.BLOB || scope.__env__?.BLOB || null;
 }
 
-function toReadableStream(chunks: AsyncIterable<Uint8Array>) {
+function toReadableStream(chunks: AsyncIterable<Uint8Array>, signal?: AbortSignal) {
   const iterator = chunks[Symbol.asyncIterator]();
+  let abort: (() => void) | undefined;
+  const detach = () => { if (abort) signal?.removeEventListener('abort', abort); };
   return new ReadableStream<Uint8Array>({
+    start(controller) {
+      abort = () => {
+        controller.error(signal?.reason ?? new Error('archive_upload_cancelled'));
+        void iterator.return?.().catch(() => undefined);
+        detach();
+      };
+      if (signal?.aborted) abort();
+      else signal?.addEventListener('abort', abort, { once: true });
+    },
     async pull(controller) {
-      const next = await iterator.next();
-      if (next.done) controller.close();
-      else controller.enqueue(next.value);
+      try {
+        if (signal?.aborted) return;
+        const next = await iterator.next();
+        if (signal?.aborted) return;
+        if (next.done) { detach(); controller.close(); }
+        else controller.enqueue(next.value);
+      } catch (error) { detach(); throw error; }
     },
     async cancel() {
+      detach();
       await iterator.return?.();
     }
   });
@@ -174,15 +191,15 @@ const productionStorage: AccountArchiveStorage = {
     const body = await collectStagedObject(chunks);
     const bucket = nativeBucket();
     if (bucket) {
-      await withDeadline(bucket.put(pathname, body, {
+      await runOwnedStorageProducer(pathname, 'put', () => bucket.put(pathname, body, {
         httpMetadata: { contentType },
         customMetadata: { owner: 'account-export', visibility: 'private' }
-      }), 'put');
+      }));
     } else {
-      await withDeadline(blob.put(pathname, body, {
+      await runOwnedStorageProducer(pathname, 'put', () => blob.put(pathname, body, {
         access: 'private', contentType, contentLength: String(body.byteLength),
         customMetadata: { owner: 'account-export', visibility: 'private' }
-      }) as Promise<unknown>, 'put');
+      }) as Promise<unknown>);
     }
     const stored = await productionStorage.head(pathname);
     if (!stored) throw new Error('archive_storage_missing_after_put');
@@ -234,7 +251,7 @@ const productionStorage: AccountArchiveStorage = {
   },
   async createMultipart(pathname, contentType) {
     const bucket = nativeBucket();
-    const upload = await withDeadline((bucket?.createMultipartUpload
+    const upload = await runOwnedStorageProducer(pathname, 'create', () => (bucket?.createMultipartUpload
       ? bucket.createMultipartUpload(pathname, {
           httpMetadata: { contentType },
           customMetadata: { owner: 'account-export', visibility: 'private' }
@@ -242,7 +259,7 @@ const productionStorage: AccountArchiveStorage = {
       : blob.createMultipartUpload(pathname, {
           access: 'private', contentType,
           customMetadata: { owner: 'account-export', visibility: 'private' }
-        })), 'multipart_create');
+        })), { createdUploadId: value => String((value as any)?.uploadId || '') });
     if (!upload?.uploadId) throw new Error('archive_multipart_invalid');
     return String(upload.uploadId);
   },
@@ -257,19 +274,23 @@ const productionStorage: AccountArchiveStorage = {
       Math.ceil(byteSize / (1024 * 1024)) * 2_000
     ));
     const validatedChunks = exactLengthChunks(chunks, byteSize);
-    const fixed = bucket ? toFixedLengthStream(validatedChunks, byteSize) : null;
-    let result: any;
-    try {
-      const uploaded = withDeadline(
-        Promise.resolve().then(() => upload.uploadPart(partNumber, fixed?.body ?? toReadableStream(validatedChunks))),
-        'multipart_part',
-        timeoutMs
-      );
-      [result] = await Promise.all([uploaded, fixed?.completion ?? Promise.resolve()]);
-    } catch (error) {
-      await fixed?.abort(error);
-      throw error;
-    }
+    const result = await runOwnedStorageProducer(pathname, 'part', async signal => {
+        const fixed = bucket ? toFixedLengthStream(validatedChunks, byteSize) : null;
+        const body = fixed?.body ?? toReadableStream(validatedChunks, signal);
+        const cancel = () => {
+          if (fixed) void fixed.abort(signal.reason);
+        };
+        signal.addEventListener('abort', cancel, { once: true });
+        try {
+          const [uploaded] = await Promise.all([
+            upload.uploadPart(partNumber, body), fixed?.completion ?? Promise.resolve()
+          ]);
+          return uploaded;
+        } catch (error) {
+          void fixed?.abort(error);
+          throw error;
+        } finally { signal.removeEventListener('abort', cancel); }
+      }, { uploadId, timeoutMs });
     const etag = String(result?.etag || result?.entityTag || '');
     if (!etag) throw new Error('archive_multipart_part_invalid');
     return { partNumber, etag };
@@ -280,7 +301,7 @@ const productionStorage: AccountArchiveStorage = {
       ? bucket.resumeMultipartUpload(pathname, uploadId)
       : await blob.resumeMultipartUpload(pathname, uploadId);
     if (!upload) throw new Error('archive_multipart_unavailable');
-    await withDeadline(upload.complete(parts), 'multipart_complete');
+    await runOwnedStorageProducer(pathname, 'complete', () => upload.complete(parts), { uploadId });
   },
   async abortMultipart(pathname, uploadId) {
     try {
@@ -294,6 +315,7 @@ const productionStorage: AccountArchiveStorage = {
       // failures must remain visible so durable cleanup can retry them.
       if (!isMissingStorageObject(error)) throw error;
     }
+    await forgetSettledMultipart(pathname, uploadId);
   }
 };
 
