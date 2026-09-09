@@ -19,8 +19,9 @@ const deleteCandidate = ref<StoryCategory | null>(null)
 const deletedIds = ref<string[]>([])
 const listEl = ref<HTMLElement | null>(null)
 const selected = computed(() => resolveStoryCategory(props.categories, model.value))
+const enabledCategories = computed(() => props.categories.filter(item => item.enabled))
 const usedIds = computed(() => new Set(props.usedCategoryIds))
-const swatchColor = (swatch: string) => `var(--story-phase-${swatch}-500, var(--story-phase-neutral-500))`
+const pickerEditButtonClass = 'mobile-icon-button--header h-8 min-h-0 justify-center rounded-lg border-transparent px-3 py-1 text-xs font-bold'
 
 const reorder = useMobileListReorder<StoryCategory>({
   items: () => draft.value,
@@ -31,7 +32,7 @@ const reorder = useMobileListReorder<StoryCategory>({
 })
 
 function choose(id: string | null) {
-  model.value = id
+  model.value = id && model.value === id ? null : id
   open.value = false
 }
 
@@ -97,31 +98,59 @@ async function save() {
 </script>
 
 <template>
-  <div class="flex items-stretch gap-2">
-    <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" @click="open = true">
-      <span class="flex min-w-0 items-center gap-2">
-        <span class="size-3 shrink-0 rounded-full border border-black/10 dark:border-white/15" :class="selected ? '' : 'border-dashed bg-transparent'" :style="selected ? { backgroundColor: swatchColor(selected.swatch) } : undefined" />
-        <span class="min-w-0 flex-1 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">{{ selected?.label ?? 'None' }}</span>
-      </span>
-      <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" />
-    </button>
-    <UButton color="neutral" variant="soft" icon="i-lucide-settings-2" square class="size-11 shrink-0 rounded-full" aria-label="Edit story categories" @click="beginEdit" />
+  <div class="flex flex-wrap items-center gap-2">
+    <MobileStoryMetadataTrigger
+      label="Category"
+      :value="selected?.label"
+      :swatch="selected?.swatch"
+      :aria-label="selected ? `Category: ${selected.label}` : 'Choose category'"
+      @click="open = true"
+    />
   </div>
 
-  <MobileBottomSheet v-model:open="open" title="Choose category" :avoid-tab-bar="false" roomy-bottom>
-    <div class="mobile-group mt-2">
-      <MobileActionRow v-for="category in categories.filter(item => item.enabled)" :key="category.id" :title="category.label" @click="choose(category.id)">
-        <template #leading><span class="size-3 shrink-0 rounded-full" :style="{ backgroundColor: swatchColor(category.swatch) }" /></template>
-        <template #trailing><UIcon v-if="model === category.id" name="i-lucide-check" class="size-5 shrink-0 text-primary" /><span v-else class="size-5" /></template>
-      </MobileActionRow>
-      <MobileActionRow title="None" @click="choose(null)">
-        <template #leading><span class="size-3 shrink-0 rounded-full border border-dashed border-[color:var(--mobile-ledger-muted)]" /></template>
-        <template #trailing><UIcon v-if="!model" name="i-lucide-check" class="size-5 shrink-0 text-primary" /><span v-else class="size-5" /></template>
-      </MobileActionRow>
+  <MobileBottomSheet v-model:open="open" title="Category" header-tone="ledger" :avoid-tab-bar="false" roomy-bottom>
+    <template #actions>
+      <UButton
+        type="button"
+        label="Edit"
+        size="xs"
+        color="neutral"
+        variant="soft"
+        :class="pickerEditButtonClass"
+        aria-label="Edit categories"
+        @click="beginEdit"
+      />
+    </template>
+
+    <div v-if="enabledCategories.length" class="grid grid-cols-2 gap-2 pt-2">
+      <MobileStoryMetadataOption
+        v-for="category in enabledCategories"
+        :key="category.id"
+        :label="category.label"
+        :swatch="category.swatch"
+        :selected="model === category.id"
+        :aria-pressed="model === category.id"
+        @click="choose(category.id)"
+      />
+      <MobileStoryMetadataOption
+        label="None"
+        :selected="!model"
+        :aria-pressed="!model"
+        @click="choose(null)"
+      />
     </div>
+    <button
+      v-else
+      type="button"
+      class="mt-2 flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-sm font-bold text-[color:var(--mobile-ledger-text)]"
+      @click="beginEdit"
+    >
+      <UIcon name="i-lucide-folder-open" class="size-5 text-primary" />
+      Create your first category
+    </button>
   </MobileBottomSheet>
 
-  <MobileBottomSheet v-model:open="editing" title="Edit categories" description="Rename, recolor, or reorder your categories." :avoid-tab-bar="false" roomy-bottom :dismissible="!saving">
+  <MobileBottomSheet v-model:open="editing" title="Edit categories" description="Rename, recolor, or reorder your categories." header-tone="ledger" :avoid-tab-bar="false" roomy-bottom :dismissible="!saving">
     <div ref="listEl" class="space-y-2 pt-2">
       <div v-for="category in draft" :key="category.id" :data-mobile-reorder-id="category.id" class="mobile-reorder-row rounded-[var(--mobile-surface-radius)] bg-[color:var(--mobile-ledger-field)] p-2.5" :data-reorder-active="reorder.activeId.value === category.id || undefined">
         <div class="flex min-w-0 items-center gap-2">

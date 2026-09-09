@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { StoryEvent, StoryPhase } from '../lib/domain/story.ts'
-import { buildStoryLifeArc, storyYearProgressPercent } from '../lib/domain/storyLifeArc.ts'
+import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '../lib/domain/story.ts'
+import { buildStoryLifeArc, buildStoryLifeArcPhaseRows, storyYearProgressPercent } from '../lib/domain/storyLifeArc.ts'
+import { storyMediaMosaicLayout, storyMediaOrientation } from '../lib/domain/storyMediaLayout.ts'
 import { assignStoryPhaseLanes, buildMobileStoryTimeline } from '../lib/domain/storyMobileTimeline.ts'
 import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules.ts'
 import { userPreferencesSchema } from '../lib/domain/userPreferences.ts'
@@ -31,6 +32,24 @@ const memory = (id: string, eventDate: string): StoryEvent => ({
   id,
   title: id,
   eventDate
+})
+
+const media = (id: string, width: number | null, height: number | null, aspectRatio: number | null = null): StoryEventMediaItem => ({
+  id,
+  mediaKind: 'image',
+  source: 'phone',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  originalContentType: 'image/jpeg',
+  thumbContentType: 'image/jpeg',
+  originalFilename: `${id}.jpg`,
+  originalUrl: `/media/${id}.jpg`,
+  thumbUrl: `/media/${id}-thumb.jpg`,
+  width,
+  height,
+  aspectRatio,
+  durationMs: null,
+  posterTimeMs: null
 })
 
 test('mobile ribbons preserve overlapping phases across compressed years at mobile scale', () => {
@@ -142,6 +161,34 @@ test('keeps the current year available after the lifespan estimate is exceeded',
   assert.equal(result.percent, 100)
   assert.equal(result.daysAhead, 0)
   assert.equal(result.years.at(-1)?.state, 'current')
+})
+
+test('lays phase history on a shared observed-time scale newest first', () => {
+  const result = buildStoryLifeArcPhaseRows([
+    phase('school', '2010-01-01', '2014-12-31'),
+    phase('work', '2020-01-01', null),
+    phase('brief', '2025-12-01', '2025-12-02')
+  ], '2026-09-05')
+
+  assert.deepEqual(result.rows.map(row => row.phase.id), ['brief', 'work', 'school'])
+  assert.equal(result.startDate, '2010-01-01')
+  assert.equal(result.rows.find(row => row.phase.id === 'work')?.ongoing, true)
+  assert.ok(result.rows.every(row => row.leftPercent >= 0 && row.leftPercent + row.widthPercent <= 100))
+  assert.ok((result.rows.find(row => row.phase.id === 'brief')?.widthPercent ?? 0) >= 1.75)
+})
+
+test('selects stable story media layouts from source orientation', () => {
+  const portrait = media('portrait', 900, 1600)
+  const landscape = media('landscape', 1600, 900)
+  const square = media('square', null, null, 1)
+
+  assert.equal(storyMediaOrientation(portrait), 'portrait')
+  assert.equal(storyMediaOrientation(landscape), 'landscape')
+  assert.equal(storyMediaMosaicLayout([portrait]), 'single-portrait')
+  assert.equal(storyMediaMosaicLayout([portrait, media('portrait-2', 900, 1600)]), 'pair-columns')
+  assert.equal(storyMediaMosaicLayout([landscape, media('landscape-2', 1600, 900)]), 'pair-stacked')
+  assert.equal(storyMediaMosaicLayout([square, portrait]), 'pair-mixed')
+  assert.equal(storyMediaMosaicLayout([portrait, landscape, square]), 'trio-portrait-lead')
 })
 
 test('calculates calendar-year progress without timezone drift', () => {

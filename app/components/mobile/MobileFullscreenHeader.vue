@@ -72,10 +72,14 @@ const props = withDefaults(defineProps<{
         </p>
       </div>
       <div
-        class="flex min-h-[38px] min-w-[38px] items-center justify-end"
-        :class="props.layout === 'centered-actions' ? 'absolute bottom-3 right-[max(var(--mobile-page-x),var(--native-safe-area-right))] top-[calc(var(--native-safe-area-top)+10px)]' : null"
+        class="flex min-h-[38px] items-center justify-end"
+        :class="props.layout === 'centered-actions'
+          ? 'absolute bottom-3 right-[max(var(--mobile-page-x),var(--native-safe-area-right))] top-[calc(var(--native-safe-area-top)+10px)] min-w-7'
+          : 'min-w-[38px]'"
       >
-        <slot name="actions" />
+        <div class="mobile-fullscreen-header-actions flex shrink-0 items-center gap-2">
+          <slot name="actions" />
+        </div>
       </div>
     </div>
   </header>

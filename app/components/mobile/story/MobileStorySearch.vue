@@ -91,10 +91,7 @@ watch(open, isOpen => {
           <button v-for="result in results" :key="`${result.kind}:${result.item.id}`" type="button" class="w-full border-b border-[color:var(--mobile-ledger-divider)] px-3.5 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)]" @click="selectResult(result)">
             <div class="flex min-w-0 items-start gap-3">
               <div class="min-w-0 flex-1">
-                <div class="flex min-w-0 items-start justify-between gap-3">
-                  <h3 class="min-w-0 text-pretty font-display text-[15px] font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ result.item.title }}</h3>
-                  <UIcon name="i-lucide-chevron-right" class="mt-0.5 size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
-                </div>
+                <h3 class="min-w-0 text-pretty font-display text-[15px] font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ result.item.title }}</h3>
                 <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">
                   <span>{{ result.kind === 'memory' ? 'Memory' : 'Phase' }}</span>
                   <span>{{ dateFor(result) }}</span>
