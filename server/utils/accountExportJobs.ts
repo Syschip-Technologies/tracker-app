@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, asc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { executeD1Batch, getDb } from '../db/client';
 import {
   accountExportArtifacts, accountExportEntries, accountExportGenerations,
@@ -11,7 +11,7 @@ import {
 } from '../db/repositories/accountExports';
 import { ACCOUNT_EXPORT_RETENTION_MS } from '~~/lib/domain/accountExport';
 import {
-  ZIP64_CENTRAL_FIXED_BYTES, ZIP64_FOOTER_BYTES, combineCrc32, crc32, crc32Update,
+  ZIP64_CENTRAL_FIXED_BYTES, ZIP64_FOOTER_BYTES, ZIP64_LOCAL_FIXED_BYTES, combineCrc32, crc32, crc32Update,
   finalizedCrc32, zipCentralRecord, zipFooter, zipLocalHeader, zipPathBytes, type ZipStoreEntry
 } from '~~/lib/archive/zipStore';
 import { getAccountArchiveStorage, type ArchiveUploadedPart } from './accountArchiveStorage';
@@ -41,7 +41,7 @@ type ExportEntry = typeof accountExportEntries.$inferSelect;
 
 const nowIso = () => new Date().toISOString();
 const scratchPath = (job: ExportJob, key: string) => (
-  `account-export-scratch/users/${job.userId}/${job.id}/${job.generation}/${key}`
+  `account-export-scratch/users/${job.userId}/${job.id}/${job.generation}/${job.leaseToken}/${key}`
 );
 const archivePath = (job: ExportJob) => (
   `account-exports/users/${job.userId}/${job.id}/${job.generation}/AllMyDays-Export.zip`
@@ -66,7 +66,7 @@ function parseSnapshotCursor(value: string | null): SnapshotCursor {
 }
 
 async function ensureGeneration(job: ExportJob): Promise<ExportGeneration> {
-  const createdAt = job.generation === 1 ? job.createdAt : nowIso();
+  const createdAt = nowIso();
   const scratchExpiresAt = new Date(Date.parse(createdAt) + SCRATCH_MAX_MS).toISOString();
   await getDb().insert(accountExportGenerations).values({
     jobId: job.id,
@@ -189,39 +189,50 @@ async function checksumNextPinnedMedia(job: ExportJob) {
       job.id, job.generation, pin.pathname, pin.crcOffset, job.id, job.generation, job.leaseToken]
   }, {
     sql: `UPDATE account_export_generations SET progress_at=?
-      WHERE job_id=? AND generation=? AND EXISTS (
+      WHERE job_id=? AND generation=?
+        AND EXISTS (SELECT 1 FROM account_export_jobs
+          WHERE id=? AND generation=? AND lease_token=? AND state='preparing')
+        AND EXISTS (
         SELECT 1 FROM account_export_media_pins WHERE job_id=? AND generation=?
           AND pathname=? AND crc_offset=?)`,
-    params: [now, job.id, job.generation, job.id, job.generation, pin.pathname, nextOffset]
+    params: [now, job.id, job.generation, job.id, job.generation, job.leaseToken,
+      job.id, job.generation, pin.pathname, nextOffset]
   }]);
   return Math.max(1, bytes.byteLength);
 }
 
 async function finishSnapshotReset(job: ExportJob) {
+  await renewExportLease(job);
+  if (job.multipartUploadId && job.archivePathname) {
+    await getAccountArchiveStorage().abortMultipart(job.archivePathname, job.multipartUploadId);
+  }
+  if (job.archivePathname) await getAccountArchiveStorage().delete(job.archivePathname);
   await releaseExportPins(job.id, job.generation, job.leaseToken!);
-  await getDb().delete(accountExportArtifacts).where(and(
-    eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation)
-  )).run();
-  await getDb().delete(accountExportEntries).where(and(
-    eq(accountExportEntries.jobId, job.id), eq(accountExportEntries.generation, job.generation)
-  )).run();
-  await getDb().delete(accountExportGenerations).where(and(
-    eq(accountExportGenerations.jobId, job.id), eq(accountExportGenerations.generation, job.generation)
-  )).run();
   const attempts = job.captureAttempts + 1;
   if (attempts >= 3) throw new Error('snapshot_changed_too_often');
   const nextGeneration = job.generation + 1;
   const now = nowIso();
-  await getDb().update(accountExportJobs).set({
-    generation: nextGeneration, captureAttempts: attempts, snapshotRevision: null, snapshotAt: null,
-    snapshotCursorJson: null,
-    generatedAt: now, progressEntries: 0, progressBytes: 0, totalEntries: null, totalBytes: null,
-    archivePathname: null, multipartUploadId: null, multipartPartSize: null, archiveBytes: null,
-    phase: 'snapshot', nextAttemptAt: now, updatedAt: now, leaseToken: null, leaseExpiresAt: null
-  }).where(and(
-    eq(accountExportJobs.id, job.id), eq(accountExportJobs.generation, job.generation),
-    eq(accountExportJobs.state, 'preparing'), eq(accountExportJobs.leaseToken, job.leaseToken!)
-  )).run();
+  const fence = `EXISTS (SELECT 1 FROM account_export_jobs fence
+    WHERE fence.id=? AND fence.generation=? AND fence.state='preparing' AND fence.lease_token=?)`;
+  await executeD1Batch([
+    { sql: `DELETE FROM account_export_parts WHERE job_id=? AND generation=? AND ${fence}`,
+      params: [job.id, job.generation, job.id, job.generation, job.leaseToken] },
+    { sql: `DELETE FROM account_export_artifacts WHERE job_id=? AND generation=? AND ${fence}`,
+      params: [job.id, job.generation, job.id, job.generation, job.leaseToken] },
+    { sql: `DELETE FROM account_export_entries WHERE job_id=? AND generation=? AND ${fence}`,
+      params: [job.id, job.generation, job.id, job.generation, job.leaseToken] },
+    { sql: `DELETE FROM account_export_generations WHERE job_id=? AND generation=? AND ${fence}`,
+      params: [job.id, job.generation, job.id, job.generation, job.leaseToken] },
+    {
+      sql: `UPDATE account_export_jobs SET generation=?,capture_attempts=?,snapshot_revision=NULL,
+          snapshot_at=NULL,snapshot_cursor_json=NULL,generated_at=?,progress_entries=0,progress_bytes=0,
+          total_entries=NULL,total_bytes=NULL,archive_pathname=NULL,multipart_upload_id=NULL,
+          multipart_part_size=NULL,archive_bytes=NULL,phase='snapshot',next_attempt_at=?,updated_at=?,
+          lease_token=NULL,lease_expires_at=NULL
+        WHERE id=? AND generation=? AND state='preparing' AND lease_token=?`,
+      params: [nextGeneration, attempts, now, now, now, job.id, job.generation, job.leaseToken]
+    }
+  ]);
 }
 
 async function beginSnapshotReset(job: ExportJob) {
@@ -286,7 +297,7 @@ async function sealSnapshot(job: ExportJob) {
 }
 
 async function cleanupScratchBatch(job: ExportJob, limit = 50) {
-  const prefix = `account-export-scratch/users/${job.userId}/${job.id}/`;
+  const prefix = `account-export-scratch/users/${job.userId}/${job.id}/${job.generation}/`;
   const listed = await getAccountArchiveStorage().listPrefix(prefix, null, limit);
   if (listed.paths.some(pathname => !pathname.startsWith(prefix) || pathname.includes('..') || pathname.includes('\\'))) {
     throw new Error('archive_cleanup_path_invalid');
@@ -296,14 +307,29 @@ async function cleanupScratchBatch(job: ExportJob, limit = 50) {
   if (listed.paths.length) {
     await getDb().delete(accountExportArtifacts).where(and(
       eq(accountExportArtifacts.jobId, job.id),
+      eq(accountExportArtifacts.generation, job.generation),
+      sql`EXISTS (SELECT 1 FROM account_export_jobs fence
+        WHERE fence.id=${job.id} AND fence.generation=${job.generation} AND fence.lease_token=${job.leaseToken})`,
       inArray(accountExportArtifacts.pathname, listed.paths)
     )).run();
   }
   if (listed.paths.length >= limit || listed.cursor) return false;
   await getDb().delete(accountExportArtifacts).where(and(
-    eq(accountExportArtifacts.jobId, job.id)
+    eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation),
+    sql`EXISTS (SELECT 1 FROM account_export_jobs fence
+      WHERE fence.id=${job.id} AND fence.generation=${job.generation} AND fence.lease_token=${job.leaseToken})`
   )).run();
   return true;
+}
+
+function exportChildCleanupStatements(job: ExportJob) {
+  const fence = `EXISTS (SELECT 1 FROM account_export_jobs fence
+    WHERE fence.id=? AND fence.generation=? AND fence.lease_token=?)`;
+  return ['account_export_parts', 'account_export_artifacts', 'account_export_entries', 'account_export_generations']
+    .map(table => ({
+      sql: `DELETE FROM ${table} WHERE job_id=? AND generation=? AND ${fence}`,
+      params: [job.id, job.generation, job.id, job.generation, job.leaseToken]
+    }));
 }
 
 type PlanCursor = {
@@ -339,13 +365,23 @@ function parsePlanCursor(value: string | null): PlanCursor {
   return parsed;
 }
 
-function entryInsertStatement(job: ExportJob, entry: Omit<ExportEntry, 'jobId' | 'generation' | 'createdAt'>) {
+function entryInsertStatement(
+  job: ExportJob,
+  expectedPlanCursor: string | null,
+  entry: Omit<ExportEntry, 'jobId' | 'generation' | 'createdAt'>
+) {
   return {
     sql: `INSERT INTO account_export_entries
       (job_id,generation,entry_index,path,byte_size,crc32,local_offset,central_offset,source_kind,source_ref,created_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (
+        SELECT 1 FROM account_export_jobs job
+        JOIN account_export_generations generation
+          ON generation.job_id=job.id AND generation.generation=job.generation
+        WHERE job.id=? AND job.generation=? AND job.state='preparing'
+          AND job.phase='snapshot' AND job.lease_token=? AND generation.plan_cursor_json IS ?)`,
     params: [job.id, job.generation, entry.entryIndex, entry.path, entry.byteSize, entry.crc32,
-      entry.localOffset, entry.centralOffset, entry.sourceKind, entry.sourceRef, nowIso()]
+      entry.localOffset, entry.centralOffset, entry.sourceKind, entry.sourceRef, nowIso(),
+      job.id, job.generation, job.leaseToken, expectedPlanCursor]
   };
 }
 
@@ -396,7 +432,7 @@ async function processDocumentPlanPage(job: ExportJob, generation: ExportGenerat
       sourceKind: 'artifact',
       sourceRef: documentPath
     } as const;
-    statements.push(entryInsertStatement(job, entry));
+    statements.push(entryInsertStatement(job, generation.planCursorJson, entry));
     const nextOffset = cursor.archiveOffset + zipLocalHeader(entry).byteLength + documentBytes;
     const nextCentral = cursor.centralSize + ZIP64_CENTRAL_FIXED_BYTES + zipPathBytes(documentPath).byteLength;
     next = cursor.documentIndex + 1 < DOCUMENT_PATHS.length
@@ -436,7 +472,7 @@ async function processMediaPlanPage(job: ExportJob, generation: ExportGeneration
       localOffset: archiveOffset, centralOffset: centralSize,
       sourceKind: 'media', sourceRef: pin.pathname
     } as const;
-    statements.push(entryInsertStatement(job, entry), {
+    statements.push(entryInsertStatement(job, generation.planCursorJson, entry), {
       sql: `UPDATE account_export_media_pins SET entry_index=?,local_offset=?
         WHERE job_id=? AND generation=? AND pathname=? AND EXISTS (
           SELECT 1 FROM account_export_jobs WHERE id=? AND generation=? AND lease_token=?)`,
@@ -551,8 +587,11 @@ async function processSnapshot(jobInput: ExportJob) {
     checksumBudget -= processed;
   }
   if (checksumBudget <= 0) return;
-  generation = await ensureGeneration(job);
-  await processPlan(job, generation);
+  for (let step = 0; step < SNAPSHOT_STEPS_PER_TICK && Date.now() - startedAt < SNAPSHOT_TICK_MS; step += 1) {
+    generation = await ensureGeneration(job);
+    if (generation.entryCount != null) return;
+    await processPlan(job, generation);
+  }
 }
 
 export function chooseMultipartPartSize(totalSize: number) {
@@ -585,27 +624,46 @@ async function renewExportLease(job: ExportJob) {
   }
 }
 
-export async function materializeArchiveRange(
-  entries: PlannedSource[], start: number, length: number
-): Promise<Uint8Array> {
-  const output = new Uint8Array(length);
-  let outputOffset = 0;
-  for await (const bytes of materializeArchiveRangeChunks(entries, start, length)) {
-    output.set(bytes, outputOffset);
-    outputOffset += bytes.byteLength;
+function assertCompletePartCheckpoints(
+  parts: Array<typeof accountExportParts.$inferSelect>,
+  totalSize: number,
+  partSize: number
+) {
+  const expectedCount = Math.ceil(totalSize / partSize);
+  if (parts.length !== expectedCount) throw new Error('archive_plan_incomplete');
+  for (let index = 0; index < parts.length; index += 1) {
+    const expectedBytes = Math.min(partSize, totalSize - index * partSize);
+    if (parts[index]!.partNumber !== index + 1 || parts[index]!.byteSize !== expectedBytes || !parts[index]!.etag) {
+      throw new Error('archive_plan_incomplete');
+    }
   }
-  if (outputOffset !== length) throw new Error('archive_source_unavailable');
-  return output;
 }
 
-function archivePlan(entries: PlannedSource[]) {
-  return planZipEntries(entries.map(({ path, byteSize, crc32 }) => ({ path, byteSize, crc32 })));
+function zipEntry(row: ExportEntry): ZipStoreEntry {
+  return { path: row.path, byteSize: row.byteSize, crc32: row.crc32, localOffset: row.localOffset };
+}
+
+function generationPlan(generation: ExportGeneration) {
+  if (generation.entryCount == null || generation.centralOffset == null || generation.centralSize == null) {
+    throw new Error('archive_plan_incomplete');
+  }
+  const totalSize = generation.centralOffset + generation.centralSize + ZIP64_FOOTER_BYTES;
+  if (!Number.isSafeInteger(totalSize)) throw new Error('archive_platform_limit');
+  return {
+    entryCount: generation.entryCount,
+    centralOffset: generation.centralOffset,
+    centralSize: generation.centralSize,
+    totalSize
+  };
 }
 
 async function* materializeArchiveRangeChunks(
-  entries: PlannedSource[], start: number, length: number
+  job: ExportJob,
+  generation: ExportGeneration,
+  start: number,
+  length: number
 ): AsyncGenerator<Uint8Array> {
-  const plan = archivePlan(entries);
+  const plan = generationPlan(generation);
   if (start < 0 || length < 0 || start + length > plan.totalSize) throw new Error('archive_range_invalid');
   const end = start + length;
   async function* storedSegment(pathname: string, segmentStart: number, byteSize: number) {
@@ -631,58 +689,99 @@ async function* materializeArchiveRangeChunks(
     }
   }
   const localEnd = Math.min(end, plan.centralOffset);
-  let low = 0;
-  let high = plan.entries.length;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    const nextOffset = middle + 1 < plan.entries.length
-      ? plan.entries[middle + 1]!.localOffset
-      : plan.centralOffset;
-    if (nextOffset <= start) low = middle + 1;
-    else high = middle;
-  }
-  for (let index = low; index < entries.length && plan.entries[index]!.localOffset < localEnd; index += 1) {
-    const source = entries[index]!;
-    const planned = plan.entries[index]!;
-    const header = zipLocalHeader(source);
-    yield* memorySegment(header, planned.localOffset);
-    const payloadStart = planned.localOffset + header.byteLength;
-    let chunkLow = 0;
-    let chunkHigh = source.chunks.length;
-    const relativeStart = Math.max(0, start - payloadStart);
-    while (chunkLow < chunkHigh) {
-      const middle = Math.floor((chunkLow + chunkHigh) / 2);
-      const chunk = source.chunks[middle]!;
-      if (chunk.sourceOffset + chunk.byteSize <= relativeStart) chunkLow = middle + 1;
-      else chunkHigh = middle;
+  const precedingLocal = localEnd > start
+    ? await getDb().select({ offset: accountExportEntries.localOffset }).from(accountExportEntries).where(and(
+        eq(accountExportEntries.jobId, job.id), eq(accountExportEntries.generation, job.generation),
+        lte(accountExportEntries.localOffset, start)
+      )).orderBy(desc(accountExportEntries.localOffset)).limit(1).get()
+    : null;
+  let afterLocalOffset = precedingLocal ? precedingLocal.offset - 1 : -1;
+  while (localEnd > start) {
+    const entries = await getDb().select().from(accountExportEntries).where(and(
+      eq(accountExportEntries.jobId, job.id), eq(accountExportEntries.generation, job.generation),
+      gt(accountExportEntries.localOffset, afterLocalOffset), lt(accountExportEntries.localOffset, localEnd),
+      sql`${accountExportEntries.localOffset} + ${ZIP64_LOCAL_FIXED_BYTES}
+        + length(CAST(${accountExportEntries.path} AS BLOB)) + ${accountExportEntries.byteSize} > ${start}`
+    )).orderBy(asc(accountExportEntries.localOffset)).limit(PLAN_PAGE_ROWS).all();
+    if (!entries.length) break;
+    for (const row of entries) {
+      const entry = zipEntry(row);
+      const header = zipLocalHeader(entry);
+      yield* memorySegment(header, entry.localOffset);
+      const payloadStart = entry.localOffset + header.byteLength;
+      if (row.sourceKind === 'media') {
+        yield* storedSegment(row.sourceRef, payloadStart, row.byteSize);
+      } else if (row.sourceKind === 'artifact') {
+        const relativeStart = Math.max(0, start - payloadStart);
+        const relativeEnd = Math.min(row.byteSize, end - payloadStart);
+        const precedingArtifact = relativeEnd > relativeStart
+          ? await getDb().select({ offset: accountExportArtifacts.localOffset }).from(accountExportArtifacts).where(and(
+              eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation),
+              eq(accountExportArtifacts.documentPath, row.sourceRef),
+              lte(accountExportArtifacts.localOffset, relativeStart)
+            )).orderBy(desc(accountExportArtifacts.localOffset)).limit(1).get()
+          : null;
+        let afterArtifactOffset = precedingArtifact ? precedingArtifact.offset - 1 : -1;
+        while (relativeEnd > relativeStart) {
+          const artifacts = await getDb().select().from(accountExportArtifacts).where(and(
+            eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation),
+            eq(accountExportArtifacts.documentPath, row.sourceRef),
+            gt(accountExportArtifacts.localOffset, afterArtifactOffset),
+            lt(accountExportArtifacts.localOffset, relativeEnd),
+            sql`${accountExportArtifacts.localOffset} + ${accountExportArtifacts.byteSize} > ${relativeStart}`
+          )).orderBy(asc(accountExportArtifacts.localOffset)).limit(PLAN_PAGE_ROWS).all();
+          if (!artifacts.length) break;
+          for (const artifact of artifacts) {
+            yield* storedSegment(artifact.pathname, payloadStart + artifact.localOffset, artifact.byteSize);
+            afterArtifactOffset = artifact.localOffset;
+          }
+          if (artifacts.length < PLAN_PAGE_ROWS) break;
+        }
+      } else {
+        throw new Error('archive_plan_incomplete');
+      }
+      afterLocalOffset = row.localOffset;
     }
-    for (let chunkIndex = chunkLow; chunkIndex < source.chunks.length; chunkIndex += 1) {
-      const chunk = source.chunks[chunkIndex]!;
-      const sourceStart = payloadStart + chunk.sourceOffset;
-      if (sourceStart >= localEnd) break;
-      yield* storedSegment(chunk.pathname, sourceStart, chunk.byteSize);
-    }
+    if (entries.length < PLAN_PAGE_ROWS) break;
   }
-  let centralOffset = plan.centralOffset;
+
   if (end > plan.centralOffset) {
-    for (const entry of plan.entries) {
-      const record = zipCentralRecord(entry);
-      yield* memorySegment(record, centralOffset);
-      centralOffset += record.byteLength;
-      if (centralOffset >= end) break;
+    const relativeStart = Math.max(0, start - plan.centralOffset);
+    const relativeEnd = Math.min(plan.centralSize, end - plan.centralOffset);
+    const precedingCentral = relativeEnd > relativeStart
+      ? await getDb().select({ offset: accountExportEntries.centralOffset }).from(accountExportEntries).where(and(
+          eq(accountExportEntries.jobId, job.id), eq(accountExportEntries.generation, job.generation),
+          lte(accountExportEntries.centralOffset, relativeStart)
+        )).orderBy(desc(accountExportEntries.centralOffset)).limit(1).get()
+      : null;
+    let afterCentralOffset = precedingCentral ? precedingCentral.offset - 1 : -1;
+    while (relativeEnd > relativeStart) {
+      const entries = await getDb().select().from(accountExportEntries).where(and(
+        eq(accountExportEntries.jobId, job.id), eq(accountExportEntries.generation, job.generation),
+        gt(accountExportEntries.centralOffset, afterCentralOffset), lt(accountExportEntries.centralOffset, relativeEnd),
+        sql`${accountExportEntries.centralOffset} + ${ZIP64_CENTRAL_FIXED_BYTES}
+          + length(CAST(${accountExportEntries.path} AS BLOB)) > ${relativeStart}`
+      )).orderBy(asc(accountExportEntries.centralOffset)).limit(PLAN_PAGE_ROWS).all();
+      if (!entries.length) break;
+      for (const row of entries) {
+        yield* memorySegment(zipCentralRecord(zipEntry(row)), plan.centralOffset + row.centralOffset);
+        afterCentralOffset = row.centralOffset;
+      }
+      if (entries.length < PLAN_PAGE_ROWS) break;
     }
   }
   const footerOffset = plan.centralOffset + plan.centralSize;
   if (end > footerOffset) {
-    yield* memorySegment(zipFooter(plan.entries.length, plan.centralOffset, plan.centralSize), footerOffset);
+    yield* memorySegment(zipFooter(plan.entryCount, plan.centralOffset, plan.centralSize), footerOffset);
   }
 }
 
 async function processArchive(job: ExportJob) {
-  await getContentRevision(job.userId);
-  await renewExportPins(job.id, job.generation, renewedPinExpiry());
-  const sources = await plannedSources(job);
-  const expected = archivePlan(sources).totalSize;
+  const generation = await ensureGeneration(job);
+  const plan = generationPlan(generation);
+  if (!generation.snapshotSealedAt || generation.scratchExpiresAt <= nowIso()) throw new Error('export_generation_expired');
+  await renewExportPins(job.id, job.generation, generation.scratchExpiresAt);
+  const expected = plan.totalSize;
   const partSize = job.multipartPartSize;
   if (job.archiveBytes !== expected || !job.archivePathname || !partSize || partSize < MULTIPART_PART_BYTES) {
     throw new Error('archive_plan_incomplete');
@@ -718,9 +817,8 @@ async function processArchive(job: ExportJob) {
     await renewExportLease(job);
     const part = await getAccountArchiveStorage().uploadPart(
       job.archivePathname, uploadId, partNumber,
-      materializeArchiveRangeChunks(sources, start, length), length
+      materializeArchiveRangeChunks(job, generation, start, length), length
     );
-    await getContentRevision(job.userId);
     const checkpointAt = nowIso();
     await executeD1Batch([{
       sql: `INSERT INTO account_export_parts(job_id,generation,part_number,etag,byte_size,created_at)
@@ -737,6 +835,15 @@ async function processArchive(job: ExportJob) {
         job.id, job.generation, job.leaseToken,
         job.id, job.generation, job.leaseToken
       ]
+    }, {
+      sql: `UPDATE account_export_generations SET progress_at=?
+        WHERE job_id=? AND generation=? AND EXISTS (
+          SELECT 1 FROM account_export_parts part
+          JOIN account_export_jobs job ON job.id=part.job_id AND job.generation=part.generation
+          WHERE part.job_id=? AND part.generation=? AND part.part_number=?
+            AND part.etag=? AND job.lease_token=? AND job.state='preparing')`,
+      params: [checkpointAt, job.id, job.generation, job.id, job.generation,
+        partNumber, part.etag, job.leaseToken]
     }]);
     const checkpoint = await getDb().select({ etag: accountExportParts.etag, byteSize: accountExportParts.byteSize })
       .from(accountExportParts).where(and(
@@ -750,14 +857,23 @@ async function processArchive(job: ExportJob) {
     eq(accountExportParts.jobId, job.id), eq(accountExportParts.generation, job.generation)
   )).orderBy(asc(accountExportParts.partNumber)).all();
   const progressBytes = allParts.reduce((sum, part) => sum + part.byteSize, 0);
+  let contiguousBytes = 0;
+  for (const [index, part] of allParts.entries()) {
+    if (part.partNumber !== index + 1) break;
+    contiguousBytes += part.byteSize;
+  }
+  const completedEntries = await (getDb() as any).get(sql`SELECT count(*) AS n FROM account_export_entries
+    WHERE job_id=${job.id} AND generation=${job.generation}
+      AND local_offset + ${ZIP64_LOCAL_FIXED_BYTES} + length(CAST(path AS BLOB)) + byte_size <= ${contiguousBytes}`);
   await getDb().update(accountExportJobs).set({
-    progressBytes, progressEntries: Math.min(sources.length, Math.floor(sources.length * progressBytes / expected)),
+    progressBytes, progressEntries: Number(completedEntries?.n ?? 0),
     updatedAt: nowIso(), nextAttemptAt: nowIso()
   }).where(and(
     eq(accountExportJobs.id, job.id), eq(accountExportJobs.generation, job.generation),
     eq(accountExportJobs.state, 'preparing'), eq(accountExportJobs.leaseToken, job.leaseToken!)
   )).run();
   if (allParts.length !== totalParts) return;
+  assertCompletePartCheckpoints(allParts, expected, partSize);
   await getDb().update(accountExportJobs).set({ phase: 'finalize', updatedAt: nowIso() })
     .where(and(
       eq(accountExportJobs.id, job.id), eq(accountExportJobs.generation, job.generation),
@@ -766,15 +882,17 @@ async function processArchive(job: ExportJob) {
 }
 
 async function processFinalize(job: ExportJob) {
-  if (!job.archivePathname || !job.multipartUploadId || job.archiveBytes == null) {
+  if (!job.archivePathname || !job.multipartUploadId || job.archiveBytes == null || !job.multipartPartSize) {
     throw new Error('archive_plan_incomplete');
   }
-  await renewExportPins(job.id, job.generation, renewedPinExpiry());
+  const generation = await ensureGeneration(job);
+  if (!generation.snapshotSealedAt || generation.scratchExpiresAt <= nowIso()) throw new Error('export_generation_expired');
+  await renewExportPins(job.id, job.generation, generation.scratchExpiresAt);
   const parts = await getDb().select().from(accountExportParts).where(and(
     eq(accountExportParts.jobId, job.id), eq(accountExportParts.generation, job.generation)
   )).orderBy(asc(accountExportParts.partNumber)).all();
+  assertCompletePartCheckpoints(parts, job.archiveBytes, job.multipartPartSize);
   const completedParts: ArchiveUploadedPart[] = parts.map(part => ({ partNumber: part.partNumber, etag: part.etag }));
-  await getContentRevision(job.userId);
   try {
     await getAccountArchiveStorage().completeMultipart(job.archivePathname, job.multipartUploadId, completedParts);
   } catch (error) {
@@ -783,7 +901,6 @@ async function processFinalize(job: ExportJob) {
   }
   const head = await getAccountArchiveStorage().head(job.archivePathname);
   if (!head || head.size !== job.archiveBytes) throw new Error('archive_storage_size_mismatch');
-  await getContentRevision(job.userId);
   const readyAt = nowIso();
   const expiresAt = new Date(Date.parse(readyAt) + ACCOUNT_EXPORT_RETENTION_MS).toISOString();
   await getDb().update(accountExportJobs).set({
@@ -792,32 +909,47 @@ async function processFinalize(job: ExportJob) {
     leaseExpiresAt: null, errorCode: null, updatedAt: readyAt
   }).where(and(
     eq(accountExportJobs.id, job.id), eq(accountExportJobs.generation, job.generation),
-    eq(accountExportJobs.state, 'preparing'), eq(accountExportJobs.leaseToken, job.leaseToken!)
+    eq(accountExportJobs.state, 'preparing'), eq(accountExportJobs.leaseToken, job.leaseToken!),
+    sql`EXISTS (SELECT 1 FROM account_lifecycle lifecycle
+      WHERE lifecycle.user_id=${job.userId} AND lifecycle.state='active')`
   )).run();
-  const published = await getDb().select({ state: accountExportJobs.state }).from(accountExportJobs)
+  const published = await getDb().select({
+    state: accountExportJobs.state,
+    generation: accountExportJobs.generation,
+    archivePathname: accountExportJobs.archivePathname
+  }).from(accountExportJobs)
     .where(eq(accountExportJobs.id, job.id)).get();
-  if (published?.state !== 'ready') {
-    await getAccountArchiveStorage().delete(job.archivePathname).catch(() => undefined);
+  if (published?.state !== 'ready' || published.generation !== job.generation
+    || published.archivePathname !== job.archivePathname) {
+    // Completion is deterministic for a sealed generation, but this worker no
+    // longer has authority to delete an object if publication lost its lease or
+    // the account entered deletion. Durable job/account cleanup owns that exact
+    // path and the account-prefix late-producer sweep catches a delayed complete.
     return;
   }
   await getDb().update(accountExportJobs).set({
     state: 'cleanup', phase: 'cleanup', nextAttemptAt: readyAt, updatedAt: readyAt
   }).where(and(
     eq(accountExportJobs.userId, job.userId), sql`${accountExportJobs.id} != ${job.id}`,
-    eq(accountExportJobs.state, 'ready')
+    eq(accountExportJobs.state, 'ready'),
+    sql`EXISTS (SELECT 1 FROM account_export_jobs current_job
+      WHERE current_job.id=${job.id} AND current_job.generation=${job.generation}
+        AND current_job.state='ready' AND current_job.archive_pathname=${job.archivePathname})`
   )).run();
 }
 
 async function processReadyScratchCleanup(job: ExportJob) {
-  await releaseExportPins(job.id, job.generation);
+  await releaseExportPins(job.id, job.generation, job.leaseToken!);
   const clean = await cleanupScratchBatch(job);
-  await getDb().update(accountExportJobs).set({
-    phase: clean ? 'finalize' : 'cleanup', nextAttemptAt: clean ? null : nowIso(),
-    errorCode: null, leaseToken: null, leaseExpiresAt: null, updatedAt: nowIso()
-  }).where(and(
-    eq(accountExportJobs.id, job.id), eq(accountExportJobs.state, 'ready'),
-    eq(accountExportJobs.leaseToken, job.leaseToken!)
-  )).run();
+  if (!clean) return;
+  const now = nowIso();
+  await executeD1Batch([
+    ...exportChildCleanupStatements(job),
+    { sql: `UPDATE account_export_jobs SET phase='finalize',next_attempt_at=NULL,error_code=NULL,
+        lease_token=NULL,lease_expires_at=NULL,updated_at=?
+      WHERE id=? AND generation=? AND state='ready' AND lease_token=?`,
+      params: [now, job.id, job.generation, job.leaseToken] }
+  ]);
 }
 
 async function processFailedScratchCleanup(job: ExportJob) {
@@ -826,17 +958,15 @@ async function processFailedScratchCleanup(job: ExportJob) {
   }
   if (job.archivePathname) await getAccountArchiveStorage().delete(job.archivePathname);
   if (!await cleanupScratchBatch(job)) return;
-  await releaseExportPins(job.id, job.generation);
-  await getDb().delete(accountExportParts).where(and(
-    eq(accountExportParts.jobId, job.id), eq(accountExportParts.generation, job.generation)
-  )).run();
-  await getDb().update(accountExportJobs).set({
-    phase: 'finalize', archivePathname: null, multipartUploadId: null,
-    nextAttemptAt: null, leaseToken: null, leaseExpiresAt: null, updatedAt: nowIso()
-  }).where(and(
-    eq(accountExportJobs.id, job.id), eq(accountExportJobs.state, 'failed'),
-    eq(accountExportJobs.leaseToken, job.leaseToken!)
-  )).run();
+  await releaseExportPins(job.id, job.generation, job.leaseToken!);
+  const now = nowIso();
+  await executeD1Batch([
+    ...exportChildCleanupStatements(job),
+    { sql: `UPDATE account_export_jobs SET phase='finalize',archive_pathname=NULL,multipart_upload_id=NULL,
+        next_attempt_at=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=?
+      WHERE id=? AND generation=? AND state='failed' AND lease_token=?`,
+      params: [now, job.id, job.generation, job.leaseToken] }
+  ]);
 }
 
 async function processCleanup(job: ExportJob) {
@@ -845,12 +975,15 @@ async function processCleanup(job: ExportJob) {
   }
   if (job.archivePathname) await getAccountArchiveStorage().delete(job.archivePathname);
   if (!await cleanupScratchBatch(job)) return;
-  await releaseExportPins(job.id, job.generation);
-  await getDb().delete(accountExportParts).where(eq(accountExportParts.jobId, job.id)).run();
-  await getDb().update(accountExportJobs).set({
-    state: 'expired', phase: 'cleanup', archivePathname: null, multipartUploadId: null,
-    leaseToken: null, leaseExpiresAt: null, nextAttemptAt: null, updatedAt: nowIso()
-  }).where(eq(accountExportJobs.id, job.id)).run();
+  await releaseExportPins(job.id, job.generation, job.leaseToken!);
+  const now = nowIso();
+  await executeD1Batch([
+    ...exportChildCleanupStatements(job),
+    { sql: `UPDATE account_export_jobs SET state='expired',phase='cleanup',archive_pathname=NULL,
+        multipart_upload_id=NULL,lease_token=NULL,lease_expires_at=NULL,next_attempt_at=NULL,updated_at=?
+      WHERE id=? AND generation=? AND lease_token=?`,
+      params: [now, job.id, job.generation, job.leaseToken] }
+  ]);
 }
 
 function safeFailureCode(error: unknown) {
@@ -869,7 +1002,7 @@ async function handleFailure(job: ExportJob, error: unknown) {
   const permanent = code !== 'temporary_failure' || job.attempts + 1 >= RETRY_LIMIT;
   const attempts = job.attempts + 1;
   if (permanent) {
-    await releaseExportPins(job.id, job.generation).catch(() => undefined);
+    await releaseExportPins(job.id, job.generation, job.leaseToken!).catch(() => undefined);
     await getDb().update(accountExportJobs).set({
       state: 'failed', phase: 'cleanup', errorCode: code === 'temporary_failure' ? 'retry_exhausted' : code,
       attempts, nextAttemptAt: nowIso(),
@@ -903,14 +1036,28 @@ async function claimOneExportJob(): Promise<ExportJob | null> {
     asc(accountExportJobs.nextAttemptAt), asc(accountExportJobs.updatedAt), asc(accountExportJobs.createdAt)
   ).limit(1).get();
   if (!candidate) return null;
-  if (['queued', 'preparing'].includes(candidate.state)
-    && Date.parse(candidate.updatedAt) <= Date.now() - STALLED_AFTER_MS) {
+  const generation = candidate.state === 'preparing'
+    ? await getDb().select().from(accountExportGenerations).where(and(
+        eq(accountExportGenerations.jobId, candidate.id),
+        eq(accountExportGenerations.generation, candidate.generation)
+      )).get()
+    : null;
+  const generationExpired = Boolean(generation && generation.scratchExpiresAt <= now);
+  const generationStalled = Boolean(generation
+    && Date.parse(generation.progressAt) <= Date.now() - STALLED_AFTER_MS);
+  if (candidate.state === 'preparing' && (generationExpired || generationStalled)) {
     await getDb().update(accountExportJobs).set({
-      state: 'failed', phase: 'cleanup', errorCode: 'stalled', nextAttemptAt: now,
+      state: 'failed', phase: 'cleanup', errorCode: generationExpired ? 'generation_expired' : 'stalled', nextAttemptAt: now,
       leaseToken: null, leaseExpiresAt: null, updatedAt: now
     }).where(and(
       eq(accountExportJobs.id, candidate.id), eq(accountExportJobs.state, candidate.state),
-      eq(accountExportJobs.updatedAt, candidate.updatedAt)
+      eq(accountExportJobs.generation, candidate.generation),
+      sql`EXISTS (SELECT 1 FROM account_export_generations progress
+        WHERE progress.job_id=${candidate.id} AND progress.generation=${candidate.generation}
+          AND progress.progress_at=${generation!.progressAt}
+          AND progress.scratch_expires_at=${generation!.scratchExpiresAt})`,
+      candidate.leaseToken ? eq(accountExportJobs.leaseToken, candidate.leaseToken) : isNull(accountExportJobs.leaseToken),
+      or(isNull(accountExportJobs.leaseExpiresAt), lte(accountExportJobs.leaseExpiresAt, now))
     )).run();
     return null;
   }
@@ -934,11 +1081,35 @@ async function claimOneExportJob(): Promise<ExportJob | null> {
   )).get() ?? null;
 }
 
+async function scheduleLegacyAttemptReset(job: ExportJob) {
+  if (job.state !== 'preparing') return false;
+  const generation = await getDb().select({ jobId: accountExportGenerations.jobId })
+    .from(accountExportGenerations).where(and(
+      eq(accountExportGenerations.jobId, job.id), eq(accountExportGenerations.generation, job.generation)
+    )).get();
+  if (generation) return false;
+  const pristine = job.phase === 'snapshot' && !job.snapshotCursorJson
+    && job.progressEntries === 0 && job.progressBytes === 0
+    && !job.archivePathname && !job.multipartUploadId;
+  if (pristine) return false;
+  await ensureGeneration(job);
+  await getDb().update(accountExportJobs).set({
+    phase: 'snapshot', snapshotCursorJson: JSON.stringify({ document: 'reset' }),
+    nextAttemptAt: nowIso(), updatedAt: nowIso()
+  }).where(and(
+    eq(accountExportJobs.id, job.id), eq(accountExportJobs.generation, job.generation),
+    eq(accountExportJobs.state, 'preparing'), eq(accountExportJobs.leaseToken, job.leaseToken!)
+  )).run();
+  return true;
+}
+
 export async function processOneAccountExportJob() {
   const job = await claimOneExportJob();
   if (!job) return { processed: false };
   try {
-    if (job.state === 'cleanup' || (job.state === 'ready' && job.expiresAt && job.expiresAt <= nowIso())) {
+    if (await scheduleLegacyAttemptReset(job)) {
+      // A later lease performs exact cleanup before starting a compatible generation.
+    } else if (job.state === 'cleanup' || (job.state === 'ready' && job.expiresAt && job.expiresAt <= nowIso())) {
       await processCleanup(job);
     } else if (job.state === 'ready' && job.phase === 'cleanup') {
       await processReadyScratchCleanup(job);

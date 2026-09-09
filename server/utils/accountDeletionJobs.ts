@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { executeD1Batch, getDb } from '../db/client';
 import {
-  accountDeletionJobs, accountExportArtifacts, accountExportJobs, accountExportMediaPins, accountExportParts,
+  accountDeletionJobs, accountExportArtifacts, accountExportEntries, accountExportGenerations,
+  accountExportJobs, accountExportMediaPins, accountExportParts,
   mediaStorageObjects, mediaUploadReservations
 } from '../db/schema';
 import { getAccountArchiveStorage } from './accountArchiveStorage';
@@ -123,6 +124,8 @@ async function processStorage(job: DeletionJob) {
     }
     await getDb().delete(accountExportParts).where(eq(accountExportParts.jobId, exportJob.id)).run();
     await getDb().delete(accountExportArtifacts).where(eq(accountExportArtifacts.jobId, exportJob.id)).run();
+    await getDb().delete(accountExportEntries).where(eq(accountExportEntries.jobId, exportJob.id)).run();
+    await getDb().delete(accountExportGenerations).where(eq(accountExportGenerations.jobId, exportJob.id)).run();
     await getDb().delete(accountExportMediaPins).where(eq(accountExportMediaPins.jobId, exportJob.id)).run();
     await getDb().delete(accountExportJobs).where(eq(accountExportJobs.id, exportJob.id)).run();
     return;
@@ -188,7 +191,8 @@ export const ACCOUNT_DELETION_DATABASE_TABLES = [
   'story_event_media_drafts', 'story_phase_media', 'story_event_media', 'day_media', 'day_habits',
   'story_plans', 'story_events', 'story_phases', 'habit_entries', 'habit_config_versions', 'habits',
   'media', 'days', 'user_preferences',
-  'account_export_parts', 'account_export_artifacts', 'account_export_media_pins',
+  'account_export_parts', 'account_export_artifacts', 'account_export_entries',
+  'account_export_generations', 'account_export_media_pins',
   'account_export_jobs', 'account_deletion_challenges'
 ] as const;
 
@@ -201,6 +205,8 @@ async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
       // that account before the selected user's generic rows are removed.
       sql: `UPDATE billing_webhook_inbox SET
           user_id=(SELECT other.user_id FROM billing_customers other
+            JOIN account_lifecycle other_lifecycle
+              ON other_lifecycle.user_id=other.user_id AND other_lifecycle.state='active'
             WHERE other.environment=? AND other.user_id<>? AND (
               other.app_user_id=? OR EXISTS (SELECT 1 FROM json_each(billing_webhook_inbox.related_app_user_ids)
                 WHERE value=other.app_user_id))
@@ -208,6 +214,8 @@ async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
         WHERE environment=? AND (user_id=? OR app_user_id=?
           OR EXISTS (SELECT 1 FROM json_each(related_app_user_ids) WHERE value=?))
           AND EXISTS (SELECT 1 FROM billing_customers other
+            JOIN account_lifecycle other_lifecycle
+              ON other_lifecycle.user_id=other.user_id AND other_lifecycle.state='active'
             WHERE other.environment=? AND other.user_id<>? AND (
               other.app_user_id=? OR EXISTS (SELECT 1 FROM json_each(billing_webhook_inbox.related_app_user_ids)
                 WHERE value=other.app_user_id)))`,
@@ -225,9 +233,8 @@ async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
             JOIN billing_customers customer
               ON customer.environment=billing_webhook_inbox.environment
              AND customer.app_user_id=related.value
-            LEFT JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id
+            JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id AND lifecycle.state='active'
             WHERE related.value<>? AND customer.user_id<>?
-              AND (lifecycle.state IS NULL OR lifecycle.state='active')
             ORDER BY customer.user_id LIMIT 1) ELSE app_user_id END,
           related_app_user_ids=COALESCE((SELECT json_group_array(value)
             FROM json_each(related_app_user_ids) WHERE value<>?),'[]'),
@@ -235,17 +242,15 @@ async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
             JOIN billing_customers customer
               ON customer.environment=billing_webhook_inbox.environment
              AND customer.app_user_id=related.value
-            LEFT JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id
+            JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id AND lifecycle.state='active'
             WHERE related.value<>? AND customer.user_id<>?
-              AND (lifecycle.state IS NULL OR lifecycle.state='active')
             ORDER BY customer.user_id LIMIT 1), updated_at=?
         WHERE environment=? AND (user_id=? OR app_user_id=?
           OR EXISTS (SELECT 1 FROM json_each(related_app_user_ids) WHERE value=?))
           AND EXISTS (SELECT 1 FROM json_each(related_app_user_ids) related
             JOIN billing_customers customer ON customer.environment=? AND customer.app_user_id=related.value
-            LEFT JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id
-            WHERE related.value<>? AND customer.user_id<>?
-              AND (lifecycle.state IS NULL OR lifecycle.state='active'))`,
+            JOIN account_lifecycle lifecycle ON lifecycle.user_id=customer.user_id AND lifecycle.state='active'
+            WHERE related.value<>? AND customer.user_id<>?)`,
       params: [
         ref.appUserId, ref.appUserId, job.userId, ref.appUserId,
         ref.appUserId, job.userId, nowIso(), ref.environment,
@@ -261,7 +266,7 @@ async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
       params: [ref.environment, job.userId, ref.appUserId, ref.appUserId]
     }]),
     ...ACCOUNT_DELETION_DATABASE_TABLES.filter(table => !preserveStorageWork || !table.startsWith('account_export_')).map(table => {
-    if (table === 'account_export_parts' || table === 'account_export_artifacts') {
+    if (['account_export_parts', 'account_export_artifacts', 'account_export_entries', 'account_export_generations'].includes(table)) {
       return { sql: `DELETE FROM ${table} WHERE job_id IN (SELECT id FROM account_export_jobs WHERE user_id=?)`, params: [job.userId] };
     }
     return { sql: `DELETE FROM ${table} WHERE user_id=?`, params: [job.userId] };
@@ -312,12 +317,16 @@ async function verifyAndComplete(job: DeletionJob) {
     return;
   }
   const directlyOwned = ACCOUNT_DELETION_DATABASE_TABLES.filter(
-    table => table !== 'account_export_parts' && table !== 'account_export_artifacts'
+    table => !['account_export_parts', 'account_export_artifacts', 'account_export_entries', 'account_export_generations'].includes(table)
   );
   const countExpressions = directlyOwned.map(
     table => sql`(SELECT count(*) FROM ${sql.raw(table)} WHERE user_id=${job.userId})`
   );
   countExpressions.push(
+    sql`(SELECT count(*) FROM account_export_parts child JOIN account_export_jobs job ON job.id=child.job_id WHERE job.user_id=${job.userId})`,
+    sql`(SELECT count(*) FROM account_export_artifacts child JOIN account_export_jobs job ON job.id=child.job_id WHERE job.user_id=${job.userId})`,
+    sql`(SELECT count(*) FROM account_export_entries child JOIN account_export_jobs job ON job.id=child.job_id WHERE job.user_id=${job.userId})`,
+    sql`(SELECT count(*) FROM account_export_generations child JOIN account_export_jobs job ON job.id=child.job_id WHERE job.user_id=${job.userId})`,
     sql`(SELECT count(*) FROM media_storage_objects WHERE user_id=${job.userId})`,
     sql`(SELECT count(*) FROM media_upload_reservations WHERE user_id=${job.userId})`,
     // Search joins this derived index back to its authoritative day owner.
@@ -397,7 +406,12 @@ export async function processOneAccountDeletionJob() {
     if (job.phase === 'storage') {
       // Keep export/reservation/ledger identities until R2 confirms erasure.
       // Saved text and profile data can be removed even while R2 is unavailable.
-      await purgeDatabase(job, true).catch(() => undefined);
+      try {
+        await purgeDatabase(job, true);
+      } catch (purgeError) {
+        await handleFailure(job, purgeError);
+        return { processed: true, operationId: job.id, failed: true };
+      }
     }
     await handleFailure(job, error);
     return { processed: true, operationId: job.id, failed: true };

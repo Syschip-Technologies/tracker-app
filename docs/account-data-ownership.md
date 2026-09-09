@@ -8,6 +8,10 @@ Saved journal days, habit definitions/configurations/history, My Story phases/ev
 
 Drafts, ingestion attempts, search/cache state, delivery queues, upload reservations, device tokens, billing/entitlement projections, account job state and telemetry outboxes are deliberately excluded from export. They are deleted with the account. Global policy/runtime tables are neither exported nor deleted.
 
+Current-device cleanup uses account-scoped cache/state owners. Offline captures are persisted with an explicit account ID; legacy ownerless or malformed queue entries are quarantined and never replayed into a later account. New temporary Guided Life Setup recordings and generated share files are likewise account-tagged/scoped. Account deletion removes only the selected account's files; legacy ownerless recordings remain subject to the existing bounded stale-file cleanup, and files deliberately saved to Documents/Files are never removed.
+
+`account_export_generations` and `account_export_entries` are job-owned, export-excluded checkpoints. They are addressed through `job_id`, removed before their owning job during account deletion, and also reclaimed on reset, failure, expiry, or successful scratch cleanup. They never become part of the public archive schema.
+
 `days_fts` is a derived SQLite FTS index maintained by the existing day triggers; deleting `days` removes the matching index rows, and final verification checks the same index-to-day ownership join used by search. `storyBucketItems` remains a code alias of `story_plans`, not another store.
 
 ## Storage and providers

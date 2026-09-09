@@ -14,7 +14,7 @@ export type LifeSetupRecordingTake = {
   nativeUri: string | null;
 };
 
-type StoredNativePath = { uri: string; createdAt: number };
+type StoredNativePath = { uri: string; createdAt: number; ownerUserId: string | null };
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 type DocumentLike = Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
 
@@ -32,6 +32,7 @@ export type LifeSetupRecorderDependencies = {
   storage: StorageLike | null;
   document: DocumentLike | null;
   addNativeAppStateListener: ((listener: (active: boolean) => void) => Promise<PluginListenerHandle>) | null;
+  ownerUserId: () => string | null;
 };
 
 const NATIVE_PATHS_KEY = 'story.lifeSetup.tempAudio.v1';
@@ -84,6 +85,11 @@ function readRegisteredPaths(storage: StorageLike | null): StoredNativePath[] {
     const value = JSON.parse(storage.getItem(NATIVE_PATHS_KEY) ?? '[]');
     return Array.isArray(value)
       ? value.filter((item) => typeof item?.uri === 'string' && isFeatureOwnedNativePath(item.uri) && typeof item?.createdAt === 'number')
+        .map(item => ({
+          uri: item.uri,
+          createdAt: item.createdAt,
+          ownerUserId: typeof item.ownerUserId === 'string' && item.ownerUserId ? item.ownerUserId : null
+        }))
       : [];
   } catch { return []; }
 }
@@ -97,11 +103,16 @@ async function cleanupRegisteredPaths(args: {
   storage: StorageLike | null;
   shouldDelete: (item: StoredNativePath) => boolean;
   deleteNativeFile: LifeSetupRecorderDependencies['deleteNativeFile'];
+  canContinue?: () => boolean;
 }) {
   const paths = readRegisteredPaths(args.storage);
   const retained: StoredNativePath[] = [];
   const removed = new Set<string>();
   for (const item of paths) {
+    if (args.canContinue?.() === false) {
+      retained.push(item);
+      continue;
+    }
     if (!args.shouldDelete(item)) {
       retained.push(item);
       continue;
@@ -131,14 +142,18 @@ export async function cleanupStaleLifeSetupRecordings(overrides: Partial<LifeSet
   });
 }
 
-export async function cleanupAllLifeSetupRecordings(overrides: Partial<LifeSetupRecorderDependencies> = {}) {
+export async function cleanupAllLifeSetupRecordings(
+  ownerUserId: string,
+  overrides: Partial<LifeSetupRecorderDependencies> = {}
+) {
   const client = overrides.client ?? import.meta.client;
   const native = overrides.native ?? (client && isCapacitorNativeRuntime());
-  if (!client || !native) return;
+  if (!client || !native || !ownerUserId) return;
   await cleanupRegisteredPaths({
     storage: overrides.storage ?? defaultStorage(),
-    shouldDelete: () => true,
-    deleteNativeFile: overrides.deleteNativeFile ?? defaultDeleteNativeFile
+    shouldDelete: item => item.ownerUserId === ownerUserId,
+    deleteNativeFile: overrides.deleteNativeFile ?? defaultDeleteNativeFile,
+    canContinue: () => (overrides.ownerUserId?.() ?? ownerUserId) === ownerUserId
   });
 }
 
@@ -175,7 +190,8 @@ function resolveDependencies(overrides: Partial<LifeSetupRecorderDependencies>):
     revokeObjectURL: overrides.revokeObjectURL ?? URL.revokeObjectURL.bind(URL),
     storage: overrides.storage ?? defaultStorage(),
     document: overrides.document ?? (client && typeof document !== 'undefined' ? document : null),
-    addNativeAppStateListener: overrides.addNativeAppStateListener ?? (native ? defaultNativeAppStateListener : null)
+    addNativeAppStateListener: overrides.addNativeAppStateListener ?? (native ? defaultNativeAppStateListener : null),
+    ownerUserId: overrides.ownerUserId ?? (() => null)
   };
 }
 
@@ -218,10 +234,11 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
     }
   };
 
-  const registerNativePath = (uri: string) => {
+  const recordingOwners = new Map<number, string | null>();
+  const registerNativePath = (uri: string, ownerUserId: string | null) => {
     if (!isFeatureOwnedNativePath(uri)) return;
     const paths = readRegisteredPaths(dependencies.storage).filter((item) => item.uri !== uri);
-    paths.push({ uri, createdAt: dependencies.now() });
+    paths.push({ uri, createdAt: dependencies.now(), ownerUserId });
     writeRegisteredPaths(dependencies.storage, paths);
   };
 
@@ -233,13 +250,13 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
     } catch { /* retain registration for bounded startup cleanup */ }
   };
 
-  const normalizeResult = async (result: StopRecordingResult): Promise<LifeSetupRecordingTake> => {
+  const normalizeResult = async (result: StopRecordingResult, generation: number): Promise<LifeSetupRecordingTake> => {
     let blob = result.blob;
     const nativeUri = result.uri ?? null;
     const blobMime = blob?.type?.toLowerCase().split(';', 1)[0] ?? '';
     const mimeType = blobMime.startsWith('audio/') ? blobMime : (nativeUri ? mimeForUri(nativeUri) : null);
     if (!mimeType) throw new Error('The recording format is not supported. Please record again.');
-    if (nativeUri) registerNativePath(nativeUri);
+    if (nativeUri) registerNativePath(nativeUri, recordingOwners.get(generation) ?? null);
     if (!blob && nativeUri) {
       try {
         blob = new Blob([decodeBase64(await dependencies.readNativeFile(nativeUri))], { type: mimeType });
@@ -276,7 +293,7 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
   const settle = (result: StopRecordingResult, generation: number) => {
     if (settledResult?.generation === generation) return Promise.resolve(settledResult.take);
     if (settling?.generation === generation) return settling.promise;
-    const promise = normalizeResult(result).then(async (next) => {
+    const promise = normalizeResult(result, generation).then(async (next) => {
       if (generation !== operationGeneration || activeGeneration !== generation) {
         dependencies.revokeObjectURL(next.playbackUrl);
         if (next.nativeUri) await releaseNativePath(next.nativeUri);
@@ -287,6 +304,7 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
       status.value = 'stopped';
       return next;
     }).finally(() => {
+      recordingOwners.delete(generation);
       if (settling?.generation === generation) settling = null;
     });
     settling = { generation, promise };
@@ -340,6 +358,7 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
         clearTimer();
         operationGeneration += 1;
         activeGeneration = null;
+        recordingOwners.delete(generation);
         status.value = 'idle';
         error.value = event.message || 'Recording stopped unexpectedly.';
         void plugin.cancelRecording().catch(() => undefined);
@@ -366,19 +385,35 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
   const start = async () => {
     if (status.value === 'recording' || status.value === 'paused') return;
     const generation = ++operationGeneration;
+    recordingOwners.set(generation, dependencies.ownerUserId());
     activeGeneration = generation;
     error.value = null;
     await releaseTake();
-    if (generation !== operationGeneration) return;
+    if (generation !== operationGeneration) {
+      recordingOwners.delete(generation);
+      return;
+    }
     await removeListeners();
-    if (generation !== operationGeneration) return;
+    if (generation !== operationGeneration) {
+      recordingOwners.delete(generation);
+      return;
+    }
     try {
       const plugin = await dependencies.getRecorder();
-      if (generation !== operationGeneration) return;
+      if (generation !== operationGeneration) {
+        recordingOwners.delete(generation);
+        return;
+      }
       await ensureListeners(generation);
-      if (generation !== operationGeneration) return;
+      if (generation !== operationGeneration) {
+        recordingOwners.delete(generation);
+        return;
+      }
       const permission = await plugin.requestPermissions();
-      if (generation !== operationGeneration) return;
+      if (generation !== operationGeneration) {
+        recordingOwners.delete(generation);
+        return;
+      }
       if (permission.recordAudio !== 'granted') throw new Error('Microphone access was denied. You can still use Write.');
       accumulatedActiveMs = 0;
       activeStartedAt = dependencies.now();
@@ -386,12 +421,14 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
       await plugin.startRecording(dependencies.native ? { bitRate: 8_000, sampleRate: 44_100 } : undefined);
       if (generation !== operationGeneration) {
         await plugin.cancelRecording().catch(() => undefined);
+        recordingOwners.delete(generation);
         return;
       }
       status.value = 'recording';
       timer = dependencies.setInterval(tick, 250);
       tick();
     } catch (reason: any) {
+      recordingOwners.delete(generation);
       if (generation !== operationGeneration) return;
       activeGeneration = null;
       status.value = 'idle';
@@ -443,6 +480,7 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
         }
         return null;
       } finally {
+        recordingOwners.delete(generation);
         if (stopping === operation) stopping = null;
       }
     })();
@@ -451,8 +489,11 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
   }
 
   const cancel = async () => {
+    const generation = activeGeneration;
+    const hasPendingStop = !!stopping;
     operationGeneration += 1;
     activeGeneration = null;
+    if (generation != null && !hasPendingStop) recordingOwners.delete(generation);
     clearTimer();
     const shouldCancelPlugin = status.value === 'recording' || status.value === 'paused' || !!stopping;
     status.value = 'idle';
@@ -463,14 +504,19 @@ export function createLifeSetupRecorderController(overrides: Partial<LifeSetupRe
   };
 
   const discardTake = async () => {
+    const generation = activeGeneration;
     operationGeneration += 1;
     activeGeneration = null;
+    if (generation != null) recordingOwners.delete(generation);
     await releaseTake();
   };
 
   const teardown = async (options: { keepTake?: boolean } = {}) => {
+    const generation = activeGeneration;
+    const hasPendingStop = !!stopping;
     operationGeneration += 1;
     activeGeneration = null;
+    if (generation != null && !hasPendingStop) recordingOwners.delete(generation);
     clearTimer();
     const shouldCancelPlugin = status.value === 'recording' || status.value === 'paused' || !!stopping;
     status.value = 'idle';
@@ -498,7 +544,6 @@ export function useLifeSetupRecorder(options: {
   user?: Ref<{ id?: string } | null>;
   registerLifecycle?: boolean;
 } = {}) {
-  const controller = createLifeSetupRecorderController(options.dependencies);
   const user: Ref<unknown> = options.user ?? useSupabaseUser();
   const accountId = (value: unknown) => {
     if (!value || typeof value !== 'object') return null;
@@ -506,6 +551,10 @@ export function useLifeSetupRecorder(options: {
     const id = typeof candidate.sub === 'string' ? candidate.sub : typeof candidate.id === 'string' ? candidate.id : null;
     return id?.trim() || null;
   };
+  const controller = createLifeSetupRecorderController({
+    ...options.dependencies,
+    ownerUserId: options.dependencies?.ownerUserId ?? (() => accountId(user.value))
+  });
   watch(user, (current, previous) => {
     const previousId = accountId(previous);
     if (previousId && accountId(current) !== previousId) void controller.teardown();

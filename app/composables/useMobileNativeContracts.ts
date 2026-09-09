@@ -1,6 +1,5 @@
 import type { PluginListenerHandle } from '@capacitor/core'
 import type { NativeHapticImpactStyle, PushRegistrationResult } from './useNativeCapabilities'
-import { currentAccountClientEpoch } from '~/utils/accountDeletionClient'
 
 type OfflineCaptureKind = 'today-journal' | 'today-status' | 'habit-tick'
 
@@ -36,7 +35,15 @@ export const parseOwnedOfflineCaptureQueue = (raw: string | null, ownerUserId: s
   try {
     const parsed = JSON.parse(raw) as Partial<StoredOfflineCaptureQueue>
     if (parsed?.ownerUserId !== ownerUserId || !Array.isArray(parsed.items)) return []
-    return parsed.items as OfflineCaptureItem[]
+    return parsed.items.filter((item): item is OfflineCaptureItem => {
+      if (!item || typeof item !== 'object') return false
+      const value = item as Partial<OfflineCaptureItem>
+      return typeof value.id === 'string' && value.id.length > 0
+        && ['today-journal', 'today-status', 'habit-tick'].includes(String(value.kind))
+        && !!value.payload && typeof value.payload === 'object' && !Array.isArray(value.payload)
+        && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
+        && Number.isInteger(value.attempts) && Number(value.attempts) >= 0
+    })
   } catch {
     return []
   }
@@ -209,25 +216,43 @@ export function useOfflineCaptureQueue() {
     const current = user.value as { id?: string; sub?: string } | null
     return current?.id || current?.sub || null
   }
-  const ownerUserId = currentUserId()
-  const ownerEpoch = currentAccountClientEpoch()
   const queue = useState<OfflineCaptureItem[]>('mobile.offlineCapture.queue', () => [])
   const queueOwner = useState<string | null>('mobile.offlineCapture.queue.owner', () => null)
-  if (queueOwner.value !== ownerUserId) {
+  // Bind each composable instance to the first authenticated owner it sees.
+  // Shared Nuxt state may switch to a later account, but a component retained
+  // from A must never gain authority to read or mutate B's queue.
+  let instanceOwnerUserId = currentUserId()
+  const syncOwner = (ownerUserId = currentUserId()) => {
+    if (queueOwner.value === ownerUserId) return ownerUserId
     queue.value = readStoredQueue(ownerUserId)
     queueOwner.value = ownerUserId
+    return ownerUserId
+  }
+  syncOwner()
+  watch(() => currentUserId(), ownerUserId => syncOwner(ownerUserId))
+
+  const operationOwner = () => {
+    const ownerUserId = currentUserId()
+    syncOwner(ownerUserId)
+    if (!instanceOwnerUserId && ownerUserId) instanceOwnerUserId = ownerUserId
+    return ownerUserId && ownerUserId === instanceOwnerUserId && queueOwner.value === ownerUserId
+      ? ownerUserId
+      : null
+  }
+  const persist = (ownerUserId: string) => {
+    if (operationOwner() === ownerUserId) writeStoredQueue(ownerUserId, queue.value)
   }
 
-  const ownsCurrentAccount = () => Boolean(ownerUserId)
-    && currentUserId() === ownerUserId
-    && currentAccountClientEpoch() === ownerEpoch
-    && queueOwner.value === ownerUserId
-  const persist = () => {
-    if (ownerUserId && ownsCurrentAccount()) writeStoredQueue(ownerUserId, queue.value)
-  }
+  const visibleQueue = computed(() => {
+    const ownerUserId = syncOwner()
+    return ownerUserId && ownerUserId === instanceOwnerUserId && queueOwner.value === ownerUserId
+      ? queue.value
+      : []
+  })
 
   const enqueue = (input: CaptureInput) => {
-    if (!ownsCurrentAccount()) return null
+    const ownerUserId = operationOwner()
+    if (!ownerUserId) return null
     const item: OfflineCaptureItem = {
       id: createQueueItemId(),
       kind: input.kind,
@@ -236,33 +261,36 @@ export function useOfflineCaptureQueue() {
       attempts: 0
     }
     queue.value = [...queue.value, item]
-    persist()
+    persist(ownerUserId)
     return item
   }
 
   const remove = (id: string) => {
-    if (!ownsCurrentAccount()) return
+    const ownerUserId = operationOwner()
+    if (!ownerUserId) return
     queue.value = queue.value.filter((item) => item.id !== id)
-    persist()
+    persist(ownerUserId)
   }
 
   const markAttempted = (id: string) => {
-    if (!ownsCurrentAccount()) return
+    const ownerUserId = operationOwner()
+    if (!ownerUserId) return
     queue.value = queue.value.map((item) => item.id === id
       ? { ...item, attempts: item.attempts + 1 }
       : item)
-    persist()
+    persist(ownerUserId)
   }
 
   const clear = () => {
-    if (!ownsCurrentAccount()) return
+    const ownerUserId = operationOwner()
+    if (!ownerUserId) return
     queue.value = []
-    persist()
+    persist(ownerUserId)
   }
 
   return {
-    queue: readonly(queue),
-    pendingCount: computed(() => queue.value.length),
+    queue: readonly(visibleQueue),
+    pendingCount: computed(() => visibleQueue.value.length),
     enqueue,
     remove,
     markAttempted,

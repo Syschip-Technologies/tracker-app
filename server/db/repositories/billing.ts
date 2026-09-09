@@ -558,9 +558,16 @@ export async function insertActiveMappedWebhookInboxEvent(event: Omit<WebhookInb
       COALESCE((SELECT json_group_array(app_user_id) FROM (
         SELECT app_user_id FROM active_identities ORDER BY app_user_id
       )),'[]'),owner.user_id,${event.productId},${metadataJson},'pending',0,${now},${now},${now}
-    FROM owner
+    FROM owner WHERE true
     ON CONFLICT(provider,project_id,environment,event_id) DO NOTHING`);
-  const row = await db.select().from(billingWebhookInbox).where(eq(billingWebhookInbox.id, id)).get();
+  const row = await db.select({
+    id: billingWebhookInbox.id,
+    status: billingWebhookInbox.status,
+    createdAt: billingWebhookInbox.createdAt
+  }).from(billingWebhookInbox).innerJoin(accountLifecycle, and(
+    eq(accountLifecycle.userId, billingWebhookInbox.userId),
+    eq(accountLifecycle.state, 'active')
+  )).where(eq(billingWebhookInbox.id, id)).get();
   if (!row) return null;
   return { id, status: row.status, duplicate: row.createdAt !== now };
 }

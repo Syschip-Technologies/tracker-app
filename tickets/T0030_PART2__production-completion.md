@@ -1,6 +1,6 @@
 # T0030 Part 2 — Complete export reliability and account-erasure integration
 
-Status: Ready for implementation. This is a continuation of T0030, not a redesign.
+Status: Implemented. Repository completion is established by the focused suites below; production enablement remains gated by the human release qualification steps.
 
 ## Objective
 

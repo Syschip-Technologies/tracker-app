@@ -803,20 +803,26 @@ export const expectedSchema = {
   account_export_generations: {
     columns: ['job_id','generation','snapshot_sealed_at','plan_cursor_json','progress_at','scratch_expires_at','entry_count','central_offset','central_size','created_at'],
     createSql: `CREATE TABLE account_export_generations (
-      job_id TEXT NOT NULL, generation INTEGER NOT NULL, snapshot_sealed_at TEXT, plan_cursor_json TEXT,
-      progress_at TEXT NOT NULL, scratch_expires_at TEXT NOT NULL, entry_count INTEGER,
-      central_offset INTEGER, central_size INTEGER, created_at TEXT NOT NULL,
+      job_id TEXT NOT NULL REFERENCES account_export_jobs(id) ON DELETE CASCADE, generation INTEGER NOT NULL, snapshot_sealed_at TEXT, plan_cursor_json TEXT,
+      progress_at TEXT NOT NULL, scratch_expires_at TEXT NOT NULL,
+      entry_count INTEGER CHECK (entry_count IS NULL OR entry_count >= 0),
+      central_offset INTEGER CHECK (central_offset IS NULL OR central_offset >= 0),
+      central_size INTEGER CHECK (central_size IS NULL OR central_size >= 0), created_at TEXT NOT NULL,
       PRIMARY KEY (job_id,generation)
     )`
   },
   account_export_entries: {
     columns: ['job_id','generation','entry_index','path','byte_size','crc32','local_offset','central_offset','source_kind','source_ref','created_at'],
     createSql: `CREATE TABLE account_export_entries (
-      job_id TEXT NOT NULL, generation INTEGER NOT NULL, entry_index INTEGER NOT NULL,
-      path TEXT NOT NULL, byte_size INTEGER NOT NULL, crc32 INTEGER NOT NULL,
-      local_offset INTEGER NOT NULL, central_offset INTEGER NOT NULL,
-      source_kind TEXT NOT NULL, source_ref TEXT NOT NULL, created_at TEXT NOT NULL,
-      PRIMARY KEY (job_id,generation,entry_index)
+      job_id TEXT NOT NULL, generation INTEGER NOT NULL,
+      entry_index INTEGER NOT NULL CHECK (entry_index >= 0),
+      path TEXT NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size >= 0), crc32 INTEGER NOT NULL,
+      local_offset INTEGER NOT NULL CHECK (local_offset >= 0),
+      central_offset INTEGER NOT NULL CHECK (central_offset >= 0),
+      source_kind TEXT NOT NULL CHECK (source_kind IN ('artifact','media')),
+      source_ref TEXT NOT NULL, created_at TEXT NOT NULL,
+      PRIMARY KEY (job_id,generation,entry_index),
+      FOREIGN KEY (job_id,generation) REFERENCES account_export_generations(job_id,generation) ON DELETE CASCADE
     )`
   },
   account_deletion_challenges: {
@@ -922,6 +928,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_account_exports_user_created ON account_export_jobs(user_id,created_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_path ON account_export_artifacts(pathname)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_artifact_sequence ON account_export_artifacts(job_id,generation,document_path,sequence)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_export_artifact_local ON account_export_artifacts(job_id,generation,document_path,local_offset)`,
   `CREATE INDEX IF NOT EXISTS idx_account_export_pins_pathname ON account_export_media_pins(pathname,expires_at)`,
   `CREATE INDEX IF NOT EXISTS idx_account_export_pins_job_media ON account_export_media_pins(job_id,generation,media_id)`,
   `CREATE INDEX IF NOT EXISTS idx_account_export_generations_progress ON account_export_generations(progress_at,scratch_expires_at)`,

@@ -16,6 +16,8 @@ type BlobHeadResult = {
 type BlobRange = {
   offset: number;
   length: number;
+  signal?: AbortSignal;
+  requireBounded?: boolean;
 };
 
 type BlobRangeReadResult = {
@@ -212,6 +214,7 @@ async function readBlobRangeViaRemoteR2(
   const start = range.offset;
   const end = range.offset + range.length - 1;
   const response = await fetchRemoteR2(pathname, {
+    signal: range.signal,
     headers: {
       Range: `bytes=${start}-${end}`
     }
@@ -223,14 +226,26 @@ async function readBlobRangeViaRemoteR2(
   if (response.status === 404) {
     return null;
   }
-  if (response.status !== 206 && !response.ok) {
+  if (response.status !== 206) {
+    await response.body?.cancel().catch(() => undefined);
     throw new Error(`Remote R2 range read failed: ${response.status} ${response.statusText}`);
+  }
+  const contentRange = response.headers.get('content-range');
+  const match = /^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(contentRange || '');
+  if (!match || Number(match[1]) !== start || Number(match[2]) !== end) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error('Remote R2 returned an invalid byte range');
+  }
+  const declaredLength = response.headers.get('content-length');
+  if (declaredLength && Number(declaredLength) !== range.length) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error('Remote R2 returned an invalid range length');
   }
 
   return {
-    body: await response.arrayBuffer(),
+    body: response.body ?? new ArrayBuffer(0),
     contentType: response.headers.get('content-type') || fallbackContentType || 'application/octet-stream',
-    size: Number.parseInt(response.headers.get('content-length') || '', 10) || range.length
+    size: range.length
   };
 }
 
@@ -287,7 +302,9 @@ export async function readMediaBlobRange(
 ): Promise<BlobRangeReadResult | null> {
   const normalizedRange = {
     offset: Math.max(0, Math.floor(range.offset)),
-    length: Math.max(0, Math.floor(range.length))
+    length: Math.max(0, Math.floor(range.length)),
+    signal: range.signal,
+    requireBounded: range.requireBounded
   };
 
   if (normalizedRange.length <= 0) {
@@ -308,6 +325,8 @@ export async function readMediaBlobRange(
     return remoteResult;
   }
 
+  if (range.requireBounded) throw new Error('bounded_blob_range_unavailable');
+
   // Last-resort compatibility for non-R2 blob drivers used in tests/dev.
   const file = await readMediaBlob(pathname, fallbackContentType);
   if (!file) {
@@ -320,4 +339,8 @@ export async function readMediaBlobRange(
     contentType: file.contentType,
     size: body.byteLength
   };
+}
+
+export function hasRemoteR2BlobSupport() {
+  return Boolean(resolveRemoteR2Config());
 }

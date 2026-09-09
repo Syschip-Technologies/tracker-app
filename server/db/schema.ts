@@ -1,5 +1,5 @@
-import { sqliteTable, text, primaryKey, integer, real, index, uniqueIndex, foreignKey } from 'drizzle-orm/sqlite-core';
-import { relations } from 'drizzle-orm';
+import { sqliteTable, text, primaryKey, integer, real, index, uniqueIndex, foreignKey, check } from 'drizzle-orm/sqlite-core';
+import { relations, sql } from 'drizzle-orm';
 
 export const habits = sqliteTable('habits', {
   id: text('id').notNull(),
@@ -785,7 +785,9 @@ export const accountExportArtifacts = sqliteTable('account_export_artifacts', {
   localOffset: integer('local_offset'),
   createdAt: text('created_at').notNull()
 }, (table) => ({
-  pk: primaryKey({ columns: [table.jobId, table.generation, table.artifactKey] })
+  pk: primaryKey({ columns: [table.jobId, table.generation, table.artifactKey] }),
+  localOffsetIdx: index('idx_account_export_artifact_local')
+    .on(table.jobId, table.generation, table.documentPath, table.localOffset)
 }));
 
 export const accountExportParts = sqliteTable('account_export_parts', {
@@ -820,7 +822,7 @@ export const accountExportMediaPins = sqliteTable('account_export_media_pins', {
 }));
 
 export const accountExportGenerations = sqliteTable('account_export_generations', {
-  jobId: text('job_id').notNull(),
+  jobId: text('job_id').notNull().references(() => accountExportJobs.id, { onDelete: 'cascade' }),
   generation: integer('generation').notNull(),
   snapshotSealedAt: text('snapshot_sealed_at'),
   planCursorJson: text('plan_cursor_json'),
@@ -832,7 +834,10 @@ export const accountExportGenerations = sqliteTable('account_export_generations'
   createdAt: text('created_at').notNull()
 }, (table) => ({
   pk: primaryKey({ columns: [table.jobId, table.generation] }),
-  progressIdx: index('idx_account_export_generations_progress').on(table.progressAt, table.scratchExpiresAt)
+  progressIdx: index('idx_account_export_generations_progress').on(table.progressAt, table.scratchExpiresAt),
+  entryCountCheck: check('account_export_generations_entry_count_check', sql`${table.entryCount} IS NULL OR ${table.entryCount} >= 0`),
+  centralOffsetCheck: check('account_export_generations_central_offset_check', sql`${table.centralOffset} IS NULL OR ${table.centralOffset} >= 0`),
+  centralSizeCheck: check('account_export_generations_central_size_check', sql`${table.centralSize} IS NULL OR ${table.centralSize} >= 0`)
 }));
 
 export const accountExportEntries = sqliteTable('account_export_entries', {
@@ -849,9 +854,18 @@ export const accountExportEntries = sqliteTable('account_export_entries', {
   createdAt: text('created_at').notNull()
 }, (table) => ({
   pk: primaryKey({ columns: [table.jobId, table.generation, table.entryIndex] }),
+  generationFk: foreignKey({
+    columns: [table.jobId, table.generation],
+    foreignColumns: [accountExportGenerations.jobId, accountExportGenerations.generation]
+  }).onDelete('cascade'),
   pathIdx: uniqueIndex('idx_account_export_entries_path').on(table.jobId, table.generation, table.path),
   localOffsetIdx: index('idx_account_export_entries_local').on(table.jobId, table.generation, table.localOffset),
-  centralOffsetIdx: index('idx_account_export_entries_central').on(table.jobId, table.generation, table.centralOffset)
+  centralOffsetIdx: index('idx_account_export_entries_central').on(table.jobId, table.generation, table.centralOffset),
+  entryIndexCheck: check('account_export_entries_entry_index_check', sql`${table.entryIndex} >= 0`),
+  byteSizeCheck: check('account_export_entries_byte_size_check', sql`${table.byteSize} >= 0`),
+  localOffsetCheck: check('account_export_entries_local_offset_check', sql`${table.localOffset} >= 0`),
+  centralOffsetCheck: check('account_export_entries_central_offset_check', sql`${table.centralOffset} >= 0`),
+  sourceKindCheck: check('account_export_entries_source_kind_check', sql`${table.sourceKind} IN ('artifact','media')`)
 }));
 
 export const accountDeletionChallenges = sqliteTable('account_deletion_challenges', {
