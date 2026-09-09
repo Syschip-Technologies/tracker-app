@@ -37,6 +37,8 @@
     "account_lifecycle": "retain-until-tombstone-retirement",
     "account_export_jobs": "delete-export-state",
     "account_export_artifacts": "delete-export-state",
+    "account_export_entries": "delete-export-state",
+    "account_export_generations": "delete-export-state",
     "account_export_parts": "delete-export-state",
     "account_export_media_pins": "delete-export-state",
     "account_deletion_challenges": "delete-temporary",

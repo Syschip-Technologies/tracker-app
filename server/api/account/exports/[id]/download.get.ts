@@ -1,4 +1,4 @@
-import { createError, getHeader } from 'h3';
+import { createError, defineEventHandler, getHeader, getRouterParam } from 'h3';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { getOwnedExportJob } from '~~/server/db/repositories/accountExports';
 import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
@@ -53,24 +53,54 @@ export default defineEventHandler(async (event) => {
   let checkedAt = Date.now();
   let checkedBytes = 0;
   const pathname = job.archivePathname;
+  const generation = job.generation;
+  const transfer = new AbortController();
+  const requestSignal = event.web?.request?.signal;
+  const abortTransfer = () => transfer.abort(requestSignal?.reason);
+  const abortOnResponseClose = () => transfer.abort(new Error('export_download_closed'));
+  const detachAbortListeners = () => {
+    requestSignal?.removeEventListener('abort', abortTransfer);
+    event.node.res.removeListener('close', abortOnResponseClose);
+  };
+  requestSignal?.addEventListener('abort', abortTransfer, { once: true });
+  event.node.res.once('close', abortOnResponseClose);
+  const assertAccess = async () => {
+    if (transfer.signal.aborted) throw transfer.signal.reason ?? new Error('export_download_closed');
+    const [lifecycle, fresh] = await Promise.all([
+      getAccountLifecycle(userId),
+      getOwnedExportJob(userId, id)
+    ]);
+    if (lifecycle?.state !== 'active' || fresh?.state !== 'ready'
+      || fresh.generation !== generation || fresh.archivePathname !== pathname
+      || !fresh.expiresAt || fresh.expiresAt <= nowIso()) {
+      throw new Error('export_access_revoked');
+    }
+    checkedAt = Date.now();
+    checkedBytes = 0;
+  };
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
-      if (offset > parsed.end) return controller.close();
+      if (offset > parsed.end) {
+        detachAbortListeners();
+        return controller.close();
+      }
       if (checkedBytes >= RECHECK_BYTES || Date.now() - checkedAt >= RECHECK_MS) {
-        const lifecycle = await getAccountLifecycle(userId);
-        const fresh = await getOwnedExportJob(userId, id);
-        if (lifecycle?.state !== 'active' || fresh?.state !== 'ready' || !fresh.expiresAt || fresh.expiresAt <= nowIso()) {
-          return controller.error(new Error('export_access_revoked'));
-        }
-        checkedAt = Date.now();
-        checkedBytes = 0;
+        try { await assertAccess(); } catch (error) { return controller.error(error); }
       }
       const requested = Math.min(STREAM_CHUNK_BYTES, parsed.end - offset + 1);
-      const bytes = await getAccountArchiveStorage().readRange(pathname, offset, requested);
+      const readStartedAt = Date.now();
+      const bytes = await getAccountArchiveStorage().readRange(pathname, offset, requested, transfer.signal);
       if (!bytes || bytes.byteLength !== requested) return controller.error(new Error('export_storage_unavailable'));
+      if (Date.now() - checkedAt >= RECHECK_MS || Date.now() - readStartedAt >= RECHECK_MS) {
+        try { await assertAccess(); } catch (error) { return controller.error(error); }
+      }
       offset += bytes.byteLength;
       checkedBytes += bytes.byteLength;
       controller.enqueue(bytes);
+    },
+    cancel(reason) {
+      transfer.abort(reason ?? new Error('export_download_cancelled'));
+      detachAbortListeners();
     }
   });
   return new Response(stream, { status: parsed.partial ? 206 : 200, headers });

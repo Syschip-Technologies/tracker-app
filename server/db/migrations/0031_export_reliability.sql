@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS account_export_generations (
-  job_id TEXT NOT NULL,
+  job_id TEXT NOT NULL REFERENCES account_export_jobs(id) ON DELETE CASCADE,
   generation INTEGER NOT NULL,
   snapshot_sealed_at TEXT,
   plan_cursor_json TEXT,
@@ -26,7 +26,9 @@ CREATE TABLE IF NOT EXISTS account_export_entries (
   source_kind TEXT NOT NULL CHECK (source_kind IN ('artifact','media')),
   source_ref TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  PRIMARY KEY (job_id,generation,entry_index)
+  PRIMARY KEY (job_id,generation,entry_index),
+  FOREIGN KEY (job_id,generation)
+    REFERENCES account_export_generations(job_id,generation) ON DELETE CASCADE
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_account_export_entries_path
   ON account_export_entries(job_id,generation,path);
@@ -49,3 +51,5 @@ BEGIN SELECT RAISE(ABORT,'export_job_inactive'); END;
 
 CREATE INDEX IF NOT EXISTS idx_account_export_pins_job_media
   ON account_export_media_pins(job_id,generation,media_id);
+CREATE INDEX IF NOT EXISTS idx_account_export_artifact_local
+  ON account_export_artifacts(job_id,generation,document_path,local_offset);

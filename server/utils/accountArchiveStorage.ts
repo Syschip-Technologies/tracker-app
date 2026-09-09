@@ -1,6 +1,6 @@
 import { blob } from 'hub:blob';
 import { createError } from 'h3';
-import { headMediaBlob, readMediaBlobRange } from './blobMedia';
+import { hasRemoteR2BlobSupport, headMediaBlob, readMediaBlobRange } from './blobMedia';
 
 export type ArchiveObjectHead = { size: number; contentType: string };
 export type ArchiveUploadedPart = { partNumber: number; etag: string };
@@ -8,7 +8,7 @@ export type ArchiveUploadedPart = { partNumber: number; etag: string };
 export type AccountArchiveStorage = {
   put(pathname: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<ArchiveObjectHead>;
   head(pathname: string): Promise<ArchiveObjectHead | null>;
-  readRange(pathname: string, offset: number, length: number): Promise<Uint8Array | null>;
+  readRange(pathname: string, offset: number, length: number, signal?: AbortSignal): Promise<Uint8Array | null>;
   delete(pathname: string): Promise<void>;
   listPrefix(prefix: string, cursor?: string | null, limit?: number): Promise<{ paths: string[]; cursor: string | null }>;
   createMultipart(pathname: string, contentType: string): Promise<string>;
@@ -63,6 +63,16 @@ function toReadableStream(chunks: AsyncIterable<Uint8Array>) {
   });
 }
 
+async function* exactLengthChunks(chunks: AsyncIterable<Uint8Array>, byteSize: number) {
+  let written = 0;
+  for await (const chunk of chunks) {
+    written += chunk.byteLength;
+    if (written > byteSize) throw new Error('archive_source_size_mismatch');
+    yield chunk;
+  }
+  if (written !== byteSize) throw new Error('archive_source_size_mismatch');
+}
+
 function toFixedLengthStream(chunks: AsyncIterable<Uint8Array>, byteSize: number) {
   const FixedLengthStream = (globalThis as any).FixedLengthStream as
     | (new (expectedLength: number) => { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> })
@@ -109,6 +119,53 @@ async function collectStagedObject(chunks: AsyncIterable<Uint8Array>) {
   return result;
 }
 
+async function readExactBody(body: BodyInit, expectedLength: number, signal: AbortSignal) {
+  if (body instanceof ArrayBuffer) {
+    if (body.byteLength !== expectedLength) throw new Error('archive_storage_range_mismatch');
+    return new Uint8Array(body);
+  }
+  if (ArrayBuffer.isView(body)) {
+    if (body.byteLength !== expectedLength) throw new Error('archive_storage_range_mismatch');
+    return new Uint8Array(body.buffer, body.byteOffset, body.byteLength).slice();
+  }
+  const reader = new Response(body).body?.getReader();
+  if (!reader) throw new Error('archive_storage_body_unavailable');
+  const output = new Uint8Array(expectedLength);
+  let offset = 0;
+  const cancel = () => { void reader.cancel(signal.reason).catch(() => undefined); };
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    if (signal.aborted) {
+      await reader.cancel(signal.reason).catch(() => undefined);
+      throw signal.reason ?? new Error('archive_storage_aborted');
+    }
+    while (offset < expectedLength) {
+      if (signal.aborted) throw signal.reason ?? new Error('archive_storage_aborted');
+      const { done, value } = await reader.read();
+      if (signal.aborted) throw signal.reason ?? new Error('archive_storage_aborted');
+      if (done) break;
+      if (offset + value.byteLength > expectedLength) {
+        await reader.cancel('archive_storage_range_overrun').catch(() => undefined);
+        throw new Error('archive_storage_range_mismatch');
+      }
+      output.set(value, offset);
+      offset += value.byteLength;
+    }
+    if (signal.aborted) throw signal.reason ?? new Error('archive_storage_aborted');
+    if (offset !== expectedLength) throw new Error('archive_storage_range_mismatch');
+    const trailing = await reader.read();
+    if (signal.aborted) throw signal.reason ?? new Error('archive_storage_aborted');
+    if (!trailing.done && trailing.value.byteLength) {
+      await reader.cancel('archive_storage_range_overrun').catch(() => undefined);
+      throw new Error('archive_storage_range_mismatch');
+    }
+    return output;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    reader.releaseLock();
+  }
+}
+
 const productionStorage: AccountArchiveStorage = {
   async put(pathname, chunks, contentType) {
     // Snapshot fragments are deliberately capped at 2 MiB. Supplying a fixed-size
@@ -134,17 +191,26 @@ const productionStorage: AccountArchiveStorage = {
   async head(pathname) {
     return await withDeadline(headMediaBlob(pathname), 'head');
   },
-  async readRange(pathname, offset, length) {
-    const result = await withDeadline(
-      readMediaBlobRange(pathname, 'application/octet-stream', { offset, length }),
-      'read'
-    );
-    if (!result) return null;
-    if (result.body instanceof ArrayBuffer) return new Uint8Array(result.body);
-    if (ArrayBuffer.isView(result.body)) {
-      return new Uint8Array(result.body.buffer, result.body.byteOffset, result.body.byteLength);
+  async readRange(pathname, offset, length, externalSignal) {
+    const controller = new AbortController();
+    const forwardAbort = () => controller.abort(externalSignal?.reason);
+    if (externalSignal?.aborted) forwardAbort();
+    else externalSignal?.addEventListener('abort', forwardAbort, { once: true });
+    try {
+      return await withDeadline((async () => {
+        const result = await readMediaBlobRange(pathname, 'application/octet-stream', {
+          offset, length, signal: controller.signal, requireBounded: true
+        });
+        if (!result) return null;
+        return await readExactBody(result.body, length, controller.signal);
+      })(), 'read').catch((error) => {
+        controller.abort(error);
+        throw error;
+      });
+    } finally {
+      externalSignal?.removeEventListener('abort', forwardAbort);
+      controller.abort(new Error('archive_storage_read_finished'));
     }
-    return new Uint8Array(await new Response(result.body).arrayBuffer());
   },
   async delete(pathname) {
     const bucket = nativeBucket();
@@ -190,11 +256,12 @@ const productionStorage: AccountArchiveStorage = {
       STORAGE_TIMEOUT_MS,
       Math.ceil(byteSize / (1024 * 1024)) * 2_000
     ));
-    const fixed = bucket ? toFixedLengthStream(chunks, byteSize) : null;
+    const validatedChunks = exactLengthChunks(chunks, byteSize);
+    const fixed = bucket ? toFixedLengthStream(validatedChunks, byteSize) : null;
     let result: any;
     try {
       const uploaded = withDeadline(
-        Promise.resolve().then(() => upload.uploadPart(partNumber, fixed?.body ?? toReadableStream(chunks))),
+        Promise.resolve().then(() => upload.uploadPart(partNumber, fixed?.body ?? toReadableStream(validatedChunks))),
         'multipart_part',
         timeoutMs
       );
@@ -242,7 +309,8 @@ export function setAccountArchiveStorageForTesting(storage: AccountArchiveStorag
 export function assertAccountArchiveDeletionCapabilities() {
   if (testStorage) return;
   const bucket = nativeBucket();
-  if (!bucket?.list || !bucket?.delete || !bucket?.resumeMultipartUpload) {
+  const nativeReady = Boolean(bucket?.list && bucket?.delete && bucket?.resumeMultipartUpload);
+  if (!nativeReady && !hasRemoteR2BlobSupport()) {
     throw createError({ statusCode: 503, statusMessage: 'Account deletion storage is not configured' });
   }
 }
@@ -250,8 +318,9 @@ export function assertAccountArchiveDeletionCapabilities() {
 export function assertAccountArchiveExportCapabilities() {
   if (testStorage) return;
   const bucket = nativeBucket();
-  if ((!bucket?.put || !bucket?.head || !bucket?.get || !bucket?.list
-    || !bucket?.createMultipartUpload || !bucket?.resumeMultipartUpload || !bucket?.delete)) {
+  const nativeReady = Boolean(bucket?.put && bucket?.head && bucket?.get && bucket?.list
+    && bucket?.createMultipartUpload && bucket?.resumeMultipartUpload && bucket?.delete);
+  if (!nativeReady && !hasRemoteR2BlobSupport()) {
     throw createError({ statusCode: 503, statusMessage: 'Account export storage is not configured' });
   }
 }

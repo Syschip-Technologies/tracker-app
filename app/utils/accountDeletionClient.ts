@@ -1,4 +1,5 @@
 import { cleanupAllLifeSetupRecordings } from '~/composables/useLifeSetupRecorder';
+import { userPreferencesSchema } from '~~/lib/domain/userPreferences';
 
 const GLOBAL_PRIVATE_KEYS = new Set([
   'tracker.mobile.offline.capture.queue.v1',
@@ -92,26 +93,67 @@ export function isAuthoritativeMissingAccountError(error: unknown) {
     && /(not found|does not exist)/.test(message);
 }
 
-function redactedPrivateState(key: string, value: unknown): unknown {
+const EMPTY_ARRAY_STATE_KEYS = new Set([
+  'billing_offers', 'habits.api.items', 'journal.scope.availableYears', 'journal:cachedRanges',
+  'mobile.offlineCapture.queue', 'mobile.settings.status-deleted-options',
+  'reminder_schedules', 'story.events', 'story.phases'
+]);
+const EMPTY_OBJECT_STATE_KEYS = new Set([
+  'habits.entries.map', 'habits.entries.lastFetchedByHabit',
+  'habits.entries.lastLocalMutationByHabit', 'habits.entries.loadedRanges',
+  'habits.entries.fullyLoaded', 'journal.mobile-month-summaries.state'
+]);
+const FALSE_STATE_KEYS = new Set([
+  'billing_acquisition_offer_open', 'billing_catalog_loading', 'billing_loading',
+  'billing_contextual_paywall_open',
+  'billing_pending_purchase', 'billing_purchasing', 'billing_restoring',
+  'habits.addHabit.hasEntries', 'habits.addHabit.open', 'habits.manager.open',
+  'habits.api.hasLoaded', 'habits.api.loading', 'home.loading', 'home.ready',
+  'journal.scope.contentLoading',
+  'journal.mobile-month-summaries.ready', 'journal:loading', 'journal:ready',
+  'mobile.settings.status-saving', 'native.push.registering', 'story.loading',
+  'story.ready', 'reminders_loading', 'user.preferences.applying',
+  'user.preferences.dirty', 'user.preferences.fetching', 'user.preferences.hydrated',
+  'user.preferences.pendingServerPush', 'user.preferences.saving'
+]);
+const ZERO_STATE_KEYS = new Set([
+  'habits.addHabit.requestRevision', 'habits.mobile.detail.closeRevision',
+  'habits.api.lastLocalMutationAt', 'habits.api.mutationsInFlight',
+  'habits.entries.pending', 'user.preferences.writeSeq'
+]);
+const EMPTY_STRING_STATE_KEYS = new Set([
+  'auth:draft-email', 'journal.editDayInput', 'journal.mobile-browse.user',
+  'journal.mobile-month-summaries.user'
+]);
+
+function resetPrivateState(key: string): unknown {
   if (key === 'journal:data') return { version: 1, days: [], habits: [] };
   if (key === 'journal:meta') return { earliestDate: null, yearsWithEntries: [] };
-  if (key.startsWith('account-data-export-status:') || key === 'billing_status' || key === 'home.payload') return null;
-  if (key === 'journal.mobile-month-summaries.state'
-    || key.endsWith('.map') || key.includes('.chart.') || key.endsWith('ByHabit')
-    || key.endsWith('.loadedRanges') || key.endsWith('.fullyLoaded')) return {};
-  if (Array.isArray(value)) return [];
-  if (value === null || value === undefined) return null;
-  if (typeof value === 'string') return '';
-  if (typeof value === 'number') return 0;
-  if (typeof value === 'boolean') return false;
-  if (typeof value !== 'object') return null;
-  return Object.fromEntries(Object.entries(value).map(([childKey, child]) => [childKey, redactedPrivateState(key, child)]));
+  if (key === 'journal.mobile-browse.state') {
+    const now = new Date();
+    return { listYear: now.getFullYear(), listMonth: now.getMonth() + 1, calendarYear: now.getFullYear() };
+  }
+  if (key === 'user.preferences.state') return userPreferencesSchema.parse({});
+  if (key === 'habits.addHabit.mode') return 'create';
+  if (key === 'story.sectionMode') return 'calendar';
+  if (key === 'story.rightPanelWidthPx') return 260;
+  if (key === 'story.rightPanelOpen') return true;
+  if (key.startsWith('habits.section.') && key.endsWith('.expanded')) return true;
+  if (key.startsWith('habits.chart.') || key === 'journal.media.byDay') return {};
+  if (EMPTY_ARRAY_STATE_KEYS.has(key)) return [];
+  if (EMPTY_OBJECT_STATE_KEYS.has(key)) return {};
+  if (FALSE_STATE_KEYS.has(key)) return false;
+  if (ZERO_STATE_KEYS.has(key)) return 0;
+  if (EMPTY_STRING_STATE_KEYS.has(key)) return '';
+  // Remaining classified state owners are nullable status, owner, error,
+  // timestamp, draft, payload, or result refs whose declared empty value is null.
+  return null;
 }
 
 export function redactPrivateNuxtState(state: Record<string, unknown>) {
   for (const storedKey of Object.keys(state)) {
     const key = storedKey.startsWith(NUXT_STATE_PREFIX) ? storedKey.slice(NUXT_STATE_PREFIX.length) : storedKey;
-    if (shouldPurgeAccountStateKey(key)) state[storedKey] = redactedPrivateState(key, state[storedKey]);
+    if (shouldPurgeAccountStateKey(key)) state[storedKey] = resetPrivateState(key);
   }
 }
 
@@ -123,23 +165,21 @@ type AccountClientCleanupOptions = {
   localStorage?: Storage | null;
   sessionStorage?: Storage | null;
   cleanupRecordings?: () => Promise<void>;
-  cleanupNative?: () => Promise<void>;
+  cleanupNative?: (userId: string, isAccountCurrent?: () => boolean) => Promise<void>;
 };
 
 function browserStorage(name: 'localStorage' | 'sessionStorage') {
   try { return window[name]; } catch { return null; }
 }
 
-async function cleanupNativeAccountFiles() {
+async function cleanupNativeAccountFiles(userId: string, isAccountCurrent?: () => boolean) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(userId) || isAccountCurrent?.() === false) return;
   const { Directory, Filesystem } = await import('@capacitor/filesystem');
-  const { nativeSecureRemove } = await import('~/utils/nativeSecureStorage');
-  await Promise.allSettled([
-    nativeSecureRemove('tracker.native.device.id.v1'),
-    nativeSecureRemove('tracker.native.push.token.v1')
-  ]);
-  // Share files are app-owned temporary copies. User-saved Documents exports
-  // are intentionally outside this cleanup boundary.
-  await Filesystem.rmdir({ path: 'share', directory: Directory.Cache, recursive: true }).catch(() => undefined);
+  if (isAccountCurrent?.() === false) return;
+  // New share files are owner-scoped. Install-level device/push identifiers are
+  // intentionally retained: server registration is deleted, and removing a
+  // global token after an account switch could erase the successor's state.
+  await Filesystem.rmdir({ path: `share/${userId}`, directory: Directory.Cache, recursive: true }).catch(() => undefined);
 }
 
 export async function purgeCurrentAccountClientData(userId: string, options: AccountClientCleanupOptions = {}) {
@@ -161,11 +201,14 @@ export async function purgeCurrentAccountClientData(userId: string, options: Acc
     }
   }
 
-  await (options.cleanupRecordings ?? cleanupAllLifeSetupRecordings)().catch(() => undefined);
+  await (options.cleanupRecordings
+    ?? (() => cleanupAllLifeSetupRecordings(userId, {
+      ownerUserId: () => options.isAccountCurrent?.() === false ? null : userId
+    })))().catch(() => undefined);
   if (options.isAccountCurrent?.() === false) return false;
   const native = options.native ?? isCapacitorNativeRuntime();
   if (native) {
-    await (options.cleanupNative ?? cleanupNativeAccountFiles)().catch(() => undefined);
+    await (options.cleanupNative ?? cleanupNativeAccountFiles)(userId, options.isAccountCurrent).catch(() => undefined);
     if (options.isAccountCurrent?.() === false) return false;
   }
   return true;

@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import {
+  invalidateCurrentAccountClientOperations,
   isAuthoritativeMissingAccountError,
   purgeCurrentAccountClientData
 } from '~/utils/accountDeletionClient';
@@ -55,6 +56,10 @@ export default defineNuxtPlugin(async () => {
 
     let lastAuthenticatedSession: { userId: string; accessToken: string } | null = null;
     const applySessionState = (session: Session | null) => {
+      const previous = currentSession.value as Session | null;
+      if ((previous?.user?.id ?? null) !== (session?.user?.id ?? null)) {
+        invalidateCurrentAccountClientOperations();
+      }
       currentSession.value = session as any;
 
       if (!session?.user) {
@@ -160,8 +165,7 @@ export default defineNuxtPlugin(async () => {
         }
       } else if (event === 'SIGNED_OUT') {
         const deletedCandidate = lastAuthenticatedSession;
-        currentSession.value = null;
-        currentUser.value = null;
+        applySessionState(null);
         lastAuthenticatedSession = null;
         authBootstrapReady.value = true;
         authResolving.value = false;

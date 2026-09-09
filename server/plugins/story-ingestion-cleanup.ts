@@ -10,15 +10,22 @@ import { processOneAccountExportJob } from '~~/server/utils/accountExportJobs';
 async function runMinuteWork() {
   // Start destructive intent first. Provider or export latency must not delay
   // reminders, and billing configuration failure must not block account erasure.
+  const billingAndReminderWork = async () => {
+    await syncBillingRuntimeProjection();
+    const results = await Promise.allSettled([
+      processDueRevenueCatInboxEvents(20),
+      reconcileDueEntitlements(10),
+      evaluateAndDispatchReminders(),
+      deliverDueBillingAnalytics(25)
+    ]);
+    const failures = results.filter(result => result.status === 'rejected');
+    if (failures.length) throw new Error(`scheduled_billing_work_failed:${failures.length}`);
+  };
   const results = await Promise.allSettled([
     processOneAccountDeletionJob(),
     processOneAccountExportJob(),
     runMediaCleanupSweep(20),
-    syncBillingRuntimeProjection(),
-    processDueRevenueCatInboxEvents(20),
-    reconcileDueEntitlements(10),
-    evaluateAndDispatchReminders(),
-    deliverDueBillingAnalytics(25)
+    billingAndReminderWork()
   ]);
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) {
