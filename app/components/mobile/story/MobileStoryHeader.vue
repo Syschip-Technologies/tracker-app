@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ density: []; add: []; search: []; life: [] }>()
 const menuOpen = ref(false)
 const isExpanded = computed(() => props.density === 'expanded')
-const densityToggleIcon = computed(() => isExpanded.value ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2')
+const densityToggleIcon = computed(() => isExpanded.value ? 'i-lucide-list-chevrons-down-up' : 'i-lucide-list-chevrons-up-down')
 const densityToggleLabel = computed(() => isExpanded.value ? 'Compact timeline cards' : 'Expand timeline cards')
 const normalizedProgress = computed(() => props.progress == null
   ? null

@@ -181,62 +181,51 @@ function save() {
 
 <template>
   <MobileFullscreenSurface v-model:open="open" :title="headerTitle" header-tone="surface" layer="raised" :footer-visible="true" :native-back="requestClose">
-    <template #close>
+    <template #close><span class="size-7" aria-hidden="true" /></template>
+    <template #done>
       <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" square icon="i-lucide-x" aria-label="Close editor" @click="requestClose" />
     </template>
-    <template #done><span /></template>
 
-    <form class="mobile-page space-y-5 py-4" @submit.prevent="save">
-      <MobileRowGroup label="Basics">
-        <div class="space-y-4 p-4">
-          <UFormField :label="kind === 'memory' ? 'Memory title' : 'Phase title'" required>
-            <UInput id="story-title" v-model="title" type="text" size="lg" :maxlength="STORY_FORM_TITLE_MAX_LENGTH" :placeholder="kind === 'memory' ? 'Name this memory' : 'Name this phase'" :autofocus="false" class="w-full" />
-          </UFormField>
-          <p class="text-right text-xs tabular-nums text-[color:var(--mobile-ledger-muted)]">{{ title.length }}/{{ STORY_FORM_TITLE_MAX_LENGTH }}</p>
-        </div>
-      </MobileRowGroup>
+    <form class="mobile-story-editor-body" @submit.prevent="save">
+      <div class="mobile-story-editor-form-card">
+        <UFormField label="Title" required>
+          <UInput id="story-title" v-model="title" type="text" size="lg" :maxlength="STORY_FORM_TITLE_MAX_LENGTH" :placeholder="kind === 'memory' ? 'Name this memory' : 'Name this phase'" :autofocus="false" class="w-full" />
+        </UFormField>
+      </div>
 
-      <MobileRowGroup label="When">
-        <div class="space-y-4 p-4">
-          <UFormField :label="dateLabel" required>
-            <DatePopoverPicker v-model="date" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
-          </UFormField>
+      <div class="mobile-story-editor-form-card">
+        <UFormField :label="dateLabel" required>
+          <DatePopoverPicker v-model="date" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
+        </UFormField>
 
-          <template v-if="kind === 'phase'">
-            <div class="flex min-h-14 items-center justify-between gap-4 border-t border-[color:var(--mobile-ledger-divider)] pt-4">
-              <div class="min-w-0">
-                <p class="text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">Ongoing phase</p>
-                <p class="mt-1 text-xs leading-snug text-[color:var(--mobile-ledger-muted)]">This phase is still part of your life.</p>
-              </div>
-              <USwitch v-model="ongoing" aria-label="This phase is ongoing" />
+        <template v-if="kind === 'phase'">
+          <div class="mobile-story-editor-toggle-row">
+            <div>
+              <strong>Ongoing phase</strong>
+              <p>This phase is still part of your life.</p>
             </div>
-            <UFormField v-if="!ongoing" label="When did it end?" required>
-              <DatePopoverPicker v-model="endDate" :min="date" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
-            </UFormField>
-          </template>
-        </div>
-      </MobileRowGroup>
+            <USwitch v-model="ongoing" aria-label="This phase is ongoing" />
+          </div>
+          <UFormField v-if="!ongoing" label="When did it end?" required>
+            <DatePopoverPicker v-model="endDate" :min="date" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
+          </UFormField>
+        </template>
+      </div>
 
       <UAlert v-if="phaseRules?.blockingMessage" color="error" variant="soft" :title="phaseRules.blockingMessage" />
       <UAlert v-else-if="phaseRules?.advisoryMessage" color="warning" variant="soft" :title="phaseRules.advisoryMessage" />
 
-      <MobileRowGroup label="Details">
-        <div class="space-y-4 p-4">
-          <UFormField label="Category" help="Categories are shared across My Story.">
-            <MobileStoryCategoryPicker v-model="categoryId" :categories="categories" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" />
+      <div class="mobile-story-editor-form-card">
+        <MobileStoryCategoryPicker v-model="categoryId" :categories="categories" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" />
+        <div class="mobile-story-editor-field-divider">
+          <UFormField label="Description">
+            <UTextarea id="story-description" v-model="description" size="lg" :rows="3" autoresize :maxrows="10" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="kind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" />
           </UFormField>
-          <div class="border-t border-[color:var(--mobile-ledger-divider)] pt-4">
-            <UFormField label="Description">
-              <UTextarea id="story-description" v-model="description" :rows="4" autoresize :maxrows="10" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="kind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" />
-            </UFormField>
-            <p class="mt-2 text-right text-xs tabular-nums text-[color:var(--mobile-ledger-muted)]">{{ description.length }}/{{ STORY_FORM_DESCRIPTION_MAX_LENGTH }}</p>
-          </div>
         </div>
-      </MobileRowGroup>
+      </div>
 
-      <MobileRowGroup label="Photos and videos">
-        <div class="p-4">
-          <p class="mb-3 text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">The first item becomes the preview. Hold and drag to reorder.</p>
+      <div class="mobile-story-editor-form-card">
+        <UFormField label="Photos and videos">
           <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="addFiles">
           <div ref="mediaStrip" class="flex gap-2 overflow-x-auto pb-1">
             <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative size-20 shrink-0 select-none overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[1.04] shadow-[0_0_0_2px_var(--ui-primary)]' : ''" @pointerdown="mediaReorder.start($event, entry.key)">
@@ -245,12 +234,21 @@ function save() {
               <span v-if="entry.file && failedMediaIds.has(entry.key.replace(/^file:/, ''))" class="absolute inset-x-1 bottom-1 rounded-full bg-error px-1.5 py-0.5 text-center text-[9px] font-bold text-white">Failed</span>
               <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-x" class="absolute right-1 top-1 rounded-full bg-black/60 text-white" :aria-label="`Remove media ${index + 1}`" @pointerdown.stop @click.stop="removeMedia(index)" />
             </article>
-            <button type="button" class="flex size-20 shrink-0 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] text-xs font-semibold text-[color:var(--mobile-ledger-muted)] disabled:opacity-45" :disabled="media.length >= MAX_DAY_MEDIA_ITEMS" @click="fileInput?.click()">
-              <UIcon name="i-lucide-image-plus" class="size-5" /><span>Add media</span>
+            <button
+              type="button"
+              class="group flex size-20 shrink-0 items-center justify-center rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:bg-primary/15 disabled:opacity-40"
+              :disabled="media.length >= MAX_DAY_MEDIA_ITEMS"
+              aria-label="Add media"
+              @click="fileInput?.click()"
+            >
+              <span class="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-1.5 text-[10px] font-extrabold transition-colors group-hover:bg-primary/15 group-active:bg-primary/20">
+                <UIcon name="i-lucide-plus" class="size-3.5" aria-hidden="true" />
+                <span>Add</span>
+              </span>
             </button>
           </div>
-        </div>
-      </MobileRowGroup>
+        </UFormField>
+      </div>
 
       <div v-if="saving && progress" class="flex justify-center" aria-live="polite">
         <span class="inline-flex items-center gap-2 rounded-full bg-primary/12 px-3 py-1.5 text-xs font-bold text-primary">
@@ -267,3 +265,5 @@ function save() {
 
   <MobileConfirmDialog v-model:open="discardOpen" title="Discard changes?" description="Your unsaved changes will be lost." confirm-label="Discard" confirm-icon="i-lucide-trash-2" @confirm="discardOpen = false; open = false" />
 </template>
+
+<style scoped src="./mobile-story-editor.css"></style>

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { storyCategoryColorKey } from '~~/lib/domain/story'
-import { buildStoryLifeArc } from '~~/lib/domain/storyLifeArc'
-import { assignStoryPhaseLanes } from '~~/lib/domain/storyMobileTimeline'
+import { buildStoryLifeArc, buildStoryLifeArcPhaseRows, type StoryLifeArcPhaseRow } from '~~/lib/domain/storyLifeArc'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
@@ -18,22 +17,15 @@ const emit = defineEmits<{ phase: [phase: StoryPhase] }>()
 
 const arc = computed(() => buildStoryLifeArc(props))
 const colorFor = (item: StoryEvent | StoryPhase) => `var(--story-phase-${storyCategoryColorKey(props.categories, item.categoryId, item.colorKey)}-500, var(--story-phase-neutral-500))`
-const laneByPhaseId = computed(() => assignStoryPhaseLanes(props.phases, props.todayDate))
-const phaseLaneCount = computed(() => Math.max(0, ...laneByPhaseId.value.values()) + 1)
-const lifeStartMs = computed(() => Date.parse(`${props.birthDate}T00:00:00.000Z`))
-const lifeEndMs = computed(() => {
-  const date = new Date(`${props.birthDate}T00:00:00.000Z`)
-  date.setUTCFullYear(date.getUTCFullYear() + props.lifespanYears)
-  return date.getTime()
+const phaseHistory = computed(() => buildStoryLifeArcPhaseRows(props.phases, props.todayDate))
+const compactDateFormatter = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+const compactDate = (date: string) => compactDateFormatter.format(new Date(`${date}T00:00:00.000Z`))
+const phaseRange = (row: StoryLifeArcPhaseRow) => `${compactDate(row.phase.startDate)} – ${row.ongoing ? 'Ongoing' : compactDate(row.phase.endDate!)}`
+const scaleStartLabel = computed(() => {
+  const startYear = Number(phaseHistory.value.startDate.slice(0, 4))
+  const endYear = Number(phaseHistory.value.endDate.slice(0, 4))
+  return endYear - startYear <= 2 ? compactDate(phaseHistory.value.startDate) : String(startYear)
 })
-const phasePosition = (phase: StoryPhase) => {
-  const total = Math.max(1, lifeEndMs.value - lifeStartMs.value)
-  const start = Math.max(lifeStartMs.value, Date.parse(`${phase.startDate}T00:00:00.000Z`))
-  const end = Math.min(lifeEndMs.value, Date.parse(`${phase.endDate ?? props.todayDate}T00:00:00.000Z`))
-  const left = Math.min(98.5, Math.max(0, ((start - lifeStartMs.value) / total) * 100))
-  const width = Math.max(1.5, Math.min(100 - left, ((Math.max(start, end) - start) / total) * 100))
-  return { left: `${left}%`, width: `${width}%`, top: `${(laneByPhaseId.value.get(phase.id) ?? 0) * 24}px`, backgroundColor: colorFor(phase) }
-}
 </script>
 
 <template>
@@ -81,24 +73,26 @@ const phasePosition = (phase: StoryPhase) => {
       </MobileRowGroup>
 
       <MobileRowGroup v-if="phases.length" label="Phases across time">
-        <div class="p-4">
-          <div class="relative" :style="{ height: `${phaseLaneCount * 24}px` }">
-            <button
-              v-for="phase in phases"
-              :key="phase.id"
-              type="button"
-              class="absolute h-5 min-w-5 overflow-hidden rounded-full px-2 text-left text-[10px] font-bold leading-5 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              :style="phasePosition(phase)"
-              :aria-label="phase.title"
-              @click="emit('phase', phase)"
-            >
-              <span class="block truncate">{{ phase.title }}</span>
-            </button>
-          </div>
-          <div class="mt-2 flex justify-between text-[11px] font-semibold tabular-nums text-[color:var(--mobile-ledger-muted)]">
-            <span>{{ birthDate.slice(0, 4) }}</span>
+        <div>
+          <button
+            v-for="row in phaseHistory.rows"
+            :key="row.phase.id"
+            type="button"
+            class="block w-full border-b border-[color:var(--mobile-ledger-divider)] px-4 py-3 text-left last:border-b-0 active:bg-[color:var(--mobile-ledger-field)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            @click="emit('phase', row.phase)"
+          >
+            <span class="block min-w-0 text-pretty text-sm font-bold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ row.phase.title }}</span>
+            <span class="mt-0.5 block text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">{{ phaseRange(row) }}</span>
+            <span class="relative mt-2 block h-1.5 rounded-full bg-[color:var(--mobile-ledger-divider)]" aria-hidden="true">
+              <span
+                class="absolute inset-y-0 rounded-full"
+                :style="{ left: `${row.leftPercent}%`, width: `${row.widthPercent}%`, backgroundColor: colorFor(row.phase) }"
+              />
+            </span>
+          </button>
+          <div class="flex justify-between border-t border-[color:var(--mobile-ledger-divider)] px-4 py-2 text-[11px] font-semibold tabular-nums text-[color:var(--mobile-ledger-muted)]">
+            <span>{{ scaleStartLabel }}</span>
             <span>Now</span>
-            <span>{{ Number(birthDate.slice(0, 4)) + lifespanYears }}</span>
           </div>
         </div>
       </MobileRowGroup>

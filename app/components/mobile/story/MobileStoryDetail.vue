@@ -2,7 +2,7 @@
 import { Share } from '@capacitor/share'
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { renderElementToPngBlob } from '~/utils/exportElementImage'
-import { cacheBlobForSharing, safeDownloadFileName } from '~/utils/fileDownload'
+import { cacheBlobForSharing, downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
 import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -17,8 +17,11 @@ const emit = defineEmits<{ edit: []; delete: [] }>()
 
 const toast = useToast()
 const actionMenuOpen = ref(false)
-const pendingHeaderAction = ref<'edit' | 'delete' | null>(null)
+const pendingHeaderAction = ref<'share' | 'edit' | 'delete' | null>(null)
 const sharePreviewOpen = ref(false)
+const shareCoverIndex = ref(0)
+const shareIncludeExcerpt = ref(true)
+const webShareSupported = ref(true)
 const sharing = ref(false)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
@@ -38,13 +41,34 @@ const durationLabel = computed(() => phase.value
   ? formatStoryPhaseDurationLongLabel(phase.value.startDate, phase.value.endDate ?? todayDate.value)
   : '')
 const media = computed(() => props.item?.media ?? [])
+const selectedShareMedia = computed(() => media.value[shareCoverIndex.value] ?? media.value[0] ?? null)
 const slideshowItems = computed(() => media.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `${title.value} media` })))
 const fileName = computed(() => `${safeDownloadFileName(title.value, 'my-story')}.png`)
+const shareActionLabel = computed(() => webShareSupported.value ? 'Share image' : 'Download image')
+const shareActionIcon = computed(() => webShareSupported.value ? 'i-lucide-share-2' : 'i-lucide-download')
+const shareExcerpt = computed(() => {
+  if (!shareIncludeExcerpt.value) return ''
+  const value = props.item?.description?.trim() ?? ''
+  if (value.length <= 420) return value
+  const clipped = value.slice(0, 420)
+  const boundary = clipped.lastIndexOf(' ')
+  return `${clipped.slice(0, boundary > 320 ? boundary : 420).trimEnd()}…`
+})
 const exportSurfaceStyle = computed(() => ({
   background: `radial-gradient(130% 120% at 50% 24%, color-mix(in srgb, ${props.categoryColor || 'var(--story-phase-neutral-500)'} 18%, var(--mobile-ledger-card)) 0%, var(--mobile-ledger-card) 72%)`
 }))
 
-async function dispatchHeaderAction(action: 'edit' | 'delete') {
+onMounted(() => {
+  webShareSupported.value = isCapacitorNativeRuntime() || typeof navigator.share === 'function'
+})
+
+watch(sharePreviewOpen, (isOpen) => {
+  if (!isOpen) return
+  shareCoverIndex.value = 0
+  shareIncludeExcerpt.value = Boolean(props.item?.description?.trim())
+})
+
+async function dispatchHeaderAction(action: 'share' | 'edit' | 'delete') {
   if (pendingHeaderAction.value) return
   pendingHeaderAction.value = action
   actionMenuOpen.value = false
@@ -55,33 +79,49 @@ async function dispatchHeaderAction(action: 'edit' | 'delete') {
 
   const pendingAction = pendingHeaderAction.value
   pendingHeaderAction.value = null
-  if (pendingAction === 'edit') emit('edit')
+  if (pendingAction === 'share') sharePreviewOpen.value = true
+  else if (pendingAction === 'edit') emit('edit')
   else if (pendingAction === 'delete') emit('delete')
 }
 
-const actionItems = computed(() => [[
-  { label: `Edit ${props.kind}`, icon: 'i-lucide-pencil', onSelect: () => { void dispatchHeaderAction('edit') } },
-  { label: `Delete ${props.kind}`, icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void dispatchHeaderAction('delete') } }
-]])
+const actionItems = computed(() => {
+  const main = [
+    { label: 'Share card', icon: 'i-lucide-share-2', onSelect: () => { void dispatchHeaderAction('share') } }
+  ]
+  if (props.readonly) return [main]
+  main.push({ label: `Edit ${props.kind}`, icon: 'i-lucide-pencil', onSelect: () => { void dispatchHeaderAction('edit') } })
+  return [main, [
+    { label: `Delete ${props.kind}`, icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void dispatchHeaderAction('delete') } }
+  ]]
+})
 
 const openMedia = (index: number) => {
   slideshowIndex.value = index
   slideshowOpen.value = true
 }
 
+async function renderShareCard() {
+  if (!exportCard.value) return null
+  return renderElementToPngBlob(exportCard.value, { pixelRatio: Math.min(3, Math.max(2, window.devicePixelRatio || 1)) })
+}
+
 const shareCard = async () => {
   if (!exportCard.value || sharing.value) return
   sharing.value = true
   try {
-    const blob = await renderElementToPngBlob(exportCard.value, { pixelRatio: Math.min(3, Math.max(2, window.devicePixelRatio || 1)) })
+    const blob = await renderShareCard()
     if (!blob) throw new Error('The card could not be rendered.')
     if (isCapacitorNativeRuntime()) {
       const file = await cacheBlobForSharing(blob, fileName.value)
       await Share.share({ title: title.value, dialogTitle: 'Share from My Story', files: [file.uri] })
     } else {
       const file = new File([blob], fileName.value, { type: 'image/png' })
-      if (!navigator.canShare?.({ files: [file] })) throw new Error('Image sharing is unavailable in this browser.')
-      await navigator.share({ title: title.value, files: [file] })
+      if (typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title: title.value, files: [file] })
+      } else {
+        await downloadBlob(blob, fileName.value)
+        toast.add({ title: 'Download complete', icon: 'i-lucide-check', color: 'success' })
+      }
     }
   } catch (error) {
     const canceled = error instanceof DOMException && error.name === 'AbortError'
@@ -94,20 +134,27 @@ const shareCard = async () => {
 </script>
 
 <template>
-  <MobileFullscreenSurface v-model:open="open" :title="title || surfaceTitle" header-tone="ledger" header-layout="centered-actions" header-title-size="large" :footer-visible="false">
+  <MobileFullscreenSurface v-model:open="open" :title="title || surfaceTitle" header-tone="ledger" header-layout="centered-actions" :footer-visible="false">
     <template #close>
-      <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to My Story" @click="open = false" />
+      <UButton
+        class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
+        color="neutral"
+        variant="soft"
+        size="xs"
+        square
+        icon="i-lucide-chevron-left"
+        aria-label="Back to My Story"
+        @click="open = false"
+      />
     </template>
     <template #done>
-      <div class="flex items-center gap-4">
-        <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-share-2" :aria-label="`Share ${kind}`" @click="sharePreviewOpen = true" />
-        <UDropdownMenu v-if="!readonly" v-model:open="actionMenuOpen" :items="actionItems" :content="{ align: 'end', sideOffset: 6 }">
-          <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" :aria-label="`${surfaceTitle} actions`" />
-        </UDropdownMenu>
-      </div>
+      <UDropdownMenu v-model:open="actionMenuOpen" :items="actionItems" :content="{ align: 'end', sideOffset: 6 }">
+        <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" :aria-label="`${surfaceTitle} actions`" />
+      </UDropdownMenu>
     </template>
     <div v-if="item" class="mobile-page space-y-5 py-4">
       <section class="mobile-group flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3 text-[13px] font-semibold text-[color:var(--mobile-ledger-muted)]">
+        <MobileStoryTypeMeta :kind="kind" />
         <span class="inline-flex min-w-0 items-center gap-2">
           <UIcon name="i-lucide-calendar-days" class="size-4 shrink-0" aria-hidden="true" />
           <span class="text-pretty">{{ dateLabel }}</span>
@@ -120,24 +167,44 @@ const shareCard = async () => {
         </span>
       </section>
 
-      <section v-if="media.length" class="grid grid-cols-2 gap-1.5 overflow-hidden rounded-md">
-        <button v-for="(entry, index) in media" :key="entry.id" type="button" class="relative min-h-28 overflow-hidden bg-[color:var(--mobile-ledger-field)]" :class="index === 0 && media.length % 2 === 1 ? 'col-span-2 aspect-[16/9]' : 'aspect-[4/5]'" @click="openMedia(index)">
-          <img :src="entry.thumbUrl" class="size-full object-contain" :alt="`${title} media ${index + 1}`" loading="lazy">
-          <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-8 text-white drop-shadow-lg" />
-        </button>
+      <MobileStoryDetailGallery v-if="media.length" :media="media" :title="title" @activate="openMedia" />
+
+      <section v-if="item.description" class="px-1">
+        <p class="mobile-section-label px-0 text-left">{{ kind === 'phase' ? 'About this phase' : 'Notes' }}</p>
+        <p class="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
       </section>
 
-      <MobileRowGroup v-if="item.description" :label="kind === 'phase' ? 'About this phase' : 'Notes'">
-        <p class="whitespace-pre-wrap p-4 text-[15px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
-      </MobileRowGroup>
-
-      <section v-else class="mobile-group px-4 py-5 text-center">
+      <section v-else-if="!media.length" class="mobile-group px-4 py-5 text-center">
         <p class="text-sm text-[color:var(--mobile-ledger-muted)]">No description was added.</p>
       </section>
     </div>
 
     <MobileBottomSheet v-model:open="sharePreviewOpen" title="Share card" description="Preview the image before sharing." :layer="120" roomy-bottom>
-      <div class="py-3">
+      <div class="space-y-4 py-3">
+        <section v-if="media.length > 1" class="space-y-2">
+          <p class="mobile-section-label px-0 text-left">Cover</p>
+          <div class="flex gap-2 overflow-x-auto pb-1">
+            <button
+              v-for="(entry, index) in media"
+              :key="entry.id"
+              type="button"
+              class="relative size-14 shrink-0 overflow-hidden rounded-lg bg-[color:var(--mobile-ledger-field)] ring-offset-2 ring-offset-[color:var(--mobile-ledger-page)]"
+              :class="shareCoverIndex === index ? 'ring-2 ring-primary' : ''"
+              :aria-pressed="shareCoverIndex === index"
+              :aria-label="`Use media ${index + 1} as cover`"
+              @click="shareCoverIndex = index"
+            >
+              <img :src="entry.thumbUrl" class="size-full object-cover" alt="">
+              <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-4 fill-white text-white drop-shadow" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+
+        <label v-if="item?.description" class="mobile-group flex min-h-11 items-center justify-between gap-4 px-3.5 py-2.5 text-sm font-semibold text-[color:var(--mobile-ledger-text)]">
+          <span>Include excerpt</span>
+          <USwitch v-model="shareIncludeExcerpt" color="primary" aria-label="Include description excerpt" />
+        </label>
+
         <article ref="exportCard" class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] p-5 text-[color:var(--mobile-ledger-text)] shadow-[var(--mobile-ledger-shadow)]" :style="exportSurfaceStyle">
           <div class="flex items-center gap-2 text-xs font-bold text-[color:var(--mobile-ledger-muted)]">
             <UIcon name="ri:signpost-line" class="size-4" aria-hidden="true" />
@@ -148,12 +215,12 @@ const shareCard = async () => {
             <span>{{ dateLabel }}</span>
             <span v-if="categoryLabel" class="inline-flex items-center gap-1.5" :style="{ color: categoryColor }"><span class="size-2 rounded-full" :style="{ backgroundColor: categoryColor }" />{{ categoryLabel }}</span>
           </div>
-          <img v-if="media[0]" :src="media[0].thumbUrl" class="mt-4 aspect-video w-full rounded-md bg-[color:var(--mobile-ledger-field)] object-contain" alt="">
-          <p v-if="item?.description" class="mt-4 line-clamp-6 whitespace-pre-wrap text-sm leading-relaxed">{{ item.description }}</p>
+          <img v-if="selectedShareMedia" :src="selectedShareMedia.thumbUrl" class="mt-4 aspect-video w-full rounded-md bg-[color:var(--mobile-ledger-field)] object-contain" alt="">
+          <p v-if="shareExcerpt" class="mt-4 whitespace-pre-wrap text-sm leading-relaxed">{{ shareExcerpt }}</p>
         </article>
       </div>
       <template #footer>
-        <UButton color="primary" variant="solid" block icon="i-lucide-share-2" class="min-h-11 justify-center rounded-full" :loading="sharing" @click="shareCard">Share image</UButton>
+        <UButton color="primary" variant="solid" block :icon="shareActionIcon" class="min-h-11 justify-center rounded-full" :loading="sharing" @click="shareCard">{{ shareActionLabel }}</UButton>
       </template>
     </MobileBottomSheet>
   </MobileFullscreenSurface>

@@ -23,8 +23,8 @@
 .mobile-habit-form-card :deep([data-slot="label"]) { font-size: 14px; font-weight: 650; line-height: 1.25; }
 .mobile-habit-form-card :deep([data-slot="labelWrapper"]) { padding-bottom: 6px; }
 .mobile-habit-form-card :deep(input[data-slot="base"]),
-.mobile-habit-form-card :deep(textarea[data-slot="base"]),
-.mobile-habit-form-card :deep(button[data-slot="base"]) { font-family: inherit; font-size: 14px; font-weight: 500; }
+.mobile-habit-form-card :deep(button[data-slot="base"]) { font-family: inherit; font-size: 14px; font-weight: 500; line-height: 1.25; }
+.mobile-habit-form-card :deep(textarea[data-slot="base"]) { font-family: inherit; font-size: 14px; font-weight: 500; line-height: 1.25; padding-block: 0.5rem; }
 .mobile-habit-method { min-height: 82px; display: grid; grid-template-columns: 27px minmax(0, 1fr); align-items: center; gap: 11px; padding: 12px; text-align: left; }
 .mobile-habit-method[data-selected="true"] { border-color: color-mix(in srgb, var(--ui-primary) 58%, var(--mobile-ledger-border)); background: color-mix(in srgb, var(--ui-primary) 9%, var(--mobile-ledger-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-primary) 32%, transparent); }
 .mobile-habit-method > span { display: inline-flex; align-items: center; justify-content: center; width: 27px; flex-shrink: 0; color: var(--ui-primary); }
