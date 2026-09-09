@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { executeD1Batch, getDb } from '../db/client';
 import {
-  accountDeletionJobs, accountExportArtifacts, accountExportJobs, accountExportMediaPins,
+  accountDeletionJobs, accountExportArtifacts, accountExportJobs, accountExportMediaPins, accountExportParts,
   mediaStorageObjects, mediaUploadReservations
 } from '../db/schema';
 import { getAccountArchiveStorage } from './accountArchiveStorage';

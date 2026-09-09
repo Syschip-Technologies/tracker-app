@@ -690,6 +690,13 @@ async function claimOneExportJob(): Promise<ExportJob | null> {
     state: candidate.state === 'queued' ? 'preparing' : candidate.state, updatedAt: now
   }).where(and(
     eq(accountExportJobs.id, candidate.id),
+    eq(accountExportJobs.generation, candidate.generation),
+    eq(accountExportJobs.state, candidate.state),
+    eq(accountExportJobs.phase, candidate.phase),
+    eq(accountExportJobs.updatedAt, candidate.updatedAt),
+    candidate.leaseToken
+      ? eq(accountExportJobs.leaseToken, candidate.leaseToken)
+      : isNull(accountExportJobs.leaseToken),
     or(isNull(accountExportJobs.leaseExpiresAt), lte(accountExportJobs.leaseExpiresAt, now))
   )).run();
   return await getDb().select().from(accountExportJobs).where(and(

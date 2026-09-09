@@ -10,11 +10,12 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/schemaDefinition';
 import * as schema from '../server/db/schema';
 import { runNativeD1Batch } from '../lib/database/d1Batch';
-import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
+import { getDb, setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
 import { userPreferencesSchema } from '../lib/domain/userPreferences';
 import { accountExportDataSchema, safeExportMediaPath } from '../lib/domain/accountExport';
 import {
-  accountExportDataChunks, acquireExportPins, releaseExportPins, renewExportPins
+  accountExportDataChunks, acquireExportPins, nextAccountExportDataFragment, releaseExportPins, renewExportPins,
+  type AccountExportDataCursor
 } from '../server/db/repositories/accountExports';
 import { markOrphanMediaForDeletion } from '../server/db/repositories/usage';
 import {
@@ -26,14 +27,21 @@ import {
   resolveSharedDeletionProviderIdentity, setAccountDeletionRevenueCatDeleterForTesting
 } from '../server/utils/accountDeletionJobs';
 import { chooseMultipartPartSize, processOneAccountExportJob } from '../server/utils/accountExportJobs';
-import { setAccountArchiveStorageForTesting, type AccountArchiveStorage } from '../server/utils/accountArchiveStorage';
+import {
+  getAccountArchiveStorage, setAccountArchiveStorageForTesting, type AccountArchiveStorage
+} from '../server/utils/accountArchiveStorage';
 import { setAccountDeletionClientFactoryForTesting } from '../server/utils/accountDeletionSecurity';
 import { combineCrc32, crc32, planZipEntries, zipCentralRecord, zipFooter, zipLocalHeader } from '../lib/archive/zipStore';
 import { mediaHeaderMatchesContentType } from '../server/utils/mediaFormatValidation';
 import { parseSingleByteRange } from '../lib/http/singleByteRange';
 import { assertTrustedMutationOrigin } from '../server/utils/mutationOrigin';
 import { stripSensitiveAccountRequestContent, stripSensitiveUrl } from '../lib/observability/sentry-scrub';
-import { shouldPurgeAccountStorageKey } from '../app/utils/accountDeletionClient';
+import {
+  isAuthoritativeMissingAccountError, shouldPurgeAccountStateKey, shouldPurgeAccountStorageKey
+} from '../app/utils/accountDeletionClient';
+import {
+  ACCOUNT_DATA_DELETION_ENV, ACCOUNT_DATA_EXPORTS_ENV, resolveAccountDataCodeGates
+} from '../lib/config/accountDataRuntime';
 
 const ACCOUNT_TABLES = new Set([
   'account_runtime_state', 'account_lifecycle', 'account_export_jobs', 'account_export_artifacts',
@@ -323,6 +331,22 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     assert.equal(data.story.plans[0]?.targetDate, null);
     assert.equal(data.settings.reminders.schedules[0]?.pausedDueToDowngrade, true);
     assert.equal('prefs' in data.settings, false);
+    const configPage = await nextAccountExportDataFragment('u1', now, {
+      section: 'habit-configurations', habitId: 'h1', habitCursor: 'h1', cursor: null, first: true
+    });
+    assert.equal(JSON.parse(`[${configPage.fragment}]`).length, 25);
+    assert.deepEqual(configPage.next, {
+      section: 'habit-configurations', habitId: 'h1', habitCursor: 'h1',
+      cursor: { first: '2026-01-01', id: 'c024' }, first: false
+    });
+    const historyPage = await nextAccountExportDataFragment('u1', now, {
+      section: 'habit-entries', habitId: 'h1', habitCursor: 'h1', cursor: null, first: true
+    });
+    assert.equal(JSON.parse(`[${historyPage.fragment}]`).length, 25);
+    assert.deepEqual(historyPage.next, {
+      section: 'habit-entries', habitId: 'h1', habitCursor: 'h1',
+      cursor: { first: '2026-09-07', id: 'e024' }, first: false
+    });
     await assert.rejects(client.execute({
       sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
         VALUES ('duplicate-role','u1','users/u1/media/m1/other.jpg','m1','original',3,'stored',?,?)`,
@@ -357,6 +381,153 @@ test('canonical export maps explicit DTOs, originals, unresolved references, pin
     const revision = await client.execute("SELECT content_revision FROM account_lifecycle WHERE user_id='u1'");
     assert.ok(Number(revision.rows[0]?.content_revision) >= 4);
   } finally {
+    state.close();
+  }
+});
+
+test('snapshot fragments cap every page at 25 rows and preserve cursor order', async () => {
+  const state = await setup();
+  try {
+    const now = '2026-09-08T00:00:00.000Z';
+    await state.client.execute({
+      sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+        VALUES ('u1','active',0,?,?)`, args: [now, now]
+    });
+    await state.client.batch(Array.from({ length: 101 }, (_, index) => ({
+      sql: `INSERT INTO story_plans(id,user_id,title,target_date,status,color_key,description,created_at,updated_at)
+        VALUES (?,'u1',?,NULL,'planned',NULL,NULL,?,?)`,
+      args: [`plan-${String(index).padStart(3, '0')}`, `Plan ${index}`, now, now]
+    })) as any, 'write');
+
+    let cursor: AccountExportDataCursor | null = { section: 'plans', cursor: null, first: true };
+    const ids: string[] = [];
+    while (cursor?.section === 'plans') {
+      const result = await nextAccountExportDataFragment('u1', now, cursor);
+      assert.ok(new TextEncoder().encode(result.fragment).byteLength <= 2 * 1024 * 1024);
+      const suffix = result.next?.section === 'media' ? ']},"media":[' : '';
+      const values = suffix ? result.fragment.slice(0, -suffix.length) : result.fragment;
+      const page = JSON.parse(`[${values.replace(/^,/, '')}]`) as Array<{ id: string }>;
+      assert.ok(page.length <= 25);
+      ids.push(...page.map(item => item.id));
+      cursor = result.next;
+    }
+    assert.deepEqual(ids, Array.from({ length: 101 }, (_, index) => `plan-${String(index).padStart(3, '0')}`));
+
+    await state.client.execute({
+      sql: `INSERT INTO story_plans(id,user_id,title,target_date,status,color_key,description,created_at,updated_at)
+        VALUES ('plan-oversized','u1','Oversized',NULL,'planned',NULL,?, ?,?)`,
+      args: ['x'.repeat(2 * 1024 * 1024), now, now]
+    });
+    await assert.rejects(
+      nextAccountExportDataFragment('u1', now, {
+        section: 'plans', cursor: 'plan-100', first: false
+      }),
+      /export_row_too_large/
+    );
+  } finally {
+    state.close();
+  }
+});
+
+test('native R2 multipart upload uses a fixed-length stream without staging the part', async () => {
+  const scope = globalThis as any;
+  const previousBucket = scope.BLOB;
+  const previousFixedLengthStream = scope.FixedLengthStream;
+  let expectedLength: number | null = null;
+  let fixedReadable: ReadableStream<Uint8Array> | null = null;
+  let uploaded = new Uint8Array();
+  class TestFixedLengthStream {
+    readable: ReadableStream<Uint8Array>;
+    writable: WritableStream<Uint8Array>;
+    constructor(length: number) {
+      expectedLength = length;
+      const stream = new TransformStream<Uint8Array, Uint8Array>();
+      this.readable = stream.readable;
+      this.writable = stream.writable;
+      fixedReadable = this.readable;
+    }
+  }
+  scope.FixedLengthStream = TestFixedLengthStream;
+  scope.BLOB = {
+    resumeMultipartUpload() {
+      return {
+        async uploadPart(_partNumber: number, body: ReadableStream<Uint8Array>) {
+          assert.equal(body, fixedReadable);
+          uploaded = new Uint8Array(await new Response(body).arrayBuffer());
+          return { etag: 'fixed-etag' };
+        }
+      };
+    }
+  };
+  setAccountArchiveStorageForTesting(null);
+  try {
+    async function* chunks() {
+      yield new Uint8Array([1, 2]);
+      yield new Uint8Array([3, 4, 5]);
+    }
+    const part = await getAccountArchiveStorage().uploadPart('archive.zip', 'upload', 1, chunks(), 5);
+    assert.equal(expectedLength, 5);
+    assert.deepEqual([...uploaded], [1, 2, 3, 4, 5]);
+    assert.deepEqual(part, { partNumber: 1, etag: 'fixed-etag' });
+  } finally {
+    if (previousBucket === undefined) delete scope.BLOB;
+    else scope.BLOB = previousBucket;
+    if (previousFixedLengthStream === undefined) delete scope.FixedLengthStream;
+    else scope.FixedLengthStream = previousFixedLengthStream;
+  }
+});
+
+test('export claim CAS cannot overwrite a concurrent cleanup transition', async () => {
+  const state = await setup();
+  const db = getDb() as any;
+  const originalSelect = db.select;
+  try {
+    const now = new Date().toISOString();
+    await state.client.execute({
+      sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+        VALUES ('u1','active',0,?,?)`, args: [now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generation,capture_attempts,
+        generated_at,progress_entries,progress_bytes,attempts,next_attempt_at,created_at,updated_at)
+        VALUES ('claim-race','u1','claim-request','queued','snapshot',1,0,?,0,0,0,?,?,?)`,
+      args: [now, now, now, now]
+    });
+    let transitioned = false;
+    const wrapQuery = (query: any): any => new Proxy(query, {
+      get(target, property) {
+        const value = Reflect.get(target, property, target);
+        if (property === 'get' && typeof value === 'function') {
+          return async (...methodArgs: unknown[]) => {
+            const row = await value.apply(target, methodArgs);
+            if (!transitioned && row?.id === 'claim-race') {
+              transitioned = true;
+              await state.client.execute({
+                sql: `UPDATE account_export_jobs SET state='cleanup',phase='cleanup',updated_at=?
+                  WHERE id='claim-race'`,
+                args: [new Date(Date.now() + 1).toISOString()]
+              });
+            }
+            return row;
+          };
+        }
+        if (typeof value === 'function') {
+          return (...methodArgs: unknown[]) => wrapQuery(value.apply(target, methodArgs));
+        }
+        return value;
+      }
+    });
+    db.select = (...args: unknown[]) => {
+      return wrapQuery(originalSelect.apply(db, args));
+    };
+
+    assert.deepEqual(await processOneAccountExportJob(), { processed: false });
+    const row = (await state.client.execute(
+      "SELECT state,phase,lease_token FROM account_export_jobs WHERE id='claim-race'"
+    )).rows[0];
+    assert.deepEqual([row?.state, row?.phase, row?.lease_token], ['cleanup', 'cleanup', null]);
+  } finally {
+    db.select = originalSelect;
     state.close();
   }
 });
@@ -485,12 +656,60 @@ test('account client purge classifies scoped and legacy private storage without 
   const userId = '11111111-1111-4111-8111-111111111111';
   assert.equal(shouldPurgeAccountStorageKey(`tracker.journal.cache.v2.${userId}`, userId), true);
   assert.equal(shouldPurgeAccountStorageKey('tracker.journal.v1', userId), true);
+  assert.equal(shouldPurgeAccountStorageKey('tracker.journal.v3', userId), true);
+  assert.equal(shouldPurgeAccountStorageKey('tracker.habits.v2', userId), true);
   assert.equal(shouldPurgeAccountStorageKey('tracker.story.setup.v1.anon', userId), true);
   assert.equal(shouldPurgeAccountStorageKey('sb-project-auth-token', userId), true);
   assert.equal(shouldPurgeAccountStorageKey(
     'tracker.journal.cache.v2.22222222-2222-4222-8222-222222222222', userId
   ), false);
   assert.equal(shouldPurgeAccountStorageKey('tracker.ui.non-private', userId), false);
+  assert.equal(shouldPurgeAccountStateKey('mobile.offlineCapture.queue'), true);
+  assert.equal(shouldPurgeAccountStateKey('journal:data'), true);
+  assert.equal(shouldPurgeAccountStateKey('habits.api.items'), true);
+  assert.equal(shouldPurgeAccountStateKey('reminders_owner_user_id'), true);
+  assert.equal(shouldPurgeAccountStateKey('auth:draft-email'), true);
+  assert.equal(shouldPurgeAccountStateKey('ui.sidebar.open'), false);
+});
+
+test('account feature switches use nested Nuxt runtime names and remain fail-closed', () => {
+  assert.equal(ACCOUNT_DATA_EXPORTS_ENV, 'NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED');
+  assert.equal(ACCOUNT_DATA_DELETION_ENV, 'NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED');
+  assert.deepEqual(resolveAccountDataCodeGates(undefined), {
+    exportRequestsEnabled: false,
+    deletionAcceptanceEnabled: false
+  });
+  assert.deepEqual(resolveAccountDataCodeGates({
+    exportRequestsEnabled: false,
+    deletionAcceptanceEnabled: false
+  }, {
+    [ACCOUNT_DATA_EXPORTS_ENV]: 'true',
+    [ACCOUNT_DATA_DELETION_ENV]: 'false'
+  }), {
+    exportRequestsEnabled: true,
+    deletionAcceptanceEnabled: false
+  });
+  assert.deepEqual(resolveAccountDataCodeGates({
+    exportRequestsEnabled: true,
+    deletionAcceptanceEnabled: true
+  }, {
+    [ACCOUNT_DATA_EXPORTS_ENV]: 'false',
+    [ACCOUNT_DATA_DELETION_ENV]: 'invalid'
+  }), {
+    exportRequestsEnabled: false,
+    deletionAcceptanceEnabled: false
+  });
+});
+
+test('remote account invalidation only treats an authoritative missing user as deletion', () => {
+  assert.equal(isAuthoritativeMissingAccountError({ code: 'user_not_found', status: 403 }), true);
+  assert.equal(isAuthoritativeMissingAccountError({
+    status: 403,
+    message: 'User from sub claim in JWT does not exist'
+  }), true);
+  assert.equal(isAuthoritativeMissingAccountError({ code: 'bad_jwt', status: 401 }), false);
+  assert.equal(isAuthoritativeMissingAccountError({ message: 'Failed to fetch' }), false);
+  assert.equal(isAuthoritativeMissingAccountError({ status: 401, message: 'Unauthorized' }), false);
 });
 
 test('durable export worker produces a self-contained archive and recovers a lost completion response', async () => {
@@ -678,6 +897,61 @@ test('deletion challenge resend limits are atomic at one per minute and five per
   }
 });
 
+test('invalid deletion proof cannot trigger side effects and an accepted request replays idempotently', async () => {
+  const state = await setup();
+  try {
+    const now = '2026-09-08T00:00:00.000Z';
+    const expiresAt = '2026-09-09T00:00:00.000Z';
+    await state.client.execute({
+      sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+        VALUES ('u1','active',0,?,?)`, args: [now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generation,capture_attempts,
+        generated_at,progress_entries,progress_bytes,attempts,created_at,updated_at)
+        VALUES ('existing-export','u1','export-request','ready','finalize',1,0,?,0,0,0,?,?)`,
+      args: [now, now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO push_device_tokens(user_id,device_id,fcm_token,platform,provider,enabled,created_at,updated_at,last_seen_at)
+        VALUES ('u1','device','token','ios','fcm',1,?,?,?)`, args: [now, now, now]
+    });
+    await state.client.execute({
+      sql: `INSERT INTO account_deletion_challenges(id,user_id,session_digest,email_digest,state,verify_attempts,
+        proof_digest,proof_expires_at,expires_at,created_at,updated_at)
+        VALUES ('challenge','u1','session','email','verified',0,'valid-proof',?,?,?,?)`,
+      args: [expiresAt, expiresAt, now, now]
+    });
+    const request = {
+      userId: 'u1', jobId: '22222222-2222-4222-8222-222222222222', requestKey: 'delete-request',
+      challengeId: 'challenge', proofDigest: 'invalid-proof', sessionDigest: 'session', now
+    };
+    await assert.rejects(acceptAccountDeletion(request), /Deletion request could not be accepted/);
+    assert.equal((await state.client.execute(
+      "SELECT state FROM account_lifecycle WHERE user_id='u1'"
+    )).rows[0]?.state, 'active');
+    assert.equal((await state.client.execute(
+      "SELECT state FROM account_export_jobs WHERE id='existing-export'"
+    )).rows[0]?.state, 'ready');
+    assert.equal((await state.client.execute(
+      "SELECT enabled FROM push_device_tokens WHERE user_id='u1'"
+    )).rows[0]?.enabled, 1);
+    assert.equal((await state.client.execute(
+      "SELECT state FROM account_deletion_challenges WHERE id='challenge'"
+    )).rows[0]?.state, 'verified');
+
+    const acceptedRequest = { ...request, proofDigest: 'valid-proof' };
+    const first = await acceptAccountDeletion(acceptedRequest);
+    const replay = await acceptAccountDeletion(acceptedRequest);
+    assert.deepEqual(replay, first);
+    assert.equal((await state.client.execute(
+      "SELECT count(*) AS n FROM account_deletion_jobs WHERE user_id='u1'"
+    )).rows[0]?.n, 1);
+  } finally {
+    state.close();
+  }
+});
+
 test('accepted deletion is irreversible, recoverable and verified without touching another account', async () => {
   const state = await setup();
   const objects = new Map<string, Uint8Array>([
@@ -720,6 +994,27 @@ test('accepted deletion is irreversible, recoverable and verified without touchi
       await client.execute({ sql: 'INSERT INTO days(user_id,date,summary,journal_entry,color,created_at,updated_at) VALUES (?,\'2026-09-08\',?,NULL,\'neutral\',?,?)', args: [userId, userId, now, now] });
     }
     await client.execute({
+      sql: `INSERT INTO account_export_jobs(id,user_id,request_key,state,phase,generation,capture_attempts,
+        generated_at,progress_entries,progress_bytes,attempts,created_at,updated_at)
+        VALUES ('stale-job','u1','stale-export','preparing','archive',1,0,?,0,0,0,?,?)`,
+      args: [now, now, now]
+    });
+    await client.execute({
+      sql: `INSERT INTO account_export_parts(job_id,generation,part_number,etag,byte_size,created_at)
+        VALUES ('stale-job',1,1,'etag',1,?)`, args: [now]
+    });
+    await client.execute({
+      sql: `INSERT INTO account_export_artifacts(job_id,generation,artifact_key,document_path,sequence,
+        pathname,byte_size,crc32,created_at)
+        VALUES ('stale-job',1,'data.json/000000000000','data.json',0,
+          'account-export-scratch/users/u1/stale-job/1/old/page',1,1,?)`, args: [now]
+    });
+    await client.execute({
+      sql: `UPDATE account_export_jobs SET state='ready',phase='finalize',
+        archive_pathname='account-exports/users/u1/stale-job/1/AllMyDays-Export.zip',
+        multipart_upload_id='stale-upload' WHERE id='stale-job'`
+    });
+    await client.execute({
       sql: `INSERT INTO media_storage_objects(id,user_id,pathname,media_id,role,byte_size,status,created_at,updated_at)
         VALUES ('u1-object','u1','users/u1/media/m1/original.jpg','m1','original',3,'stored',?,?)`, args: [now, now]
     });
@@ -759,6 +1054,9 @@ test('accepted deletion is irreversible, recoverable and verified without touchi
     assert.equal(objects.has('users/u1/media/m1/original.jpg'), false);
     assert.equal([...objects.keys()].some(path => path.startsWith('account-export-scratch/users/u1/')), false);
     assert.equal([...objects.keys()].some(path => path.startsWith('account-exports/users/u1/')), false);
+    assert.equal((await client.execute(
+      "SELECT count(*) AS n FROM account_export_parts WHERE job_id='stale-job'"
+    )).rows[0]?.n, 0);
     assert.equal(objects.has('users/u2/media/m2/original.jpg'), true);
     const ownDays = await client.execute("SELECT count(*) AS n FROM days WHERE user_id='u1'");
     const otherDays = await client.execute("SELECT count(*) AS n FROM days WHERE user_id='u2'");
