@@ -21,22 +21,25 @@ mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
+  pnpm -s gate [--serial] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
 
 Options:
   --allow-lint-fail       Run lint but do not fail the gate if it fails (prints warnings).
   --skip-lint             Alias for --allow-lint-fail.
   --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
   --skip-typecheck        Alias for --allow-typecheck-fail.
+  --serial                Run lint and typecheck sequentially (useful for debugging or constrained environments).
 EOF
 }
 
 SKIP_LINT=0
 SKIP_TYPECHECK=0
+SERIAL=0
 for arg in "$@"; do
   case "$arg" in
     --allow-lint-fail|--skip-lint) SKIP_LINT=1 ;;
     --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
+    --serial) SERIAL=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown arg: $arg"; usage; exit 2 ;;
   esac
@@ -50,31 +53,103 @@ echo "NUXT_WORKSPACE_DIR=${NUXT_WORKSPACE_DIR:-}"
 echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
-echo "== gate: lint =="
-if pnpm -s lint; then
-  echo "OK: lint passed"
-else
-  if [[ "$SKIP_LINT" == "1" ]]; then
-    echo "WARN: lint failed (skipped)." >&2
-  else
-    echo "Lint failed (required). Re-run with --skip-lint to bypass temporarily." >&2
-    exit 1
-  fi
-fi
+GATE_STARTED_AT=$(date +%s)
+LOG_DIR=$(mktemp -d "$CACHE_ROOT/gate.XXXXXX")
+mkdir -p "$CACHE_ROOT/eslint"
 
-echo "== gate: typecheck =="
-if pnpm -s typecheck; then
-  echo "OK: typecheck passed"
-else
-  if [[ "$SKIP_TYPECHECK" == "1" ]]; then
-    echo "WARN: typecheck failed (skipped)." >&2
+declare -A CHECK_PIDS=() CHECK_LOGS=() CHECK_STATUS=() CHECK_DURATION=() CHECK_GROUPED=()
+
+cleanup_gate() {
+  local pid
+  for pid in "${CHECK_PIDS[@]:-}"; do
+    if kill -0 "$pid" 2>/dev/null; then
+      if [[ "${CHECK_GROUPED[$pid]:-0}" == "1" ]]; then
+        kill -TERM -- "-$pid" 2>/dev/null || true
+      else
+        kill "$pid" 2>/dev/null || true
+      fi
+    fi
+  done
+  wait 2>/dev/null || true
+  rm -rf "$LOG_DIR"
+}
+trap cleanup_gate EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+start_check() {
+  local label="$1"
+  shift
+  local log_file="$LOG_DIR/$label.log"
+  CHECK_LOGS["$label"]="$log_file"
+  echo "START: $label"
+  if command -v setsid >/dev/null 2>&1; then
+    setsid bash -c '
+      duration_file="$1"
+      shift
+      started_at=$(date +%s)
+      "$@"
+      status=$?
+      printf "%s\n" "$(( $(date +%s) - started_at ))" > "$duration_file"
+      exit "$status"
+    ' gate-check "$LOG_DIR/$label.duration" "$@" >"$log_file" 2>&1 &
+    CHECK_GROUPED["$!"]=1
   else
-    echo "Typecheck failed (required). Re-run with --skip-typecheck to bypass temporarily." >&2
-    exit 1
+    (
+      local started_at status
+      started_at=$(date +%s)
+      set +e
+      "$@"
+      status=$?
+      set -e
+      printf '%s\n' "$(( $(date +%s) - started_at ))" > "$LOG_DIR/$label.duration"
+      exit "$status"
+    ) >"$log_file" 2>&1 &
   fi
+  CHECK_PIDS["$label"]=$!
+}
+
+wait_check() {
+  local label="$1" status
+  if wait "${CHECK_PIDS[$label]}"; then status=0; else status=$?; fi
+  CHECK_STATUS["$label"]="$status"
+  CHECK_DURATION["$label"]="$(cat "$LOG_DIR/$label.duration" 2>/dev/null || echo '?')"
+}
+
+report_check() {
+  local label="$1" allow_failure="$2" bypass_flag="$3"
+  echo "== gate: $label (${CHECK_DURATION[$label]}s) =="
+  cat "${CHECK_LOGS[$label]}"
+  if [[ "${CHECK_STATUS[$label]}" == "0" ]]; then
+    echo "OK: $label passed"
+  elif [[ "$allow_failure" == "1" ]]; then
+    echo "WARN: $label failed (allowed by $bypass_flag)." >&2
+  else
+    echo "ERROR: $label failed (required). Re-run with $bypass_flag to bypass temporarily." >&2
+    return 1
+  fi
+}
+
+echo "== gate: static checks ($([[ "$SERIAL" == "1" ]] && echo serial || echo parallel)) =="
+start_check lint pnpm -s lint -- --cache --cache-strategy content --cache-location "$CACHE_ROOT/eslint/.eslintcache"
+if [[ "$SERIAL" == "1" ]]; then wait_check lint; fi
+start_check typecheck pnpm -s typecheck
+if [[ "$SERIAL" != "1" ]]; then wait_check lint; fi
+wait_check typecheck
+
+STATIC_FAILED=0
+report_check lint "$SKIP_LINT" "--skip-lint" || STATIC_FAILED=1
+report_check typecheck "$SKIP_TYPECHECK" "--skip-typecheck" || STATIC_FAILED=1
+if [[ "$STATIC_FAILED" == "1" ]]; then
+  echo "Gate stopped before build after $(( $(date +%s) - GATE_STARTED_AT ))s." >&2
+  exit 1
 fi
 
 echo "== gate: build =="
-pnpm -s build
-
-echo "OK: gate passed"
+BUILD_STARTED_AT=$(date +%s)
+if ! pnpm -s build; then
+  echo "ERROR: build failed after $(( $(date +%s) - BUILD_STARTED_AT ))s." >&2
+  exit 1
+fi
+echo "OK: build passed ($(( $(date +%s) - BUILD_STARTED_AT ))s)"
+echo "OK: gate passed in $(( $(date +%s) - GATE_STARTED_AT ))s"
