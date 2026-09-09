@@ -9,6 +9,7 @@ const subscriptionAcknowledged = ref(false)
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 let pollDelayMs = 5000
 let appStateListener: { remove: () => Promise<void> } | null = null
+let disposed = false
 
 const stateLabel = computed(() => ({
   queued: 'Queued', preparing: 'Preparing', ready: 'Ready to download',
@@ -29,9 +30,13 @@ const formatBytes = (value: number | null | undefined) => {
 
 const schedulePoll = () => {
   if (pollTimer) clearTimeout(pollTimer)
-  if (!['queued', 'preparing'].includes(account.exportStatus.value?.state || '') || !import.meta.client) return
+  pollTimer = null
+  if (disposed || !['queued', 'preparing'].includes(account.exportStatus.value?.state || '') || !import.meta.client) return
   pollTimer = setTimeout(async () => {
+    pollTimer = null
+    if (disposed) return
     if (document.visibilityState === 'visible') await account.refresh()
+    if (disposed) return
     pollDelayMs = Math.min(30000, Math.round(pollDelayMs * 1.6))
     schedulePoll()
   }, pollDelayMs)
@@ -46,17 +51,23 @@ watch(() => account.exportStatus.value?.state, () => {
   schedulePoll()
 }, { immediate: true })
 onMounted(async () => {
+  disposed = false
   document.addEventListener('visibilitychange', handleVisibilityChange)
   if (!isDemoMode.value && !billing.status.value) void billing.fetchStatus().catch(() => undefined)
   if (isNative.value) {
     const { App } = await import('@capacitor/app')
-    appStateListener = await App.addListener('appStateChange', ({ isActive }) => {
+    if (disposed) return
+    const listener = await App.addListener('appStateChange', ({ isActive }) => {
       if (isActive) void account.refresh()
     })
+    if (disposed) await listener.remove()
+    else appStateListener = listener
   }
 })
 onBeforeUnmount(() => {
+  disposed = true
   if (pollTimer) clearTimeout(pollTimer)
+  pollTimer = null
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   void appStateListener?.remove()
   appStateListener = null

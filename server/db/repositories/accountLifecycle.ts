@@ -235,15 +235,16 @@ export async function getDeletionChallenge(userId: string, challengeId: string) 
   )).get() ?? null;
 }
 
-export async function recordDeletionChallengeFailure(userId: string, challengeId: string) {
+export async function claimDeletionVerificationAttempt(userId: string, challengeId: string, sessionDigest: string) {
   const now = nowIso();
-  await getDb().update(accountDeletionChallenges).set({
-    verifyAttempts: sql`${accountDeletionChallenges.verifyAttempts} + 1`, updatedAt: now,
-    state: sql`CASE WHEN ${accountDeletionChallenges.verifyAttempts} + 1 >= 5 THEN 'expired' ELSE ${accountDeletionChallenges.state} END`
+  const rows = await getDb().update(accountDeletionChallenges).set({
+    verifyAttempts: sql`${accountDeletionChallenges.verifyAttempts} + 1`, updatedAt: now
   }).where(and(
     eq(accountDeletionChallenges.userId, userId), eq(accountDeletionChallenges.id, challengeId),
-    eq(accountDeletionChallenges.state, 'pending')
-  )).run();
+    eq(accountDeletionChallenges.state, 'pending'), eq(accountDeletionChallenges.sessionDigest, sessionDigest),
+    gt(accountDeletionChallenges.expiresAt, now), sql`${accountDeletionChallenges.verifyAttempts} < 5`
+  )).returning({ id: accountDeletionChallenges.id }).all();
+  return rows.length === 1;
 }
 
 export async function verifyDeletionChallenge(input: {
@@ -263,7 +264,7 @@ export async function verifyDeletionChallenge(input: {
     eq(accountDeletionChallenges.userId, input.userId), eq(accountDeletionChallenges.id, input.challengeId),
     eq(accountDeletionChallenges.state, 'pending'), eq(accountDeletionChallenges.sessionDigest, input.sessionDigest),
     eq(accountDeletionChallenges.emailDigest, input.emailDigest), gt(accountDeletionChallenges.expiresAt, timestamp),
-    sql`${accountDeletionChallenges.verifyAttempts} < 5`
+    sql`${accountDeletionChallenges.verifyAttempts} BETWEEN 1 AND 5`
   )).run();
   const row = await getDeletionChallenge(input.userId, input.challengeId);
   return row?.state === 'verified' && row.proofDigest === input.proofDigest;

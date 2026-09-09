@@ -8,18 +8,18 @@ type AppApiOptions = {
   responseType?: 'json' | 'blob' | 'text' | 'arrayBuffer'
 }
 
+import {
+  AccountClientOperationInvalidatedError,
+  accountClientOperationIsCurrent,
+  currentAccountClientEpoch,
+  isAuthoritativeMissingAccountError,
+  purgeCurrentAccountClientData
+} from '~/utils/accountDeletionClient'
+
 const API_PATH_RE = /^\/api(\/|$)/
 let accountUnavailableCleanup: { userId: string, promise: Promise<void> } | null = null
 
 type RequestAccount = { userId: string, accessToken: string | null } | null
-
-async function accountClientEpoch() {
-  return await import('~/utils/accountDeletionClient').then(module => module.currentAccountClientEpoch())
-}
-
-const assertCurrentAccountClientEpoch = async (expected: number) => {
-  if (await accountClientEpoch() !== expected) throw new Error('Account request was invalidated')
-}
 
 const isDeletingResponse = (error: any) => (
   Number(error?.statusCode ?? error?.response?.status) === 410
@@ -47,12 +47,24 @@ export function useAppApi() {
   const session = useSupabaseSession()
   const user = useSupabaseUser()
   const { resetAnalyticsUser } = useAnalytics()
+  const nuxtState = useNuxtApp().payload.state as Record<string, unknown>
 
   const requestAccount = (): RequestAccount => {
     const currentSession = session.value as { access_token?: string, user?: { id?: string } } | null
     const currentUser = user.value as { id?: string, sub?: string } | null
     const userId = currentSession?.user?.id || currentUser?.id || currentUser?.sub
     return userId ? { userId, accessToken: currentSession?.access_token ?? null } : null
+  }
+
+  const currentUserId = () => requestAccount()?.userId ?? null
+  const requestContext = () => ({
+    expectedEpoch: currentAccountClientEpoch(),
+    expectedUserId: currentUserId()
+  })
+  const assertRequestContext = (context: ReturnType<typeof requestContext>) => {
+    if (!accountClientOperationIsCurrent({ ...context, currentUserId: currentUserId() })) {
+      throw new AccountClientOperationInvalidatedError()
+    }
   }
 
   const purgeUnavailableAccount = async (account: NonNullable<RequestAccount>) => {
@@ -63,12 +75,19 @@ export function useAppApi() {
       return
     }
     const promise = (async () => {
-      const { purgeCurrentAccountClientData } = await import('~/utils/accountDeletionClient')
-      await purgeCurrentAccountClientData(account.userId)
+      const isNotAnotherAccount = () => !currentUserId() || currentUserId() === account.userId
+      const cleaned = await purgeCurrentAccountClientData(account.userId, {
+        nuxtState,
+        isAccountCurrent: isNotAnotherAccount
+      })
+      if (!cleaned || !isNotAnotherAccount()) return
       const accountAfterCleanup = requestAccount()
       if (accountAfterCleanup && accountAfterCleanup.userId !== account.userId) return
       resetAnalyticsUser()
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
+      if (accountAfterCleanup?.userId === account.userId) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
+      }
+      if (currentUserId() && currentUserId() !== account.userId) return
       window.location.replace('/login?accountDeleted=1')
     })()
     accountUnavailableCleanup = { userId: account.userId, promise }
@@ -87,9 +106,9 @@ export function useAppApi() {
     }
     if (apiErrorStatus(error) !== 401 || !account.accessToken) return
     const validation = await supabase.auth.getUser(account.accessToken)
-      .catch(() => ({ data: { user: null }, error: null } as any))
+      .catch((reason) => ({ data: { user: null }, error: reason } as any))
+    if (currentUserId() !== account.userId) return
     if (validation.data.user || !validation.error) return
-    const { isAuthoritativeMissingAccountError } = await import('~/utils/accountDeletionClient')
     if (isAuthoritativeMissingAccountError(validation.error)) {
       await purgeUnavailableAccount(account)
     }
@@ -112,53 +131,60 @@ export function useAppApi() {
     return `${origin}${normalizedPath}`
   }
 
-  const withNativeAuth = async (options: AppApiOptions = {}) => {
+  const withNativeAuth = (options: AppApiOptions = {}, accessToken: string | null) => {
     if (!isCapacitorNativeRuntime()) {
       return options
     }
-
-    const { data } = await supabase.auth.getSession()
     return {
       ...options,
-      headers: mergeHeaders(options.headers, data.session?.access_token ?? null)
+      headers: mergeHeaders(options.headers, accessToken)
     }
   }
 
   const fetchApi = async <T = unknown>(path: string, options: AppApiOptions = {}) => {
-    const epoch = import.meta.client ? await accountClientEpoch() : 0
-    const requestOptions = await withNativeAuth(options)
     const account = import.meta.client ? requestAccount() : null
+    const context = import.meta.client ? requestContext() : null
+    const requestOptions = withNativeAuth(options, account?.accessToken ?? null)
     const fetcher = isCapacitorNativeRuntime() ? $fetch : requestFetch
     try {
+      if (context) assertRequestContext(context)
       const result = await fetcher<T>(resolveUrl(path), requestOptions as any)
-      if (import.meta.client) await assertCurrentAccountClientEpoch(epoch)
+      if (context) assertRequestContext(context)
       return result
     } catch (error) {
-      await handleAccountUnavailable(error, account)
+      if (!(error instanceof AccountClientOperationInvalidatedError)) {
+        await handleAccountUnavailable(error, account)
+      }
       throw error
     }
   }
 
   const fetchApiRaw = async <T = unknown>(path: string, options: AppApiOptions = {}) => {
-    const epoch = import.meta.client ? await accountClientEpoch() : 0
-    const requestOptions = await withNativeAuth(options)
     const account = import.meta.client ? requestAccount() : null
+    const context = import.meta.client ? requestContext() : null
+    const requestOptions = withNativeAuth(options, account?.accessToken ?? null)
     if (isCapacitorNativeRuntime()) {
       try {
+        if (context) assertRequestContext(context)
         const result = await $fetch.raw<T>(resolveUrl(path), requestOptions as any)
-        await assertCurrentAccountClientEpoch(epoch)
+        if (context) assertRequestContext(context)
         return result
       } catch (error) {
-        await handleAccountUnavailable(error, account)
+        if (!(error instanceof AccountClientOperationInvalidatedError)) {
+          await handleAccountUnavailable(error, account)
+        }
         throw error
       }
     }
     try {
+      if (context) assertRequestContext(context)
       const result = await (requestFetch as typeof $fetch).raw<T>(resolveUrl(path), requestOptions as any)
-      if (import.meta.client) await assertCurrentAccountClientEpoch(epoch)
+      if (context) assertRequestContext(context)
       return result
     } catch (error) {
-      await handleAccountUnavailable(error, account)
+      if (!(error instanceof AccountClientOperationInvalidatedError)) {
+        await handleAccountUnavailable(error, account)
+      }
       throw error
     }
   }

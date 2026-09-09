@@ -1,5 +1,6 @@
 import type { PluginListenerHandle } from '@capacitor/core'
 import type { NativeHapticImpactStyle, PushRegistrationResult } from './useNativeCapabilities'
+import { currentAccountClientEpoch } from '~/utils/accountDeletionClient'
 
 type OfflineCaptureKind = 'today-journal' | 'today-status' | 'habit-tick'
 
@@ -18,6 +19,11 @@ type CaptureInput = {
 
 const OFFLINE_CAPTURE_QUEUE_KEY = 'tracker.mobile.offline.capture.queue.v1'
 
+type StoredOfflineCaptureQueue = {
+  ownerUserId: string
+  items: OfflineCaptureItem[]
+}
+
 const createQueueItemId = () => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
@@ -25,22 +31,30 @@ const createQueueItemId = () => {
   return `capture-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-const readStoredQueue = (): OfflineCaptureItem[] => {
-  if (!import.meta.client) return []
+export const parseOwnedOfflineCaptureQueue = (raw: string | null, ownerUserId: string | null): OfflineCaptureItem[] => {
+  if (!raw || !ownerUserId) return []
   try {
-    const raw = localStorage.getItem(OFFLINE_CAPTURE_QUEUE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed as OfflineCaptureItem[] : []
+    const parsed = JSON.parse(raw) as Partial<StoredOfflineCaptureQueue>
+    if (parsed?.ownerUserId !== ownerUserId || !Array.isArray(parsed.items)) return []
+    return parsed.items as OfflineCaptureItem[]
   } catch {
     return []
   }
 }
 
-const writeStoredQueue = (items: OfflineCaptureItem[]) => {
-  if (!import.meta.client) return
+const readStoredQueue = (ownerUserId: string | null): OfflineCaptureItem[] => {
+  if (!import.meta.client) return []
   try {
-    localStorage.setItem(OFFLINE_CAPTURE_QUEUE_KEY, JSON.stringify(items))
+    return parseOwnedOfflineCaptureQueue(localStorage.getItem(OFFLINE_CAPTURE_QUEUE_KEY), ownerUserId)
+  } catch {
+    return []
+  }
+}
+
+const writeStoredQueue = (ownerUserId: string, items: OfflineCaptureItem[]) => {
+  if (!import.meta.client || !ownerUserId) return
+  try {
+    localStorage.setItem(OFFLINE_CAPTURE_QUEUE_KEY, JSON.stringify({ ownerUserId, items } satisfies StoredOfflineCaptureQueue))
   } catch {
     // Storage exhaustion should not block the visible capture flow.
   }
@@ -190,11 +204,30 @@ export function useNativeLifecycle() {
 }
 
 export function useOfflineCaptureQueue() {
-  const queue = useState<OfflineCaptureItem[]>('mobile.offlineCapture.queue', () => readStoredQueue())
+  const user = useSupabaseUser()
+  const currentUserId = () => {
+    const current = user.value as { id?: string; sub?: string } | null
+    return current?.id || current?.sub || null
+  }
+  const ownerUserId = currentUserId()
+  const ownerEpoch = currentAccountClientEpoch()
+  const queue = useState<OfflineCaptureItem[]>('mobile.offlineCapture.queue', () => [])
+  const queueOwner = useState<string | null>('mobile.offlineCapture.queue.owner', () => null)
+  if (queueOwner.value !== ownerUserId) {
+    queue.value = readStoredQueue(ownerUserId)
+    queueOwner.value = ownerUserId
+  }
 
-  const persist = () => writeStoredQueue(queue.value)
+  const ownsCurrentAccount = () => Boolean(ownerUserId)
+    && currentUserId() === ownerUserId
+    && currentAccountClientEpoch() === ownerEpoch
+    && queueOwner.value === ownerUserId
+  const persist = () => {
+    if (ownerUserId && ownsCurrentAccount()) writeStoredQueue(ownerUserId, queue.value)
+  }
 
   const enqueue = (input: CaptureInput) => {
+    if (!ownsCurrentAccount()) return null
     const item: OfflineCaptureItem = {
       id: createQueueItemId(),
       kind: input.kind,
@@ -208,11 +241,13 @@ export function useOfflineCaptureQueue() {
   }
 
   const remove = (id: string) => {
+    if (!ownsCurrentAccount()) return
     queue.value = queue.value.filter((item) => item.id !== id)
     persist()
   }
 
   const markAttempted = (id: string) => {
+    if (!ownsCurrentAccount()) return
     queue.value = queue.value.map((item) => item.id === id
       ? { ...item, attempts: item.attempts + 1 }
       : item)
@@ -220,6 +255,7 @@ export function useOfflineCaptureQueue() {
   }
 
   const clear = () => {
+    if (!ownsCurrentAccount()) return
     queue.value = []
     persist()
   }

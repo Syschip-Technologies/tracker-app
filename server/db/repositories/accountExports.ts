@@ -862,6 +862,47 @@ export async function acquireExportPins(job: typeof accountExportJobs.$inferSele
   await renewExportPins(job.id, job.generation, expiresAt);
 }
 
+export async function acquireExportPinsPage(
+  job: typeof accountExportJobs.$inferSelect,
+  expiresAt: string,
+  afterMediaId: string | null,
+  limit = 50
+) {
+  const rows = await getDb().select({
+    id: media.id,
+    originalBytes: media.originalBytes
+  }).from(media).where(and(
+    eq(media.userId, job.userId), savedMediaPredicate(),
+    afterMediaId ? gt(media.id, afterMediaId) : undefined
+  )).orderBy(asc(media.id)).limit(limit).all();
+  if (rows.some(row => row.originalBytes == null || row.originalBytes < 0)) {
+    throw new Error('media_unavailable');
+  }
+  const lastMediaId = rows.at(-1)?.id ?? afterMediaId;
+  if (lastMediaId && rows.length) {
+    await getDb().run(sql`INSERT OR IGNORE INTO account_export_media_pins
+      (job_id,generation,user_id,media_id,pathname,byte_size,crc_state,crc_offset,zip_path,expires_at,created_at)
+      SELECT ${job.id},${job.generation},${job.userId},id,original_pathname,original_bytes,4294967295,0,
+        'media/' || lower(hex(id)) || '.' || CASE original_content_type
+          WHEN 'image/jpeg' THEN 'jpg' WHEN 'image/png' THEN 'png' WHEN 'image/webp' THEN 'webp'
+          WHEN 'image/heic' THEN 'heic' WHEN 'image/heif' THEN 'heif'
+          WHEN 'video/mp4' THEN 'mp4' WHEN 'video/webm' THEN 'webm'
+          WHEN 'video/quicktime' THEN 'mov' ELSE 'bin' END,
+        ${expiresAt},${nowIso()}
+      FROM media WHERE user_id=${job.userId}
+        AND id>${afterMediaId ?? ''} AND id<=${lastMediaId} AND ${savedMediaPredicate()}
+        AND EXISTS (SELECT 1 FROM account_export_jobs capture_job
+          WHERE capture_job.id=${job.id} AND capture_job.generation=${job.generation}
+            AND capture_job.state='preparing' AND capture_job.phase='snapshot'
+            AND capture_job.lease_token=${job.leaseToken})`);
+    const captured = await (getDb() as any).get(sql`SELECT count(*) AS n FROM account_export_media_pins
+      WHERE job_id=${job.id} AND generation=${job.generation}
+        AND media_id>${afterMediaId ?? ''} AND media_id<=${lastMediaId}`);
+    if (Number(captured?.n ?? 0) !== rows.length) throw new Error('media_unavailable');
+  }
+  return { nextCursor: lastMediaId, done: rows.length < limit, captured: rows.length };
+}
+
 export async function renewExportPins(jobId: string, generation: number, expiresAt: string) {
   await getDb().run(sql`UPDATE account_export_media_pins SET expires_at=${expiresAt}
     WHERE job_id=${jobId} AND generation=${generation}
@@ -879,16 +920,25 @@ export async function renewExportPins(jobId: string, generation: number, expires
   }
 }
 
-export async function releaseExportPins(jobId: string, generation: number) {
+export async function releaseExportPins(
+  jobId: string,
+  generation: number,
+  leaseToken?: string
+) {
   const now = nowIso();
+  const fence = leaseToken
+    ? ` AND EXISTS (SELECT 1 FROM account_export_jobs release_job
+        WHERE release_job.id=? AND release_job.generation=? AND release_job.lease_token=?)`
+    : '';
+  const fenceParams = leaseToken ? [jobId, generation, leaseToken] : [];
   const noReferences = `NOT EXISTS (SELECT 1 FROM day_media WHERE user_id=media_storage_objects.user_id AND media_id=media_storage_objects.media_id)
     AND NOT EXISTS (SELECT 1 FROM story_event_media WHERE user_id=media_storage_objects.user_id AND media_id=media_storage_objects.media_id)
     AND NOT EXISTS (SELECT 1 FROM story_phase_media WHERE user_id=media_storage_objects.user_id AND media_id=media_storage_objects.media_id)
     AND NOT EXISTS (SELECT 1 FROM story_event_media_drafts WHERE user_id=media_storage_objects.user_id AND media_id=media_storage_objects.media_id)`;
   await executeD1Batch([
     {
-      sql: `UPDATE account_export_media_pins SET expires_at=? WHERE job_id=? AND generation=?`,
-      params: [now, jobId, generation]
+      sql: `UPDATE account_export_media_pins SET expires_at=? WHERE job_id=? AND generation=?${fence}`,
+      params: [now, jobId, generation, ...fenceParams]
     },
     {
       sql: `UPDATE media_storage_objects SET status='pending_delete',updated_at=?
@@ -897,8 +947,8 @@ export async function releaseExportPins(jobId: string, generation: number) {
             WHERE pin.job_id=? AND pin.generation=?
               AND pin.user_id=media_storage_objects.user_id AND pin.media_id=media_storage_objects.media_id)
           AND NOT EXISTS (SELECT 1 FROM account_export_media_pins active_pin
-            WHERE active_pin.pathname=media_storage_objects.pathname AND active_pin.expires_at>?)`,
-      params: [now, jobId, generation, now]
+            WHERE active_pin.pathname=media_storage_objects.pathname AND active_pin.expires_at>?)${fence}`,
+      params: [now, jobId, generation, now, ...fenceParams]
     },
     {
       sql: `DELETE FROM media WHERE EXISTS (SELECT 1 FROM account_export_media_pins pin
@@ -908,12 +958,12 @@ export async function releaseExportPins(jobId: string, generation: number) {
         AND NOT EXISTS (SELECT 1 FROM story_phase_media WHERE user_id=media.user_id AND media_id=media.id)
         AND NOT EXISTS (SELECT 1 FROM story_event_media_drafts WHERE user_id=media.user_id AND media_id=media.id)
         AND NOT EXISTS (SELECT 1 FROM media_storage_objects allocation
-          WHERE allocation.user_id=media.user_id AND allocation.media_id=media.id AND allocation.status='stored')`,
-      params: [jobId, generation]
+          WHERE allocation.user_id=media.user_id AND allocation.media_id=media.id AND allocation.status='stored')${fence}`,
+      params: [jobId, generation, ...fenceParams]
     },
     {
-      sql: `DELETE FROM account_export_media_pins WHERE job_id=? AND generation=?`,
-      params: [jobId, generation]
+      sql: `DELETE FROM account_export_media_pins WHERE job_id=? AND generation=?${fence}`,
+      params: [jobId, generation, ...fenceParams]
     }
   ]);
 }

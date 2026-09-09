@@ -819,6 +819,41 @@ export const accountExportMediaPins = sqliteTable('account_export_media_pins', {
   pathnameIdx: index('idx_account_export_pins_pathname').on(table.pathname, table.expiresAt)
 }));
 
+export const accountExportGenerations = sqliteTable('account_export_generations', {
+  jobId: text('job_id').notNull(),
+  generation: integer('generation').notNull(),
+  snapshotSealedAt: text('snapshot_sealed_at'),
+  planCursorJson: text('plan_cursor_json'),
+  progressAt: text('progress_at').notNull(),
+  scratchExpiresAt: text('scratch_expires_at').notNull(),
+  entryCount: integer('entry_count'),
+  centralOffset: integer('central_offset'),
+  centralSize: integer('central_size'),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.jobId, table.generation] }),
+  progressIdx: index('idx_account_export_generations_progress').on(table.progressAt, table.scratchExpiresAt)
+}));
+
+export const accountExportEntries = sqliteTable('account_export_entries', {
+  jobId: text('job_id').notNull(),
+  generation: integer('generation').notNull(),
+  entryIndex: integer('entry_index').notNull(),
+  path: text('path').notNull(),
+  byteSize: integer('byte_size').notNull(),
+  crc32: integer('crc32').notNull(),
+  localOffset: integer('local_offset').notNull(),
+  centralOffset: integer('central_offset').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  sourceRef: text('source_ref').notNull(),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.jobId, table.generation, table.entryIndex] }),
+  pathIdx: uniqueIndex('idx_account_export_entries_path').on(table.jobId, table.generation, table.path),
+  localOffsetIdx: index('idx_account_export_entries_local').on(table.jobId, table.generation, table.localOffset),
+  centralOffsetIdx: index('idx_account_export_entries_central').on(table.jobId, table.generation, table.centralOffset)
+}));
+
 export const accountDeletionChallenges = sqliteTable('account_deletion_challenges', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),

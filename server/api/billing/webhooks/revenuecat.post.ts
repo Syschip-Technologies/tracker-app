@@ -4,8 +4,7 @@ import { z } from 'zod';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { verifyWebhookSignature } from '~~/server/utils/revenueCat';
 import {
-  getBillingCustomerByAppUserId,
-  insertWebhookInboxEvent
+  insertActiveMappedWebhookInboxEvent
 } from '~~/server/db/repositories/billing';
 import { deletionSuppressedBillingIdentities } from '~~/server/db/repositories/accountLifecycle';
 import { processRevenueCatInboxEvent } from '~~/server/utils/billingReconciliation';
@@ -105,15 +104,12 @@ export default defineEventHandler(async (event) => {
   const primaryAppUserId = receivedPrimaryId && relatedIds.includes(receivedPrimaryId)
     ? receivedPrimaryId
     : relatedIds[0] ?? null;
-  const primaryCustomer = primaryAppUserId
-    ? await getBillingCustomerByAppUserId(primaryAppUserId, config.environment)
-    : null;
   const timestamp = new Date(eventData.event_timestamp_ms);
   if (!Number.isFinite(timestamp.getTime())) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid webhook timestamp' });
   }
 
-  const inbox = await insertWebhookInboxEvent({
+  const inbox = await insertActiveMappedWebhookInboxEvent({
     provider: 'revenuecat',
     projectId: config.revenueCat.projectId,
     environment: config.environment,
@@ -122,7 +118,6 @@ export default defineEventHandler(async (event) => {
     eventTimestampAt: timestamp.toISOString(),
     appUserId: primaryAppUserId,
     relatedAppUserIds: relatedIds,
-    userId: primaryCustomer?.userId ?? null,
     productId: eventData.product_id ?? null,
     metadata: {
       providerEnvironment: eventData.environment,
@@ -134,6 +129,7 @@ export default defineEventHandler(async (event) => {
       entitlementMatched: Boolean(eventData.entitlement_ids?.includes(config.catalog.entitlementId))
     }
   });
+  if (!inbox) return { ok: true, duplicate: false, status: 'ignored' as const };
 
   const processed = await processRevenueCatInboxEvent(inbox.id);
   return {

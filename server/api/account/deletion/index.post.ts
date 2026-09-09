@@ -3,10 +3,11 @@ import { createError, getHeader, setResponseStatus } from 'h3';
 import { z } from 'zod';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import {
-  acceptAccountDeletion, getAccountDataFeatureFlags, latestDeletionJob
+  acceptAccountDeletion, getAccountDataFeatureFlags, getDeletionChallenge, latestDeletionJob
 } from '~~/server/db/repositories/accountLifecycle';
 import {
-  accountDeletionProofDigest, accountDeletionSessionDigest, assertAccountDeletionCapabilities
+  accountDeletionProofDigest, accountDeletionSessionDigest, assertAccountDeletionCapabilities,
+  accountDeletionEmailDigest, verifiedAccountIdentity
 } from '~~/server/utils/accountDeletionSecurity';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 import { assertTrustedMutationOrigin } from '~~/server/utils/mutationOrigin';
@@ -39,6 +40,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: 'Account deletion is temporarily unavailable' });
   }
   assertAccountDeletionCapabilities();
+  const identity = await verifiedAccountIdentity(event, userId);
+  const challenge = await getDeletionChallenge(userId, body.challengeId);
+  if (!challenge || challenge.emailDigest !== accountDeletionEmailDigest(identity.email)) {
+    throw createError({ statusCode: 403, statusMessage: 'Verify your current email before deleting your account' });
+  }
   const sessionDigest = await accountDeletionSessionDigest(event);
   const result = await acceptAccountDeletion({
     userId, jobId: crypto.randomUUID(), requestKey, challengeId: body.challengeId,
