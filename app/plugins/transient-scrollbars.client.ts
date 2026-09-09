@@ -17,6 +17,14 @@ export default defineNuxtPlugin((nuxtApp) => {
       : event.target
     if (!(target instanceof HTMLElement)) return
 
+    // My Story's timeline supplies its own scroll-position control. Match the
+    // actual scroller, including layout ancestors, without affecting its portals.
+    if (target.matches('.mobile-story-page') || target.querySelector('.mobile-story-page')) {
+      clearScrolling(target)
+      if (activeMobileTarget === target) activeMobileTarget = null
+      return
+    }
+
     const overflowTolerance = 1
     const hasVerticalOverflow = target.scrollHeight > target.clientHeight + overflowTolerance
     const hasHorizontalOverflow = target.scrollWidth > target.clientWidth + overflowTolerance

@@ -350,21 +350,16 @@ onBeforeUnmount(() => loadObserver?.disconnect())
 </template>
 
 <style>
-html:has(.mobile-story-page),
-html:has(.mobile-story-page) body,
-html:has(.mobile-story-page) .mobile-app-frame,
-html:has(.mobile-story-page) .mobile-app-content,
+:has(.mobile-story-page),
 .mobile-story-page {
   scrollbar-width: none !important;
+  scrollbar-color: transparent transparent !important;
 }
 
-html:has(.mobile-story-page)::-webkit-scrollbar,
-html:has(.mobile-story-page) body::-webkit-scrollbar,
-html:has(.mobile-story-page) .mobile-app-frame::-webkit-scrollbar,
-html:has(.mobile-story-page) .mobile-app-content::-webkit-scrollbar,
+:has(.mobile-story-page)::-webkit-scrollbar,
 .mobile-story-page::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 </style>

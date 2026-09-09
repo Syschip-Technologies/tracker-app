@@ -66,8 +66,8 @@ const menuItems = computed(() => [[
     >
       <span class="absolute left-0 top-0 h-0.5 bg-[color:var(--story-header-progress)]" :style="{ width: `${normalizedProgress}%` }" />
       <span
-        class="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--story-header-progress)] ring-2 ring-[color:var(--mobile-ledger-header)]"
-        :style="{ left: `clamp(4px, ${normalizedProgress}%, calc(100% - 4px))` }"
+        class="absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-transparent bg-[color:var(--story-header-progress)]"
+        :style="{ left: `clamp(3px, ${normalizedProgress}%, calc(100% - 3px))` }"
       />
       <span
         class="absolute top-1.5 -translate-x-1/2 text-[9px] font-extrabold tabular-nums leading-none text-[color:var(--mobile-ledger-heading)]"

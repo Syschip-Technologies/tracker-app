@@ -16,6 +16,8 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: []; delete: [] }>()
 
 const toast = useToast()
+const actionMenuOpen = ref(false)
+const pendingHeaderAction = ref<'edit' | 'delete' | null>(null)
 const sharePreviewOpen = ref(false)
 const sharing = ref(false)
 const slideshowOpen = ref(false)
@@ -41,6 +43,27 @@ const fileName = computed(() => `${safeDownloadFileName(title.value, 'my-story')
 const exportSurfaceStyle = computed(() => ({
   background: `radial-gradient(130% 120% at 50% 24%, color-mix(in srgb, ${props.categoryColor || 'var(--story-phase-neutral-500)'} 18%, var(--mobile-ledger-card)) 0%, var(--mobile-ledger-card) 72%)`
 }))
+
+async function dispatchHeaderAction(action: 'edit' | 'delete') {
+  if (pendingHeaderAction.value) return
+  pendingHeaderAction.value = action
+  actionMenuOpen.value = false
+
+  // Let the menu portal release focus before opening the editor or confirmation.
+  await nextTick()
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+  const pendingAction = pendingHeaderAction.value
+  pendingHeaderAction.value = null
+  if (pendingAction === 'edit') emit('edit')
+  else if (pendingAction === 'delete') emit('delete')
+}
+
+const actionItems = computed(() => [[
+  { label: `Edit ${props.kind}`, icon: 'i-lucide-pencil', onSelect: () => { void dispatchHeaderAction('edit') } },
+  { label: `Delete ${props.kind}`, icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void dispatchHeaderAction('delete') } }
+]])
+
 const openMedia = (index: number) => {
   slideshowIndex.value = index
   slideshowOpen.value = true
@@ -71,15 +94,16 @@ const shareCard = async () => {
 </script>
 
 <template>
-  <MobileFullscreenSurface v-model:open="open" :title="title || surfaceTitle" header-tone="ledger" header-layout="title-leading" :footer-visible="false">
+  <MobileFullscreenSurface v-model:open="open" :title="title || surfaceTitle" header-tone="ledger" header-layout="centered-actions" header-title-size="large" :footer-visible="false">
     <template #close>
       <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to My Story" @click="open = false" />
     </template>
     <template #done>
-      <div class="flex items-center gap-1">
+      <div class="flex items-center gap-4">
         <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-share-2" :aria-label="`Share ${kind}`" @click="sharePreviewOpen = true" />
-        <UButton v-if="!readonly" class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-pencil" :aria-label="`Edit ${kind}`" @click="emit('edit')" />
-        <UButton v-if="!readonly" class="mobile-icon-button mobile-icon-button--close mobile-icon-button--header" color="error" variant="soft" size="xs" square icon="i-lucide-trash-2" :aria-label="`Delete ${kind}`" @click="emit('delete')" />
+        <UDropdownMenu v-if="!readonly" v-model:open="actionMenuOpen" :items="actionItems" :content="{ align: 'end', sideOffset: 6 }">
+          <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" :aria-label="`${surfaceTitle} actions`" />
+        </UDropdownMenu>
       </div>
     </template>
     <div v-if="item" class="mobile-page space-y-5 py-4">
