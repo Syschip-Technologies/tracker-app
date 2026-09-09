@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -779,7 +779,7 @@ test('a successor advancing a committed fragment cannot make its old worker dele
       try {
         writeFileSync(path, memory.objects.get(String(row.archive_pathname))!);
         assert.match(execFileSync('unzip', ['-t', path], { encoding: 'utf8' }), /No errors detected/);
-      } finally { unlinkSync(path); }
+    } finally { rmSync(path, { force: true }); }
       return;
     }
     assert.fail('successor did not complete its archive');
@@ -984,7 +984,7 @@ test('ZIP64 STORE output opens in an independent ZIP reader and preserves bytes'
     assert.match(checked, /No errors detected/);
     assert.equal(execFileSync('unzip', ['-p', path, 'journal.md'], { encoding: 'utf8' }), '# Héllo\n');
   } finally {
-    try { unlinkSync(path); } catch {}
+    rmSync(path, { force: true });
   }
 });
 
@@ -1251,7 +1251,7 @@ test('account client purge preserves live state shapes and stops when another ac
     [`tracker.journal.cache.v2.${userId}`]: 'private',
     [`tracker.journal.cache.v2.${otherUserId}`]: 'other',
     'story.lifeSetup.tempAudio.v1': '[{"uri":"retry-me"}]',
-    removeItem(key: string) { delete (this as Record<string, unknown>)[key]; }
+    removeItem(key: string) { Reflect.deleteProperty(this as Record<string, unknown>, key); }
   } as unknown as Storage;
   let accountCurrent = true;
   let nativeCleanupCalled = false;
@@ -1532,7 +1532,7 @@ test('durable export worker produces a self-contained archive and recovers a los
         31
       );
     } finally {
-      try { unlinkSync(path); } catch {}
+      rmSync(path, { force: true });
     }
   } finally {
     state.close();
@@ -1581,7 +1581,7 @@ test('durable export worker produces a valid canonical archive for an empty acco
       assert.deepEqual(data.media, []);
       assert.equal(execFileSync('unzip', ['-p', path, 'journal.md'], { encoding: 'utf8' }), '# All My Days journal\n\n');
     } finally {
-      try { unlinkSync(path); } catch {}
+      rmSync(path, { force: true });
     }
   } finally {
     state.close();

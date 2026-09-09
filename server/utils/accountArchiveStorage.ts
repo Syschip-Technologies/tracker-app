@@ -5,6 +5,12 @@ import { forgetSettledMultipart, runOwnedStorageProducer } from './accountStorag
 
 export type ArchiveObjectHead = { size: number; contentType: string };
 export type ArchiveUploadedPart = { partNumber: number; etag: string };
+type NativeBucketListResult = {
+  objects?: Array<{ key: string }>;
+  truncated?: boolean;
+  cursor?: string;
+};
+type MultipartUploadIdentity = { uploadId?: string };
 
 export type AccountArchiveStorage = {
   put(pathname: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<ArchiveObjectHead>;
@@ -243,7 +249,10 @@ const productionStorage: AccountArchiveStorage = {
         cursor: result.hasMore && result.cursor ? result.cursor : null
       };
     }
-    const result = await withDeadline(bucket.list({ prefix, cursor: cursor || undefined, limit }), 'list');
+    const result = await withDeadline(
+      bucket.list({ prefix, cursor: cursor || undefined, limit }) as Promise<NativeBucketListResult>,
+      'list'
+    );
     return {
       paths: Array.isArray(result?.objects) ? result.objects.map((item: any) => String(item.key)) : [],
       cursor: result?.truncated && result?.cursor ? String(result.cursor) : null
@@ -251,7 +260,7 @@ const productionStorage: AccountArchiveStorage = {
   },
   async createMultipart(pathname, contentType) {
     const bucket = nativeBucket();
-    const upload = await runOwnedStorageProducer(pathname, 'create', () => (bucket?.createMultipartUpload
+    const upload = await runOwnedStorageProducer<MultipartUploadIdentity>(pathname, 'create', () => (bucket?.createMultipartUpload
       ? bucket.createMultipartUpload(pathname, {
           httpMetadata: { contentType },
           customMetadata: { owner: 'account-export', visibility: 'private' }
@@ -259,7 +268,7 @@ const productionStorage: AccountArchiveStorage = {
       : blob.createMultipartUpload(pathname, {
           access: 'private', contentType,
           customMetadata: { owner: 'account-export', visibility: 'private' }
-        })), { createdUploadId: value => String((value as any)?.uploadId || '') });
+        })) as Promise<MultipartUploadIdentity>, { createdUploadId: value => String(value.uploadId || '') });
     if (!upload?.uploadId) throw new Error('archive_multipart_invalid');
     return String(upload.uploadId);
   },

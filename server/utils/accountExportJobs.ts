@@ -83,16 +83,6 @@ async function ensureGeneration(job: ExportJob): Promise<ExportGeneration> {
   return generation;
 }
 
-function fencedGeneration(job: ExportJob) {
-  return and(
-    eq(accountExportGenerations.jobId, job.id),
-    eq(accountExportGenerations.generation, job.generation),
-    sql`EXISTS (SELECT 1 FROM account_export_jobs fence_job
-      WHERE fence_job.id=${job.id} AND fence_job.generation=${job.generation}
-        AND fence_job.lease_token=${job.leaseToken})`
-  );
-}
-
 async function stageFragment(
   job: ExportJob,
   documentPath: 'data.json' | 'journal.md' | 'manifest.json',
@@ -727,7 +717,7 @@ async function* materializeArchiveRangeChunks(
               lte(accountExportArtifacts.localOffset, relativeStart)
             )).orderBy(desc(accountExportArtifacts.localOffset)).limit(1).get()
           : null;
-        let afterArtifactOffset = precedingArtifact ? precedingArtifact.offset - 1 : -1;
+        let afterArtifactOffset = precedingArtifact?.offset == null ? -1 : precedingArtifact.offset - 1;
         while (relativeEnd > relativeStart) {
           const artifacts = await getDb().select().from(accountExportArtifacts).where(and(
             eq(accountExportArtifacts.jobId, job.id), eq(accountExportArtifacts.generation, job.generation),
@@ -738,6 +728,7 @@ async function* materializeArchiveRangeChunks(
           )).orderBy(asc(accountExportArtifacts.localOffset)).limit(PLAN_PAGE_ROWS).all();
           if (!artifacts.length) break;
           for (const artifact of artifacts) {
+            if (artifact.localOffset == null) throw new Error('archive_plan_incomplete');
             yield* storedSegment(artifact.pathname, payloadStart + artifact.localOffset, artifact.byteSize);
             afterArtifactOffset = artifact.localOffset;
           }
