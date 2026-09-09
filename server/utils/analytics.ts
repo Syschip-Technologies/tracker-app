@@ -47,6 +47,30 @@ async function postServerAnalytics(
   }
 }
 
+export async function deliverBillingAnalyticsEvent(
+  userId: string,
+  eventName: AnalyticsEventName,
+  dedupeId: string,
+  properties?: AnalyticsProperties | null
+) {
+  const { enabled, token } = getServerAnalyticsConfig()
+  // Analytics being disabled is a deliberate terminal state, not a retryable outage.
+  if (!enabled) return { delivered: false as const, disabled: true as const }
+  const delivered = await postServerAnalytics({
+    event: eventName,
+    uuid: dedupeId,
+    properties: {
+      token,
+      distinct_id: userId,
+      $insert_id: dedupeId,
+      $lib: 'tracker-app-server',
+      ...compactAnalyticsProperties(properties)
+    },
+    timestamp: new Date().toISOString()
+  })
+  return { delivered, disabled: false as const }
+}
+
 export async function captureServerAnalyticsEvent(
   userId: string,
   eventName: AnalyticsEventName,

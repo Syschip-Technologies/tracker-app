@@ -3,6 +3,8 @@ import type { Session } from '@supabase/supabase-js';
 const CLAIMS_REFRESH_TIMEOUT_MS = 1500;
 
 export default defineNuxtPlugin(async () => {
+  // App-lifetime identity invalidation must survive closing the billing surface.
+  useBilling();
   await callOnce('supabase-session-bootstrap', async () => {
     const supabase = useSupabaseClient();
     const currentSession = useSupabaseSession();

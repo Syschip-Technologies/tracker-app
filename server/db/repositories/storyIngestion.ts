@@ -33,6 +33,7 @@ import { listEvents, listPhases } from './story';
 import { invalidateAppDataCache } from './appData';
 import { invalidateHomeResurfacingCache } from './home';
 import { captureServerAnalyticsEvent, syncAnalyticsUserProperties } from '~~/server/utils/analytics';
+import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 
 type Clock = { now: () => Date };
 const systemClock: Clock = { now: () => new Date() };
@@ -76,14 +77,29 @@ function mapDraftRow(row: DraftRow): StoryIngestionDraftV1 {
   });
 }
 
-function mapDatabaseError(error: unknown, phaseItemIds: string[] = []): never {
+async function mapDatabaseError(
+  error: unknown,
+  phaseItemIds: string[] = [],
+  userId?: string,
+  requestedStoryItems = 0
+): Promise<never> {
   const message = String((error as Error)?.message ?? error);
+  if (userId && message.includes('quota_exceeded:story_items')) {
+    await mapQuotaError(error, userId, 'story_items', requestedStoryItems);
+  }
   if (message.includes('story_ingestion_quota')) {
     const nextDay = new Date();
     nextDay.setUTCHours(24, 0, 0, 0);
     throw createError({ statusCode: 429, statusMessage: 'Life Setup limit reached for today', data: { code: 'quota_exceeded', retryAfter: nextDay.toISOString() } });
   }
   if (message.includes('story_ingestion_attempt_conflict') || message.includes('story_commit_guard_conflict')) {
+    // A canonical Story write can advance the mutation version and consume the
+    // last allowance between validation and this guarded batch. Preserve the
+    // atomic rollback, but report the now-authoritative quota when that is what
+    // prevents this selection from being committed.
+    if (userId && requestedStoryItems > 0) {
+      await assertQuotaAvailable(userId, 'story_items', requestedStoryItems);
+    }
     throw createError({ statusCode: 409, statusMessage: 'Life Setup changed elsewhere', data: { code: 'revision_conflict' } });
   }
   if (message.includes('story_phase_overlap')) {
@@ -429,7 +445,7 @@ export async function claimStoryIngestionAttempt(args: {
       && recheck.contentDigest === args.contentDigest && recheck.sourceKind === args.sourceKind) {
       return { draft: await getStoryIngestionDraft(args.userId, args.draftId, clock), replay: true };
     }
-    mapDatabaseError(error);
+    await mapDatabaseError(error);
   }
   return { draft: await getStoryIngestionDraft(args.userId, args.draftId, clock), replay: false };
 }
@@ -602,6 +618,9 @@ export async function commitStoryIngestionDraft(args: {
       throw createError({ statusCode: 409, statusMessage: 'Story changed during validation', data: { code: 'version_conflict' } });
     }
 
+    // 4. Refresh the centralized access projection before the guarded batch.
+    await assertQuotaAvailable(args.userId, 'story_items', selected.length);
+
     const canonicalPhases: StoryPhase[] = [];
     let nextSort = (sortRow?.max ?? -1) + 1;
     for (const item of selected.filter((candidate) => candidate.kind === 'phase')) {
@@ -707,7 +726,12 @@ export async function commitStoryIngestionDraft(args: {
         return existingReceipt;
       }
     }
-    mapDatabaseError(error, selected.filter((item) => item.kind === 'phase').map((item) => item.id));
+    await mapDatabaseError(
+      error,
+      selected.filter((item) => item.kind === 'phase').map((item) => item.id),
+      args.userId,
+      selected.length
+    );
   }
   try { await effects.invalidateAppDataCache(args.userId); } catch { /* committed writes stay successful */ }
   try { await effects.invalidateHomeResurfacingCache(args.userId); } catch { /* committed writes stay successful */ }

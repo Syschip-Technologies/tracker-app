@@ -18,7 +18,8 @@ pnpm mobile:open:ios
 pnpm mobile:open:android
 ```
 
-`mobile:generate` creates a client-rendered static bundle in `.output/public`. `mobile:sync` copies that bundle into `ios/` and `android/` and updates Capacitor plugin metadata.
+`mobile:generate` creates a client-rendered static bundle in `.output/public` and does not require Firebase files. `mobile:sync` validates both ignored Firebase app configuration files before copying that bundle into `ios/` and `android/`; this prevents Firebase Messaging from initializing an unconfigured native package.
+The checked-in Capacitor configuration also keeps the Firebase Messaging Swift package behind a symlink, as required by the installed plugin to avoid an iOS package-name collision.
 
 ## Auth Redirects
 
@@ -71,7 +72,7 @@ Required Android setup:
 Required iOS setup:
 
 - Create the matching Firebase iOS app for bundle id `co.allmydays.app`.
-- Add the Firebase iOS config file in Xcode when the Firebase app is ready.
+- Add `GoogleService-Info.plist` to the App target in Xcode when the Firebase app is ready.
 - In Apple Developer/Xcode, enable Push Notifications for the app id.
 - Create/upload an APNs key or certificate to Firebase Cloud Messaging.
 - Keep `ios/App/App/App.entitlements` in development until release signing is ready, then switch `aps-environment` to `production` for release builds.
@@ -84,24 +85,13 @@ FCM_CLIENT_EMAIL=<firebase-service-account-email>
 FCM_PRIVATE_KEY=<firebase-service-account-private-key-with-newlines-or-\n-escapes>
 ```
 
-Missing FCM secrets disable server sends without breaking web builds, mobile generation, local development, or Capacitor sync.
-
-Dev-only push test:
-
-```bash
-curl -X POST http://127.0.0.1:3104/api/dev/push-test \
-  -H 'content-type: application/json' \
-  -d '{"token":"<device-fcm-token>"}'
-```
-
-This route is hidden outside development.
+Missing backend FCM secrets disable server sends without breaking web builds, mobile generation, or local web development. Native sync/package work requires both platform app configuration files above. Token generation remains disabled until the app explicitly calls the registration API after user opt-in.
 
 ## Native Verification
 
 ```bash
-pnpm mobile:generate
-pnpm mobile:sync
-./scripts/agent mobile w4 android-bundled
+NUXT_PUBLIC_MOBILE_API_ORIGIN=https://<qualified-api-origin> pnpm mobile:sync
+./scripts/agent mobile <slot> android-bundled
 ```
 
 Useful checks:
@@ -111,9 +101,11 @@ Useful checks:
 - Login/session persists across app restart without `tracker.auth.native.session.v1`.
 - Camera/photo and notification permission prompts appear only after user-initiated actions.
 - Sign-out revokes the current device token where available.
+- Reminder taps open their validated journal, habit, Story, or home destination while signed in.
+- Background and terminated-app FCM delivery is qualified on both platforms before enabling server dispatch.
 
 ## Deferred Risks
 
-- App icons, final splash art, signing, TestFlight, Play Store setup, final reminder scheduling/copy, and full mobile navigation are intentionally out of scope.
+- App icons, final splash art, signing, TestFlight, Play Store setup, and full mobile navigation remain separate release work.
 - The current mobile bundle still includes broad app code; later passes should reduce native bundle size and convert mobile screens deliberately.
 - Native verification requires local Xcode/iOS simulator and Android SDK/emulator/device availability.

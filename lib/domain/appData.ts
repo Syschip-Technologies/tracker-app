@@ -40,8 +40,8 @@ export const dayEntrySchema = z.object({
 
 export const appDataSchema = z.object({
   version: z.literal(1).default(1),
-  days: z.array(dayEntrySchema),
-  habits: z.array(appDataHabitSchema)
+  days: z.array(dayEntrySchema).max(1000),
+  habits: z.array(appDataHabitSchema).max(200)
 });
 
 export type DateKey = z.infer<typeof dateKeySchema>;

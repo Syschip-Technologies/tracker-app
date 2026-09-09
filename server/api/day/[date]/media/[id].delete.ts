@@ -1,5 +1,4 @@
 import { createError } from 'h3';
-import { blob } from 'hub:blob';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
 import { dayMedia } from '~~/server/db/schema';
@@ -7,6 +6,7 @@ import { detachMediaFromDay } from '~~/server/db/repositories/media';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
 import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -33,7 +33,10 @@ export default defineEventHandler(async (event) => {
 
   const { deleted } = await detachMediaFromDay(userId, date, id);
   if (deleted) {
-    await blob.delete([deleted.originalPathname, deleted.thumbPathname]).catch(() => {});
+    await Promise.allSettled([
+      removeOwnedMediaBlob(userId, deleted.originalPathname),
+      removeOwnedMediaBlob(userId, deleted.thumbPathname)
+    ]);
   }
 
   invalidateAppDataCache(userId);

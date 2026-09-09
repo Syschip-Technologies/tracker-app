@@ -17,6 +17,7 @@ import {
 } from '~~/lib/domain/media';
 import { disableCache } from '~~/server/utils/auth';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
+import { removeOrphanedMediaAllocation } from '~~/server/utils/reservedMultipartUpload';
 
 const BodySchema = z.object({
   mediaId: z.string().min(1),
@@ -63,7 +64,7 @@ export default defineEventHandler(async (event) => {
   const thumbBytes = thumbHead?.size ?? null;
 
   const cleanupUploads = async () => {
-    await blob.delete([parsed.originalPathname, parsed.thumbPathname]).catch(() => {});
+    await removeOrphanedMediaAllocation(session.userId, parsed.mediaId).catch(() => undefined);
   };
 
   if (!originalType || !thumbType) {

@@ -1,11 +1,11 @@
 import { createError } from 'h3';
-import { blob } from 'hub:blob';
 import { detachMediaFromDay } from '~~/server/db/repositories/media';
 import { detachMediaFromEvent, detachMediaFromEventDraft, detachMediaFromPhase } from '~~/server/db/repositories/story';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
 import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import { disableCache } from '~~/server/utils/auth';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
+import { removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
@@ -44,7 +44,10 @@ export default defineEventHandler(async (event) => {
   }
 
   if (deleted) {
-    await blob.delete([deleted.originalPathname, deleted.thumbPathname]).catch(() => {});
+    await Promise.allSettled([
+      removeOwnedMediaBlob(session.userId, deleted.originalPathname),
+      removeOwnedMediaBlob(session.userId, deleted.thumbPathname)
+    ]);
   }
 
   return { ok: true };
