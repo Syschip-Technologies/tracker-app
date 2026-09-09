@@ -26,7 +26,7 @@ import {
 } from '../server/db/repositories/accountLifecycle';
 import {
   ACCOUNT_DELETION_DATABASE_TABLES, processOneAccountDeletionJob,
-  resolveSharedDeletionProviderIdentity, setAccountDeletionRevenueCatDeleterForTesting
+  resolveSharedDeletionProviderIdentity, retryAccountDeletionJob, setAccountDeletionRevenueCatDeleterForTesting
 } from '../server/utils/accountDeletionJobs';
 import { chooseMultipartPartSize, processOneAccountExportJob } from '../server/utils/accountExportJobs';
 import {
@@ -51,11 +51,12 @@ import {
 import accountExportDownloadHandler from '../server/api/account/exports/[id]/download.get';
 import { setSupabaseServerAuthForTesting } from './support/supabase-server';
 import { setBlobUploadPartForTesting } from './support/hub-blob';
+import { runOwnedStorageProducer } from '../server/utils/accountStorageProducers';
 
 const ACCOUNT_TABLES = new Set([
   'account_runtime_state', 'account_lifecycle', 'account_export_jobs', 'account_export_artifacts',
   'account_export_entries', 'account_export_generations', 'account_export_parts',
-  'account_export_media_pins', 'account_deletion_challenges', 'account_deletion_jobs'
+  'account_export_media_pins', 'account_deletion_challenges', 'account_deletion_jobs', 'account_storage_producers'
 ]);
 
 async function setup() {
@@ -207,6 +208,9 @@ test('account-data migrations match reset columns and install lifecycle invarian
     ));
     await client.executeMultiple(readFileSync(
       resolve(process.cwd(), 'server/db/migrations/0031_export_reliability.sql'), 'utf8'
+    ));
+    await client.executeMultiple(readFileSync(
+      resolve(process.cwd(), 'server/db/migrations/0032_storage_producers.sql'), 'utf8'
     ));
     for (const name of ACCOUNT_TABLES) {
       const columns = await client.execute(`PRAGMA table_info(${name})`);
@@ -469,6 +473,8 @@ test('snapshot fragments cap every page at 25 rows and preserve cursor order', a
 });
 
 test('native R2 multipart upload uses a fixed-length stream without staging the part', async () => {
+  const state = await setup();
+  await state.client.execute("INSERT INTO account_lifecycle VALUES ('u1','active',0,NULL,NULL,'now','now')");
   const scope = globalThis as any;
   const previousBucket = scope.BLOB;
   const previousFixedLengthStream = scope.FixedLengthStream;
@@ -504,7 +510,7 @@ test('native R2 multipart upload uses a fixed-length stream without staging the 
       yield new Uint8Array([1, 2]);
       yield new Uint8Array([3, 4, 5]);
     }
-    const part = await getAccountArchiveStorage().uploadPart('archive.zip', 'upload', 1, chunks(), 5);
+    const part = await getAccountArchiveStorage().uploadPart('account-exports/users/u1/archive.zip', 'upload', 1, chunks(), 5);
     assert.equal(expectedLength, 5);
     assert.deepEqual([...uploaded], [1, 2, 3, 4, 5]);
     assert.deepEqual(part, { partNumber: 1, etag: 'fixed-etag' });
@@ -513,6 +519,7 @@ test('native R2 multipart upload uses a fixed-length stream without staging the 
     else scope.BLOB = previousBucket;
     if (previousFixedLengthStream === undefined) delete scope.FixedLengthStream;
     else scope.FixedLengthStream = previousFixedLengthStream;
+    state.close();
   }
 });
 
@@ -550,6 +557,8 @@ test('installed workerd R2 accepts a fixed-length streamed multipart upload', ()
 });
 
 test('remote multipart adapter rejects streamed part underflow and overrun', async () => {
+  const state = await setup();
+  await state.client.execute("INSERT INTO account_lifecycle VALUES ('u1','active',0,NULL,NULL,'now','now')");
   const scope = globalThis as any;
   const previousBucket = scope.BLOB;
   delete scope.BLOB;
@@ -561,18 +570,19 @@ test('remote multipart adapter rejects streamed part underflow and overrun', asy
   try {
     async function* underflow() { yield new Uint8Array([1, 2]); }
     await assert.rejects(
-      getAccountArchiveStorage().uploadPart('archive.zip', 'upload', 1, underflow(), 3),
+      getAccountArchiveStorage().uploadPart('account-exports/users/u1/archive.zip', 'upload', 1, underflow(), 3),
       /archive_source_size_mismatch/
     );
     async function* overrun() { yield new Uint8Array([1, 2, 3, 4]); }
     await assert.rejects(
-      getAccountArchiveStorage().uploadPart('archive.zip', 'upload', 1, overrun(), 3),
+      getAccountArchiveStorage().uploadPart('account-exports/users/u1/archive.zip', 'upload', 1, overrun(), 3),
       /archive_source_size_mismatch/
     );
   } finally {
     setBlobUploadPartForTesting(null);
     if (previousBucket === undefined) delete scope.BLOB;
     else scope.BLOB = previousBucket;
+    state.close();
   }
 });
 
@@ -729,10 +739,116 @@ test('a worker losing its lease during fragment upload cannot commit or delete w
     assert.equal((await state.client.execute(
       "SELECT count(*) AS n FROM account_export_artifacts WHERE job_id='fragment-race'"
     )).rows[0]?.n, 0);
-    assert.equal([...memory.objects.keys()].some(path => path.includes('/fragment-race/')), false);
+    // Abandoned immutable objects stay discoverable for generation cleanup.
+    assert.equal([...memory.objects.keys()].some(path => path.includes('/fragment-race/')), true);
   } finally {
     state.close();
   }
+});
+
+test('a successor advancing a committed fragment cannot make its old worker delete the source', async () => {
+  const state = await setup();
+  const memory = memoryArchiveStorage();
+  setAccountArchiveStorageForTesting(memory.storage);
+  let interleaved = false;
+  let committedPath = '';
+  setD1BatchExecutorForTesting(async statements => {
+    const results = await state.client.batch(statements.map(item => ({ sql: item.sql, args: item.params ?? [] })) as any, 'write');
+    if (!interleaved && statements.some(item => item.sql.includes('INSERT INTO account_export_artifacts'))) {
+      interleaved = true;
+      committedPath = String((await state.client.execute('SELECT pathname FROM account_export_artifacts LIMIT 1')).rows[0]!.pathname);
+      await state.client.execute("UPDATE account_export_jobs SET lease_expires_at='2000-01-01' WHERE id='committed-race'");
+      await processOneAccountExportJob();
+    }
+    return results;
+  });
+  try {
+    const now = new Date().toISOString();
+    await state.client.execute({ sql: "INSERT INTO account_lifecycle VALUES ('u1','active',0,NULL,NULL,?,?)", args: [now, now] });
+    await state.client.execute({ sql: `INSERT INTO account_export_jobs
+      (id,user_id,request_key,state,phase,generated_at,created_at,updated_at)
+      VALUES ('committed-race','u1','committed-race','queued','snapshot',?,?,?)`, args: [now, now, now] });
+    await processOneAccountExportJob();
+    assert.equal(interleaved, true);
+    assert.equal(memory.objects.has(committedPath), true);
+    for (let i = 0; i < 40; i++) {
+      await processOneAccountExportJob();
+      const row = (await state.client.execute("SELECT state,phase,archive_pathname FROM account_export_jobs WHERE id='committed-race'")).rows[0]!;
+      if (row.state !== 'ready' || row.phase !== 'finalize') continue;
+      const path = resolve(tmpdir(), `committed-race-${process.pid}.zip`);
+      try {
+        writeFileSync(path, memory.objects.get(String(row.archive_pathname))!);
+        assert.match(execFileSync('unzip', ['-t', path], { encoding: 'utf8' }), /No errors detected/);
+      } finally { unlinkSync(path); }
+      return;
+    }
+    assert.fail('successor did not complete its archive');
+  } finally { state.close(); }
+});
+
+test('deletion waits for late storage completion and cleans its result before completing', async () => {
+  for (const operation of ['put', 'create', 'complete'] as const) {
+    const state = await setup();
+    const memory = memoryArchiveStorage();
+    setAccountArchiveStorageForTesting(memory.storage);
+    let finish!: (value: string) => void;
+    let started!: () => void;
+    const began = new Promise<void>(resolve => { started = resolve; });
+    const path = 'account-exports/users/u1/late/1/AllMyDays-Export.zip';
+    try {
+      const now = new Date(Date.now() - 60 * 60_000).toISOString();
+      await state.client.execute({ sql: "INSERT INTO account_lifecycle VALUES ('u1','active',0,NULL,NULL,?,?)", args: [now, now] });
+      await state.client.execute({ sql: "INSERT INTO days(user_id,date,summary,color,created_at,updated_at) VALUES ('u1','2026-09-08','private','neutral',?,?)", args: [now, now] });
+      const pending = runOwnedStorageProducer(path, operation, () => {
+        started();
+        return new Promise<string>(resolve => { finish = resolve; });
+      }, { timeoutMs: 10, uploadId: 'late-upload', createdUploadId: value => value });
+      const timedOut = assert.rejects(pending, /storage_producer_timeout/);
+      await began;
+      await state.client.execute("UPDATE account_lifecycle SET state='deleting' WHERE user_id='u1'");
+      await state.client.execute({ sql: `INSERT INTO account_deletion_jobs
+        (id,user_id,request_key,state,phase,auth_user_deleted,revenuecat_deleted,accepted_at,created_at,updated_at)
+        VALUES ('late-delete','u1','late-delete','queued','storage',1,1,?,?,?)`, args: [now, now, now] });
+      await timedOut;
+      await processOneAccountDeletionJob();
+      assert.equal((await state.client.execute("SELECT state FROM account_deletion_jobs")).rows[0]?.state, 'needs_attention');
+      assert.equal((await state.client.execute("SELECT count(*) AS n FROM days")).rows[0]?.n, 0);
+      assert.equal((await state.client.execute("SELECT count(*) AS n FROM account_storage_producers")).rows[0]?.n, 1);
+      let invoked = false;
+      await assert.rejects(runOwnedStorageProducer(path, 'put', async () => { invoked = true; }), /account_inactive/);
+      assert.equal(invoked, false);
+      if (operation === 'create') memory.uploads.set('late-upload', { pathname: path, parts: new Map() });
+      else memory.objects.set(path, new Uint8Array([1, 2, 3]));
+      finish('late-upload');
+      // Await the real SQL settlement after the timed-out caller has returned.
+      for (let i = 0; i < 30; i++) {
+        const row = (await state.client.execute('SELECT state FROM account_storage_producers')).rows[0];
+        if (!row || row.state === 'multipart') break;
+        await new Promise(resolve => setImmediate(resolve));
+      }
+      await retryAccountDeletionJob('late-delete');
+      for (let i = 0; i < 20; i++) {
+        await state.client.execute("UPDATE account_deletion_jobs SET next_attempt_at=NULL WHERE state!='complete'");
+        await processOneAccountDeletionJob();
+      }
+      assert.equal((await state.client.execute('SELECT state FROM account_deletion_jobs')).rows[0]?.state, 'complete');
+      assert.equal(memory.objects.size, 0);
+      assert.equal(memory.uploads.size, 0);
+      assert.equal((await state.client.execute('SELECT count(*) AS n FROM account_storage_producers')).rows[0]?.n, 0);
+    } finally { state.close(); }
+  }
+});
+
+test('lost multipart create responses retain an unresolved obligation even with an empty object listing', async () => {
+  const state = await setup();
+  try {
+    await state.client.execute("INSERT INTO account_lifecycle VALUES ('u1','active',0,NULL,NULL,'now','now')");
+    await assert.rejects(runOwnedStorageProducer('users/u1/media/m1/original.jpg', 'create', async () => {
+      throw new Error('response_lost');
+    }, { createdUploadId: value => String(value) }), /response_lost/);
+    const row = (await state.client.execute('SELECT operation,state,upload_id FROM account_storage_producers')).rows[0]!;
+    assert.deepEqual([row.operation, row.state, row.upload_id], ['create', 'uncertain', null]);
+  } finally { state.close(); }
 });
 
 test('pre-0031 active export work is cleaned before a fresh generation starts', async () => {
@@ -1290,7 +1406,17 @@ test('durable export worker produces a self-contained archive and recovers a los
     mediaFixtures.map((item): [string, Uint8Array] => [item.pathname, item.bytes]),
     { loseFirstCompletionResponse: true }
   );
-  setAccountArchiveStorageForTesting(memory.storage);
+  let reads = 0;
+  setAccountArchiveStorageForTesting({
+    ...memory.storage,
+    async readRange(...args) { reads++; return memory.storage.readRange(...args); }
+  });
+  const tick = async () => {
+    const before = (await state.client.execute("SELECT phase FROM account_export_jobs WHERE id='export-worker'")).rows[0];
+    reads = 0;
+    await processOneAccountExportJob();
+    if (before?.phase === 'snapshot') assert.ok(reads <= 8, `checksum tick made ${reads} reads`);
+  };
   try {
     const now = new Date().toISOString();
     await state.client.execute({
@@ -1344,10 +1470,10 @@ test('durable export worker produces a self-contained archive and recovers a los
     // Change export-owned data after the first durable page. The initial
     // generation must be discarded and a fresh worker invocation must resume
     // a clean generation rather than publish a mixed snapshot.
-    await processOneAccountExportJob();
+    await tick();
     await state.client.execute("UPDATE days SET summary='Revision-safe day' WHERE user_id='u1' AND date='2026-09-08'");
     for (let step = 0; step < 100; step += 1) {
-      await processOneAccountExportJob();
+      await tick();
       const sealed = await state.client.execute(`SELECT generation.snapshot_sealed_at
         FROM account_export_generations generation
         JOIN account_export_jobs job ON job.id=generation.job_id AND job.generation=generation.generation
@@ -1356,7 +1482,7 @@ test('durable export worker produces a self-contained archive and recovers a los
     }
     await state.client.execute("UPDATE days SET summary='Edited after seal' WHERE user_id='u1' AND date='2026-08-01'");
     for (let step = 0; step < 100; step += 1) {
-      await processOneAccountExportJob();
+      await tick();
       const status = await state.client.execute("SELECT state,phase FROM account_export_jobs WHERE id='export-worker'");
       if (status.rows[0]?.state === 'ready' && status.rows[0]?.phase === 'finalize') break;
     }
@@ -1919,7 +2045,7 @@ test('ownership inventory classifies every user-scoped reset table', () => {
   assert.deepEqual([...inventory.globalTables].sort(), ['account_runtime_state', 'billing_plan_limits', 'billing_runtime_state']);
   const deletionOwned = new Set<string>(ACCOUNT_DELETION_DATABASE_TABLES);
   const separatelyOwned = new Set([
-    'account_lifecycle', 'account_deletion_jobs', 'media_storage_objects', 'media_upload_reservations'
+    'account_lifecycle', 'account_deletion_jobs', 'account_storage_producers', 'media_storage_objects', 'media_upload_reservations'
   ]);
   assert.deepEqual(
     Object.keys(inventory.userScopedTables).filter(name => !deletionOwned.has(name) && !separatelyOwned.has(name)),

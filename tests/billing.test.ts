@@ -997,6 +997,7 @@ test('legacy media accounting initialization includes optional display derivativ
 test('multipart upload path meters received bytes instead of trusting Content-Length', async () => {
   const db = await setup();
   try {
+    await db.client.execute("INSERT INTO account_lifecycle VALUES ('u','active',0,NULL,NULL,'now','now')");
     const pathname = 'users/u/media/media-stream/original.jpg';
     const reservation = await createMediaUploadReservation({
       userId: 'u', mediaId: 'media-stream', expectedBytes: 5, contentType: 'image/jpeg', allowedPathnames: [pathname]

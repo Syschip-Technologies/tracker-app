@@ -4,7 +4,7 @@ import { executeD1Batch, getDb } from '../db/client';
 import {
   accountDeletionJobs, accountExportArtifacts, accountExportEntries, accountExportGenerations,
   accountExportJobs, accountExportMediaPins, accountExportParts,
-  mediaStorageObjects, mediaUploadReservations
+  accountStorageProducers, mediaStorageObjects, mediaUploadReservations
 } from '../db/schema';
 import { getAccountArchiveStorage } from './accountArchiveStorage';
 import { getAccountDeletionAdminClient } from './accountDeletionSecurity';
@@ -76,6 +76,26 @@ async function deleteTrackedObject(pathname: string, allowedPrefix: string) {
 }
 
 async function processStorage(job: DeletionJob) {
+  // Settled creates retain their upload ID even if the caller lost its DB
+  // checkpoint. Pending/uncertain producers must settle before final erasure.
+  const producers = await getDb().select().from(accountStorageProducers)
+    .where(eq(accountStorageProducers.userId, job.userId)).limit(25).all();
+  if (producers.length) {
+    for (const producer of producers) {
+      if (producer.state !== 'multipart' || !producer.uploadId) continue;
+      await getAccountArchiveStorage().abortMultipart(producer.pathname, producer.uploadId);
+      await getDb().delete(accountStorageProducers).where(and(
+        eq(accountStorageProducers.id, producer.id), eq(accountStorageProducers.state, 'multipart')
+      )).run();
+    }
+    await purgeDatabase(job, true);
+    if (producers.some(producer => producer.state === 'uncertain' || producer.deadlineAt <= nowIso() && producer.state === 'pending')) {
+      throw new Error('storage_producer_unresolved_rejected');
+    }
+    await getDb().update(accountDeletionJobs).set({ nextAttemptAt: new Date(Date.now() + 60_000).toISOString() })
+      .where(ownedLease(job)).run();
+    return;
+  }
   // Accepted deletion outranks export completion; removing pins first lets the
   // authoritative media ledger transition to deletion safely.
   await getDb().delete(accountExportMediaPins).where(eq(accountExportMediaPins.userId, job.userId)).run();
@@ -323,6 +343,7 @@ async function verifyAndComplete(job: DeletionJob) {
     table => sql`(SELECT count(*) FROM ${sql.raw(table)} WHERE user_id=${job.userId})`
   );
   countExpressions.push(
+    sql`(SELECT count(*) FROM account_storage_producers WHERE user_id=${job.userId})`,
     sql`(SELECT count(*) FROM account_export_parts child JOIN account_export_jobs job ON job.id=child.job_id WHERE job.user_id=${job.userId})`,
     sql`(SELECT count(*) FROM account_export_artifacts child JOIN account_export_jobs job ON job.id=child.job_id WHERE job.user_id=${job.userId})`,
     sql`(SELECT count(*) FROM account_export_entries child JOIN account_export_jobs job ON job.id=child.job_id WHERE job.user_id=${job.userId})`,

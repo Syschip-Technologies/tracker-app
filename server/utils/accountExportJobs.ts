@@ -145,7 +145,8 @@ async function stageFragment(
   const current = await getDb().select({ cursor: accountExportJobs.snapshotCursorJson }).from(accountExportJobs)
     .where(and(eq(accountExportJobs.id, job.id), eq(accountExportJobs.generation, job.generation))).get();
   if (current?.cursor !== nextCursor) {
-    await getAccountArchiveStorage().delete(pathname).catch(() => undefined);
+    // A successor may already have advanced beyond our committed fragment.
+    // Only generation cleanup can decide that this immutable source is obsolete.
     throw new Error('export_lease_lost');
   }
   job.snapshotCursorJson = nextCursor;
@@ -581,12 +582,17 @@ async function processSnapshot(jobInput: ExportJob) {
   }
   if (parseSnapshotCursor(job.snapshotCursorJson).document !== 'checksum') return;
   let checksumBudget = 32 * 1024 * 1024;
-  while (checksumBudget > 0) {
+  let checksumSteps = 0;
+  let checksumsComplete = false;
+  while (checksumBudget > 0 && checksumSteps < 8 && Date.now() - startedAt < SNAPSHOT_TICK_MS) {
+    await renewExportLease(job);
+    if (generation.scratchExpiresAt <= nowIso()) throw new Error('export_generation_expired');
     const processed = await checksumNextPinnedMedia(job);
-    if (!processed) break;
+    if (!processed) { checksumsComplete = true; break; }
     checksumBudget -= processed;
+    checksumSteps += 1;
   }
-  if (checksumBudget <= 0) return;
+  if (!checksumsComplete) return;
   for (let step = 0; step < SNAPSHOT_STEPS_PER_TICK && Date.now() - startedAt < SNAPSHOT_TICK_MS; step += 1) {
     generation = await ensureGeneration(job);
     if (generation.entryCount != null) return;

@@ -821,6 +821,22 @@ export const accountExportMediaPins = sqliteTable('account_export_media_pins', {
   pathnameIdx: index('idx_account_export_pins_pathname').on(table.pathname, table.expiresAt)
 }));
 
+export const accountStorageProducers = sqliteTable('account_storage_producers', {
+  id: text('id').primaryKey().notNull(),
+  userId: text('user_id').notNull(),
+  pathname: text('pathname').notNull(),
+  operation: text('operation').notNull(),
+  uploadId: text('upload_id'),
+  state: text('state').notNull(),
+  startedAt: text('started_at').notNull(),
+  deadlineAt: text('deadline_at').notNull()
+}, table => ({
+  ownerIdx: index('idx_account_storage_producers_owner').on(table.userId, table.state),
+  uploadIdx: index('idx_account_storage_producers_upload').on(table.pathname, table.uploadId),
+  operationCheck: check('account_storage_producers_operation_check', sql`${table.operation} IN ('put','create','part','complete')`),
+  stateCheck: check('account_storage_producers_state_check', sql`${table.state} IN ('pending','uncertain','multipart')`)
+}));
+
 export const accountExportGenerations = sqliteTable('account_export_generations', {
   jobId: text('job_id').notNull().references(() => accountExportJobs.id, { onDelete: 'cascade' }),
   generation: integer('generation').notNull(),

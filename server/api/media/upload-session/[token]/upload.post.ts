@@ -1,5 +1,6 @@
 import { createError, getQuery } from 'h3';
 import { blob } from 'hub:blob';
+import { runOwnedStorageProducer } from '~~/server/utils/accountStorageProducers';
 import { attachMediaToDay } from '~~/server/db/repositories/media';
 import { attachMediaToEvent, attachMediaToEventDraft, attachMediaToPhase } from '~~/server/db/repositories/story';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
@@ -220,11 +221,11 @@ export default defineEventHandler(async (event) => {
         if (!await getActiveReservationForPath(session.userId, item.pathname, item.id)) {
           throw createError({ statusCode: 409, statusMessage: 'Upload reservation expired' });
         }
-        await blob.put(item.pathname, item.data, {
+        await runOwnedStorageProducer(item.pathname, 'put', () => blob.put(item.pathname, item.data, {
           access: 'private',
           contentType: item.contentType,
           customMetadata: { userId: session.userId, source: 'phone', mediaId, reservationId: item.id }
-        });
+        }));
         createdPaths.add(item.pathname);
       }
       const metadata = await blob.head(item.pathname);
