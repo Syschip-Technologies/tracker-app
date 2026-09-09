@@ -39,6 +39,9 @@ export default defineEventHandler(async (event) => {
       OR NOT EXISTS (SELECT 1 FROM media_storage_objects object
         WHERE object.user_id=${media.userId} AND object.media_id=${media.id}
           AND object.pathname=${media.thumbPathname} AND object.role='preview' AND object.byte_size=${media.thumbBytes})
+      OR (${media.displayPathname} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM media_storage_objects object
+        WHERE object.user_id=${media.userId} AND object.media_id=${media.id}
+          AND object.pathname=${media.displayPathname} AND object.role='display' AND object.byte_size=${media.displayBytes}))
     `).get(),
     db.select({ count: sql<number>`count(*)`, bytes: sql<number>`coalesce(sum(${mediaStorageObjects.byteSize}), 0)` })
       .from(mediaStorageObjects).where(sql`${mediaStorageObjects.status} IN ('pending_delete', 'cleanup_pending')`).get(),

@@ -3,6 +3,7 @@ import { and, asc, eq, gt, lte, or, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
+  accountExportMediaPins,
   billingAccessProjection,
   media,
   mediaStorageObjects,
@@ -11,10 +12,13 @@ import {
 import { BILLING_POLICY_VERSION } from '~~/lib/domain/billing';
 import {
   MEDIA_IMAGE_MAX_BYTES,
+  MEDIA_ID_PATTERN,
   MEDIA_PREVIEW_MAX_BYTES,
   MEDIA_VIDEO_MAX_BYTES,
   isImageMediaContentType,
-  isVideoMediaContentType
+  isOriginalImageMediaContentType,
+  isVideoMediaContentType,
+  extForMediaContentType
 } from '~~/lib/domain/media';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
@@ -49,7 +53,8 @@ function parseParts(value: string): Record<string, number> {
 
 function assertReservationPath(userId: string, mediaId: string, pathname: string) {
   const requiredPrefix = `users/${userId}/media/${mediaId}/`;
-  if (!pathname.startsWith(requiredPrefix) || pathname.includes('..') || pathname.includes('\\')) {
+  if (!MEDIA_ID_PATTERN.test(mediaId) || !pathname.startsWith(requiredPrefix)
+    || pathname.includes('%') || pathname.includes('..') || pathname.includes('\\')) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid media reservation pathname' });
   }
 }
@@ -65,7 +70,9 @@ async function ensureMediaAccountingReady(userId: string) {
 
   const unknown = await getDb().select({ count: sql<number>`count(*)` }).from(media).where(and(
     eq(media.userId, userId),
-    sql`(${media.originalBytes} IS NULL OR ${media.originalBytes} < 0 OR ${media.thumbBytes} IS NULL OR ${media.thumbBytes} < 0)`
+    sql`(${media.originalBytes} IS NULL OR ${media.originalBytes} < 0
+      OR (${media.displayPathname} IS NOT NULL AND (${media.displayBytes} IS NULL OR ${media.displayBytes} < 0))
+      OR ${media.thumbBytes} IS NULL OR ${media.thumbBytes} < 0)`
   )).get();
   if ((unknown?.count ?? 0) > 0) {
     billingUnavailable('Existing media sizes must be reconciled before another upload can start.');
@@ -77,6 +84,14 @@ async function ensureMediaAccountingReady(userId: string) {
         (user_id, environment, plan, entitlement_generation, policy_version, media_accounting_state, updated_at)
         VALUES (?, ?, 'free', 0, ?, 'pending', ?)`,
       params: [userId, getBillingConfig().environment, BILLING_POLICY_VERSION, now]
+    },
+    {
+      sql: `INSERT OR IGNORE INTO media_storage_objects
+        (id, user_id, pathname, media_id, role, byte_size, status, delete_attempts, created_at, updated_at)
+        SELECT lower(hex(randomblob(16))), user_id, display_pathname, id, 'display', display_bytes,
+          'stored', 0, created_at, ? FROM media WHERE user_id=? AND display_pathname IS NOT NULL
+          AND display_bytes IS NOT NULL AND display_bytes >= 0`,
+      params: [now, userId]
     },
     {
       sql: `INSERT OR IGNORE INTO media_storage_objects
@@ -98,6 +113,9 @@ async function ensureMediaAccountingReady(userId: string) {
           SELECT 1 FROM media m WHERE m.user_id=? AND (
             NOT EXISTS (SELECT 1 FROM media_storage_objects o WHERE o.pathname=m.original_pathname
               AND o.user_id=m.user_id AND o.media_id=m.id AND o.role='original' AND o.byte_size=m.original_bytes)
+            OR (m.display_pathname IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM media_storage_objects o WHERE o.pathname=m.display_pathname
+                AND o.user_id=m.user_id AND o.media_id=m.id AND o.role='display' AND o.byte_size=m.display_bytes))
             OR NOT EXISTS (SELECT 1 FROM media_storage_objects o WHERE o.pathname=m.thumb_pathname
               AND o.user_id=m.user_id AND o.media_id=m.id AND o.role='preview' AND o.byte_size=m.thumb_bytes)
           ))`,
@@ -133,14 +151,21 @@ export async function createMediaUploadReservation(args: CreateReservationArgs) 
   assertReservationPath(args.userId, args.mediaId, pathname);
   const filename = pathname.split('/').at(-1) || '';
   const isPreview = filename.startsWith('thumb.');
-  const supportedContentType = isImageMediaContentType(args.contentType) || isVideoMediaContentType(args.contentType);
-  if (!supportedContentType || (isPreview && !isImageMediaContentType(args.contentType))) {
+  const isDisplay = filename.startsWith('display.');
+  const isOriginal = filename.startsWith('original.');
+  const supportedContentType = isVideoMediaContentType(args.contentType)
+    || (isOriginal ? isOriginalImageMediaContentType(args.contentType) : isImageMediaContentType(args.contentType));
+  if (!supportedContentType || ((isPreview || isDisplay) && !isImageMediaContentType(args.contentType))) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported media reservation content type' });
+  }
+  const roleName = isPreview ? 'thumb' : isDisplay ? 'display' : isOriginal ? 'original' : null;
+  if (!roleName || filename !== `${roleName}.${extForMediaContentType(args.contentType)}`) {
+    throw createError({ statusCode: 400, statusMessage: 'Media reservation pathname does not match its role' });
   }
   const maxBytes = isPreview
     ? MEDIA_PREVIEW_MAX_BYTES
     : isVideoMediaContentType(args.contentType) ? MEDIA_VIDEO_MAX_BYTES : MEDIA_IMAGE_MAX_BYTES;
-  if (!filename.startsWith('thumb.') && !filename.startsWith('original.')) {
+  if (!isPreview && !isDisplay && !isOriginal) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported media reservation pathname' });
   }
   if (args.expectedBytes > maxBytes) {
@@ -304,7 +329,7 @@ export async function recordMediaUploadPart(args: {
 
 export async function completeMediaUploadReservation(
   reservationId: string,
-  storedObjects: Array<{ pathname: string; mediaId: string; role: 'original' | 'preview'; byteSize: number }>,
+  storedObjects: Array<{ pathname: string; mediaId: string; role: 'original' | 'display' | 'preview'; byteSize: number }>,
   userIdOverride?: string
 ) {
   if (storedObjects.length !== 1) {
@@ -409,12 +434,15 @@ export async function recordStoredMediaItem(args: {
   mediaId: string;
   originalPathname: string;
   originalBytes?: number | null;
+  displayPathname?: string | null;
+  displayBytes?: number | null;
   thumbPathname?: string | null;
   thumbBytes?: number | null;
   reservationId?: string | null;
 }) {
   const objects = [
     { pathname: args.originalPathname, bytes: args.originalBytes, role: 'original' },
+    ...(args.displayPathname ? [{ pathname: args.displayPathname, bytes: args.displayBytes, role: 'display' }] : []),
     ...(args.thumbPathname ? [{ pathname: args.thumbPathname, bytes: args.thumbBytes, role: 'preview' }] : [])
   ] as const;
   for (const object of objects) {
@@ -438,6 +466,7 @@ export async function markOrphanMediaForDeletion(userId: string, mediaId: string
   const [existing, allocations] = await Promise.all([
     db.select({
       originalPathname: media.originalPathname,
+      displayPathname: media.displayPathname,
       thumbPathname: media.thumbPathname
     }).from(media).where(and(eq(media.userId, userId), eq(media.id, mediaId))).get(),
     db.select({ pathname: mediaStorageObjects.pathname, role: mediaStorageObjects.role })
@@ -448,9 +477,24 @@ export async function markOrphanMediaForDeletion(userId: string, mediaId: string
     || allocations.find(allocation => allocation.role === 'original')?.pathname;
   const thumbPathname = existing?.thumbPathname
     || allocations.find(allocation => allocation.role === 'preview')?.pathname;
+  const displayPathname = existing?.displayPathname
+    || allocations.find(allocation => allocation.role === 'display')?.pathname
+    || null;
   if (!originalPathname || !thumbPathname) return null;
 
   const now = nowIso();
+  const activePin = await db.select({ pathname: accountExportMediaPins.pathname })
+    .from(accountExportMediaPins)
+    .where(and(
+      eq(accountExportMediaPins.userId, userId),
+      eq(accountExportMediaPins.mediaId, mediaId),
+      gt(accountExportMediaPins.expiresAt, now)
+    )).limit(1).get();
+  // Detaching the last product reference must still succeed while an export owns
+  // the original. Releasing the final export pin schedules the complete allocation
+  // for deletion once no product reference remains.
+  if (activePin) return null;
+
   const noReferences = `NOT EXISTS (SELECT 1 FROM day_media WHERE user_id=? AND media_id=?)
     AND NOT EXISTS (SELECT 1 FROM story_event_media WHERE user_id=? AND media_id=?)
     AND NOT EXISTS (SELECT 1 FROM story_phase_media WHERE user_id=? AND media_id=?)
@@ -474,7 +518,34 @@ export async function markOrphanMediaForDeletion(userId: string, mediaId: string
 
   const retained = await db.select({ id: media.id }).from(media)
     .where(and(eq(media.userId, userId), eq(media.id, mediaId))).get();
-  return retained ? null : { originalPathname, thumbPathname };
+  return retained ? null : { originalPathname, displayPathname, thumbPathname };
+}
+
+export async function authorizeMediaBlobDeletion(userId: string, pathname: string) {
+  const db = getDb();
+  const object = await db.select().from(mediaStorageObjects).where(and(
+    eq(mediaStorageObjects.userId, userId), eq(mediaStorageObjects.pathname, pathname)
+  )).get();
+  if (!object) return null;
+  const now = nowIso();
+  const noReferences = `NOT EXISTS (SELECT 1 FROM day_media WHERE user_id=? AND media_id=?)
+    AND NOT EXISTS (SELECT 1 FROM story_event_media WHERE user_id=? AND media_id=?)
+    AND NOT EXISTS (SELECT 1 FROM story_phase_media WHERE user_id=? AND media_id=?)
+    AND NOT EXISTS (SELECT 1 FROM story_event_media_drafts WHERE user_id=? AND media_id=?)
+    AND NOT EXISTS (SELECT 1 FROM account_export_media_pins WHERE pathname=? AND expires_at>?)`;
+  const referenceParams = [userId, object.mediaId, userId, object.mediaId, userId, object.mediaId,
+    userId, object.mediaId, pathname, now];
+  await executeD1Batch([{
+    sql: `UPDATE media_storage_objects SET status='pending_delete',updated_at=?
+      WHERE user_id=? AND pathname=? AND status IN ('stored','pending_delete','cleanup_pending') AND ${noReferences}`,
+    params: [now, userId, pathname, ...referenceParams]
+  }]);
+  const authorized = await db.select().from(mediaStorageObjects).where(and(
+    eq(mediaStorageObjects.userId, userId), eq(mediaStorageObjects.pathname, pathname),
+    sql`${mediaStorageObjects.status} IN ('pending_delete','cleanup_pending')`
+  )).get();
+  if (!authorized) throw createError({ statusCode: 409, statusMessage: 'Media is still in use' });
+  return authorized;
 }
 
 export async function markMediaStorageObjectDeleted(userId: string, pathname: string) {
@@ -611,6 +682,7 @@ export async function backfillMediaStorage(userId: string, options: {
   for (const item of page) {
     for (const object of [
       { pathname: item.originalPathname, bytes: item.originalBytes, contentType: item.originalContentType, role: 'original' },
+      { pathname: item.displayPathname, bytes: item.displayBytes, contentType: item.displayContentType, role: 'display' },
       { pathname: item.thumbPathname, bytes: item.thumbBytes, contentType: item.thumbContentType, role: 'preview' }
     ] as const) {
       if (!object.pathname) continue;
@@ -633,10 +705,13 @@ export async function backfillMediaStorage(userId: string, options: {
         params: [crypto.randomUUID(), item.userId, object.pathname, item.id, object.role, byteSize, item.createdAt || now, now]
       });
       if (object.bytes == null || object.bytes < 0) {
+        const byteColumn = object.role === 'original' ? 'original_bytes'
+          : object.role === 'display' ? 'display_bytes' : 'thumb_bytes';
+        const pathColumn = object.role === 'original' ? 'original_pathname'
+          : object.role === 'display' ? 'display_pathname' : 'thumb_pathname';
         statements.push({
-          sql: `UPDATE media SET ${object.role === 'original' ? 'original_bytes' : 'thumb_bytes'}=?
-            WHERE user_id=? AND id=? AND ${object.role === 'original' ? 'original_pathname' : 'thumb_pathname'}=?
-              AND ${object.role === 'original' ? 'original_bytes' : 'thumb_bytes'} IS NULL`,
+          sql: `UPDATE media SET ${byteColumn}=?
+            WHERE user_id=? AND id=? AND ${pathColumn}=? AND ${byteColumn} IS NULL`,
           params: [byteSize, userId, item.id, object.pathname]
         });
       }
@@ -650,13 +725,18 @@ export async function backfillMediaStorage(userId: string, options: {
       eq(media.userId, userId),
       sql`NOT EXISTS (SELECT 1 FROM media_storage_objects o WHERE o.pathname=${media.originalPathname}
         AND o.user_id=${media.userId} AND o.media_id=${media.id} AND o.role='original' AND o.byte_size=${media.originalBytes})
+        OR (${media.displayPathname} IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM media_storage_objects o WHERE o.pathname=${media.displayPathname}
+            AND o.user_id=${media.userId} AND o.media_id=${media.id} AND o.role='display'
+            AND o.byte_size=${media.displayBytes}))
         OR NOT EXISTS (SELECT 1 FROM media_storage_objects o WHERE o.pathname=${media.thumbPathname}
         AND o.user_id=${media.userId} AND o.media_id=${media.id} AND o.role='preview' AND o.byte_size=${media.thumbBytes})`
     )).get();
     if ((mismatch?.count ?? 0) === 0) await setMediaAccountingState(userId, 'ready');
   }
   const [referenced, accounted] = await Promise.all([
-    db.select({ bytes: sql<number>`coalesce(sum(coalesce(${media.originalBytes}, 0) + coalesce(${media.thumbBytes}, 0)), 0)` })
+    db.select({ bytes: sql<number>`coalesce(sum(coalesce(${media.originalBytes}, 0)
+      + coalesce(${media.displayBytes}, 0) + coalesce(${media.thumbBytes}, 0)), 0)` })
       .from(media).where(eq(media.userId, userId)).get(),
     db.select({ bytes: sql<number>`coalesce(sum(${mediaStorageObjects.byteSize}), 0)` })
       .from(mediaStorageObjects).where(and(eq(mediaStorageObjects.userId, userId),

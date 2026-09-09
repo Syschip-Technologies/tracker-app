@@ -35,7 +35,9 @@ import {
   readBoundedProviderJson
 } from '../server/utils/storyExtraction';
 import { readBoundedJsonBody, readBoundedRequestBytes } from '../server/utils/boundedRequestBody';
-import { cleanupStaleLifeSetupRecordings, createLifeSetupRecorderController } from '../app/composables/useLifeSetupRecorder';
+import {
+  cleanupAllLifeSetupRecordings, cleanupStaleLifeSetupRecordings, createLifeSetupRecorderController
+} from '../app/composables/useLifeSetupRecorder';
 import { useStoryLifeSetup } from '../app/composables/useStoryLifeSetup';
 import { createStorySetupDateFieldController } from '../app/utils/storySetupDateField';
 import { reconcileLifeSetupReviewItems } from '../app/utils/lifeSetupReview';
@@ -1606,4 +1608,41 @@ test('production native cleanup retains failed paths for a bounded later retry',
   assert.equal(JSON.parse(stored).some((item: any) => item.uri === owned), false);
   assert.equal(JSON.parse(stored).some((item: any) => item.uri === fresh), true);
   assert.equal(deleted.includes(unrelated), false);
+});
+
+test('account deletion removes only owned recordings and stops at an account switch', async () => {
+  const a1 = 'file:///tmp/CapacitorAudioRecorder/account-a-one.m4a';
+  const a2 = 'file:///tmp/CapacitorAudioRecorder/account-a-two.m4a';
+  const b1 = 'file:///tmp/CapacitorAudioRecorder/account-b-one.m4a';
+  const legacy = 'file:///tmp/CapacitorAudioRecorder/legacy-ownerless.m4a';
+  let currentOwner = 'account-a';
+  let stored = JSON.stringify([
+    { uri: a1, createdAt: 1, ownerUserId: 'account-a' },
+    { uri: a2, createdAt: 2, ownerUserId: 'account-a' },
+    { uri: b1, createdAt: 3, ownerUserId: 'account-b' },
+    { uri: legacy, createdAt: 4 }
+  ]);
+  const storage = { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; } };
+  const deleted: string[] = [];
+  await cleanupAllLifeSetupRecordings('account-a', {
+    client: true,
+    native: true,
+    storage,
+    ownerUserId: () => currentOwner,
+    deleteNativeFile: async (uri) => {
+      deleted.push(uri);
+      currentOwner = 'account-b';
+      return 'deleted';
+    }
+  });
+  assert.deepEqual(deleted, [a1]);
+  assert.deepEqual(JSON.parse(stored).map((item: any) => item.uri), [a2, b1, legacy]);
+
+  currentOwner = 'account-a';
+  await cleanupAllLifeSetupRecordings('account-a', {
+    client: true, native: true, storage, ownerUserId: () => currentOwner,
+    deleteNativeFile: async (uri) => { deleted.push(uri); return 'deleted'; }
+  });
+  assert.deepEqual(deleted, [a1, a2]);
+  assert.deepEqual(JSON.parse(stored).map((item: any) => item.uri), [b1, legacy]);
 });

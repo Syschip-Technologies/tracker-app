@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { verifyWebhookSignature } from '~~/server/utils/revenueCat';
 import {
-  getBillingCustomerByAppUserId,
-  insertWebhookInboxEvent
+  insertActiveMappedWebhookInboxEvent
 } from '~~/server/db/repositories/billing';
+import { deletionSuppressedBillingIdentities } from '~~/server/db/repositories/accountLifecycle';
 import { processRevenueCatInboxEvent } from '~~/server/utils/billingReconciliation';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 
@@ -88,23 +88,28 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'Webhook environment mismatch' });
   }
 
-  const relatedIds = Array.from(new Set([
+  const receivedRelatedIds = Array.from(new Set([
     eventData.app_user_id,
     eventData.original_app_user_id,
     ...(eventData.aliases ?? []),
     ...(eventData.transferred_from ?? []),
     ...(eventData.transferred_to ?? [])
   ].filter((value): value is string => Boolean(value))));
-  const primaryAppUserId = eventData.app_user_id || eventData.original_app_user_id || null;
-  const primaryCustomer = primaryAppUserId
-    ? await getBillingCustomerByAppUserId(primaryAppUserId, config.environment)
-    : null;
+  const suppressedIds = await deletionSuppressedBillingIdentities(config.environment, receivedRelatedIds);
+  const relatedIds = receivedRelatedIds.filter(id => !suppressedIds.has(id));
+  if (!relatedIds.length) {
+    return { ok: true, duplicate: false, status: 'ignored' as const };
+  }
+  const receivedPrimaryId = eventData.app_user_id || eventData.original_app_user_id || null;
+  const primaryAppUserId = receivedPrimaryId && relatedIds.includes(receivedPrimaryId)
+    ? receivedPrimaryId
+    : relatedIds[0] ?? null;
   const timestamp = new Date(eventData.event_timestamp_ms);
   if (!Number.isFinite(timestamp.getTime())) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid webhook timestamp' });
   }
 
-  const inbox = await insertWebhookInboxEvent({
+  const inbox = await insertActiveMappedWebhookInboxEvent({
     provider: 'revenuecat',
     projectId: config.revenueCat.projectId,
     environment: config.environment,
@@ -113,7 +118,6 @@ export default defineEventHandler(async (event) => {
     eventTimestampAt: timestamp.toISOString(),
     appUserId: primaryAppUserId,
     relatedAppUserIds: relatedIds,
-    userId: primaryCustomer?.userId ?? null,
     productId: eventData.product_id ?? null,
     metadata: {
       providerEnvironment: eventData.environment,
@@ -125,6 +129,7 @@ export default defineEventHandler(async (event) => {
       entitlementMatched: Boolean(eventData.entitlement_ids?.includes(config.catalog.entitlementId))
     }
   });
+  if (!inbox) return { ok: true, duplicate: false, status: 'ignored' as const };
 
   const processed = await processRevenueCatInboxEvent(inbox.id);
   return {

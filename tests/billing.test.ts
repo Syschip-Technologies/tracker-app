@@ -855,6 +855,18 @@ test('reservation cannot charge more than available bytes; unused cancellation i
       userId: 'u', mediaId: 'video-preview', expectedBytes: 100,
       contentType: 'video/mp4', allowedPathnames: ['users/u/media/video-preview/thumb.jpg']
     }), (error: any) => error.statusCode === 400);
+    await assert.rejects(createMediaUploadReservation({
+      userId: 'u', mediaId: 'bad/id', expectedBytes: 100,
+      contentType: 'image/jpeg', allowedPathnames: ['users/u/media/bad/id/original.jpg']
+    }), (error: any) => error.statusCode === 400);
+    await assert.rejects(createMediaUploadReservation({
+      userId: 'u', mediaId: 'wrong-role', expectedBytes: 100,
+      contentType: 'image/jpeg', allowedPathnames: ['users/u/media/wrong-role/original.extra.jpg']
+    }), (error: any) => error.statusCode === 400);
+    await assert.rejects(createMediaUploadReservation({
+      userId: 'u', mediaId: 'wrong-extension', expectedBytes: 100,
+      contentType: 'image/jpeg', allowedPathnames: ['users/u/media/wrong-extension/original.png']
+    }), (error: any) => error.statusCode === 400);
     const reserve = (id: string) => createMediaUploadReservation({ userId: 'u', mediaId: id,
       expectedBytes: 150_000_000, contentType: 'video/mp4', allowedPathnames: [`users/u/media/${id}/original.mp4`] });
     const results = await Promise.allSettled([reserve('one'), reserve('two')]);
@@ -871,12 +883,12 @@ test('reservation cannot charge more than available bytes; unused cancellation i
 test('media upload ledger validates ownership, part retries, actual bytes, expiration and deletion accounting', async () => {
   const db = await setup();
   try {
-    const pathname = 'users/u/media/media-one/original.jpg';
+    const pathname = 'users/u/media/media-one/original.heic';
     const reservation = await createMediaUploadReservation({
-      userId: 'u', mediaId: 'media-one', expectedBytes: 100, contentType: 'image/jpeg', allowedPathnames: [pathname]
+      userId: 'u', mediaId: 'media-one', expectedBytes: 100, contentType: 'image/heic', allowedPathnames: [pathname]
     });
     await bindMediaMultipartUpload({
-      userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-one', contentType: 'image/jpeg'
+      userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-one', contentType: 'image/heic'
     });
     await recordMediaUploadPart({
       userId: 'u', reservationId: reservation.id, pathname, uploadId: 'upload-one', partNumber: 1, byteSize: 60
@@ -912,14 +924,31 @@ test('media upload ledger validates ownership, part retries, actual bytes, expir
     await completeMediaUploadReservation(previewReservation.id, [{
       pathname: previewPath, mediaId: 'media-one', role: 'preview', byteSize: 20
     }], 'u');
+    const displayPath = 'users/u/media/media-one/display.jpg';
+    const displayReservation = await createMediaUploadReservation({
+      userId: 'u', mediaId: 'media-one', expectedBytes: 30,
+      contentType: 'image/jpeg', allowedPathnames: [displayPath]
+    });
+    await completeMediaUploadReservation(displayReservation.id, [{
+      pathname: displayPath, mediaId: 'media-one', role: 'display', byteSize: 30
+    }], 'u');
     const timestamp = new Date().toISOString();
     await db.client.execute({
-      sql: `INSERT INTO media (user_id, id, original_pathname, thumb_pathname, original_content_type,
-        thumb_content_type, original_bytes, thumb_bytes, source, created_at, updated_at)
-        VALUES ('u', 'media-one', ?, ?, 'image/jpeg', 'image/jpeg', 120, 20, 'journal', ?, ?)`,
-      args: [pathname, previewPath, timestamp, timestamp]
+      sql: `INSERT INTO media (user_id,id,original_pathname,display_pathname,thumb_pathname,
+        original_content_type,display_content_type,thumb_content_type,original_bytes,display_bytes,
+        thumb_bytes,source,created_at,updated_at)
+        VALUES ('u','media-one',?,?,?,'image/heic','image/jpeg','image/jpeg',120,30,20,'journal',?,?)`,
+      args: [pathname, displayPath, previewPath, timestamp, timestamp]
     });
     await markOrphanMediaForDeletion('u', 'media-one');
+    const allocations = await db.client.execute({
+      sql: 'SELECT role,status,byte_size FROM media_storage_objects WHERE media_id=? ORDER BY role', args: ['media-one']
+    });
+    assert.deepEqual(allocations.rows.map(row => [row.role, row.status, Number(row.byte_size)]), [
+      ['display', 'pending_delete', 30],
+      ['original', 'pending_delete', 120],
+      ['preview', 'pending_delete', 20]
+    ]);
     const allocation = await db.client.execute({ sql: 'SELECT status, byte_size FROM media_storage_objects WHERE pathname=?', args: [pathname] });
     assert.deepEqual([allocation.rows[0]!.status, Number(allocation.rows[0]!.byte_size)], ['pending_delete', 120]);
     await markMediaStorageObjectDeleted('u', pathname);
@@ -934,9 +963,41 @@ test('media upload ledger validates ownership, part retries, actual bytes, expir
   } finally { db.close(); }
 });
 
+test('legacy media accounting initialization includes optional display derivatives', async () => {
+  const db = await setup();
+  try {
+    const now = new Date().toISOString();
+    await db.client.execute({
+      sql: `INSERT INTO media (user_id,id,original_pathname,display_pathname,thumb_pathname,
+        original_content_type,display_content_type,thumb_content_type,original_bytes,display_bytes,
+        thumb_bytes,source,created_at,updated_at)
+        VALUES ('legacy-user','legacy-heic','users/legacy-user/media/legacy-heic/original.heic',
+          'users/legacy-user/media/legacy-heic/display.jpg','users/legacy-user/media/legacy-heic/thumb.jpg',
+          'image/heic','image/jpeg','image/jpeg',100,30,10,'journal',?,?)`,
+      args: [now, now]
+    });
+    const reservation = await createMediaUploadReservation({
+      userId: 'legacy-user', mediaId: 'new-media', expectedBytes: 10, contentType: 'image/jpeg',
+      allowedPathnames: ['users/legacy-user/media/new-media/original.jpg']
+    });
+    const objects = await db.client.execute(
+      "SELECT role,byte_size FROM media_storage_objects WHERE media_id='legacy-heic' ORDER BY role"
+    );
+    assert.deepEqual(objects.rows.map(row => [row.role, Number(row.byte_size)]), [
+      ['display', 30], ['original', 100], ['preview', 10]
+    ]);
+    const projection = await db.client.execute(
+      "SELECT media_accounting_state FROM billing_access_projection WHERE user_id='legacy-user'"
+    );
+    assert.equal(projection.rows[0]?.media_accounting_state, 'ready');
+    await cancelMediaUploadReservation('legacy-user', reservation.id);
+  } finally { db.close(); }
+});
+
 test('multipart upload path meters received bytes instead of trusting Content-Length', async () => {
   const db = await setup();
   try {
+    await db.client.execute("INSERT INTO account_lifecycle VALUES ('u','active',0,NULL,NULL,'now','now')");
     const pathname = 'users/u/media/media-stream/original.jpg';
     const reservation = await createMediaUploadReservation({
       userId: 'u', mediaId: 'media-stream', expectedBytes: 5, contentType: 'image/jpeg', allowedPathnames: [pathname]
@@ -1363,6 +1424,15 @@ test('media backfill is bounded, resumable, metadata-aware and rerun-safe', asyn
       args: ['u', `m${String(index).padStart(3, '0')}`, `users/u/media/m${index}/original.jpg`,
         `users/u/media/m${index}/thumb.jpg`, index === 0 ? null : 100, index === 0 ? null : 10, now, now]
     }));
+    rows.push({
+      sql: `INSERT INTO media (user_id, id, original_pathname, display_pathname, thumb_pathname,
+        original_content_type, display_content_type, thumb_content_type, original_bytes, display_bytes,
+        thumb_bytes, source, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'image/heic', 'image/jpeg', 'image/jpeg', ?, ?, ?, 'journal', ?, ?)`,
+      args: ['u', 'with-display', 'users/u/media/with-display/original.heic',
+        'users/u/media/with-display/display.jpg', 'users/u/media/with-display/thumb.jpg',
+        120, 30, 10, now, now]
+    });
     await db.client.batch(rows, 'write');
     const resolver = async (pathname: string) => ({ size: pathname.includes('/thumb.') ? 10 : 100 });
     const dry = await backfillMediaStorage('u', { dryRun: true, limit: 25, resolveMetadata: resolver });
@@ -1375,18 +1445,24 @@ test('media backfill is bounded, resumable, metadata-aware and rerun-safe', asyn
       const page = await backfillMediaStorage('u', { cursor, limit: 25, finalize: true, resolveMetadata: resolver });
       cursor = page.nextCursor;
     } while (cursor);
-    assert.equal(await db.count('media_storage_objects'), 110);
+    assert.equal(await db.count('media_storage_objects'), 113);
     const state = await db.client.execute("SELECT media_accounting_state FROM billing_access_projection WHERE user_id='u'");
     assert.equal(state.rows[0]!.media_accounting_state, 'ready');
     const recovered = await db.client.execute("SELECT original_bytes, thumb_bytes FROM media WHERE user_id='u' AND id='m000'");
     assert.deepEqual([Number(recovered.rows[0]!.original_bytes), Number(recovered.rows[0]!.thumb_bytes)], [100, 10]);
+    const display = await db.client.execute(
+      "SELECT role,byte_size FROM media_storage_objects WHERE media_id='with-display' ORDER BY role"
+    );
+    assert.deepEqual(display.rows.map(row => [row.role, Number(row.byte_size)]), [
+      ['display', 30], ['original', 120], ['preview', 10]
+    ]);
 
     cursor = null;
     do {
       const page = await backfillMediaStorage('u', { cursor, limit: 25, finalize: true, resolveMetadata: resolver });
       cursor = page.nextCursor;
     } while (cursor);
-    assert.equal(await db.count('media_storage_objects'), 110);
+    assert.equal(await db.count('media_storage_objects'), 113);
   } finally { db.close(); }
 });
 

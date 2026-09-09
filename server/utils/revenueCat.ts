@@ -271,3 +271,33 @@ export async function fetchRevenueCatCustomerInfo(
   }
   return normalizeCustomerInfo(parsed, config);
 }
+
+export async function deleteRevenueCatCustomer(
+  appUserId: string,
+  options: { fetchImpl?: typeof fetch; config?: BillingConfig } = {}
+) {
+  const config = options.config ?? getBillingConfig();
+  if (!config.revenueCat.secretKey || !config.revenueCat.projectId) {
+    throw new Error('revenuecat_delete_unconfigured');
+  }
+  const response = await (options.fetchImpl ?? fetch)(
+    `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${config.revenueCat.secretKey}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(REVENUECAT_TIMEOUT_MS)
+    }
+  ).catch(() => {
+    throw new Error('revenuecat_delete_temporary');
+  });
+  if (response.status === 404 || response.ok) return;
+  if (response.status === 429 || response.status >= 500) throw new Error('revenuecat_delete_temporary');
+  throw new Error('revenuecat_delete_rejected');
+}
+
+export function assertRevenueCatDeletionConfigured() {
+  const config = getBillingConfig();
+  if (!config.revenueCat.secretKey || !config.revenueCat.projectId) {
+    throw createError({ statusCode: 503, statusMessage: 'Account deletion billing cleanup is not configured' });
+  }
+}

@@ -38,9 +38,12 @@ type PreparedMediaUpload = {
   mediaId: string
   mediaKind: MediaKind
   original: File
+  display: File | null
   preview: File
   originalWidth: number | null
   originalHeight: number | null
+  displayWidth: number | null
+  displayHeight: number | null
   previewWidth: number | null
   previewHeight: number | null
   durationMs: number | null
@@ -50,6 +53,7 @@ type PreparedMediaUpload = {
 
 type UploadedMediaBlobs = PreparedMediaUpload & {
   originalPathname: string
+  displayPathname: string | null
   thumbPathname: string
 }
 type BlobUploadResult =
@@ -348,9 +352,14 @@ const prepareMediaUpload = async (file: File, index: number): Promise<PreparedMe
     mediaId,
     mediaKind: normalized.mediaKind,
     original: new File([normalized.originalFile], `original.${extForType(originalType)}`, { type: originalType }),
+    display: normalized.displayFile
+      ? new File([normalized.displayFile], 'display.jpg', { type: 'image/jpeg' })
+      : null,
     preview: new File([normalized.previewFile], 'thumb.jpg', { type: 'image/jpeg' }),
     originalWidth: normalized.originalWidth,
     originalHeight: normalized.originalHeight,
+    displayWidth: normalized.displayWidth,
+    displayHeight: normalized.displayHeight,
     previewWidth: normalized.previewWidth,
     previewHeight: normalized.previewHeight,
     durationMs: normalized.durationMs,
@@ -361,19 +370,22 @@ const prepareMediaUpload = async (file: File, index: number): Promise<PreparedMe
 
 const uploadMediaBlobs = async (prepared: PreparedMediaUpload): Promise<UploadedMediaBlobs> => {
   const uploader = createMultipartUploader('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix: prepared.prefix })
-  const [originalResult, thumbResult] = await Promise.allSettled([
+  const [originalResult, displayResult, thumbResult] = await Promise.allSettled([
     uploader(prepared.original).completed,
+    prepared.display ? uploader(prepared.display).completed : Promise.resolve(null),
     uploader(prepared.preview).completed
   ])
   const originalPathname = originalResult.status === 'fulfilled' ? originalResult.value?.pathname ?? null : null
+  const displayPathname = displayResult.status === 'fulfilled' ? displayResult.value?.pathname ?? null : null
   const thumbPathname = thumbResult.status === 'fulfilled' ? thumbResult.value?.pathname ?? null : null
-  if (!originalPathname || !thumbPathname) {
-    await Promise.all([cleanupBlob(originalPathname), cleanupBlob(thumbPathname)])
+  if (!originalPathname || (prepared.display && !displayPathname) || !thumbPathname) {
+    await Promise.all([cleanupBlob(originalPathname), cleanupBlob(displayPathname), cleanupBlob(thumbPathname)])
     if (originalResult.status === 'rejected') throw originalResult.reason
+    if (displayResult.status === 'rejected') throw displayResult.reason
     if (thumbResult.status === 'rejected') throw thumbResult.reason
     throw new Error('Media upload did not complete.')
   }
-  return { ...prepared, originalPathname, thumbPathname }
+  return { ...prepared, originalPathname, displayPathname, thumbPathname }
 }
 
 const mapWithConcurrency = async <Input, Output>(items: Input[], concurrency: number, operation: (item: Input) => Promise<Output>) => {
@@ -435,9 +447,12 @@ const uploadFiles = async (files: File[]) => {
           mediaKind: item.mediaKind,
           originalFilename: item.file.name || null,
           originalPathname: item.originalPathname,
+          displayPathname: item.displayPathname,
           thumbPathname: item.thumbPathname,
           originalWidth: item.originalWidth,
           originalHeight: item.originalHeight,
+          displayWidth: item.displayWidth,
+          displayHeight: item.displayHeight,
           thumbWidth: item.previewWidth,
           thumbHeight: item.previewHeight,
           durationMs: item.durationMs,
@@ -457,7 +472,7 @@ const uploadFiles = async (files: File[]) => {
       } catch {
         continue
       }
-      await Promise.all([cleanupBlob(item.originalPathname), cleanupBlob(item.thumbPathname)])
+      await Promise.all([cleanupBlob(item.originalPathname), cleanupBlob(item.displayPathname), cleanupBlob(item.thumbPathname)])
       recordFailure(item.file, 'attach')
     }
   }

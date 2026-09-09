@@ -4,7 +4,9 @@ export default defineNuxtPlugin(() => {
   void cleanupStaleLifeSetupRecordings();
   const user = useSupabaseUser();
   watch(user, (current, previous) => {
-    if (!current && previous) void cleanupAllLifeSetupRecordings();
+    const previousId = (previous as { id?: string; sub?: string } | null)?.id
+      || (previous as { id?: string; sub?: string } | null)?.sub;
+    if (!current && previousId) void cleanupAllLifeSetupRecordings(previousId);
   });
   if (!isCapacitorNativeRuntime()) return;
 
