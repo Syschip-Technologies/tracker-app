@@ -1,7 +1,7 @@
 import { createError } from 'h3';
-import { blob } from 'hub:blob';
 import { detachMediaFromEvent } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -19,7 +19,10 @@ export default defineEventHandler(async (event) => {
 
   const { items, deleted } = await detachMediaFromEvent(userId, eventId, mediaId);
   if (deleted) {
-    await blob.delete([deleted.originalPathname, deleted.thumbPathname]).catch(() => {});
+    await Promise.allSettled([
+      removeOwnedMediaBlob(userId, deleted.originalPathname),
+      removeOwnedMediaBlob(userId, deleted.thumbPathname)
+    ]);
   }
 
   return { items };

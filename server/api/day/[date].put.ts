@@ -9,6 +9,7 @@ import {
   syncAnalyticsUserProperties
 } from '~~/server/utils/analytics';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
 const PatchSchema = z.object({
@@ -51,6 +52,7 @@ export default defineEventHandler(async (event) => {
   }
 
   if (saved !== null && hasJournalLikeContent(analyticsEntry)) {
+    analyticsTasks.push(armAcquisitionOffer(event, userId));
     try {
       const journalEntriesCount = await countJournalEntries(userId);
       if (journalEntriesCount === 1) {

@@ -15,6 +15,8 @@ import {
   MEDIA_PREVIEW_MAX_BYTES
 } from '~~/lib/domain/media';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { removeOrphanedMediaAllocation } from '~~/server/utils/reservedMultipartUpload';
+import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 
 const BodySchema = z.object({
   mediaId: z.string().min(1),
@@ -60,7 +62,7 @@ export default defineEventHandler(async (event) => {
   const thumbBytes = thumbHead.size ?? null;
 
   const cleanupUploads = async () => {
-    await blob.delete([parsed.originalPathname, parsed.thumbPathname]).catch(() => {});
+    await removeOrphanedMediaAllocation(userId, parsed.mediaId).catch(() => undefined);
   };
 
   if (!originalType || !thumbType) {
@@ -144,5 +146,6 @@ export default defineEventHandler(async (event) => {
   event.node.res.statusCode = 201;
 
   const items = await listMediaForDay(userId, date);
+  await Promise.allSettled([armAcquisitionOffer(event, userId)]);
   return { items };
 });

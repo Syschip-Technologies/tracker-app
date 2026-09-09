@@ -1,10 +1,11 @@
 import { and, eq, gte, lte, desc, asc, sql, inArray } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
-import { getDb } from '../client';
+import { getDb, executeD1Batch } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
 import { unwrapFirstRow, unwrapRows } from '../utils';
 import { invalidateAppDataCache } from './appData';
+import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
 import {
   habitCreateSchema,
   habitUpdateSchema,
@@ -318,24 +319,35 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
     .get();
   const nextSortOrder = (nextSortRow?.max ?? -1) + 1;
 
-  await db.insert(habits).values({
-    id: habitId,
-    userId,
-    title: parsed.title,
-    description: parsed.description ?? null,
-    startDate,
-    endDate: parsed.endDate ?? null,
-    missedEntryMode,
-    completedAt: null,
-    sortOrder: nextSortOrder,
-    createdAt: now,
-    updatedAt: now,
-    currentConfigId: configId
-  }).run();
-
   const effectiveFrom = resolveEffectiveFrom(parsed.config.applyScope ?? 'future', parsed.config.effectiveFrom, startDate);
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed.config, now);
-  await db.insert(habitConfigVersions).values(configRow).run();
+  await assertQuotaAvailable(userId, 'active_habits', 1);
+
+  try {
+    await executeD1Batch([
+      {
+        sql: `INSERT INTO habits (id, user_id, title, description, start_date, end_date, missed_entry_mode, completed_at, sort_order, created_at, updated_at, current_config_id)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        params: [habitId, userId, parsed.title, parsed.description ?? null, startDate, parsed.endDate ?? null, missedEntryMode, null, nextSortOrder, now, now, configId]
+      },
+      {
+        sql: `INSERT INTO habit_config_versions (id, user_id, habit_id, effective_from, tracking_mode, direction, boolean_count, boolean_once_per_day, boolean_interval, boolean_unit, measurement_category, measurement_unit, measurement_time_format, measurement_goal_value, measurement_goal_unit, measurement_goal_parts, measurement_every_interval, measurement_every_unit, measurement_every_count, measurement_count_label_singular, measurement_count_label_plural, custom_count_label, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        params: [
+          configRow.id, configRow.userId, configRow.habitId, configRow.effectiveFrom,
+          configRow.trackingMode, configRow.direction, configRow.booleanCount,
+          configRow.booleanOncePerDay, configRow.booleanInterval, configRow.booleanUnit,
+          configRow.measurementCategory, configRow.measurementUnit, configRow.measurementTimeFormat,
+          configRow.measurementGoalValue, configRow.measurementGoalUnit, configRow.measurementGoalParts,
+          configRow.measurementEveryInterval, configRow.measurementEveryUnit, configRow.measurementEveryCount,
+          configRow.measurementCountLabelSingular, configRow.measurementCountLabelPlural, configRow.customCountLabel,
+          configRow.createdAt, configRow.updatedAt
+        ]
+      }
+    ]);
+  } catch (error) {
+    await mapQuotaError(error, userId, 'active_habits');
+  }
 
   invalidateAppDataCache(userId);
   return await getHabit(userId, habitId);
@@ -415,10 +427,21 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   if (parsed.missedEntryMode !== undefined) updatePayload.missedEntryMode = parsed.missedEntryMode;
   if (parsed.archivedAt !== undefined) updatePayload.archivedAt = parsed.archivedAt ?? null;
   const db = getDb();
-  await db.update(habits)
-    .set(updatePayload)
-    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
-    .run();
+  if (parsed.archivedAt === null) {
+    const existing = await db.select({ archivedAt: habits.archivedAt }).from(habits).where(and(
+      eq(habits.userId, userId),
+      eq(habits.id, habitId)
+    )).get();
+    if (existing?.archivedAt) await assertQuotaAvailable(userId, 'active_habits', 1);
+  }
+  try {
+    await db.update(habits)
+      .set(updatePayload)
+      .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+      .run();
+  } catch (error) {
+    await mapQuotaError(error, userId, 'active_habits');
+  }
 
   invalidateAppDataCache(userId);
   return await getHabit(userId, habitId);

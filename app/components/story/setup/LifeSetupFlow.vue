@@ -14,6 +14,7 @@ import { formatStoryDateInput, projectStoryDate } from '~~/lib/domain/storyDates
 import { evaluateStoryPhaseRules, type StoryPhaseDraft } from '~~/lib/domain/storyPhaseRules';
 import { useLifeSetupRecorder, type LifeSetupRecordingTake } from '~/composables/useLifeSetupRecorder';
 import { reconcileLifeSetupReviewItems } from '~/utils/lifeSetupReview';
+import { evaluateStorySetupQuota } from '~/utils/storySetupQuota';
 import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
@@ -28,6 +29,9 @@ const props = defineProps<{
   conflict: boolean;
   problemItemIds?: string[];
   error?: string | null;
+  commitRetryAvailable?: boolean;
+  storyUsage?: number | null;
+  storyLimit?: number | null;
   mobile?: boolean;
 }>();
 const sourceKind = defineModel<StoryIngestionSourceKind>('sourceKind', { required: true });
@@ -44,6 +48,7 @@ const emit = defineEmits<{
   'replace-source': [items: StoryIngestionItem[]];
   'add-item': [kind: 'memory' | 'phase'];
   'check-status': [];
+  upgrade: [];
 }>();
 
 const recorder = useLifeSetupRecorder();
@@ -81,6 +86,18 @@ watch(items, (next) => {
 const step = computed(() => props.draft.state === 'review' || props.draft.state === 'committed' ? 'review' : 'share');
 const selectedCount = computed(() => items.value.filter((item) => item.included).length);
 const excludedCount = computed(() => items.value.length - selectedCount.value);
+const quota = computed(() => evaluateStorySetupQuota(selectedCount.value, props.storyUsage, props.storyLimit));
+const quotaReady = computed(() => quota.value.ready);
+const remainingCapacity = computed(() => quota.value.remaining);
+const quotaOverage = computed(() => quota.value.overage);
+const quotaBlocksCommit = computed(() => quota.value.blocksCommit);
+const quotaSummary = computed(() => {
+  if (!quotaReady.value) return 'Checking your Story allowance…';
+  const used = Number(props.storyUsage);
+  const limit = Number(props.storyLimit);
+  const remaining = remainingCapacity.value ?? 0;
+  return `${used} of ${limit} Story items used · ${remaining} ${remaining === 1 ? 'space' : 'spaces'} left`;
+});
 const selectedPhaseDrafts = computed(() => items.value.flatMap((item): StoryPhaseDraft[] => {
   if (!item.included || item.kind !== 'phase' || !item.startDate) return [];
   return [{
@@ -102,7 +119,9 @@ const phaseConflictIds = computed(() => new Set<string>(selectedPhaseDrafts.valu
 const selectedHaveIssues = computed(() => items.value.some((item) => item.included && (
   item.issues.some((issue) => STORY_INGESTION_BLOCKING_ISSUES.has(issue)) || phaseConflictIds.value.has(item.canonicalId)
 )));
-const canCommit = computed(() => selectedCount.value > 0 && !selectedHaveIssues.value && !props.saving && !props.processing && !props.committing && !props.conflict && !props.error);
+const canCommit = computed(() => selectedCount.value > 0 && !selectedHaveIssues.value && !quotaBlocksCommit.value
+  && !props.saving && !props.processing && !props.committing && !props.conflict
+  && (!props.error || props.commitRetryAvailable));
 const nearTextLimit = computed(() => typedText.value.length >= STORY_INGESTION_TEXT_MAX_LENGTH - 1000);
 const expiryLabel = computed(() => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(props.draft.expiresAt)));
 const exitDescription = computed(() => recorder.take.value
@@ -285,7 +304,28 @@ watch(sourceKind, async (kind) => {
         <UAlert v-if="props.conflict" color="warning" variant="soft" title="This draft changed elsewhere" description="Your local edits are preserved. Reload the latest draft before continuing.">
           <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('reload')">Reload latest</UButton></template>
         </UAlert>
-        <p class="text-sm font-semibold">{{ selectedCount }} selected</p>
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+          <p class="font-semibold">{{ selectedCount }} selected</p>
+          <p class="text-muted" aria-live="polite">{{ quotaSummary }}</p>
+        </div>
+        <UAlert
+          v-if="quotaBlocksCommit"
+          color="warning"
+          variant="soft"
+          title="Reduce your selection or upgrade"
+          :description="`${quotaOverage} ${quotaOverage === 1 ? 'selected item exceeds' : 'selected items exceed'} your remaining Story allowance. Your full review stays here while you decide.`"
+        >
+          <template #actions><UButton size="xs" color="warning" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
+        </UAlert>
+        <UAlert
+          v-else-if="remainingCapacity === 0"
+          color="neutral"
+          variant="soft"
+          title="Your Story allowance is full"
+          description="You can keep reviewing or editing this draft, remove Story items elsewhere, or view Pro before choosing what to add."
+        >
+          <template #actions><UButton size="xs" color="neutral" variant="outline" @click="emit('upgrade')">View Pro</UButton></template>
+        </UAlert>
         <div class="space-y-2">
           <article v-for="item in sortedItems" :key="item.id" class="rounded-lg border border-default bg-elevated/30 p-3" :aria-describedby="item.issues.length || phaseConflictIds.has(item.canonicalId) || props.problemItemIds?.includes(item.id) ? `issues-${item.id}` : undefined">
             <div class="flex min-w-0 items-start gap-3">
@@ -312,12 +352,15 @@ watch(sourceKind, async (kind) => {
           <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :disabled="items.length >= 40 || props.saving || props.committing" @click="emit('add-item', 'phase')">Add phase</UButton>
         </div>
       </div>
-      <div v-if="props.error" class="mx-auto mt-4 flex max-w-2xl flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive"><p class="flex-1">{{ props.error }}</p><UButton v-if="props.statusCheckAvailable" size="xs" color="error" variant="outline" @click="emit('check-status')">Check status</UButton><UButton v-else-if="step === 'review' && !props.conflict" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton></div>
+      <div v-if="props.error" class="mx-auto mt-4 flex max-w-2xl flex-wrap items-center gap-2 text-sm text-error" aria-live="assertive"><p class="flex-1">{{ props.error }}</p><UButton v-if="props.statusCheckAvailable" size="xs" color="error" variant="outline" @click="emit('check-status')">Check status</UButton><UButton v-else-if="step === 'review' && props.commitRetryAvailable && !quotaBlocksCommit" size="xs" color="error" variant="outline" :disabled="!canCommit" @click="emit('commit', clonePlainData(items))">Retry confirmation</UButton><UButton v-else-if="step === 'review' && !props.conflict && !props.commitRetryAvailable" size="xs" color="error" variant="outline" @click="emit('save-review', clonePlainData(items))">Retry save</UButton></div>
     </main>
 
     <footer class="mobile-surface-footer shrink-0 border-t border-default bg-default px-4 py-3 pb-[max(12px,var(--native-safe-area-bottom,0px))] sm:px-6">
       <div class="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
-        <p v-if="step === 'review' && excludedCount" class="text-xs text-muted">{{ excludedCount }} {{ excludedCount === 1 ? 'item' : 'items' }} excluded; {{ excludedCount === 1 ? 'this' : 'these' }} won't be added</p><span v-else />
+        <p v-if="step === 'review'" class="max-w-md text-xs text-muted">
+          <template v-if="excludedCount">{{ excludedCount }} {{ excludedCount === 1 ? 'item is' : 'items are' }} excluded. </template>
+          Adding your selection completes this setup draft; excluded proposals won't be saved.
+        </p><span v-else />
         <UButton v-if="step === 'share' && props.draft.state !== 'processing'" :disabled="sourceKind === 'life_setup_text' ? !typedText.trim() : !recorder.take.value" :loading="props.processing" @click="createDraft">Create draft</UButton>
         <span v-else-if="props.draft.state === 'processing'" />
         <UButton v-else :disabled="!canCommit" :loading="props.committing" @click="emit('commit', clonePlainData(items))">Add {{ selectedCount }} {{ selectedCount === 1 ? 'item' : 'items' }} to My Story</UButton>
