@@ -1,4 +1,4 @@
-import { dsnToString, getEnvelopeEndpointWithUrlEncodedAuth, makeDsn } from '@sentry/core'
+import { getEnvelopeEndpointWithUrlEncodedAuth, makeDsn } from '@sentry/core'
 import type { EventHandlerRequest, H3Event } from 'h3'
 
 const tunnelLog = (message: string, details: Record<string, string | number | boolean | null | undefined> = {}) => {
@@ -93,10 +93,8 @@ export default defineEventHandler(async (event) => {
     return sendTunnelError(event, 400, 'Invalid Sentry envelope: missing header.')
   }
 
-  let forwardedEnvelope = envelopeBytes
   if (!envelopeHeader.dsn) {
     envelopeHeader.dsn = configuredDsn
-    forwardedEnvelope = patchEnvelopeHeader(envelopeBytes, envelopeHeader)
     tunnelLog('incoming envelope missing dsn; using configured dsn fallback', {
       bodyLength: envelopeBytes.byteLength,
       eventId: envelopeHeader.event_id || 'unknown',
@@ -112,7 +110,10 @@ export default defineEventHandler(async (event) => {
     return sendTunnelError(event, 403, 'Sentry DSN is invalid.')
   }
 
-  if (dsnToString(envelopeDsnComponents) !== dsnToString(configuredDsnComponents)) {
+  if (
+    envelopeDsnComponents.host !== configuredDsnComponents.host ||
+    envelopeDsnComponents.projectId !== configuredDsnComponents.projectId
+  ) {
     tunnelLog('incoming envelope dsn did not match configured dsn', {
       eventId: envelopeHeader.event_id || 'unknown',
       configuredProjectId: configuredDsnComponents.projectId,
@@ -123,7 +124,12 @@ export default defineEventHandler(async (event) => {
     return sendTunnelError(event, 403, 'Sentry DSN is not allowed for this tunnel.')
   }
 
-  const upstreamUrl = getEnvelopeEndpointWithUrlEncodedAuth(envelopeDsnComponents)
+  // A project can have multiple or rotated public DSN keys. Always rewrite and
+  // forward to the configured DSN so an old client cannot turn this into an
+  // open proxy or lose otherwise valid telemetry after key rotation.
+  envelopeHeader.dsn = configuredDsn
+  const forwardedEnvelope = patchEnvelopeHeader(envelopeBytes, envelopeHeader)
+  const upstreamUrl = getEnvelopeEndpointWithUrlEncodedAuth(configuredDsnComponents)
   const upstreamResponse = await fetch(upstreamUrl, {
     method: 'POST',
     headers: {
