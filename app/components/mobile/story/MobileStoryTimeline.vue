@@ -3,6 +3,14 @@ import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { storyCategoryColorKey } from '~~/lib/domain/story'
 import type { StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import type { StoryTimelineDensity, StoryTimelineRow } from '~~/lib/domain/storyMobileTimeline'
+import {
+  MOBILE_STORY_CARD_ANCHOR_Y_PX,
+  MOBILE_STORY_GAP_PADDING_Y_PX,
+  MOBILE_STORY_MEMORY_MARKER_SIZE_PX,
+  MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX,
+  MOBILE_STORY_SPINE_X,
+  MOBILE_STORY_YEAR_SLOT_HEIGHT_PX
+} from '~~/lib/domain/storyMobileRibbons'
 
 const props = defineProps<{
   rows: StoryTimelineRow[]
@@ -24,6 +32,16 @@ const safeColorKey = (value: string | null | undefined) => {
   return `var(--story-phase-${family}-500, var(--story-phase-neutral-500))`
 }
 const itemColor = (item: StoryEvent | StoryPhase) => safeColorKey(storyCategoryColorKey(props.categories, item.categoryId, item.colorKey))
+const rowStyle = (row: StoryTimelineRow) => ({
+  gridTemplateColumns: `${MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX}px minmax(0, 1fr)`,
+  ...(row.kind === 'gap' ? { paddingBlock: `${MOBILE_STORY_GAP_PADDING_Y_PX}px` } : {})
+})
+const memoryMarkerStyle = {
+  left: `${MOBILE_STORY_SPINE_X - (MOBILE_STORY_MEMORY_MARKER_SIZE_PX / 2)}px`,
+  top: `${MOBILE_STORY_CARD_ANCHOR_Y_PX - (MOBILE_STORY_MEMORY_MARKER_SIZE_PX / 2)}px`,
+  width: `${MOBILE_STORY_MEMORY_MARKER_SIZE_PX}px`,
+  height: `${MOBILE_STORY_MEMORY_MARKER_SIZE_PX}px`
+}
 </script>
 
 <template>
@@ -34,8 +52,9 @@ const itemColor = (item: StoryEvent | StoryPhase) => safeColorKey(storyCategoryC
       :key="row.key"
       :data-story-row-key="row.key"
       :data-story-year="row.kind === 'year' ? row.year : undefined"
-      class="grid min-w-0 grid-cols-[52px_minmax(0,1fr)] px-[var(--mobile-page-x)]"
-      :class="row.kind === 'year' ? 'h-0 min-h-0 overflow-hidden' : row.kind === 'gap' ? 'min-h-6 py-2' : 'min-h-[68px] pb-2.5'"
+      class="grid min-w-0 px-[var(--mobile-page-x)]"
+      :class="row.kind === 'year' ? 'h-0 min-h-0 overflow-hidden' : row.kind === 'gap' ? 'min-h-6' : 'min-h-[68px] pb-2.5'"
+      :style="rowStyle(row)"
     >
       <template v-if="row.kind === 'year'">
         <div aria-hidden="true" />
@@ -48,17 +67,16 @@ const itemColor = (item: StoryEvent | StoryPhase) => safeColorKey(storyCategoryC
             v-for="year in row.years"
             :key="year"
             :data-story-year="year"
-            class="grid h-[7px] w-2 place-items-center"
-          >
-            <span v-if="row.disjointedYears.includes(year)" class="size-1 rounded-full bg-[color:var(--mobile-ledger-muted)] opacity-55" />
-          </span>
+            class="block shrink-0"
+            :style="{ height: `${MOBILE_STORY_YEAR_SLOT_HEIGHT_PX}px` }"
+          />
         </div>
         <div />
       </template>
 
       <template v-else>
         <div class="relative min-h-full" aria-hidden="true">
-          <span v-if="row.kind === 'memory'" class="absolute left-[20px] top-[15px] size-2.5 rounded-full border-2 border-[color:var(--mobile-ledger-page)] ring-1 ring-current" :style="{ color: itemColor(row.event), backgroundColor: itemColor(row.event) }" />
+          <span v-if="row.kind === 'memory'" class="absolute rounded-full border-2 border-[color:var(--mobile-ledger-page)] ring-1 ring-current" :style="{ ...memoryMarkerStyle, color: itemColor(row.event), backgroundColor: itemColor(row.event) }" />
         </div>
 
         <MobileStoryTimelineCard
