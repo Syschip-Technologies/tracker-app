@@ -1,10 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ appView: 'settings' })
-const route = useRoute()
 const { useMobileShell } = useMobileShellRuntime()
-const backTo = computed(() => route.query.mobileShell === '1'
-  ? { path: '/app/settings', query: { mobileShell: '1' } }
-  : '/app/settings')
+const backTo = '/app/settings'
 </script>
 
 <template>

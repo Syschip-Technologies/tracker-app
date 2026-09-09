@@ -3,7 +3,7 @@ import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
 import {
-  accountExportArtifacts, accountExportJobs, accountExportMediaPins, accountLifecycle,
+  accountExportArtifacts, accountExportJobs, accountLifecycle,
   dayHabits, dayMedia, days, habitConfigVersions, habitEntries, habits, media,
   reminderAccountSettings, reminderSchedules, storyEvents,
   storyEventMedia, storyPhaseMedia, storyPhases, storyPlans, userPreferences
@@ -490,7 +490,7 @@ async function collectPage<T>(items: AsyncIterable<T>) {
   return rows;
 }
 
-function boundedJsonValues<T>(rows: T[], first: boolean, suffix = '') {
+function boundedJsonValues(rows: readonly unknown[], first: boolean, suffix = '') {
   const values: string[] = [];
   let bytes = 0;
   const suffixBytes = textEncoder.encode(suffix).byteLength;

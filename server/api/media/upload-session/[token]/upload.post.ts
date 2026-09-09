@@ -8,7 +8,6 @@ import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import {
   extForMediaContentType,
   IMAGE_MEDIA_CONTENT_TYPES,
-  isImageMediaContentType,
   isOriginalImageMediaContentType,
   isSupportedPreviewContentType,
   isVideoMediaContentType,

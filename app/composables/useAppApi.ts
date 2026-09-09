@@ -1,3 +1,11 @@
+import {
+  AccountClientOperationInvalidatedError,
+  accountClientOperationIsCurrent,
+  currentAccountClientEpoch,
+  isAuthoritativeMissingAccountError,
+  purgeCurrentAccountClientData
+} from '~/utils/accountDeletionClient'
+
 type AppApiOptions = {
   method?: string
   query?: Record<string, unknown>
@@ -7,14 +15,6 @@ type AppApiOptions = {
   signal?: AbortSignal
   responseType?: 'json' | 'blob' | 'text' | 'arrayBuffer'
 }
-
-import {
-  AccountClientOperationInvalidatedError,
-  accountClientOperationIsCurrent,
-  currentAccountClientEpoch,
-  isAuthoritativeMissingAccountError,
-  purgeCurrentAccountClientData
-} from '~/utils/accountDeletionClient'
 
 const API_PATH_RE = /^\/api(\/|$)/
 let accountUnavailableCleanup: { userId: string, promise: Promise<void> } | null = null
