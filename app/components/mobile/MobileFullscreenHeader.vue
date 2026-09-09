@@ -4,11 +4,13 @@ const props = withDefaults(defineProps<{
   description?: string
   titleIcon?: string
   tone?: 'surface' | 'ledger'
-  layout?: 'balanced' | 'title-leading'
+  layout?: 'balanced' | 'title-leading' | 'centered-actions'
+  titleSize?: 'default' | 'large'
   edge?: boolean
 }>(), {
   tone: 'surface',
   layout: 'balanced',
+  titleSize: 'default',
   edge: false
 })
 </script>
@@ -22,16 +24,26 @@ const props = withDefaults(defineProps<{
       : ['mobile-secondary-header', props.edge ? 'mobile-secondary-header--edge' : null]"
   >
     <div
-      class="mobile-secondary-header-inner grid items-center"
-      :class="props.layout === 'title-leading'
-        ? 'grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3'
-        : 'grid-cols-[minmax(44px,1fr)_minmax(0,20rem)_minmax(44px,1fr)] gap-x-5'"
+      class="mobile-secondary-header-inner items-center"
+      :class="props.layout === 'centered-actions'
+        ? 'relative flex justify-center'
+        : props.layout === 'title-leading'
+          ? 'grid grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3'
+          : 'grid grid-cols-[minmax(44px,1fr)_minmax(0,20rem)_minmax(44px,1fr)] gap-x-5'"
     >
-      <div class="flex min-h-[38px] items-center justify-start" :class="props.layout === 'title-leading' ? 'min-w-7' : 'min-w-[38px]'">
+      <div
+        class="flex min-h-[38px] items-center justify-start"
+        :class="props.layout === 'centered-actions'
+          ? 'absolute bottom-3 left-[max(var(--mobile-page-x),var(--native-safe-area-left))] top-[calc(var(--native-safe-area-top)+10px)] min-w-7'
+          : props.layout === 'title-leading' ? 'min-w-7' : 'min-w-[38px]'"
+      >
         <slot name="leading" />
       </div>
-      <div class="min-w-0 flex flex-col" :class="props.layout === 'title-leading' ? 'items-start' : 'items-center'">
-        <div class="inline-flex max-w-full items-center gap-1.5" :class="props.layout === 'title-leading' ? 'justify-start' : 'justify-center'">
+      <div
+        class="min-w-0 flex flex-col"
+        :class="props.layout === 'centered-actions' ? 'mx-[88px] flex-1 items-center' : props.layout === 'title-leading' ? 'items-start' : 'items-center'"
+      >
+        <div class="inline-flex min-w-0 max-w-full items-center gap-1.5" :class="props.layout === 'title-leading' ? 'justify-start' : 'justify-center'">
           <UIcon
             v-if="props.titleIcon"
             :name="props.titleIcon"
@@ -40,8 +52,13 @@ const props = withDefaults(defineProps<{
             aria-hidden="true"
           />
           <h2
-            class="mobile-header-title line-clamp-2 text-balance font-display text-[15px] font-extrabold"
-            :class="[props.tone === 'ledger' ? 'text-[var(--mobile-ledger-header-text)]' : 'text-[var(--mobile-ledger-heading)]', props.layout === 'title-leading' ? 'text-left' : 'text-center']"
+            class="mobile-header-title min-w-0 line-clamp-2 text-balance font-display font-extrabold"
+            :class="[
+              props.titleSize === 'large' ? 'text-xl' : 'text-[15px]',
+              props.layout === 'centered-actions' ? '[overflow-wrap:anywhere]' : '',
+              props.tone === 'ledger' ? 'text-[var(--mobile-ledger-header-text)]' : 'text-[var(--mobile-ledger-heading)]',
+              props.layout === 'title-leading' ? 'text-left' : 'text-center'
+            ]"
           >
             {{ props.title }}
           </h2>
@@ -54,7 +71,10 @@ const props = withDefaults(defineProps<{
           {{ props.description }}
         </p>
       </div>
-      <div class="flex min-h-[38px] min-w-[38px] items-center justify-end">
+      <div
+        class="flex min-h-[38px] min-w-[38px] items-center justify-end"
+        :class="props.layout === 'centered-actions' ? 'absolute bottom-3 right-[max(var(--mobile-page-x),var(--native-safe-area-right))] top-[calc(var(--native-safe-area-top)+10px)]' : null"
+      >
         <slot name="actions" />
       </div>
     </div>

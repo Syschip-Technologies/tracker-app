@@ -10,7 +10,8 @@ const props = withDefaults(defineProps<{
   description?: string
   titleIcon?: string
   headerTone?: 'surface' | 'ledger'
-  headerLayout?: 'balanced' | 'title-leading'
+  headerLayout?: 'balanced' | 'title-leading' | 'centered-actions'
+  headerTitleSize?: 'default' | 'large'
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
   layer?: 'default' | 'raised'
@@ -19,6 +20,7 @@ const props = withDefaults(defineProps<{
   footerVisible: true,
   headerTone: 'surface',
   headerLayout: 'balanced',
+  headerTitleSize: 'default',
   saveState: null,
   layer: 'default',
   nativeBack: undefined
@@ -53,7 +55,7 @@ useFullscreenViewportLock(open)
       >
         <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
           <slot name="header">
-            <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :title-icon="props.titleIcon" :tone="props.headerTone" :layout="props.headerLayout">
+            <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :title-icon="props.titleIcon" :tone="props.headerTone" :layout="props.headerLayout" :title-size="props.headerTitleSize">
               <template #leading>
                 <slot name="close">
                   <UButton
