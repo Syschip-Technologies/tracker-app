@@ -3,15 +3,11 @@ import { ref, onMounted, computed } from 'vue';
 import { useBilling } from '~~/app/composables/useBilling';
 import { formatBytes } from '~~/lib/domain/billing';
 import PaywallModal from './PaywallModal.vue';
-import { downloadBlob } from '~~/app/utils/fileDownload';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription } = useBilling();
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
 const paywallOpen = ref(false);
 const paywallReason = ref<string | null>(null);
-const isExporting = ref(false);
-const exportFeedback = ref<string | null>(null);
-const api = useAppApi();
 
 onMounted(() => {
   if (!status.value) {
@@ -24,21 +20,6 @@ function openPaywall(reason?: string) {
   paywallOpen.value = true;
 }
 
-async function handleExport() {
-  if (isExporting.value) return;
-  isExporting.value = true;
-  exportFeedback.value = null;
-  try {
-    const blob = await api.fetchApi<Blob>('/api/account/export', { responseType: 'blob' });
-    const result = await downloadBlob(blob, `all-my-days-export-${new Date().toISOString().slice(0, 10)}.json`);
-    exportFeedback.value = result.destination === 'documents'
-      ? `Saved to ${result.displayPath}.` : 'Your data download is ready.';
-  } catch {
-    exportFeedback.value = 'Your export could not be downloaded. Check your connection and try again.';
-  } finally {
-    isExporting.value = false;
-  }
-}
 </script>
 
 <template>
@@ -175,27 +156,25 @@ async function handleExport() {
       </p>
     </div>
 
-    <!-- Data Portability / Export Section -->
+    <!-- Account data has one owner so status/deletion behavior cannot drift. -->
     <div class="rounded-xl border border-[var(--ui-border)] p-4 sm:p-5 bg-[var(--ui-bg)] space-y-3">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h4 class="text-sm font-semibold text-[var(--ui-text-highlighted)]">Export Account Data</h4>
+          <h4 class="text-sm font-semibold text-[var(--ui-text-highlighted)]">Your data and account</h4>
           <p class="text-xs text-[var(--ui-text-muted)] mt-0.5">
-            Download your journal, habits, Story, preferences and media manifest as JSON. Original photos and videos are downloaded separately. Available on every plan.
+            Create a portable ZIP export or permanently delete your account. Available on every plan.
           </p>
         </div>
         <UButton
+          to="/app/settings/data"
           color="neutral"
           variant="outline"
           size="sm"
-          icon="i-lucide-download"
-          :loading="isExporting"
-          @click="handleExport"
+          icon="i-lucide-chevron-right"
         >
-          Download JSON
+          Open account data
         </UButton>
       </div>
-      <p v-if="exportFeedback" role="status" class="text-sm text-[var(--ui-text-muted)]">{{ exportFeedback }}</p>
     </div>
 
     <!-- Paywall Modal -->

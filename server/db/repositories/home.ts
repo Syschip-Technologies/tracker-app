@@ -475,7 +475,7 @@ function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaIt
     mediaId: row.mediaId,
     mediaKind: row.mediaKind,
     contentType: row.originalContentType,
-    originalUrl: `/api/media/${row.mediaId}`,
+    originalUrl: `/api/media/${row.mediaId}/display`,
     thumbUrl: `/api/media/${row.mediaId}/thumb`,
     aspect: classifyMediaAspect(width, height),
     width,

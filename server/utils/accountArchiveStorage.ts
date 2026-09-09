@@ -1,0 +1,217 @@
+import { blob } from 'hub:blob';
+import { createError } from 'h3';
+import { headMediaBlob, readMediaBlobRange } from './blobMedia';
+
+export type ArchiveObjectHead = { size: number; contentType: string };
+export type ArchiveUploadedPart = { partNumber: number; etag: string };
+
+export type AccountArchiveStorage = {
+  put(pathname: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<ArchiveObjectHead>;
+  head(pathname: string): Promise<ArchiveObjectHead | null>;
+  readRange(pathname: string, offset: number, length: number): Promise<Uint8Array | null>;
+  delete(pathname: string): Promise<void>;
+  listPrefix(prefix: string, cursor?: string | null, limit?: number): Promise<{ paths: string[]; cursor: string | null }>;
+  createMultipart(pathname: string, contentType: string): Promise<string>;
+  uploadPart(
+    pathname: string,
+    uploadId: string,
+    partNumber: number,
+    chunks: AsyncIterable<Uint8Array>,
+    byteSize: number
+  ): Promise<ArchiveUploadedPart>;
+  completeMultipart(pathname: string, uploadId: string, parts: ArchiveUploadedPart[]): Promise<void>;
+  abortMultipart(pathname: string, uploadId: string): Promise<void>;
+};
+
+const STORAGE_TIMEOUT_MS = 30_000;
+const MAX_STAGED_OBJECT_BYTES = 2 * 1024 * 1024;
+let testStorage: AccountArchiveStorage | null = null;
+
+function withDeadline<T>(operation: Promise<T>, label: string, timeoutMs = STORAGE_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    operation,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`archive_storage_timeout:${label}`)), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
+function isMissingStorageObject(error: unknown) {
+  const status = Number((error as any)?.statusCode || (error as any)?.status || 0);
+  const message = String((error as any)?.message || '').toLowerCase();
+  return status === 404 || message.includes('not found') || message.includes('nosuchupload')
+    || message.includes('no such upload');
+}
+
+function nativeBucket(): any | null {
+  const scope = globalThis as any;
+  return scope.BLOB || scope.__env__?.BLOB || null;
+}
+
+function toReadableStream(chunks: AsyncIterable<Uint8Array>) {
+  const iterator = chunks[Symbol.asyncIterator]();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await iterator.next();
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
+    },
+    async cancel() {
+      await iterator.return?.();
+    }
+  });
+}
+
+async function collectStagedObject(chunks: AsyncIterable<Uint8Array>) {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of chunks) {
+    size += chunk.byteLength;
+    if (size > MAX_STAGED_OBJECT_BYTES) throw new Error('archive_staged_object_too_large');
+    parts.push(chunk);
+  }
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.byteLength;
+  }
+  return result;
+}
+
+const productionStorage: AccountArchiveStorage = {
+  async put(pathname, chunks, contentType) {
+    // Snapshot fragments are deliberately capped at 2 MiB. Supplying a fixed-size
+    // body here avoids R2's unknown-length stream rejection without affecting the
+    // bounded-memory multipart path used for the archive itself.
+    const body = await collectStagedObject(chunks);
+    const bucket = nativeBucket();
+    if (bucket) {
+      await withDeadline(bucket.put(pathname, body, {
+        httpMetadata: { contentType },
+        customMetadata: { owner: 'account-export', visibility: 'private' }
+      }), 'put');
+    } else {
+      await withDeadline(blob.put(pathname, body, {
+        access: 'private', contentType, contentLength: String(body.byteLength),
+        customMetadata: { owner: 'account-export', visibility: 'private' }
+      }) as Promise<unknown>, 'put');
+    }
+    const stored = await productionStorage.head(pathname);
+    if (!stored) throw new Error('archive_storage_missing_after_put');
+    return stored;
+  },
+  async head(pathname) {
+    return await withDeadline(headMediaBlob(pathname), 'head');
+  },
+  async readRange(pathname, offset, length) {
+    const result = await withDeadline(
+      readMediaBlobRange(pathname, 'application/octet-stream', { offset, length }),
+      'read'
+    );
+    if (!result) return null;
+    if (result.body instanceof ArrayBuffer) return new Uint8Array(result.body);
+    if (ArrayBuffer.isView(result.body)) {
+      return new Uint8Array(result.body.buffer, result.body.byteOffset, result.body.byteLength);
+    }
+    return new Uint8Array(await new Response(result.body).arrayBuffer());
+  },
+  async delete(pathname) {
+    const bucket = nativeBucket();
+    if (bucket) await withDeadline(bucket.delete(pathname), 'delete');
+    else await withDeadline(blob.delete(pathname) as Promise<unknown>, 'delete');
+  },
+  async listPrefix(prefix, cursor, limit = 100) {
+    const bucket = nativeBucket();
+    if (!bucket?.list) {
+      const result = await withDeadline(blob.list({ prefix, cursor: cursor || undefined, limit }), 'list');
+      return {
+        paths: result.blobs.map(item => item.pathname),
+        cursor: result.hasMore && result.cursor ? result.cursor : null
+      };
+    }
+    const result = await withDeadline(bucket.list({ prefix, cursor: cursor || undefined, limit }), 'list');
+    return {
+      paths: Array.isArray(result?.objects) ? result.objects.map((item: any) => String(item.key)) : [],
+      cursor: result?.truncated && result?.cursor ? String(result.cursor) : null
+    };
+  },
+  async createMultipart(pathname, contentType) {
+    const bucket = nativeBucket();
+    const upload = await withDeadline((bucket?.createMultipartUpload
+      ? bucket.createMultipartUpload(pathname, {
+          httpMetadata: { contentType },
+          customMetadata: { owner: 'account-export', visibility: 'private' }
+        })
+      : blob.createMultipartUpload(pathname, {
+          access: 'private', contentType,
+          customMetadata: { owner: 'account-export', visibility: 'private' }
+        })), 'multipart_create');
+    if (!upload?.uploadId) throw new Error('archive_multipart_invalid');
+    return String(upload.uploadId);
+  },
+  async uploadPart(pathname, uploadId, partNumber, chunks, byteSize) {
+    const bucket = nativeBucket();
+    const upload = bucket?.resumeMultipartUpload
+      ? bucket.resumeMultipartUpload(pathname, uploadId)
+      : await blob.resumeMultipartUpload(pathname, uploadId);
+    if (!upload) throw new Error('archive_multipart_unavailable');
+    const body = toReadableStream(chunks);
+    const timeoutMs = Math.min(8 * 60_000, Math.max(
+      STORAGE_TIMEOUT_MS,
+      Math.ceil(byteSize / (1024 * 1024)) * 2_000
+    ));
+    const result = await withDeadline(upload.uploadPart(partNumber, body), 'multipart_part', timeoutMs);
+    const etag = String(result?.etag || result?.entityTag || '');
+    if (!etag) throw new Error('archive_multipart_part_invalid');
+    return { partNumber, etag };
+  },
+  async completeMultipart(pathname, uploadId, parts) {
+    const bucket = nativeBucket();
+    const upload = bucket?.resumeMultipartUpload
+      ? bucket.resumeMultipartUpload(pathname, uploadId)
+      : await blob.resumeMultipartUpload(pathname, uploadId);
+    if (!upload) throw new Error('archive_multipart_unavailable');
+    await withDeadline(upload.complete(parts), 'multipart_complete');
+  },
+  async abortMultipart(pathname, uploadId) {
+    try {
+      const bucket = nativeBucket();
+      const upload = bucket?.resumeMultipartUpload
+        ? bucket.resumeMultipartUpload(pathname, uploadId)
+        : await blob.resumeMultipartUpload(pathname, uploadId);
+      if (upload) await withDeadline(upload.abort(), 'multipart_abort');
+    } catch (error) {
+      // Retrying cleanup after an earlier successful abort is expected. Other
+      // failures must remain visible so durable cleanup can retry them.
+      if (!isMissingStorageObject(error)) throw error;
+    }
+  }
+};
+
+export function getAccountArchiveStorage(): AccountArchiveStorage {
+  return testStorage ?? productionStorage;
+}
+
+export function setAccountArchiveStorageForTesting(storage: AccountArchiveStorage | null) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Test archive storage injection is disabled outside tests');
+  testStorage = storage;
+}
+
+export function assertAccountArchiveDeletionCapabilities() {
+  if (testStorage) return;
+  const bucket = nativeBucket();
+  if (!bucket?.list || !bucket?.delete || !bucket?.resumeMultipartUpload) {
+    throw createError({ statusCode: 503, statusMessage: 'Account deletion storage is not configured' });
+  }
+}
+
+export function assertAccountArchiveExportCapabilities() {
+  if (testStorage) return;
+  const bucket = nativeBucket();
+  if ((!bucket?.put || !bucket?.head || !bucket?.get || !bucket?.list
+    || !bucket?.createMultipartUpload || !bucket?.resumeMultipartUpload || !bucket?.delete)) {
+    throw createError({ statusCode: 503, statusMessage: 'Account export storage is not configured' });
+  }
+}

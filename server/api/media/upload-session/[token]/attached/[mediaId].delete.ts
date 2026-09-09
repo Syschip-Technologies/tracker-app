@@ -6,6 +6,12 @@ import { invalidateHomeResurfacingCache } from '~~/server/db/repositories/home';
 import { disableCache } from '~~/server/utils/auth';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
 import { removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
+import { z } from 'zod';
+
+const journalDeleteBodySchema = z.object({
+  dayDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
+}).strict();
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
@@ -18,10 +24,12 @@ export default defineEventHandler(async (event) => {
 
   disableCache(event);
 
-  let deleted: { originalPathname: string; thumbPathname: string } | null = null;
+  let deleted: { originalPathname: string; displayPathname: string | null; thumbPathname: string } | null = null;
 
   if (session.scope === 'journal') {
-    const body = await readBody<{ dayDate?: string }>(event).catch((): { dayDate?: string } => ({}));
+    const body = journalDeleteBodySchema.parse(
+      await readBoundedJsonBody(event, 8 * 1024, 'Media deletion request is too large') ?? {}
+    );
     const dayDate = String(body?.dayDate || session.dayDate);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dayDate) || dayDate > session.maxDayDate) {
       throw createError({ statusCode: 400, statusMessage: 'Invalid upload date' });
@@ -46,6 +54,7 @@ export default defineEventHandler(async (event) => {
   if (deleted) {
     await Promise.allSettled([
       removeOwnedMediaBlob(session.userId, deleted.originalPathname),
+      ...(deleted.displayPathname ? [removeOwnedMediaBlob(session.userId, deleted.displayPathname)] : []),
       removeOwnedMediaBlob(session.userId, deleted.thumbPathname)
     ]);
   }

@@ -21,6 +21,7 @@ export default defineEventHandler(async (event) => {
   if (deleted) {
     await Promise.allSettled([
       removeOwnedMediaBlob(userId, deleted.originalPathname),
+      ...(deleted.displayPathname ? [removeOwnedMediaBlob(userId, deleted.displayPathname)] : []),
       removeOwnedMediaBlob(userId, deleted.thumbPathname)
     ]);
   }

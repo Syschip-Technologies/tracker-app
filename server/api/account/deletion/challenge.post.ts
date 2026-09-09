@@ -1,0 +1,32 @@
+import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { getAccountDataFeatureFlags, createDeletionChallenge, expireDeletionChallenge } from '~~/server/db/repositories/accountLifecycle';
+import {
+  accountDeletionEmailDigest, accountDeletionSessionDigest, assertAccountDeletionCapabilities,
+  sendAccountDeletionOtp, verifiedAccountIdentity
+} from '~~/server/utils/accountDeletionSecurity';
+import { createError, setResponseStatus } from 'h3';
+import { assertTrustedMutationOrigin } from '~~/server/utils/mutationOrigin';
+
+export default defineEventHandler(async (event) => {
+  assertTrustedMutationOrigin(event);
+  const userId = await requireUserId(event, { allowDemo: false });
+  disableCache(event);
+  if (!(await getAccountDataFeatureFlags()).deletionAcceptanceEnabled) {
+    throw createError({ statusCode: 503, statusMessage: 'Account deletion is temporarily unavailable' });
+  }
+  assertAccountDeletionCapabilities();
+  const identity = await verifiedAccountIdentity(event, userId);
+  const challenge = await createDeletionChallenge({
+    userId,
+    sessionDigest: await accountDeletionSessionDigest(event),
+    emailDigest: accountDeletionEmailDigest(identity.email)
+  });
+  try {
+    await sendAccountDeletionOtp(identity.email);
+  } catch (error) {
+    await expireDeletionChallenge(userId, challenge.id).catch(() => undefined);
+    throw error;
+  }
+  setResponseStatus(event, 202);
+  return { challengeId: challenge.id, expiresAt: challenge.expiresAt };
+});

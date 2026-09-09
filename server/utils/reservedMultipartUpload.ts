@@ -9,10 +9,12 @@ import {
   markOrphanMediaForDeletion,
   markMediaStorageDeleteFailed,
   markMediaStorageObjectDeleted,
-  recordMediaUploadPart
+  recordMediaUploadPart,
+  authorizeMediaBlobDeletion
 } from '~~/server/db/repositories/usage';
-import { isImageMediaContentType, isVideoMediaContentType } from '~~/lib/domain/media';
+import { isImageMediaContentType, isOriginalImageMediaContentType, isVideoMediaContentType } from '~~/lib/domain/media';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
+import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
 
 function reservationIdFromEvent(event: H3Event) {
   const value = getQuery(event).reservationId;
@@ -26,9 +28,13 @@ function reservationIdFromEvent(event: H3Event) {
   return value;
 }
 
-function contentTypeFromEvent(event: H3Event) {
+function contentTypeFromEvent(event: H3Event, pathname: string) {
   const value = String(getHeader(event, 'x-nuxthub-file-content-type') || '').trim();
-  if (!value || (!isImageMediaContentType(value) && !isVideoMediaContentType(value))) {
+  const filename = pathname.split('/').at(-1) || '';
+  const supported = filename.startsWith('original.')
+    ? isOriginalImageMediaContentType(value) || isVideoMediaContentType(value)
+    : isImageMediaContentType(value);
+  if (!value || !supported) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported content type' });
   }
   return value;
@@ -109,13 +115,22 @@ export async function handleReservedMultipartUpload(
   }
 
   const contentType = action === 'create'
-    ? contentTypeFromEvent(event)
+    ? contentTypeFromEvent(event, pathname)
     : reservation.contentType || undefined;
-  const result = await blob.handleMultipartUpload(event, {
-    access: 'private',
-    contentType,
-    customMetadata: { userId, source, mediaId: reservation.mediaId, reservationId }
-  });
+  let result;
+  try {
+    result = await blob.handleMultipartUpload(event, {
+      access: 'private',
+      contentType,
+      customMetadata: { userId, source, mediaId: reservation.mediaId, reservationId }
+    });
+  } catch (error) {
+    if (action === 'complete' && (await getAccountLifecycle(userId))?.state !== 'active') {
+      await removeReservedMediaBlob(userId, reservationId, pathname).catch(() => undefined);
+      await cancelMediaUploadReservation(userId, reservationId, true).catch(() => undefined);
+    }
+    throw error;
+  }
   const data = responseData(result);
 
   if (action === 'create') {
@@ -147,11 +162,14 @@ export async function handleReservedMultipartUpload(
       await completeMediaUploadReservation(reservationId, [{
         pathname,
         mediaId: reservation.mediaId,
-        role: filename.startsWith('thumb.') ? 'preview' : 'original',
+        role: filename.startsWith('thumb.') ? 'preview' : filename.startsWith('display.') ? 'display' : 'original',
         byteSize
       }], userId);
     } catch (error) {
-      await cancelMediaUploadReservation(userId, reservationId, false).catch(() => undefined);
+      await removeReservedMediaBlob(userId, reservationId, pathname)
+        .then(() => cancelMediaUploadReservation(userId, reservationId, true))
+        .catch(() => cancelMediaUploadReservation(userId, reservationId, false))
+        .catch(() => undefined);
       throw error;
     }
   } else if (action === 'abort') {
@@ -165,6 +183,8 @@ export async function removeOwnedMediaBlob(userId: string, pathname: string) {
   if (!pathname.startsWith(`users/${userId}/media/`) || pathname.includes('..') || pathname.includes('\\')) {
     throw createError({ statusCode: 403, statusMessage: 'Forbidden' });
   }
+  const allocation = await authorizeMediaBlobDeletion(userId, pathname);
+  if (!allocation) return { ok: true };
   try {
     await blob.delete(pathname);
     await markMediaStorageObjectDeleted(userId, pathname);
@@ -175,11 +195,43 @@ export async function removeOwnedMediaBlob(userId: string, pathname: string) {
   }
 }
 
+/** Removes bytes whose ownership was established by an upload reservation even
+ * when lifecycle fencing rejected the ledger insert after storage completed. */
+export async function removeReservedMediaBlob(userId: string, reservationId: string, pathname: string) {
+  if (!pathname.startsWith(`users/${userId}/media/`) || pathname.includes('..') || pathname.includes('\\')) {
+    throw createError({ statusCode: 403, statusMessage: 'Forbidden' });
+  }
+  const reservation = await getMediaUploadReservation(userId, reservationId);
+  if (!reservation && (await getAccountLifecycle(userId))?.state === 'active') {
+    throw createError({ statusCode: 409, statusMessage: 'Upload reservation no longer exists' });
+  }
+  if (reservation && reservation.pathname !== pathname) {
+    throw createError({ statusCode: 403, statusMessage: 'Forbidden' });
+  }
+  const allocation = await authorizeMediaBlobDeletion(userId, pathname);
+  if (allocation) {
+    try {
+      await blob.delete(pathname);
+      await markMediaStorageObjectDeleted(userId, pathname);
+      return { ok: true };
+    } catch (error) {
+      await markMediaStorageDeleteFailed(userId, pathname, 'storage_delete_failed').catch(() => undefined);
+      throw error;
+    }
+  }
+  // A missing reservation is expected if accepted account deletion purged D1
+  // while this already-authorized storage request was in flight. The user-scoped
+  // immutable pathname remains sufficient authority for this internal cleanup.
+  await blob.delete(pathname);
+  return { ok: true };
+}
+
 export async function removeOrphanedMediaAllocation(userId: string, mediaId: string) {
   const paths = await markOrphanMediaForDeletion(userId, mediaId);
   if (!paths) return { removed: false, cleanupComplete: true };
   const results = await Promise.allSettled([
     removeOwnedMediaBlob(userId, paths.originalPathname),
+    ...(paths.displayPathname ? [removeOwnedMediaBlob(userId, paths.displayPathname)] : []),
     removeOwnedMediaBlob(userId, paths.thumbPathname)
   ]);
   return {

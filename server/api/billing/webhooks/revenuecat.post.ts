@@ -7,6 +7,7 @@ import {
   getBillingCustomerByAppUserId,
   insertWebhookInboxEvent
 } from '~~/server/db/repositories/billing';
+import { deletionSuppressedBillingIdentities } from '~~/server/db/repositories/accountLifecycle';
 import { processRevenueCatInboxEvent } from '~~/server/utils/billingReconciliation';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 
@@ -88,14 +89,22 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'Webhook environment mismatch' });
   }
 
-  const relatedIds = Array.from(new Set([
+  const receivedRelatedIds = Array.from(new Set([
     eventData.app_user_id,
     eventData.original_app_user_id,
     ...(eventData.aliases ?? []),
     ...(eventData.transferred_from ?? []),
     ...(eventData.transferred_to ?? [])
   ].filter((value): value is string => Boolean(value))));
-  const primaryAppUserId = eventData.app_user_id || eventData.original_app_user_id || null;
+  const suppressedIds = await deletionSuppressedBillingIdentities(config.environment, receivedRelatedIds);
+  const relatedIds = receivedRelatedIds.filter(id => !suppressedIds.has(id));
+  if (!relatedIds.length) {
+    return { ok: true, duplicate: false, status: 'ignored' as const };
+  }
+  const receivedPrimaryId = eventData.app_user_id || eventData.original_app_user_id || null;
+  const primaryAppUserId = receivedPrimaryId && relatedIds.includes(receivedPrimaryId)
+    ? receivedPrimaryId
+    : relatedIds[0] ?? null;
   const primaryCustomer = primaryAppUserId
     ? await getBillingCustomerByAppUserId(primaryAppUserId, config.environment)
     : null;

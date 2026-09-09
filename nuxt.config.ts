@@ -392,6 +392,13 @@ export default defineNuxtConfig({
     reminders: {
       enabled: process.env.NUXT_REMINDERS_ENABLED === 'true'
     },
+    accountData: {
+      exportRequestsEnabled: process.env.NUXT_ACCOUNT_EXPORTS_ENABLED === 'true',
+      deletionAcceptanceEnabled: process.env.NUXT_ACCOUNT_DELETION_ENABLED === 'true',
+      operationsSecret: process.env.ACCOUNT_DATA_OPERATIONS_SECRET || '',
+      deletionHmacSecret: process.env.ACCOUNT_DELETION_HMAC_SECRET || '',
+      supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+    },
     hubRemoteDev: {
       previewD1DatabaseId: previewD1DatabaseId ?? '',
       previewKvNamespaceId: previewKvNamespaceId ?? '',

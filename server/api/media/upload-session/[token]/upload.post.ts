@@ -8,6 +8,7 @@ import {
   extForMediaContentType,
   IMAGE_MEDIA_CONTENT_TYPES,
   isImageMediaContentType,
+  isOriginalImageMediaContentType,
   isSupportedPreviewContentType,
   isVideoMediaContentType,
   maxOriginalBytesForMediaKind,
@@ -18,7 +19,8 @@ import {
 } from '~~/lib/domain/media';
 import { disableCache } from '~~/server/utils/auth';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
-import { removeOrphanedMediaAllocation, removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
+import { getAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
+import { removeOrphanedMediaAllocation, removeReservedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 import {
   cancelMediaUploadReservation,
   completeMediaUploadReservation,
@@ -26,6 +28,7 @@ import {
   getMediaUploadReservation
 } from '~~/server/db/repositories/usage';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
+import { mediaHeaderMatchesContentType } from '~~/server/utils/mediaFormatValidation';
 
 const MAX_MULTIPART_ENVELOPE_BYTES = 1024 * 1024;
 
@@ -64,6 +67,8 @@ export default defineEventHandler(async (event) => {
     ? query.originalReservationId : '';
   const requestedThumbReservationId = typeof query.thumbReservationId === 'string'
     ? query.thumbReservationId : '';
+  const requestedDisplayReservationId = typeof query.displayReservationId === 'string'
+    ? query.displayReservationId : '';
   if (!requestedMediaId || !requestedOriginalReservationId || !requestedThumbReservationId) {
     throw createError({
       statusCode: 409,
@@ -73,6 +78,9 @@ export default defineEventHandler(async (event) => {
   }
   const reservations = await Promise.all([
     getMediaUploadReservation(session.userId, requestedOriginalReservationId),
+    ...(requestedDisplayReservationId
+      ? [getMediaUploadReservation(session.userId, requestedDisplayReservationId)]
+      : []),
     getMediaUploadReservation(session.userId, requestedThumbReservationId)
   ]);
   if (reservations.some((reservation) => (
@@ -91,6 +99,7 @@ export default defineEventHandler(async (event) => {
 
   const parts = await readMultipartFormData(event);
   const original = parts?.find((p) => p.name === 'original') ?? null;
+  const display = parts?.find((p) => p.name === 'display') ?? null;
   const thumb = parts?.find((p) => p.name === 'thumb') ?? null;
 
   if (!original || !thumb) {
@@ -112,12 +121,16 @@ export default defineEventHandler(async (event) => {
   }
 
   const originalType = original.type ?? '';
+  const displayType = display?.type ?? '';
   const thumbType = thumb.type ?? '';
   const originalMatchesKind = mediaKind === 'video'
     ? isVideoMediaContentType(originalType)
-    : isImageMediaContentType(originalType);
+    : isOriginalImageMediaContentType(originalType);
+  const needsDisplay = originalType === 'image/heic' || originalType === 'image/heif';
 
-  if (!originalMatchesKind || !isSupportedPreviewContentType(thumbType)) {
+  if (!originalMatchesKind || !isSupportedPreviewContentType(thumbType)
+    || (needsDisplay && (!display || displayType !== 'image/jpeg'))
+    || (!needsDisplay && display)) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported file type' });
   }
   if (mediaKind === 'video' && thumbType !== IMAGE_MEDIA_CONTENT_TYPES[0]) {
@@ -125,12 +138,19 @@ export default defineEventHandler(async (event) => {
   }
 
   const originalBytes = original.data?.length ?? 0;
+  const displayBytes = display?.data?.length ?? 0;
   const thumbBytes = thumb.data?.length ?? 0;
   if (originalBytes <= 0 || thumbBytes <= 0) {
     throw createError({ statusCode: 400, statusMessage: 'Empty upload' });
   }
-  if (originalBytes > maxOriginalBytesForMediaKind(mediaKind) || thumbBytes > MEDIA_PREVIEW_MAX_BYTES) {
+  if (originalBytes > maxOriginalBytesForMediaKind(mediaKind)
+    || displayBytes > maxOriginalBytesForMediaKind('image') || thumbBytes > MEDIA_PREVIEW_MAX_BYTES) {
     throw createError({ statusCode: 413, statusMessage: 'File too large' });
+  }
+  for (const item of [original, ...(display ? [display] : []), thumb]) {
+    if (!mediaHeaderMatchesContentType(new Uint8Array(item.data), item.type || '')) {
+      throw createError({ statusCode: 400, statusMessage: 'File contents do not match the declared format' });
+    }
   }
 
   const durationMs = formDuration(parts, 'durationMs');
@@ -146,18 +166,22 @@ export default defineEventHandler(async (event) => {
 
   const mediaId = formTextPart(parts, 'mediaId').trim();
   const originalPathname = formTextPart(parts, 'originalPathname').trim();
+  const displayPathname = formTextPart(parts, 'displayPathname').trim();
   const thumbPathname = formTextPart(parts, 'thumbPathname').trim();
   const originalReservationId = formTextPart(parts, 'originalReservationId').trim();
+  const displayReservationId = formTextPart(parts, 'displayReservationId').trim();
   const thumbReservationId = formTextPart(parts, 'thumbReservationId').trim();
   const basePrefix = `users/${session.userId}/media/${mediaId}`;
   if (
     !mediaId
     || mediaId !== requestedMediaId
     || originalPathname !== `${basePrefix}/original.${extForMediaContentType(originalType)}`
+    || (display ? displayPathname !== `${basePrefix}/display.${extForMediaContentType(displayType)}` : Boolean(displayPathname))
     || thumbPathname !== `${basePrefix}/thumb.${extForMediaContentType(thumbType)}`
     || !originalReservationId
     || !thumbReservationId
     || originalReservationId !== requestedOriginalReservationId
+    || (display ? !displayReservationId || displayReservationId !== requestedDisplayReservationId : Boolean(displayReservationId || requestedDisplayReservationId))
     || thumbReservationId !== requestedThumbReservationId
   ) {
     throw createError({
@@ -169,7 +193,11 @@ export default defineEventHandler(async (event) => {
 
   const expectedReservations = [
     { reservation: reservations[0], id: originalReservationId, pathname: originalPathname, bytes: originalBytes, role: 'original' as const, data: original.data, contentType: originalType },
-    { reservation: reservations[1], id: thumbReservationId, pathname: thumbPathname, bytes: thumbBytes, role: 'preview' as const, data: thumb.data, contentType: thumbType }
+    ...(display ? [{
+      reservation: reservations[1], id: displayReservationId, pathname: displayPathname,
+      bytes: displayBytes, role: 'display' as const, data: display.data, contentType: displayType
+    }] : []),
+    { reservation: reservations[display ? 2 : 1], id: thumbReservationId, pathname: thumbPathname, bytes: thumbBytes, role: 'preview' as const, data: thumb.data, contentType: thumbType }
   ];
   for (const item of expectedReservations) {
     if (
@@ -211,9 +239,10 @@ export default defineEventHandler(async (event) => {
       }], session.userId);
     }
   } catch (err) {
+    const accountActive = (await getAccountLifecycle(session.userId))?.state === 'active';
     for (const item of expectedReservations) {
-      if (!createdPaths.has(item.pathname)) continue;
-      const removed = await removeOwnedMediaBlob(session.userId, item.pathname)
+      if (accountActive && !createdPaths.has(item.pathname)) continue;
+      const removed = await removeReservedMediaBlob(session.userId, item.id, item.pathname)
         .then(() => true)
         .catch(() => false);
       await cancelMediaUploadReservation(session.userId, item.id, removed).catch(() => undefined);
@@ -226,13 +255,18 @@ export default defineEventHandler(async (event) => {
       mediaId,
       mediaKind,
       originalPathname,
+      displayPathname: displayPathname || null,
       thumbPathname,
       originalContentType: originalType,
+      displayContentType: displayType || null,
       thumbContentType: thumbType,
       originalBytes,
+      displayBytes: display ? displayBytes : null,
       thumbBytes,
       originalWidth: formDimension(parts, 'originalWidth'),
       originalHeight: formDimension(parts, 'originalHeight'),
+      displayWidth: formDimension(parts, 'displayWidth'),
+      displayHeight: formDimension(parts, 'displayHeight'),
       thumbWidth: formDimension(parts, 'thumbWidth'),
       thumbHeight: formDimension(parts, 'thumbHeight'),
       durationMs: mediaKind === 'video' ? durationMs : null,

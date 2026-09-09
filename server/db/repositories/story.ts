@@ -66,19 +66,24 @@ async function mapStoryPhaseConstraint(error: unknown, userId: string): Promise<
   throw error;
 }
 
-type DeletedMediaPaths = { originalPathname: string; thumbPathname: string } | null;
+type DeletedMediaPaths = { originalPathname: string; displayPathname: string | null; thumbPathname: string } | null;
 
 type AttachStoryEventMediaInput = {
   mediaId: string;
   mediaKind: MediaKind;
   originalPathname: string;
+  displayPathname?: string | null;
   thumbPathname: string;
   originalContentType: string;
+  displayContentType?: string | null;
   thumbContentType: string;
   originalBytes?: number | null;
+  displayBytes?: number | null;
   thumbBytes?: number | null;
   originalWidth?: number | null;
   originalHeight?: number | null;
+  displayWidth?: number | null;
+  displayHeight?: number | null;
   thumbWidth?: number | null;
   thumbHeight?: number | null;
   durationMs?: number | null;
@@ -201,7 +206,7 @@ function mapEventMediaRow(row: {
     originalContentType: row.originalContentType,
     thumbContentType: row.thumbContentType,
     originalFilename: row.originalFilename ?? null,
-    originalUrl: `/api/media/${row.id}`,
+    originalUrl: `/api/media/${row.id}/display`,
     thumbUrl: `/api/media/${row.id}/thumb`,
     width,
     height,
@@ -534,6 +539,8 @@ export async function attachMediaToEvent(
     mediaId: input.mediaId,
     originalPathname: input.originalPathname,
     originalBytes: input.originalBytes,
+    displayPathname: input.displayPathname,
+    displayBytes: input.displayBytes,
     thumbPathname: input.thumbPathname,
     thumbBytes: input.thumbBytes
   });
@@ -636,6 +643,8 @@ export async function attachMediaToPhase(
     mediaId: input.mediaId,
     originalPathname: input.originalPathname,
     originalBytes: input.originalBytes,
+    displayPathname: input.displayPathname,
+    displayBytes: input.displayBytes,
     thumbPathname: input.thumbPathname,
     thumbBytes: input.thumbBytes
   });
@@ -744,6 +753,8 @@ export async function attachMediaToEventDraft(
     mediaId: input.mediaId,
     originalPathname: input.originalPathname,
     originalBytes: input.originalBytes,
+    displayPathname: input.displayPathname,
+    displayBytes: input.displayBytes,
     thumbPathname: input.thumbPathname,
     thumbBytes: input.thumbBytes
   });

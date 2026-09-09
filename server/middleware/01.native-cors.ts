@@ -25,7 +25,7 @@ export default defineEventHandler((event) => {
 
   setResponseHeader(event, 'Access-Control-Allow-Origin', origin)
   setResponseHeader(event, 'Access-Control-Allow-Credentials', 'true')
-  setResponseHeader(event, 'Access-Control-Allow-Headers', 'authorization, content-type')
+  setResponseHeader(event, 'Access-Control-Allow-Headers', 'authorization, content-type, idempotency-key, x-nuxthub-file-content-type')
   setResponseHeader(event, 'Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
   setResponseHeader(event, 'Vary', 'Origin')
 

@@ -608,6 +608,9 @@ const uploadAndAttachStoryMedia = async (args: {
     type: normalized.originalFile.type || (normalized.mediaKind === 'video' ? 'video/mp4' : 'image/jpeg'),
     lastModified: normalized.originalFile.lastModified
   });
+  const displayFile = normalized.displayFile
+    ? new File([normalized.displayFile], 'display.jpg', { type: 'image/jpeg', lastModified: Date.now() })
+    : null;
   const thumbExt = extForType(normalized.previewFile.type || 'image/jpeg');
   const thumbFile = new File([normalized.previewFile], `thumb.${thumbExt}`, {
     type: normalized.previewFile.type || 'image/jpeg',
@@ -618,16 +621,19 @@ const uploadAndAttachStoryMedia = async (args: {
   const uploader = createMultipartUploader('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
 
   let originalPathname: string | null = null;
+  let displayPathname: string | null = null;
   let thumbPathname: string | null = null;
 
   try {
-    const [originalRes, thumbRes] = await Promise.all([
+    const [originalRes, displayRes, thumbRes] = await Promise.all([
       uploader(originalFile).completed,
+      displayFile ? uploader(displayFile).completed : Promise.resolve(null),
       uploader(thumbFile).completed
     ]);
     originalPathname = originalRes?.pathname ?? null;
+    displayPathname = displayRes?.pathname ?? null;
     thumbPathname = thumbRes?.pathname ?? null;
-    if (!originalPathname || !thumbPathname) {
+    if (!originalPathname || (displayFile && !displayPathname) || !thumbPathname) {
       throw new Error('Media upload failed');
     }
 
@@ -635,9 +641,12 @@ const uploadAndAttachStoryMedia = async (args: {
       mediaId,
       mediaKind: normalized.mediaKind,
       originalPathname,
+      displayPathname,
       thumbPathname,
       originalWidth: normalized.originalWidth,
       originalHeight: normalized.originalHeight,
+      displayWidth: normalized.displayWidth,
+      displayHeight: normalized.displayHeight,
       thumbWidth: normalized.previewWidth,
       thumbHeight: normalized.previewHeight,
       durationMs: normalized.durationMs,
@@ -650,7 +659,7 @@ const uploadAndAttachStoryMedia = async (args: {
     }
     return await attachPhaseMedia(args.targetId, payload);
   } catch (error) {
-    await cleanupUploadedPaths([originalPathname, thumbPathname]);
+    await cleanupUploadedPaths([originalPathname, displayPathname, thumbPathname]);
     throw error;
   }
 };
