@@ -12,7 +12,7 @@ Optimize for production simplicity, reliability, performance, and excellent UX. 
 * Use the narrowest reliable workflow; do not use multiple tools to rediscover the same fact.
   1. Start with the request, named files/errors and the nearest analogous code. Use `rg --files`, scoped `rg` matches and bounded file reads; use targeted `git log -S/-G`, `show` or `blame` for regressions. Filter large output at source.
   2. Use `codebase-memory-mcp` only for unfamiliar or cross-layer architecture, flow and impact; use Serena once likely symbols are known for precise bodies and references. 
-  3. Use `apply_patch` for targeted content edits, Serena for whole-symbol changes, and shell commands for whole-file copy, move, rename, or deletion. Before editing, identify the authoritative owner and affected callers in proportion to risk; afterwards inspect only the changed hunks and impacted contracts. Use Desktop Commander only when its non-text file or persistent-process support is genuinely useful.
+  3. Use `apply_patch` for targeted content edits, Serena for whole-symbol changes, and shell commands for whole-file copy, move, rename, or deletion. Before editing, identify the authoritative owner and affected callers in proportion to risk; afterwards inspect only the changed hunks and impacted contracts.
 * For unclear or version-sensitive library behavior, inspect local versions/types first, then use Nuxt/Nuxt UI MCP or Context7; use web search only if those are insufficient. 
 * Read relevant skills only when they significantly improve a non-trivial judgment or provide expert knowledge.
 * Use Playwright CLI when UI checks, interaction, screenshots or browser errors are needed. 
