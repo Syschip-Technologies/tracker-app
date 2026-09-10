@@ -282,8 +282,37 @@ onBeforeUnmount(() => {
       @density="setDensity(density === 'compact' ? 'expanded' : 'compact')"
       @add="addSheetOpen = true"
       @search="searchOpen = true"
-      @life="lifeArcOpen = true"
-    />
+    >
+      <template #title>
+        <MobileStoryLifeArc
+          v-if="birthDate"
+          v-model:open="lifeArcOpen"
+          :birth-date="birthDate"
+          :today-date="today"
+          :lifespan-years="lifespanYears"
+          :phases="phases"
+          :events="events"
+          :show-stats="showStats"
+        >
+          <button
+            type="button"
+            class="group flex min-w-0 items-center gap-0.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+            aria-label="Open Life Arc"
+            :aria-expanded="lifeArcOpen"
+          >
+            <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+            <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)] transition-colors group-active:text-[color:var(--mobile-ledger-header-text)]" aria-hidden="true" />
+          </button>
+        </MobileStoryLifeArc>
+        <button
+          v-else
+          type="button"
+          class="group flex min-w-0 items-center gap-0.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        >
+          <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+        </button>
+      </template>
+    </MobileStoryHeader>
 
     <div v-if="!birthDate && !loading" class="mobile-page flex min-h-0 flex-1 items-center justify-center py-8">
       <section class="w-full max-w-md text-center">
@@ -348,7 +377,6 @@ onBeforeUnmount(() => {
 
     <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" @edit="openEditor(selection.kind, selection.item)" @delete="deleteOpen = true" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
-    <MobileStoryLifeArc v-if="birthDate" v-model:open="lifeArcOpen" :birth-date="birthDate" :today-date="today" :lifespan-years="lifespanYears" :phases="phases" :events="events" :show-stats="showStats" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>
 </template>
