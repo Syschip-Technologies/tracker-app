@@ -19,7 +19,7 @@ const selected = computed(() => Boolean(props.value && props.swatch))
   <button
     v-bind="$attrs"
     type="button"
-    class="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-3 py-2.5 text-left text-[color:var(--mobile-ledger-heading)] shadow-none transition-colors active:bg-[color:color-mix(in_srgb,var(--ui-primary)_8%,var(--mobile-ledger-field))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    class="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md border-0 appearance-none bg-default px-3 py-2 text-left text-highlighted ring ring-inset ring-accented transition-colors active:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary md:text-sm"
   >
     <span
       v-if="selected && props.swatch"
@@ -28,10 +28,7 @@ const selected = computed(() => Boolean(props.value && props.swatch))
       aria-hidden="true"
     />
     <span v-else class="size-3.5 shrink-0 rounded-full border border-dashed border-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
-    <span class="min-w-0 flex-1">
-      <span class="block text-[11px] font-semibold leading-none text-[color:var(--mobile-ledger-muted)]">{{ props.label }}</span>
-      <span class="mt-1 block min-w-0 text-pretty text-sm font-bold leading-snug">{{ props.value || 'No category' }}</span>
-    </span>
-    <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+    <span class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ props.value || 'No category' }}</span>
+    <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-dimmed" aria-hidden="true" />
   </button>
 </template>

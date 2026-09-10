@@ -58,14 +58,17 @@ const exportSurfaceStyle = computed(() => ({
   background: `radial-gradient(130% 120% at 50% 24%, color-mix(in srgb, ${props.categoryColor || 'var(--story-phase-neutral-500)'} 18%, var(--mobile-ledger-card)) 0%, var(--mobile-ledger-card) 72%)`
 }))
 const hasCategory = computed(() => Boolean(props.categoryLabel && props.categoryColor))
+const tintedHeaderColor = computed(() => props.categoryColor
+  ? `color-mix(in srgb, ${props.categoryColor} var(--story-category-card-tint), var(--mobile-ledger-card))`
+  : 'var(--mobile-ledger-card)')
 const detailHeaderStyle = computed(() => hasCategory.value
   ? {
-      '--mobile-ledger-header': props.categoryColor!,
-      '--mobile-ledger-header-solid': props.categoryColor!,
-      '--mobile-ledger-header-text': 'var(--ui-color-neutral-950)',
-      '--mobile-ledger-header-muted': 'color-mix(in srgb, var(--ui-color-neutral-950) 68%, transparent)',
-      '--mobile-ledger-header-border': 'color-mix(in srgb, var(--ui-color-neutral-950) 18%, transparent)',
-      '--mobile-header-top-boundary': 'color-mix(in srgb, var(--ui-color-neutral-950) 18%, transparent)'
+      '--mobile-ledger-header': tintedHeaderColor.value,
+      '--mobile-ledger-header-solid': tintedHeaderColor.value,
+      '--mobile-ledger-header-text': 'var(--mobile-ledger-heading)',
+      '--mobile-ledger-header-muted': 'var(--mobile-ledger-muted)',
+      '--mobile-ledger-header-border': 'var(--mobile-surface-boundary)',
+      '--mobile-header-top-boundary': 'var(--mobile-surface-boundary)'
     }
   : {
       '--mobile-ledger-header': 'var(--mobile-ledger-card)',
@@ -108,9 +111,8 @@ async function syncDetailStatusBar() {
     }
     statusBarOverrideActive = true
   }
-  root.style.setProperty('--mobile-native-status-bar-bg', hasCategory.value ? props.categoryColor! : 'var(--mobile-ledger-card)')
-  if (hasCategory.value) await native.setStatusBarStyleForSurface('light')
-  else await native.syncStatusBarStyle()
+  root.style.setProperty('--mobile-native-status-bar-bg', hasCategory.value ? tintedHeaderColor.value : 'var(--mobile-ledger-card)')
+  await native.syncStatusBarStyle()
 }
 
 onMounted(() => {
@@ -219,21 +221,30 @@ const shareCard = async () => {
     </template>
     <template #content-header>
       <section
-        class="border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] px-[max(var(--mobile-page-x),var(--native-safe-area-left))] pb-3 pt-1 text-[color:var(--mobile-ledger-header-text)]"
+        class="border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] px-[max(var(--mobile-page-x),var(--native-safe-area-left))] py-2.5 text-[color:var(--mobile-ledger-header-text)]"
         :style="detailHeaderStyle"
       >
-        <p class="flex min-w-0 items-start gap-2 text-[13px] font-bold leading-snug">
-          <UIcon name="i-lucide-calendar-days" class="mt-0.5 size-3.5 shrink-0 text-[color:var(--mobile-ledger-header-muted)]" aria-hidden="true" />
-          <span class="min-w-0 text-pretty">{{ dateLabel }}</span>
-        </p>
-        <div class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-[color:var(--mobile-ledger-header-muted)]">
-          <span>{{ surfaceTitle }}</span>
-          <span aria-hidden="true">·</span>
-          <span class="min-w-0 max-w-full text-pretty font-bold text-[color:var(--mobile-ledger-header-text)]">{{ categoryLabel || 'Uncategorized' }}</span>
-          <template v-if="phase && durationLabel">
-            <span aria-hidden="true">·</span>
-            <span>{{ durationLabel }}</span>
-          </template>
+        <div class="flex min-w-0 items-center justify-between gap-4">
+          <!-- Left: Icon spanning vertically + Date & Duration stacked -->
+          <div class="flex min-w-0 items-center gap-2">
+            <UIcon name="i-lucide-calendar-days" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)]" aria-hidden="true" />
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <span class="truncate text-xs font-bold leading-none">{{ dateLabel }}</span>
+              <span v-if="phase && durationLabel" class="text-[11px] font-medium leading-none text-[color:var(--mobile-ledger-header-muted)]">
+                {{ durationLabel }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Right: Kind (Phase/Memory) & Category stacked -->
+          <div class="flex shrink-0 flex-col items-end gap-1.5 text-right">
+            <span class="text-[10px] font-bold uppercase tracking-wider leading-none text-[color:var(--mobile-ledger-header-muted)]">
+              {{ surfaceTitle }}
+            </span>
+            <span class="truncate text-xs font-bold leading-none text-[color:var(--mobile-ledger-header-text)]">
+              {{ categoryLabel || 'Uncategorized' }}
+            </span>
+          </div>
         </div>
       </section>
     </template>

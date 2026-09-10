@@ -47,7 +47,7 @@ useMobileOverlayBack(open, () => { open.value = false })
               <path d="M 20 102 A 90 90 0 0 1 200 102" pathLength="100" fill="none" stroke="var(--mobile-ledger-divider)" stroke-width="10" stroke-linecap="round" />
               <path d="M 20 102 A 90 90 0 0 1 200 102" pathLength="100" fill="none" stroke="var(--ui-primary)" stroke-width="10" stroke-linecap="round" :stroke-dasharray="`${arc.percent} 100`" />
             </svg>
-            <strong class="absolute inset-x-0 bottom-1 font-display text-2xl font-black tabular-nums text-[color:var(--mobile-ledger-heading)]">{{ arc.percent }}%</strong>
+            <div class="absolute left-1/2 top-[68%] -translate-x-1/2 -translate-y-1/2 font-display text-2xl font-black tracking-tight tabular-nums text-primary">{{ arc.percent }}%</div>
           </div>
           <div class="mx-auto mt-1 flex max-w-[220px] justify-between text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">
             <span>Birth</span>
@@ -55,20 +55,17 @@ useMobileOverlayBack(open, () => { open.value = false })
           </div>
         </section>
 
-        <section v-if="showStats" class="grid grid-cols-2 overflow-hidden rounded-[var(--mobile-surface-radius)] bg-[color:var(--mobile-ledger-field)]">
+        <section v-if="showStats" class="grid grid-cols-2 gap-[10.5px]">
           <div
-            v-for="(stat, index) in [
+            v-for="stat in [
               { value: arc.livedDays.toLocaleString(), label: 'Days lived' },
-              { value: arc.daysAhead.toLocaleString(), label: 'Days ahead' },
-              { value: phases.length, label: 'Phases' },
-              { value: events.length, label: 'Memories' }
+              { value: arc.daysAhead.toLocaleString(), label: 'Days ahead' }
             ]"
             :key="stat.label"
-            class="px-3.5 py-2.5"
-            :class="[index % 2 ? 'border-l border-[color:var(--mobile-ledger-divider)]' : '', index >= 2 ? 'border-t border-[color:var(--mobile-ledger-divider)]' : '']"
+            class="flex min-h-[52px] flex-col items-center justify-center gap-[3px] rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-2 shadow-[var(--mobile-ledger-shadow)]"
           >
-            <p class="font-display text-base font-extrabold tabular-nums text-[color:var(--mobile-ledger-heading)]">{{ stat.value }}</p>
-            <p class="mt-0.5 text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">{{ stat.label }}</p>
+            <strong class="font-display text-base font-extrabold tabular-nums text-[color:var(--mobile-ledger-heading)]">{{ stat.value }}</strong>
+            <span class="text-[9px] font-semibold text-[color:var(--mobile-ledger-muted)]">{{ stat.label }}</span>
           </div>
         </section>
       </div>
