@@ -82,11 +82,11 @@ function itemRole() {
           :class="[segmentButtonClass(item.value), 'w-full !px-9']"
           @click="emit('update:modelValue', item.value)"
         >
-          <span class="flex min-w-0 items-center justify-center gap-1.5">
+          <span class="flex min-w-0 items-center justify-center gap-1.5 leading-none">
             <slot name="leading" :item="item" :selected="isSelected(item.value)">
               <UIcon v-if="item.icon" :name="item.icon" class="size-4 shrink-0" aria-hidden="true" />
             </slot>
-            <span class="min-w-0"><slot name="label" :item="item" :selected="isSelected(item.value)">{{ item.label }}</slot></span>
+            <span class="min-w-0 leading-none"><slot name="label" :item="item" :selected="isSelected(item.value)">{{ item.label }}</slot></span>
           </span>
         </UButton>
         <span
@@ -114,11 +114,11 @@ function itemRole() {
         :class="[segmentButtonClass(item.value), props.block ? 'w-full' : '']"
         @click="emit('update:modelValue', item.value)"
       >
-        <span class="flex min-w-0 items-center justify-center gap-1.5">
+        <span class="flex min-w-0 items-center justify-center gap-1.5 leading-none">
           <slot name="leading" :item="item" :selected="isSelected(item.value)">
             <UIcon v-if="item.icon" :name="item.icon" class="size-4 shrink-0" aria-hidden="true" />
           </slot>
-          <span class="min-w-0"><slot name="label" :item="item" :selected="isSelected(item.value)">{{ item.label }}</slot></span>
+          <span class="min-w-0 leading-none"><slot name="label" :item="item" :selected="isSelected(item.value)">{{ item.label }}</slot></span>
         </span>
       </UButton>
     </template>
