@@ -1201,63 +1201,85 @@ onMounted(() => {
     }"
   >
     <template #content>
-      <div class="relative flex h-[min(35rem,calc(100dvh-2rem))] min-h-0 flex-col overflow-hidden tracking-tight md:flex-row">
-        <UButton
-          type="button"
-          color="neutral"
-          variant="soft"
-          size="sm"
-          square
-          icon="i-lucide-x"
-          class="absolute right-4 top-4 z-20 shrink-0 rounded-full sm:right-6 sm:top-5"
-          aria-label="Close habit editor"
-          :disabled="saving"
-          @click="requestClose"
-        />
-
+      <div class="flex h-[min(35rem,calc(100dvh-2rem))] min-h-0 flex-col overflow-hidden tracking-tight md:flex-row">
         <nav
-          class="grid shrink-0 grid-cols-5 gap-2 border-b border-default bg-elevated/60 px-4 py-3 md:w-44 md:grid-cols-1 md:content-start md:gap-1.5 md:border-r md:border-b-0 md:p-4"
+          class="grid shrink-0 grid-cols-5 border-b border-default bg-elevated/60 px-4 py-3 md:w-44 md:grid-cols-1 md:content-start md:border-r md:border-b-0 md:px-3 md:pb-4 md:pt-6"
           aria-label="Habit setup steps"
         >
-          <button
-            v-for="item in editorSteps"
-            :key="item.id"
-            type="button"
-            class="group flex min-w-0 items-center justify-center gap-3 rounded-lg px-2 py-2 text-left transition-colors md:justify-start md:px-3"
-            :class="currentStep === item.id
-              ? 'bg-primary/10 text-primary'
-              : 'text-muted hover:bg-muted/60 hover:text-default disabled:hover:bg-transparent disabled:opacity-45'"
-            :disabled="saving || (!isEditMode && item.id > furthestStep)"
-            :aria-current="currentStep === item.id ? 'step' : undefined"
-            :aria-label="`Step ${item.id}: ${item.label}`"
-            @click="goToStep(item.id)"
-          >
-            <span
-              class="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums"
-              :class="currentStep === item.id
-                ? 'border-primary bg-primary text-inverted'
-                : item.id < furthestStep && item.id !== currentStep
-                  ? 'border-primary/50 bg-primary/10 text-primary'
-                  : 'border-default bg-default text-muted'"
-            >
-              <UIcon v-if="item.id < furthestStep && item.id !== currentStep" name="i-lucide-check" class="size-3.5" />
-              <span v-else>{{ item.id }}</span>
-            </span>
-            <span class="hidden min-w-0 text-sm font-medium md:block">{{ item.label }}</span>
-          </button>
+          <div class="contents md:mx-auto md:flex md:w-fit md:flex-col md:items-start">
+            <template v-for="(item, idx) in editorSteps" :key="item.id">
+              <!-- Vertical connecting line between steps on desktop -->
+              <div
+                v-if="idx > 0"
+                class="hidden h-7 w-7 justify-center md:flex"
+                aria-hidden="true"
+              >
+                <div
+                  class="w-0.5 h-full transition-colors"
+                  :class="item.id <= currentStep ? 'bg-primary/60' : 'bg-default'"
+                />
+              </div>
+
+              <button
+                type="button"
+                class="group flex min-w-0 items-center justify-center gap-4 rounded-lg px-2 py-1 text-left transition-colors md:justify-start md:px-0"
+                :disabled="saving || (!isEditMode && item.id > furthestStep)"
+                :aria-current="currentStep === item.id ? 'step' : undefined"
+                :aria-label="`Step ${item.id}: ${item.label}`"
+                @click="goToStep(item.id)"
+              >
+                <span
+                  class="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-bold tabular-nums transition-all"
+                  :class="currentStep === item.id
+                    ? 'border-primary bg-primary text-inverted ring-4 ring-primary/15'
+                    : item.id < furthestStep && item.id !== currentStep
+                      ? 'border-primary/60 bg-primary/20 text-primary'
+                      : 'border-default bg-elevated text-muted group-hover:border-default group-hover:text-default'"
+                >
+                  {{ item.id }}
+                </span>
+                <span
+                  class="hidden min-w-0 text-sm font-medium transition-colors md:block"
+                  :class="currentStep === item.id
+                    ? 'font-semibold text-highlighted'
+                    : item.id < furthestStep && item.id !== currentStep
+                      ? 'text-default'
+                      : 'text-muted group-hover:text-default'"
+                >
+                  {{ item.label }}
+                </span>
+              </button>
+            </template>
+          </div>
         </nav>
 
-        <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7 sm:py-6">
-          <div class="mx-auto flex min-h-full w-full max-w-2xl flex-col pb-2">
-            <div class="mb-6 border-b border-default pb-5 pr-10">
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <header class="flex shrink-0 items-center justify-between gap-4 border-b border-default px-5 py-4 sm:px-7 sm:py-5">
+            <div class="min-w-0">
               <h3 class="text-xl font-semibold text-highlighted text-balance">
                 {{ stepCopy.title }}
               </h3>
-              <p class="mt-1.5 max-w-prose text-sm leading-6 text-muted">
+              <p class="mt-1 max-w-prose text-sm leading-6 text-muted">
                 {{ stepCopy.description }}
               </p>
             </div>
 
+            <UButton
+              type="button"
+              color="neutral"
+              variant="soft"
+              size="sm"
+              square
+              icon="i-lucide-x"
+              class="shrink-0 rounded-full"
+              aria-label="Close habit editor"
+              :disabled="saving"
+              @click="requestClose"
+            />
+          </header>
+
+          <main class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+            <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 py-5 sm:px-7 sm:py-6">
               <section v-if="currentStep === 1" class="space-y-4">
                 <div class="space-y-5 rounded-md bg-elevated p-5 ring-1 ring-default">
                   <div class="space-y-2">
@@ -1420,6 +1442,10 @@ onMounted(() => {
                     </p>
                   </div>
 
+                  <div class="py-2">
+                    <hr class="border-t border-default" aria-hidden="true" />
+                  </div>
+
                   <div class="rounded-md bg-elevated p-5 ring-1 ring-default">
                     <p class="mb-3 text-sm font-medium text-default">Your target</p>
                     <div class="flex flex-wrap items-center gap-2 text-sm text-default">
@@ -1514,6 +1540,10 @@ onMounted(() => {
                     </div>
                   </div>
 
+                  <div class="py-2">
+                    <hr class="border-t border-default" aria-hidden="true" />
+                  </div>
+
                   <!-- Target Card -->
                   <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
                     <div>
@@ -1605,6 +1635,10 @@ onMounted(() => {
                         </template>
                       </div>
                     </div>
+                  </div>
+
+                  <div class="py-2">
+                    <hr class="border-t border-default" aria-hidden="true" />
                   </div>
 
                   <!-- Schedule Card -->
@@ -1815,43 +1849,45 @@ onMounted(() => {
                   </dl>
                 </div>
               </section>
-
-              <div class="mt-auto flex items-center justify-between border-t border-default pt-4 sm:pt-5">
-                <AppButton
-                  v-if="currentStep > 1 && (!isEditMode || currentStep < 5)"
-                  type="button"
-                  tone="secondary"
-                  icon="i-lucide-chevron-left"
-                  :disabled="saving"
-                  @click="retreatStep"
-                >
-                  {{ isEditMode ? 'Back to review' : 'Back' }}
-                </AppButton>
-                <div v-else />
-
-                <AppButton
-                  v-if="currentStep < 5"
-                  type="button"
-                  trailing-icon="i-lucide-chevron-right"
-                  :disabled="saving"
-                  @click="advanceStep"
-                >
-                  {{ isEditMode ? 'Review changes' : 'Next' }}
-                </AppButton>
-
-                <AppButton
-                  v-else
-                  type="button"
-                  :loading="saving"
-                  :disabled="saving"
-                  @click.prevent="handleSave"
-                >
-                  {{ primaryButtonLabel }}
-                </AppButton>
-              </div>
             </div>
+
+            <!-- Footer: scrolls with content, spans full width with border-t like header -->
+            <footer class="mt-auto flex shrink-0 items-center justify-between border-t border-default bg-default px-5 py-4 sm:px-7 sm:py-5">
+              <AppButton
+                v-if="currentStep > 1 && (!isEditMode || currentStep < 5)"
+                type="button"
+                tone="secondary"
+                icon="i-lucide-chevron-left"
+                :disabled="saving"
+                @click="retreatStep"
+              >
+                {{ isEditMode ? 'Back to review' : 'Back' }}
+              </AppButton>
+              <div v-else />
+
+              <AppButton
+                v-if="currentStep < 5"
+                type="button"
+                trailing-icon="i-lucide-chevron-right"
+                :disabled="saving"
+                @click="advanceStep"
+              >
+                {{ isEditMode ? 'Review changes' : 'Next' }}
+              </AppButton>
+
+              <AppButton
+                v-else
+                type="button"
+                :loading="saving"
+                :disabled="saving"
+                @click.prevent="handleSave"
+              >
+                {{ primaryButtonLabel }}
+              </AppButton>
+            </footer>
           </main>
         </div>
+      </div>
     </template>
   </UModal>
 
