@@ -68,8 +68,13 @@ const memoryMarkerStyle = {
         <div class="col-span-2 flex min-w-0 items-center py-2">
           <span :style="{ width: `${MOBILE_STORY_SPINE_X}px` }" class="shrink-0" />
           <span class="mx-2 h-px w-4 shrink-0 border-t border-dashed border-[color:var(--story-decade-marker-line)]" aria-hidden="true" />
-          <span class="min-w-0 font-display text-[11px] font-bold uppercase tracking-[0.08em] text-[color:var(--story-decade-marker-text)]">
-            {{ chronologyLabel(row) }}
+          <span class="min-w-0 font-display text-[11px] font-bold tracking-[0.08em] text-[color:var(--story-decade-marker-text)]">
+            <template v-if="row.marker === 'birth'">
+              <span class="uppercase">Birth</span> · {{ row.year }}
+            </template>
+            <template v-else>
+              {{ row.year }}<span class="lowercase">s</span>
+            </template>
           </span>
         </div>
       </template>

@@ -56,8 +56,8 @@ const normalizedProgress = computed(() => props.progress == null
           :aria-pressed="isExpanded"
           @click="emit('density')"
         />
-        <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add to My Story" @click="emit('add')" />
         <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-search" aria-label="Search My Story" @click="emit('search')" />
+        <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add to My Story" @click="emit('add')" />
       </template>
     </div>
     <div

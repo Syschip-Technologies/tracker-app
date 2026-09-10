@@ -13,6 +13,7 @@
    ========================================================================== */
 @theme {
   --ui-radius: 0.1rem;
+  --font-display: var(--font-display);
 }
 
 :root {
@@ -54,11 +55,16 @@
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
   /* Shared primary family: the accepted mobile chrome is the large-surface
      base; --ui-primary remains the contrast-safe action/accent companion. */
-  --app-primary-surface: color-mix(in srgb, var(--ui-primary) 32%, var(--color-slate-100));
-  --app-primary-surface-hover: color-mix(in srgb, var(--ui-primary) 38%, var(--color-slate-100));
-  --app-primary-surface-border: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-  --app-primary-surface-text: #172b4b;
-  --app-primary-surface-muted: #5c759b;
+  --app-primary-surface-light: color-mix(in srgb, var(--ui-primary) 32%, var(--color-slate-100));
+  --app-primary-surface-light-hover: color-mix(in srgb, var(--ui-primary) 38%, var(--color-slate-100));
+  --app-primary-surface-light-border: color-mix(in srgb, var(--ui-primary) 18%, transparent);
+  --app-primary-surface-light-text: #172b4b;
+  --app-primary-surface-light-muted: #5c759b;
+  --app-primary-surface: var(--app-primary-surface-light);
+  --app-primary-surface-hover: var(--app-primary-surface-light-hover);
+  --app-primary-surface-border: var(--app-primary-surface-light-border);
+  --app-primary-surface-text: var(--app-primary-surface-light-text);
+  --app-primary-surface-muted: var(--app-primary-surface-light-muted);
   --app-primary-action-hover: color-mix(in srgb, var(--ui-primary) 88%, black 12%);
   --mobile-reorder-active-bg: color-mix(in srgb, var(--app-primary-surface) 72%, var(--mobile-ledger-card));
   --mobile-surface-boundary: color-mix(in srgb, color-mix(in srgb, var(--mobile-ledger-border) 72%, var(--mobile-ledger-heading) 28%) 50%, color-mix(in srgb, var(--mobile-ledger-divider) 62%, transparent) 50%);
@@ -180,10 +186,10 @@
   --app-soft-primary-text: var(--app-primary-surface-text);
   /* Auth intentionally renders on its fixed light canvas, even when the saved
      app theme is dark, so it consumes the light member of the same family. */
-  --auth-primary: var(--color-indigo-600);
-  --auth-primary-hover: color-mix(in srgb, var(--auth-primary) 88%, black 12%);
-  --auth-primary-text: white;
-  --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 32%, var(--color-slate-100));
+  --auth-primary: var(--app-primary-surface-light);
+  --auth-primary-hover: var(--app-primary-surface-light-hover);
+  --auth-primary-text: var(--app-primary-surface-light-text);
+  --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 58%, var(--color-slate-100));
   --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
   --auth-surface: white;
   --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
@@ -651,6 +657,7 @@ html:has(.mobile-app-frame) * {
    never expose a second native thumb. Fixed overlays retain normal scrolling. */
 html.mobile-story-scrollbar-hidden,
 html.mobile-story-scrollbar-hidden body,
+html.mobile-story-scrollbar-hidden #__nuxt,
 html.mobile-story-scrollbar-hidden .mobile-app-frame,
 html.mobile-story-scrollbar-hidden .mobile-app-content,
 html.mobile-story-scrollbar-hidden .mobile-story-page {
@@ -660,6 +667,7 @@ html.mobile-story-scrollbar-hidden .mobile-story-page {
 
 html.mobile-story-scrollbar-hidden::-webkit-scrollbar,
 html.mobile-story-scrollbar-hidden body::-webkit-scrollbar,
+html.mobile-story-scrollbar-hidden #__nuxt::-webkit-scrollbar,
 html.mobile-story-scrollbar-hidden .mobile-app-frame::-webkit-scrollbar,
 html.mobile-story-scrollbar-hidden .mobile-app-content::-webkit-scrollbar,
 html.mobile-story-scrollbar-hidden .mobile-story-page::-webkit-scrollbar {
@@ -2060,7 +2068,8 @@ body.app-fullscreen-viewport-lock {
   scrollbar-gutter: auto !important;
 }
 
-:is(h1, h2, h3, h4, h5, h6) {
+:is(h1, h2, h3, h4, h5, h6),
+.font-display {
   font-family: var(--font-display, var(--font-display-default));
 }
 

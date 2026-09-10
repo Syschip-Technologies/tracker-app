@@ -85,6 +85,14 @@ const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
 const appApi = useAppApi();
 
+// The route, rather than a remounting mobile child, owns document-scrollbar
+// suppression for the full lifetime of the native My Story experience.
+useHead(() => ({
+  htmlAttrs: {
+    class: useMobileShell.value ? 'mobile-story-scrollbar-hidden' : undefined
+  }
+}));
+
 const {
   phases,
   events,

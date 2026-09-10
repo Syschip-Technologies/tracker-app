@@ -257,7 +257,6 @@ watch(editorOpen, open => {
 })
 
 onMounted(() => {
-  document.documentElement.classList.add('mobile-story-scrollbar-hidden')
   loadObserver = new IntersectionObserver(entries => {
     if (entries.some(entry => entry.isIntersecting) && canLoadMore.value) visibleRows.value += 100
   }, { rootMargin: '240px 0px' })
@@ -269,7 +268,6 @@ watch(loadSentinel, (next, previous) => {
 })
 onBeforeUnmount(() => {
   loadObserver?.disconnect()
-  document.documentElement.classList.remove('mobile-story-scrollbar-hidden')
 })
 </script>
 
@@ -367,10 +365,47 @@ onBeforeUnmount(() => {
 
     </template>
 
-    <MobileBottomSheet v-model:open="addSheetOpen" title="Add to My Story" header-tone="ledger" :avoid-tab-bar="false" roomy-bottom>
-      <div class="mobile-group mt-2">
-        <MobileActionRow title="Memory" description="A meaningful moment on one day" icon="i-lucide-sparkles" @click="openEditor('memory')" />
-        <MobileActionRow title="Phase" description="A chapter that lasted over time" icon="i-lucide-signpost" @click="openEditor('phase')" />
+    <MobileBottomSheet
+      v-model:open="addSheetOpen"
+      title="Add to My Story"
+      header-tone="ledger"
+      body-tone="page"
+      center-title
+      :avoid-tab-bar="false"
+      roomy-bottom
+    >
+      <div
+        class="mt-2 grid min-h-[4.5rem] w-full grid-cols-2 divide-x divide-[color:var(--mobile-ledger-divider)] overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] shadow-sm"
+      >
+        <button
+          type="button"
+          class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-2 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+          aria-label="Add Memory"
+          @click="openEditor('memory')"
+        >
+          <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+            <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
+              <UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />
+            </span>
+            <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Memory</span>
+          </span>
+          <span class="block w-full line-clamp-2 text-balance text-center text-[11px] leading-snug text-[color:var(--mobile-ledger-muted)]">A meaningful event</span>
+        </button>
+
+        <button
+          type="button"
+          class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-2 transition-colors hover:bg-[color:var(--mobile-ledger-field)] active:bg-[color:var(--mobile-press-bg)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+          aria-label="Add Phase"
+          @click="openEditor('phase')"
+        >
+          <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
+            <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
+              <UIcon name="i-lucide-signpost" class="size-4" aria-hidden="true" />
+            </span>
+            <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Phase</span>
+          </span>
+          <span class="block w-full line-clamp-2 text-balance text-center text-[11px] leading-snug text-[color:var(--mobile-ledger-muted)]">A chapter of my life</span>
+        </button>
       </div>
     </MobileBottomSheet>
 

@@ -692,7 +692,7 @@ watch(activeTab, () => {
           root: 'flex w-full flex-col',
           list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
           indicator: 'inset-y-[3px] !rounded-[10px] bg-[var(--auth-tab-active-bg)] shadow-[0_2px_7px_rgb(15_23_42/0.14)]',
-          trigger: 'min-h-10 flex-1 !rounded-[10px] px-3 py-2 font-semibold text-[var(--auth-text-muted)] data-[state=inactive]:bg-[var(--auth-surface)] data-[state=active]:bg-transparent data-[state=active]:text-[var(--auth-tab-active-text)]'
+          trigger: 'min-h-10 flex-1 !rounded-[10px] px-3 py-2 font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:text-[var(--auth-tab-active-text)]'
         }"
       />
 
