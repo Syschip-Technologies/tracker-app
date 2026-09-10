@@ -184,12 +184,11 @@
   --app-soft-primary-hover-bg: var(--app-primary-surface-hover);
   --app-soft-primary-border: var(--app-primary-surface-border);
   --app-soft-primary-text: var(--app-primary-surface-text);
-  /* Auth intentionally renders on its fixed light canvas, even when the saved
-     app theme is dark, so it consumes the light member of the same family. */
-  --auth-primary: var(--app-primary-surface-light);
-  --auth-primary-hover: var(--app-primary-surface-light-hover);
-  --auth-primary-text: var(--app-primary-surface-light-text);
-  --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 58%, var(--color-slate-100));
+  /* Auth primary actions use the app's brand primary tokens */
+  --auth-primary: var(--color-blue-500);
+  --auth-primary-hover: color-mix(in srgb, var(--auth-primary) 88%, black 12%);
+  --auth-primary-text: var(--color-white);
+  --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 15%, white);
   --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
   --auth-surface: white;
   --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
@@ -2210,10 +2209,11 @@ body.app-fullscreen-viewport-lock {
 
 .auth-surface [role='tablist'] [data-slot='trigger'] {
   border-radius: 10px;
+  background-color: transparent;
 }
 
 .auth-surface [role='tablist'] [data-slot='trigger'][data-state='inactive'] {
-  background-color: var(--auth-surface);
+  background-color: transparent;
 }
 
 .auth-surface [role='tablist'] [data-slot='trigger'][data-state='active'] {

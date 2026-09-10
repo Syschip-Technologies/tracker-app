@@ -30,6 +30,9 @@ playwright/.auth
 .agent-commit.lock
 /.serena/
 /.codebase-memory/
+.cursor
+.omp
+.github
 
 # Playwright output
 playwright-report
