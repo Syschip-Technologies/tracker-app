@@ -344,13 +344,13 @@ const booleanDirectionOptions = computed(() => showBinaryPolarity.value
 const oncePerDayCopy = computed(() => booleanOncePerDay.value
   ? {
       title: 'One check per day',
-      description: 'The day is simply marked done or not done.',
-      example: 'For example: Sleep by 11'
+      description: 'The day is marked as done or not done.',
+      example: 'e.g. Sleep by 11'
     }
   : {
       title: 'Count each time',
-      description: 'Each check counts toward the target.',
-      example: 'For example: Drink water'
+      description: 'Each time you do it counts toward your goal.',
+      example: 'e.g. Drink water'
     });
 
 watch(showBinaryPolarity, (enabled) => {
@@ -1197,88 +1197,80 @@ onMounted(() => {
     :description="isEditMode ? 'Review and update this habit.' : 'Set up a habit step by step.'"
     :ui="{
       overlay: 'z-[80]',
-      content: 'z-[90] w-[min(56rem,calc(100vw-2rem))] max-w-[56rem] overflow-hidden rounded-2xl border-0 bg-default ring-1 ring-default shadow-xl'
+      content: 'z-[90] w-[min(48rem,calc(100vw-2rem))] max-w-[48rem] overflow-hidden rounded-2xl border-0 bg-default ring-1 ring-default shadow-xl'
     }"
   >
     <template #content>
-      <div class="flex h-[min(46rem,calc(100dvh-2rem))] min-h-0 flex-col overflow-hidden tracking-tight">
-        <header class="flex shrink-0 items-center justify-between gap-4 border-b border-default px-5 py-4 sm:px-6">
-          <div class="min-w-0">
-            <h2 class="truncate text-xl font-semibold text-highlighted">
-              {{ isEditMode ? 'Edit Habit' : 'New Habit' }}
-            </h2>
-            <p class="mt-0.5 text-sm text-muted">
-              {{ isEditMode ? 'Update the details that need changing.' : 'Five short steps, then you are ready to begin.' }}
-            </p>
-          </div>
-          <UButton
+      <div class="relative flex h-[min(35rem,calc(100dvh-2rem))] min-h-0 flex-col overflow-hidden tracking-tight md:flex-row">
+        <UButton
+          type="button"
+          color="neutral"
+          variant="soft"
+          size="sm"
+          square
+          icon="i-lucide-x"
+          class="absolute right-4 top-4 z-20 shrink-0 rounded-full sm:right-6 sm:top-5"
+          aria-label="Close habit editor"
+          :disabled="saving"
+          @click="requestClose"
+        />
+
+        <nav
+          class="grid shrink-0 grid-cols-5 gap-2 border-b border-default bg-elevated/60 px-4 py-3 md:w-44 md:grid-cols-1 md:content-start md:gap-1.5 md:border-r md:border-b-0 md:p-4"
+          aria-label="Habit setup steps"
+        >
+          <button
+            v-for="item in editorSteps"
+            :key="item.id"
             type="button"
-            color="neutral"
-            variant="soft"
-            size="sm"
-            square
-            icon="i-lucide-x"
-            class="shrink-0 rounded-full"
-            aria-label="Close habit editor"
-            :disabled="saving"
-            @click="requestClose"
-          />
-        </header>
-
-        <div class="flex min-h-0 flex-1 flex-col md:flex-row">
-          <nav
-            class="grid shrink-0 grid-cols-5 gap-2 border-b border-default bg-elevated/60 px-4 py-3 md:w-52 md:grid-cols-1 md:content-start md:gap-1.5 md:border-r md:border-b-0 md:p-4"
-            aria-label="Habit setup steps"
+            class="group flex min-w-0 items-center justify-center gap-3 rounded-lg px-2 py-2 text-left transition-colors md:justify-start md:px-3"
+            :class="currentStep === item.id
+              ? 'bg-primary/10 text-primary'
+              : 'text-muted hover:bg-muted/60 hover:text-default disabled:hover:bg-transparent disabled:opacity-45'"
+            :disabled="saving || (!isEditMode && item.id > furthestStep)"
+            :aria-current="currentStep === item.id ? 'step' : undefined"
+            :aria-label="`Step ${item.id}: ${item.label}`"
+            @click="goToStep(item.id)"
           >
-            <button
-              v-for="item in editorSteps"
-              :key="item.id"
-              type="button"
-              class="group flex min-w-0 items-center justify-center gap-3 rounded-lg px-2 py-2 text-left transition-colors md:justify-start md:px-3"
+            <span
+              class="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums"
               :class="currentStep === item.id
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted hover:bg-muted/60 hover:text-default disabled:hover:bg-transparent disabled:opacity-45'"
-              :disabled="saving || (!isEditMode && item.id > furthestStep)"
-              :aria-current="currentStep === item.id ? 'step' : undefined"
-              :aria-label="`Step ${item.id}: ${item.label}`"
-              @click="goToStep(item.id)"
+                ? 'border-primary bg-primary text-inverted'
+                : item.id < furthestStep && item.id !== currentStep
+                  ? 'border-primary/50 bg-primary/10 text-primary'
+                  : 'border-default bg-default text-muted'"
             >
-              <span
-                class="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums"
-                :class="currentStep === item.id
-                  ? 'border-primary bg-primary text-inverted'
-                  : item.id < furthestStep && item.id !== currentStep
-                    ? 'border-primary/50 bg-primary/10 text-primary'
-                    : 'border-default bg-default text-muted'"
-              >
-                <UIcon v-if="item.id < furthestStep && item.id !== currentStep" name="i-lucide-check" class="size-3.5" />
-                <span v-else>{{ item.id }}</span>
-              </span>
-              <span class="hidden min-w-0 text-sm font-medium md:block">{{ item.label }}</span>
-            </button>
-          </nav>
+              <UIcon v-if="item.id < furthestStep && item.id !== currentStep" name="i-lucide-check" class="size-3.5" />
+              <span v-else>{{ item.id }}</span>
+            </span>
+            <span class="hidden min-w-0 text-sm font-medium md:block">{{ item.label }}</span>
+          </button>
+        </nav>
 
-          <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7 sm:py-6">
-            <div class="mx-auto w-full max-w-2xl">
-              <div class="mb-6 border-b border-default pb-5">
-                <h3 class="text-2xl font-semibold text-highlighted text-balance">
-                  {{ stepCopy.title }}
-                </h3>
-                <p class="mt-1.5 max-w-prose text-sm leading-6 text-muted">
-                  {{ stepCopy.description }}
-                </p>
-              </div>
+        <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7 sm:py-6">
+          <div class="mx-auto flex min-h-full w-full max-w-2xl flex-col pb-2">
+            <div class="mb-6 border-b border-default pb-5 pr-10">
+              <h3 class="text-xl font-semibold text-highlighted text-balance">
+                {{ stepCopy.title }}
+              </h3>
+              <p class="mt-1.5 max-w-prose text-sm leading-6 text-muted">
+                {{ stepCopy.description }}
+              </p>
+            </div>
 
-              <section v-if="currentStep === 1" class="space-y-5">
-                <div class="space-y-5 rounded-xl bg-elevated p-5 ring-1 ring-default">
-                  <UFormField
-                    label="Habit name"
-                    required
-                    :error="duplicateTitleError || (showValidation && titleInvalid ? 'Enter a name for this habit.' : undefined)"
-                  >
+              <section v-if="currentStep === 1" class="space-y-4">
+                <div class="space-y-5 rounded-md bg-elevated p-5 ring-1 ring-default">
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <label for="habit-name-input" class="text-sm font-semibold text-highlighted after:ms-0.5 after:text-error after:content-['*']">
+                        Habit name
+                      </label>
+                      <span class="text-xs tabular-nums text-dimmed">{{ title.length }}/60</span>
+                    </div>
                     <UInput
+                      id="habit-name-input"
                       v-model="title"
-                      size="lg"
+                      size="md"
                       maxlength="60"
                       placeholder="Drink water"
                       class="w-full"
@@ -1287,67 +1279,130 @@ onMounted(() => {
                       @focusin="focusedField = 'title'"
                       @focusout="focusedField = null"
                       @keydown.enter.prevent="advanceStep"
-                    >
-                      <template #trailing>
-                        <span class="text-xs tabular-nums text-muted">{{ title.length }}/60</span>
-                      </template>
-                    </UInput>
-                  </UFormField>
+                    />
+                    <p v-if="duplicateTitleError || (showValidation && titleInvalid)" class="text-xs text-error">
+                      {{ duplicateTitleError || 'Enter a name for this habit.' }}
+                    </p>
+                  </div>
 
-                  <UFormField label="Description" hint="Optional">
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <label for="habit-description-input" class="text-sm font-semibold text-highlighted">
+                        Description
+                      </label>
+                      <span class="text-xs text-dimmed">Optional</span>
+                    </div>
                     <UTextarea
+                      id="habit-description-input"
                       v-model="description"
                       :rows="3"
                       maxlength="240"
                       placeholder="Add a note that will help you remember why this matters."
                       class="w-full"
                     />
-                  </UFormField>
+                  </div>
                 </div>
               </section>
 
-              <section v-else-if="currentStep === 2" class="grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  class="flex min-h-32 items-start gap-4 rounded-xl p-5 text-left ring-1 transition-colors"
-                  :class="trackingMode === 'boolean'
-                    ? 'bg-primary/10 text-default ring-primary'
-                    : 'bg-elevated text-default ring-default hover:bg-muted/60'"
-                  :aria-pressed="trackingMode === 'boolean'"
-                  @click="trackingMode = 'boolean'"
-                >
-                  <span class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                    <UIcon name="i-lucide-square-check-big" class="size-5" />
-                  </span>
-                  <span class="min-w-0">
-                    <strong class="block text-base font-semibold text-highlighted">Check it off</strong>
-                    <span class="mt-1 block text-sm leading-5 text-muted">Mark it done, or count each time you do it.</span>
-                  </span>
-                </button>
+              <section v-else-if="currentStep === 2" class="my-auto w-full py-4">
+                <div class="relative grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 md:gap-0">
+                  <!-- Check it off -->
+                  <div class="flex flex-col md:pr-6 lg:pr-8">
+                    <button
+                      type="button"
+                      class="group relative flex h-full w-full flex-col items-start rounded-md p-5 text-left ring-1 transition-all"
+                      :class="trackingMode === 'boolean'
+                        ? 'bg-primary/10 ring-2 ring-primary shadow-xs'
+                        : 'bg-elevated ring-default hover:bg-muted/40 hover:ring-muted'"
+                      :aria-pressed="trackingMode === 'boolean'"
+                      @click="trackingMode = 'boolean'"
+                    >
+                      <span
+                        v-if="trackingMode === 'boolean'"
+                        class="absolute right-3.5 top-3.5 grid size-5 place-items-center rounded-full bg-primary text-inverted shadow-xs"
+                      >
+                        <UIcon name="i-lucide-check" class="size-3 stroke-[3]" />
+                      </span>
+                      <span
+                        v-else
+                        class="absolute right-3.5 top-3.5 size-5 rounded-full border border-default bg-muted/30"
+                      />
 
-                <button
-                  type="button"
-                  class="flex min-h-32 items-start gap-4 rounded-xl p-5 text-left ring-1 transition-colors"
-                  :class="trackingMode === 'measured'
-                    ? 'bg-primary/10 text-default ring-primary'
-                    : 'bg-elevated text-default ring-default hover:bg-muted/60'"
-                  :aria-pressed="trackingMode === 'measured'"
-                  @click="trackingMode = 'measured'"
-                >
-                  <span class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                    <UIcon name="i-lucide-ruler" class="size-5" />
-                  </span>
-                  <span class="min-w-0">
-                    <strong class="block text-base font-semibold text-highlighted">Track a number</strong>
-                    <span class="mt-1 block text-sm leading-5 text-muted">Enter time, steps, distance, money, or another amount.</span>
-                  </span>
-                </button>
+                      <div
+                        class="grid size-10 place-items-center rounded-md transition-colors"
+                        :class="trackingMode === 'boolean'
+                          ? 'bg-primary text-inverted'
+                          : 'bg-primary/10 text-primary group-hover:bg-primary/20'"
+                      >
+                        <UIcon name="i-lucide-square-check-big" class="size-5" />
+                      </div>
+
+                      <strong class="mt-3.5 text-base font-semibold text-highlighted">Check it off</strong>
+                      <p class="mt-1 text-sm leading-relaxed text-muted">
+                        Tap when you do it. You can count repeats too.
+                      </p>
+
+                      <p class="mt-3 text-xs text-dimmed">
+                        e.g. Sleep by 11
+                      </p>
+                    </button>
+                  </div>
+
+                  <!-- Center divider with OR text -->
+                  <div class="pointer-events-none absolute -bottom-5 -top-5 left-1/2 hidden -translate-x-1/2 flex-col items-center justify-center md:flex" aria-hidden="true">
+                    <div class="w-0 flex-1 border-r border-dotted border-default" />
+                    <span class="my-2 bg-default px-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted">OR</span>
+                    <div class="w-0 flex-1 border-r border-dotted border-default" />
+                  </div>
+
+                  <!-- Track a number -->
+                  <div class="flex flex-col md:pl-6 lg:pl-8">
+                    <button
+                      type="button"
+                      class="group relative flex h-full w-full flex-col items-start rounded-md p-5 text-left ring-1 transition-all"
+                      :class="trackingMode === 'measured'
+                        ? 'bg-primary/10 ring-2 ring-primary shadow-xs'
+                        : 'bg-elevated ring-default hover:bg-muted/40 hover:ring-muted'"
+                      :aria-pressed="trackingMode === 'measured'"
+                      @click="trackingMode = 'measured'"
+                    >
+                      <span
+                        v-if="trackingMode === 'measured'"
+                        class="absolute right-3.5 top-3.5 grid size-5 place-items-center rounded-full bg-primary text-inverted shadow-xs"
+                      >
+                        <UIcon name="i-lucide-check" class="size-3 stroke-[3]" />
+                      </span>
+                      <span
+                        v-else
+                        class="absolute right-3.5 top-3.5 size-5 rounded-full border border-default bg-muted/30"
+                      />
+
+                      <div
+                        class="grid size-10 place-items-center rounded-md transition-colors"
+                        :class="trackingMode === 'measured'
+                          ? 'bg-primary text-inverted'
+                          : 'bg-primary/10 text-primary group-hover:bg-primary/20'"
+                      >
+                        <UIcon name="i-lucide-ruler" class="size-5" />
+                      </div>
+
+                      <strong class="mt-3.5 text-base font-semibold text-highlighted">Track a number</strong>
+                      <p class="mt-1 text-sm leading-relaxed text-muted">
+                        Enter time, steps, distance, or another amount.
+                      </p>
+
+                      <p class="mt-3 text-xs text-dimmed">
+                        e.g. 10,000 steps
+                      </p>
+                    </button>
+                  </div>
+                </div>
               </section>
 
               <section v-else-if="currentStep === 3" class="space-y-4">
                 <template v-if="trackingMode === 'boolean'">
-                  <div class="divide-y divide-default rounded-xl bg-elevated ring-1 ring-default">
-                    <div class="flex items-center justify-between gap-5 p-5">
+                  <div class="rounded-md bg-elevated p-5 ring-1 ring-default">
+                    <div class="flex items-center justify-between gap-5">
                       <div class="min-w-0">
                         <p class="font-semibold text-highlighted">{{ oncePerDayCopy.title }}</p>
                         <p class="mt-1 text-sm leading-5 text-muted">{{ oncePerDayCopy.description }}</p>
@@ -1360,62 +1415,62 @@ onMounted(() => {
                         :disabled="oncePerDayDisabled"
                       />
                     </div>
+                    <p v-if="oncePerDayDisabled" class="mt-3 text-xs leading-5 text-warning">
+                      {{ entryStatsLoading ? 'Checking existing entries…' : 'One check per day cannot be enabled because an existing day contains more than one check.' }}
+                    </p>
+                  </div>
 
-                    <div class="p-5">
-                      <p class="mb-3 text-sm font-medium text-default">Your target</p>
-                      <div class="flex flex-wrap items-center gap-2 text-sm text-default">
-                        <USelect
-                          v-model="goalDirection"
-                          :items="booleanDirectionOptions"
-                          value-key="value"
-                          label-key="label"
-                          :content="dropdownContent"
-                          class="w-auto min-w-28"
-                          aria-label="Goal direction"
-                        />
-                        <template v-if="!isDailyOncePerDay">
-                          <UInput
-                            v-model="frequencyCountInput"
-                            type="number"
-                            inputmode="numeric"
-                            class="w-20"
-                            :min="1"
-                            :max="100"
-                            :highlight="showInvalidHighlight('booleanCount', booleanCountInvalid)"
-                            :color="showInvalidHighlight('booleanCount', booleanCountInvalid) ? 'error' : undefined"
-                            aria-label="Number of times"
-                            @focusin="focusedField = 'booleanCount'"
-                            @focusout="focusedField = null"
-                          />
-                          <span>{{ frequencyCountLabel }}</span>
-                        </template>
-                        <span>{{ isDailyOncePerDay ? 'this habit every' : 'every' }}</span>
+                  <div class="rounded-md bg-elevated p-5 ring-1 ring-default">
+                    <p class="mb-3 text-sm font-medium text-default">Your target</p>
+                    <div class="flex flex-wrap items-center gap-2 text-sm text-default">
+                      <USelect
+                        v-model="goalDirection"
+                        :items="booleanDirectionOptions"
+                        value-key="value"
+                        label-key="label"
+                        :content="dropdownContent"
+                        class="w-auto min-w-28"
+                        aria-label="Goal direction"
+                      />
+                      <template v-if="!isDailyOncePerDay">
                         <UInput
-                          v-model="frequencyIntervalInput"
+                          v-model="frequencyCountInput"
                           type="number"
                           inputmode="numeric"
                           class="w-20"
                           :min="1"
-                          :max="booleanIntervalMax"
-                          :highlight="showInvalidHighlight('booleanInterval', booleanIntervalInvalid)"
-                          :color="showInvalidHighlight('booleanInterval', booleanIntervalInvalid) ? 'error' : undefined"
-                          aria-label="Schedule interval"
-                          @focusin="focusedField = 'booleanInterval'"
+                          :max="100"
+                          :highlight="showInvalidHighlight('booleanCount', booleanCountInvalid)"
+                          :color="showInvalidHighlight('booleanCount', booleanCountInvalid) ? 'error' : undefined"
+                          aria-label="Number of times"
+                          @focusin="focusedField = 'booleanCount'"
                           @focusout="focusedField = null"
                         />
-                        <USelect
-                          v-model="frequencyUnit"
-                          :items="unitOptions"
-                          value-key="value"
-                          label-key="label"
-                          :content="dropdownContent"
-                          class="w-auto min-w-24"
-                          aria-label="Schedule period"
-                        />
-                      </div>
-                      <p v-if="oncePerDayDisabled" class="mt-3 text-xs leading-5 text-warning">
-                        {{ entryStatsLoading ? 'Checking existing entries…' : 'One check per day cannot be enabled because an existing day contains more than one check.' }}
-                      </p>
+                        <span>{{ frequencyCountLabel }}</span>
+                      </template>
+                      <span>{{ isDailyOncePerDay ? 'this habit every' : 'every' }}</span>
+                      <UInput
+                        v-model="frequencyIntervalInput"
+                        type="number"
+                        inputmode="numeric"
+                        class="w-20"
+                        :min="1"
+                        :max="booleanIntervalMax"
+                        :highlight="showInvalidHighlight('booleanInterval', booleanIntervalInvalid)"
+                        :color="showInvalidHighlight('booleanInterval', booleanIntervalInvalid) ? 'error' : undefined"
+                        aria-label="Schedule interval"
+                        @focusin="focusedField = 'booleanInterval'"
+                        @focusout="focusedField = null"
+                      />
+                      <USelect
+                        v-model="frequencyUnit"
+                        :items="unitOptions"
+                        value-key="value"
+                        label-key="label"
+                        :content="dropdownContent"
+                        class="w-auto min-w-24"
+                        aria-label="Schedule period"
+                      />
                     </div>
                   </div>
                   <p v-if="showValidation && goalStepInvalid" class="text-sm text-error">
@@ -1424,159 +1479,160 @@ onMounted(() => {
                 </template>
 
                 <template v-else>
-                  <div class="divide-y divide-default rounded-xl bg-elevated ring-1 ring-default">
-                    <div class="grid gap-4 p-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-start">
-                      <div>
-                        <p class="font-semibold text-highlighted">Measure</p>
-                        <p class="mt-1 text-sm leading-5 text-muted">What will you enter?</p>
-                      </div>
-                      <div class="grid gap-3 sm:grid-cols-2">
-                        <USelectMenu
-                          v-model="measurementCategory"
-                          :items="measurementCategoryItems"
-                          value-key="value"
-                          label-key="label"
-                          :search-input="false"
-                          :content="dropdownContent"
-                          class="w-full"
-                          aria-label="Measurement type"
-                        />
-                        <USelectMenu
-                          v-if="measurementCategory === 'count'"
-                          v-model="quantityPreset"
-                          :items="quantityPresetOptions"
-                          value-key="value"
-                          label-key="label"
-                          :search-input="false"
-                          :content="dropdownContent"
-                          class="w-full"
-                          aria-label="Quantity type"
-                        />
-                        <template v-if="measurementCategory === 'count' && quantityPreset === 'custom'">
-                          <UInput v-model="customCountSingular" placeholder="One item, e.g. cup" aria-label="Singular label" />
-                          <UInput v-model="customCountPlural" placeholder="More than one, e.g. cups" aria-label="Plural label" />
-                        </template>
-                      </div>
+                  <!-- Measure Card -->
+                  <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
+                    <div>
+                      <p class="font-semibold text-highlighted">Measure</p>
+                      <p class="mt-0.5 text-xs text-dimmed">What will you enter?</p>
                     </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                      <USelectMenu
+                        v-model="measurementCategory"
+                        :items="measurementCategoryItems"
+                        value-key="value"
+                        label-key="label"
+                        :search-input="false"
+                        :content="dropdownContent"
+                        class="w-full"
+                        aria-label="Measurement type"
+                      />
+                      <USelectMenu
+                        v-if="measurementCategory === 'count'"
+                        v-model="quantityPreset"
+                        :items="quantityPresetOptions"
+                        value-key="value"
+                        label-key="label"
+                        :search-input="false"
+                        :content="dropdownContent"
+                        class="w-full"
+                        aria-label="Quantity type"
+                      />
+                      <template v-if="measurementCategory === 'count' && quantityPreset === 'custom'">
+                        <UInput v-model="customCountSingular" placeholder="One item, e.g. cup" aria-label="Singular label" />
+                        <UInput v-model="customCountPlural" placeholder="More than one, e.g. cups" aria-label="Plural label" />
+                      </template>
+                    </div>
+                  </div>
 
-                    <div class="grid gap-4 p-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-start">
-                      <div>
-                        <p class="font-semibold text-highlighted">Target</p>
-                        <p class="mt-1 text-sm leading-5 text-muted">The amount to aim for or limit.</p>
-                      </div>
-                      <div class="space-y-3">
-                        <UFormField v-if="measurementCategory === 'time'" label="Time format">
-                          <USelect
-                            v-model="timeFormat"
-                            :items="timeFormatOptions"
-                            value-key="value"
-                            label-key="label"
-                            :content="dropdownContent"
-                            class="w-full sm:max-w-56"
-                          />
-                        </UFormField>
+                  <!-- Target Card -->
+                  <div class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
+                    <div>
+                      <p class="font-semibold text-highlighted">Target</p>
+                      <p class="mt-0.5 text-xs text-dimmed">The amount to aim for or limit.</p>
+                    </div>
+                    <div class="space-y-3">
+                      <UFormField v-if="measurementCategory === 'time'" label="Time format">
+                        <USelect
+                          v-model="timeFormat"
+                          :items="timeFormatOptions"
+                          value-key="value"
+                          label-key="label"
+                          :content="dropdownContent"
+                          class="w-full sm:max-w-56"
+                        />
+                      </UFormField>
 
-                        <div class="flex flex-wrap items-center gap-2 text-sm text-default">
-                          <USelect
-                            v-model="goalDirection"
-                            :items="directionOptions"
-                            value-key="value"
-                            label-key="label"
-                            :content="dropdownContent"
-                            class="w-auto min-w-28"
-                            aria-label="Goal direction"
+                      <div class="flex flex-wrap items-center gap-2 text-sm text-default">
+                        <USelect
+                          v-model="goalDirection"
+                          :items="directionOptions"
+                          value-key="value"
+                          label-key="label"
+                          :content="dropdownContent"
+                          class="w-auto min-w-28"
+                          aria-label="Goal direction"
+                        />
+                        <template v-if="measurementCategory === 'count'">
+                          <UInput
+                            v-model.number="measurementEveryCount"
+                            type="number"
+                            inputmode="numeric"
+                            class="w-28"
+                            :min="1"
+                            :max="1_000_000_000"
+                            :highlight="showInvalidHighlight('measuredQuantityGoal', measuredQuantityGoalInvalid)"
+                            :color="showInvalidHighlight('measuredQuantityGoal', measuredQuantityGoalInvalid) ? 'error' : undefined"
+                            aria-label="Target amount"
+                            @focusin="focusedField = 'measuredQuantityGoal'"
+                            @focusout="focusedField = null"
                           />
-                          <template v-if="measurementCategory === 'count'">
+                          <span>{{ countLabelDisplay }}</span>
+                        </template>
+                        <template v-else-if="measurementCategory === 'time'">
+                          <template v-if="timeFormat === 'minutes' || timeFormat === 'hours'">
                             <UInput
-                              v-model.number="measurementEveryCount"
-                              type="number"
-                              inputmode="numeric"
-                              class="w-28"
-                              :min="1"
-                              :max="1_000_000_000"
-                              :highlight="showInvalidHighlight('measuredQuantityGoal', measuredQuantityGoalInvalid)"
-                              :color="showInvalidHighlight('measuredQuantityGoal', measuredQuantityGoalInvalid) ? 'error' : undefined"
-                              aria-label="Target amount"
-                              @focusin="focusedField = 'measuredQuantityGoal'"
-                              @focusout="focusedField = null"
-                            />
-                            <span>{{ countLabelDisplay }}</span>
-                          </template>
-                          <template v-else-if="measurementCategory === 'time'">
-                            <template v-if="timeFormat === 'minutes' || timeFormat === 'hours'">
-                              <UInput
-                                v-model.number="goalValueTime"
-                                type="number"
-                                inputmode="decimal"
-                                class="w-28"
-                                :step="timeFormat === 'hours' ? 0.25 : 1"
-                                :min="0"
-                                :max="timeFormat === 'hours' ? 1000 : 1440"
-                                :highlight="showInvalidHighlight('measuredGoalTimeValue', measuredGoalTimeValueInvalid)"
-                                :color="showInvalidHighlight('measuredGoalTimeValue', measuredGoalTimeValueInvalid) ? 'error' : undefined"
-                                :aria-label="`Target in ${timeUnitLabel}`"
-                                @focusin="focusedField = 'measuredGoalTimeValue'"
-                                @focusout="focusedField = null"
-                              />
-                              <span>{{ timeUnitLabel }}</span>
-                            </template>
-                            <TimePartsInput v-else v-model="goalTimeParts" :format="timeFormat" />
-                          </template>
-                          <template v-else>
-                            <UInput
-                              v-model.number="goalValue"
+                              v-model.number="goalValueTime"
                               type="number"
                               inputmode="decimal"
                               class="w-28"
-                              :min="measuredBounds.min"
-                              :max="measuredBounds.max"
-                              :step="measuredBounds.step"
-                              :highlight="showInvalidHighlight('measuredGoalValue', measuredGoalValueInvalid)"
-                              :color="showInvalidHighlight('measuredGoalValue', measuredGoalValueInvalid) ? 'error' : undefined"
-                              aria-label="Target amount"
-                              @focusin="focusedField = 'measuredGoalValue'"
+                              :step="timeFormat === 'hours' ? 0.25 : 1"
+                              :min="0"
+                              :max="timeFormat === 'hours' ? 1000 : 1440"
+                              :highlight="showInvalidHighlight('measuredGoalTimeValue', measuredGoalTimeValueInvalid)"
+                              :color="showInvalidHighlight('measuredGoalTimeValue', measuredGoalTimeValueInvalid) ? 'error' : undefined"
+                              :aria-label="`Target in ${timeUnitLabel}`"
+                              @focusin="focusedField = 'measuredGoalTimeValue'"
                               @focusout="focusedField = null"
                             />
-                            <USelect
-                              v-model="measurementUnit"
-                              :items="measurementUnitOptions"
-                              value-key="value"
-                              label-key="label"
-                              :content="dropdownContent"
-                              class="w-auto min-w-32"
-                              aria-label="Measurement unit"
-                            />
+                            <span>{{ timeUnitLabel }}</span>
                           </template>
-                        </div>
+                          <TimePartsInput v-else v-model="goalTimeParts" :format="timeFormat" />
+                        </template>
+                        <template v-else>
+                          <UInput
+                            v-model.number="goalValue"
+                            type="number"
+                            inputmode="decimal"
+                            class="w-28"
+                            :min="measuredBounds.min"
+                            :max="measuredBounds.max"
+                            :step="measuredBounds.step"
+                            :highlight="showInvalidHighlight('measuredGoalValue', measuredGoalValueInvalid)"
+                            :color="showInvalidHighlight('measuredGoalValue', measuredGoalValueInvalid) ? 'error' : undefined"
+                            aria-label="Target amount"
+                            @focusin="focusedField = 'measuredGoalValue'"
+                            @focusout="focusedField = null"
+                          />
+                          <USelect
+                            v-model="measurementUnit"
+                            :items="measurementUnitOptions"
+                            value-key="value"
+                            label-key="label"
+                            :content="dropdownContent"
+                            class="w-auto min-w-32"
+                            aria-label="Measurement unit"
+                          />
+                        </template>
                       </div>
                     </div>
+                  </div>
 
-                    <div class="grid gap-4 p-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
-                      <div>
-                        <p class="font-semibold text-highlighted">Schedule</p>
-                        <p class="mt-1 text-sm leading-5 text-muted">When the target starts again.</p>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-2 text-sm text-default">
-                        <span>Every</span>
-                        <USelect
-                          v-model="measurementEveryInterval"
-                          :items="measurementIntervalOptions"
-                          value-key="value"
-                          label-key="label"
-                          :content="dropdownContent"
-                          class="w-auto min-w-20"
-                          aria-label="Schedule interval"
-                        />
-                        <USelect
-                          v-model="measurementEveryUnit"
-                          :items="measurementPeriodOptions"
-                          value-key="value"
-                          label-key="label"
-                          :content="dropdownContent"
-                          class="w-auto min-w-24"
-                          aria-label="Schedule period"
-                        />
-                      </div>
+                  <!-- Schedule Card -->
+                  <div class="space-y-3 rounded-md bg-elevated p-5 ring-1 ring-default">
+                    <div>
+                      <p class="font-semibold text-highlighted">Schedule</p>
+                      <p class="mt-0.5 text-xs text-dimmed">When the target starts again.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-sm text-default">
+                      <span>Every</span>
+                      <USelect
+                        v-model="measurementEveryInterval"
+                        :items="measurementIntervalOptions"
+                        value-key="value"
+                        label-key="label"
+                        :content="dropdownContent"
+                        class="w-auto min-w-20"
+                        aria-label="Schedule interval"
+                      />
+                      <USelect
+                        v-model="measurementEveryUnit"
+                        :items="measurementPeriodOptions"
+                        value-key="value"
+                        label-key="label"
+                        :content="dropdownContent"
+                        class="w-auto min-w-24"
+                        aria-label="Schedule period"
+                      />
                     </div>
                   </div>
                   <p v-if="showValidation && goalStepInvalid" class="text-sm text-error">
@@ -1586,17 +1642,83 @@ onMounted(() => {
               </section>
 
               <section v-else-if="currentStep === 4" class="space-y-4">
-                <div class="space-y-4 rounded-xl bg-elevated p-5 ring-1 ring-default">
-                  <UFormField label="If you do not log anything">
-                    <URadioGroup
-                      v-model="missedEntryMode"
-                      :items="missedOptions"
-                      @update:model-value="missedEntryModeTouched = true"
-                    />
-                  </UFormField>
+                <div class="space-y-2">
+                  <p class="text-sm font-semibold text-highlighted">If you do not log anything</p>
+                  <div class="relative grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 md:gap-0" role="radiogroup" aria-label="If you do not log anything">
+                    <!-- Leave it neutral -->
+                    <div class="flex flex-col md:pr-5 lg:pr-6">
+                      <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="missedEntryMode === 'neutral'"
+                        class="group relative flex h-full w-full flex-col items-start rounded-md p-4 text-left ring-1 transition-all"
+                        :class="missedEntryMode === 'neutral'
+                          ? 'bg-primary/10 ring-2 ring-primary shadow-xs'
+                          : 'bg-elevated ring-default hover:bg-muted/40 hover:ring-muted'"
+                        @click="missedEntryMode = 'neutral'; missedEntryModeTouched = true"
+                      >
+                        <span
+                          v-if="missedEntryMode === 'neutral'"
+                          class="absolute right-3.5 top-3.5 grid size-5 place-items-center rounded-full bg-primary text-inverted shadow-xs"
+                        >
+                          <UIcon name="i-lucide-check" class="size-3 stroke-[3]" />
+                        </span>
+                        <span
+                          v-else
+                          class="absolute right-3.5 top-3.5 size-5 rounded-full border border-default bg-muted/30"
+                        />
+
+                        <strong class="text-sm font-semibold text-highlighted pr-6">Leave it neutral</strong>
+                        <p class="mt-1 text-xs text-dimmed leading-relaxed">
+                          A blank day stays unmarked until you log it.
+                        </p>
+                      </button>
+                    </div>
+
+                    <!-- Center divider with OR text -->
+                    <div class="pointer-events-none absolute -bottom-2.5 -top-2.5 left-1/2 hidden -translate-x-1/2 flex-col items-center justify-center md:flex" aria-hidden="true">
+                      <div class="w-0 flex-1 border-r border-dotted border-default" />
+                      <span class="my-1 bg-default px-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted">OR</span>
+                      <div class="w-0 flex-1 border-r border-dotted border-default" />
+                    </div>
+
+                    <!-- Count it as not done -->
+                    <div class="flex flex-col md:pl-5 lg:pl-6">
+                      <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="missedEntryMode === 'not-done'"
+                        class="group relative flex h-full w-full flex-col items-start rounded-md p-4 text-left ring-1 transition-all"
+                        :class="missedEntryMode === 'not-done'
+                          ? 'bg-primary/10 ring-2 ring-primary shadow-xs'
+                          : 'bg-elevated ring-default hover:bg-muted/40 hover:ring-muted'"
+                        @click="missedEntryMode = 'not-done'; missedEntryModeTouched = true"
+                      >
+                        <span
+                          v-if="missedEntryMode === 'not-done'"
+                          class="absolute right-3.5 top-3.5 grid size-5 place-items-center rounded-full bg-primary text-inverted shadow-xs"
+                        >
+                          <UIcon name="i-lucide-check" class="size-3 stroke-[3]" />
+                        </span>
+                        <span
+                          v-else
+                          class="absolute right-3.5 top-3.5 size-5 rounded-full border border-default bg-muted/30"
+                        />
+
+                        <strong class="text-sm font-semibold text-highlighted pr-6">Count it as not done</strong>
+                        <p class="mt-1 text-xs text-dimmed leading-relaxed">
+                          A blank day counts against the goal.
+                        </p>
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
-                <div class="grid gap-5 rounded-xl bg-elevated p-5 ring-1 ring-default sm:grid-cols-2">
+                <div class="py-2">
+                  <hr class="border-t border-default" aria-hidden="true" />
+                </div>
+
+                <div class="grid gap-5 rounded-md bg-elevated p-5 ring-1 ring-default sm:grid-cols-2">
                   <UFormField label="Start date" required>
                     <DatePopoverPicker
                       v-model="startDate"
@@ -1606,7 +1728,7 @@ onMounted(() => {
                       :invalid="showValidation && startDateInvalid"
                     />
                   </UFormField>
-                  <UFormField label="End date" hint="Optional">
+                  <UFormField label="End date" hint="Optional" :ui="{ hint: 'text-dimmed' }">
                     <DatePopoverPicker
                       v-model="endDateModel"
                       :week-starts-on="weekStartsOn"
@@ -1619,7 +1741,7 @@ onMounted(() => {
                   </UFormField>
                 </div>
 
-                <div v-if="scopeSelectorVisible" class="space-y-4 rounded-xl bg-elevated p-5 ring-1 ring-default">
+                <div v-if="scopeSelectorVisible" class="space-y-4 rounded-md bg-elevated p-5 ring-1 ring-default">
                   <UFormField label="Which entries should use the new setup?">
                     <URadioGroup v-model="applyScope" :items="applyScopeOptions" />
                   </UFormField>
@@ -1627,86 +1749,109 @@ onMounted(() => {
               </section>
 
               <section v-else class="space-y-4">
-                <div class="overflow-hidden rounded-xl bg-elevated ring-1 ring-default">
-                  <div class="flex items-start justify-between gap-4 border-b border-default p-5">
-                    <div class="min-w-0">
-                      <h4 class="break-words text-lg font-semibold text-highlighted">{{ title }}</h4>
-                      <p v-if="description" class="mt-1 whitespace-pre-wrap break-words text-sm leading-5 text-muted">{{ description }}</p>
+                <div class="overflow-hidden rounded-md bg-elevated ring-1 ring-default">
+                  <!-- Identity Header -->
+                  <button
+                    type="button"
+                    class="group relative flex w-full items-center justify-center border-b border-default bg-primary/5 px-5 py-4 text-center transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+                    @click="goToStep(1)"
+                  >
+                    <div class="min-w-0 max-w-md">
+                      <h4 class="font-display text-lg font-bold text-highlighted break-words">{{ title }}</h4>
+                      <p v-if="description" class="mt-0.5 text-xs leading-relaxed text-muted break-words">{{ description }}</p>
                     </div>
-                    <UButton color="neutral" variant="ghost" size="sm" label="Change" @click="goToStep(1)" />
-                  </div>
+                    <span class="absolute right-5 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-dimmed group-hover:text-primary transition-colors">
+                      Edit
+                      <UIcon name="i-lucide-chevron-right" class="size-3.5" />
+                    </span>
+                  </button>
 
+                  <!-- Details Rows -->
                   <dl class="divide-y divide-default">
-                    <div class="grid gap-2 p-5 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
-                      <dt class="text-sm font-medium text-muted">Tracking</dt>
-                      <dd class="min-w-0 text-sm font-medium text-default">{{ trackingMethodSummary }}</dd>
-                      <UButton color="neutral" variant="ghost" size="sm" label="Change" class="justify-self-start sm:justify-self-end" @click="goToStep(2)" />
-                    </div>
-                    <div class="grid gap-2 p-5 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
-                      <dt class="text-sm font-medium text-muted">Goal</dt>
-                      <dd class="min-w-0 break-words text-sm text-default">{{ trackingSummary }}</dd>
-                      <UButton color="neutral" variant="ghost" size="sm" label="Change" class="justify-self-start sm:justify-self-end" @click="goToStep(3)" />
-                    </div>
-                    <div class="grid gap-2 p-5 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
-                      <dt class="text-sm font-medium text-muted">Blank days</dt>
-                      <dd class="min-w-0 break-words text-sm text-default">{{ blankDaySummary }}</dd>
-                      <UButton color="neutral" variant="ghost" size="sm" label="Change" class="justify-self-start sm:justify-self-end" @click="goToStep(4)" />
-                    </div>
-                    <div class="grid gap-2 p-5 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
-                      <dt class="text-sm font-medium text-muted">Active dates</dt>
-                      <dd class="min-w-0 break-words text-sm text-default">{{ scheduleSummary }}</dd>
-                      <UButton color="neutral" variant="ghost" size="sm" label="Change" class="justify-self-start sm:justify-self-end" @click="goToStep(4)" />
-                    </div>
-                    <div v-if="scopeSelectorVisible" class="grid gap-2 p-5 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
-                      <dt class="text-sm font-medium text-muted">Apply changes</dt>
-                      <dd class="min-w-0 text-sm text-default">{{ applyScope === 'history' ? 'All existing entries' : 'From today onward' }}</dd>
-                      <UButton color="neutral" variant="ghost" size="sm" label="Change" class="justify-self-start sm:justify-self-end" @click="goToStep(4)" />
-                    </div>
+                    <!-- Goal -->
+                    <button
+                      type="button"
+                      class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+                      @click="goToStep(3)"
+                    >
+                      <dt class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Goal</dt>
+                      <dd class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ trackingSummary }}</dd>
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                    </button>
+
+                    <!-- Blank days -->
+                    <button
+                      type="button"
+                      class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+                      @click="goToStep(4)"
+                    >
+                      <dt class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Blank days</dt>
+                      <dd class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ blankDaySummary }}</dd>
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                    </button>
+
+                    <!-- Schedule -->
+                    <button
+                      type="button"
+                      class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+                      @click="goToStep(4)"
+                    >
+                      <dt class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Schedule</dt>
+                      <dd class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ scheduleSummary }}</dd>
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                    </button>
+
+                    <!-- Apply changes (when applicable) -->
+                    <button
+                      v-if="scopeSelectorVisible"
+                      type="button"
+                      class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+                      @click="goToStep(4)"
+                    >
+                      <dt class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Apply changes</dt>
+                      <dd class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ applyScope === 'history' ? 'All existing entries' : 'From today onward' }}</dd>
+                      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                    </button>
                   </dl>
                 </div>
               </section>
+
+              <div class="mt-auto flex items-center justify-between border-t border-default pt-4 sm:pt-5">
+                <AppButton
+                  v-if="currentStep > 1 && (!isEditMode || currentStep < 5)"
+                  type="button"
+                  tone="secondary"
+                  icon="i-lucide-chevron-left"
+                  :disabled="saving"
+                  @click="retreatStep"
+                >
+                  {{ isEditMode ? 'Back to review' : 'Back' }}
+                </AppButton>
+                <div v-else />
+
+                <AppButton
+                  v-if="currentStep < 5"
+                  type="button"
+                  trailing-icon="i-lucide-chevron-right"
+                  :disabled="saving"
+                  @click="advanceStep"
+                >
+                  {{ isEditMode ? 'Review changes' : 'Next' }}
+                </AppButton>
+
+                <AppButton
+                  v-else
+                  type="button"
+                  :loading="saving"
+                  :disabled="saving"
+                  @click.prevent="handleSave"
+                >
+                  {{ primaryButtonLabel }}
+                </AppButton>
+              </div>
             </div>
           </main>
         </div>
-
-        <footer class="flex min-h-16 shrink-0 items-center gap-3 border-t border-default bg-default px-5 py-3 sm:px-6">
-          <UButton
-            v-if="currentStep > 1 && (!isEditMode || currentStep < 5)"
-            type="button"
-            color="neutral"
-            variant="soft"
-            size="md"
-            icon="i-lucide-chevron-left"
-            :label="isEditMode ? 'Back to review' : 'Back'"
-            :disabled="saving"
-            class="rounded-full"
-            @click="retreatStep"
-          />
-
-          <AppButton
-            v-if="currentStep < 5"
-            type="button"
-            size="md"
-            trailing-icon="i-lucide-chevron-right"
-            :label="isEditMode ? 'Review changes' : 'Next'"
-            class="ml-auto min-w-28 justify-center rounded-full px-5"
-            :disabled="saving"
-            @click="advanceStep"
-          />
-
-          <AppButton
-            v-else
-            type="button"
-            size="md"
-            class="ml-auto min-w-36 justify-center rounded-full px-5"
-            :loading="saving"
-            :disabled="saving"
-            @click.prevent="handleSave"
-          >
-            {{ primaryButtonLabel }}
-          </AppButton>
-        </footer>
-      </div>
     </template>
   </UModal>
 
@@ -1718,7 +1863,7 @@ onMounted(() => {
   >
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" label="Keep editing" @click="discardOpen = false" />
+        <UButton color="neutral" variant="ghost" label="Keep editing" @click="() => { discardOpen = false; }" />
         <UButton color="error" variant="solid" label="Discard" @click="discardChanges" />
       </div>
     </template>
