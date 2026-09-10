@@ -180,7 +180,7 @@
   --app-soft-primary-text: var(--app-primary-surface-text);
   /* Auth intentionally renders on its fixed light canvas, even when the saved
      app theme is dark, so it consumes the light member of the same family. */
-  --auth-primary: var(--color-blue-600);
+  --auth-primary: var(--color-indigo-600);
   --auth-primary-hover: color-mix(in srgb, var(--auth-primary) 88%, black 12%);
   --auth-primary-text: white;
   --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 32%, var(--color-slate-100));

@@ -137,6 +137,7 @@ type EventMediaPreviewPlan = {
 type StoryDecadeMarkerLayout = {
   id: string;
   label: string;
+  kind: 'decade' | 'birth';
   sectionKey: string;
   left: number;
   top: number;
@@ -798,7 +799,15 @@ const leftCardMaxLeftPx = (width: number) => centerlineX.value - spineOuterGapPx
 const rightCardMinLeftPx = () => centerlineX.value + spineOuterGapPx.value;
 const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
   return sectionLayouts.value.flatMap((layout) => {
-    const label = props.sectionMode === 'age' ? `Age ${layout.section.label}` : layout.section.label;
+    const isBirthBoundary = layout.section.startDate === props.birthDate;
+    const isDecadeBoundary = props.sectionMode !== 'calendar'
+      || (layout.section.startYear % 10 === 0 && layout.section.startDate === `${layout.section.startYear}-01-01`);
+    if (!isBirthBoundary && !isDecadeBoundary) return [];
+
+    const kind = isBirthBoundary ? 'birth' : 'decade';
+    const label = kind === 'birth'
+      ? `Birth · ${props.birthDate.slice(0, 4)}`
+      : props.sectionMode === 'age' ? `Age ${layout.section.label}` : layout.section.label;
     const y = Math.round(layout.axisBottom);
     const lineEndX = centerlineX.value + (STORY_RIBBON_BAND_THICKNESS_PX / 2);
     const left = Math.max(storyFieldLeftPx.value + 2, Math.round(lineEndX - DECADE_MARKER_WIDTH_PX));
@@ -809,6 +818,7 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
     return [{
       id: `decade-marker-${layout.section.key}`,
       label,
+      kind,
       sectionKey: layout.section.key,
       left,
       top,
@@ -2247,7 +2257,7 @@ watch(viewportDateKey, (dateKey) => {
       >
         <div class="absolute left-0 top-0 flex items-center gap-1.5">
           <UIcon
-            name="i-lucide-arrow-up"
+            :name="marker.kind === 'birth' ? 'i-lucide-circle-dot' : 'i-lucide-arrow-up'"
             class="h-4 w-4 shrink-0 text-[color:var(--story-decade-marker-text)]"
             aria-hidden="true"
           />

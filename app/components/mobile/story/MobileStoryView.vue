@@ -197,6 +197,7 @@ async function scrollToYear(year: number, behavior: ScrollBehavior) {
   const revision = ++yearScrollRevision
   const targetIndex = timeline.value.rows.findIndex(row => (
     (row.kind === 'year' && row.year === year)
+    || (row.kind === 'chronology-marker' && row.year === year)
     || (row.kind === 'gap' && row.years.includes(year))
   ))
   if (targetIndex >= 0) visibleRows.value = Math.max(visibleRows.value, targetIndex + 1)
@@ -366,7 +367,7 @@ onBeforeUnmount(() => {
 
     </template>
 
-    <MobileBottomSheet v-model:open="addSheetOpen" title="Add to My Story" roomy-bottom>
+    <MobileBottomSheet v-model:open="addSheetOpen" title="Add to My Story" header-tone="ledger" :avoid-tab-bar="false" roomy-bottom>
       <div class="mobile-group mt-2">
         <MobileActionRow title="Memory" description="A meaningful moment on one day" icon="i-lucide-sparkles" @click="openEditor('memory')" />
         <MobileActionRow title="Phase" description="A chapter that lasted over time" icon="i-lucide-signpost" @click="openEditor('phase')" />

@@ -123,6 +123,7 @@ const storyLoading = computed(() => (
   && !dataReady.value
 ));
 const storyLoadError = computed(() => {
+  if (dataReady.value) return null;
   const pageError = storyPageData.error.value;
   if (pageError) {
     return pageError instanceof Error
@@ -751,7 +752,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :progress-mode="mobileStoryProgressMode"
         :card-accent-mode="storyCardAccentMode"
         :week-starts-on="weekStartsOn"
-        :loading="prefsLoading || storyLoading || storyWaitingForData"
+        :loading="(prefsLoading && !birthDateReady) || storyLoading || storyWaitingForData"
         :error="storyLoadError"
         :example="!!storyExample"
         :initial-kind="mobileInitialKind"

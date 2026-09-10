@@ -22,11 +22,12 @@ useMobileOverlayBack(open, () => { open.value = false })
     :content="{
       side: 'bottom',
       align: 'start',
-      sideOffset: 8,
-      collisionPadding: 16
+      sideOffset: 24,
+      alignOffset: -8,
+      collisionPadding: 10
     }"
     :ui="{
-      content: 'z-[75] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)] bg-[color:var(--app-modal-bg)] p-4 shadow-xl ring-1 ring-[color:var(--mobile-ledger-border)] text-default focus:outline-none'
+      content: 'z-[75] w-[min(calc(100vw-1.25rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)] bg-[color:var(--app-modal-bg)] p-4 shadow-xl ring-1 ring-[color:var(--mobile-ledger-border)] text-default focus:outline-none'
     }"
   >
     <slot />

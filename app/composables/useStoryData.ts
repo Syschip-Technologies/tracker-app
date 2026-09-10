@@ -29,6 +29,7 @@ type StoryEventMediaAttachInput = {
 };
 
 type StoryEventMediaResponse = { items: StoryEventMediaItem[] };
+const STORY_CACHE_TTL_MS = 2 * 60 * 1000;
 
 export function useStoryData() {
   const nuxtApp = useNuxtApp();
@@ -71,7 +72,7 @@ export function useStoryData() {
 
   const isStale = (now = Date.now()) => {
     const ts = lastFetchedAt.value ?? 0;
-    return now - ts > 30_000;
+    return now - ts > STORY_CACHE_TTL_MS;
   };
 
   const setPayload = (payload: StoryPayload, options: { fetchedAt?: number; requestRevision?: number } = {}) => {
@@ -131,7 +132,7 @@ export function useStoryData() {
         if (accountKey.value === requestAccountKey && (!isReady.value || revisionAtRequest === mutationRevision.value)) setPayload(parsed);
         return parsed;
       } catch (err: any) {
-        if (accountKey.value === requestAccountKey) {
+        if (accountKey.value === requestAccountKey && !isReady.value) {
           error.value = err?.message ? String(err.message) : 'Failed to load My Story';
         }
         if (options.throwOnError) {
