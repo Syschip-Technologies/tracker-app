@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
+
 const props = withDefaults(defineProps<{
   title: string
   description?: string
@@ -6,6 +8,7 @@ const props = withDefaults(defineProps<{
   tone?: 'surface' | 'ledger'
   layout?: 'balanced' | 'title-leading' | 'centered-actions'
   titleSize?: 'default' | 'large'
+  headerStyle?: StyleValue
   edge?: boolean
 }>(), {
   tone: 'surface',
@@ -19,6 +22,7 @@ const props = withDefaults(defineProps<{
   <header
     class="mobile-fullscreen-header relative shrink-0"
     :data-tone="props.tone"
+    :style="props.headerStyle"
     :class="props.tone === 'ledger'
       ? 'border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]'
       : ['mobile-secondary-header', props.edge ? 'mobile-secondary-header--edge' : null]"
@@ -41,7 +45,7 @@ const props = withDefaults(defineProps<{
       </div>
       <div
         class="min-w-0 flex flex-col"
-        :class="props.layout === 'centered-actions' ? 'mx-[88px] flex-1 items-center' : props.layout === 'title-leading' ? 'items-start' : 'items-center'"
+        :class="props.layout === 'centered-actions' ? 'mx-11 flex-1 items-center' : props.layout === 'title-leading' ? 'items-start' : 'items-center'"
       >
         <div class="inline-flex min-w-0 max-w-full items-center gap-1.5" :class="props.layout === 'title-leading' ? 'justify-start' : 'justify-center'">
           <UIcon

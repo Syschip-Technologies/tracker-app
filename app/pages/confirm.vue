@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod';
-import { authErrorAlertClass, authErrorToneClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
+import { authErrorAlertClass, authErrorToneClass, authLinkButtonClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
   layout: false
@@ -468,7 +468,7 @@ onUnmounted(() => {
     @back="navigateTo('/login?tab=signup')"
   >
     <template v-if="isFromSignup" #leading>
-      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[color:var(--auth-primary)]">
+      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[var(--auth-primary-text)]">
         <UIcon name="i-lucide-mail" class="size-6" />
       </div>
     </template>
@@ -531,9 +531,9 @@ onUnmounted(() => {
             <span v-if="resendSeconds > 0">Resend available in 0:{{ String(resendSeconds).padStart(2, '0') }}</span>
             <UButton
               v-else
-              color="primary"
+              color="neutral"
               variant="link"
-              class="min-h-11"
+              :class="['min-h-11', authLinkButtonClass]"
               :loading="resendLoading"
               @click="resendVerification"
             >
@@ -550,7 +550,7 @@ onUnmounted(() => {
 
     <AuthCard v-else-if="isFromLink">
       <div class="flex flex-col items-center py-7 text-center">
-        <UIcon v-if="isProcessing" name="i-lucide-loader-circle" class="size-8 animate-spin text-[color:var(--auth-primary)]" />
+        <UIcon v-if="isProcessing" name="i-lucide-loader-circle" class="size-8 animate-spin text-[var(--auth-accent)]" />
         <div v-else-if="isVerified" class="grid size-14 place-items-center rounded-full" :class="authSuccessToneClass">
           <UIcon name="i-lucide-check" class="size-7" />
         </div>

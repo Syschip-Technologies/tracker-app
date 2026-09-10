@@ -13,17 +13,12 @@ const props = withDefaults(defineProps<{
   progressLabel: 'Life progress'
 })
 const emit = defineEmits<{ density: []; add: []; search: []; life: [] }>()
-const menuOpen = ref(false)
 const isExpanded = computed(() => props.density === 'expanded')
 const densityToggleIcon = computed(() => isExpanded.value ? 'i-lucide-list-chevrons-down-up' : 'i-lucide-list-chevrons-up-down')
 const densityToggleLabel = computed(() => isExpanded.value ? 'Compact timeline cards' : 'Expand timeline cards')
 const normalizedProgress = computed(() => props.progress == null
   ? null
   : Math.min(100, Math.max(0, Math.round(props.progress))))
-const menuItems = computed(() => [[
-  { label: 'Search', icon: 'i-lucide-search', onSelect: () => { menuOpen.value = false; emit('search') } },
-  { label: 'Life Arc', icon: 'i-lucide-chart-no-axes-column-increasing', onSelect: () => { menuOpen.value = false; emit('life') } }
-]])
 </script>
 
 <template>
@@ -36,7 +31,15 @@ const menuItems = computed(() => [[
         <USkeleton class="size-[38px] rounded-full" />
       </template>
       <template v-else>
-        <h1 class="mobile-header-title min-w-0 flex-1 font-display text-xl font-black tracking-tight">My Story</h1>
+        <button
+          type="button"
+          class="group flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+          aria-label="Open Life Arc"
+          @click="emit('life')"
+        >
+          <UIcon name="ri:signpost-line" class="size-[18px] shrink-0 text-[color:var(--mobile-ledger-header-muted)] transition-colors group-active:text-[color:var(--mobile-ledger-header-text)]" aria-hidden="true" />
+          <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+        </button>
         <UButton
           :key="props.density"
           class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
@@ -50,9 +53,7 @@ const menuItems = computed(() => [[
           @click="emit('density')"
         />
         <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-plus" aria-label="Add to My Story" @click="emit('add')" />
-        <UDropdownMenu v-model:open="menuOpen" :items="menuItems" :content="{ align: 'end', sideOffset: 6 }">
-          <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-ellipsis-vertical" aria-label="Story options" />
-        </UDropdownMenu>
+        <UButton class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header" color="neutral" variant="soft" size="sm" square icon="i-lucide-search" aria-label="Search My Story" @click="emit('search')" />
       </template>
     </div>
     <div
@@ -70,7 +71,7 @@ const menuItems = computed(() => [[
         :style="{ left: `clamp(3px, ${normalizedProgress}%, calc(100% - 3px))` }"
       />
       <span
-        class="absolute top-1.5 -translate-x-1/2 text-[9px] font-extrabold tabular-nums leading-none text-[color:var(--mobile-ledger-heading)]"
+        class="absolute top-2 -translate-x-1/2 text-[9px] font-extrabold tabular-nums leading-none text-[color:var(--mobile-ledger-heading)]"
         :style="{ left: `clamp(18px, ${normalizedProgress}%, calc(100% - 18px))` }"
       >{{ normalizedProgress }}%</span>
     </div>

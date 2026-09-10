@@ -86,6 +86,7 @@ const memoryMarkerStyle = {
           :density="density"
           :accent-mode="cardAccentMode"
           :accent-color="itemColor(row.event)"
+          :today-date="todayDate"
           @activate="emit('memory', row.event)"
         />
         <MobileStoryTimelineCard
@@ -95,6 +96,7 @@ const memoryMarkerStyle = {
           :density="density"
           :accent-mode="cardAccentMode"
           :accent-color="itemColor(row.phase)"
+          :today-date="todayDate"
           @activate="emit('phase', row.phase)"
         />
       </template>

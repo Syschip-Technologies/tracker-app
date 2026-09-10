@@ -199,16 +199,29 @@ function save() {
         </UFormField>
 
         <template v-if="kind === 'phase'">
-          <div class="mobile-story-editor-toggle-row">
-            <div>
-              <strong>Ongoing phase</strong>
-              <p>This phase is still part of your life.</p>
-            </div>
-            <USwitch v-model="ongoing" aria-label="This phase is ongoing" />
+          <div class="mobile-story-editor-field-divider" :class="{ 'mobile-story-editor-field-divider--ongoing': ongoing }">
+            <UFormField label="When did it end?" :required="!ongoing">
+              <template #hint>
+                <USwitch
+                  v-model="ongoing"
+                  label="Ongoing"
+                  size="sm"
+                  class="mobile-story-editor-ongoing-switch"
+                  :ui="{ root: 'items-center gap-2', wrapper: 'ms-0' }"
+                />
+              </template>
+              <DatePopoverPicker
+                :model-value="ongoing ? '' : endDate"
+                :min="date"
+                :max="today"
+                :week-starts-on="weekStartsOn"
+                input-class="w-full"
+                :disabled="ongoing"
+                aria-label="Phase end date"
+                @update:model-value="endDate = $event"
+              />
+            </UFormField>
           </div>
-          <UFormField v-if="!ongoing" label="When did it end?" required>
-            <DatePopoverPicker v-model="endDate" :min="date" :max="today" :week-starts-on="weekStartsOn" input-class="w-full" />
-          </UFormField>
         </template>
       </div>
 

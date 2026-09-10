@@ -256,6 +256,7 @@ watch(editorOpen, open => {
 })
 
 onMounted(() => {
+  document.documentElement.classList.add('mobile-story-scrollbar-hidden')
   loadObserver = new IntersectionObserver(entries => {
     if (entries.some(entry => entry.isIntersecting) && canLoadMore.value) visibleRows.value += 100
   }, { rootMargin: '240px 0px' })
@@ -265,7 +266,10 @@ watch(loadSentinel, (next, previous) => {
   if (previous) loadObserver?.unobserve(previous)
   if (next) loadObserver?.observe(next)
 })
-onBeforeUnmount(() => loadObserver?.disconnect())
+onBeforeUnmount(() => {
+  loadObserver?.disconnect()
+  document.documentElement.classList.remove('mobile-story-scrollbar-hidden')
+})
 </script>
 
 <template>
@@ -333,7 +337,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
 
     </template>
 
-    <MobileBottomSheet v-model:open="addSheetOpen" title="Add to My Story" description="What would you like to add?" roomy-bottom>
+    <MobileBottomSheet v-model:open="addSheetOpen" title="Add to My Story" roomy-bottom>
       <div class="mobile-group mt-2">
         <MobileActionRow title="Memory" description="A meaningful moment on one day" icon="i-lucide-sparkles" @click="openEditor('memory')" />
         <MobileActionRow title="Phase" description="A chapter that lasted over time" icon="i-lucide-signpost" @click="openEditor('phase')" />
@@ -344,22 +348,7 @@ onBeforeUnmount(() => loadObserver?.disconnect())
 
     <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" @edit="openEditor(selection.kind, selection.item)" @delete="deleteOpen = true" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
-    <MobileStoryLifeArc v-if="birthDate" v-model:open="lifeArcOpen" :birth-date="birthDate" :today-date="today" :lifespan-years="lifespanYears" :phases="phases" :events="events" :categories="categories" :show-stats="showStats" @phase="lifeArcOpen = false; selectItem({ kind: 'phase', item: $event })" />
+    <MobileStoryLifeArc v-if="birthDate" v-model:open="lifeArcOpen" :birth-date="birthDate" :today-date="today" :lifespan-years="lifespanYears" :phases="phases" :events="events" :show-stats="showStats" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>
 </template>
-
-<style>
-:has(.mobile-story-page),
-.mobile-story-page {
-  scrollbar-width: none !important;
-  scrollbar-color: transparent transparent !important;
-}
-
-:has(.mobile-story-page)::-webkit-scrollbar,
-.mobile-story-page::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-}
-</style>

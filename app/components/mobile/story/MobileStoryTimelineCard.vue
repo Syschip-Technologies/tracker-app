@@ -2,7 +2,7 @@
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import type { StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import type { StoryTimelineDensity } from '~~/lib/domain/storyMobileTimeline'
-import { formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
+import { formatStoryPhaseDurationLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
 
 const props = defineProps<{
   kind: 'memory' | 'phase'
@@ -10,6 +10,7 @@ const props = defineProps<{
   density: StoryTimelineDensity
   accentMode: StoryCardAccentMode
   accentColor: string
+  todayDate: string
 }>()
 
 const emit = defineEmits<{ activate: [] }>()
@@ -17,6 +18,11 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 
 const dateLabel = computed(() => 'eventDate' in props.item
   ? dateFormatter.format(new Date(`${props.item.eventDate}T00:00:00.000Z`))
   : formatStoryPhaseRangeLabel(props.item.startDate, props.item.endDate))
+const phaseDurationLabel = computed(() => {
+  if (props.kind !== 'phase') return ''
+  const phase = props.item as StoryPhase
+  return formatStoryPhaseDurationLabel(phase.startDate, phase.endDate ?? props.todayDate)
+})
 const surfaceStyle = computed(() => ({
   background: props.accentMode === 'tint'
     ? `color-mix(in srgb, ${props.accentColor} var(--story-category-card-tint), var(--mobile-ledger-card))`
@@ -31,18 +37,45 @@ const surfaceStyle = computed(() => ({
     :style="surfaceStyle"
     @click="emit('activate')"
   >
-    <div class="flex min-w-0 items-start gap-2.5">
-      <div class="min-w-0 flex-1">
-        <h3 class="text-pretty font-display text-[15px] font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">
+    <div class="min-w-0">
+      <div
+        class="grid min-w-0"
+        :class="kind === 'memory'
+          ? accentMode === 'dots'
+            ? 'grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-[0.833rem]'
+            : 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[0.833rem]'
+          : accentMode === 'dots'
+            ? 'grid-cols-[minmax(0,1fr)_auto] gap-x-2.5'
+            : 'grid-cols-[minmax(0,1fr)]'"
+      >
+        <h3 class="min-w-0 text-pretty font-display text-[15px] font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">
           {{ item.title }}
         </h3>
-        <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <p class="text-xs font-semibold leading-tight text-[color:var(--mobile-ledger-muted)]">{{ dateLabel }}</p>
-          <MobileStoryTypeMeta :kind="kind" />
+        <span
+          v-if="kind === 'memory'"
+          class="shrink-0 text-xs font-semibold leading-tight tabular-nums text-[color:var(--mobile-ledger-muted)]"
+        >
+          {{ dateLabel }}
+        </span>
+        <span
+          v-if="accentMode === 'dots'"
+          class="size-2.5 shrink-0 self-center rounded-full"
+          :style="{ backgroundColor: accentColor }"
+        />
+      </div>
+      <div>
+        <div
+          class="my-1 h-px bg-[color:var(--mobile-surface-boundary)]"
+          :aria-hidden="kind === 'memory' ? true : undefined"
+        />
+        <div
+          v-if="kind === 'phase'"
+          class="flex items-baseline justify-between gap-3 text-xs font-semibold leading-tight text-[color:var(--mobile-ledger-muted)]"
+        >
+          <span class="min-w-0">{{ dateLabel }}</span>
+          <span class="shrink-0 tabular-nums">{{ phaseDurationLabel }}</span>
         </div>
       </div>
-      <span v-if="accentMode === 'dots'" class="mt-1.5 size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: accentColor }" />
-      <UIcon name="i-lucide-chevron-right" class="mt-1 size-4 shrink-0 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
     </div>
 
     <MobileStoryMediaMosaic v-if="density === 'expanded' && item.media.length" class="mt-3" :media="item.media" :alt="item.title" />

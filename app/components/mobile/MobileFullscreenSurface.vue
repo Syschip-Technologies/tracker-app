@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { StyleValue } from 'vue'
+
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
   'after:enter': []
@@ -12,6 +14,7 @@ const props = withDefaults(defineProps<{
   headerTone?: 'surface' | 'ledger'
   headerLayout?: 'balanced' | 'title-leading' | 'centered-actions'
   headerTitleSize?: 'default' | 'large'
+  headerStyle?: StyleValue
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
   layer?: 'default' | 'raised'
@@ -55,7 +58,7 @@ useFullscreenViewportLock(open)
       >
         <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
           <slot name="header">
-            <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :title-icon="props.titleIcon" :tone="props.headerTone" :layout="props.headerLayout" :title-size="props.headerTitleSize">
+            <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :title-icon="props.titleIcon" :tone="props.headerTone" :layout="props.headerLayout" :title-size="props.headerTitleSize" :header-style="props.headerStyle">
               <template #leading>
                 <slot name="close">
                   <UButton

@@ -647,6 +647,27 @@ html:has(.mobile-app-frame) * {
   scrollbar-gutter: auto;
 }
 
+/* My Story owns a dedicated fast-scroll marker, so its document scroller must
+   never expose a second native thumb. Fixed overlays retain normal scrolling. */
+html.mobile-story-scrollbar-hidden,
+html.mobile-story-scrollbar-hidden body,
+html.mobile-story-scrollbar-hidden .mobile-app-frame,
+html.mobile-story-scrollbar-hidden .mobile-app-content,
+html.mobile-story-scrollbar-hidden .mobile-story-page {
+  scrollbar-width: none !important;
+  scrollbar-color: transparent transparent !important;
+}
+
+html.mobile-story-scrollbar-hidden::-webkit-scrollbar,
+html.mobile-story-scrollbar-hidden body::-webkit-scrollbar,
+html.mobile-story-scrollbar-hidden .mobile-app-frame::-webkit-scrollbar,
+html.mobile-story-scrollbar-hidden .mobile-app-content::-webkit-scrollbar,
+html.mobile-story-scrollbar-hidden .mobile-story-page::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 html.is-capacitor-android {
   --mobile-home-indicator-height: 0px;
 }
@@ -2168,4 +2189,24 @@ body.app-fullscreen-viewport-lock {
 
 .app-skeleton-card {
   background: color-mix(in srgb, var(--app-skeleton-base) 96%, black 4%);
+}
+
+.auth-surface [role='tablist'] {
+  border-radius: 10px;
+}
+
+.auth-surface [role='tablist'] [data-slot='indicator'] {
+  border-radius: 10px;
+}
+
+.auth-surface [role='tablist'] [data-slot='trigger'] {
+  border-radius: 10px;
+}
+
+.auth-surface [role='tablist'] [data-slot='trigger'][data-state='inactive'] {
+  background-color: var(--auth-surface);
+}
+
+.auth-surface [role='tablist'] [data-slot='trigger'][data-state='active'] {
+  background-color: transparent;
 }
