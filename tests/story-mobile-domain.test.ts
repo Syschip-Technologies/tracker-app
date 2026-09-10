@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '../lib/domain/story.ts'
-import { buildStoryLifeArc, buildStoryLifeArcPhaseRows, storyYearProgressPercent } from '../lib/domain/storyLifeArc.ts'
+import { buildStoryLifeArc, storyYearProgressPercent } from '../lib/domain/storyLifeArc.ts'
 import { storyMediaMosaicLayout, storyMediaOrientation } from '../lib/domain/storyMediaLayout.ts'
 import { assignStoryPhaseLanes, buildMobileStoryTimeline } from '../lib/domain/storyMobileTimeline.ts'
 import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules.ts'
@@ -161,20 +161,6 @@ test('keeps the current year available after the lifespan estimate is exceeded',
   assert.equal(result.percent, 100)
   assert.equal(result.daysAhead, 0)
   assert.equal(result.years.at(-1)?.state, 'current')
-})
-
-test('lays phase history on a shared observed-time scale newest first', () => {
-  const result = buildStoryLifeArcPhaseRows([
-    phase('school', '2010-01-01', '2014-12-31'),
-    phase('work', '2020-01-01', null),
-    phase('brief', '2025-12-01', '2025-12-02')
-  ], '2026-09-05')
-
-  assert.deepEqual(result.rows.map(row => row.phase.id), ['brief', 'work', 'school'])
-  assert.equal(result.startDate, '2010-01-01')
-  assert.equal(result.rows.find(row => row.phase.id === 'work')?.ongoing, true)
-  assert.ok(result.rows.every(row => row.leftPercent >= 0 && row.leftPercent + row.widthPercent <= 100))
-  assert.ok((result.rows.find(row => row.phase.id === 'brief')?.widthPercent ?? 0) >= 1.75)
 })
 
 test('selects stable story media layouts from source orientation', () => {

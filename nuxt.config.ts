@@ -267,6 +267,7 @@ export default defineNuxtConfig({
         'lucide:palette',
         'lucide:panel-right-close',
         'lucide:panel-right-open',
+        'ph:intersection-duotone',
         'lucide:pin',
         'lucide:pencil-line',
         'lucide:plus-circle',

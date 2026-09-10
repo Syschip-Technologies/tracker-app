@@ -10,7 +10,7 @@
 .mobile-habit-wizard-progress-line { height: 1px; min-width: 8px; flex: 1; background: var(--mobile-ledger-border); }
 .mobile-habit-wizard-progress-line[data-complete="true"] { background: color-mix(in srgb, var(--ui-primary) 58%, var(--mobile-ledger-border)); }
 .mobile-habit-wizard-body { min-height: 100%; padding: 22px var(--mobile-page-x) 26px; will-change: transform; }
-.mobile-habit-wizard-step { display: grid; gap: 18px; }
+.mobile-habit-wizard-step { display: grid; align-content: start; gap: 18px; }
 .mobile-habit-wizard-copy { text-align: center; }
 .mobile-habit-wizard-copy h2 { max-width: 22rem; margin-inline: auto; font-family: var(--font-display); font-size: 22px; font-weight: 850; line-height: 1.15; letter-spacing: -.025em; color: var(--mobile-ledger-heading); text-wrap: balance; }
 .mobile-habit-wizard-copy p { margin-top: 7px; margin-inline: auto; max-width: 31rem; font-size: 13.5px; font-weight: 500; line-height: 1.5; color: var(--mobile-ledger-muted); text-wrap: pretty; }

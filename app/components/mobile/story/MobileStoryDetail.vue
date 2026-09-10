@@ -57,15 +57,80 @@ const shareExcerpt = computed(() => {
 const exportSurfaceStyle = computed(() => ({
   background: `radial-gradient(130% 120% at 50% 24%, color-mix(in srgb, ${props.categoryColor || 'var(--story-phase-neutral-500)'} 18%, var(--mobile-ledger-card)) 0%, var(--mobile-ledger-card) 72%)`
 }))
+const hasCategory = computed(() => Boolean(props.categoryLabel && props.categoryColor))
+const detailHeaderStyle = computed(() => hasCategory.value
+  ? {
+      '--mobile-ledger-header': props.categoryColor!,
+      '--mobile-ledger-header-solid': props.categoryColor!,
+      '--mobile-ledger-header-text': 'var(--ui-color-neutral-950)',
+      '--mobile-ledger-header-muted': 'color-mix(in srgb, var(--ui-color-neutral-950) 68%, transparent)',
+      '--mobile-ledger-header-border': 'color-mix(in srgb, var(--ui-color-neutral-950) 18%, transparent)',
+      '--mobile-header-top-boundary': 'color-mix(in srgb, var(--ui-color-neutral-950) 18%, transparent)'
+    }
+  : {
+      '--mobile-ledger-header': 'var(--mobile-ledger-card)',
+      '--mobile-ledger-header-solid': 'var(--mobile-ledger-card)',
+      '--mobile-ledger-header-text': 'var(--mobile-ledger-heading)',
+      '--mobile-ledger-header-muted': 'var(--mobile-ledger-muted)',
+      '--mobile-ledger-header-border': 'var(--mobile-surface-boundary)',
+      '--mobile-header-top-boundary': 'var(--mobile-surface-boundary)'
+    })
+
+const native = useNativeCapabilities()
+let previousStatusBarBackground: { value: string; priority: string } | null = null
+let statusBarOverrideActive = false
+
+function restoreStatusBarSurface() {
+  if (!import.meta.client || !statusBarOverrideActive) return
+  const root = document.documentElement
+  if (previousStatusBarBackground?.value) {
+    root.style.setProperty('--mobile-native-status-bar-bg', previousStatusBarBackground.value, previousStatusBarBackground.priority)
+  } else {
+    root.style.removeProperty('--mobile-native-status-bar-bg')
+  }
+  previousStatusBarBackground = null
+  statusBarOverrideActive = false
+}
+
+async function syncDetailStatusBar() {
+  if (!import.meta.client) return
+  if (!open.value) {
+    restoreStatusBarSurface()
+    await native.syncStatusBarStyle()
+    return
+  }
+
+  const root = document.documentElement
+  if (!statusBarOverrideActive) {
+    previousStatusBarBackground = {
+      value: root.style.getPropertyValue('--mobile-native-status-bar-bg'),
+      priority: root.style.getPropertyPriority('--mobile-native-status-bar-bg')
+    }
+    statusBarOverrideActive = true
+  }
+  root.style.setProperty('--mobile-native-status-bar-bg', hasCategory.value ? props.categoryColor! : 'var(--mobile-ledger-card)')
+  if (hasCategory.value) await native.setStatusBarStyleForSurface('light')
+  else await native.syncStatusBarStyle()
+}
 
 onMounted(() => {
   webShareSupported.value = isCapacitorNativeRuntime() || typeof navigator.share === 'function'
+  void syncDetailStatusBar()
+})
+
+watch([open, hasCategory, () => props.categoryColor], () => { void syncDetailStatusBar() }, { flush: 'post' })
+onBeforeUnmount(() => {
+  restoreStatusBarSurface()
+  void native.syncStatusBarStyle()
 })
 
 watch(sharePreviewOpen, (isOpen) => {
   if (!isOpen) return
   shareCoverIndex.value = 0
   shareIncludeExcerpt.value = Boolean(props.item?.description?.trim())
+})
+watch(slideshowOpen, (isOpen) => {
+  if (!isOpen && open.value) void syncDetailStatusBar()
 })
 
 async function dispatchHeaderAction(action: 'share' | 'edit' | 'delete') {
@@ -134,7 +199,7 @@ const shareCard = async () => {
 </script>
 
 <template>
-  <MobileFullscreenSurface v-model:open="open" :title="title || surfaceTitle" header-tone="ledger" header-layout="centered-actions" :footer-visible="false">
+  <MobileFullscreenSurface v-model:open="open" :title="title || surfaceTitle" header-tone="ledger" header-layout="centered-actions" :header-style="detailHeaderStyle" :footer-visible="false">
     <template #close>
       <UButton
         class="mobile-icon-button mobile-icon-button--header directional-chevron-button"
@@ -152,30 +217,32 @@ const shareCard = async () => {
         <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" :aria-label="`${surfaceTitle} actions`" />
       </UDropdownMenu>
     </template>
-    <div v-if="item" class="mobile-page space-y-5 py-4">
-      <section class="mobile-group flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3 text-[13px] font-semibold text-[color:var(--mobile-ledger-muted)]">
-        <MobileStoryTypeMeta :kind="kind" />
-        <span class="inline-flex min-w-0 items-center gap-2">
-          <UIcon name="i-lucide-calendar-days" class="size-4 shrink-0" aria-hidden="true" />
-          <span class="text-pretty">{{ dateLabel }}</span>
-        </span>
-        <span v-if="phase && durationLabel" class="inline-flex items-center gap-2">
-          <UIcon name="i-lucide-hourglass" class="size-4 shrink-0" aria-hidden="true" />{{ durationLabel }}
-        </span>
-        <span v-if="categoryLabel" class="inline-flex items-center gap-2 text-[color:var(--mobile-ledger-text)]">
-          <span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: categoryColor }" />{{ categoryLabel }}
-        </span>
+    <template #content-header>
+      <section
+        class="border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] px-[max(var(--mobile-page-x),var(--native-safe-area-left))] pb-3 pt-1 text-[color:var(--mobile-ledger-header-text)]"
+        :style="detailHeaderStyle"
+      >
+        <p class="flex min-w-0 items-start gap-2 text-[13px] font-bold leading-snug">
+          <UIcon name="i-lucide-calendar-days" class="mt-0.5 size-3.5 shrink-0 text-[color:var(--mobile-ledger-header-muted)]" aria-hidden="true" />
+          <span class="min-w-0 text-pretty">{{ dateLabel }}</span>
+        </p>
+        <div class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-[color:var(--mobile-ledger-header-muted)]">
+          <span>{{ surfaceTitle }}</span>
+          <span aria-hidden="true">·</span>
+          <span class="min-w-0 max-w-full text-pretty font-bold text-[color:var(--mobile-ledger-header-text)]">{{ categoryLabel || 'Uncategorized' }}</span>
+          <template v-if="phase && durationLabel">
+            <span aria-hidden="true">·</span>
+            <span>{{ durationLabel }}</span>
+          </template>
+        </div>
       </section>
-
+    </template>
+    <div v-if="item" class="mobile-page space-y-5 py-4">
       <MobileStoryDetailGallery v-if="media.length" :media="media" :title="title" @activate="openMedia" />
 
-      <section v-if="item.description" class="px-1">
+      <section v-if="item.description?.trim()" class="px-1">
         <p class="mobile-section-label px-0 text-left">{{ kind === 'phase' ? 'About this phase' : 'Notes' }}</p>
         <p class="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
-      </section>
-
-      <section v-else-if="!media.length" class="mobile-group px-4 py-5 text-center">
-        <p class="text-sm text-[color:var(--mobile-ledger-muted)]">No description was added.</p>
       </section>
     </div>
 

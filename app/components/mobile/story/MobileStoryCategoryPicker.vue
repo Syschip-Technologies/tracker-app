@@ -98,7 +98,7 @@ async function save() {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="w-full">
     <MobileStoryMetadataTrigger
       label="Category"
       :value="selected?.label"

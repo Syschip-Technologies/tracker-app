@@ -4,7 +4,7 @@ import { Browser } from '@capacitor/browser';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { authErrorAlertClass, authPrimaryButtonClass } from '~/utils/authUi';
+import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonClass } from '~/utils/authUi';
 
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
@@ -658,10 +658,10 @@ const providers = computed(() => runtimePlatform.value === 'ios' ? [] : [
   {
     label: 'Google',
     icon: 'i-simple-icons-google',
-    color: 'neutral' as const,
-    variant: 'soft' as const,
+    color: 'primary' as const,
+    variant: 'solid' as const,
     size: 'lg' as const,
-    class: 'border-[color-mix(in_srgb,var(--color-slate-400)_38%,var(--auth-border))] bg-[var(--auth-control-fill)] py-3 text-[var(--auth-text)] hover:bg-[var(--auth-control-fill-hover)] focus-visible:bg-[var(--auth-control-fill-hover)]',
+    class: authProviderPrimaryButtonClass,
     onClick: handleGoogleSignIn,
   },
 ]);
@@ -685,13 +685,14 @@ watch(activeTab, () => {
         v-model="activeTab"
         :items="tabs"
         :content="false"
-        color="primary"
+        color="neutral"
         variant="pill"
-        class="w-full"
+        class="auth-login-tabs w-full"
         :ui="{
-          list: 'w-full gap-0 rounded-xl bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
-          indicator: 'inset-y-[3px] rounded-[10px] border border-[var(--auth-tab-active-bg)] bg-[var(--auth-tab-active-bg)] shadow-[0_2px_7px_rgb(15_23_42/0.14)]',
-          trigger: 'min-h-10 flex-1 px-3 py-2 font-semibold text-[var(--auth-text-muted)] data-[state=active]:text-[var(--auth-tab-active-text)]'
+          root: 'flex w-full flex-col',
+          list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
+          indicator: 'inset-y-[3px] !rounded-[10px] bg-[var(--auth-tab-active-bg)] shadow-[0_2px_7px_rgb(15_23_42/0.14)]',
+          trigger: 'min-h-10 flex-1 !rounded-[10px] px-3 py-2 font-semibold text-[var(--auth-text-muted)] data-[state=inactive]:bg-[var(--auth-surface)] data-[state=active]:bg-transparent data-[state=active]:text-[var(--auth-tab-active-text)]'
         }"
       />
 
