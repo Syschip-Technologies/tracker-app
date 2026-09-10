@@ -15,6 +15,7 @@ type StoryTimelineBaseRow = {
 
 export type StoryTimelineRow = StoryTimelineBaseRow & (
   | { kind: 'year'; year: number }
+  | { kind: 'chronology-marker'; marker: 'decade' | 'birth'; year: number }
   | { kind: 'memory'; event: StoryEvent }
   | { kind: 'phase-start'; phase: StoryPhase }
   | { kind: 'gap'; newestYear: number; oldestYear: number; years: number[]; disjointedYears: number[] }
@@ -103,10 +104,31 @@ export function buildMobileStoryTimeline(args: {
   const newestYear = Math.max(currentYear, ...dataYears);
   const oldestYear = Math.min(birthYear, ...dataYears);
   const rows: StoryTimelineRow[] = [];
+  let emptyYears: number[] = [];
 
-  for (let year = newestYear; year >= oldestYear;) {
+  const flushEmptyYears = () => {
+    if (!emptyYears.length) return;
+    const years = emptyYears;
+    emptyYears = [];
+    const midpointYear = years[Math.floor(years.length / 2)]!;
+    const midpointDate = `${midpointYear}-07-01`;
+    rows.push({
+      key: `gap:${years[0]}:${years.at(-1)}`,
+      kind: 'gap',
+      newestYear: years[0]!,
+      oldestYear: years.at(-1)!,
+      years,
+      disjointedYears: years.filter((emptyYear) => !phases.some((phase) => phaseCoversYear(phase, emptyYear, todayDate))),
+      dateKey: midpointDate,
+      lanes: activeLanesAt(phases, laneByPhaseId, midpointDate, todayDate)
+    });
+  };
+
+  for (let year = newestYear; year >= oldestYear; year -= 1) {
     const yearItems = rowsByYear.get(year) ?? [];
+    const marker = year === birthYear ? 'birth' : year % 10 === 0 ? 'decade' : null;
     if (yearItems.length > 0) {
+      flushEmptyYears();
       const yearDate = `${year}-12-31`;
       rows.push({ key: `year:${year}`, kind: 'year', year, dateKey: yearDate, lanes: activeLanesAt(phases, laneByPhaseId, yearDate, todayDate) });
       rows.push(...yearItems.sort((left, right) => (
@@ -114,30 +136,24 @@ export function buildMobileStoryTimeline(args: {
         || rowTypeOrder(left) - rowTypeOrder(right)
         || left.key.localeCompare(right.key)
       )));
-      year -= 1;
-      continue;
-    }
-
-    const emptyYears: number[] = [];
-    while (year >= oldestYear && !(rowsByYear.get(year)?.length)) {
+    } else if (!marker) {
       emptyYears.push(year);
-      year -= 1;
     }
 
-    const key = `gap:${emptyYears[0]}:${emptyYears.at(-1)}`;
-    const midpointYear = emptyYears[Math.floor(emptyYears.length / 2)]!;
-    const midpointDate = `${midpointYear}-07-01`;
-    rows.push({
-      key,
-      kind: 'gap',
-      newestYear: emptyYears[0]!,
-      oldestYear: emptyYears.at(-1)!,
-      years: emptyYears,
-      disjointedYears: emptyYears.filter((emptyYear) => !phases.some((phase) => phaseCoversYear(phase, emptyYear, todayDate))),
-      dateKey: midpointDate,
-      lanes: activeLanesAt(phases, laneByPhaseId, midpointDate, todayDate)
-    });
+    if (marker) {
+      flushEmptyYears();
+      const markerDate = marker === 'birth' ? birthDate : `${year}-01-01`;
+      rows.push({
+        key: `chronology:${marker}:${year}`,
+        kind: 'chronology-marker',
+        marker,
+        year,
+        dateKey: markerDate,
+        lanes: activeLanesAt(phases, laneByPhaseId, markerDate, todayDate)
+      });
+    }
   }
+  flushEmptyYears();
 
   return { rows, laneByPhaseId, laneCount: Math.max(0, ...laneByPhaseId.values()) + 1 };
 }

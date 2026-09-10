@@ -58,7 +58,7 @@ test('mobile ribbons preserve overlapping phases across compressed years at mobi
   const measured = timeline.rows.map((row, index) => ({ row, top: index * 80, height: 80 }))
   const result = buildMobileStoryRibbons(measured, phases, '2019-01-01', '2026-09-06')
   assert.equal(result.model.bandThickness * MOBILE_STORY_RIBBON_SCALE, 9)
-  assert.equal(result.breaks.length, 1)
+  assert.equal(result.breaks.length, 0)
   for (const id of ['a', 'b']) assert.ok(result.model.fillPaths.some(path => path.phaseId === id))
   assert.ok(result.model.fillPaths.every(path => !/NaN|Infinity/.test(path.d)))
   assert.ok(result.anchors.every((anchor, index) => !index || anchor.y >= result.anchors[index - 1]!.y))
@@ -113,9 +113,9 @@ test('marks only years outside active phases as disjointed', () => {
   const measured = result.rows.map((row, index) => ({ row, top: index * 20, height: 20 }))
   const ribbons = buildMobileStoryRibbons(measured, [phase('long', '2022-01-01', '2024-12-31')], '2020-01-01', '2026-09-05')
 
-  assert.deepEqual(disjointedYears, [2026, 2021, 2020])
+  assert.deepEqual(disjointedYears, [2026, 2021])
   assert.equal(disjointedYears.includes(2023), false)
-  assert.equal(ribbons.breaks.length, 3)
+  assert.equal(ribbons.breaks.length, 2)
 })
 
 test('keeps a single empty year explicit and renders every phase only once', () => {
@@ -130,7 +130,21 @@ test('keeps a single empty year explicit and renders every phase only once', () 
   assert.deepEqual(sameDayKinds, ['memory', 'phase-start'])
   assert.equal(result.rows.filter(row => row.kind === 'phase-start' && row.phase.id === 'ending').length, 1)
   assert.equal(result.rows.filter(row => row.kind === 'phase-start' && row.phase.id === 'starting').length, 1)
-  assert.ok(result.rows.some(row => row.kind === 'gap' && row.years.includes(2023)))
+  assert.ok(result.rows.some(row => row.kind === 'chronology-marker' && row.marker === 'birth' && row.year === 2023))
+})
+
+test('uses one birth marker when birth falls on a decade boundary', () => {
+  const result = buildMobileStoryTimeline({
+    phases: [],
+    events: [memory('recent', '2025-06-01')],
+    birthDate: '1990-04-12',
+    todayDate: '2026-09-05'
+  })
+  const birthMarkers = result.rows.filter(row => row.kind === 'chronology-marker' && row.year === 1990)
+
+  assert.equal(birthMarkers.length, 1)
+  assert.equal(birthMarkers[0]?.kind === 'chronology-marker' && birthMarkers[0].marker, 'birth')
+  assert.equal(result.rows.some(row => row.kind === 'gap' && row.years.includes(1990)), false)
 })
 
 test('builds a life arc with current and estimated years', () => {
