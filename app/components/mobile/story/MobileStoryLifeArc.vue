@@ -17,22 +17,25 @@ useMobileOverlayBack(open, () => { open.value = false })
 </script>
 
 <template>
-  <UModal
+  <UPopover
     v-model:open="open"
-    title="Life Arc"
-    description="A simple view of the life you have lived and the time ahead."
+    :content="{
+      side: 'bottom',
+      align: 'start',
+      sideOffset: 8,
+      collisionPadding: 16
+    }"
     :ui="{
-      overlay: 'z-[70] bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px]',
-      content: 'z-[71] w-[min(calc(100vw-2rem),24rem)] max-w-none overflow-hidden rounded-[var(--mobile-surface-radius)]',
-      header: 'px-4 pb-2 pt-4',
-      body: 'overflow-y-auto px-4 pb-[max(1rem,var(--native-safe-area-bottom))] pt-2'
+      content: 'z-[75] w-[min(calc(100vw-2rem),22rem)] max-w-none rounded-[var(--mobile-surface-radius)] bg-[color:var(--app-modal-bg)] p-4 shadow-xl ring-1 ring-[color:var(--mobile-ledger-border)] text-default focus:outline-none'
     }"
   >
-    <template #body>
-      <div class="space-y-5">
-        <section class="text-center">
+    <slot />
+
+    <template #content>
+      <div class="space-y-4">
+        <section class="text-center pt-1">
           <div
-            class="relative mx-auto max-w-[260px]"
+            class="relative mx-auto max-w-[220px]"
             role="progressbar"
             aria-label="Estimated life progress"
             aria-valuemin="0"
@@ -45,13 +48,10 @@ useMobileOverlayBack(open, () => { open.value = false })
             </svg>
             <strong class="absolute inset-x-0 bottom-1 font-display text-2xl font-black tabular-nums text-[color:var(--mobile-ledger-heading)]">{{ arc.percent }}%</strong>
           </div>
-          <div class="mx-auto mt-1 flex max-w-[260px] justify-between text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">
+          <div class="mx-auto mt-1 flex max-w-[220px] justify-between text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">
             <span>Birth</span>
             <span>{{ lifespanYears }} years</span>
           </div>
-          <p class="mx-auto mt-3 max-w-xs text-xs leading-relaxed text-[color:var(--mobile-ledger-muted)]">
-            Estimated from the lifespan set in your preferences.
-          </p>
         </section>
 
         <section v-if="showStats" class="grid grid-cols-2 overflow-hidden rounded-[var(--mobile-surface-radius)] bg-[color:var(--mobile-ledger-field)]">
@@ -63,14 +63,14 @@ useMobileOverlayBack(open, () => { open.value = false })
               { value: events.length, label: 'Memories' }
             ]"
             :key="stat.label"
-            class="px-4 py-3"
+            class="px-3.5 py-2.5"
             :class="[index % 2 ? 'border-l border-[color:var(--mobile-ledger-divider)]' : '', index >= 2 ? 'border-t border-[color:var(--mobile-ledger-divider)]' : '']"
           >
-            <p class="font-display text-lg font-extrabold tabular-nums text-[color:var(--mobile-ledger-heading)]">{{ stat.value }}</p>
-            <p class="mt-0.5 text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">{{ stat.label }}</p>
+            <p class="font-display text-base font-extrabold tabular-nums text-[color:var(--mobile-ledger-heading)]">{{ stat.value }}</p>
+            <p class="mt-0.5 text-[11px] font-semibold text-[color:var(--mobile-ledger-muted)]">{{ stat.label }}</p>
           </div>
         </section>
       </div>
     </template>
-  </UModal>
+  </UPopover>
 </template>

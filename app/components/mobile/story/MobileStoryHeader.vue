@@ -31,15 +31,19 @@ const normalizedProgress = computed(() => props.progress == null
         <USkeleton class="size-[38px] rounded-full" />
       </template>
       <template v-else>
-        <button
-          type="button"
-          class="group flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-          aria-label="Open Life Arc"
-          @click="emit('life')"
-        >
-          <UIcon name="ri:signpost-line" class="size-[18px] shrink-0 text-[color:var(--mobile-ledger-header-muted)] transition-colors group-active:text-[color:var(--mobile-ledger-header-text)]" aria-hidden="true" />
-          <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
-        </button>
+        <div class="flex min-w-0 flex-1 items-center">
+          <slot name="title">
+            <button
+              type="button"
+              class="group flex min-w-0 items-center gap-0.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+              aria-label="Open Life Arc"
+              @click="emit('life')"
+            >
+              <h1 class="mobile-header-title min-w-0 truncate font-display text-xl font-black tracking-tight">My Story</h1>
+              <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)] transition-colors group-active:text-[color:var(--mobile-ledger-header-text)]" aria-hidden="true" />
+            </button>
+          </slot>
+        </div>
         <UButton
           :key="props.density"
           class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
