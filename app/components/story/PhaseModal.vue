@@ -2,12 +2,13 @@
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
-import { storyCategoryColorKey } from '~~/lib/domain/story';
+import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
+import { storySwatchColorValue } from '~~/app/utils/storyUi';
 
 const appApi = useAppApi();
 const runtimeConfig = useRuntimeConfig();
@@ -79,6 +80,7 @@ const colorKey = ref('violet');
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
+const exportPreviewOpen = ref(false);
 const lastAutoEndDate = ref<string | null>(null);
 let isApplyingAutoEndDate = false;
 const draftFiles = ref<DraftMediaFile[]>([]);
@@ -791,6 +793,25 @@ function buildPhasePayload(): PhaseFormPayload | null {
   };
 }
 
+const persistedPhaseSignature = computed(() => props.phase
+  ? phasePayloadSignature({
+      title: props.phase.title,
+      startDate: props.phase.startDate,
+      endDate: props.phase.endDate,
+      categoryId: props.phase.categoryId ?? null,
+      colorKey: storyCategoryColorKey(storyCategories.value, props.phase.categoryId, props.phase.colorKey),
+      description: props.phase.description?.trim() || null
+    })
+  : null);
+const exportHasUnsavedChanges = computed(() => props.mode === 'edit' && Boolean(
+  draftFiles.value.length
+  || phoneDraftMedia.value.length
+  || phasePayloadSignature(buildPhasePayload()) !== persistedPhaseSignature.value
+));
+const exportBlockedReason = computed(() => exportHasUnsavedChanges.value ? 'Save changes before downloading.' : 'Download story card');
+const exportCategory = computed(() => resolveStoryCategory(storyCategories.value, props.phase?.categoryId));
+const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.phase?.categoryId, props.phase?.colorKey)));
+
 function emitPhaseSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
   const payload = buildPhasePayload();
   if (!payload) return false;
@@ -926,7 +947,14 @@ watch(
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Phase</p>
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
-                  <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close phase composer" @click="handleClose" />
+                  <div class="flex shrink-0 items-center gap-1">
+                    <UTooltip v-if="mode === 'edit' && phase" :text="exportBlockedReason">
+                      <span class="inline-flex">
+                        <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download phase card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
+                      </span>
+                    </UTooltip>
+                    <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close phase composer" @click="handleClose" />
+                  </div>
                 </div>
               </div>
 
@@ -1084,6 +1112,15 @@ watch(
       </div>
     </template>
   </UModal>
+
+  <StoryExportModal
+    v-if="mode === 'edit' && phase"
+    v-model:open="exportPreviewOpen"
+    kind="phase"
+    :item="phase"
+    :category-label="exportCategory?.label"
+    :category-color="exportCategoryColor"
+  />
 
   <UModal
     v-model:open="phoneDialogOpen"

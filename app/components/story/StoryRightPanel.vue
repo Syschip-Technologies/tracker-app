@@ -463,37 +463,47 @@ const lifeProgress = computed(() => {
         <div class="text-center text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
           Life So Far
         </div>
-        <div v-if="storyShowStats && lifeProgress" class="group/life relative mt-3 h-7">
-          <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
+
+        <div v-if="storyShowStats && lifeProgress" class="relative mt-2 text-center">
           <div
-            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 bg-[color:var(--story-right-panel-progress-fill)]"
-            :class="progressFillRadiusClass(lifeProgress.percent)"
-            :style="{ width: `${lifeProgress.percent}%` }"
-          />
-          <div
-            class="absolute top-2 h-4 w-px -translate-y-1/2 bg-[color:var(--story-right-panel-progress-pin)]"
-            :style="{ left: `${lifeProgress.percent}%` }"
-          />
-          <div
-            class="absolute top-5 translate-x-[-50%] text-[12px] font-bold tabular-nums tracking-[0.06em] text-[color:var(--story-right-panel-progress-pin)]"
-            :style="{ left: `${lifeProgress.percent}%` }"
+            class="relative mx-auto max-w-[170px]"
+            role="progressbar"
+            aria-label="Estimated life progress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="lifeProgress.percent"
           >
-            {{ progressPercentLabel(lifeProgress.percent) }}
+            <svg viewBox="0 0 220 114" class="block h-auto w-full overflow-visible" aria-hidden="true">
+              <path d="M 20 102 A 90 90 0 0 1 200 102" pathLength="100" fill="none" stroke="var(--story-right-panel-progress-track)" stroke-width="12" stroke-linecap="round" />
+              <path d="M 20 102 A 90 90 0 0 1 200 102" pathLength="100" fill="none" stroke="var(--ui-primary)" stroke-width="12" stroke-linecap="round" :stroke-dasharray="`${lifeProgress.percent} 100`" />
+            </svg>
+            <div class="group/life-pct absolute left-1/2 top-[68%] -translate-x-1/2 -translate-y-1/2 cursor-default">
+              <span class="font-display text-xl font-black tracking-tight tabular-nums text-primary transition-opacity hover:opacity-85">
+                {{ progressPercentLabel(lifeProgress.percent) }}
+              </span>
+
+              <!-- Tooltip on central % hover, positioned below it -->
+              <div
+                class="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-left text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/life-pct:opacity-100"
+              >
+                <div class="flex justify-between gap-3">
+                  <span>Days lived</span>
+                  <span>{{ numberFormatter.format(lifeProgress.livedDays) }} · {{ lifeProgress.daysLivedPercent }}%</span>
+                </div>
+                <div class="mt-1 flex justify-between gap-3">
+                  <span>Days ahead</span>
+                  <span>{{ numberFormatter.format(lifeProgress.daysAhead) }} · {{ lifeProgress.daysAheadPercent }}%</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div
-            class="pointer-events-none absolute left-1/2 top-8 z-10 w-44 -translate-x-1/2 rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-2 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/life:opacity-100"
-          >
-            <div class="flex justify-between gap-3">
-              <span>Days lived</span>
-              <span>{{ numberFormatter.format(lifeProgress.livedDays) }} · {{ lifeProgress.daysLivedPercent }}%</span>
-            </div>
-            <div class="mt-1 flex justify-between gap-3">
-              <span>Days ahead</span>
-              <span>{{ numberFormatter.format(lifeProgress.daysAhead) }} · {{ lifeProgress.daysAheadPercent }}%</span>
-            </div>
+          <div class="mx-auto mt-0.5 flex max-w-[170px] justify-between text-[10px] font-semibold text-muted">
+            <span>Birth</span>
+            <span>{{ lifeProgress.expectedYears }}y</span>
           </div>
         </div>
-        <div class="mt-4 grid grid-cols-2 gap-2">
+
+        <div class="mt-3 grid grid-cols-2 gap-2">
           <UPopover v-model:open="phaseListPopoverOpen" class="order-2 w-full" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
             <button
               type="button"
@@ -667,27 +677,35 @@ const lifeProgress = computed(() => {
           </UPopover>
         </div>
 
-        <div v-if="showSelectedYearProgress" class="group/progress relative mt-4 mb-4 h-9">
-          <div class="absolute left-0 right-0 top-2 h-1.5 -translate-y-1/2 rounded-full bg-[color:var(--story-right-panel-progress-track)]" />
+        <div v-if="showSelectedYearProgress" class="relative mt-2 text-center">
           <div
-            class="absolute left-0 top-2 h-1.5 -translate-y-1/2 bg-[color:var(--story-right-panel-progress-fill)]"
-            :class="progressFillRadiusClass(selectedYearProgress)"
-            :style="{ width: `${selectedYearProgress}%` }"
-          />
-          <div
-            class="absolute top-2 h-4 w-px -translate-y-1/2 bg-[color:var(--story-right-panel-progress-pin)]"
-            :style="{ left: `${selectedYearProgress}%` }"
-          />
-          <div
-            class="absolute top-5 translate-x-[-50%] text-[12px] font-bold tabular-nums tracking-[0.06em] text-[color:var(--story-right-panel-progress-pin)]"
-            :style="{ left: `${selectedYearProgress}%` }"
+            class="relative mx-auto max-w-[170px]"
+            role="progressbar"
+            :aria-label="`Progress of year ${selectedYearValue}`"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="selectedYearProgress"
           >
-            {{ progressPercentLabel(selectedYearProgress) }}
+            <svg viewBox="0 0 220 114" class="block h-auto w-full overflow-visible" aria-hidden="true">
+              <path d="M 20 102 A 90 90 0 0 1 200 102" pathLength="100" fill="none" stroke="var(--story-right-panel-progress-track)" stroke-width="12" stroke-linecap="round" />
+              <path d="M 20 102 A 90 90 0 0 1 200 102" pathLength="100" fill="none" stroke="var(--ui-primary)" stroke-width="12" stroke-linecap="round" :stroke-dasharray="`${selectedYearProgress} 100`" />
+            </svg>
+            <div class="group/yr-pct absolute left-1/2 top-[68%] -translate-x-1/2 -translate-y-1/2 cursor-default">
+              <span class="font-display text-xl font-black tracking-tight tabular-nums text-primary transition-opacity hover:opacity-85">
+                {{ progressPercentLabel(selectedYearProgress) }}
+              </span>
+
+              <!-- Tooltip on central % hover, positioned below it -->
+              <div
+                class="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-1.5 text-center text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/yr-pct:opacity-100"
+              >
+                Day {{ selectedYearDay }}/{{ selectedYearTotalDays }} · {{ selectedYearDaysLeft }} left
+              </div>
+            </div>
           </div>
-          <div
-            class="pointer-events-none absolute left-1/2 top-8 z-10 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[color:var(--story-right-panel-tooltip-bg)] px-3 py-1.5 text-[11px] font-semibold text-[color:var(--story-right-panel-tooltip-text)] opacity-0 shadow-lg transition-opacity group-hover/progress:opacity-100"
-          >
-            Day {{ selectedYearDay }}/{{ selectedYearTotalDays }} · {{ selectedYearDaysLeft }} left
+          <div class="mx-auto mt-0.5 flex max-w-[170px] justify-between text-[10px] font-semibold text-muted">
+            <span>Jan 1</span>
+            <span>Dec 31</span>
           </div>
         </div>
 

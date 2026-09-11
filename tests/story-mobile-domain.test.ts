@@ -3,6 +3,7 @@ import test from 'node:test'
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '../lib/domain/story.ts'
 import { buildStoryLifeArc, storyYearProgressPercent } from '../lib/domain/storyLifeArc.ts'
 import { storyMediaMosaicLayout, storyMediaOrientation } from '../lib/domain/storyMediaLayout.ts'
+import { storyExportCoverAspectRatio, storyExportExcerpt, storyMediaCollectionLabel } from '../lib/domain/storyExport.ts'
 import { assignStoryPhaseLanes, buildMobileStoryTimeline, type StoryTimelineRow } from '../lib/domain/storyMobileTimeline.ts'
 import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules.ts'
 import { userPreferencesSchema } from '../lib/domain/userPreferences.ts'
@@ -224,6 +225,22 @@ test('selects stable story media layouts from source orientation', () => {
   assert.equal(storyMediaMosaicLayout([landscape, media('landscape-2', 1600, 900)]), 'pair-stacked')
   assert.equal(storyMediaMosaicLayout([square, portrait]), 'pair-mixed')
   assert.equal(storyMediaMosaicLayout([portrait, landscape, square]), 'trio-portrait-lead')
+})
+
+test('builds predictable Story export crops and visible copy', () => {
+  const portrait = media('portrait', 900, 1600)
+  const landscape = media('landscape', 2400, 1000)
+  const videos = [{ ...portrait, id: 'video', mediaKind: 'video' as const }]
+
+  assert.equal(storyExportCoverAspectRatio(portrait, 'fill'), 4 / 5)
+  assert.equal(storyExportCoverAspectRatio(portrait, 'full'), 900 / 1600)
+  assert.equal(storyExportCoverAspectRatio(landscape, 'fill'), 2)
+  assert.equal(storyExportExcerpt('A short description', true), 'A short description')
+  assert.equal(storyExportExcerpt('A short description', false), '')
+  assert.match(storyExportExcerpt('word '.repeat(100), true, 32), /…$/)
+  assert.equal(storyMediaCollectionLabel([portrait, landscape]), 'View all 2 photos')
+  assert.equal(storyMediaCollectionLabel(videos), 'View all 1 video')
+  assert.equal(storyMediaCollectionLabel([portrait, ...videos]), 'View all 2 photos and videos')
 })
 
 test('calculates calendar-year progress without timezone drift', () => {

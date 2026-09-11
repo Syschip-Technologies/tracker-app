@@ -1,6 +1,7 @@
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
 
 export type MobileStoryEditorKind = 'memory' | 'phase'
+export type MobileStoryEditorFocusTarget = 'description' | 'media'
 
 export type MobileStoryEditorSave = {
   kind: MobileStoryEditorKind

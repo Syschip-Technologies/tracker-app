@@ -1,0 +1,109 @@
+<script setup lang="ts">
+import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
+import { storyExportExcerpt, type StoryExportCoverMode } from '~~/lib/domain/storyExport'
+import { downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
+import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
+
+const open = defineModel<boolean>('open', { default: false })
+const props = defineProps<{
+  kind: 'memory' | 'phase'
+  item: StoryEvent | StoryPhase
+  categoryLabel?: string | null
+  categoryColor?: string
+}>()
+
+const toast = useToast()
+const colorMode = useColorMode()
+const coverIndex = ref(0)
+const coverMode = ref<StoryExportCoverMode>('fill')
+const includeExcerpt = ref(true)
+const exportCard = ref<HTMLElement | null>(null)
+const downloading = ref(false)
+const media = computed(() => props.item.media ?? [])
+const selectedCover = computed(() => media.value[coverIndex.value] ?? media.value[0] ?? null)
+const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const dateLabel = computed(() => props.kind === 'memory'
+  ? dateFormatter.format(new Date(`${(props.item as StoryEvent).eventDate}T00:00:00.000Z`))
+  : formatStoryPhaseRangeLabel((props.item as StoryPhase).startDate, (props.item as StoryPhase).endDate))
+const durationLabel = computed(() => props.kind === 'phase'
+  ? formatStoryPhaseDurationLongLabel((props.item as StoryPhase).startDate, (props.item as StoryPhase).endDate ?? todayKey())
+  : '')
+const excerpt = computed(() => storyExportExcerpt(props.item.description, includeExcerpt.value))
+const fileName = computed(() => `${safeDownloadFileName(props.item.title, 'my-story')}.png`)
+const fingerprint = computed(() => JSON.stringify([
+  props.item.id,
+  props.item.updatedAt,
+  props.item.revision,
+  selectedCover.value?.id,
+  coverMode.value,
+  excerpt.value,
+  props.categoryLabel,
+  props.categoryColor,
+  colorMode.value
+]))
+const { preparing, prepare } = useStoryCardExport({ element: exportCard, fingerprint })
+
+watch(open, async (isOpen) => {
+  if (!isOpen) return
+  coverIndex.value = 0
+  coverMode.value = 'fill'
+  includeExcerpt.value = Boolean(props.item.description?.trim())
+  await nextTick()
+  void prepare().catch(() => undefined)
+})
+
+async function download() {
+  if (downloading.value || preparing.value) return
+  downloading.value = true
+  try {
+    await downloadBlob(await prepare(), fileName.value)
+    toast.add({ title: 'Download complete', icon: 'i-lucide-check', color: 'success' })
+    open.value = false
+  } catch (error) {
+    toast.add({ title: 'Download failed', description: error instanceof Error ? error.message : 'Please try again.', color: 'error' })
+  } finally {
+    downloading.value = false
+  }
+}
+</script>
+
+<template>
+  <UModal v-model:open="open" title="Download story card" description="Choose how the saved image will look." :ui="{ content: 'sm:max-w-xl', body: 'space-y-5' }">
+    <template #body>
+      <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
+        <StoryShareCard :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" />
+      </StoryShareCardPreview>
+
+      <div v-if="media.length" class="space-y-3">
+        <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto pb-1">
+          <button v-for="(entry, index) in media" :key="entry.id" type="button" class="relative size-14 shrink-0 overflow-hidden rounded-md bg-muted ring-offset-2 ring-offset-default" :class="coverIndex === index ? 'ring-2 ring-primary' : ''" :aria-pressed="coverIndex === index" :aria-label="`Use media ${index + 1} as cover`" @click="coverIndex = index">
+            <img :src="entry.thumbUrl" class="size-full object-cover" alt="">
+            <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-4 fill-white text-white drop-shadow" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="text-sm font-semibold text-default">Image fit</span>
+          <div class="inline-flex rounded-lg bg-elevated p-1">
+            <UButton color="neutral" :variant="coverMode === 'fill' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'fill'">Fill</UButton>
+            <UButton color="neutral" :variant="coverMode === 'full' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'full'">Full image</UButton>
+          </div>
+        </div>
+      </div>
+
+      <label v-if="item.description" class="flex min-h-10 items-center justify-between gap-4 rounded-lg bg-elevated px-3 py-2 text-sm font-semibold text-default">
+        <span>Include excerpt</span>
+        <USwitch v-model="includeExcerpt" color="primary" aria-label="Include description excerpt" />
+      </label>
+
+      <div ref="exportCard" class="pointer-events-none fixed left-[-10000px] top-0 w-[480px]" aria-hidden="true">
+        <StoryShareCard :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" />
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton color="neutral" variant="ghost" @click="open = false">Cancel</UButton>
+        <UButton color="primary" icon="i-lucide-download" :loading="downloading || preparing" @click="download">Download image</UButton>
+      </div>
+    </template>
+  </UModal>
+</template>

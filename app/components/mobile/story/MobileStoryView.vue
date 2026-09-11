@@ -4,7 +4,7 @@ import type { MobileStoryProgressMode, StoryCardAccentMode } from '~~/lib/domain
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story'
 import { buildMobileStoryTimeline, type StoryTimelineDensity } from '~~/lib/domain/storyMobileTimeline'
 import { buildStoryLifeArc, storyYearProgressPercent } from '~~/lib/domain/storyLifeArc'
-import type { MobileStoryEditorKind, MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory'
+import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave, MobileStorySelection } from '~/types/mobileStory'
 
 const props = withDefaults(defineProps<{
   phases: StoryPhase[]
@@ -52,6 +52,7 @@ const editorItem = ref<StoryEvent | StoryPhase | null>(null)
 const editorDefaultDate = ref('')
 const editorDefaultTitle = ref('')
 const editorDefaultDescription = ref<string | null>(null)
+const editorFocusTarget = ref<MobileStoryEditorFocusTarget | null>(null)
 const editorSaving = ref(false)
 const editorError = ref<string | null>(null)
 const editorProgress = ref<{ current: number; total: number; failedMediaIds: string[] } | null>(null)
@@ -70,6 +71,10 @@ const toast = useToast()
 const loadSentinel = ref<HTMLElement | null>(null)
 let loadObserver: IntersectionObserver | null = null
 let yearScrollRevision = 0
+
+watch(editorOpen, (isOpen) => {
+  if (!isOpen) editorFocusTarget.value = null
+})
 
 const account = useSupabaseUser()
 const accountKey = computed(() => {
@@ -143,17 +148,23 @@ function selectItem(next: Exclude<MobileStorySelection, null>, readonly = false,
   searchOpen.value = false
 }
 
-function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryPhase | null = null, date = today.value, draft?: { title?: string; description?: string | null }, returnExternal = false) {
+function openEditor(kind: MobileStoryEditorKind, item: StoryEvent | StoryPhase | null = null, date = today.value, draft?: { title?: string; description?: string | null }, returnExternal = false, focusTarget: MobileStoryEditorFocusTarget | null = null) {
   editorKind.value = kind
   editorItem.value = item
   editorDefaultDate.value = date
   editorDefaultTitle.value = draft?.title ?? ''
   editorDefaultDescription.value = draft?.description ?? null
+  editorFocusTarget.value = focusTarget
   editorError.value = null
   editorProgress.value = null
   editorReturnsExternal.value = returnExternal
   addSheetOpen.value = false
   editorOpen.value = true
+}
+
+function editSelection(focusTarget?: MobileStoryEditorFocusTarget) {
+  if (!selection.value) return
+  openEditor(selection.value.kind, selection.value.item, today.value, undefined, false, focusTarget ?? null)
 }
 
 async function saveEditor(payload: MobileStoryEditorSave) {
@@ -169,6 +180,7 @@ async function saveEditor(payload: MobileStoryEditorSave) {
     detailReturnsExternal.value = editorReturnsExternal.value
     detailOpen.value = true
     editorReturnsExternal.value = false
+    editorFocusTarget.value = null
     editorOpen.value = false
   } catch (error: any) {
     editorError.value = error?.statusMessage ?? error?.message ?? 'Please try again.'
@@ -411,8 +423,8 @@ onBeforeUnmount(() => {
 
     <MobileStorySearch v-model:open="searchOpen" :events="events" :phases="phases" :categories="categories" @select="selectItem" />
 
-    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" @edit="openEditor(selection.kind, selection.item)" @delete="deleteOpen = true" />
-    <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
+    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" @edit="editSelection" @delete="deleteOpen = true" />
+    <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :focus-target="editorFocusTarget" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>
 </template>

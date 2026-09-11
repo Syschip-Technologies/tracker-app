@@ -291,6 +291,8 @@ async function downloadCardImage() {
   exportingCard.value = true;
 
   try {
+    exportRoot.dataset.exportSnapshot = 'true';
+    await nextTick();
     const blob = await renderElementToPngBlob(exportRoot);
     if (!blob) throw new Error('Failed to render card image');
     downloadImageBlob(blob, exportFileName.value);
@@ -301,6 +303,7 @@ async function downloadCardImage() {
       color: 'error'
     });
   } finally {
+    delete exportRoot.dataset.exportSnapshot;
     exportingCard.value = false;
   }
 }
@@ -644,6 +647,10 @@ async function downloadCardImage() {
             <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
           </div>
         </div>
+
+        <div class="home-resurfacing-export-brand" aria-hidden="true">
+          <AppExportBrand class="w-full" />
+        </div>
       </article>
     </UCard>
 
@@ -700,6 +707,19 @@ async function downloadCardImage() {
   max-width: var(--resurface-card-max-width, 100%);
   min-width: min(100%, var(--resurface-card-min-width, 24rem));
   margin-inline: auto;
+}
+
+.home-resurfacing-export-brand {
+  display: none;
+}
+
+[data-export-snapshot='true'] .home-resurfacing-export-brand {
+  --story-export-muted: var(--ui-text-muted);
+  --story-export-heading: var(--ui-text-highlighted);
+  display: block;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--resurface-accent) 18%, transparent);
 }
 
 .home-resurfacing-card--journal,
