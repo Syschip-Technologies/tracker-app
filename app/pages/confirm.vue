@@ -112,7 +112,7 @@ const isRecoveryFlow = computed(() =>
 );
 const isOAuthFlow = computed(() => !!route.query.code && !isRecoveryFlow.value);
 // Detect popup context: explicit flag from OAuth redirect or having a window.opener
-const isPopup = ref(false)
+const isPopup = ref(route.query.popup === '1')
 const recoveryRedirectTarget = computed(() =>
   (route.query.redirectTo as string) || '/update-password'
 );
@@ -134,7 +134,7 @@ const trackSignupCompleted = (userId: string | null | undefined) => {
 };
 
 // State management
-const isProcessing = ref(false);
+const isProcessing = ref(isFromLink.value);
 const isVerified = ref(false);
 const email = ref('');
 const otpDigits = ref<string[]>([]);
@@ -148,6 +148,7 @@ let lastSubmittedOtp = '';
 
 // Display error - use authError from composable
 const displayError = computed(() => authError.value?.message || '');
+const verificationPending = computed(() => isProcessing.value || (!isVerified.value && !displayError.value));
 
 // OTP validation schema
 const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be 6 digits');
@@ -408,7 +409,9 @@ onMounted(async () => {
   checkUrlErrors('verification');
 
   if (authError.value?.message) {
+    isProcessing.value = false;
     await notifyPopupAndClose('error', authError.value.message);
+    return;
   }
 
   // Get email from sessionStorage (set during signup)
@@ -550,16 +553,16 @@ onUnmounted(() => {
 
     <AuthCard v-else-if="isFromLink">
       <div class="flex flex-col items-center py-7 text-center">
-        <UIcon v-if="isProcessing" name="i-lucide-loader-circle" class="size-8 animate-spin text-[var(--auth-accent)]" />
+        <UIcon v-if="verificationPending" name="i-lucide-loader-circle" class="size-8 animate-spin text-[var(--auth-primary)]" />
         <div v-else-if="isVerified" class="grid size-14 place-items-center rounded-full" :class="authSuccessToneClass">
           <UIcon name="i-lucide-check" class="size-7" />
         </div>
-        <div v-else class="grid size-14 place-items-center rounded-full" :class="authErrorToneClass">
+        <div v-else-if="displayError" class="grid size-14 place-items-center rounded-full" :class="authErrorToneClass">
           <UIcon name="i-lucide-x" class="size-7" />
         </div>
 
         <p class="mt-4 text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
-          {{ isProcessing ? 'Please wait while we securely confirm your link.' : isVerified ? 'Your email is confirmed. Opening your journal…' : displayError }}
+          {{ verificationPending ? 'Please wait while we securely confirm your link.' : isVerified ? 'Your email is confirmed. Opening your journal…' : displayError }}
         </p>
         <UButton v-if="displayError" block color="primary" variant="solid" size="xl" class="mt-5" :class="authPrimaryButtonClass" @click="goToLogin">
           Return to sign in
