@@ -16,7 +16,7 @@ type ResolutionTransition = {
   targetBucket: 'completed' | 'behind';
 };
 
-const COMPLETION_HANDOFF_MS = 900;
+const COMPLETION_HANDOFF_MS = 1680;
 const prefersReducedMotion = () => import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const props = withDefaults(defineProps<{
@@ -491,7 +491,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   inset: 0;
   border-radius: inherit;
   opacity: 0;
-  animation: homeHabitResolutionRingFade 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: homeHabitResolutionRingFade 1680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .home-habit-resolution-ring-success {
@@ -512,11 +512,30 @@ const habitsCardStyle = computed<CSSProperties>(() => {
     0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
     inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
   opacity: 0;
-  animation: homeHabitResolutionBorderPulse 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: homeHabitResolutionBorderPulse 1480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.home-habit-resolution-ring::after {
+  content: '';
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  left: -34%;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    color-mix(in srgb, white 52%, transparent) 42%,
+    transparent 74%
+  );
+  opacity: 0;
+  transform: translateX(0) skewX(-16deg);
+  animation: homeHabitResolutionSheen 1120ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
 }
 
 .home-habit-completion-dot {
-  animation: homeHabitCompletionDotPulse 620ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: homeHabitCompletionDotPulse 1080ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .home-habit-completion-dot-success {
@@ -529,7 +548,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 .v-move,
 .v-enter-active,
 .v-leave-active {
-  transition: all 280ms ease;
+  transition: all 360ms ease;
 }
 
 .v-enter-from {
@@ -584,6 +603,20 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   }
 }
 
+@keyframes homeHabitResolutionSheen {
+  0% {
+    opacity: 0;
+    transform: translateX(0) skewX(-16deg);
+  }
+  18% {
+    opacity: 0.48;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(360%) skewX(-16deg);
+  }
+}
+
 @keyframes homeHabitCompletionDotPulse {
   0%,
   100% {
@@ -600,6 +633,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 @media (prefers-reduced-motion: reduce) {
   .home-habit-resolution-ring,
   .home-habit-resolution-ring::before,
+  .home-habit-resolution-ring::after,
   .home-habit-completion-dot,
   .v-move,
   .v-enter-active,

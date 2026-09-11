@@ -56,9 +56,16 @@ const metrics = computed(() => ([
 const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((series) => series.total > 0));
 const canShowDetails = computed(() => !props.isEmpty && props.expanded);
 
-const statusCountStyle = (swatch: JournalSwatch) => ({
-  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-summary-status-accent-strength), var(--home-panel-elevated-bg))`,
-  color: 'white'
+const summaryStatusTextColor = (swatch: JournalSwatch) =>
+  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 68%, var(--ui-text))`;
+
+const summaryStatusLineColor = (swatch: JournalSwatch) =>
+  `color-mix(in srgb, ${journalSwatchColorValue(swatch)} var(--journal-summary-status-accent-strength), var(--home-panel-elevated-bg))`;
+
+const segmentStyle = (count: number, total: number, swatch: JournalSwatch) => ({
+  flexGrow: Math.max(count, 0),
+  flexBasis: total > 0 ? `${(count / total) * 100}%` : '0%',
+  backgroundColor: summaryStatusLineColor(swatch)
 });
 
 const handleClick = () => {
@@ -182,43 +189,55 @@ watch(() => props.expanded, (expanded) => {
                 </div>
               </div>
 
-              <div v-if="visibleStatusSeries.length > 0" class="mt-4 space-y-3 border-t border-[color:var(--home-panel-divider)] pt-6">
+              <div v-if="visibleStatusSeries.length > 0" class="mt-4 space-y-3 border-t border-[color:var(--home-panel-divider)] pt-4">
                 <div
                   v-for="series in visibleStatusSeries"
                   :key="series.id"
-                  class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3"
+                  class="min-w-0"
                 >
-                  <span class="inline-flex self-start px-1 uppercase text-[15px] tracking-wider font-medium text-muted">{{ series.label }}</span>
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <span
-                        v-for="option in series.options.filter((option) => option.count > 0)"
+                  <div class="flex min-w-0 items-baseline gap-2">
+                    <span class="shrink-0 text-xs font-semibold text-default">{{ series.label }}</span>
+                    <span class="min-w-0 truncate text-[11px] text-muted">
+                      <template
+                        v-for="(option, index) in series.options.filter((item) => item.count > 0)"
                         :key="option.id"
-                        class="inline-flex max-w-full flex-wrap items-center gap-1.5 text-[12px] font-medium uppercase tracking-wide text-muted"
                       >
-                        <span class="max-w-full text-default/90">{{ option.label }}</span>
-                        <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(option.swatch)">{{ option.count }}</span>
-                      </span>
-                    </div>
+                        <span v-if="index" aria-hidden="true"> · </span>
+                        <span :style="{ color: summaryStatusTextColor(option.swatch) }">
+                          {{ option.label }} {{ option.count }}
+                        </span>
+                      </template>
+                    </span>
+                  </div>
+                  <div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-[color:var(--home-panel-elevated-bg)]">
+                    <span
+                      v-for="option in series.options.filter((item) => item.count > 0)"
+                      :key="option.id"
+                      class="min-w-[3px] first:rounded-l-full last:rounded-r-full"
+                      :style="segmentStyle(option.count, series.total, option.swatch)"
+                    />
                   </div>
                 </div>
               </div>
 
-              <div v-if="props.overview.topTags.length > 0" class="pt-6">
-                <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
-                  <span class="inline-flex self-start px-1 uppercase text-[15px] tracking-wider font-medium text-muted">Tags</span>
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <span
-                        v-for="tag in props.overview.topTags"
-                        :key="tag.id"
-                        class="inline-flex max-w-full flex-wrap items-center gap-1.5 text-[12px] font-medium uppercase tracking-wide text-muted"
-                      >
-                        <span class="max-w-full text-default/90">{{ tag.label }}</span>
-                        <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(tag.swatch)">{{ tag.count }}</span>
-                      </span>
-                    </div>
-                  </div>
+              <div
+                v-if="props.overview.topTags.length > 0"
+                class="mt-4 border-t border-[color:var(--home-panel-divider)] pt-4"
+              >
+                <p class="mb-2 text-[10px] font-semibold uppercase tracking-[0.15em] text-muted">Tags</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span
+                    v-for="tag in props.overview.topTags"
+                    :key="tag.id"
+                    class="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-[color:var(--home-panel-divider)] bg-[color:var(--home-panel-elevated-bg)] px-2.5 text-[11px] font-semibold text-default"
+                  >
+                    <span
+                      class="size-1.5 shrink-0 rounded-full"
+                      :style="{ backgroundColor: summaryStatusLineColor(tag.swatch) }"
+                    />
+                    <span class="truncate">{{ tag.label }}</span>
+                    <span class="font-medium text-muted">{{ tag.count }}</span>
+                  </span>
                 </div>
               </div>
             </div>
