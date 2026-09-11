@@ -11,6 +11,7 @@ import {
   homeHabitsSummarySchema,
   homeJournalCardSchema,
   homeActivePhaseSchema,
+  getResurfacingExclusionIdentity,
   resurfacingCardPayloadSchema,
   type HomeActivePhase,
   type HomeHabitSummaryItem,
@@ -19,6 +20,7 @@ import {
   type HomePayload,
   type ResurfacingCardPayload,
   type ResurfacingCandidate,
+  type ResurfacingExclusionIdentity,
   type ResurfacingMedia,
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
@@ -34,6 +36,7 @@ import {
   dayMedia,
   days,
   homeResurfacingDailyCache,
+  homeResurfacingSuppressions,
   homeResurfacingHistory,
   homeResurfacingSeen,
   media
@@ -242,6 +245,19 @@ function normalizeHabitDirection(direction: unknown): 'at-least' | 'at-most' {
 function isMissingResurfacingSeenTableError(error: unknown): boolean {
   const message = String((error as { message?: string } | null)?.message ?? '');
   return message.includes('no such table: home_resurfacing_seen');
+}
+
+function resurfacingExclusionKey(identity: ResurfacingExclusionIdentity) {
+  return `${identity.sourceKind}:${identity.sourceId}`;
+}
+
+function isExcludedResurfacingSource(
+  exclusions: Set<string>,
+  sourceKind: ResurfacingCardPayload['sourceKind'],
+  sourceId: string
+) {
+  const identity = getResurfacingExclusionIdentity(sourceKind, sourceId);
+  return identity ? exclusions.has(resurfacingExclusionKey(identity)) : false;
 }
 
 function periodOutcomeForResurfacing(habit: Habit, status: ReturnType<typeof getHabitPeriodStatus>, forDate: string): 'success' | 'fail' | 'unresolved' {
@@ -1458,6 +1474,37 @@ async function readDailyCache(userId: string, forDate: string): Promise<DailyCac
   return row ?? null;
 }
 
+async function isResurfacingDismissedForDate(userId: string, forDate: string) {
+  const db = getDb();
+  const row = await db
+    .select({ forDate: homeResurfacingSuppressions.forDate })
+    .from(homeResurfacingSuppressions)
+    .where(and(
+      eq(homeResurfacingSuppressions.userId, userId),
+      eq(homeResurfacingSuppressions.forDate, forDate)
+    ))
+    .get();
+  return Boolean(row);
+}
+
+async function readResurfacingExclusionKeys(userId: string) {
+  const db = getDb();
+  const rows = await db
+    .select({
+      sourceKind: homeResurfacingSuppressions.sourceKind,
+      sourceId: homeResurfacingSuppressions.sourceId
+    })
+    .from(homeResurfacingSuppressions)
+    .where(and(
+      eq(homeResurfacingSuppressions.userId, userId),
+      eq(homeResurfacingSuppressions.scope, 'source')
+    ))
+    .all();
+  return new Set(rows.flatMap(row => (
+    row.sourceKind && row.sourceId ? [`${row.sourceKind}:${row.sourceId}`] : []
+  )));
+}
+
 export function invalidateHomeResurfacingCache(userId: string) {
   const db = getDb();
   return db
@@ -1648,6 +1695,70 @@ export async function markResurfacingSeen(userId: string, marker: SeenMarker, fo
   }
 }
 
+export async function suppressResurfacingCard(
+  userId: string,
+  input: {
+    action: 'dismiss' | 'never';
+    resurfacingKey: string;
+    sourceKind: ResurfacingCardPayload['sourceKind'];
+    sourceId: string;
+    forDate: string;
+  }
+) {
+  if (input.resurfacingKey.startsWith('example-resurfacing:') || input.sourceId === 'example-resurfacing') {
+    throw createError({ statusCode: 400, statusMessage: 'Example cards use the example visibility setting.' });
+  }
+
+  const cached = await readDailyCache(userId, input.forDate);
+  const cachedCard = readFrozenDailyResurfacingSnapshot(cached);
+  if (
+    !cachedCard
+    || cachedCard.resurfacingKey !== input.resurfacingKey
+    || cachedCard.sourceKind !== input.sourceKind
+    || cachedCard.sourceId !== input.sourceId
+  ) {
+    throw createError({ statusCode: 409, statusMessage: 'This resurfacing card is no longer active.' });
+  }
+
+  const exclusion = input.action === 'never'
+    ? getResurfacingExclusionIdentity(cachedCard.sourceKind, cachedCard.sourceId)
+    : null;
+  if (input.action === 'never' && !exclusion) {
+    throw createError({ statusCode: 400, statusMessage: 'This card type cannot be permanently excluded.' });
+  }
+
+  const db = getDb();
+  const now = new Date().toISOString();
+  const scope = exclusion ? 'source' : 'day';
+  const suppressionKey = exclusion
+    ? resurfacingExclusionKey(exclusion)
+    : input.forDate;
+  await db.insert(homeResurfacingSuppressions)
+    .values({
+      userId,
+      scope,
+      suppressionKey,
+      sourceKind: exclusion?.sourceKind ?? null,
+      sourceId: exclusion?.sourceId ?? null,
+      forDate: input.forDate,
+      createdAt: now
+    })
+    .onConflictDoNothing({
+      target: [
+        homeResurfacingSuppressions.userId,
+        homeResurfacingSuppressions.scope,
+        homeResurfacingSuppressions.suppressionKey
+      ]
+    })
+    .run();
+
+  // Suppression is authoritative. Seen history is ancillary and may safely be
+  // retried independently without making a hidden card visible again.
+  await markResurfacingSeen(userId, cachedCard, input.forDate).catch((error) => {
+    console.warn('[home] resurfacing suppression saved but seen history could not be updated', error);
+  });
+}
+
 async function writeDailyCache(userId: string, forDate: string, sourceHash: string, candidate: InternalCandidate | null) {
   const db = getDb();
   const nowIso = new Date().toISOString();
@@ -1706,11 +1817,14 @@ async function selectResurfacingCard(
   events: StoryEvent[],
   phases: StoryPhase[],
   habits: Habit[],
-  entriesByHabitId: Record<string, HabitEntry[]>
+  entriesByHabitId: Record<string, HabitEntry[]>,
+  exclusions: Set<string>
 ): Promise<ResurfacingCardPayload | null> {
   const cached = await readDailyCache(userId, forDate);
   const frozenSnapshot = readFrozenDailyResurfacingSnapshot(cached);
-  if (frozenSnapshot) return frozenSnapshot;
+  if (frozenSnapshot && !isExcludedResurfacingSource(exclusions, frozenSnapshot.sourceKind, frozenSnapshot.sourceId)) {
+    return frozenSnapshot;
+  }
 
   const recentDailyCaches = await readRecentDailyCaches(userId, addDays(forDate, -2), forDate);
   const eventSources: EventSource[] = events
@@ -1734,7 +1848,8 @@ async function selectResurfacingCard(
           eventMedia.map((item) => item.mediaId)
         ])
       };
-    });
+    })
+    .filter(source => !isExcludedResurfacingSource(exclusions, 'story-event', source.sourceId));
 
   const phaseStartSources: PhaseStartSource[] = phases
     .filter((phase) => phase.startDate < forDate)
@@ -1762,7 +1877,8 @@ async function selectResurfacingCard(
           phaseMedia.map((item) => item.mediaId)
         ])
       };
-    });
+    })
+    .filter(source => !isExcludedResurfacingSource(exclusions, 'phase-start', source.sourceId));
 
   const habitMilestoneSources = buildHabitMilestoneSources(habits, entriesByHabitId, forDate).filter((item) => item.date < forDate);
   const recentHabitSeenKeys = habitMilestoneSources
@@ -1785,7 +1901,9 @@ async function selectResurfacingCard(
 
   const candidates: InternalCandidate[] = [];
 
-  for (const source of daySources) {
+  for (const source of daySources.filter(source => (
+    !isExcludedResurfacingSource(exclusions, source.sourceKind, source.sourceId)
+  ))) {
     for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
       const candidate = buildJournalCandidate(source, forDate, lookbackKind, 'exact');
       if (candidate) candidates.push(candidate);
@@ -1836,7 +1954,8 @@ async function selectResurfacingCard(
     }
   }
 
-  candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys));
+  candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys)
+    .filter(candidate => !isExcludedResurfacingSource(exclusions, candidate.sourceKind, candidate.sourceId)));
 
   const sourceHash = buildSourceHash(candidates);
   if (cached?.empty && cached.sourceHash === sourceHash) {
@@ -1859,13 +1978,15 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
     : loadDate;
-  const [journal, phases, events, habits, daySources, preferences] = await Promise.all([
+  const [journal, phases, events, habits, daySources, preferences, resurfacingDismissed, resurfacingExclusions] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
     listEvents(userId),
     listHabits(userId),
     loadPastDaySources(userId, forDate),
-    fetchUserPreferences(userId)
+    fetchUserPreferences(userId),
+    isResurfacingDismissedForDate(userId, forDate),
+    readResurfacingExclusionKeys(userId)
   ]);
 
   const habitIds = habits.map((habit) => habit.id);
@@ -1879,7 +2000,9 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
   const [activePhases, habitsSummary, resurfacing] = await Promise.all([
     Promise.resolve(activePhasesForDate(phases, forDate)),
     Promise.resolve(buildHomeHabitsSummary(habits, entriesByHabitId, forDate)),
-    selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId)
+    resurfacingDismissed
+      ? Promise.resolve(null)
+      : selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId, resurfacingExclusions)
   ]);
   const resolvedPreferences = preferences.prefs.examplesFirstLoadedDate
     ? preferences
@@ -1902,11 +2025,12 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     activePhases,
     habits: habitsSummary,
     resurfacing,
+    resurfacingSuppressed: resurfacingDismissed,
     examples: {
       journal: !hasJournalContent && !dismissed.journal ? buildJournalExample(firstLoadedDate) : null,
       story: !hasStoryContent && !dismissed.story ? FIRST_LOAD_EXAMPLES.story : null,
       habits: !hasHabitContent && !dismissed.habits ? FIRST_LOAD_EXAMPLES.habits : null,
-      resurfacing: !resurfacing && !dismissed.resurfacing
+      resurfacing: !resurfacing && !resurfacingDismissed && !dismissed.resurfacing
         ? buildExampleResurfacingCard(firstLoadedDate)
         : null
     }

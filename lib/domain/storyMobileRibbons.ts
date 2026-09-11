@@ -19,6 +19,9 @@ export const MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX = MOBILE_STORY_RIBBON_ENVELOPE_
 export const MOBILE_STORY_CARD_ANCHOR_Y_PX = 20
 export const MOBILE_STORY_MEMORY_MARKER_SIZE_PX = 10
 export const MOBILE_STORY_GAP_PADDING_Y_PX = 8
+// Empty calendar years stay compact; years crossed by an active phase retain a
+// consistent time scale so ribbon length remains meaningful.
+export const MOBILE_STORY_ACTIVE_YEAR_SLOT_HEIGHT_PX = 56
 export const MOBILE_STORY_YEAR_SLOT_HEIGHT_PX = 11
 export const MOBILE_STORY_YEAR_DOT_RADIUS_PX = 1.5
 const MOBILE_STORY_YEAR_DOT_CLEARANCE_PX = 8
@@ -26,10 +29,29 @@ const MOBILE_STORY_YEAR_DOT_CLEARANCE_PX = 8
 export type MeasuredStoryRow = { row: StoryTimelineRow; top: number; height: number }
 export type MobileStoryYearBreak = { year: number; y: number }
 
+export function mobileStoryYearSlotHeight(
+  row: Extract<StoryTimelineRow, { kind: 'gap' }>,
+  year: number,
+  birthDate?: string,
+  todayDate?: string
+) {
+  if (row.disjointedYears.includes(year)) return MOBILE_STORY_YEAR_SLOT_HEIGHT_PX
+  if (!birthDate || !todayDate) return MOBILE_STORY_ACTIVE_YEAR_SLOT_HEIGHT_PX
+
+  const yearStart = parseDateKeyToUTC(`${year}-01-01`).getTime()
+  const nextYearStart = parseDateKeyToUTC(`${year + 1}-01-01`).getTime()
+  const visibleStart = Math.max(yearStart, parseDateKeyToUTC(birthDate).getTime())
+  const visibleEnd = Math.min(nextYearStart, parseDateKeyToUTC(todayDate).getTime() + 86_400_000)
+  const visibleFraction = Math.max(0, visibleEnd - visibleStart) / (nextYearStart - yearStart)
+  return MOBILE_STORY_ACTIVE_YEAR_SLOT_HEIGHT_PX * visibleFraction
+}
+
 function gapYearSlots(row: Extract<StoryTimelineRow, { kind: 'gap' }>, top: number, height: number, birthDate: string, todayDate: string) {
   const contentHeight = Math.max(0, height - (MOBILE_STORY_GAP_PADDING_Y_PX * 2))
-  const slotsHeight = row.years.length * MOBILE_STORY_YEAR_SLOT_HEIGHT_PX
+  const slotHeights = row.years.map(year => mobileStoryYearSlotHeight(row, year, birthDate, todayDate))
+  const slotsHeight = slotHeights.reduce((sum, slotHeight) => sum + slotHeight, 0)
   const slotsTop = top + MOBILE_STORY_GAP_PADDING_Y_PX + (Math.max(0, contentHeight - slotsHeight) / 2)
+  let offset = 0
 
   return row.years.map((year, index) => {
     const yearStart = `${year}-01-01`
@@ -39,11 +61,14 @@ function gapYearSlots(row: Extract<StoryTimelineRow, { kind: 'gap' }>, top: numb
     const startTime = parseDateKeyToUTC(startDate).getTime()
     const endTime = parseDateKeyToUTC(endDate).getTime()
 
-    return {
+    const slotHeight = slotHeights[index] ?? MOBILE_STORY_YEAR_SLOT_HEIGHT_PX
+    const slot = {
       year,
       dateKey: utcDateToDateKey(new Date(startTime + ((endTime - startTime) / 2))),
-      y: slotsTop + ((index + 0.5) * MOBILE_STORY_YEAR_SLOT_HEIGHT_PX)
+      y: slotsTop + offset + (slotHeight / 2)
     }
+    offset += slotHeight
+    return slot
   })
 }
 
@@ -106,7 +131,10 @@ export function buildMobileStoryRibbons(rows: MeasuredStoryRow[], phases: StoryP
     if (!dates.has(bounded)) dates.set(bounded, y)
   }
   for (const { row, top, height } of rows) {
-    if (row.kind === 'year') continue
+    if (row.kind === 'year') {
+      add(`${row.year}-12-31`, top)
+      continue
+    }
     if (row.kind === 'gap') {
       add(`${row.newestYear}-12-31`, top)
       add(`${row.oldestYear}-01-01`, top + height)

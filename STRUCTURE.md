@@ -22,7 +22,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Mobile shell/navigation: `app/components/mobile/MobileAppShell.vue`, `MobileBottomTabs.vue`
 - Home data boundary: `app/composables/useHomePageData.ts`, `useHomeData.ts`
 - Home API and queries: `server/api/home/index.get.ts`, `server/db/repositories/home.ts`
-- Home/resurfacing contracts: `lib/domain/home.ts`, `lib/domain/homeHabits.ts`
+- Home/resurfacing contracts: `lib/domain/home.ts`, `lib/domain/homeHabits.ts`; daily dismissals and permanent source exclusions are owned by `server/db/repositories/home.ts` and `server/api/home/resurfacing/`
 
 ## Journal
 

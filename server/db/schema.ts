@@ -308,6 +308,20 @@ export const homeResurfacingSeen = sqliteTable('home_resurfacing_seen', {
   sourceIdx: index('idx_home_resurfacing_seen_source').on(table.userId, table.sourceKind, table.sourceId)
 }));
 
+export const homeResurfacingSuppressions = sqliteTable('home_resurfacing_suppressions', {
+  userId: text('user_id').notNull(),
+  scope: text('scope').notNull(),
+  suppressionKey: text('suppression_key').notNull(),
+  sourceKind: text('source_kind'),
+  sourceId: text('source_id'),
+  forDate: text('for_date').notNull(),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.scope, table.suppressionKey] }),
+  dateIdx: index('idx_home_resurfacing_suppressions_date').on(table.userId, table.forDate),
+  sourceIdx: index('idx_home_resurfacing_suppressions_source').on(table.userId, table.sourceKind, table.sourceId)
+}));
+
 // Backward compatibility: older API endpoints still reference "bucket items".
 // TODO: remove once UI + endpoints are fully migrated to plans.
 export const storyBucketItems = storyPlans;

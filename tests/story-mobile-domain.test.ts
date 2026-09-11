@@ -3,10 +3,17 @@ import test from 'node:test'
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '../lib/domain/story.ts'
 import { buildStoryLifeArc, storyYearProgressPercent } from '../lib/domain/storyLifeArc.ts'
 import { storyMediaMosaicLayout, storyMediaOrientation } from '../lib/domain/storyMediaLayout.ts'
-import { assignStoryPhaseLanes, buildMobileStoryTimeline } from '../lib/domain/storyMobileTimeline.ts'
+import { assignStoryPhaseLanes, buildMobileStoryTimeline, type StoryTimelineRow } from '../lib/domain/storyMobileTimeline.ts'
 import { evaluateStoryPhaseRules } from '../lib/domain/storyPhaseRules.ts'
 import { userPreferencesSchema } from '../lib/domain/userPreferences.ts'
-import { buildMobileStoryRibbons, MOBILE_STORY_RIBBON_SCALE } from '../lib/domain/storyMobileRibbons.ts'
+import {
+  buildMobileStoryRibbons,
+  MOBILE_STORY_ACTIVE_YEAR_SLOT_HEIGHT_PX,
+  MOBILE_STORY_GAP_PADDING_Y_PX,
+  MOBILE_STORY_RIBBON_SCALE,
+  MOBILE_STORY_YEAR_SLOT_HEIGHT_PX,
+  mobileStoryYearSlotHeight
+} from '../lib/domain/storyMobileRibbons.ts'
 
 const shared = {
   categoryId: null,
@@ -67,10 +74,21 @@ test('mobile ribbons preserve overlapping phases across compressed years at mobi
 test('same-date mobile cards share one anchor and partial rendering stays bounded', () => {
   const phases = [phase('ongoing', '2020-01-01', null)]
   const timeline = buildMobileStoryTimeline({ phases, events: [memory('one', '2025-06-01'), memory('two', '2025-06-01')], birthDate: '2019-01-01', todayDate: '2026-09-06' })
-  const rows = timeline.rows.slice(0, 5).map((row, index) => ({ row, top: index * 80, height: 80 }))
+  let top = 0
+  const rows = timeline.rows.slice(0, 5).map((row) => {
+    const height = row.kind === 'gap'
+      ? (MOBILE_STORY_GAP_PADDING_Y_PX * 2) + row.years.reduce(
+          (sum, year) => sum + mobileStoryYearSlotHeight(row, year, '2019-01-01', '2026-09-06'),
+          0
+        )
+      : 80
+    const measured = { row, top, height }
+    top += height
+    return measured
+  })
   const result = buildMobileStoryRibbons(rows, phases, '2019-01-01', '2026-09-06')
   assert.equal(result.anchors.filter(anchor => anchor.dateKey === '2025-06-01').length, 1)
-  assert.ok(result.model.routeEndY * MOBILE_STORY_RIBBON_SCALE <= 400)
+  assert.ok(result.model.routeEndY * MOBILE_STORY_RIBBON_SCALE <= top)
   assert.equal(result.model.phaseStartAnchors.some(anchor => anchor.phaseId === 'ongoing'), false)
 })
 
@@ -116,6 +134,23 @@ test('marks only years outside active phases as disjointed', () => {
   assert.deepEqual(disjointedYears, [2026, 2021])
   assert.equal(disjointedYears.includes(2023), false)
   assert.equal(ribbons.breaks.length, 2)
+})
+
+test('keeps phase-covered years proportional while compressing years without data', () => {
+  const result = buildMobileStoryTimeline({
+    phases: [phase('long', '2022-01-01', '2024-12-31')],
+    events: [memory('recent', '2025-06-01')],
+    birthDate: '2020-01-01',
+    todayDate: '2026-09-05'
+  })
+  const gaps = result.rows.filter((row): row is Extract<StoryTimelineRow, { kind: 'gap' }> => row.kind === 'gap')
+  const activeGap = gaps.find(row => row.years.includes(2023))
+  const emptyGap = gaps.find(row => row.years.includes(2021))
+
+  assert.ok(activeGap)
+  assert.ok(emptyGap)
+  assert.equal(mobileStoryYearSlotHeight(activeGap, 2023), MOBILE_STORY_ACTIVE_YEAR_SLOT_HEIGHT_PX)
+  assert.equal(mobileStoryYearSlotHeight(emptyGap, 2021), MOBILE_STORY_YEAR_SLOT_HEIGHT_PX)
 })
 
 test('keeps a single empty year explicit and renders every phase only once', () => {

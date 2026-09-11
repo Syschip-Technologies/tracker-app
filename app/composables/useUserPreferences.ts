@@ -358,8 +358,20 @@ export function useUserPreferences() {
   const isApplying = useState<boolean>('user.preferences.applying', () => false);
   const isDirty = useState<boolean>('user.preferences.dirty', () => false);
   const pendingServerPush = useState<boolean>('user.preferences.pendingServerPush', () => false);
+  const pendingPatch = useState<Partial<UserPreferences>>('user.preferences.pendingPatch', () => ({}));
+  const pendingWriteCount = useState<number>('user.preferences.pendingWriteCount', () => 0);
   // Monotonic sequence to guard against out-of-order server responses
   const writeSeq = useState<number>('user.preferences.writeSeq', () => 0);
+
+  const mergePendingPatch = (patch: Partial<UserPreferences>) => {
+    if (!Object.keys(patch).length) return;
+    pendingPatch.value = { ...pendingPatch.value, ...patch };
+  };
+  const takePendingPatch = () => {
+    const patch = pendingPatch.value;
+    pendingPatch.value = {};
+    return patch;
+  };
 
   const applyFonts = (bodyFont: BodyFont, titleFont: TitleFont) => {
     if (!import.meta.client) return;
@@ -545,19 +557,20 @@ export function useUserPreferences() {
 
   let fetchPromise: Promise<void> | null = null;
 
-  const pushPreferences = async (prefs: Partial<UserPreferences>) => {
+  const performPreferencePush = async (prefs: Partial<UserPreferences>, expectedUserId: string) => {
     const uid = authUserId.value;
-    if (!uid) {
+    if (!uid || uid !== expectedUserId) {
       return false;
     }
     // Capture sequence for this request and mark saving state for the latest write
     const seq = ++writeSeq.value;
     isSaving.value = true;
     try {
-      const response = await appApi.fetchApi<{ prefs: UserPreferences; updatedAt: string }>('/api/preferences', {
+      const response = await appApi.fetchApi<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences', {
         method: 'PUT',
         body: prefs
       });
+      if (authUserId.value !== uid) return true;
       // Ignore stale/out-of-order responses
       if (seq !== writeSeq.value) {
         // The request still reached the server successfully. A newer write now owns
@@ -572,13 +585,19 @@ export function useUserPreferences() {
       if (JSON.stringify(dismissals) !== JSON.stringify(state.value.examplesDismissed)) {
         state.value = { ...state.value, examplesDismissed: dismissals };
       }
-      manualUpdatedAt.value = response.updatedAt;
-      isDirty.value = false;
+      manualUpdatedAt.value = response.updatedAt ?? manualUpdatedAt.value;
+      isDirty.value = Object.keys(pendingPatch.value).length > 0 || pendingWriteCount.value > 1;
+      if (!isDirty.value) pendingServerPush.value = false;
       if (import.meta.client) {
         writeLocalCache(uid, state.value, manualUpdatedAt.value);
       }
       return true;
     } catch (error) {
+      // A newer local value wins when the failed patch and pending patch touch
+      // the same field.
+      pendingPatch.value = { ...prefs, ...pendingPatch.value };
+      isDirty.value = true;
+      pendingServerPush.value = true;
       console.error('[useUserPreferences] Failed to persist preferences', error);
       captureHandledError(error, {
         feature: 'preferences',
@@ -593,6 +612,23 @@ export function useUserPreferences() {
         isSaving.value = false;
       }
     }
+  };
+
+  const preferenceWriteQueueKey = '__trackerPreferenceWriteQueue';
+  const pushPreferences = (prefs: Partial<UserPreferences>) => {
+    const uid = authUserId.value;
+    if (!uid) return Promise.resolve(false);
+    const app = nuxtApp as unknown as Record<string, unknown>;
+    const previous = (app[preferenceWriteQueueKey] as Promise<void> | undefined) ?? Promise.resolve();
+    pendingWriteCount.value += 1;
+    const result = previous
+      .catch(() => undefined)
+      .then(() => performPreferencePush(prefs, uid))
+      .finally(() => {
+        pendingWriteCount.value = Math.max(0, pendingWriteCount.value - 1);
+      });
+    app[preferenceWriteQueueKey] = result.then(() => undefined, () => undefined);
+    return result;
   };
 
   const loadFromServer = async () => {
@@ -748,8 +784,10 @@ export function useUserPreferences() {
       return;
     }
 
+    const patch = takePendingPatch();
+    if (!Object.keys(patch).length) return;
     writeLocalCache(uid, state.value, stamp);
-    void pushPreferences(state.value);
+    void pushPreferences(patch);
   };
   const schedulePersist = () => {
     cancelScheduledPersist();
@@ -777,6 +815,8 @@ export function useUserPreferences() {
           isFetching.value = false;
           isSaving.value = false;
           writeSeq.value = 0;
+          pendingPatch.value = {};
+          pendingWriteCount.value = 0;
           manualUpdatedAt.value = null;
           fetchPromise = null;
           state.value = userPreferencesSchema.parse({
@@ -798,7 +838,8 @@ export function useUserPreferences() {
           const stamp = manualUpdatedAt.value ?? new Date().toISOString();
           manualUpdatedAt.value = stamp;
           writeLocalCache(uid, state.value, stamp);
-          await pushPreferences(state.value);
+          const patch = takePendingPatch();
+          await pushPreferences(Object.keys(patch).length ? patch : state.value);
         } else if (!isDemoMode.value) {
           const cached = readLocalCache(uid);
           if (cached) {
@@ -813,8 +854,16 @@ export function useUserPreferences() {
     );
 
     const refreshWhenActive = () => {
-      if (document.visibilityState !== 'visible' || isDemoMode.value || isDirty.value || isSaving.value) return;
+      if (document.visibilityState !== 'visible' || isDemoMode.value || isSaving.value) return;
+      if (Object.keys(pendingPatch.value).length) {
+        schedulePersist();
+        return;
+      }
+      if (isDirty.value) return;
       void loadFromServer();
+    };
+    const retryPendingPreferences = () => {
+      if (!isDemoMode.value && Object.keys(pendingPatch.value).length) schedulePersist();
     };
     const syncFromAnotherTab = (event: StorageEvent) => {
       const uid = authUserId.value;
@@ -826,11 +875,13 @@ export function useUserPreferences() {
     };
 
     window.addEventListener('focus', refreshWhenActive);
+    window.addEventListener('online', retryPendingPreferences);
     document.addEventListener('visibilitychange', refreshWhenActive);
     window.addEventListener('storage', syncFromAnotherTab);
     nuxtApp.hook('app:beforeUnmount', () => {
       cancelScheduledPersist();
       window.removeEventListener('focus', refreshWhenActive);
+      window.removeEventListener('online', retryPendingPreferences);
       document.removeEventListener('visibilitychange', refreshWhenActive);
       window.removeEventListener('storage', syncFromAnotherTab);
     });
@@ -838,15 +889,23 @@ export function useUserPreferences() {
 
   if (shouldAttachSideEffects) {
     watch(
-      state,
-      () => {
+      () => JSON.stringify(state.value),
+      (nextJson, previousJson) => {
         if (isApplying.value) return;
+        const next = JSON.parse(nextJson) as UserPreferences;
+        const previous = JSON.parse(previousJson) as UserPreferences;
+        const changed = Object.fromEntries(
+          (Object.keys(next) as Array<keyof UserPreferences>)
+            .filter(key => JSON.stringify(next[key]) !== JSON.stringify(previous[key]))
+            .map(key => [key, next[key]])
+        ) as Partial<UserPreferences>;
+        mergePendingPatch(changed);
         const stamp = new Date().toISOString();
         manualUpdatedAt.value = stamp;
         isDirty.value = true;
         schedulePersist();
       },
-      { deep: true, flush: 'sync' }
+      { flush: 'sync' }
     );
   }
 
@@ -1252,6 +1311,7 @@ export function useUserPreferences() {
     const uid = authUserId.value;
     const stamp = new Date().toISOString();
     manualUpdatedAt.value = stamp;
+    if (patch) mergePendingPatch(patch);
 
     if (!uid || isDemoMode.value) {
       pendingServerPush.value = true;
@@ -1260,7 +1320,9 @@ export function useUserPreferences() {
 
     pendingServerPush.value = false;
     writeLocalCache(uid, state.value, stamp);
-    return await pushPreferences(patch ?? state.value);
+    const pending = takePendingPatch();
+    if (!Object.keys(pending).length) return true;
+    return await pushPreferences(pending);
   };
 
   if (shouldAttachSideEffects) {
