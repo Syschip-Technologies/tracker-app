@@ -20,7 +20,14 @@ import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
 import { habitWithConfig, resolveHabitConfigForDate } from '~~/lib/domain/habitConfigHistory';
-import type { HabitResolutionMotion, HabitResolutionOutcome } from '~/types/habitMotion';
+import {
+  createHabitResolutionMotion,
+  HABIT_RESOLUTION_HANDOFF_MS,
+  type HabitLogIdleEvent,
+  type HabitLogMutationEvent,
+  type HabitResolutionMotion,
+  type HabitResolutionOutcome
+} from '~/types/habitMotion';
 
 definePageMeta({ appView: 'habits' });
 
@@ -61,16 +68,18 @@ const todayKey = useTodayKeyState();
 const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
 
 const modalOpen = ref(false);
-const habitLogClosing = ref(false);
-let habitLogFeedbackPending = false;
-watch(modalOpen, (open, wasOpen) => {
-  if (open) habitLogClosing.value = false;
-  else if (wasOpen && useMobileShell.value) habitLogClosing.value = true;
-}, { flush: 'sync' });
 const modalHabit = ref<Habit | null>(null);
 const modalDate = ref<string | null>(null);
 const modalResolutionBaseline = ref<HabitCardSummary | null>(null);
-const mobileHabitResolutionMotions = ref<Record<string, HabitResolutionMotion>>({});
+const habitResolutionMotions = ref<Record<string, HabitResolutionMotion>>({});
+const webHabitResolutionTransitions = ref<Record<string, {
+  card: HabitCardSummary
+  sourceSection: HabitSectionKey
+  targetSection: HabitSectionKey
+  token: number
+}>>({});
+const webHabitResolutionTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const habitResolutionGate = useHabitResolutionSaveGate(releaseHabitResolution);
 const chartOpen = ref(false);
 const chartHabit = ref<Habit | null>(null);
 const deleteConfirmOpen = ref(false);
@@ -1190,10 +1199,14 @@ const snapshotCards = computed(() => {
   return example && activeHabits.value.length === 0 ? [example] : cards.value;
 });
 
-const dueTodayCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'due-today'));
-const inProgressCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'in-progress'));
-const completedCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'completed'));
-const behindCards = computed(() => snapshotCards.value.filter((card) => card.sectionKey === 'behind'));
+const displayedSnapshotCards = computed(() => snapshotCards.value.map((card) => {
+  const transition = webHabitResolutionTransitions.value[card.habit.id];
+  return transition ? { ...transition.card, sectionKey: transition.sourceSection } : card;
+}));
+const dueTodayCards = computed(() => displayedSnapshotCards.value.filter((card) => card.sectionKey === 'due-today'));
+const inProgressCards = computed(() => displayedSnapshotCards.value.filter((card) => card.sectionKey === 'in-progress'));
+const completedCards = computed(() => displayedSnapshotCards.value.filter((card) => card.sectionKey === 'completed'));
+const behindCards = computed(() => displayedSnapshotCards.value.filter((card) => card.sectionKey === 'behind'));
 const flatCards = computed(() => cards.value);
 
 const sectionCards = computed(() => ([
@@ -1203,10 +1216,10 @@ const sectionCards = computed(() => ([
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
 ]).filter((section) => Array.isArray(section.cards) && section.cards.length > 0));
 const bannerPills = computed(() => ([
-  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, count: dueTodayCards.value.length },
-  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: inProgressCards.value.length },
-  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, count: completedCards.value.length },
-  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
+  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'due-today').length },
+  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'in-progress').length },
+  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'completed').length },
+  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: snapshotCards.value.filter(card => card.sectionKey === 'behind').length }
 ]));
 
 const snapshotHabits = computed(() => (
@@ -1340,6 +1353,7 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
     modalResolutionBaseline.value = cards.value.find(card => card.habit.id === habitId) ?? null;
     modalHabit.value = habit;
     modalDate.value = dateKey;
+    habitResolutionGate.begin({ habitId, dateKey });
     modalOpen.value = true;
   } catch (error) {
     console.error('[Habits] failed to refresh entry before opening', error);
@@ -1592,6 +1606,7 @@ async function updateModalDate(dateKey: string | null) {
     if (request === modalDateRequest && modalHabit.value?.id === habit.id) {
       modalDate.value = dateKey
       modalResolutionBaseline.value = cards.value.find(card => card.habit.id === habit.id) ?? null
+      habitResolutionGate.begin({ habitId: habit.id, dateKey })
     }
   } catch (error) {
     if (request !== modalDateRequest) return
@@ -1647,14 +1662,27 @@ function progressForDate(card: HabitCardSummary, dateKey: string | null) {
   }
 }
 
-function handleSaved() {
-  if (useMobileShell.value && (modalOpen.value || habitLogClosing.value)) {
-    habitLogFeedbackPending = true;
-    return;
+function clearWebHabitResolution(habitId: string, token: number) {
+  const transition = webHabitResolutionTransitions.value[habitId]
+  const motion = habitResolutionMotions.value[habitId]
+  if (transition && transition.token !== token) return
+  if (motion && motion.token !== token) return
+
+  const timer = webHabitResolutionTimers.get(habitId)
+  if (timer) clearTimeout(timer)
+  webHabitResolutionTimers.delete(habitId)
+
+  if (transition) {
+    const { [habitId]: _transition, ...remaining } = webHabitResolutionTransitions.value
+    webHabitResolutionTransitions.value = remaining
   }
-  // HabitDayModal has already committed the authoritative entry to the shared cache.
-  const habitId = modalHabit.value?.id
-  if (!habitId) return
+  if (motion) {
+    const { [habitId]: _motion, ...remaining } = habitResolutionMotions.value
+    habitResolutionMotions.value = remaining
+  }
+}
+
+function releaseHabitResolution({ habitId, dateKey }: { habitId: string; dateKey: string }) {
   const previousCard = modalResolutionBaseline.value
   const nextCard = cards.value.find(card => card.habit.id === habitId) ?? null
   if (!previousCard || !nextCard) {
@@ -1662,8 +1690,8 @@ function handleSaved() {
     return
   }
 
-  const previous = progressForDate(previousCard, modalDate.value)
-  const next = progressForDate(nextCard, modalDate.value)
+  const previous = progressForDate(previousCard, dateKey)
+  const next = progressForDate(nextCard, dateKey)
   const progressChanged = Math.abs(previous.fill - next.fill) > 0.001
   const toneChanged = previous.tone !== next.tone
   if (progressChanged || toneChanged) {
@@ -1672,26 +1700,72 @@ function handleSaved() {
       : next.tone === 'error' && previous.tone !== 'error'
         ? 'behind'
         : 'progress'
-    const previousMotion = mobileHabitResolutionMotions.value[habitId]
-    mobileHabitResolutionMotions.value = {
-      ...mobileHabitResolutionMotions.value,
-      [habitId]: {
-        token: (previousMotion?.token ?? 0) + 1,
+    const previousMotion = habitResolutionMotions.value[habitId]
+    const period = getHabitPeriodBounds(nextCard.habit, dateKey, periodOptions.value)
+    const motion = createHabitResolutionMotion(previousMotion, {
+        habitId,
+        dateKey,
+        periodStart: period.start,
+        periodEnd: period.end,
         fromProgress: previous.fill,
         toProgress: next.fill,
-        outcome
+        outcome,
+        before: { progress: previous.fill, tone: previous.tone, section: previousCard.sectionKey },
+        after: { progress: next.fill, tone: next.tone, section: nextCard.sectionKey }
+    })
+    habitResolutionMotions.value = {
+      ...habitResolutionMotions.value,
+      [habitId]: motion
+    }
+
+    if (!useMobileShell.value) {
+      if (previousCard.sectionKey !== nextCard.sectionKey) {
+        webHabitResolutionTransitions.value = {
+          ...webHabitResolutionTransitions.value,
+          [habitId]: {
+            card: nextCard,
+            sourceSection: previousCard.sectionKey,
+            targetSection: nextCard.sectionKey,
+            token: motion.token
+          }
+        }
       }
+      const existingTimer = webHabitResolutionTimers.get(habitId)
+      if (existingTimer) clearTimeout(existingTimer)
+      webHabitResolutionTimers.set(habitId, setTimeout(
+        () => clearWebHabitResolution(habitId, motion.token),
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : HABIT_RESOLUTION_HANDOFF_MS
+      ))
     }
   }
   modalResolutionBaseline.value = nextCard
 }
 
-function handleHabitLogClosed() {
-  habitLogClosing.value = false;
-  if (!habitLogFeedbackPending) return;
-  habitLogFeedbackPending = false;
-  handleSaved();
+function handleHabitLogOptimistic(event: HabitLogMutationEvent) {
+  habitResolutionGate.noteMutation(event)
 }
+
+function handleHabitLogSaved(event: HabitLogMutationEvent) {
+  habitResolutionGate.settle(event, true)
+}
+
+function handleHabitLogFailed(event: HabitLogMutationEvent) {
+  habitResolutionGate.settle(event, false)
+}
+
+function handleHabitLogIdle(event: HabitLogIdleEvent) {
+  habitResolutionGate.markIdle(event)
+}
+
+function handleHabitLogClosed() {
+  habitResolutionGate.finishOverlay()
+}
+
+onBeforeUnmount(() => {
+  for (const timer of webHabitResolutionTimers.values()) clearTimeout(timer)
+  webHabitResolutionTimers.clear()
+  habitResolutionGate.cancel()
+})
 </script>
 
 <template>
@@ -1713,7 +1787,7 @@ function handleHabitLogClosed() {
         :history-error-by-habit="mobileHistoryErrorByHabit"
         :history-visible-count-by-habit="mobileHistoryLimitByHabit"
         :initial-history-visible-count="MOBILE_HISTORY_INITIAL_PERIODS"
-        :resolution-motions="mobileHabitResolutionMotions"
+        :resolution-motions="habitResolutionMotions"
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openMobileHabitLog"
@@ -1976,10 +2050,12 @@ function handleHabitLogClosed() {
               :show-streak-pill="habitsShowStreakPill"
               :use-partial-fill="habitsUsePartialFill"
               :deleting="deletingId === card.habit.id"
+              :resolution-motion="habitResolutionMotions[card.habit.id]"
               @open="openTodayModal"
               @chart="openChart"
               @edit="editHabit"
               @delete="queueDelete"
+              @resolution-finished="clearWebHabitResolution(card.habit.id, $event)"
             />
           </div>
         </template>
@@ -2026,10 +2102,12 @@ function handleHabitLogClosed() {
                 :show-streak-pill="habitsShowStreakPill"
                 :use-partial-fill="habitsUsePartialFill"
                 :deleting="deletingId === card.habit.id"
+                :resolution-motion="habitResolutionMotions[card.habit.id]"
                 @open="openTodayModal"
                 @chart="openChart"
                 @edit="editHabit"
                 @delete="queueDelete"
+                @resolution-finished="clearWebHabitResolution(card.habit.id, $event)"
               />
             </div>
           </section>
@@ -2053,7 +2131,10 @@ function handleHabitLogClosed() {
         :date="modalDate"
         :mobile="useMobileShell"
         @update:date="updateModalDate"
-        @saved="handleSaved"
+        @optimistic="handleHabitLogOptimistic"
+        @saved="handleHabitLogSaved"
+        @failed="handleHabitLogFailed"
+        @idle="handleHabitLogIdle"
         @closed="handleHabitLogClosed"
       />
 

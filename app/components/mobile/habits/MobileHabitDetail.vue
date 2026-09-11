@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { HabitCardSummary, HabitHistoryItem } from '~/components/habits/habitCardModels'
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText'
-import type { HabitResolutionMotion } from '~/types/habitMotion'
+import {
+  HABIT_RESOLUTION_FILL_MS,
+  HABIT_RESOLUTION_HANDOFF_MS,
+  type HabitResolutionMotion
+} from '~/types/habitMotion'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = withDefaults(defineProps<{
@@ -71,7 +75,7 @@ const selectedPercent = computed(() => {
   const percentage = (selectedProgress.value?.ring.ratio ?? 0) * 100
   return Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0
 })
-const selectedGoalMet = computed(() => selectedHasReports.value && selectedPercent.value > 0 && selectedProgress.value?.ring.tone === 'success')
+const selectedGoalMet = computed(() => selectedHasReports.value && selectedProgress.value?.ring.tone === 'success')
 const resolutionFeedback = ref<'completed' | 'behind' | null>(null)
 const fillFeedback = ref<HabitResolutionMotion | null>(null)
 let resolutionFeedbackTimer: ReturnType<typeof setTimeout> | null = null
@@ -97,7 +101,8 @@ const metricSize = computed(() => (
 ))
 const tideFillStyle = computed(() => ({
   '--mobile-habit-fill-scale': selectedHasReports.value ? selectedPercent.value / 100 : 0,
-  '--mobile-habit-fill-from': (fillFeedback.value?.fromProgress ?? selectedPercent.value) / 100
+  '--mobile-habit-fill-from': (fillFeedback.value?.fromProgress ?? selectedPercent.value) / 100,
+  '--habit-resolution-fill-duration': `${HABIT_RESOLUTION_FILL_MS}ms`
 }))
 const selectedDayKey = ref<string | null>(null)
 const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
@@ -259,11 +264,23 @@ watch(() => props.summary?.habit.id, habitId => {
   if (habitId && token) usedResolutionTokens.set(habitId, token)
 }, { flush: 'sync' })
 watch(
-  () => props.resolutionMotion,
-  (motion) => {
-    const habitId = props.summary?.habit.id
-    if (!open.value || !habitId || !motion) return
+  () => [
+    props.resolutionMotion,
+    open.value,
+    props.summary?.habit.id,
+    selectedItem.value?.startDate,
+    selectedItem.value?.endDate,
+    selectedHasReports.value,
+    selectedProgress.value?.ring.tone
+  ] as const,
+  ([motion, isOpen, habitId, periodStart, periodEnd]) => {
+    if (!isOpen || !habitId || !motion || !periodStart || !periodEnd) return
     if (motion.token <= (usedResolutionTokens.get(habitId) ?? 0)) return
+    if (motion.habitId !== habitId) return
+    if (motion.dateKey < periodStart || motion.dateKey > periodEnd) {
+      usedResolutionTokens.set(habitId, motion.token)
+      return
+    }
     if (motion.outcome === 'completed' && !selectedGoalMet.value) return
     if (motion.outcome === 'behind' && selectedProgress.value?.ring.tone !== 'error') return
     usedResolutionTokens.set(habitId, motion.token)
@@ -276,7 +293,7 @@ watch(
       resolutionFeedbackTimer = setTimeout(() => {
         resolutionFeedback.value = null
         fillFeedback.value = null
-      }, 1060)
+      }, HABIT_RESOLUTION_HANDOFF_MS)
     })
   },
   { flush: 'post' }
@@ -359,12 +376,9 @@ onBeforeUnmount(() => {
         v-if="selectedProgress"
         class="mobile-habit-detail-overview"
         :data-tone="selectedProgress.ring.tone"
-        :data-resolution="resolutionFeedback ?? undefined"
       >
         <div :key="fillFeedback?.token ?? 0" class="mobile-habit-detail-tide" :class="{ 'mobile-habit-detail-tide--feedback': fillFeedback }" :style="tideFillStyle" aria-hidden="true" />
-        <span v-if="resolutionFeedback === 'completed'" class="mobile-habit-detail-completion-seal" aria-hidden="true">
-          <UIcon name="i-lucide-check" class="size-3" />
-        </span>
+        <HabitResolutionOutline v-if="fillFeedback && resolutionFeedback" :motion="fillFeedback" />
         <button type="button" class="mobile-habit-detail-metric" :data-size="metricSize" :aria-label="metricAriaLabel" @click="logSelected">
           <span class="mobile-habit-detail-metric-line">
             <strong class="mobile-habit-detail-metric-actual">{{ selectedActualLabel }}</strong>
