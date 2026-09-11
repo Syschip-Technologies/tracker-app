@@ -282,7 +282,9 @@ async function shareCard() {
       <template #close>
         <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to story details" @click="sharePreviewOpen = false" />
       </template>
-      <template #done />
+      <template #done>
+        <span />
+      </template>
 
       <div class="mobile-page mx-auto w-full max-w-lg space-y-4 py-4">
         <StoryShareCardPreview class="story-share-card-mobile-theme">
@@ -308,8 +310,33 @@ async function shareCard() {
       </div>
       <template #footer>
         <div class="grid w-full gap-2" :class="nativeShareSupported ? 'grid-cols-2' : 'grid-cols-1'">
-          <UButton color="neutral" variant="soft" block icon="i-lucide-download" class="min-h-11 justify-center rounded-full" :loading="savingImage" :disabled="exportBusy && !savingImage" @click="saveCardImage">Save image</UButton>
-          <UButton v-if="nativeShareSupported" color="primary" variant="solid" block icon="i-lucide-share-2" class="min-h-11 justify-center rounded-full" :loading="sharing || preparingCard" :disabled="exportBusy && !sharing" @click="shareCard">Share</UButton>
+          <UButton
+            color="neutral"
+            variant="soft"
+            size="sm"
+            block
+            icon="i-lucide-download"
+            class="min-h-10 justify-center rounded-full font-semibold"
+            :loading="savingImage"
+            :disabled="exportBusy && !savingImage"
+            @click="saveCardImage"
+          >
+            Save image
+          </UButton>
+          <UButton
+            v-if="nativeShareSupported"
+            color="primary"
+            variant="solid"
+            size="sm"
+            block
+            icon="i-lucide-share-2"
+            class="min-h-10 justify-center rounded-full font-semibold"
+            :loading="sharing || preparingCard"
+            :disabled="exportBusy && !sharing"
+            @click="shareCard"
+          >
+            Share
+          </UButton>
         </div>
       </template>
     </MobileFullscreenSurface>

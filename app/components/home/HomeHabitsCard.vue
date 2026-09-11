@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
-import type { HabitResolutionMotion } from '~/types/habitMotion';
+import { HABIT_RESOLUTION_FILL_MS, HABIT_RESOLUTION_HANDOFF_MS, type HabitResolutionMotion } from '~/types/habitMotion';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
 type DisplayHabitItem = HomeHabitSummaryItem & {
   transientResolution?: {
-    targetBucket: 'completed' | 'behind';
+    targetBucket?: 'completed' | 'behind';
+    motion: HabitResolutionMotion;
   };
 };
 type ResolutionTransition = {
@@ -15,9 +16,9 @@ type ResolutionTransition = {
   sourceIndex: number;
   targetBucket: 'completed' | 'behind';
   animationToken: number;
+  motion: HabitResolutionMotion;
 };
 
-const COMPLETION_HANDOFF_MS = 1800;
 const prefersReducedMotion = () => import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const props = withDefaults(defineProps<{
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 
 const previousItemsById = ref<Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }>>({});
 const completionTransitions = ref<Record<string, ResolutionTransition>>({});
+const inlineTransitions = ref<Record<string, HabitResolutionMotion>>({});
 const completionTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 const usedResolutionTokens = new Map<string, number>();
 
@@ -46,20 +48,31 @@ const displaySections = computed<Array<{
   key: SectionKey;
   label: string;
   count: number;
+  renderCount: number;
   items: DisplayHabitItem[];
 }>>(() => {
+  const decorate = (item: HomeHabitSummaryItem): DisplayHabitItem => {
+    const motion = inlineTransitions.value[item.habitId];
+    return motion ? { ...item, transientResolution: { motion } } : item;
+  };
+  const actualCounts: Record<SectionKey, number> = {
+    'due-today': props.summary.dueToday.length,
+    'in-progress': props.summary.inProgress.length,
+    completed: props.summary.completed.length,
+    behind: props.summary.behind.length
+  };
   const sectionMap: Record<SectionKey, { key: SectionKey; label: string; items: DisplayHabitItem[] }> = {
-    'due-today': { key: 'due-today', label: 'Due Today', items: [...props.summary.dueToday] },
-    'in-progress': { key: 'in-progress', label: 'In Progress', items: [...props.summary.inProgress] },
+    'due-today': { key: 'due-today', label: 'Due Today', items: props.summary.dueToday.map(decorate) },
+    'in-progress': { key: 'in-progress', label: 'In Progress', items: props.summary.inProgress.map(decorate) },
     completed: {
       key: 'completed',
       label: 'Completed',
-      items: props.summary.completed.filter((item) => completionTransitions.value[item.habitId]?.targetBucket !== 'completed')
+      items: props.summary.completed.filter((item) => completionTransitions.value[item.habitId]?.targetBucket !== 'completed').map(decorate)
     },
     behind: {
       key: 'behind',
       label: 'Behind',
-      items: props.summary.behind.filter((item) => completionTransitions.value[item.habitId]?.targetBucket !== 'behind')
+      items: props.summary.behind.filter((item) => completionTransitions.value[item.habitId]?.targetBucket !== 'behind').map(decorate)
     }
   };
 
@@ -73,7 +86,8 @@ const displaySections = computed<Array<{
       ...transition.item,
       bucket: transition.sourceBucket,
       transientResolution: {
-        targetBucket: transition.targetBucket
+        targetBucket: transition.targetBucket,
+        motion: transition.motion
       }
     };
     const insertionIndex = Math.max(0, Math.min(transition.sourceIndex, sourceSection.items.length));
@@ -83,7 +97,8 @@ const displaySections = computed<Array<{
   return (['due-today', 'in-progress', 'completed', 'behind'] as SectionKey[]).map((key) => ({
     key,
     label: sectionMap[key].label,
-    count: sectionMap[key].items.length,
+    count: actualCounts[key],
+    renderCount: sectionMap[key].items.length,
     items: sectionMap[key].items
   }));
 });
@@ -91,7 +106,7 @@ const displaySections = computed<Array<{
 const renderedSections = computed(() => {
   if (props.showStatusFilters) return displaySections.value;
   const items = displaySections.value.flatMap((section) => section.items);
-  return [{ key: 'all' as const, label: '', count: items.length, items }];
+  return [{ key: 'all' as const, label: '', count: props.summary.totalCount, renderCount: items.length, items }];
 });
 
 const expanded = ref<Record<SectionKey, boolean>>({
@@ -102,7 +117,7 @@ const expanded = ref<Record<SectionKey, boolean>>({
 });
 
 watch(
-  () => displaySections.value.map((section) => section.count) as [number, number, number, number],
+  () => displaySections.value.map((section) => section.renderCount) as [number, number, number, number],
   ([dueTodayCount, inProgressCount, completedCount, behindCount]) => {
     const next: Record<SectionKey, boolean> = {
       ...expanded.value,
@@ -135,6 +150,26 @@ function clearCompletionTransition(habitId: string) {
   if (!completionTransitions.value[habitId]) return;
   const { [habitId]: _removed, ...next } = completionTransitions.value;
   completionTransitions.value = next;
+}
+
+function clearInlineTransition(habitId: string) {
+  const timeoutId = completionTimeouts.get(habitId);
+  if (timeoutId) {
+    clearTimeout(timeoutId);
+    completionTimeouts.delete(habitId);
+  }
+  if (!inlineTransitions.value[habitId]) return;
+  const { [habitId]: _removed, ...next } = inlineTransitions.value;
+  inlineTransitions.value = next;
+}
+
+function finishResolution(habitId: string, token: number) {
+  const completion = completionTransitions.value[habitId];
+  if (completion?.animationToken === token) {
+    clearCompletionTransition(habitId);
+    return;
+  }
+  if (inlineTransitions.value[habitId]?.token === token) clearInlineTransition(habitId);
 }
 
 watch(
@@ -178,14 +213,15 @@ watch(
           sourceBucket: previous.bucket,
           sourceIndex: previous.index,
           targetBucket: 'completed',
-          animationToken
+          animationToken,
+          motion
         }
       };
       usedResolutionTokens.set(completedItem.habitId, animationToken);
 
       const timeoutId = setTimeout(() => {
         clearCompletionTransition(completedItem.habitId);
-      }, prefersReducedMotion() ? 0 : COMPLETION_HANDOFF_MS);
+      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
       completionTimeouts.set(completedItem.habitId, timeoutId);
     }
 
@@ -204,15 +240,32 @@ watch(
           sourceBucket: previous.bucket,
           sourceIndex: previous.index,
           targetBucket: 'behind',
-          animationToken
+          animationToken,
+          motion
         }
       };
       usedResolutionTokens.set(behindItem.habitId, animationToken);
 
       const timeoutId = setTimeout(() => {
         clearCompletionTransition(behindItem.habitId);
-      }, prefersReducedMotion() ? 0 : COMPLETION_HANDOFF_MS);
+      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
       completionTimeouts.set(behindItem.habitId, timeoutId);
+    }
+
+    for (const { item: latest } of Object.values(nextItemsById)) {
+      const previous = previousMap[latest.habitId];
+      const motion = resolutionMotions[latest.habitId];
+      const animationToken = motion?.token ?? 0;
+      if (!previous || previous.bucket !== latest.bucket || completionTransitions.value[latest.habitId]) continue;
+      if (!motion || animationToken <= (usedResolutionTokens.get(latest.habitId) ?? 0)) continue;
+      if (Math.abs(previous.item.progressFill - latest.progressFill) <= 0.001 && previous.item.progressTone === latest.progressTone) continue;
+
+      inlineTransitions.value = { ...inlineTransitions.value, [latest.habitId]: motion };
+      usedResolutionTokens.set(latest.habitId, animationToken);
+      const timeoutId = setTimeout(() => {
+        clearInlineTransition(latest.habitId);
+      }, prefersReducedMotion() ? 0 : HABIT_RESOLUTION_HANDOFF_MS);
+      completionTimeouts.set(latest.habitId, timeoutId);
     }
 
     for (const [habitId, transition] of Object.entries({ ...completionTransitions.value })) {
@@ -237,7 +290,7 @@ onBeforeUnmount(() => {
 const toggleSection = (key: SectionKey | 'all') => {
   if (key === 'all') return;
   const section = displaySections.value.find((s) => s.key === key);
-  if (!section || section.count === 0) return;
+  if (!section || section.renderCount === 0) return;
   expanded.value = {
     ...expanded.value,
     [key]: !expanded.value[key]
@@ -295,9 +348,28 @@ const statusDotClass = (item: HomeHabitSummaryItem | DisplayHabitItem) => {
   return 'bg-[var(--home-habit-dot-neutral)]';
 };
 
-const progressFillStyle = (item: HomeHabitSummaryItem) => ({
-  width: `${item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100)}%`
-});
+const resolutionMotionFor = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
+  'transientResolution' in item ? item.transientResolution?.motion ?? null : null
+);
+
+const semanticResolutionMotionFor = (item: HomeHabitSummaryItem | DisplayHabitItem): HabitResolutionMotion => (
+  resolutionMotionFor(item) as HabitResolutionMotion
+);
+
+const progressFillStyle = (item: HomeHabitSummaryItem | DisplayHabitItem) => {
+  const motion = resolutionMotionFor(item);
+  const target = item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100);
+  return {
+    width: `${target}%`,
+    ...(motion
+      ? {
+          '--habit-resolution-fill-from': `${Math.max(0, Math.min(100, motion.fromProgress))}%`,
+          '--habit-resolution-fill-to': `${target}%`,
+          '--habit-resolution-fill-duration': `${HABIT_RESOLUTION_FILL_MS}ms`
+        }
+      : {})
+  };
+};
 
 const transitionTargetBucket = (item: HomeHabitSummaryItem | DisplayHabitItem): 'completed' | 'behind' | null => (
   'transientResolution' in item && item.transientResolution
@@ -305,24 +377,12 @@ const transitionTargetBucket = (item: HomeHabitSummaryItem | DisplayHabitItem): 
     : null
 );
 
-const completionGlowClass = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
-  transitionTargetBucket(item) === 'completed'
-    ? 'home-habit-resolution-ring home-habit-resolution-ring-success'
-    : transitionTargetBucket(item) === 'behind'
-      ? 'home-habit-resolution-ring home-habit-resolution-ring-error'
-      : ''
-);
-
 const completionStatusDotClass = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
   transitionTargetBucket(item) === 'completed'
-    ? 'home-habit-completion-dot home-habit-completion-dot-success'
+    ? 'bg-[var(--home-habit-dot-success)]'
     : transitionTargetBucket(item) === 'behind'
-      ? 'home-habit-completion-dot home-habit-completion-dot-error'
+      ? 'bg-[var(--home-habit-dot-error)]'
       : ''
-);
-
-const isCompletedHabit = (item: HomeHabitSummaryItem | DisplayHabitItem) => (
-  transitionTargetBucket(item) === 'completed' || item.bucket === 'completed'
 );
 
 const sectionCountClass = (section: { key: SectionKey | 'all'; count: number }) => {
@@ -403,23 +463,23 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           v-if="props.showStatusFilters"
           type="button"
           class="group flex w-full h-full items-center gap-3 rounded-sm pb-2 text-left transition-colors"
-          :class="section.count === 0
+          :class="section.renderCount === 0
             ? 'cursor-default opacity-95'
             : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
-          :aria-expanded="section.count > 0 ? isSectionExpanded(section.key) : false"
-          :aria-disabled="section.count === 0"
-          :tabindex="section.count === 0 ? -1 : 0"
+          :aria-expanded="section.renderCount > 0 ? isSectionExpanded(section.key) : false"
+          :aria-disabled="section.renderCount === 0"
+          :tabindex="section.renderCount === 0 ? -1 : 0"
           @click="toggleSection(section.key)"
         >
           <span
-            v-if="section.count > 0"
+            v-if="section.renderCount > 0"
             class="flex items-center justify-center rounded-full bg-transparent text-muted transition-colors duration-200 group-hover:bg-muted/20 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
             :class="isSectionExpanded(section.key) ? 'rotate-180' : ''"
           >
             <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
           </span>
 
-          <span class="text-xs font-semibold uppercase tracking-[0.12em]" :class="section.count === 0 ? 'text-muted' : 'text-default'">
+          <span class="text-xs font-semibold uppercase tracking-[0.12em]" :class="section.renderCount === 0 ? 'text-muted' : 'text-default'">
             {{ section.label }}
           </span>
 
@@ -428,7 +488,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           </span>
         </button>
 
-        <div v-if="section.count > 0 && isSectionExpanded(section.key)" :class="props.showStatusFilters ? 'pt-1.5' : ''">
+        <div v-if="section.renderCount > 0 && isSectionExpanded(section.key)" :class="props.showStatusFilters ? 'pt-1.5' : ''">
             <TransitionGroup
               tag="div"
               class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4"
@@ -443,11 +503,10 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
 	              >
-                  <div
-                    v-if="transitionTargetBucket(item)"
-                    aria-hidden="true"
-                    class="pointer-events-none absolute inset-0 rounded-sm"
-                    :class="completionGlowClass(item)"
+                  <HabitResolutionOutline
+                    v-if="resolutionMotionFor(item) && resolutionMotionFor(item)?.outcome !== 'progress'"
+                    :motion="semanticResolutionMotionFor(item)"
+                    @finished="finishResolution(item.habitId, $event)"
                   />
 		                <div class="flex flex-col gap-1.5">
 		                  <div class="flex min-w-0 items-start gap-2">
@@ -456,14 +515,8 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                           :class="[statusDotClass(item), completionStatusDotClass(item)]"
                           aria-hidden="true"
                         />
-		                    <div class="flex min-w-0 flex-1 items-start gap-1.5">
+		                    <div class="flex min-w-0 flex-1 items-start">
                           <div class="line-clamp-2 min-w-0 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
-                          <UIcon
-                            v-if="isCompletedHabit(item)"
-                            name="i-solar-check-circle-bold"
-                            class="mt-[0.08rem] size-4 shrink-0 text-green-500 dark:text-green-200"
-                            aria-label="Completed"
-                          />
                         </div>
 	                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
 	                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
@@ -474,10 +527,12 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                   <div class="flex items-center gap-1 pt-0.5">
                     <div class="relative h-2.5 flex-1 overflow-hidden rounded-full border-0" :class="progressTrackClass()">
                       <div
-                        v-if="item.progressFill > 0"
+                        v-if="item.progressFill > 0 || resolutionMotionFor(item)"
+                        :key="resolutionMotionFor(item)?.token ?? 'steady'"
                         class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
-                        :class="progressFillClass(item)"
+                        :class="[progressFillClass(item), { 'home-habit-progress-fill--feedback': resolutionMotionFor(item) }]"
                         :style="progressFillStyle(item)"
+                        @animationend="resolutionMotionFor(item)?.outcome === 'progress' && finishResolution(item.habitId, resolutionMotionFor(item)!.token)"
                       />
                     </div>
 
@@ -499,66 +554,13 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 </template>
 
 <style scoped>
-.home-habit-resolution-ring {
-  --home-habit-resolution-ring-color: currentColor;
-  --home-habit-resolution-ring-width: 1.25px;
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  opacity: 0;
-  animation: homeHabitResolutionRingFade 1680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.home-habit-progress-fill--feedback {
+  animation: homeHabitResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.2,.8,.2,1) both;
 }
 
-.home-habit-resolution-ring-success {
-  --home-habit-resolution-ring-color: color-mix(in srgb, var(--habit-tile-success-bg) 82%, white 18%);
-}
-
-.home-habit-resolution-ring-error {
-  --home-habit-resolution-ring-color: color-mix(in srgb, var(--habit-tile-error-bg) 82%, white 18%);
-}
-
-.home-habit-resolution-ring::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: var(--home-habit-resolution-ring-width) solid var(--home-habit-resolution-ring-color);
-  box-shadow:
-    0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
-    inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
-  opacity: 0;
-  animation: homeHabitResolutionBorderPulse 1480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.home-habit-resolution-ring::after {
-  content: '';
-  position: absolute;
-  top: 8%;
-  bottom: 8%;
-  left: -34%;
-  width: 40%;
-  border-radius: inherit;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    color-mix(in srgb, white 52%, transparent) 42%,
-    transparent 74%
-  );
-  opacity: 0;
-  transform: translateX(0) skewX(-16deg);
-  animation: homeHabitResolutionSheen 1120ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
-}
-
-.home-habit-completion-dot {
-  animation: homeHabitCompletionDotPulse 1080ms cubic-bezier(0.22, 1, 0.36, 1) 1;
-}
-
-.home-habit-completion-dot-success {
-  background: var(--home-habit-dot-success);
-}
-
-.home-habit-completion-dot-error {
-  background: var(--home-habit-dot-error);
+@keyframes homeHabitResolutionFill {
+  from { width: var(--habit-resolution-fill-from); }
+  to { width: var(--habit-resolution-fill-to); }
 }
 .v-move,
 .v-enter-active,
@@ -576,90 +578,13 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   transform: translateY(-4px) scale(0.985);
 }
 
-@keyframes homeHabitResolutionBorderPulse {
-  0% {
-    opacity: 0;
-    box-shadow:
-      0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
-      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
-  }
-  16% {
-    opacity: 1;
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--home-habit-resolution-ring-color) 22%, transparent),
-      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
-  }
-  62% {
-    opacity: 1;
-    box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--home-habit-resolution-ring-color) 14%, transparent),
-      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
-  }
-  100% {
-    opacity: 0;
-    box-shadow:
-      0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
-      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
-  }
-}
-
-@keyframes homeHabitResolutionRingFade {
-  0% {
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes homeHabitResolutionSheen {
-  0% {
-    opacity: 0;
-    transform: translateX(0) skewX(-16deg);
-  }
-  18% {
-    opacity: 0.48;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(360%) skewX(-16deg);
-  }
-}
-
-@keyframes homeHabitCompletionDotPulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  32% {
-    transform: scale(1.55);
-  }
-  58% {
-    transform: scale(1.16);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .home-habit-resolution-ring,
-  .home-habit-resolution-ring::before,
-  .home-habit-resolution-ring::after,
-  .home-habit-completion-dot,
+  .home-habit-progress-fill--feedback,
   .v-move,
   .v-enter-active,
   .v-leave-active {
     animation: none;
     transition: none;
-  }
-
-  .home-habit-resolution-ring,
-  .home-habit-resolution-ring::before {
-    opacity: 1;
   }
 }
 </style>

@@ -10,7 +10,7 @@ import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
 import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 import { resolveHomeJournalAccent } from '~/utils/homeAccent';
 import { todayKey as resolveTodayKey } from '~/utils/dates';
-import type { HabitResolutionMotion } from '~/types/habitMotion';
+import { createHabitResolutionMotion, type HabitLogIdleEvent, type HabitLogMutationEvent, type HabitResolutionMotion } from '~/types/habitMotion';
 
 definePageMeta({ appView: 'home' });
 
@@ -75,21 +75,8 @@ const habitDayOpeningId = ref<string | null>(null);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitResolutionMotions = ref<Record<string, HabitResolutionMotion>>({});
-const pendingMobileHabitReconciliations = new Set<string>();
-const habitDayModalClosing = ref(false);
-const closingHabitDayId = ref<string | null>(null);
 const HABIT_DAY_OPEN_TIMEOUT_MS = 8_000;
-
-watch(habitDayModalOpen, (open, wasOpen) => {
-  if (!useMobileShell.value) return;
-  if (wasOpen && !open) {
-    habitDayModalClosing.value = true;
-    closingHabitDayId.value = habitDayModalHabit.value?.id ?? null;
-  } else if (open) {
-    habitDayModalClosing.value = false;
-    closingHabitDayId.value = null;
-  }
-});
+const homeHabitResolutionGate = useHabitResolutionSaveGate(releaseHomeHabitResolution);
 
 const withHabitDayOpenTimeout = async <T,>(operation: Promise<T>): Promise<T> => {
   let timeout: ReturnType<typeof setTimeout> | null = null;
@@ -466,21 +453,32 @@ const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: H
 
   if (!previousItem || !nextItem) return;
   const progressChanged = Math.abs(previousItem.progressFill - nextItem.progressFill) > 0.001;
-  if (previousItem.bucket === nextItem.bucket && (!useMobileShell.value || !progressChanged)) return;
+  const toneChanged = previousItem.progressTone !== nextItem.progressTone;
+  if (previousItem.bucket === nextItem.bucket && !progressChanged && !toneChanged) return;
+
+  const habit = habits.value.find(item => item.id === habitId);
+  const period = habit
+    ? getHabitPeriodBounds(habit, todayKey, { weekStartsOn: weekStartsOn.value })
+    : { start: todayKey, end: todayKey };
 
   const previousMotion = homeHabitResolutionMotions.value[habitId];
   homeHabitResolutionMotions.value = {
     ...homeHabitResolutionMotions.value,
-    [habitId]: {
-      token: (previousMotion?.token ?? 0) + 1,
+    [habitId]: createHabitResolutionMotion(previousMotion, {
+      habitId,
+      dateKey: todayKey,
+      periodStart: period.start,
+      periodEnd: period.end,
       fromProgress: previousItem.progressFill * 100,
       toProgress: nextItem.progressFill * 100,
       outcome: nextItem.bucket === 'completed'
         ? 'completed'
         : nextItem.bucket === 'behind'
           ? 'behind'
-          : 'progress'
-    }
+          : 'progress',
+      before: { progress: previousItem.progressFill * 100, tone: previousItem.progressTone, section: previousItem.bucket },
+      after: { progress: nextItem.progressFill * 100, tone: nextItem.progressTone, section: nextItem.bucket }
+    })
   };
 };
 
@@ -858,6 +856,7 @@ const openHabitDayForToday = async (habitId: string) => {
     );
     habitDayModalHabit.value = habit;
     habitDayModalDate.value = todayKey;
+    homeHabitResolutionGate.begin({ habitId, dateKey: todayKey });
     habitDayModalOpen.value = true;
   } catch (error) {
     console.error('[home] failed to refresh habit entry before opening', error);
@@ -884,7 +883,10 @@ const handleHabitDayDateUpdate = async (date: string | null) => {
   const period = getHabitPeriodBounds(habit, date, { weekStartsOn: weekStartsOn.value });
   try {
     await fetchHabitEntries([habit.id], { from: period.start, to: period.end }, { force: true });
-    if (request === habitDayDateRequest) habitDayModalDate.value = date;
+    if (request === habitDayDateRequest) {
+      habitDayModalDate.value = date;
+      homeHabitResolutionGate.begin({ habitId: habit.id, dateKey: date });
+    }
   } catch (error) {
     if (request !== habitDayDateRequest) return;
     console.error('[home] failed to load habit cadence before changing day', error);
@@ -916,40 +918,29 @@ const refreshAndReconcileHomeHabit = async (habitId: string) => {
   }
 };
 
-const handleHabitDaySaved = () => {
-  const habitId = habitDayModalHabit.value?.id;
-  if (!habitId) return;
-
-  if (useMobileShell.value) {
-    if (habitDayModalOpen.value || habitDayModalClosing.value || pendingMobileHabitReconciliations.has(habitId)) return;
-    void refreshAndReconcileHomeHabit(habitId);
-    return;
-  }
-
+function releaseHomeHabitResolution({ habitId }: { habitId: string }) {
   reconcileHomeHabitFromEntries(habitId, true);
   void refreshAndReconcileHomeHabit(habitId);
+}
+
+const handleHabitDayOptimistic = (event: HabitLogMutationEvent) => {
+  homeHabitResolutionGate.noteMutation(event);
 };
 
-const handleHabitDayOptimistic = () => {
-  const habitId = habitDayModalHabit.value?.id;
-  if (!habitId) return;
+const handleHabitDaySaved = (event: HabitLogMutationEvent) => {
+  homeHabitResolutionGate.settle(event, true);
+};
 
-  if (useMobileShell.value && (habitDayModalOpen.value || habitDayModalClosing.value)) {
-    pendingMobileHabitReconciliations.add(habitId);
-    return;
-  }
+const handleHabitDayFailed = (event: HabitLogMutationEvent) => {
+  homeHabitResolutionGate.settle(event, false);
+};
 
-  reconcileHomeHabitFromEntries(habitId, true);
+const handleHabitDayIdle = (event: HabitLogIdleEvent) => {
+  homeHabitResolutionGate.markIdle(event);
 };
 
 const handleHabitDayClosed = () => {
-  const habitId = closingHabitDayId.value;
-  habitDayModalClosing.value = false;
-  closingHabitDayId.value = null;
-  if (!habitId || !pendingMobileHabitReconciliations.delete(habitId)) return;
-
-  reconcileHomeHabitFromEntries(habitId, true);
-  void refreshAndReconcileHomeHabit(habitId);
+  homeHabitResolutionGate.finishOverlay();
 };
 </script>
 
@@ -1240,6 +1231,8 @@ const handleHabitDayClosed = () => {
           @update:date="handleHabitDayDateUpdate"
           @optimistic="handleHabitDayOptimistic"
           @saved="handleHabitDaySaved"
+          @failed="handleHabitDayFailed"
+          @idle="handleHabitDayIdle"
           @closed="handleHabitDayClosed"
         />
       </ClientOnly>
