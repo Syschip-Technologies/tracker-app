@@ -154,10 +154,6 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
     value.journalCardStatusColoringMode = value.tintJournalCards ? 'both' : 'dots';
   }
   delete value.tintJournalCards;
-  if (value.journalCardTintStatusSeriesId == null) {
-    value.journalCardTintStatusSeriesId = JOURNAL_MOOD_SERIES_ID;
-  }
-
   return value;
 };
 
@@ -212,7 +208,30 @@ const userPreferencesShape = z.object({
 });
 
 export const userPreferencesSchema = z.preprocess(normalizeLegacyStoryPreferences, userPreferencesShape);
-export const userPreferencesPatchSchema = z.preprocess(normalizeLegacyStoryPreferences, userPreferencesShape.partial());
+const rawUserPreferencesPatchSchema = z.preprocess(
+  normalizeLegacyStoryPreferences,
+  z.record(z.string(), z.unknown())
+);
+
+// Validate only keys supplied by the caller. Parsing a partial object made from
+// defaulted field schemas materializes those defaults and turns a one-field
+// update into a full-record replacement.
+export const userPreferencesPatchSchema = rawUserPreferencesPatchSchema.transform((raw, context) => {
+  const patch: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const schema = userPreferencesShape.shape[key as keyof typeof userPreferencesShape.shape];
+    if (!schema) continue;
+    const parsed = schema.safeParse(value);
+    if (parsed.success) {
+      patch[key] = parsed.data;
+      continue;
+    }
+    for (const issue of parsed.error.issues) {
+      context.addIssue({ ...issue, path: [key, ...issue.path] });
+    }
+  }
+  return patch as Partial<z.infer<typeof userPreferencesShape>>;
+});
 
 export type ThemePreference = z.infer<typeof themePreferenceSchema>;
 export type ViewMode = z.infer<typeof viewModeSchema>;

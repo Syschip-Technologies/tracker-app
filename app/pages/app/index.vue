@@ -298,13 +298,21 @@ watch(
 
 const canToggleResurfacing = import.meta.dev;
 const hideResurfacing = useState<boolean>('dev-hide-home-resurfacing', () => false);
+const locallySuppressedResurfacingKeys = ref<Set<string>>(new Set());
+const suppressingResurfacingKey = ref<string | null>(null);
+const currentResurfacingLocallySuppressed = computed(() => {
+  const key = homePayload.value?.resurfacing?.resurfacingKey;
+  return Boolean(key && locallySuppressedResurfacingKeys.value.has(key));
+});
 const visibleResurfacingExample = computed(() => {
+  if (homePayload.value?.resurfacingSuppressed || currentResurfacingLocallySuppressed.value) return null;
   const examples = homePayload.value?.examples;
   return examples?.resurfacing && !examplesDismissed.value.resurfacing ? examples.resurfacing : null;
 });
 const visibleRealResurfacingCard = computed(() => {
   if (canToggleResurfacing && hideResurfacing.value) return null;
-  return homePayload.value?.resurfacing ?? null;
+  const card = homePayload.value?.resurfacing ?? null;
+  return card && !locallySuppressedResurfacingKeys.value.has(card.resurfacingKey) ? card : null;
 });
 const visibleResurfacingCard = computed(() => {
   if (canToggleResurfacing && hideResurfacing.value) return null;
@@ -643,6 +651,61 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undef
     }
   }
 }
+
+async function handleResurfacingSuppression(
+  card: ResurfacingCardPayload,
+  action: 'dismiss' | 'never'
+) {
+  if (suppressingResurfacingKey.value || card.resurfacingKey !== homePayload.value?.resurfacing?.resurfacingKey) return;
+
+  suppressingResurfacingKey.value = card.resurfacingKey;
+  locallySuppressedResurfacingKeys.value = new Set([
+    ...locallySuppressedResurfacingKeys.value,
+    card.resurfacingKey
+  ]);
+
+  if (isDemoMode.value) {
+    suppressingResurfacingKey.value = null;
+    return;
+  }
+
+  try {
+    await appApi.fetchApi('/api/home/resurfacing/action', {
+      method: 'POST',
+      body: {
+        action,
+        resurfacingKey: card.resurfacingKey,
+        sourceKind: card.sourceKind,
+        sourceId: card.sourceId,
+        forDate: homePayload.value?.forDate ?? todayKey
+      }
+    });
+
+    const current = homePayload.value;
+    if (current?.resurfacing?.resurfacingKey === card.resurfacingKey) {
+      setHomePayload({
+        ...current,
+        resurfacing: null,
+        resurfacingSuppressed: true,
+        examples: { ...current.examples, resurfacing: null }
+      });
+    }
+  } catch (error) {
+    const next = new Set(locallySuppressedResurfacingKeys.value);
+    next.delete(card.resurfacingKey);
+    locallySuppressedResurfacingKeys.value = next;
+    toast.add({
+      title: 'Could not hide this memory',
+      description: 'Please check your connection and try again.',
+      color: 'error'
+    });
+    console.warn('[home] failed to suppress resurfacing card', error);
+  } finally {
+    if (suppressingResurfacingKey.value === card.resurfacingKey) {
+      suppressingResurfacingKey.value = null;
+    }
+  }
+}
 const refreshTodayAcrossDevices = async () => {
   if (!useMobileShell.value) return;
   await handleResurfacingSeen(lastMeaningfullySeenResurfacingCard);
@@ -974,8 +1037,10 @@ const handleHabitDayClosed = () => {
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
           :example="!homePayload.resurfacing"
+          :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
+          @suppress="handleResurfacingSuppression"
           @hide-example="hideExample('resurfacing')"
         />
 
@@ -1030,8 +1095,10 @@ const handleHabitDayClosed = () => {
           v-if="visibleResurfacingCard"
           :card="visibleResurfacingCard"
           :example="!homePayload.resurfacing"
+          :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
           @open-source="openResurfacingSource"
           @seen="handleResurfacingSeen"
+          @suppress="handleResurfacingSuppression"
           @hide-example="hideExample('resurfacing')"
         />
 
@@ -1133,8 +1200,10 @@ const handleHabitDayClosed = () => {
               class="home-dashboard-order-resurfacing"
               :card="visibleResurfacingCard"
               :example="!homePayload.resurfacing"
+              :suppressing="suppressingResurfacingKey === visibleResurfacingCard.resurfacingKey"
               @open-source="openResurfacingSource"
               @seen="handleResurfacingSeen"
+              @suppress="handleResurfacingSuppression"
               @hide-example="hideExample('resurfacing')"
             />
 

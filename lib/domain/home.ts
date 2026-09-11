@@ -77,6 +77,30 @@ export const resurfacingSourceKindSchema = z.preprocess(
   ])
 );
 
+export type ResurfacingExclusionIdentity = {
+  sourceKind: 'journal-day' | 'story-event' | 'story-phase';
+  sourceId: string;
+};
+
+export function getResurfacingExclusionIdentity(
+  sourceKind: 'journal-day' | 'media-day' | 'story-event' | 'phase-start' | 'habit-milestone',
+  sourceId: string
+): ResurfacingExclusionIdentity | null {
+  if (sourceKind === 'journal-day' || sourceKind === 'media-day') {
+    return { sourceKind: 'journal-day', sourceId: sourceId.replace(/^day:/, '') };
+  }
+  if (sourceKind === 'story-event') {
+    return { sourceKind: 'story-event', sourceId: sourceId.replace(/^event:/, '') };
+  }
+  if (sourceKind === 'phase-start') {
+    return {
+      sourceKind: 'story-phase',
+      sourceId: sourceId.replace(/^phase:/, '').replace(/:start$/, '')
+    };
+  }
+  return null;
+}
+
 export const resurfacingLookbackKindSchema = z.enum([
   'recent-day',
   'recent-two-days',
@@ -181,6 +205,8 @@ export const homePayloadSchema = z.object({
   activePhases: z.array(homeActivePhaseSchema).default([]),
   habits: homeHabitsSummarySchema,
   resurfacing: resurfacingCardPayloadSchema.nullable(),
+  // Optional while native clients and the server roll out independently.
+  resurfacingSuppressed: z.boolean().default(false),
   examples: firstLoadExamplesObjectSchema.extend({
     resurfacing: resurfacingCardPayloadSchema.nullable().default(null)
   }).default({
@@ -192,6 +218,14 @@ export const homePayloadSchema = z.object({
 });
 
 export const markResurfacingSeenSchema = z.object({
+  resurfacingKey: z.string().min(1),
+  sourceKind: resurfacingSourceKindSchema,
+  sourceId: z.string().min(1),
+  forDate: dateKeySchema
+});
+
+export const resurfacingSuppressionActionSchema = z.object({
+  action: z.enum(['dismiss', 'never']),
   resurfacingKey: z.string().min(1),
   sourceKind: resurfacingSourceKindSchema,
   sourceId: z.string().min(1),
@@ -214,3 +248,4 @@ export type ResurfacingCardPayload = z.infer<typeof resurfacingCardPayloadSchema
 export type ResurfacingCandidate = z.infer<typeof resurfacingCandidateSchema>;
 export type HomePayload = z.infer<typeof homePayloadSchema>;
 export type MarkResurfacingSeenInput = z.infer<typeof markResurfacingSeenSchema>;
+export type ResurfacingSuppressionAction = z.infer<typeof resurfacingSuppressionActionSchema>;

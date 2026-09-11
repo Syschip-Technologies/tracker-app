@@ -79,10 +79,11 @@ export async function upsertUserPreferences(
   patch: unknown
 ): Promise<{
   prefs: UserPreferences;
-  updatedAt: string;
+  updatedAt: string | null;
 }> {
   const parsedPatch = userPreferencesPatchSchema.parse(patch ?? {});
   const db = getDb();
+  const patchEntries = Object.entries(parsedPatch) as Array<[keyof UserPreferences, UserPreferences[keyof UserPreferences]]>;
   const row = await db
     .select()
     .from(userPreferencesTable)
@@ -94,6 +95,10 @@ export async function upsertUserPreferences(
     ? safeParsePrefs(row.prefs)
     : { ...DEFAULT_PREFERENCES };
 
+  if (!patchEntries.length) {
+    return { prefs: existingPrefs, updatedAt: row?.updatedAt ?? null };
+  }
+
   const merged = userPreferencesSchema.parse({
     ...existingPrefs,
     ...parsedPatch
@@ -102,15 +107,24 @@ export async function upsertUserPreferences(
   const updatedAt = nowIso();
   const payload = toPersistablePrefsPayload(rawExisting, merged);
 
-  // Dismissals are irreversible per account. Merge against the row at write time,
-  // so an older device snapshot or concurrent preferences write cannot restore examples.
-  let persistedPayload = sql`${payload}`;
-  for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
-    const path = `$.examplesDismissed.${key}`;
-    persistedPayload = sql`json_set(${persistedPayload}, ${path}, json(CASE
-      WHEN json_extract(${userPreferencesTable.prefs}, ${path}) = 1
-        OR ${merged.examplesDismissed[key] ? 1 : 0} = 1
-      THEN 'true' ELSE 'false' END))`;
+  // Apply only explicitly supplied top-level fields to the current row. This
+  // makes independent settings writes commute instead of replacing a newer row
+  // with the stale snapshot read above.
+  let persistedPayload = sql`${userPreferencesTable.prefs}`;
+  for (const [key, value] of patchEntries) {
+    if (key === 'examplesDismissed') continue;
+    persistedPayload = sql`json_set(${persistedPayload}, ${`$.${key}`}, json(${JSON.stringify(value)}))`;
+  }
+
+  // Example dismissals are irreversible per account and merge per child key.
+  if (parsedPatch.examplesDismissed) {
+    for (const key of ['journal', 'story', 'habits', 'resurfacing'] as const) {
+      const path = `$.examplesDismissed.${key}`;
+      persistedPayload = sql`json_set(${persistedPayload}, ${path}, json(CASE
+        WHEN json_extract(${userPreferencesTable.prefs}, ${path}) = 1
+          OR ${parsedPatch.examplesDismissed[key] ? 1 : 0} = 1
+        THEN 'true' ELSE 'false' END))`;
+    }
   }
 
   await db
@@ -123,7 +137,7 @@ export async function upsertUserPreferences(
     .onConflictDoUpdate({
       target: userPreferencesTable.userId,
       set: {
-        prefs: persistedPayload,
+        ...(patchEntries.length ? { prefs: persistedPayload } : {}),
         updatedAt
       }
     })

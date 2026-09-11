@@ -9,7 +9,7 @@ import {
   MOBILE_STORY_MEMORY_MARKER_SIZE_PX,
   MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX,
   MOBILE_STORY_SPINE_X,
-  MOBILE_STORY_YEAR_SLOT_HEIGHT_PX
+  mobileStoryYearSlotHeight
 } from '~~/lib/domain/storyMobileRibbons'
 
 const props = defineProps<{
@@ -56,7 +56,13 @@ const memoryMarkerStyle = {
       :data-story-row-key="row.key"
       :data-story-year="row.kind === 'year' || row.kind === 'chronology-marker' ? row.year : undefined"
       class="grid min-w-0 px-[var(--mobile-page-x)]"
-      :class="row.kind === 'year' ? 'h-0 min-h-0 overflow-hidden' : row.kind === 'chronology-marker' ? 'min-h-9' : row.kind === 'gap' ? 'min-h-6' : 'min-h-[68px] pb-2.5'"
+      :class="row.kind === 'year'
+        ? 'h-0 min-h-0 overflow-hidden'
+        : row.kind === 'chronology-marker'
+          ? (row.lanes.length ? 'min-h-[56px]' : 'min-h-9')
+          : row.kind === 'gap'
+            ? 'min-h-6'
+            : 'min-h-[68px] pb-2.5'"
       :style="rowStyle(row)"
     >
       <template v-if="row.kind === 'year'">
@@ -86,7 +92,7 @@ const memoryMarkerStyle = {
             :key="year"
             :data-story-year="year"
             class="block shrink-0"
-            :style="{ height: `${MOBILE_STORY_YEAR_SLOT_HEIGHT_PX}px` }"
+            :style="{ height: `${mobileStoryYearSlotHeight(row, year, birthDate, todayDate)}px` }"
           />
         </div>
         <div />
