@@ -1801,15 +1801,15 @@ onMounted(() => {
                   </button>
 
                   <!-- Details Rows -->
-                  <dl class="divide-y divide-default">
+                  <div class="divide-y divide-default">
                     <!-- Goal -->
                     <button
                       type="button"
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
                       @click="goToStep(3)"
                     >
-                      <dt class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Goal</dt>
-                      <dd class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ trackingSummary }}</dd>
+                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Goal</span>
+                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ trackingSummary }}</span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
@@ -1819,8 +1819,8 @@ onMounted(() => {
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
                       @click="goToStep(4)"
                     >
-                      <dt class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Blank days</dt>
-                      <dd class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ blankDaySummary }}</dd>
+                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Blank days</span>
+                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ blankDaySummary }}</span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
@@ -1830,8 +1830,8 @@ onMounted(() => {
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
                       @click="goToStep(4)"
                     >
-                      <dt class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Schedule</dt>
-                      <dd class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ scheduleSummary }}</dd>
+                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Schedule</span>
+                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ scheduleSummary }}</span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
 
@@ -1842,11 +1842,11 @@ onMounted(() => {
                       class="group flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
                       @click="goToStep(4)"
                     >
-                      <dt class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Apply changes</dt>
-                      <dd class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ applyScope === 'history' ? 'All existing entries' : 'From today onward' }}</dd>
+                      <span class="w-28 shrink-0 text-xs font-semibold text-muted sm:w-32">Apply changes</span>
+                      <span class="min-w-0 flex-1 text-sm font-semibold text-highlighted text-left break-words">{{ applyScope === 'history' ? 'All existing entries' : 'From today onward' }}</span>
                       <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed opacity-40 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
                     </button>
-                  </dl>
+                  </div>
                 </div>
               </section>
             </div>
