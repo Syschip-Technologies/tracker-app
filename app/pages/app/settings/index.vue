@@ -30,9 +30,10 @@ const confirmSignOut = async () => {
 </script>
 
 <template>
-  <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
+  <div class="mobile-settings-page flex min-h-0 flex-col">
     <MobileSettingsHeader title="Settings" />
-    <div class="min-h-full flex flex-col gap-5 px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
+    <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
+      <div class="flex min-h-full flex-col gap-5 px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
       <UButton
         :to="destination('/app/settings/profile')"
@@ -59,8 +60,9 @@ const confirmSignOut = async () => {
         <MobileListRow v-if="showNotifications" title="Notifications" icon="i-lucide-bell" icon-style="plain" :to="destination('/app/settings/notifications')" />
         <MobileListRow :title="isDemoMode ? 'Exit demo' : 'Sign out'" icon="i-lucide-log-out" icon-style="plain" destructive :trailing-icon="false" @click="signOutConfirmOpen = true" />
       </MobileRowGroup>
-    </div>
-  </MobileScrollSurface>
+      </div>
+    </MobileScrollSurface>
+  </div>
 
   <MobileConfirmDialog
     v-model:open="signOutConfirmOpen"

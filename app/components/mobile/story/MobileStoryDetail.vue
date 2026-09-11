@@ -271,15 +271,20 @@ async function shareCard() {
       </template>
     </div>
 
-    <MobileBottomSheet
+    <MobileFullscreenSurface
       v-model:open="sharePreviewOpen"
       title="Share card"
       header-tone="ledger"
-      :avoid-tab-bar="false"
-      :layer="120"
-      roomy-bottom
+      header-layout="centered-actions"
+      :header-style="detailHeaderStyle"
+      layer="raised"
     >
-      <div class="space-y-4 py-3">
+      <template #close>
+        <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to story details" @click="sharePreviewOpen = false" />
+      </template>
+      <template #done />
+
+      <div class="mobile-page mx-auto w-full max-w-lg space-y-4 py-4">
         <StoryShareCardPreview class="story-share-card-mobile-theme">
           <StoryShareCard :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" />
         </StoryShareCardPreview>
@@ -307,7 +312,7 @@ async function shareCard() {
           <UButton v-if="nativeShareSupported" color="primary" variant="solid" block icon="i-lucide-share-2" class="min-h-11 justify-center rounded-full" :loading="sharing || preparingCard" :disabled="exportBusy && !sharing" @click="shareCard">Share</UButton>
         </div>
       </template>
-    </MobileBottomSheet>
+    </MobileFullscreenSurface>
   </MobileFullscreenSurface>
 
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Story media" description="View photos and videos from this story." />

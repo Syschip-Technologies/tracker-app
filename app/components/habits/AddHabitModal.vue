@@ -1278,8 +1278,8 @@ onMounted(() => {
             />
           </header>
 
-          <main class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-            <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 py-5 sm:px-7 sm:py-6">
+          <main class="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div class="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-5 sm:px-7 sm:py-6">
               <section v-if="currentStep === 1" class="space-y-4">
                 <div class="space-y-5 rounded-md bg-elevated p-5 ring-1 ring-default">
                   <div class="space-y-2">
@@ -1851,7 +1851,7 @@ onMounted(() => {
               </section>
             </div>
 
-            <!-- Footer: scrolls with content, spans full width with border-t like header -->
+            <!-- Keep navigation stable while the active step owns any overflow. -->
             <footer class="mt-auto flex shrink-0 items-center justify-between border-t border-default bg-default px-5 py-4 sm:px-7 sm:py-5">
               <AppButton
                 v-if="currentStep > 1 && (!isEditMode || currentStep < 5)"
