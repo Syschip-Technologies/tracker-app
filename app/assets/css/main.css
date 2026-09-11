@@ -652,29 +652,6 @@ html:has(.mobile-app-frame) * {
   scrollbar-gutter: auto;
 }
 
-/* My Story owns a dedicated fast-scroll marker, so its document scroller must
-   never expose a second native thumb. Fixed overlays retain normal scrolling. */
-html.mobile-story-scrollbar-hidden,
-html.mobile-story-scrollbar-hidden body,
-html.mobile-story-scrollbar-hidden #__nuxt,
-html.mobile-story-scrollbar-hidden .mobile-app-frame,
-html.mobile-story-scrollbar-hidden .mobile-app-content,
-html.mobile-story-scrollbar-hidden .mobile-story-page {
-  scrollbar-width: none !important;
-  scrollbar-color: transparent transparent !important;
-}
-
-html.mobile-story-scrollbar-hidden::-webkit-scrollbar,
-html.mobile-story-scrollbar-hidden body::-webkit-scrollbar,
-html.mobile-story-scrollbar-hidden #__nuxt::-webkit-scrollbar,
-html.mobile-story-scrollbar-hidden .mobile-app-frame::-webkit-scrollbar,
-html.mobile-story-scrollbar-hidden .mobile-app-content::-webkit-scrollbar,
-html.mobile-story-scrollbar-hidden .mobile-story-page::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-}
-
 html.is-capacitor-android {
   --mobile-home-indicator-height: 0px;
 }
