@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { STORY_EXTRACTION_DEFAULT_MODEL } from './lib/domain/storyIngestionConfig'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -379,7 +380,7 @@ export default defineNuxtConfig({
     storyLifeSetup: {
       enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true',
       geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
-      model: 'gemini-2.5-flash',
+      model: STORY_EXTRACTION_DEFAULT_MODEL,
       globalDailyAttempts: 100
     },
     fcm: {

@@ -11,15 +11,11 @@ import type { StoryIngestionItem } from '../lib/domain/storyIngestion';
 
 type Price = { textInputPerMillion: number; outputPerMillion: number; verifiedAt: string; source: string };
 
-// Standard paid-tier prices verified against these official pages on 2026-09-07.
+// Standard paid-tier prices verified against these official pages on 2026-09-11.
 // Output rates include thinking tokens. Gemini 3.8 uses its introductory rate through 2026-12-31.
 const PRICING: Record<string, Price> = {
-  'gemini-2.5-flash': {
-    textInputPerMillion: 0.30, outputPerMillion: 2.50, verifiedAt: '2026-09-07',
-    source: 'https://ai.google.dev/gemini-api/docs/pricing'
-  },
   'gemini-3.8-flash': {
-    textInputPerMillion: 0.75, outputPerMillion: 3.75, verifiedAt: '2026-09-07',
+    textInputPerMillion: 0.75, outputPerMillion: 3.75, verifiedAt: '2026-09-11',
     source: 'https://ai.google.dev/gemini-api/docs/latest-model'
   }
 };
@@ -36,7 +32,7 @@ function printHelp() {
 
 Options:
   --run-paid-eval       Explicit opt-in flag required to make paid model calls
-  --model=<name>        gemini-2.5-flash, gemini-3.8-flash, or all (default)
+  --model=<name>        Model profile to evaluate (default: gemini-3.8-flash)
   --max-narratives=<N>  Positive number of narratives, at most 12 (default: 12)
   --max-spend=<USD>     Positive safety cap reserved before each request (default: 0.50)
   --help                Show this help
@@ -55,7 +51,7 @@ function parsePositiveNumber(raw: string | undefined, label: string, integer = f
 function parseArgs(): Options {
   const options: Options = {
     runPaidEval: false,
-    model: 'all',
+    model: 'gemini-3.8-flash',
     maxNarratives: 12,
     maxSpendUsd: 0.50,
     apiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || process.env.GEMINI_API_KEY || ''
@@ -70,7 +66,7 @@ function parseArgs(): Options {
     else fail(`unknown option ${arg}`);
   }
   if (options.maxNarratives > 12) fail('max-narratives cannot exceed the 12-case corpus');
-  if (options.model !== 'all' && !STORY_EXTRACTION_MODEL_PROFILES[options.model]) fail(`unknown model profile ${options.model}`);
+  if (!STORY_EXTRACTION_MODEL_PROFILES[options.model]) fail(`unknown model profile ${options.model}`);
   return options;
 }
 
@@ -128,7 +124,7 @@ async function run() {
 
   const corpus = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/life-setup-eval-corpus.json'), 'utf8'));
   const narratives = corpus.narratives.slice(0, options.maxNarratives);
-  const models = options.model === 'all' ? Object.keys(STORY_EXTRACTION_MODEL_PROFILES) : [options.model];
+  const models = [options.model];
   let estimatedSpend = 0;
   let reservedSpend = 0;
 
