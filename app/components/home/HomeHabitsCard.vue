@@ -14,9 +14,10 @@ type ResolutionTransition = {
   sourceBucket: SectionKey;
   sourceIndex: number;
   targetBucket: 'completed' | 'behind';
+  animationToken: number;
 };
 
-const COMPLETION_HANDOFF_MS = 1680;
+const COMPLETION_HANDOFF_MS = 1800;
 const prefersReducedMotion = () => import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const props = withDefaults(defineProps<{
@@ -156,7 +157,10 @@ watch(
     const previousMap = previousItemsById.value;
     for (const [habitId, transition] of Object.entries({ ...completionTransitions.value })) {
       const latest = nextItemsById[habitId];
-      if (!latest || latest.bucket !== transition.targetBucket) clearCompletionTransition(habitId);
+      const latestMotion = resolutionMotions[habitId];
+      if (!latest || (latestMotion && latestMotion.token > transition.animationToken)) {
+        clearCompletionTransition(habitId);
+      }
     }
 
     for (const completedItem of summary.completed) {
@@ -173,7 +177,8 @@ watch(
           item: completedItem,
           sourceBucket: previous.bucket,
           sourceIndex: previous.index,
-          targetBucket: 'completed'
+          targetBucket: 'completed',
+          animationToken
         }
       };
       usedResolutionTokens.set(completedItem.habitId, animationToken);
@@ -198,7 +203,8 @@ watch(
           item: behindItem,
           sourceBucket: previous.bucket,
           sourceIndex: previous.index,
-          targetBucket: 'behind'
+          targetBucket: 'behind',
+          animationToken
         }
       };
       usedResolutionTokens.set(behindItem.habitId, animationToken);
@@ -207,6 +213,15 @@ watch(
         clearCompletionTransition(behindItem.habitId);
       }, prefersReducedMotion() ? 0 : COMPLETION_HANDOFF_MS);
       completionTimeouts.set(behindItem.habitId, timeoutId);
+    }
+
+    for (const [habitId, transition] of Object.entries({ ...completionTransitions.value })) {
+      const latest = nextItemsById[habitId];
+      if (!latest || latest.bucket !== transition.targetBucket) continue;
+      completionTransitions.value = {
+        ...completionTransitions.value,
+        [habitId]: { ...transition, item: latest.item }
+      };
     }
 
     previousItemsById.value = nextItemsById;

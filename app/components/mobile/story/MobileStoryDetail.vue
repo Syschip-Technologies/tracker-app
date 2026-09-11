@@ -238,9 +238,47 @@ async function shareCard() {
         <p class="text-[11px] font-bold uppercase tracking-wider text-[color:var(--mobile-ledger-muted)]">Notes</p>
         <p class="mt-1.5 whitespace-pre-wrap text-[14px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
       </section>
+
+      <!-- Subtle CTA when both notes and media are empty -->
+      <template v-if="!readonly && !hasDescription && !hasMedia">
+        <div class="py-1">
+          <hr class="border-t border-[color:var(--mobile-ledger-border)]" aria-hidden="true">
+        </div>
+
+        <section class="rounded-md border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
+          <p class="text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
+            Add photos, videos, or notes to bring this {{ kind === 'phase' ? 'phase' : 'memory' }} to life.
+          </p>
+          <div class="mt-3 flex items-center justify-center gap-2.5">
+            <AppButton
+              tone="secondary"
+              size="sm"
+              icon="i-lucide-plus"
+              @click="emit('edit', 'media')"
+            >
+              Add media
+            </AppButton>
+            <AppButton
+              tone="secondary"
+              size="sm"
+              icon="i-lucide-plus"
+              @click="emit('edit', 'description')"
+            >
+              Add notes
+            </AppButton>
+          </div>
+        </section>
+      </template>
     </div>
 
-    <MobileBottomSheet v-model:open="sharePreviewOpen" title="Share card" description="Choose how your story will look, then save or share it." :layer="120" roomy-bottom>
+    <MobileBottomSheet
+      v-model:open="sharePreviewOpen"
+      title="Share card"
+      header-tone="ledger"
+      :avoid-tab-bar="false"
+      :layer="120"
+      roomy-bottom
+    >
       <div class="space-y-4 py-3">
         <StoryShareCardPreview class="story-share-card-mobile-theme">
           <StoryShareCard :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" />

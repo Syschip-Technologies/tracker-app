@@ -201,7 +201,10 @@ watch(
     const previousMap = previousItemsById.value
     for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
       const latest = nextItemsById[habitId]
-      if (!latest || latest.bucket !== transition.targetBucket) clearResolutionTransition(habitId)
+      const latestMotion = resolutionMotions[habitId]
+      if (!latest || (latestMotion && latestMotion.token > transition.animationToken)) {
+        clearResolutionTransition(habitId)
+      }
     }
     for (const section of sectionEntries) {
       for (const item of section.items) {
@@ -246,7 +249,7 @@ watch(
 
     for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
       const latest = nextItemsById[habitId]
-      if (!latest) continue
+      if (!latest || latest.bucket !== transition.targetBucket) continue
       resolutionTransitions.value = {
         ...resolutionTransitions.value,
         [habitId]: { ...transition, item: latest.item }
