@@ -226,7 +226,7 @@ onUnmounted(() => {
   >
     <AuthCard>
       <div v-if="validatingLink" class="flex flex-col items-center justify-center gap-3 py-10" role="status">
-        <UIcon name="i-lucide-loader-circle" class="size-7 animate-spin text-[var(--auth-accent)]" />
+        <UIcon name="i-lucide-loader-circle" class="size-7 animate-spin text-[var(--auth-primary)]" />
         <p class="text-sm text-[color:var(--auth-text-muted)]">Checking your reset link…</p>
       </div>
 

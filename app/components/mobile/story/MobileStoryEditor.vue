@@ -249,7 +249,7 @@ function save() {
           <MobileStoryCategoryPicker v-model="categoryId" :categories="categories" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" />
         </UFormField>
         <div ref="descriptionSection" class="mobile-story-editor-field-divider">
-          <UFormField label="Description">
+          <UFormField label="Notes">
             <UTextarea id="story-description" v-model="description" size="lg" :rows="3" autoresize :maxrows="10" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="kind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" />
           </UFormField>
         </div>

@@ -34,7 +34,7 @@ const todayDate = computed(() => todayKey())
 const memory = computed(() => props.kind === 'memory' ? props.item as StoryEvent | null : null)
 const phase = computed(() => props.kind === 'phase' ? props.item as StoryPhase | null : null)
 const title = computed(() => props.item?.title ?? '')
-const surfaceTitle = computed(() => props.kind === 'phase' ? 'Phase' : 'Memory')
+const surfaceTitle = computed(() => props.kind === 'phase' ? 'Life Phase' : 'Memory')
 const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dateLabel = computed(() => {
   if (memory.value) return dateFormatter.format(new Date(`${memory.value.eventDate}T00:00:00.000Z`))
@@ -201,7 +201,7 @@ async function shareCard() {
 </script>
 
 <template>
-  <MobileFullscreenSurface v-model:open="open" :title="title || surfaceTitle" header-tone="ledger" header-layout="centered-actions" :header-style="detailHeaderStyle" :footer-visible="false">
+  <MobileFullscreenSurface v-model:open="open" :title="surfaceTitle" header-tone="ledger" header-layout="centered-actions" :header-style="detailHeaderStyle" :footer-visible="false">
     <template #close>
       <UButton class="mobile-icon-button mobile-icon-button--header directional-chevron-button" color="neutral" variant="soft" size="xs" square icon="i-lucide-chevron-left" aria-label="Back to My Story" @click="open = false" />
     </template>
@@ -210,39 +210,33 @@ async function shareCard() {
         <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" :aria-label="`${surfaceTitle} actions`" />
       </UDropdownMenu>
     </template>
-    <template #content-header>
-      <section class="border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] px-[max(var(--mobile-page-x),var(--native-safe-area-left))] py-2.5 text-[color:var(--mobile-ledger-header-text)]" :style="detailHeaderStyle">
-        <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div class="flex min-w-0 items-center gap-2">
+
+    <div v-if="item" class="mobile-page space-y-4 py-4">
+      <!-- Story Title & Metadata Banner in Body -->
+      <section class="space-y-3">
+        <h1 class="font-display px-1 text-center text-lg font-bold tracking-tight text-[color:var(--mobile-ledger-heading)] text-balance [overflow-wrap:anywhere]">
+          {{ title }}
+        </h1>
+
+        <!-- Secondary detail header -->
+        <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-md border border-[color:var(--mobile-ledger-border)] bg-[var(--mobile-ledger-header)] px-3.5 py-2.5 text-[color:var(--mobile-ledger-header-text)] shadow-xs" :style="detailHeaderStyle">
+          <div class="flex min-w-0 items-center gap-2.5">
             <UIcon name="i-lucide-calendar-days" class="size-4 shrink-0 text-[color:var(--mobile-ledger-header-muted)]" aria-hidden="true" />
-            <div class="flex min-w-0 flex-col gap-1.5">
-              <span class="text-xs font-bold leading-none">{{ dateLabel }}</span>
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <span class="text-xs font-bold leading-snug">{{ dateLabel }}</span>
               <span v-if="phase && durationLabel" class="text-[11px] font-medium leading-none text-[color:var(--mobile-ledger-header-muted)]">{{ durationLabel }}</span>
             </div>
           </div>
-          <div class="ml-auto flex min-w-0 flex-col items-end gap-1.5 text-right">
-            <span class="text-[10px] font-bold uppercase leading-none tracking-wider text-[color:var(--mobile-ledger-header-muted)]">{{ surfaceTitle }}</span>
-            <span class="max-w-full text-xs font-bold leading-none text-[color:var(--mobile-ledger-header-text)]">{{ categoryLabel || 'Uncategorized' }}</span>
+          <div class="ml-auto flex min-w-0 items-center text-right">
+            <span class="max-w-full text-xs font-bold leading-snug text-[color:var(--mobile-ledger-header-text)]">{{ categoryLabel || 'Uncategorized' }}</span>
           </div>
         </div>
       </section>
-    </template>
 
-    <div v-if="item" class="mobile-page space-y-5 py-4">
       <MobileStoryDetailGallery v-if="hasMedia" :media="media" :title="title" @activate="openMedia" />
-      <section v-if="hasDescription" class="px-1">
-        <p class="mobile-section-label px-0 text-left">{{ kind === 'phase' ? 'About this phase' : 'Notes' }}</p>
-        <p class="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
-      </section>
-      <section v-if="!readonly && (!hasDescription || !hasMedia)" class="mobile-story-detail-invitation">
-        <div class="min-w-0">
-          <h2>{{ !hasDescription && !hasMedia ? `Bring this ${kind} to life` : hasMedia ? 'Add the story behind it' : 'Add photos or videos' }}</h2>
-          <p>{{ !hasDescription && !hasMedia ? 'A few details can make it easier to remember later.' : hasMedia ? 'Capture the details you want to remember.' : 'Give this story a visual anchor.' }}</p>
-        </div>
-        <div class="flex shrink-0 flex-wrap justify-end gap-2">
-          <UButton v-if="!hasDescription" color="neutral" variant="soft" size="sm" icon="i-lucide-align-left" @click="emit('edit', 'description')">Add notes</UButton>
-          <UButton v-if="!hasMedia" color="neutral" variant="soft" size="sm" icon="i-lucide-images" @click="emit('edit', 'media')">Add media</UButton>
-        </div>
+      <section v-if="hasDescription" class="rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3.5 shadow-xs">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-[color:var(--mobile-ledger-muted)]">Notes</p>
+        <p class="mt-1.5 whitespace-pre-wrap text-[14px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
       </section>
     </div>
 
@@ -282,8 +276,5 @@ async function shareCard() {
 </template>
 
 <style scoped>
-.mobile-story-detail-invitation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid var(--mobile-ledger-divider); padding: 18px 4px 2px; }
-.mobile-story-detail-invitation h2 { color: var(--mobile-ledger-heading); font-size: 15px; font-weight: 750; line-height: 1.25; }
-.mobile-story-detail-invitation p { margin-top: 4px; max-width: 34ch; color: var(--mobile-ledger-muted); font-size: 13px; line-height: 1.4; }
 .story-share-card-mobile-theme { --story-export-card-bg: var(--mobile-ledger-card); --story-export-heading: var(--mobile-ledger-heading); --story-export-text: var(--mobile-ledger-text); --story-export-muted: var(--mobile-ledger-muted); }
 </style>

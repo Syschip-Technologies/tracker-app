@@ -845,7 +845,7 @@ watch(
                 </div>
 
                 <div class="space-y-2">
-                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Description</label>
+                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
                   <UTextarea
                     v-model="description"
                     :rows="4"
