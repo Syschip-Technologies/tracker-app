@@ -542,9 +542,7 @@ onBeforeUnmount(() => {
 
         <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption line-clamp-3">{{ mediaCaption }}</p>
         <div class="mobile-today-resurfacing-export-brand" aria-hidden="true">
-          <span>Made with</span>
-          <img src="/icon-192.png" alt="" width="192" height="192">
-          <strong>All My Days</strong>
+          <AppExportBrand class="w-full" />
         </div>
       </article>
     </MobileLedgerCard>

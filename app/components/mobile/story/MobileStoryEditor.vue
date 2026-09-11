@@ -4,7 +4,7 @@ import { storyCategoryColorKey } from '~~/lib/domain/story'
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media'
 import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
-import type { MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
+import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -22,6 +22,7 @@ const props = withDefaults(defineProps<{
   saving?: boolean
   progress?: { current: number; total: number; failedMediaIds: string[] } | null
   error?: string | null
+  focusTarget?: MobileStoryEditorFocusTarget | null
 }>(), {
   item: null,
   defaultDate: '',
@@ -29,7 +30,8 @@ const props = withDefaults(defineProps<{
   defaultDescription: null,
   saving: false,
   progress: null,
-  error: null
+  error: null,
+  focusTarget: null
 })
 const emit = defineEmits<{ save: [payload: MobileStoryEditorSave] }>()
 
@@ -49,6 +51,8 @@ const categoryId = ref<string | null>(null)
 const description = ref('')
 const media = ref<DraftMedia[]>([])
 const mediaStrip = ref<HTMLElement | null>(null)
+const descriptionSection = ref<HTMLElement | null>(null)
+const mediaSection = ref<HTMLElement | null>(null)
 const initialSignature = ref('')
 const clientId = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -121,6 +125,18 @@ function resetDraft() {
 
 watch(open, isOpen => { if (isOpen) resetDraft() })
 watch(() => props.item?.id, () => { if (open.value) resetDraft() })
+watch(
+  [open, () => props.focusTarget, () => props.item?.id],
+  async ([isOpen, target]) => {
+    if (!isOpen || !target) return
+    await nextTick()
+    requestAnimationFrame(() => {
+      const element = target === 'description' ? descriptionSection.value : mediaSection.value
+      element?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  },
+  { flush: 'post' }
+)
 watch(ongoing, (isOngoing, wasOngoing) => {
   if (props.kind !== 'phase' || isOngoing === wasOngoing) return
   if (isOngoing) {
@@ -232,14 +248,14 @@ function save() {
         <UFormField label="Category">
           <MobileStoryCategoryPicker v-model="categoryId" :categories="categories" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" />
         </UFormField>
-        <div class="mobile-story-editor-field-divider">
+        <div ref="descriptionSection" class="mobile-story-editor-field-divider">
           <UFormField label="Description">
             <UTextarea id="story-description" v-model="description" size="lg" :rows="3" autoresize :maxrows="10" :maxlength="STORY_FORM_DESCRIPTION_MAX_LENGTH" :placeholder="kind === 'memory' ? 'What do you want to remember?' : 'What was this chapter of life about?'" class="w-full" />
           </UFormField>
         </div>
       </div>
 
-      <div class="mobile-story-editor-form-card">
+      <div ref="mediaSection" class="mobile-story-editor-form-card">
         <UFormField label="Photos and videos">
           <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="addFiles">
           <div ref="mediaStrip" class="flex gap-2 overflow-x-auto pb-1">
