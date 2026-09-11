@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3';
 import { useRuntimeConfig } from '#imports';
-import { resolveStoryIngestionConfig } from '~~/lib/domain/storyIngestionConfig';
+import { STORY_EXTRACTION_DEFAULT_MODEL, resolveStoryIngestionConfig } from '~~/lib/domain/storyIngestionConfig';
 
 export function getStoryIngestionConfig(event?: H3Event) {
   let raw: Record<string, unknown> = {};
@@ -25,7 +25,7 @@ export function getStoryIngestionConfig(event?: H3Event) {
       ?? process.env.NUXT_STORY_LIFE_SETUP_ENABLED
       ?? false);
 
-  const model = (raw.model as string) || 'gemini-2.5-flash';
+  const model = (raw.model as string) || STORY_EXTRACTION_DEFAULT_MODEL;
 
   return resolveStoryIngestionConfig({
     ...raw,

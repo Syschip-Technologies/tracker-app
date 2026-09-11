@@ -269,16 +269,12 @@ test('provider enablement is fail-closed, off-by-default, and parses boolean run
   assert.equal(resolveStoryIngestionConfig({ enabled: false, geminiApiKey: 'secret' }).enabled, false);
   assert.equal(resolveStoryIngestionConfig({ enabled: 'false', geminiApiKey: 'secret' }).enabled, false);
   // Enabled with API key and valid baseline model is true
-  assert.equal(resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-2.5-flash' }).enabled, true);
   assert.equal(resolveStoryIngestionConfig({ enabled: 'true', geminiApiKey: 'secret', model: 'gemini-3.8-flash' }).enabled, true);
   assert.equal(resolveStoryIngestionConfig({ enabled: '1', geminiApiKey: 'secret' }).enabled, true);
   // Rejects untested latest models
   assert.equal(resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-latest' }).enabled, false);
 
   // Model profiles
-  const config25 = resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-2.5-flash' });
-  assert.deepEqual(config25.extractor.profile.thinkingConfig, { thinkingBudget: 0 });
-
   const config38 = resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-3.8-flash' });
   assert.deepEqual(config38.extractor.profile.thinkingConfig, { thinkingLevel: 'low' });
 
@@ -795,7 +791,7 @@ test('production extractor counts source separately and accepts a normal five-mi
     source: { kind: 'life_setup_audio', bytes: new Uint8Array([1, 2, 3]), mimeType: 'audio/mp4' },
     categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
     config: {
-      apiKey: 'test-key', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      apiKey: 'test-key', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async (url, init) => {
         requests.push({ url: String(url), body: JSON.parse(String(init?.body)) });
         return Response.json(responses.shift());
@@ -820,7 +816,7 @@ test('production provider adapter bounds responses and sanitizes provider failur
   const privateSource = 'my private employer and address';
   await assert.rejects(extractStoryDraft({
     source: { kind: 'life_setup_text', text: privateSource }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
-    config: { apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000, requestFetch: async () => new Response('provider exposed private payload', { status: 429 }) }
+    config: { apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000, requestFetch: async () => new Response('provider exposed private payload', { status: 429 }) }
   }), (reason: any) => {
     assert.equal(reason?.statusCode, 429);
     assert.equal(reason?.data?.code, 'provider_quota');
@@ -833,7 +829,7 @@ test('production provider adapter bounds responses and sanitizes provider failur
   await assert.rejects(extractStoryDraft({
     source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
     config: {
-      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async () => request++ === 0
         ? Response.json({ totalTokens: 8 })
         : new Response(new Uint8Array(1024 * 1024 + 1)),
@@ -848,7 +844,7 @@ test('production provider adapter shares one deadline, does not retry, and class
   await assert.rejects(extractStoryDraft({
     source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
     config: {
-      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 5,
+      apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 5,
       requestFetch: async (_url, init) => {
         calls += 1;
         if (calls === 1) return Response.json({ totalTokens: 8 });
@@ -865,7 +861,7 @@ test('production provider adapter shares one deadline, does not retry, and class
     await assert.rejects(extractStoryDraft({
       source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: [], existing: { phases: [], events: [] }, currentDate: '2026-09-07',
       config: {
-        apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+        apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
         requestFetch: async () => Response.json(request++ === 0 ? { totalTokens: 8 } : { candidates: [{ finishReason }] })
       }
     }), (reason: any) => reason?.data?.code === expectedCode);
@@ -883,7 +879,7 @@ test('production extraction prompt keeps bounded context and an allowed-issue st
     source: { kind: 'life_setup_text', text: 'I moved in 2020.' }, categories: categories as any,
     existing: { phases: [], events: [] }, currentDate: '2026-09-07',
     config: {
-      apiKey: 'secret', model: 'gemini-2.5-flash', timeoutMs: 1000,
+      apiKey: 'secret', model: 'gemini-3.8-flash', timeoutMs: 1000,
       requestFetch: async (_url, init) => {
         requests.push(JSON.parse(String(init?.body)));
         return Response.json(requests.length === 1 ? { totalTokens: 8 } : {

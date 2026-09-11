@@ -9,11 +9,10 @@ import {
   type StoryIngestionItem,
   type StoryIngestionSourceKind
 } from '~~/lib/domain/storyIngestion';
-import { STORY_EXTRACTION_MODEL_PROFILES, type StoryExtractionModelProfile } from '~~/lib/domain/storyIngestionConfig';
+import { STORY_EXTRACTION_DEFAULT_MODEL, STORY_EXTRACTION_MODEL_PROFILES, type StoryExtractionModelProfile } from '~~/lib/domain/storyIngestionConfig';
 import { projectStoryDate, storyDateInputSchema, storyDatePossibleBounds } from '~~/lib/domain/storyDates';
 
 export const STORY_EXTRACTION_PROMPT_VERSION = 'life-setup-v1';
-export const STORY_EXTRACTION_DEFAULT_MODEL = 'gemini-2.5-flash';
 export const STORY_EXTRACTION_ALLOWED_AUDIO_TYPES = new Set([
   'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/aac', 'audio/webm', 'audio/ogg'
 ]);
@@ -326,7 +325,7 @@ export async function extractStoryDraft(args: {
     if (!Number.isFinite(sourceTokens) || sourceTokens <= 0 || sourceTokens > maxTokens) {
       throw createError({ statusCode: 413, statusMessage: 'What you shared is too large to process', data: { code: 'token_limit' } });
     }
-    const profile = args.config.profile ?? (STORY_EXTRACTION_MODEL_PROFILES[args.config.model] ?? STORY_EXTRACTION_MODEL_PROFILES['gemini-2.5-flash']);
+    const profile = args.config.profile ?? (STORY_EXTRACTION_MODEL_PROFILES[args.config.model] ?? STORY_EXTRACTION_MODEL_PROFILES[STORY_EXTRACTION_DEFAULT_MODEL]);
     const generated = await providerPost(args.config, 'generateContent', {
       contents,
       generationConfig: {
