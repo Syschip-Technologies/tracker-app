@@ -21,7 +21,16 @@ async function waitForRequiredImages(root: HTMLElement) {
         image.addEventListener('error', () => finish(new Error('A required image could not be loaded.')), { once: true })
       })
     }
-    await image.decode?.()
+    try {
+      await image.decode?.()
+    } catch {
+      // Chromium/WebView can reject decode() for an image whose pixels have
+      // already loaded successfully. Natural dimensions are the authoritative
+      // readiness check for the DOM export that follows.
+      if (image.naturalWidth < 1 || image.naturalHeight < 1) {
+        throw new Error('A required image could not be loaded.')
+      }
+    }
     if (image.naturalWidth < 1 || image.naturalHeight < 1) throw new Error('A required image could not be loaded.')
   }))
 }

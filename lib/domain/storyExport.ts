@@ -2,6 +2,7 @@ import type { StoryEventMediaItem } from './story'
 import { storyMediaAspectRatio, storyMediaOrientation } from './storyMediaLayout'
 
 export type StoryExportCoverMode = 'fill' | 'full' | 'hidden'
+export type StoryExportNoteSize = 'small' | 'medium' | 'large'
 export const STORY_EXPORT_EXCERPT_MAX_LENGTH = 420
 
 function normalizeStoryExportNotes(value: string | null | undefined) {
