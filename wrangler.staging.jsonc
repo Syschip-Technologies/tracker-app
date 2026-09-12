@@ -15,11 +15,14 @@
   "vars": {
     "NUXT_PUBLIC_APP_ENV": "preview",
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
-    "NUXT_PUBLIC_SENTRY_DSN": ""
+    "NUXT_PUBLIC_SENTRY_DSN": "",
+    "NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED": "false",
+    "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false"
   },
 
   "compatibility_date": "2025-04-25",
   "compatibility_flags": ["nodejs_compat"],
+  "triggers": { "crons": ["* * * * *", "0 * * * *"] },
 
   "d1_databases": [
     {

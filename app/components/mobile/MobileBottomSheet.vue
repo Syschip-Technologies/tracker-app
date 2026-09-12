@@ -31,7 +31,7 @@ const { visible: keyboardVisible } = useNativeKeyboardState()
 const nativePlatform = getCapacitorNativePlatform()
 const gestureSurface = ref<HTMLElement | null>(null)
 let pendingOutsideDismissal = false
-let outsideDismissTimer: ReturnType<typeof window.setTimeout> | undefined
+let outsideDismissTimer: number | undefined
 let outsideClickListener: ((event: MouseEvent) => void) | undefined
 
 const clearOutsideDismissal = () => {

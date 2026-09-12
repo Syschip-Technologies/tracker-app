@@ -4,10 +4,12 @@ import { z } from 'zod';
 import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { projectStoryDate, storyDateInputSchema, storyDateValueFromProjection, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 import { storySwatchColorValue } from '~~/app/utils/storyUi';
+import { todayKey } from '~/utils/dates';
 
 const appApi = useAppApi();
 const runtimeConfig = useRuntimeConfig();
@@ -22,6 +24,8 @@ type DraftMediaFile = {
 type EventFormPayload = {
   title: string;
   eventDate: string;
+  eventDatePrecision: StoryDatePrecision;
+  eventDateApproximate: boolean;
   categoryId: string | null;
   colorKey: string;
   description: string | null;
@@ -47,6 +51,8 @@ const emit = defineEmits<{
     create?: {
       title: string;
       eventDate: string;
+      eventDatePrecision: StoryDatePrecision;
+      eventDateApproximate: boolean;
       categoryId: string | null;
       colorKey: string;
       description: string | null;
@@ -54,6 +60,8 @@ const emit = defineEmits<{
     patch?: {
       title?: string;
       eventDate?: string;
+      eventDatePrecision?: StoryDatePrecision;
+      eventDateApproximate?: boolean;
       categoryId?: string | null;
       colorKey?: string;
       description?: string | null;
@@ -72,10 +80,13 @@ const open = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value)
 });
-const { weekStartsOn, storyCategories } = useUserPreferences();
+const { storyCategories } = useUserPreferences();
 
 const title = ref('');
 const eventDate = ref('');
+const eventDatePrecision = ref<StoryDatePrecision>('day');
+const eventDateApproximate = ref(false);
+const eventDateInput = ref<StoryDateInput | null>(null);
 const categoryId = ref<string | null>(null);
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
@@ -161,6 +172,8 @@ const eventPayloadSignature = (payload: EventFormPayload | null) => (
     ? JSON.stringify([
         payload.title,
         payload.eventDate,
+        payload.eventDatePrecision,
+        payload.eventDateApproximate,
         payload.categoryId,
         payload.colorKey,
         payload.description
@@ -259,6 +272,9 @@ watch(
     if (props.mode === 'edit' && props.event) {
       title.value = props.event.title;
       eventDate.value = props.event.eventDate;
+      eventDatePrecision.value = props.event.eventDatePrecision;
+      eventDateApproximate.value = props.event.eventDateApproximate;
+      eventDateInput.value = { value: storyDateValueFromProjection(props.event.eventDate, props.event.eventDatePrecision), precision: props.event.eventDatePrecision, approximate: props.event.eventDateApproximate };
       categoryId.value = props.event.categoryId ?? null;
       description.value = props.event.description ?? '';
       queueMicrotask(() => {
@@ -270,6 +286,9 @@ watch(
 
     title.value = props.defaultDraft?.title?.trim() ?? '';
     eventDate.value = props.defaultDraft?.eventDate ?? props.defaultDate ?? '';
+    eventDatePrecision.value = 'day';
+    eventDateApproximate.value = false;
+    eventDateInput.value = eventDate.value ? { value: eventDate.value, precision: 'day', approximate: false } : null;
     categoryId.value = null;
     description.value = props.defaultDraft?.description?.trim() ?? '';
     queueMicrotask(() => {
@@ -285,7 +304,6 @@ const schema = z.object({
 });
 
 const titleInvalid = computed(() => didAttemptSubmit.value && title.value.trim().length === 0);
-const dateInvalid = computed(() => didAttemptSubmit.value && !dateKeySchema.safeParse(eventDate.value).success);
 
 const onFilesPicked = (event: Event) => {
   const input = event.target as HTMLInputElement;
@@ -625,6 +643,11 @@ const discardPhoneDraft = async () => {
 };
 
 function buildEventPayload(): EventFormPayload | null {
+  const dateInput = storyDateInputSchema.safeParse(eventDateInput.value);
+  if (!dateInput.success) return null;
+  eventDate.value = projectStoryDate(dateInput.data, 'event');
+  eventDatePrecision.value = dateInput.data.precision;
+  eventDateApproximate.value = dateInput.data.approximate;
   const parsed = schema.safeParse({
     title: title.value.trim(),
     eventDate: eventDate.value
@@ -634,6 +657,8 @@ function buildEventPayload(): EventFormPayload | null {
   return {
     title: parsed.data.title,
     eventDate: parsed.data.eventDate,
+    eventDatePrecision: eventDatePrecision.value,
+    eventDateApproximate: eventDateApproximate.value,
     categoryId: categoryId.value,
     colorKey: resolveColorKey(),
     description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
@@ -760,7 +785,7 @@ watch(
 );
 
 watch(
-  [title, eventDate, categoryId, description],
+  [title, eventDateInput, categoryId, description],
   () => queueEventAutosave()
 );
 </script>
@@ -822,17 +847,7 @@ watch(
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Date</label>
-                    <DatePopoverPicker
-                      v-model="eventDate"
-                      :week-starts-on="weekStartsOn"
-                      size="md"
-                      trigger-class="w-full"
-                      input-variant="ghost"
-                      input-class="h-10 min-h-10"
-                      input-ui-base-class="h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none transition-colors hover:bg-muted/20 focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30"
-                      :invalid="dateInvalid"
-                      aria-label="Select date"
-                    />
+                    <StorySetupDateField v-model="eventDateInput" label="Date" :allow-unknown="false" :max-date="todayKey()" />
                   </div>
                   <div class="space-y-2">
                     <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Category</label>

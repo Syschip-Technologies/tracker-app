@@ -9,23 +9,35 @@ import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonC
 type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
 definePageMeta({
-  layout: false
+  layout: false,
+  middleware: 'guest'
 });
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 const session = useSupabaseSession();
-const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap();
+const {
+  ready: authBootstrapReady,
+  resolving: authResolving,
+  ssrPending,
+  serviceUnavailable
+} = useAuthBootstrap();
 const route = useRoute();
+const accountDeletionConfirmed = computed(() => route.query.accountDeleted === '1');
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const { email: authDraftEmail, rememberEmail } = useAuthDraft();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
+const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
 
 const nativeOAuthCompleting = ref(false);
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
 const shouldHoldLoginScreen = computed(() => {
   if (nativeOAuthCompleting.value) {
+    return true;
+  }
+
+  if (authResolving.value || ssrPending.value) {
     return true;
   }
 
@@ -36,27 +48,17 @@ const shouldHoldLoginScreen = computed(() => {
   return isNativeRuntime.value && (!!user.value || !!session.value);
 });
 
-watch([user, session], () => {
-  if (!authBootstrapReady.value) {
+watch([authBootstrapReady, user, session], ([ready]) => {
+  if (!import.meta.client) {
     return;
   }
 
-  if (isCapacitorNativeRuntime() && nativeOAuthCompleting.value) {
-    return;
-  }
-
-  if (user.value || session.value) {
-    navigateTo('/app', { replace: true });
-  }
-}, { immediate: true });
-
-watch(authBootstrapReady, (ready) => {
   if (isCapacitorNativeRuntime() && nativeOAuthCompleting.value) {
     return;
   }
 
   if (ready && (user.value || session.value)) {
-    navigateTo('/app', { replace: true });
+    void navigateTo(authRedirectTarget.value, { replace: true });
   }
 }, { immediate: true });
 
@@ -202,7 +204,7 @@ const finishNativeAuthSuccess = async () => {
   await closeNativeBrowser();
   // Give the native browser dismissal and WebView paint a short transition beat.
   await wait(180);
-  await navigateTo('/app', { replace: true });
+  await navigateTo(authRedirectTarget.value, { replace: true });
 };
 
 const handleNativeAuthCallback = async (url: string) => {
@@ -281,7 +283,7 @@ const handleOAuthResult = (payload?: { type?: string; status?: string; message?:
   }
 
   if (payload.status === 'success') {
-    navigateTo('/app', { replace: true });
+    void navigateTo(authRedirectTarget.value, { replace: true });
   } else if (payload.status === 'error' && payload.message) {
     error.value = payload.message;
   } else {
@@ -457,7 +459,7 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
 
     if (signInError) throw signInError;
 
-    await navigateTo('/app', { replace: true });
+    await navigateTo(authRedirectTarget.value, { replace: true });
   } catch (err) {
     error.value = normalizeAuthError(err, 'Failed to sign in');
   } finally {
@@ -479,12 +481,24 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
 
     const { email, password } = parsed.data;
 
+    const confirmationUrl = new URL('/confirm', window.location.origin);
+    confirmationUrl.searchParams.set('source', 'signup');
+    if (authRedirectTarget.value !== '/app') {
+      confirmationUrl.searchParams.set('redirect', authRedirectTarget.value);
+    }
+    const confirmationQuery = {
+      source: 'signup',
+      ...(authRedirectTarget.value !== '/app'
+        ? { redirect: authRedirectTarget.value }
+        : {})
+    };
+
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
         // Include a source flag so our confirmation page can render the signup variant
-        emailRedirectTo: `${window.location.origin}/confirm?source=signup`,
+        emailRedirectTo: confirmationUrl.toString(),
       },
     });
 
@@ -497,18 +511,18 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
       } catch (storageError) {
         console.warn('Failed to store pending verification email', storageError)
       }
-      await navigateTo({ path: '/confirm', query: { source: 'signup' } })
+      await navigateTo({ path: '/confirm', query: confirmationQuery })
       return
     }
 
     // Auto-confirmed (rare). Route straight to the app.
     if (signUpData?.user?.email_confirmed_at) {
-      await navigateTo('/app', { replace: true })
+      await navigateTo(authRedirectTarget.value, { replace: true })
       return
     }
 
     // Fallback: navigate to verification page
-    await navigateTo({ path: '/confirm', query: { source: 'signup' } })
+    await navigateTo({ path: '/confirm', query: confirmationQuery })
   } catch (err) {
     error.value = normalizeAuthError(err, 'Failed to sign up');
   } finally {
@@ -547,7 +561,13 @@ const handleGoogleSignIn = async () => {
     // In popup-based OAuth, mark the callback as a popup flow so the
     // confirmation page can immediately postMessage + close the window
     // without navigating to /app inside the popup.
-    const redirectTo = `${window.location.origin}/confirm?flow=oauth&popup=1`;
+    const callbackUrl = new URL('/confirm', window.location.origin);
+    callbackUrl.searchParams.set('flow', 'oauth');
+    callbackUrl.searchParams.set('popup', '1');
+    if (authRedirectTarget.value !== '/app') {
+      callbackUrl.searchParams.set('redirect', authRedirectTarget.value);
+    }
+    const redirectTo = callbackUrl.toString();
     const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -702,6 +722,14 @@ watch(activeTab, () => {
         variant="subtle"
         title="Authentication is temporarily unavailable"
         :description="authServiceUnavailableMessage"
+      />
+      <UAlert
+        v-if="accountDeletionConfirmed"
+        color="success"
+        variant="subtle"
+        icon="i-lucide-circle-check"
+        title="Account deletion started"
+        description="You have been signed out. Your account is no longer accessible, and permanent cleanup will continue safely in the background."
       />
       <UAlert
         v-if="error"

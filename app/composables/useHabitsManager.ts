@@ -48,6 +48,7 @@ export function useHabitsManager() {
   }
 
   const removeHabit = async (id: string) => { await api.deleteHabit(id) }
+  const restoreHabit = async (id: string) => await api.setArchived(id, null)
 
-  return { isOpen, open, close, toggle, activeHabits, archivedHabits, addHabit, updateHabit, reorderHabits, removeHabit }
+  return { isOpen, open, close, toggle, activeHabits, archivedHabits, addHabit, updateHabit, reorderHabits, removeHabit, restoreHabit }
 }

@@ -16,7 +16,7 @@ fi
 REPO_ROOT="$INTEGRATION_ROOT"
 cd "$REPO_ROOT"
 
-SLOTS=(w1 w2 w3 w4 w5)
+SLOTS=(w1 w2 w3 w4 w5 w6)
 
 SLOT_BASE="${SLOT_BASE:-"$REPO_ROOT/_slots"}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
@@ -35,7 +35,7 @@ GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 # Example reasoning effort values: "low", "medium", "high"
 AGENT_PLANNER_MODEL_DEFAULT="gpt-5.6-sol"
 AGENT_WORKER_MODEL_DEFAULT="gpt-5.6-sol"
-AGENT_PLANNER_REASONING_EFFORT_DEFAULT="medium"
+AGENT_PLANNER_REASONING_EFFORT_DEFAULT="high"
 AGENT_WORKER_REASONING_EFFORT_DEFAULT="high"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -204,6 +204,7 @@ slot_port() {
     w3) echo "3103" ;;
     w4) echo "3104" ;;
     w5) echo "3105" ;;
+    w6) echo "3106" ;;
     *) echo "" ;;
   esac
 }
@@ -333,6 +334,9 @@ EOF
 write_slot_override() {
   local slot="$1"
   local ticket_file="$2"
+  local execution_mode="${3:-standard}"
+  [[ "$execution_mode" == "standard" || "$execution_mode" == "goal" ]] \
+    || die "Invalid worker execution mode: $execution_mode"
   local slot_home="$CODEX_HOME_ROOT/$slot"
   local port base_url artifacts_dir pw_profile_dir
   port="$(slot_port "$slot")"
@@ -347,51 +351,52 @@ write_slot_override() {
   local tid
   tid="$(basename "$ticket_file" | grep -Eo '^T[0-9]{4}' || true)"
   local pw_out_dir="$OPS_DIR/artifacts/$slot/pw-cli/${tid:-unknown}"
+  local execution_guidance
+  if [[ "$execution_mode" == "goal" ]]; then
+    execution_guidance="$(cat <<'EOF'
+- Goal mode: continue autonomously across turns until the ticket implementation is complete.
+- Complete the goal only when every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Do not guess when a product decision or external prerequisite is required.
+EOF
+)"
+  else
+    execution_guidance="$(cat <<'EOF'
+- Standard mode: complete the implementation and proportionate ticket-scoped checks in the current turn where feasible.
+- Do not stop after analysis or a plan; diagnose and correct known ticket-scoped failures before reporting.
+EOF
+)"
+  fi
 
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
 
-You are a Worker agent running inside worktree slot: $slot
+You are the Worker in isolated clone slot $slot.
 
-## First reads (do once per slot session)
-- Read \`STRUCTURE.md\` once as a navigation map; update it only if architectural ownership, routing, or persistence boundaries change.
-- Follow \`AGENTS.override.md\` for philosophy, rules, and last-step checks.
-
-## Your ticket
-- Ticket file (MUST read first): $ticket_file
+## Assignment
+- Read \`STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\` and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
+- Ticket (read before editing): $ticket_file
+- Execution mode: $execution_mode
+$execution_guidance
 
 ## Runtime
 - PORT=$port
 - BASE_URL=$base_url
-- Playwright CLI session name: $slot
-- Playwright CLI slot profile: $pw_profile_dir
-- Playwright CLI artifact dir (screenshots / notes): $pw_out_dir
+- Dev log: $OPS_DIR/dev_logs/$slot.log
+- Playwright session/profile: $slot / $pw_profile_dir
+- Playwright artifacts: $pw_out_dir
 
-## Definition of done
-- Non-UI tickets: \`./scripts/gate\` passes.
-- UI tickets: the implementation follows \`DESIGN.md\` and the relevant platform supplement and satisfies the ticket acceptance criteria. Browser verification is required only when the ticket or user explicitly requests it.
-- Optional (only if the ticket explicitly requires it): \`pnpm -s gate <ticket> --ui-check --base-url "<slot base url>"\` passes.
+## Working contract
+- Inspect the relevant implementation, callers, tests, and conventions before editing. Resolve assumptions from the codebase; ask only when a decision would materially change behavior.
+- Prefer the smallest coherent production change. Preserve unrelated work and existing web/mobile contracts unless the ticket changes them.
+- Test in proportion to risk. Run focused checks during implementation, fix failures caused by the change, and state any check not run.
+- Do not use browser/Playwright to judge UI formatting or iterate on visual design; follow the deterministic checks in the relevant design documents. Browser checks remain appropriate for browser/runtime errors, interaction behavior, or when the user explicitly requests them.
+- Do not run landing operations (\`pnpm -s gate\`, sync, or PR) until the user explicitly requests the end process or that specific operation.
+- Never merge directly to \`dev\`; land through a PR.
 
- ## Rules
-- Never merge to dev directly. Always open a PR.
-- Prefer repo scripts over ad-hoc commands.
-
-## During development turns (not landing)
-- Make a clear, complete plan first. Implement step by step rigorously to completion. Time is not a limitation; a robust and professional working implementation matters.
-- Do NOT run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) unless the user explicitly asks for end process / landing steps (or explicitly asks you to run gates).
-- For frontend work, read \`DESIGN.md\` and only the relevant platform supplement when those rules are not already in context. Browser/Playwright verification remains user- or ticket-gated; when requested, use a bounded inspection and confirmation pass rather than an open-ended loop.
-
- ## End process (run only when the user says the ticket is ready to land)
- 1) Sync: \`./scripts/agent sync $slot\`
-    - If there are conflicts: resolve the simple ones, but if the correct resolution is ambiguous, stop and ask the user.
-
-2) Verify
-   - Run \`pnpm -s gate\`.
-   - Start the runtime, inspect logs, or use Playwright only when the ticket or user explicitly requires those checks. For requested visual verification, use at most one batched correction pass and one confirmation pass.
-
-3) Open PR: \`./scripts/agent pr $slot\`
-
-4) Report back: post a concise summary + the PR link and ask the user to review/merge. Mention runtime URLs or artifacts only when they were part of the requested verification.
+## End process (only when requested)
+1. Run \`./scripts/agent sync $slot\`; resolve clear conflicts and ask if resolution is ambiguous.
+2. Run \`pnpm -s gate\`, diagnose failures, and rerun until green or genuinely blocked.
+3. Run requested runtime or UI checks, then \`./scripts/agent pr $slot\`.
+4. Report the PR, files changed, verification results, decisions, and remaining risks concisely.
 EOF
 }
 
@@ -400,29 +405,33 @@ usage() {
 Usage:
   ./scripts/agent init
   ./scripts/agent plan <ui|api|ui+api> "Title..."
-  ./scripts/agent start-worker <T0001> [w1..w5]
-  ./scripts/agent start <w1..w5> <T0001>
-  ./scripts/agent dev <root|w1..w5> [--force]
-  ./scripts/agent mobile <w1..w5> [android-live|android-connect|android-bundled|status] [api-origin]
-  ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]
-  ./scripts/agent new-session <planner|w1..w5>
-  ./scripts/agent new <planner|w1..w5>
-  ./scripts/agent resume <planner|w1..w5>
-  ./scripts/agent r <planner|w1..w5>
+  ./scripts/agent start-worker <T0001> [w1..w6] [--goal]
+  ./scripts/agent start <w1..w6> <T0001> [--goal]
+  ./scripts/agent dev <root|w1..w6> [--force]
+  ./scripts/agent mobile <w1..w6> [android-live|android-connect|android-bundled|status] [api-origin]
+  ./scripts/agent mobile-gate-android <root|w1..w6> [api-origin]
+  ./scripts/agent new-session <planner|w1..w6>
+  ./scripts/agent new <planner|w1..w6>
+  ./scripts/agent resume <planner|w1..w6>
+  ./scripts/agent r <planner|w1..w6>
   ./scripts/agent resume-planner
   ./scripts/agent sync-config
-  ./scripts/agent sync <w1..w5>
-  ./scripts/agent pr <w1..w5>
-  ./scripts/agent pw-open <root|w1..w5> [/app|/app/...]
-  ./scripts/agent pw <root|w1..w5> <playwright-cli command...>
-  ./scripts/agent pw-close <root|w1..w5|all>
-  ./scripts/agent pw-login <root|w1..w5>
-  ./scripts/agent pw-reset <root|w1..w5>
-  ./scripts/agent pw-auth --login [root|w1..w5]
-  ./scripts/agent pw-auth --reset <root|w1..w5>
-  ./scripts/agent pw-auth --status [root|w1..w5|all]
+  ./scripts/agent sync <w1..w6>
+  ./scripts/agent pr <w1..w6>
+  ./scripts/agent pw-open <root|w1..w6> [/app|/app/...]
+  ./scripts/agent pw <root|w1..w6> <playwright-cli command...>
+  ./scripts/agent pw-close <root|w1..w6|all>
+  ./scripts/agent pw-login <root|w1..w6>
+  ./scripts/agent pw-reset <root|w1..w6>
+  ./scripts/agent pw-auth --login [root|w1..w6]
+  ./scripts/agent pw-auth --reset <root|w1..w6>
+  ./scripts/agent pw-auth --status [root|w1..w6|all]
   ./scripts/agent pw-install [chromium|firefox|webkit]
   ./scripts/agent status
+
+Worker modes:
+  Standard is the default. Add --goal for a long-running ticket with clear,
+  verifiable completion criteria that may require autonomous work across turns.
 
 Env:
   SLOT_BASE=$SLOT_BASE
@@ -578,10 +587,28 @@ EOF
 
 cmd_start_worker() {
   need git
-  local tid="${1:-}"
-  local slot="${2:-}"
-  [[ -n "$tid" ]] || die "Usage: ./scripts/agent start-worker <T0001> [w1..w5]"
-  [[ "$tid" =~ ^T[0-9]{4}$ ]] || die "Invalid ticket id: $tid"
+  local tid=""
+  local slot=""
+  local execution_mode="standard"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --goal)
+        [[ "$execution_mode" == "standard" ]] || die "--goal specified more than once."
+        execution_mode="goal"
+        ;;
+      T[0-9][0-9][0-9][0-9])
+        [[ -z "$tid" ]] || die "Ticket specified more than once."
+        tid="$1"
+        ;;
+      w[1-6])
+        [[ -z "$slot" ]] || die "Slot specified more than once."
+        slot="$1"
+        ;;
+      *) die "Usage: ./scripts/agent start-worker <T0001> [w1..w6] [--goal]" ;;
+    esac
+    shift
+  done
+  [[ -n "$tid" ]] || die "Usage: ./scripts/agent start-worker <T0001> [w1..w6] [--goal]"
 
   # Ensure ticket exists (Planner may reserve ids without creating ticket files).
   resolve_ticket_file "$tid" >/dev/null
@@ -607,7 +634,7 @@ cmd_start_worker() {
   fi
 
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
-  [[ -d "$SLOT_BASE/$slot" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
+  [[ -d "$SLOT_BASE/$slot" ]] || die "Slot clone $slot does not exist. Run: ./scripts/agent init"
 
   persist_ticket_slot "$tid" "$slot"
 
@@ -618,14 +645,19 @@ cmd_start_worker() {
   cache_root="$wt_path/.cache"
   cache_xdg="$cache_root/xdg"
 
-  # Ensure worktree-local caches and disable jiti FS cache to avoid EACCES when node_modules is shared/symlinked.
-  run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; echo \"== slot: sanity ==\"; echo \"slot=$slot ticket=$tid\"; echo \"path=$wt_path\"; git -C \"$wt_path\" --no-pager log -1 --oneline 2>/dev/null || true; echo \"tsconfig: vueCompilerOptions\"; grep -nE \"vueCompilerOptions|globalTypesPath\" \"$wt_path/tsconfig.json\" 2>/dev/null || true; echo; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\""
+  # Keep caches slot-local and disable jiti FS cache to avoid cross-clone contention.
+  local start_mode_arg=""
+  if [[ "$execution_mode" == "goal" ]]; then
+    start_mode_arg=" --goal"
+    title="${title}-goal"
+  fi
+  run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; echo \"== slot: sanity ==\"; echo \"slot=$slot ticket=$tid mode=$execution_mode\"; echo \"path=$wt_path\"; git -C \"$wt_path\" --no-pager log -1 --oneline 2>/dev/null || true; echo \"tsconfig: vueCompilerOptions\"; grep -nE \"vueCompilerOptions|globalTypesPath\" \"$wt_path/tsconfig.json\" 2>/dev/null || true; echo; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\"$start_mode_arg"
 
   # Keep the window open even if the worker process exits immediately (so failures are visible).
   local window_cmd
   window_cmd="$run_cmd; rc=\$?; echo; echo \"Worker exited (code=\$rc).\"; read -r -p \"Press Enter to close...\" _"
 
-  echo "Launching worker in new terminal: $slot ($tid)"
+  echo "Launching worker in new terminal: $slot ($tid, $execution_mode mode)"
   if ! open_in_new_terminal "$title" "$window_cmd"; then
     echo ""
     echo "Could not auto-open a terminal window."
@@ -659,13 +691,19 @@ cmd_sync_config() {
 cmd_init() {
   need git
   need ln
+  need pnpm
   mkdir -p "$SLOT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$OPS_DIR/dev_logs" "$CODEX_HOME_ROOT"
   mkdir -p "$TICKETS_DIR"
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
 
   local base
-  base="$(base_ref)"
+  base="$(base_branch)"
   git fetch origin --prune >/dev/null 2>&1 || true
+  git show-ref --verify --quiet "refs/remotes/origin/$base" || die "Missing origin/$base. Push/set the base branch on origin before creating clone slots."
+
+  local remote_url
+  remote_url="$(git config --get remote.origin.url 2>/dev/null || true)"
+  [[ -n "$remote_url" ]] || die "Missing remote.origin.url. Independent clone slots require an origin remote for sync and PR."
 
   for s in "${SLOTS[@]}"; do
     local path="$SLOT_BASE/$s"
@@ -677,26 +715,35 @@ cmd_init() {
     strip_playwright_mcp_config "$slot_home/config.toml"
     mkdir -p "$PLAYWRIGHT_CLI_PROFILE_ROOT" "$(playwright_cli_profile_dir root)" "$(playwright_cli_profile_dir "$s")" "$OPS_DIR/artifacts/$s/pw-cli" >/dev/null 2>&1 || true
     if [[ -d "$path" ]]; then
-      echo "OK: $s exists at $path"
+      [[ -d "$path/.git" ]] || die "Slot path exists but is not an independent clone: $path"
+      echo "OK: $s clone exists at $path"
     else
-      echo "Creating worktree $s at $path (branch $slot_branch) from $base"
-      git worktree add -b "$slot_branch" "$path" "$base" >/dev/null
+      echo "Creating independent clone $s at $path (branch $slot_branch from origin/$base)"
+      git clone --branch "$base" "$remote_url" "$path" >/dev/null
+      git -C "$path" fetch origin --prune >/dev/null 2>&1 || true
+      git -C "$path" checkout -B "$slot_branch" "origin/$base" >/dev/null
     fi
 
-    # Share node_modules from integration checkout to avoid repeated installs per slot.
-    # This keeps UI tooling usable immediately in every slot.
+    # Each slot needs its own dependency tree. pnpm shares package contents through
+    # its configured external store, while local node_modules keeps slot resolution isolated.
     ensure_slot_env_files "$path"
 
-    if [[ -d "$REPO_ROOT/node_modules" && ! -e "$path/node_modules" ]]; then
-      ln -s "$REPO_ROOT/node_modules" "$path/node_modules"
-      echo "Linked node_modules for $s"
+    if [[ -L "$path/node_modules" ]]; then
+      rm -f "$path/node_modules"
+      echo "Removed shared node_modules link for $s"
+    fi
+
+    if [[ ! -d "$path/node_modules" ]]; then
+      echo "Installing dependencies for $s"
+      (cd "$path" && pnpm install --frozen-lockfile)
     fi
 
     if slot_tid="$(resolve_slot_ticket "$s" 2>/dev/null || true)" && [[ -n "$slot_tid" ]]; then
       local slot_ticket_file
-      slot_ticket_file="$(resolve_ticket_file "$slot_tid" 2>/dev/null || true)"
-      if [[ -n "$slot_ticket_file" ]]; then
+      if slot_ticket_file="$(resolve_ticket_file "$slot_tid" 2>/dev/null)"; then
         write_slot_override "$s" "$slot_ticket_file"
+      else
+        echo "WARN: Could not refresh $s override for mapped ticket $slot_tid; continuing initialization." >&2
       fi
     elif [[ -f "$slot_home/AGENTS.override.md" ]]; then
       # Refresh existing overrides even if slot->ticket mapping is missing.
@@ -708,6 +755,8 @@ cmd_init() {
         write_slot_override "$s" "$existing_ticket_file"
       fi
     fi
+    # Optional override refresh must never terminate provisioning of later slots.
+    true
   done
 
   if ! ls "$OPS_DIR/playwright-browsers" 2>/dev/null | grep -qiE '^chromium-'; then
@@ -778,8 +827,9 @@ If this is a UI (or ui+api) ticket:
   - Include a Playwright CLI verification checklist only when the user explicitly requests browser verification.
   - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate $tid --ui-check --base-url http://127.0.0.1:31XX\`.
 
-After you write the ticket file, immediately launch a Worker in a new terminal by running:
-- \`./scripts/agent start-worker $tid\`
+After writing the ticket, launch its Worker in a new terminal:
+- Default: \`./scripts/agent start-worker $tid\`
+- Use \`./scripts/agent start-worker $tid --goal\` only for a long-running migration, refactor, or debugging task with clear acceptance criteria and a verifiable stopping condition.
 
 EOF
   )
@@ -808,8 +858,21 @@ cmd_start() {
   need git
   need codex
   local slot="${1:-}"; local tid="${2:-}"
-  [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w5> <T0001>"
+  [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w6> <T0001> [--goal]"
+  shift 2
+  local execution_mode="standard"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --goal)
+        [[ "$execution_mode" == "standard" ]] || die "--goal specified more than once."
+        execution_mode="goal"
+        ;;
+      *) die "Usage: ./scripts/agent start <w1..w6> <T0001> [--goal]" ;;
+    esac
+    shift
+  done
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
+  [[ "$tid" =~ ^T[0-9]{4}$ ]] || die "Invalid ticket id: $tid"
 
   local model
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
@@ -821,7 +884,7 @@ cmd_start() {
   local ticket_file wt_path base branch
   ticket_file="$(resolve_ticket_file "$tid")"
   wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
+  [[ -d "$wt_path" ]] || die "Slot clone $slot does not exist. Run: ./scripts/agent init"
 
   # Slots are isolated clones. Always base ticket branches on the remote base branch
   # to avoid using a stale local `dev` in the slot clone.
@@ -842,7 +905,7 @@ cmd_start() {
   # Note: we DO NOT auto-sync the base branch on worker start.
   # Keep the start path fast; do sync at the end-process (or if the worker detects it is behind).
 
-  # Worktree slots do not include untracked/ignored files from the integration checkout.
+  # Slot clones do not include untracked/ignored files from the integration checkout.
   # Ensure agent instruction files exist in the slot checkout.
   if [[ -f "$REPO_ROOT/AGENTS.override.md" && ! -f "$wt_path/AGENTS.override.md" ]]; then
     cp "$REPO_ROOT/AGENTS.override.md" "$wt_path/AGENTS.override.md" 2>/dev/null || true
@@ -852,7 +915,7 @@ cmd_start() {
   fi
   ensure_slot_env_files "$wt_path"
 
-  write_slot_override "$slot" "$ticket_file"
+  write_slot_override "$slot" "$ticket_file" "$execution_mode"
 
   local port
   port="$(slot_port "$slot")"
@@ -884,41 +947,39 @@ cmd_start() {
   echo ""
   echo "Launching Codex Worker..."
 
-  # Ensure Codex (and any commands it runs) inherit worktree-safe cache settings.
-  # This avoids jiti trying to write into shared/symlinked node_modules caches (EACCES).
+  # Ensure Codex (and any commands it runs) inherit slot-local cache settings.
+  # Keep Jiti cache writes local to the slot so worker processes stay isolated.
   local cache_xdg
   cache_xdg="$wt_path/.cache/xdg"
   mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
 
   local worker_prompt
-  worker_prompt=$(
-    cat <<EOF
+  if [[ "$execution_mode" == "goal" ]]; then
+    worker_prompt="/goal Implement ticket $tid by reading and following $ticket_file, STRUCTURE.md, AGENTS.override.md, and the worker override. Continue until every acceptance criterion is satisfied and proportionate ticket-scoped checks pass. Keep the change scoped, production-ready, and free of known regressions. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run the landing gate, sync, or open a PR until the user requests the end process. Stop and ask rather than inventing a materially ambiguous product or architecture decision."
+  else
+    worker_prompt=$(
+      cat <<EOF
 You are the Worker for ticket $tid.
 
-First, read \`STRUCTURE.md\` once as a navigation map and follow \`AGENTS.override.md\`. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
-Then open and follow the ticket file:
+Read \`STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\`, the worker override, and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries:
 
 $ticket_file
 
-Make a clear, complete plan. Implement step by step rigorously to completion. Time is not a limitation; a robust and professional working implementation matters.
-
-Do NOT run \`pnpm -s gate\` yet. Only run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) when the user explicitly asks to land the ticket (end process), or explicitly asks you to run gates.
-
-For frontend work, follow \`DESIGN.md\` and only the relevant \`DESIGN_WEB.md\` or \`DESIGN_MOBILE.md\`. Do not start a dev server or browser/Playwright verification unless the ticket or user explicitly requests it. When visual verification is requested, use one bounded inspection pass, batch the corrections, and use at most one confirmation pass.
-
-  Do NOT merge to dev. When the user says the ticket is ready to land, follow the End process from your Worker override:
-  - \`./scripts/agent sync <slot>\`
-  - \`pnpm -s gate\` (and optionally \`pnpm -s gate <ticket> --ui-check --base-url "$base_url"\`)
-  - \`./scripts/agent pr <slot>\`
+Execute the ticket now. Inspect before editing, make the smallest coherent production change, run proportionate focused checks, and correct ticket-scoped failures. For UI formatting, follow deterministic design-document checks rather than browser/Playwright inspection; reserve browser checks for runtime or interaction defects unless the user requests them. Do not run landing operations until requested.
 
 EOF
-  )
+    )
+  fi
+  local codex_mode_args=()
+  if [[ "$execution_mode" == "goal" ]]; then
+    codex_mode_args=(--enable goals)
+  fi
   if is_valid_reasoning_effort "$effort"; then
     CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path" "$worker_prompt"
+      codex "${codex_mode_args[@]}" -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path" "$worker_prompt"
   else
     CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-      codex -m "$model" --cd "$wt_path" "$worker_prompt"
+      codex "${codex_mode_args[@]}" -m "$model" --cd "$wt_path" "$worker_prompt"
   fi
 }
 
@@ -930,13 +991,13 @@ cmd_dev() {
     case "$1" in
       --force|-f) force=1 ;;
       *)
-        [[ -z "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w5> [--force]"
+        [[ -z "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w6> [--force]"
         target="$1"
         ;;
     esac
     shift
   done
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w5> [--force]"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent dev <root|w1..w6> [--force]"
 
   local wt_path port base_url dev_log_file title
   if [[ "$target" == "root" ]]; then
@@ -948,7 +1009,7 @@ cmd_dev() {
   else
     [[ " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid dev target. Use: root or ${SLOTS[*]}"
     wt_path="$SLOT_BASE/$target"
-    [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+    [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
     ensure_slot_env_files "$wt_path"
     port="$(slot_port "$target")"
     [[ -n "$port" ]] || die "Invalid slot: $target"
@@ -1400,7 +1461,6 @@ mobile_start_or_reuse_dev_server() {
   local base_url="$4"
   local phone_base_url="$5"
   local dev_log_file="$6"
-  local adb="$7"
 
   if dev_server_running "$port" "$base_url"; then
     if mobile_dev_server_matches_api_origin "$port" "$phone_base_url"; then
@@ -1478,6 +1538,12 @@ pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
     return 1
   fi
 
+  local waited=0
+  while ! dev_server_running "$port" "$base_url" && [[ "$waited" -lt 30 ]]; do
+    sleep 2
+    waited=$((waited + 2))
+  done
+
   mobile_note_dev_server_status "$port" "$base_url" "$dev_log_file"
 }
 
@@ -1485,12 +1551,12 @@ cmd_mobile() {
   local slot="${1:-}"
   local mode="${2:-android-live}"
   local bundled_api_origin="${3:-${NUXT_PUBLIC_MOBILE_API_ORIGIN:-https://preview.allmydays.co}}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w5> [android-live|android-connect|android-bundled|status] [api-origin]"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent mobile <w1..w6> [android-live|android-connect|android-bundled|status] [api-origin]"
   [[ "$mode" == "android-live" || "$mode" == "android-connect" || "$mode" == "android-bundled" || "$mode" == "status" ]] || die "Unsupported mobile mode: $mode (supported: android-live, android-connect, android-bundled, status)"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid mobile slot. Use: ${SLOTS[*]}"
 
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
   if [[ "$mode" == "android-live" || "$mode" == "android-bundled" ]]; then
     need pnpm
     ensure_slot_env_files "$wt_path"
@@ -1517,7 +1583,7 @@ cmd_mobile() {
   adb="$(android_adb_path)"
 
   if [[ "$mode" == "android-live" ]]; then
-    mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file" "$adb"
+    mobile_start_or_reuse_dev_server "$slot" "$wt_path" "$port" "$base_url" "$phone_base_url" "$dev_log_file"
   fi
 
   echo "Using adb: $adb"
@@ -1552,7 +1618,7 @@ cmd_mobile() {
         export CAPACITOR_DEV_SERVER_URL="$phone_base_url"
         export NUXT_PUBLIC_MOBILE_API_ORIGIN="$phone_base_url"
         if [[ ! -f .output/public/index.html ]]; then
-          echo "Generating the missing Capacitor web shell for this clean worktree..."
+          echo "Generating the missing Capacitor web shell for this clean slot clone..."
           pnpm mobile:generate
         fi
         pnpm exec cap sync android
@@ -1633,7 +1699,7 @@ cmd_mobile_gate_android() {
   local target="${1:-}"
   local api_origin="${2:-${MOBILE_GATE_API_ORIGIN:-https://preview.allmydays.co}}"
   local package_name="co.allmydays.app"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent mobile-gate-android <root|w1..w5> [api-origin]"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent mobile-gate-android <root|w1..w6> [api-origin]"
   [[ "$target" == "root" || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: root or ${SLOTS[*]}"
 
   api_origin="${api_origin%/}"
@@ -1644,7 +1710,7 @@ cmd_mobile_gate_android() {
     wt_path="$REPO_ROOT"
   else
     wt_path="$SLOT_BASE/$target"
-    [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+    [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
     ensure_slot_env_files "$wt_path"
   fi
 
@@ -1785,7 +1851,7 @@ NODE
 cmd_new_session() {
   need codex
   local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent new-session <planner|w1..w5>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent new-session <planner|w1..w6>"
 
   if [[ "$target" == "planner" ]]; then
     write_planner_override
@@ -1804,7 +1870,7 @@ cmd_new_session() {
 
   [[ " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: planner or ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$target"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
   ensure_slot_env_files "$wt_path"
   bootstrap_codex_home "$CODEX_HOME_ROOT/$target"
   strip_playwright_mcp_config "$CODEX_HOME_ROOT/$target/config.toml"
@@ -1828,14 +1894,14 @@ cmd_new_session() {
 cmd_resume() {
   need codex
   local slot="${1:-}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <planner|w1..w5>"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <planner|w1..w6>"
   if [[ "$slot" == "planner" ]]; then
     cmd_resume_planner
     return
   fi
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
   local model effort
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
@@ -1877,10 +1943,10 @@ cmd_resume_planner() {
 cmd_sync() {
   need git
   local slot="${1:-}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent sync <w1..w5>"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent sync <w1..w6>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
 
   local base
   base="$(base_branch)"
@@ -1909,11 +1975,11 @@ cmd_sync() {
 cmd_pr() {
   need git
   local slot="${1:-}"
-  [[ -n "$slot" ]] || die "Usage: ./scripts/agent pr <w1..w5>"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent pr <w1..w6>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
 
   local wt_path="$SLOT_BASE/$slot"
-  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  [[ -d "$wt_path" ]] || die "Missing slot clone: $wt_path"
 
   local branch base
   branch="$(git -C "$wt_path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
@@ -1972,13 +2038,13 @@ cmd_pw_auth() {
 
 cmd_pw_login() {
   local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-login <root|w1..w5>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-login <root|w1..w6>"
   bash "$REPO_ROOT/scripts/pw-auth" --login "$target"
 }
 
 cmd_pw_reset() {
   local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-reset <root|w1..w5>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-reset <root|w1..w6>"
   bash "$REPO_ROOT/scripts/pw-auth" --reset "$target"
 }
 
@@ -1990,7 +2056,7 @@ cmd_pw() {
   need playwright-cli
   local target="${1:-}"
   shift || true
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw <root|w1..w5> <playwright-cli command...>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw <root|w1..w6> <playwright-cli command...>"
   [[ "$target" == "root" || " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid target. Use: root or ${SLOTS[*]}"
   [[ $# -gt 0 ]] || die "Missing playwright-cli command."
   playwright-cli -s="$target" "$@"
@@ -1999,7 +2065,7 @@ cmd_pw() {
 cmd_pw_close() {
   need playwright-cli
   local target="${1:-}"
-  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-close <root|w1..w5|all>"
+  [[ -n "$target" ]] || die "Usage: ./scripts/agent pw-close <root|w1..w6|all>"
   if [[ "$target" == "all" ]]; then
     playwright-cli close-all
     return

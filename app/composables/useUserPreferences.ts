@@ -885,13 +885,14 @@ export function useUserPreferences() {
     window.addEventListener('online', retryPendingPreferences);
     document.addEventListener('visibilitychange', refreshWhenActive);
     window.addEventListener('storage', syncFromAnotherTab);
-    nuxtApp.hook('app:beforeUnmount', () => {
+    const removeBrowserSyncListeners = () => {
       cancelScheduledPersist();
       window.removeEventListener('focus', refreshWhenActive);
       window.removeEventListener('online', retryPendingPreferences);
       document.removeEventListener('visibilitychange', refreshWhenActive);
       window.removeEventListener('storage', syncFromAnotherTab);
-    });
+    };
+    import.meta.hot?.dispose(removeBrowserSyncListeners);
   }
 
   if (shouldAttachSideEffects) {
@@ -1312,6 +1313,11 @@ export function useUserPreferences() {
     void persistNow();
   };
 
+  const dismissLifeSetup = () => {
+    if (state.value.lifeSetupDismissed) return;
+    state.value = { ...state.value, lifeSetupDismissed: true };
+  };
+
   const persistNow = async (patch?: Partial<UserPreferences>) => {
     if (!import.meta.client) return false;
     cancelScheduledPersist();
@@ -1408,6 +1414,7 @@ export function useUserPreferences() {
     dailyReminderEnabled: computed(() => state.value.dailyReminderEnabled),
     dailyReminderTime: computed(() => state.value.dailyReminderTime),
     examplesDismissed: computed(() => state.value.examplesDismissed),
+    lifeSetupDismissed: computed(() => state.value.lifeSetupDismissed),
     examplesFirstLoadedDate: computed(() => state.value.examplesFirstLoadedDate ?? todayDateKey),
     // neutralColor removed
     hydrated: computed(() => isHydrated.value),
@@ -1417,6 +1424,7 @@ export function useUserPreferences() {
     lastSyncedAt: computed(() => manualUpdatedAt.value),
     refresh: loadFromServer,
     persistNow,
+    dismissLifeSetup,
     setDisplayName,
     setMode,
     setJournalLayout,

@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3';
 import { createError, deleteCookie, getHeader, parseCookies, setResponseHeader } from 'h3';
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
+import { requireActiveAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
 
 type AuthMeta = {
   userId: string;
@@ -42,6 +43,15 @@ function isSupabaseSessionParseError(error: unknown): boolean {
   );
 }
 
+function isInvalidSupabaseSessionError(error: unknown): boolean {
+  const code = String((error as any)?.code ?? '');
+  const message = String((error as any)?.statusMessage ?? (error as any)?.message ?? '');
+  return (
+    /refresh_token_(?:already_used|not_found)/i.test(code) ||
+    /invalid refresh token|refresh token.*(?:already used|not found)|auth session missing/i.test(message)
+  );
+}
+
 function clearSupabaseAuthCookies(event: H3Event) {
   const cookies = parseCookies(event);
   for (const name of Object.keys(cookies)) {
@@ -73,13 +83,25 @@ async function getValidatedBearerUserId(event: H3Event): Promise<string | null> 
   return data.user.id;
 }
 
-export async function requireUserId(event: H3Event, options: { allowDemo?: boolean } = {}) {
+export async function requireUserId(event: H3Event, options: { allowDemo?: boolean; allowDeleting?: boolean } = {}) {
   const allowDemo = options.allowDemo !== false;
+
+  // Explicit bearer authority must not be blocked by a stale ambient SSR cookie.
+  // This also avoids refresh-token rotation races for client-triggered API calls.
+  const bearerUserId = await getValidatedBearerUserId(event);
+  if (bearerUserId) {
+    setRequestAuth(event, { userId: bearerUserId, source: 'supabase', isDemo: false });
+    if (!options.allowDeleting) {
+      await requireActiveAccountLifecycle(bearerUserId, async () => true);
+    }
+    return bearerUserId;
+  }
+
   let claims: unknown = null;
   try {
     claims = await serverSupabaseUser(event);
   } catch (error) {
-    if (isSupabaseSessionParseError(error)) {
+    if (isSupabaseSessionParseError(error) || isInvalidSupabaseSessionError(error)) {
       clearSupabaseAuthCookies(event);
       claims = null;
     } else {
@@ -90,13 +112,14 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   const userId = supabaseUser?.sub ?? supabaseUser?.id ?? null;
   if (userId) {
     setRequestAuth(event, { userId, source: 'supabase', isDemo: false });
+    if (!options.allowDeleting) {
+      await requireActiveAccountLifecycle(userId, async () => {
+        const supabase = await serverSupabaseClient(event);
+        const { data, error } = await supabase.auth.getUser();
+        return !error && data.user?.id === userId;
+      });
+    }
     return userId as string;
-  }
-
-  const bearerUserId = await getValidatedBearerUserId(event);
-  if (bearerUserId) {
-    setRequestAuth(event, { userId: bearerUserId, source: 'supabase', isDemo: false });
-    return bearerUserId;
   }
 
   if (allowDemo) {
@@ -112,6 +135,21 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   }
 
   throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
+}
+
+/** Provider-verified account creation time for acquisition eligibility. Failure is
+ * intentionally represented as null so unknown-age accounts never receive it. */
+export async function getVerifiedAccountCreatedAt(event: H3Event, expectedUserId: string) {
+  try {
+    const supabase = await serverSupabaseClient(event);
+    const token = getBearerToken(event) ?? undefined;
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || data.user?.id !== expectedUserId || !data.user.created_at) return null;
+    const timestamp = Date.parse(data.user.created_at);
+    return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function isDemoRequest(event: H3Event): Promise<boolean> {

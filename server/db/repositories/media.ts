@@ -1,9 +1,11 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { createError } from 'h3';
-import { getDb } from '~~/server/db/client';
-import { dayHabits, dayMedia, days, media, storyEventMedia, storyEventMediaDrafts, storyPhaseMedia } from '~~/server/db/schema';
+import { executeD1Batch, getDb } from '~~/server/db/client';
+import type { D1BatchStatement } from '~~/lib/database/d1Batch';
+import { dayHabits, dayMedia, days, media } from '~~/server/db/schema';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media';
+import { markOrphanMediaForDeletion, recordStoredMediaItem } from '~~/server/db/repositories/usage';
 
 const nowIso = () => new Date().toISOString();
 
@@ -66,6 +68,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
       createdAt: dayMedia.createdAt,
       originalContentType: media.originalContentType,
       originalFilename: media.originalFilename,
+      displayPathname: media.displayPathname,
       thumbContentType: media.thumbContentType,
       originalWidth: media.originalWidth,
       originalHeight: media.originalHeight,
@@ -83,6 +86,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
     createdAt: string;
     originalContentType: string;
     originalFilename: string | null;
+    displayPathname: string | null;
     thumbContentType: string;
     originalWidth: number | null;
     originalHeight: number | null;
@@ -101,7 +105,7 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
       originalContentType: row.originalContentType,
       originalFilename: row.originalFilename ?? null,
       thumbContentType: row.thumbContentType,
-      originalUrl: `/api/media/${row.id}`,
+      originalUrl: `/api/media/${row.id}/display`,
       thumbUrl: `/api/media/${row.id}/thumb`,
       width,
       height,
@@ -115,14 +119,20 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
 export type AttachDayMediaInput = {
   mediaId: string;
   mediaKind: MediaKind;
+  originalFidelity?: 'source-preserved' | 'legacy-stored';
   originalPathname: string;
+  displayPathname?: string | null;
   thumbPathname: string;
   originalContentType: string;
+  displayContentType?: string | null;
   thumbContentType: string;
   originalBytes?: number | null;
+  displayBytes?: number | null;
   thumbBytes?: number | null;
   originalWidth?: number | null;
   originalHeight?: number | null;
+  displayWidth?: number | null;
+  displayHeight?: number | null;
   thumbWidth?: number | null;
   thumbHeight?: number | null;
   durationMs?: number | null;
@@ -130,6 +140,49 @@ export type AttachDayMediaInput = {
   source: MediaSource;
   originalFilename?: string | null;
 };
+
+export function buildMediaAllocationStatement(
+  userId: string,
+  input: AttachDayMediaInput,
+  now: string
+): D1BatchStatement {
+  return {
+    sql: `INSERT INTO media
+      (user_id, id, media_kind, original_fidelity, original_pathname, display_pathname, thumb_pathname,
+       original_content_type, display_content_type, thumb_content_type, original_bytes, display_bytes, thumb_bytes,
+       original_width, original_height, display_width, display_height, thumb_width, thumb_height, duration_ms,
+      poster_time_ms, source, original_filename, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, id) DO NOTHING`,
+    params: [
+      userId,
+      input.mediaId,
+      input.mediaKind,
+      input.originalFidelity ?? 'source-preserved',
+      input.originalPathname,
+      input.displayPathname ?? null,
+      input.thumbPathname,
+      input.originalContentType,
+      input.displayContentType ?? null,
+      input.thumbContentType,
+      input.originalBytes ?? null,
+      input.displayBytes ?? null,
+      input.thumbBytes ?? null,
+      normalizeDimension(input.originalWidth),
+      normalizeDimension(input.originalHeight),
+      normalizeDimension(input.displayWidth),
+      normalizeDimension(input.displayHeight),
+      normalizeDimension(input.thumbWidth),
+      normalizeDimension(input.thumbHeight),
+      normalizeDuration(input.durationMs),
+      normalizeDuration(input.posterTimeMs),
+      input.source,
+      input.originalFilename ?? null,
+      now,
+      now
+    ]
+  };
+}
 
 export async function attachMediaToDay(userId: string, dayDate: string, input: AttachDayMediaInput) {
   const db = getDb();
@@ -163,61 +216,24 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
 
   const nextOrder = (maxRow?.maxOrder ?? -1) + 1;
 
-  await db.insert(media)
-    .values({
-      userId,
-      id: input.mediaId,
-      mediaKind: input.mediaKind,
-      originalPathname: input.originalPathname,
-      thumbPathname: input.thumbPathname,
-      originalContentType: input.originalContentType,
-      thumbContentType: input.thumbContentType,
-      originalBytes: input.originalBytes ?? null,
-      thumbBytes: input.thumbBytes ?? null,
-      originalWidth: normalizeDimension(input.originalWidth),
-      originalHeight: normalizeDimension(input.originalHeight),
-      thumbWidth: normalizeDimension(input.thumbWidth),
-      thumbHeight: normalizeDimension(input.thumbHeight),
-      durationMs: normalizeDuration(input.durationMs),
-      posterTimeMs: normalizeDuration(input.posterTimeMs),
-      source: input.source,
-      originalFilename: input.originalFilename ?? null,
-      createdAt: now,
-      updatedAt: now
-    })
-    .onConflictDoUpdate({
-      target: [media.userId, media.id],
-      set: {
-        mediaKind: input.mediaKind,
-        originalPathname: input.originalPathname,
-        thumbPathname: input.thumbPathname,
-        originalContentType: input.originalContentType,
-        thumbContentType: input.thumbContentType,
-        originalBytes: input.originalBytes ?? null,
-        thumbBytes: input.thumbBytes ?? null,
-        originalWidth: normalizeDimension(input.originalWidth),
-        originalHeight: normalizeDimension(input.originalHeight),
-        thumbWidth: normalizeDimension(input.thumbWidth),
-        thumbHeight: normalizeDimension(input.thumbHeight),
-        durationMs: normalizeDuration(input.durationMs),
-        posterTimeMs: normalizeDuration(input.posterTimeMs),
-        source: input.source,
-        originalFilename: input.originalFilename ?? null,
-        updatedAt: now
-      }
-    })
-    .run();
-
-  await db.insert(dayMedia)
-    .values({
-      userId,
-      dayDate,
-      mediaId: input.mediaId,
-      sortOrder: nextOrder,
-      createdAt: now
-    })
-    .onConflictDoNothing({ target: [dayMedia.userId, dayMedia.dayDate, dayMedia.mediaId] })
-    .run();
+  await recordStoredMediaItem({
+    userId,
+    mediaId: input.mediaId,
+    originalPathname: input.originalPathname,
+    originalBytes: input.originalBytes,
+    displayPathname: input.displayPathname,
+    displayBytes: input.displayBytes,
+    thumbPathname: input.thumbPathname,
+    thumbBytes: input.thumbBytes
+  });
+  await executeD1Batch([
+    buildMediaAllocationStatement(userId, input, now),
+    {
+      sql: `INSERT OR IGNORE INTO day_media (user_id, day_date, media_id, sort_order, created_at)
+        VALUES (?, ?, ?, ?, ?)`,
+      params: [userId, dayDate, input.mediaId, nextOrder, now]
+    }
+  ]);
 }
 
 export async function getMediaRow(userId: string, mediaId: string) {
@@ -289,43 +305,7 @@ export async function detachMediaFromDay(userId: string, dayDate: string, mediaI
     .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate), eq(dayMedia.mediaId, mediaId)))
     .run();
 
-  const stillReferenced = await db
-    .select({ id: dayMedia.mediaId })
-    .from(dayMedia)
-    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.mediaId, mediaId)))
-    .limit(1)
-    .get();
-  const typedStillReferenced = stillReferenced as { id: string } | undefined;
-
-  const stillReferencedByStoryEvent = await db
-    .select({ id: storyEventMedia.mediaId })
-    .from(storyEventMedia)
-    .where(and(eq(storyEventMedia.userId, userId), eq(storyEventMedia.mediaId, mediaId)))
-    .limit(1)
-    .get() as { id: string } | undefined;
-
-  const stillReferencedByStoryPhase = await db
-    .select({ id: storyPhaseMedia.mediaId })
-    .from(storyPhaseMedia)
-    .where(and(eq(storyPhaseMedia.userId, userId), eq(storyPhaseMedia.mediaId, mediaId)))
-    .limit(1)
-    .get() as { id: string } | undefined;
-
-  const stillReferencedByStoryDraft = await db
-    .select({ id: storyEventMediaDrafts.mediaId })
-    .from(storyEventMediaDrafts)
-    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.mediaId, mediaId)))
-    .limit(1)
-    .get() as { id: string } | undefined;
-
-  let deleted: { originalPathname: string; thumbPathname: string } | null = null;
-  if (!typedStillReferenced?.id && !stillReferencedByStoryEvent?.id && !stillReferencedByStoryPhase?.id && !stillReferencedByStoryDraft?.id) {
-    const existing = await getMediaRow(userId, mediaId);
-    if (existing) {
-      deleted = { originalPathname: existing.originalPathname, thumbPathname: existing.thumbPathname };
-    }
-    await db.delete(media).where(and(eq(media.userId, userId), eq(media.id, mediaId))).run();
-  }
+  const deleted = await markOrphanMediaForDeletion(userId, mediaId);
 
   await maybeDeleteEmptyDay(userId, dayDate);
 

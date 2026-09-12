@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { attachEventDraftMediaToEvent, attachEventDraftMediaToPhase } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { invalidateStoryCaches } from '~~/server/utils/storyCache';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const BodySchema = z.object({
   eventId: z.string().min(1).optional(),
   phaseId: z.string().min(1).optional()
-}).refine((value) => !!value.eventId !== !!value.phaseId, {
+}).strict().refine((value) => !!value.eventId !== !!value.phaseId, {
   message: 'Provide exactly one target id'
 });
 
@@ -20,7 +21,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid draft id' });
   }
 
-  const body = await readBody(event);
+  const body = await readBoundedJsonBody(event, 8 * 1024, 'Draft attachment request is too large');
   const { eventId, phaseId } = BodySchema.parse(body ?? {});
   const items = eventId
     ? await attachEventDraftMediaToEvent(userId, draftId, eventId)

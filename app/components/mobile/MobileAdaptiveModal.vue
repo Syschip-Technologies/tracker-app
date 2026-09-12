@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import type { ModalProps } from '@nuxt/ui'
+
+type ModalContentProps = NonNullable<ModalProps['content']> & {
+  style: Record<string, string>
+}
+
 const open = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{
@@ -122,7 +128,7 @@ const collapsedSurfaceHeight = computed(() => {
   const availableHeight = `max(0px, calc(${viewportBottom}px - ${keyboardViewportTop.value}px - ${props.keyboardTop} - 1px))`
   return `min(${props.collapsedHeight}, ${availableHeight})`
 })
-const contentProps = computed(() => {
+const contentProps = computed<ModalContentProps | undefined>(() => {
   if (surfaceExpanded.value) return undefined
 
   // Keep the sheet's line-derived height stable and anchor it to the visible

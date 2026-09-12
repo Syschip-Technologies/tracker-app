@@ -4,11 +4,13 @@ import { z } from 'zod';
 import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { projectStoryDate, storyDateInputSchema, storyDateValueFromProjection, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
 import { storySwatchColorValue } from '~~/app/utils/storyUi';
+import { todayKey } from '~/utils/dates';
 
 const appApi = useAppApi();
 const runtimeConfig = useRuntimeConfig();
@@ -23,7 +25,11 @@ type DraftMediaFile = {
 type PhaseFormPayload = {
   title: string;
   startDate: string;
+  startDatePrecision: StoryDatePrecision;
+  startDateApproximate: boolean;
   endDate: string | null;
+  endDatePrecision: StoryDatePrecision | null;
+  endDateApproximate: boolean;
   categoryId: string | null;
   colorKey: string;
   description: string | null;
@@ -53,8 +59,8 @@ const emit = defineEmits<{
   'update:open': [value: boolean];
   save: [payload: {
     id?: string;
-    create?: { title: string; startDate: string; endDate: string | null; categoryId: string | null; colorKey: string; description: string | null };
-    patch?: { title?: string; startDate?: string; endDate?: string | null; categoryId?: string | null; colorKey?: string; description?: string | null };
+    create?: PhaseFormPayload;
+    patch?: Partial<PhaseFormPayload>;
     addMediaFiles?: File[];
     phoneDraftId?: string | null;
     close?: boolean;
@@ -69,11 +75,17 @@ const open = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value)
 });
-const { weekStartsOn, storyCategories } = useUserPreferences();
+const { storyCategories } = useUserPreferences();
 
 const title = ref('');
 const startDate = ref('');
+const startDatePrecision = ref<StoryDatePrecision>('day');
+const startDateApproximate = ref(false);
 const endDate = ref<string>('');
+const endDatePrecision = ref<StoryDatePrecision>('day');
+const endDateApproximate = ref(false);
+const startDateInput = ref<StoryDateInput | null>(null);
+const endDateInput = ref<StoryDateInput | null>(null);
 const isOngoing = ref(false);
 const categoryId = ref<string | null>(null);
 const colorKey = ref('violet');
@@ -131,7 +143,11 @@ const phasePayloadSignature = (payload: PhaseFormPayload | null) => (
     ? JSON.stringify([
         payload.title,
         payload.startDate,
+        payload.startDatePrecision,
+        payload.startDateApproximate,
         payload.endDate,
+        payload.endDatePrecision,
+        payload.endDateApproximate,
         payload.categoryId,
         payload.colorKey,
         payload.description
@@ -241,6 +257,9 @@ const setAutoEndDateForStart = (startKey: string) => {
   if (!nextEndDate) return;
   isApplyingAutoEndDate = true;
   endDate.value = nextEndDate;
+  endDatePrecision.value = 'day';
+  endDateApproximate.value = false;
+  endDateInput.value = { value: nextEndDate, precision: 'day', approximate: false };
   lastAutoEndDate.value = nextEndDate;
   queueMicrotask(() => {
     isApplyingAutoEndDate = false;
@@ -268,6 +287,8 @@ watch(
     error.value = null;
     completedSave.value = false;
     lastEmittedPhaseSignature = null;
+    startDateInput.value = null;
+    endDateInput.value = null;
     clearDraftFiles();
     liveMedia.value = null;
     const targetId = props.mode === 'edit' ? props.phase?.id ?? null : null;
@@ -288,11 +309,20 @@ watch(
       const phaseStartDate = dateKeySchema.safeParse(props.phase.startDate).success ? props.phase.startDate : todayKey();
       title.value = props.phase.title;
       startDate.value = phaseStartDate;
+      startDatePrecision.value = props.phase.startDatePrecision;
+      startDateApproximate.value = props.phase.startDateApproximate;
+      startDateInput.value = { value: storyDateValueFromProjection(phaseStartDate, props.phase.startDatePrecision), precision: props.phase.startDatePrecision, approximate: props.phase.startDateApproximate };
       if (props.phase.endDate) {
         endDate.value = props.phase.endDate;
+        endDatePrecision.value = props.phase.endDatePrecision ?? 'day';
+        endDateApproximate.value = props.phase.endDateApproximate;
+        endDateInput.value = { value: storyDateValueFromProjection(endDate.value, endDatePrecision.value), precision: endDatePrecision.value, approximate: endDateApproximate.value };
         isOngoing.value = false;
       } else {
         endDate.value = defaultEndDateForStart(phaseStartDate);
+        endDatePrecision.value = 'day';
+        endDateApproximate.value = false;
+        endDateInput.value = { value: endDate.value, precision: 'day', approximate: false };
         isOngoing.value = ongoingAllowedForStart(phaseStartDate);
       }
       lastAutoEndDate.value = null;
@@ -306,6 +336,11 @@ watch(
     } else {
       title.value = '';
       startDate.value = todayKey();
+      startDatePrecision.value = 'day';
+      startDateApproximate.value = false;
+      endDatePrecision.value = 'day';
+      endDateApproximate.value = false;
+      startDateInput.value = { value: startDate.value, precision: 'day', approximate: false };
       isOngoing.value = true;
       setAutoEndDateForStart(startDate.value);
       categoryId.value = null;
@@ -329,13 +364,6 @@ const schema = z.object({
 }, { message: 'End date must be on/after start date' });
 
 const titleInvalid = computed(() => didAttemptSubmit.value && title.value.trim().length === 0);
-const startInvalid = computed(() => didAttemptSubmit.value && !dateKeySchema.safeParse(startDate.value).success);
-const endInvalid = computed(() => {
-  if (!didAttemptSubmit.value) return false;
-  if (!endDate.value) return false;
-  return !dateKeySchema.safeParse(endDate.value).success;
-});
-const maxPhaseDate = computed(() => todayKey());
 const canUseOngoingForStart = computed(() => ongoingAllowedForStart(startDate.value));
 
 const phaseRuleEvaluation = computed(() => {
@@ -358,7 +386,11 @@ const phaseRuleEvaluation = computed(() => {
     draft: {
       id: props.mode === 'edit' ? (props.phase?.id ?? null) : null,
       startDate: parsed.data.startDate,
-      endDate: parsed.data.endDate
+      startDatePrecision: startDatePrecision.value,
+      startDateApproximate: startDateApproximate.value,
+      endDate: parsed.data.endDate,
+      endDatePrecision: parsed.data.endDate ? endDatePrecision.value : null,
+      endDateApproximate: parsed.data.endDate ? endDateApproximate.value : false
     },
     todayDate: todayKey()
   });
@@ -366,19 +398,6 @@ const phaseRuleEvaluation = computed(() => {
 
 const visibleError = computed(() => error.value ?? props.submitError ?? phaseRuleEvaluation.value.blockingMessage);
 const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
-
-const handleStartDateUpdate = (value: string) => {
-  const nextValue = clampDateKeyToToday(value);
-  if (!nextValue) {
-    startDate.value = value;
-    return;
-  }
-  startDate.value = nextValue;
-  applyStartDateAutomation(nextValue);
-};
-const handleEndDateUpdate = (value: string) => {
-  endDate.value = clampDateKeyToToday(value);
-};
 
 const onFilesPicked = (event: Event) => {
   const input = event.target as HTMLInputElement;
@@ -754,6 +773,22 @@ watch(startDate, (value, previousValue) => {
   applyStartDateAutomation(value);
 });
 
+watch(startDateInput, (input) => {
+  const parsed = storyDateInputSchema.safeParse(input);
+  if (!parsed.success) { startDate.value = ''; return; }
+  startDate.value = projectStoryDate(parsed.data, 'start');
+  startDatePrecision.value = parsed.data.precision;
+  startDateApproximate.value = parsed.data.approximate;
+});
+
+watch(endDateInput, (input) => {
+  const parsed = storyDateInputSchema.safeParse(input);
+  if (!parsed.success) { if (!isOngoing.value) endDate.value = ''; return; }
+  endDate.value = projectStoryDate(parsed.data, 'end', todayKey());
+  endDatePrecision.value = parsed.data.precision;
+  endDateApproximate.value = parsed.data.approximate;
+});
+
 watch(endDate, (value) => {
   if (isApplyingPhaseState) return;
   const clampedValue = clampDateKeyToToday(value);
@@ -776,6 +811,17 @@ const handleClose = () => {
 };
 
 function buildPhasePayload(): PhaseFormPayload | null {
+  const parsedStart = storyDateInputSchema.safeParse(startDateInput.value);
+  const parsedEnd = isOngoing.value ? null : storyDateInputSchema.safeParse(endDateInput.value);
+  if (!parsedStart.success || (parsedEnd && !parsedEnd.success)) return null;
+  startDate.value = projectStoryDate(parsedStart.data, 'start');
+  startDatePrecision.value = parsedStart.data.precision;
+  startDateApproximate.value = parsedStart.data.approximate;
+  if (parsedEnd?.success) {
+    endDate.value = projectStoryDate(parsedEnd.data, 'end', todayKey());
+    endDatePrecision.value = parsedEnd.data.precision;
+    endDateApproximate.value = parsedEnd.data.approximate;
+  }
   const parsed = schema.safeParse({
     title: title.value.trim(),
     startDate: startDate.value,
@@ -786,7 +832,11 @@ function buildPhasePayload(): PhaseFormPayload | null {
   return {
     title: parsed.data.title,
     startDate: parsed.data.startDate,
+    startDatePrecision: startDatePrecision.value,
+    startDateApproximate: startDateApproximate.value,
     endDate: parsed.data.endDate,
+    endDatePrecision: parsed.data.endDate ? endDatePrecision.value : null,
+    endDateApproximate: parsed.data.endDate ? endDateApproximate.value : false,
     categoryId: categoryId.value,
     colorKey: resolvedCategoryColorKey.value,
     description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
@@ -911,7 +961,7 @@ watch(
 );
 
 watch(
-  [title, startDate, endDate, isOngoing, categoryId, description],
+  [title, startDateInput, endDateInput, isOngoing, categoryId, description],
   () => queuePhaseAutosave()
 );
 </script>
@@ -986,19 +1036,7 @@ watch(
                     <div class="flex h-5 items-center">
                       <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Start</label>
                     </div>
-                    <DatePopoverPicker
-                      :model-value="startDate"
-                      :week-starts-on="weekStartsOn"
-                      :max="maxPhaseDate"
-                      size="md"
-                      trigger-class="w-full"
-                      input-variant="ghost"
-                      input-class="h-10 min-h-10"
-                      input-ui-base-class="h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none transition-colors hover:bg-muted/20 focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30"
-                      :invalid="startInvalid"
-                      aria-label="Select start date"
-                      @update:model-value="handleStartDateUpdate"
-                    />
+                    <StorySetupDateField v-model="startDateInput" label="Start" :allow-unknown="false" :max-date="todayKey()" />
                   </div>
                   <div class="space-y-2">
                     <div class="flex h-5 items-center justify-between gap-3">
@@ -1012,19 +1050,7 @@ watch(
                       </label>
                     </div>
                     <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
-                      <DatePopoverPicker
-                        :model-value="endDate"
-                        :week-starts-on="weekStartsOn"
-                        :max="maxPhaseDate"
-                        size="md"
-                        trigger-class="w-full"
-                        input-variant="ghost"
-                        input-class="h-10 min-h-10"
-                        input-ui-base-class="h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none transition-colors hover:bg-muted/20 focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30"
-                        :invalid="endInvalid"
-                        aria-label="Select end date"
-                        @update:model-value="handleEndDateUpdate"
-                      />
+                      <StorySetupDateField v-model="endDateInput" label="End" :allow-unknown="false" :max-date="todayKey()" />
                     </div>
                   </div>
                 </div>

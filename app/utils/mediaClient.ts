@@ -45,9 +45,12 @@ export type ImageDimensions = {
 export type NormalizedMediaFile = {
   mediaKind: MediaKind;
   originalFile: File;
+  displayFile: File | null;
   previewFile: File;
   originalWidth: number;
   originalHeight: number;
+  displayWidth: number | null;
+  displayHeight: number | null;
   previewWidth: number;
   previewHeight: number;
   durationMs: number | null;
@@ -482,12 +485,22 @@ export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; qua
 }
 
 async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile> {
-  const originalFile = await normalizeOriginalImageInternal(file);
+  const heic = isLikelyHeic(file);
+  const displayFile = heic ? await normalizeOriginalImageInternal(file) : null;
+  const originalFile = heic
+    ? new File([file], file.name || 'original.heic', {
+        type: /heif/i.test(file.type || file.name) ? 'image/heif' : 'image/heic',
+        lastModified: file.lastModified
+      })
+    : await normalizeOriginalImageInternal(file);
   if (originalFile.size > maxOriginalBytesForMediaKind('image')) {
     throw new Error('Original image is larger than 8MB');
   }
+  if (displayFile && displayFile.size > maxOriginalBytesForMediaKind('image')) {
+    throw new Error('Display image is larger than 8MB');
+  }
 
-  const thumbnail = await makeJpegThumbnailDetails(originalFile);
+  const thumbnail = await makeJpegThumbnailDetails(displayFile ?? originalFile);
   if (thumbnail.file.size > MEDIA_PREVIEW_MAX_BYTES) {
     throw new Error('Preview image is larger than 2MB');
   }
@@ -498,9 +511,12 @@ async function normalizeImageMediaFile(file: File): Promise<NormalizedMediaFile>
       type: 'image/jpeg',
       lastModified: originalFile.lastModified || file.lastModified
     }),
+    displayFile,
     previewFile: thumbnail.file,
     originalWidth: thumbnail.sourceDimensions.width,
     originalHeight: thumbnail.sourceDimensions.height,
+    displayWidth: displayFile ? thumbnail.sourceDimensions.width : null,
+    displayHeight: displayFile ? thumbnail.sourceDimensions.height : null,
     previewWidth: thumbnail.previewDimensions.width,
     previewHeight: thumbnail.previewDimensions.height,
     durationMs: null,
@@ -549,9 +565,12 @@ export async function normalizeMediaFile(file: File): Promise<NormalizedMediaFil
   return {
     mediaKind: 'video',
     originalFile: normalizedVideo,
+    displayFile: null,
     previewFile: poster.file,
     originalWidth: poster.originalWidth,
     originalHeight: poster.originalHeight,
+    displayWidth: null,
+    displayHeight: null,
     previewWidth: poster.width,
     previewHeight: poster.height,
     durationMs: poster.durationMs,

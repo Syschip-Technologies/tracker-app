@@ -23,9 +23,11 @@ export default defineEventHandler(async (event) => {
   return new Response(file.body, {
     headers: {
       'Content-Type': file.contentType,
-      'Cache-Control': 'private, max-age=31536000, immutable',
-      Vary: 'Cookie',
-      'Content-Security-Policy': "default-src 'none';"
+      'Cache-Control': 'private, no-store',
+      Vary: 'Cookie, Authorization',
+      'Content-Security-Policy': "default-src 'none';",
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer'
     }
   });
 });

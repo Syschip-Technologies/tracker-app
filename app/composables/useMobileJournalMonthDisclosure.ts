@@ -66,7 +66,7 @@ export function useMobileJournalMonthDisclosure() {
   const setOpen = (monthKey: string, isCurrent: boolean, open: boolean) => {
     const fallback = isCurrent
     const next = { ...state.value }
-    if (open === fallback) delete next[monthKey]
+    if (open === fallback) Reflect.deleteProperty(next, monthKey)
     else next[monthKey] = { open, changedAt: Date.now() }
     state.value = pruneState(next)
     if (!import.meta.client || !activeUser.value) return

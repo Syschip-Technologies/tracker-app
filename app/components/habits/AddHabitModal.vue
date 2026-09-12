@@ -9,6 +9,7 @@ defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 const { weekStartsOn } = useUserPreferences();
+const billingPaywall = useBillingPaywall();
 
 const modalOpen = computed({
   get: () => isOpen.value,
@@ -1126,6 +1127,15 @@ function discardChanges() {
       }
     } catch (e: any) {
       console.error('[AddHabit] save failed', e);
+      const billingProblem = billingPaywall.handleMutationError(e);
+      if (billingProblem) {
+        toast?.add({
+          title: billingProblem.code === 'quota_exceeded' ? 'Plan allowance reached' : 'Billing check unavailable',
+          description: billingProblem.message,
+          color: billingProblem.code === 'quota_exceeded' ? 'warning' : 'error'
+        });
+        return;
+      }
       if (isDuplicateTitleError(e)) {
         duplicateTitleError.value = 'A habit with this name already exists.';
         focusedField.value = 'title';

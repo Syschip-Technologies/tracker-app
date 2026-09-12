@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { appIcons } from './app/utils/appIcons'
+import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -20,6 +21,8 @@ const vidstackProdPlayerUi = fileURLToPath(new URL('./node_modules/vidstack/prod
 const vidstackProdPlyrLayout = fileURLToPath(new URL('./node_modules/vidstack/prod/define/plyr-layout.js', import.meta.url))
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
+const billingEnvironment = process.env.NUXT_BILLING_ENVIRONMENT
+  || (appEnv === 'production' ? 'production' : appEnv === 'preview' ? 'staging' : 'development')
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
 const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
 const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
@@ -381,10 +384,25 @@ export default defineNuxtConfig({
     cache: isLocalDev ? false : true,
   },
   runtimeConfig: {
+    storyLifeSetup: {
+      enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true',
+      geminiApiKey: process.env.NUXT_STORY_LIFE_SETUP_GEMINI_API_KEY || '',
+      model: 'gemini-2.5-flash',
+      globalDailyAttempts: 100
+    },
     fcm: {
       projectId: process.env.FCM_PROJECT_ID || '',
       clientEmail: process.env.FCM_CLIENT_EMAIL || '',
       privateKey: process.env.FCM_PRIVATE_KEY || ''
+    },
+    reminders: {
+      enabled: process.env.NUXT_REMINDERS_ENABLED === 'true'
+    },
+    accountData: {
+      ...ACCOUNT_DATA_RUNTIME_DEFAULTS,
+      operationsSecret: process.env.ACCOUNT_DATA_OPERATIONS_SECRET || '',
+      deletionHmacSecret: process.env.ACCOUNT_DELETION_HMAC_SECRET || '',
+      supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || ''
     },
     hubRemoteDev: {
       previewD1DatabaseId: previewD1DatabaseId ?? '',
@@ -397,8 +415,31 @@ export default defineNuxtConfig({
       release: sentryRelease,
       dist: sentryDist
     },
+    billing: {
+      enabled: process.env.NUXT_BILLING_ENABLED === 'true',
+      quotaEnforcementEnabled: process.env.NUXT_BILLING_QUOTA_ENFORCEMENT === 'true',
+      environment: billingEnvironment,
+      paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+      appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
+      googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
+      operationsSecret: process.env.BILLING_OPERATIONS_SECRET || '',
+      acquisitionRolloutAt: process.env.BILLING_ACQUISITION_ROLLOUT_AT || '',
+      revenueCatSecretKey: process.env.REVENUECAT_SECRET_KEY || '',
+      revenueCatWebhookSecret: process.env.REVENUECAT_WEBHOOK_SECRET || '',
+      revenueCatWebhookAuthSecret: process.env.REVENUECAT_WEBHOOK_AUTH_SECRET || '',
+      revenueCatProjectId: process.env.REVENUECAT_PROJECT_ID || ''
+    },
     public: {
       appEnv,
+      billing: {
+        enabled: process.env.NUXT_BILLING_ENABLED === 'true',
+        paddleEnabled: process.env.NUXT_BILLING_PADDLE_ENABLED === 'true',
+        appleEnabled: process.env.NUXT_BILLING_APPLE_ENABLED === 'true',
+        googleEnabled: process.env.NUXT_BILLING_GOOGLE_ENABLED === 'true',
+        revenueCatWebKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_WEB_KEY || '',
+        revenueCatIosKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_IOS_KEY || '',
+        revenueCatAndroidKey: process.env.NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY || ''
+      },
       analytics: {
         enabled: analyticsEnabled
       },
@@ -428,10 +469,11 @@ export default defineNuxtConfig({
         return
       }
 
-      config.server ??= {}
       // Vite 7's server environment creates a WebSocket even though Nuxt
       // disables its HMR. Client HMR already uses Nuxt's HTTP server.
-      config.server.ws = false
+      Object.assign(config, {
+        server: { ...config.server, ws: false }
+      })
     }
   },
   security: {
@@ -526,6 +568,30 @@ export default defineNuxtConfig({
         },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST', 'PUT', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/story/ingestions/**': {
+      robots: { indexable: false },
+      security: {
+        rateLimiter: {
+          tokensPerInterval: 20,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/story/ingestions/**/process': {
+      security: {
+        requestSizeLimiter: {
+          maxRequestSizeInBytes: 7340032,
+          maxUploadFileRequestInBytes: 7340032,
           throwError: true
         }
       }

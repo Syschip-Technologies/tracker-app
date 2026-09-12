@@ -43,6 +43,11 @@ const downloadConfirmation = ref(false)
 const journalQuoteElement = ref<HTMLElement | null>(null)
 const displayedJournalQuote = ref('')
 const toast = useToast()
+const authUser = useSupabaseUser()
+const authUserId = computed(() => {
+  const current = authUser.value as { id?: string, sub?: string } | null
+  return current?.id || current?.sub || ''
+})
 let exportFontEmbedCss: string | null = null
 let downloadConfirmationTimer: ReturnType<typeof setTimeout> | null = null
 let journalQuoteResizeObserver: ResizeObserver | null = null
@@ -63,7 +68,7 @@ const storyDetails = computed(() => props.card.storyDetails)
 const sourceDateLabel = computed(() => {
   const details = storyDetails.value
   return isPhaseMemory.value && details?.kind === 'phase'
-    ? formatStoryResurfacingRangeLabel(details.startDate, details.endDate)
+    ? formatStoryResurfacingRangeLabel(details.startDate, details.endDate, details)
     : props.card.dateLabel
 })
 const sourceLookbackLabel = computed(() => (
@@ -249,7 +254,7 @@ const shareMemory = async () => {
   try {
     const blob = await renderBrandedCardImage()
     if (isCapacitorNativeRuntime()) {
-      const shareableFile = await cacheBlobForSharing(blob, exportFileName.value)
+      const shareableFile = await cacheBlobForSharing(blob, exportFileName.value, authUserId.value)
       await Share.share({
         title: 'From Your Journey',
         files: [shareableFile.uri],
