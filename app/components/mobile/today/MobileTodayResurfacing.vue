@@ -414,7 +414,7 @@ onBeforeUnmount(() => {
               aria-label="Resurfacing options"
               title="Resurfacing options"
             >
-              <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-circle-x'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
+              <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-x'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
             </button>
           </UDropdownMenu>
         </div>

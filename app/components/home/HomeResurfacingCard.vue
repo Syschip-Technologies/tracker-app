@@ -373,7 +373,7 @@ async function downloadCardImage() {
                 :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
               >
                 <UButton
-                  icon="i-lucide-circle-x"
+                  icon="i-lucide-x"
                   color="neutral"
                   variant="ghost"
                   size="xs"
