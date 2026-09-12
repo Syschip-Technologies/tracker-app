@@ -1,12 +1,35 @@
 import type { StoryEventMediaItem } from './story'
 import { storyMediaAspectRatio, storyMediaOrientation } from './storyMediaLayout'
-import { truncateTextAtWordBoundary } from '../utils/textExcerpt'
 
 export type StoryExportCoverMode = 'fill' | 'full' | 'hidden'
+export const STORY_EXPORT_EXCERPT_MAX_LENGTH = 420
 
-export function storyExportExcerpt(value: string | null | undefined, enabled: boolean, maxLength = 420) {
+function normalizeStoryExportNotes(value: string | null | undefined) {
+  return (value ?? '').replace(/\r\n?/g, '\n').trim()
+}
+
+export function storyExportExcerpt(
+  value: string | null | undefined,
+  enabled: boolean,
+  maxLength = STORY_EXPORT_EXCERPT_MAX_LENGTH
+) {
   if (!enabled) return ''
-  return truncateTextAtWordBoundary(value ?? '', maxLength)
+  const text = normalizeStoryExportNotes(value)
+  const limit = Math.max(1, Math.floor(maxLength))
+  if (text.length <= limit) return text
+  if (limit === 1) return '…'
+
+  const candidate = text.slice(0, limit - 1)
+  const boundary = Math.max(candidate.lastIndexOf(' '), candidate.lastIndexOf('\n'), candidate.lastIndexOf('\t'))
+  const excerpt = (boundary > Math.floor(limit * 0.55) ? candidate.slice(0, boundary) : candidate).trimEnd()
+  return `${excerpt}…`
+}
+
+export function storyExportExcerptWasShortened(
+  value: string | null | undefined,
+  maxLength = STORY_EXPORT_EXCERPT_MAX_LENGTH
+) {
+  return normalizeStoryExportNotes(value).length > Math.max(1, Math.floor(maxLength))
 }
 
 export function storyExportCoverAspectRatio(

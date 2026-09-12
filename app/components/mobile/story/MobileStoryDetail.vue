@@ -30,6 +30,7 @@ const sharePreviewOpen = ref(false)
 const shareCoverIndex = ref(0)
 const shareCoverMode = ref<StoryExportCoverMode>('fill')
 const shareIncludeExcerpt = ref(true)
+const shareExcerptDraft = ref('')
 const nativeShareSupported = ref(false)
 const sharing = ref(false)
 const savingImage = ref(false)
@@ -56,7 +57,7 @@ const hasDescription = computed(() => Boolean(props.item?.description?.trim()))
 const selectedShareMedia = computed(() => media.value[shareCoverIndex.value] ?? media.value[0] ?? null)
 const slideshowItems = computed(() => media.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `${title.value} media` })))
 const fileName = computed(() => `${safeDownloadFileName(title.value, 'my-story')}.png`)
-const shareExcerpt = computed(() => storyExportExcerpt(props.item?.description, shareIncludeExcerpt.value))
+const shareExcerpt = computed(() => shareIncludeExcerpt.value ? shareExcerptDraft.value.trim() : '')
 const exportFingerprint = computed(() => JSON.stringify([
   props.item?.id,
   props.item?.updatedAt,
@@ -131,6 +132,7 @@ watch(sharePreviewOpen, async (isOpen) => {
   shareCoverIndex.value = 0
   shareCoverMode.value = 'fill'
   shareIncludeExcerpt.value = hasDescription.value
+  shareExcerptDraft.value = storyExportExcerpt(props.item?.description, true)
   await nextTick()
   void prepareCard().catch(() => undefined)
 })
@@ -327,10 +329,13 @@ async function shareCard() {
             <p class="text-[11px] leading-snug text-[color:var(--mobile-ledger-muted)]">{{ shareCoverMode === 'fill' ? 'Fills the frame and may crop the image edges.' : shareCoverMode === 'full' ? 'Keeps the whole image inside a bounded frame.' : 'Creates the card without a cover image.' }}</p>
           </div>
 
-          <label v-if="hasDescription" class="mobile-group flex min-h-11 items-center justify-between gap-4 px-3.5 py-2.5 text-sm font-semibold text-[color:var(--mobile-ledger-text)]">
-            <span>Include notes</span>
-            <USwitch v-model="shareIncludeExcerpt" color="primary" aria-label="Include notes" />
-          </label>
+          <StoryShareNotesControl
+            v-if="hasDescription"
+            v-model:enabled="shareIncludeExcerpt"
+            v-model:excerpt="shareExcerptDraft"
+            :source="item?.description"
+            mobile
+          />
         </section>
 
         <div ref="exportCard" class="story-share-card-mobile-theme pointer-events-none fixed left-[-10000px] top-0 w-[480px]" aria-hidden="true">
