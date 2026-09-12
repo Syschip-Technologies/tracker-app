@@ -10,6 +10,7 @@ import { userPreferencesSchema } from '../lib/domain/userPreferences.ts'
 import {
   buildMobileStoryRibbons,
   buildMobileStoryTimelineLayout,
+  MOBILE_STORY_CARD_GAP_PX,
   MOBILE_STORY_RIBBON_SCALE,
   MOBILE_STORY_YEAR_SLOT_HEIGHT_PX
 } from '../lib/domain/storyMobileRibbons.ts'
@@ -59,19 +60,17 @@ const media = (id: string, width: number | null, height: number | null, aspectRa
   posterTimeMs: null
 })
 
-const mobileLayout = (rows: StoryTimelineRow[], birthDate: string, todayDate: string, height = 80, phases: StoryPhase[] = []) => buildMobileStoryTimelineLayout({
+const mobileLayout = (rows: StoryTimelineRow[], birthDate: string, todayDate: string, height = 80) => buildMobileStoryTimelineLayout({
   rows,
-  phases,
   rowHeights: new Map(rows.map(row => [row.key, height])),
   birthDate,
-  todayDate,
-  viewportHeight: 800
+  todayDate
 })
 
 test('mobile ribbons preserve overlapping phases across compressed years at mobile scale', () => {
   const phases = [phase('a', '2020-01-01', '2025-01-01'), phase('b', '2021-01-01', null)]
   const timeline = buildMobileStoryTimeline({ phases, events: [memory('m', '2025-06-01')], birthDate: '2019-01-01', todayDate: '2026-09-06' })
-  const layout = mobileLayout(timeline.rows, '2019-01-01', '2026-09-06', 80, phases)
+  const layout = mobileLayout(timeline.rows, '2019-01-01', '2026-09-06')
   const result = buildMobileStoryRibbons(layout, phases, '2019-01-01', '2026-09-06')
   assert.equal(result.model.bandThickness * MOBILE_STORY_RIBBON_SCALE, 9)
   assert.equal(result.breaks.length, 0)
@@ -83,7 +82,7 @@ test('mobile ribbons preserve overlapping phases across compressed years at mobi
 test('same-date mobile cards share one anchor and partial rendering stays bounded', () => {
   const phases = [phase('ongoing', '2020-01-01', null)]
   const timeline = buildMobileStoryTimeline({ phases, events: [memory('one', '2025-06-01'), memory('two', '2025-06-01')], birthDate: '2019-01-01', todayDate: '2026-09-06' })
-  const layout = mobileLayout(timeline.rows.slice(0, 5), '2019-01-01', '2026-09-06', 80, phases)
+  const layout = mobileLayout(timeline.rows.slice(0, 5), '2019-01-01', '2026-09-06')
   const result = buildMobileStoryRibbons(layout, phases, '2019-01-01', '2026-09-06')
   const sameDateRows = layout.rows.filter(item => item.row.dateKey === '2025-06-01')
   assert.equal(sameDateRows.length, 2)
@@ -128,7 +127,7 @@ test('marks only years outside active phases as disjointed', () => {
   })
   const gaps = result.rows.filter(row => row.kind === 'gap')
   const disjointedYears = gaps.flatMap(row => row.disjointedYears)
-  const layout = mobileLayout(result.rows, '2020-01-01', '2026-09-05', 20, [phase('long', '2022-01-01', '2024-12-31')])
+  const layout = mobileLayout(result.rows, '2020-01-01', '2026-09-05', 20)
   const ribbons = buildMobileStoryRibbons(layout, [phase('long', '2022-01-01', '2024-12-31')], '2020-01-01', '2026-09-05')
 
   assert.deepEqual(disjointedYears, [2026, 2021])
@@ -136,14 +135,14 @@ test('marks only years outside active phases as disjointed', () => {
   assert.deepEqual(ribbons.breaks.map(item => item.year), [2021])
 })
 
-test('keeps phase-covered time proportional while compressing only complete empty years', () => {
+test('keeps skipped-year markers out of active phases in the compact timeline', () => {
   const result = buildMobileStoryTimeline({
     phases: [phase('long', '2022-01-01', '2024-12-31')],
     events: [memory('recent', '2025-06-01')],
     birthDate: '2020-01-01',
     todayDate: '2026-09-05'
   })
-  const layout = mobileLayout(result.rows, '2020-01-01', '2026-09-05', 80, [phase('long', '2022-01-01', '2024-12-31')])
+  const layout = mobileLayout(result.rows, '2020-01-01', '2026-09-05')
   const emptyYear = layout.yearAnchors.find(item => item.year === 2021)
   const activeYear = layout.yearAnchors.find(item => item.year === 2023)
   assert.ok(emptyYear)
@@ -154,14 +153,14 @@ test('keeps phase-covered time proportional while compressing only complete empt
   assert.equal(MOBILE_STORY_YEAR_SLOT_HEIGHT_PX, 11)
 })
 
-test('maps phase duration to one shared mobile time scale regardless of card height', () => {
+test('keeps sparse phases compact while preserving ordered boundaries and card gaps', () => {
   const phases = [
     phase('seven-months', '2024-01-01', '2024-08-01'),
     phase('nineteen-months', '2022-01-01', '2023-08-01')
   ]
   const timeline = buildMobileStoryTimeline({ phases, events: [], birthDate: '2020-01-01', todayDate: '2026-09-05' })
   const rowHeights = new Map(timeline.rows.map(row => [row.key, row.kind === 'phase-start' && row.phase.id === 'seven-months' ? 220 : 70]))
-  const layout = buildMobileStoryTimelineLayout({ rows: timeline.rows, phases, rowHeights, birthDate: '2020-01-01', todayDate: '2026-09-05', viewportHeight: 800 })
+  const layout = buildMobileStoryTimelineLayout({ rows: timeline.rows, rowHeights, birthDate: '2020-01-01', todayDate: '2026-09-05' })
   const yFor = (dateKey: string) => {
     const exact = layout.anchors.find(anchor => anchor.dateKey === dateKey)
     if (exact) return exact.y * MOBILE_STORY_RIBBON_SCALE
@@ -176,9 +175,13 @@ test('maps phase duration to one shared mobile time scale regardless of card hei
   }
   const shortSpan = yFor('2024-01-01') - yFor('2024-08-01')
   const longSpan = yFor('2022-01-01') - yFor('2023-08-01')
-  const dayRatio = (Date.parse('2023-08-01T00:00:00Z') - Date.parse('2022-01-01T00:00:00Z'))
-    / (Date.parse('2024-08-01T00:00:00Z') - Date.parse('2024-01-01T00:00:00Z'))
-  assert.ok(Math.abs((longSpan / shortSpan) - dayRatio) < 0.01)
+  assert.ok(shortSpan > 0)
+  assert.ok(longSpan > 0)
+  assert.ok(layout.height < 700)
+  layout.rows.slice(1).forEach((row, index) => {
+    const previous = layout.rows[index]!
+    assert.ok(row.top - (previous.top + previous.height) >= MOBILE_STORY_CARD_GAP_PX)
+  })
 })
 
 test('keeps a single empty year explicit and renders every phase only once', () => {

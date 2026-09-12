@@ -3,7 +3,7 @@ import type { StoryTimelineRow } from './storyMobileTimeline'
 import type { StoryRibbonDateAnchor, StoryRibbonModel } from './storySpineRouting'
 import { buildStoryRibbonModel, STORY_RIBBON_BAND_THICKNESS_PX, STORY_RIBBON_TRACK_PITCH_PX } from './storySpineRouting'
 import { STORY_PHASE_MAX_SIMULTANEOUS } from './storyPhaseRules'
-import { parseDateKeyToUTC } from './storyLayout'
+import { parseDateKeyToUTC, utcDateToDateKey } from './storyLayout'
 
 export const MOBILE_STORY_RIBBON_SCALE = 9 / STORY_RIBBON_BAND_THICKNESS_PX
 export const MOBILE_STORY_RIBBON_BAND_THICKNESS_PX = STORY_RIBBON_BAND_THICKNESS_PX * MOBILE_STORY_RIBBON_SCALE
@@ -16,17 +16,14 @@ const MOBILE_STORY_CONNECTOR_CLEARANCE_PX = 4
 export const MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX = MOBILE_STORY_RIBBON_ENVELOPE_WIDTH_PX
   + MOBILE_STORY_CONNECTOR_SIZE_PX
   + (MOBILE_STORY_CONNECTOR_CLEARANCE_PX * 2)
-export const MOBILE_STORY_CARD_ANCHOR_Y_PX = 20
 export const MOBILE_STORY_MEMORY_MARKER_SIZE_PX = 10
 export const MOBILE_STORY_YEAR_SLOT_HEIGHT_PX = 11
 export const MOBILE_STORY_YEAR_DOT_RADIUS_PX = 1.5
 const MOBILE_STORY_YEAR_DOT_CLEARANCE_PX = 8
 const MOBILE_STORY_AXIS_EDGE_PX = 16
-const MOBILE_STORY_CARD_GAP_PX = 10
-const MOBILE_STORY_MIN_YEAR_HEIGHT_PX = 72
-const MOBILE_STORY_MAX_YEAR_HEIGHT_PX = 180
+export const MOBILE_STORY_CARD_GAP_PX = 12
+const MOBILE_STORY_GROUP_GAP_PX = 14
 const DAY_MS = 86_400_000
-const DAYS_PER_YEAR = 365.2425
 
 export type MobileStoryYearBreak = { year: number; y: number }
 export type MobileStoryPositionedRow = {
@@ -45,18 +42,11 @@ export type MobileStoryTimelineLayout = {
   height: number
   axisTop: number
   axisBottom: number
-  pixelsPerDay: number
 }
 
-type TimeSegment = {
-  year: number
-  newerDate: string
-  olderDate: string
-  newerTime: number
-  olderTime: number
-  compressed: boolean
-  top: number
-  bottom: number
+type MobileStoryDateGroup = {
+  dateKey: string
+  rows: Array<Exclude<StoryTimelineRow, { kind: 'year' | 'gap' }>>
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -88,38 +78,77 @@ function clampDate(value: string, min: string, max: string) {
   return value < min ? min : value > max ? max : value
 }
 
-function buildSegments(args: {
-  newerDate: string
-  olderDate: string
-  compressedYears: Set<number>
-  pixelsPerDay: number
-}) {
-  const segments: TimeSegment[] = []
-  const newestYear = Number(args.newerDate.slice(0, 4))
-  const oldestYear = Number(args.olderDate.slice(0, 4))
-  let cursor = MOBILE_STORY_AXIS_EDGE_PX
-
-  for (let year = newestYear; year >= oldestYear; year -= 1) {
-    const newerDate = year === newestYear ? args.newerDate : `${year + 1}-01-01`
-    const olderDate = year === oldestYear ? args.olderDate : `${year}-01-01`
-    const newerTime = parseDateKeyToUTC(newerDate).getTime()
-    const olderTime = parseDateKeyToUTC(olderDate).getTime()
-    const durationDays = Math.max(1, (newerTime - olderTime) / DAY_MS)
-    const compressed = args.compressedYears.has(year)
-    const height = compressed ? MOBILE_STORY_YEAR_SLOT_HEIGHT_PX : durationDays * args.pixelsPerDay
-    segments.push({ year, newerDate, olderDate, newerTime, olderTime, compressed, top: cursor, bottom: cursor + height })
-    cursor += height
-  }
-  return segments
+function dateDistanceDays(newerDate: string, olderDate: string) {
+  return Math.max(0, (parseDateKeyToUTC(newerDate).getTime() - parseDateKeyToUTC(olderDate).getTime()) / DAY_MS)
 }
 
-function locateDateY(dateKey: string, segments: TimeSegment[]) {
-  const segment = segments.find(candidate => dateKey <= candidate.newerDate && dateKey >= candidate.olderDate)
-    ?? (dateKey >= (segments[0]?.newerDate ?? dateKey) ? segments[0] : segments.at(-1))
-  if (!segment) return MOBILE_STORY_AXIS_EDGE_PX
-  const span = Math.max(1, segment.newerTime - segment.olderTime)
-  const dateTime = clamp(parseDateKeyToUTC(dateKey).getTime(), segment.olderTime, segment.newerTime)
-  return segment.top + (((segment.newerTime - dateTime) / span) * (segment.bottom - segment.top))
+function elapsedSpacing(days: number) {
+  if (days <= 30) return 0
+  if (days <= 180) return 8
+  if (days <= 365) return 16
+  return 24
+}
+
+function groupRowsByDate(rows: StoryTimelineRow[]) {
+  const groups: MobileStoryDateGroup[] = []
+  rows.forEach((row) => {
+    if (row.kind === 'year' || row.kind === 'gap') return
+    const previous = groups.at(-1)
+    if (previous?.dateKey === row.dateKey) previous.rows.push(row)
+    else groups.push({ dateKey: row.dateKey, rows: [row] })
+  })
+  return groups
+}
+
+function dateInsideInterval(dateKey: string, newerDate: string, olderDate: string) {
+  return dateKey < newerDate && dateKey > olderDate
+}
+
+function intervalSpacing(newerDate: string, olderDate: string, disjointedYears: number[]) {
+  if (newerDate <= olderDate) return MOBILE_STORY_GROUP_GAP_PX
+  const skippedYears = disjointedYears.filter(year => dateInsideInterval(`${year}-07-02`, newerDate, olderDate))
+  const skippedYearSpace = skippedYears.length
+    ? ((skippedYears.length + 1) * MOBILE_STORY_YEAR_SLOT_HEIGHT_PX) + (MOBILE_STORY_YEAR_DOT_CLEARANCE_PX * 2)
+    : 0
+  return Math.max(
+    MOBILE_STORY_GROUP_GAP_PX + elapsedSpacing(dateDistanceDays(newerDate, olderDate)),
+    skippedYearSpace
+  )
+}
+
+function locateDateY(dateKey: string, anchors: StoryRibbonDateAnchor[]) {
+  if (!anchors.length) return MOBILE_STORY_AXIS_EDGE_PX
+  const cssAnchors = anchors.map(anchor => ({ ...anchor, y: anchor.y * MOBILE_STORY_RIBBON_SCALE }))
+  const bounded = clampDate(dateKey, cssAnchors.at(-1)!.dateKey, cssAnchors[0]!.dateKey)
+  if (bounded >= cssAnchors[0]!.dateKey) return cssAnchors[0]!.y
+  if (bounded <= cssAnchors.at(-1)!.dateKey) return cssAnchors.at(-1)!.y
+
+  for (let index = 0; index < cssAnchors.length - 1; index += 1) {
+    const newer = cssAnchors[index]!
+    const older = cssAnchors[index + 1]!
+    if (bounded > newer.dateKey || bounded < older.dateKey) continue
+    const span = Math.max(1, parseDateKeyToUTC(newer.dateKey).getTime() - parseDateKeyToUTC(older.dateKey).getTime())
+    const offset = parseDateKeyToUTC(newer.dateKey).getTime() - parseDateKeyToUTC(bounded).getTime()
+    return newer.y + ((older.y - newer.y) * clamp(offset / span, 0, 1))
+  }
+  return cssAnchors.at(-1)!.y
+}
+
+export function mobileStoryDateAtY(layout: MobileStoryTimelineLayout, y: number) {
+  if (!layout.anchors.length) return null
+  const cssAnchors = layout.anchors.map(anchor => ({ dateKey: anchor.dateKey, y: anchor.y * MOBILE_STORY_RIBBON_SCALE }))
+  const boundedY = clamp(y, cssAnchors[0]!.y, cssAnchors.at(-1)!.y)
+  for (let index = 0; index < cssAnchors.length - 1; index += 1) {
+    const newer = cssAnchors[index]!
+    const older = cssAnchors[index + 1]!
+    if (boundedY < newer.y || boundedY > older.y) continue
+    const span = Math.max(1, older.y - newer.y)
+    const ratio = clamp((boundedY - newer.y) / span, 0, 1)
+    const newerTime = parseDateKeyToUTC(newer.dateKey).getTime()
+    const olderTime = parseDateKeyToUTC(older.dateKey).getTime()
+    return utcDateToDateKey(new Date(newerTime - ((newerTime - olderTime) * ratio)))
+  }
+  return cssAnchors.at(-1)!.dateKey
 }
 
 function measuredHeight(row: StoryTimelineRow, rowHeights: ReadonlyMap<string, number>) {
@@ -128,74 +157,82 @@ function measuredHeight(row: StoryTimelineRow, rowHeights: ReadonlyMap<string, n
 
 export function buildMobileStoryTimelineLayout(args: {
   rows: StoryTimelineRow[]
-  phases: StoryPhase[]
   rowHeights: ReadonlyMap<string, number>
   birthDate: string
   todayDate: string
-  viewportHeight: number
 }) {
-  const { rows, phases, rowHeights, birthDate, todayDate } = args
+  const { rows, rowHeights, birthDate, todayDate } = args
   const bounds = timelineBounds(rows, birthDate, todayDate)
-  const currentYear = Number(todayDate.slice(0, 4))
-  const birthYear = Number(birthDate.slice(0, 4))
-  const memoryYears = new Set(rows.flatMap(row => row.kind === 'memory' ? [Number(row.dateKey.slice(0, 4))] : []))
-  const compressedYears = new Set<number>()
-  for (let year = Number(bounds.newer.slice(0, 4)); year >= Number(bounds.older.slice(0, 4)); year -= 1) {
-    if (year === currentYear || year === birthYear || memoryYears.has(year)) continue
-    const yearStart = `${year}-01-01`
-    const yearEnd = `${year}-12-31`
-    const coveredByPhase = phases.some(phase => phase.startDate <= yearEnd && (phase.endDate ?? todayDate) >= yearStart)
-    if (!coveredByPhase) compressedYears.add(year)
-  }
+  const groups = groupRowsByDate(rows)
+  const disjointedYears = rows
+    .flatMap(row => row.kind === 'gap' ? row.disjointedYears : [])
+    .filter((year, index, values) => (
+      values.indexOf(year) === index
+      && `${year}-01-01` >= birthDate
+      && `${year}-12-31` <= todayDate
+    ))
+  const positionedRows: MobileStoryPositionedRow[] = []
+  const groupAnchors: Array<{ dateKey: string; y: number }> = []
+  let renderedBottom = 0
+  let previousDate = bounds.newer
 
-  const oldestTime = parseDateKeyToUTC(bounds.older).getTime()
-  const newestTime = parseDateKeyToUTC(bounds.newer).getTime()
-  const totalDays = Math.max(1, (newestTime - oldestTime) / DAY_MS)
-  const compressedDays = [...compressedYears].reduce((sum, year) => {
-    const start = Math.max(oldestTime, parseDateKeyToUTC(`${year}-01-01`).getTime())
-    const end = Math.min(newestTime, parseDateKeyToUTC(`${year + 1}-01-01`).getTime())
-    return sum + Math.max(0, (end - start) / DAY_MS)
-  }, 0)
-  const uncompressedDays = Math.max(1, totalDays - compressedDays)
-  const baseScale = MOBILE_STORY_MIN_YEAR_HEIGHT_PX / DAYS_PER_YEAR
-  const maxScale = MOBILE_STORY_MAX_YEAR_HEIGHT_PX / DAYS_PER_YEAR
-  const viewportTarget = Math.max(360, args.viewportHeight * 0.72)
-  const viewportScale = (viewportTarget - (compressedYears.size * MOBILE_STORY_YEAR_SLOT_HEIGHT_PX)) / uncompressedDays
-  const contentByYear = new Map<number, number>()
-  rows.forEach((row) => {
-    if (row.kind !== 'memory' && row.kind !== 'phase-start') return
-    const year = Number(row.dateKey.slice(0, 4))
-    contentByYear.set(year, (contentByYear.get(year) ?? 0) + measuredHeight(row, rowHeights) + MOBILE_STORY_CARD_GAP_PX)
-  })
-  const contentScale = Math.max(0, ...[...contentByYear.values()].map(height => (height * 0.72) / DAYS_PER_YEAR))
-  const pixelsPerDay = clamp(Math.max(baseScale, viewportScale, contentScale), baseScale, maxScale)
-  const segments = buildSegments({ newerDate: bounds.newer, olderDate: bounds.older, compressedYears, pixelsPerDay })
-  const anchors = segments.flatMap(segment => [
-    { id: `mobile:${segment.newerDate}`, dateKey: segment.newerDate, y: segment.top / MOBILE_STORY_RIBBON_SCALE },
-    { id: `mobile:${segment.olderDate}`, dateKey: segment.olderDate, y: segment.bottom / MOBILE_STORY_RIBBON_SCALE }
-  ])
-  const dedupedAnchors = anchors.filter((anchor, index) => !index || anchor.dateKey !== anchors[index - 1]!.dateKey)
-  const breaks = segments.filter(segment => segment.compressed).map(segment => ({ year: segment.year, y: (segment.top + segment.bottom) / 2 }))
-  const yearAnchors = segments.map(segment => ({ year: segment.year, y: (segment.top + segment.bottom) / 2 }))
-
-  let flowBottom = 0
-  const positionedRows = rows
-    .filter((row): row is Exclude<StoryTimelineRow, { kind: 'year' | 'gap' }> => row.kind !== 'year' && row.kind !== 'gap')
-    .map((row) => {
+  groups.forEach((group) => {
+    const groupTop = renderedBottom + intervalSpacing(previousDate, group.dateKey, disjointedYears)
+    let rowTop = groupTop
+    const cardAnchors: number[] = []
+    group.rows.forEach((row, index) => {
       const height = measuredHeight(row, rowHeights)
-      const dateY = locateDateY(row.dateKey, segments)
-      const anchorOffset = row.kind === 'chronology-marker' ? height / 2 : Math.min(MOBILE_STORY_CARD_ANCHOR_Y_PX, height / 2)
-      const top = Math.max(flowBottom, dateY - anchorOffset)
-      const spacerBefore = top - flowBottom
-      const cardAnchorY = top + anchorOffset
-      flowBottom = top + height + MOBILE_STORY_CARD_GAP_PX
-      return { row, top, height, dateY, cardAnchorY, spacerBefore }
+      if (index > 0) rowTop += MOBILE_STORY_CARD_GAP_PX
+      const cardAnchorY = rowTop + (height / 2)
+      cardAnchors.push(cardAnchorY)
+      positionedRows.push({
+        row,
+        top: rowTop,
+        height,
+        dateY: 0,
+        cardAnchorY,
+        spacerBefore: rowTop - renderedBottom
+      })
+      renderedBottom = rowTop + height
+      rowTop = renderedBottom
     })
-  const axisTop = segments[0]?.top ?? MOBILE_STORY_AXIS_EDGE_PX
-  const axisBottom = segments.at(-1)?.bottom ?? axisTop
-  const height = Math.max(axisBottom + MOBILE_STORY_AXIS_EDGE_PX, flowBottom - MOBILE_STORY_CARD_GAP_PX)
+    groupAnchors.push({
+      dateKey: group.dateKey,
+      y: ((cardAnchors[0] ?? groupTop) + (cardAnchors.at(-1) ?? groupTop)) / 2
+    })
+    previousDate = group.dateKey
+  })
 
-  return { rows: positionedRows, anchors: dedupedAnchors, breaks, yearAnchors, height, axisTop, axisBottom, pixelsPerDay } satisfies MobileStoryTimelineLayout
+  const tailSpacing = intervalSpacing(previousDate, bounds.older, disjointedYears)
+  const axisBottom = Math.max(MOBILE_STORY_AXIS_EDGE_PX, renderedBottom + tailSpacing)
+  const anchorByDate = new Map<string, number>([
+    [bounds.newer, MOBILE_STORY_AXIS_EDGE_PX],
+    [bounds.older, axisBottom]
+  ])
+  groupAnchors.forEach(anchor => anchorByDate.set(anchor.dateKey, anchor.y))
+  const anchors = [...anchorByDate]
+    .sort(([left], [right]) => right.localeCompare(left))
+    .map(([dateKey, y]) => ({ id: `mobile:${dateKey}`, dateKey, y: y / MOBILE_STORY_RIBBON_SCALE }))
+
+  const dateYByKey = new Map(groupAnchors.map(anchor => [anchor.dateKey, anchor.y]))
+  positionedRows.forEach((placement) => {
+    placement.dateY = dateYByKey.get(placement.row.dateKey) ?? placement.cardAnchorY
+  })
+  const breaks = disjointedYears
+    .map(year => ({ year, y: locateDateY(`${year}-07-02`, anchors) }))
+    .filter(item => item.y > MOBILE_STORY_AXIS_EDGE_PX && item.y < axisBottom)
+    .sort((left, right) => left.y - right.y)
+  const newestYear = Number(bounds.newer.slice(0, 4))
+  const oldestYear = Number(bounds.older.slice(0, 4))
+  const yearAnchors = Array.from({ length: Math.max(1, newestYear - oldestYear + 1) }, (_, index) => {
+    const year = newestYear - index
+    const dateKey = clampDate(`${year}-07-02`, bounds.older, bounds.newer)
+    return { year, y: locateDateY(dateKey, anchors) }
+  })
+  const axisTop = anchors[0]?.y != null ? anchors[0].y * MOBILE_STORY_RIBBON_SCALE : MOBILE_STORY_AXIS_EDGE_PX
+  const height = Math.max(axisBottom + MOBILE_STORY_AXIS_EDGE_PX, renderedBottom)
+
+  return { rows: positionedRows, anchors, breaks, yearAnchors, height, axisTop, axisBottom } satisfies MobileStoryTimelineLayout
 }
 
 function splitDefaultTimePaths(model: StoryRibbonModel, breaks: MobileStoryYearBreak[]): StoryRibbonModel {
