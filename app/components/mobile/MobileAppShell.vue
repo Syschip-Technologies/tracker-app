@@ -33,6 +33,7 @@ onBeforeUnmount(() => { void nativeBackHandle?.remove() })
 
 <template>
   <div class="mobile-app-frame min-h-dvh bg-default text-default" :data-has-bottom-tabs="showBottomTabs">
+    <div class="mobile-native-status-bar-surface" aria-hidden="true" />
     <main
       class="mobile-app-content"
       :class="{
