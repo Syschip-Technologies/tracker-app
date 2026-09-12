@@ -2,7 +2,8 @@
 import {
   STORY_EXPORT_EXCERPT_MAX_LENGTH,
   storyExportExcerpt,
-  storyExportExcerptWasShortened
+  storyExportExcerptWasShortened,
+  type StoryExportNoteSize
 } from '~~/lib/domain/storyExport'
 
 const props = withDefaults(defineProps<{
@@ -14,9 +15,15 @@ const props = withDefaults(defineProps<{
 
 const enabled = defineModel<boolean>('enabled', { required: true })
 const excerpt = defineModel<string>('excerpt', { required: true })
+const size = defineModel<StoryExportNoteSize>('size', { required: true })
 const initialExcerpt = computed(() => storyExportExcerpt(props.source, true))
 const wasShortened = computed(() => storyExportExcerptWasShortened(props.source))
 const changed = computed(() => excerpt.value !== initialExcerpt.value)
+const sizeOptions: Array<{ label: string, value: StoryExportNoteSize }> = [
+  { label: 'Small', value: 'small' },
+  { label: 'Medium', value: 'medium' },
+  { label: 'Large', value: 'large' }
+]
 
 function reset() {
   excerpt.value = initialExcerpt.value
@@ -36,6 +43,32 @@ function reset() {
     </label>
 
     <div v-if="enabled" class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold" :class="mobile ? 'text-[color:var(--mobile-ledger-muted)]' : 'text-muted'">
+          Note size
+        </span>
+        <div
+          class="inline-grid grid-cols-3 rounded-lg p-1"
+          :class="mobile ? 'bg-[color:var(--mobile-ledger-field)]' : 'bg-default'"
+          role="radiogroup"
+          aria-label="Note text size"
+        >
+          <UButton
+            v-for="option in sizeOptions"
+            :key="option.value"
+            color="neutral"
+            :variant="size === option.value ? 'soft' : 'ghost'"
+            size="xs"
+            class="justify-center rounded-md px-2.5"
+            role="radio"
+            :aria-checked="size === option.value"
+            @click="size = option.value"
+          >
+            {{ option.label }}
+          </UButton>
+        </div>
+      </div>
+
       <p
         v-if="wasShortened"
         class="text-xs leading-relaxed"
@@ -44,6 +77,7 @@ function reset() {
         A short excerpt is included. Edit it for this card; your saved notes stay unchanged.
       </p>
       <UTextarea
+        v-if="wasShortened"
         v-model="excerpt"
         :maxlength="STORY_EXPORT_EXCERPT_MAX_LENGTH"
         :rows="4"
@@ -53,6 +87,7 @@ function reset() {
         aria-label="Notes included in the share card"
       />
       <div
+        v-if="wasShortened"
         class="flex min-h-7 items-center justify-between gap-3 text-xs tabular-nums"
         :class="mobile ? 'text-[color:var(--mobile-ledger-muted)]' : 'text-muted'"
       >

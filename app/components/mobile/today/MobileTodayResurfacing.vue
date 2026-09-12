@@ -398,7 +398,7 @@ onBeforeUnmount(() => {
             title="Resurfacing options"
             @click="suppressionSheetOpen = true"
           >
-            <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-trash-2'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
+            <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-circle-x'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
           </button>
           <button
             type="button"

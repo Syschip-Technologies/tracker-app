@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
-import { storyExportExcerpt, type StoryExportCoverMode } from '~~/lib/domain/storyExport'
+import { storyExportExcerpt, type StoryExportCoverMode, type StoryExportNoteSize } from '~~/lib/domain/storyExport'
 import { downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
 import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
 
@@ -18,6 +18,7 @@ const coverIndex = ref(0)
 const coverMode = ref<StoryExportCoverMode>('fill')
 const includeExcerpt = ref(true)
 const excerptDraft = ref('')
+const noteSize = ref<StoryExportNoteSize>('small')
 const exportCard = ref<HTMLElement | null>(null)
 const downloading = ref(false)
 const media = computed(() => props.item.media ?? [])
@@ -38,6 +39,7 @@ const fingerprint = computed(() => JSON.stringify([
   selectedCover.value?.id,
   coverMode.value,
   excerpt.value,
+  noteSize.value,
   props.categoryLabel,
   props.categoryColor,
   colorMode.value
@@ -50,6 +52,7 @@ watch(open, async (isOpen) => {
   coverMode.value = 'fill'
   includeExcerpt.value = Boolean(props.item.description?.trim())
   excerptDraft.value = storyExportExcerpt(props.item.description, true)
+  noteSize.value = 'small'
   await nextTick()
   void prepare().catch(() => undefined)
 })
@@ -73,7 +76,7 @@ async function download() {
   <UModal v-model:open="open" title="Download story card" description="Choose how the saved image will look." :ui="{ content: 'max-h-[min(90dvh,52rem)] sm:max-w-xl', body: 'min-h-0 space-y-5 overflow-y-auto' }">
     <template #body>
       <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
-        <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" />
+        <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
       </StoryShareCardPreview>
 
       <div v-if="media.length" class="space-y-3">
@@ -97,11 +100,12 @@ async function download() {
         v-if="item.description"
         v-model:enabled="includeExcerpt"
         v-model:excerpt="excerptDraft"
+        v-model:size="noteSize"
         :source="item.description"
       />
 
       <div ref="exportCard" class="pointer-events-none fixed left-[-10000px] top-0 w-[480px]" aria-hidden="true">
-        <StoryShareCard :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" />
+        <StoryShareCard :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
       </div>
     </template>
     <template #footer>
