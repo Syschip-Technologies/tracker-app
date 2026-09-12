@@ -29,6 +29,7 @@ const sharing = ref(false)
 const savingImage = ref(false)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
+const emptyPromptDismissed = ref(false)
 const exportCard = ref<HTMLElement | null>(null)
 const todayDate = computed(() => todayKey())
 const memory = computed(() => props.kind === 'memory' ? props.item as StoryEvent | null : null)
@@ -119,6 +120,9 @@ onMounted(() => {
   void syncDetailStatusBar()
 })
 watch([open, hasCategory, () => props.categoryColor], () => { void syncDetailStatusBar() }, { flush: 'post' })
+watch(open, (isOpen) => {
+  if (isOpen) emptyPromptDismissed.value = false
+})
 watch(slideshowOpen, isOpen => { if (!isOpen && open.value) void syncDetailStatusBar() })
 watch(sharePreviewOpen, async (isOpen) => {
   if (!isOpen) return
@@ -131,6 +135,7 @@ watch(sharePreviewOpen, async (isOpen) => {
 watch(() => props.item?.id, () => {
   sharePreviewOpen.value = false
   slideshowOpen.value = false
+  emptyPromptDismissed.value = false
 })
 onBeforeUnmount(() => {
   restoreStatusBarSurface()
@@ -241,13 +246,23 @@ async function shareCard() {
       </section>
 
       <!-- Subtle CTA when both notes and media are empty -->
-      <template v-if="!readonly && !hasDescription && !hasMedia">
+      <template v-if="!readonly && !hasDescription && !hasMedia && !emptyPromptDismissed">
         <div class="py-1">
           <hr class="border-t border-[color:var(--mobile-ledger-border)]" aria-hidden="true">
         </div>
 
-        <section class="rounded-md border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
-          <p class="text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
+        <section class="relative rounded-md border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            square
+            icon="i-lucide-x"
+            class="absolute right-2 top-2 rounded-full"
+            :aria-label="`Dismiss suggestions for this ${kind}`"
+            @click="emptyPromptDismissed = true"
+          />
+          <p class="px-7 text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
             Add photos, videos, or notes to bring this {{ kind === 'phase' ? 'phase' : 'memory' }} to life.
           </p>
           <div class="mt-3 flex items-center justify-center gap-2.5">

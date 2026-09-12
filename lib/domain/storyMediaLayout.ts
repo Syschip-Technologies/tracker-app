@@ -40,23 +40,3 @@ export function storyMediaMosaicLayout(items: StoryEventMediaItem[]): StoryMedia
   }
   return lead === 'portrait' ? 'trio-portrait-lead' : 'trio-landscape-lead'
 }
-
-export function buildStoryMediaMasonryColumns<T extends Pick<StoryEventMediaItem, 'aspectRatio' | 'width' | 'height'>>(
-  items: T[],
-  columnCount = 2
-) {
-  const safeColumnCount = Math.max(1, Math.floor(columnCount))
-  const columns: T[][] = Array.from({ length: safeColumnCount }, () => [])
-  const columnHeights = Array.from({ length: safeColumnCount }, () => 0)
-
-  items.forEach((item) => {
-    const nextColumn = columnHeights.reduce(
-      (shortestIndex, height, index) => height < columnHeights[shortestIndex]! ? index : shortestIndex,
-      0
-    )
-    columns[nextColumn]!.push(item)
-    columnHeights[nextColumn] += 1 / storyMediaAspectRatio(item)
-  })
-
-  return columns
-}

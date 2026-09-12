@@ -1709,7 +1709,7 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     top: `${marker.cardTop}px`,
     width: `${marker.cardWidth}px`,
     border: showNeutralCardSurface.value ? '1px solid var(--ui-border)' : 'none',
-    background: showNeutralCardSurface.value ? 'var(--ui-bg-elevated)' : 'var(--story-event-card-body-bg)',
+    background: 'var(--story-event-card-body-bg)',
     boxShadow: active
       ? `0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
       : showNeutralCardSurface.value ? 'var(--story-event-card-shadow)' : 'none',
@@ -1717,7 +1717,7 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   };
 };
 const phaseMarkerColorSurfaceStyle = (marker: PhaseStartMarkerLayout) => ({
-  background: showNeutralCardSurface.value ? 'var(--ui-bg-elevated)' : 'var(--story-event-card-body-bg)',
+  background: 'var(--story-event-card-body-bg)',
   '--story-event-card-local-divider': showCardTint.value
     ? `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
     : 'var(--story-event-card-divider)'
@@ -1733,7 +1733,7 @@ const phaseMarkerColorOverlayStyle = (marker: PhaseStartMarkerLayout, options: {
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   if (!event.categoryId || !showCardTint.value) {
     return {
-      background: showNeutralCardSurface.value ? 'var(--ui-bg-elevated)' : 'var(--story-event-card-body-bg)',
+      background: 'var(--story-event-card-body-bg)',
       '--story-event-card-local-title': 'var(--story-event-card-title)',
       '--story-event-card-local-muted': 'var(--story-event-card-muted)',
       '--story-event-card-local-kicker': 'var(--story-event-card-kicker)',
@@ -1845,7 +1845,18 @@ const storyMediaCardWidth = (
   return clampNumber(preferredWidth, safeMinWidth, safeMaxWidth);
 };
 const eventMediaCardMinWidth = (event: StoryEvent) => {
-  if (!eventHasDescription(event)) return STORY_MEDIA_CARD_MIN_WIDTH_PX;
+  const title = event.title?.trim() ?? '';
+  const dateLabelText = eventDateLabel(event.eventDate);
+  const titleAndDateWidth = Math.ceil(
+    (title.length * EVENT_CARD_TITLE_CHAR_WIDTH_PX)
+    + (dateLabelText.length * 7.5)
+    + EVENT_CARD_TEXT_HORIZONTAL_CHROME_PX
+    + 24 // gap and dot indicator
+  );
+
+  if (!eventHasDescription(event)) {
+    return clampNumber(titleAndDateWidth, STORY_MEDIA_CARD_MIN_WIDTH_PX, 360);
+  }
   const description = event.description?.trim() ?? '';
 
   const narrowDescriptionWidth = Math.max(
@@ -1857,9 +1868,11 @@ const eventMediaCardMinWidth = (event: StoryEvent) => {
     narrowDescriptionWidth,
     EVENT_CARD_DESCRIPTION_CHAR_WIDTH_PX
   );
-  return narrowLineCount > STORY_MEDIA_CARD_LONG_DESCRIPTION_LINE_THRESHOLD
+  const descMinWidth = narrowLineCount > STORY_MEDIA_CARD_LONG_DESCRIPTION_LINE_THRESHOLD
     ? STORY_MEDIA_CARD_LONG_DESCRIPTION_MIN_WIDTH_PX
     : STORY_MEDIA_CARD_MIN_WIDTH_PX;
+
+  return clampNumber(Math.max(titleAndDateWidth, descMinWidth), STORY_MEDIA_CARD_MIN_WIDTH_PX, 380);
 };
 const eventCardWidthForEvent = (event: StoryEvent) => {
   const mediaItems = eventMediaItems(event).filter((media) => eventMediaUrl(media));

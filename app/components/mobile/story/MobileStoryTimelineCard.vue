@@ -42,12 +42,18 @@ const surfaceStyle = computed(() => ({
         class="grid min-w-0"
         :class="kind === 'memory'
           ? accentMode === 'dots'
-            ? 'grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-[0.833rem]'
+            ? 'grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[0.833rem]'
             : 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[0.833rem]'
           : accentMode === 'dots'
-            ? 'grid-cols-[minmax(0,1fr)_auto] gap-x-2.5'
+            ? 'grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5'
             : 'grid-cols-[minmax(0,1fr)]'"
       >
+        <span
+          v-if="accentMode === 'dots'"
+          class="size-2.5 shrink-0 self-center rounded-full"
+          :style="{ backgroundColor: accentColor }"
+          aria-hidden="true"
+        />
         <h3 class="min-w-0 text-pretty font-display text-[15px] font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">
           {{ item.title }}
         </h3>
@@ -57,11 +63,6 @@ const surfaceStyle = computed(() => ({
         >
           {{ dateLabel }}
         </span>
-        <span
-          v-if="accentMode === 'dots'"
-          class="size-2.5 shrink-0 self-center rounded-full"
-          :style="{ backgroundColor: accentColor }"
-        />
       </div>
       <div>
         <div
@@ -78,7 +79,7 @@ const surfaceStyle = computed(() => ({
       </div>
     </div>
 
-    <MobileStoryMediaMosaic v-if="density === 'expanded' && item.media.length" class="mt-3" :media="item.media" :alt="item.title" :max-items="4" />
+    <MobileStoryMediaMosaic v-if="density === 'expanded' && item.media.length" class="mt-3" :media="item.media" :alt="item.title" />
 
     <p v-if="density === 'expanded' && item.description" class="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-[color:var(--mobile-ledger-text)]">
       {{ item.description }}
