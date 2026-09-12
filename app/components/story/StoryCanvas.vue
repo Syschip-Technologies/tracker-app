@@ -1709,7 +1709,7 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     top: `${marker.cardTop}px`,
     width: `${marker.cardWidth}px`,
     border: showNeutralCardSurface.value ? '1px solid var(--ui-border)' : 'none',
-    background: 'var(--story-event-card-body-bg)',
+    background: showCardTint.value ? 'var(--story-event-card-body-bg)' : 'var(--ui-bg-elevated)',
     boxShadow: active
       ? `0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
       : showNeutralCardSurface.value ? 'var(--story-event-card-shadow)' : 'none',
@@ -1717,7 +1717,7 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   };
 };
 const phaseMarkerColorSurfaceStyle = (marker: PhaseStartMarkerLayout) => ({
-  background: 'var(--story-event-card-body-bg)',
+  background: showCardTint.value ? 'var(--story-event-card-body-bg)' : 'var(--ui-bg-elevated)',
   '--story-event-card-local-divider': showCardTint.value
     ? `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
     : 'var(--story-event-card-divider)'
@@ -1733,7 +1733,7 @@ const phaseMarkerColorOverlayStyle = (marker: PhaseStartMarkerLayout, options: {
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   if (!event.categoryId || !showCardTint.value) {
     return {
-      background: 'var(--story-event-card-body-bg)',
+      background: showCardTint.value ? 'var(--story-event-card-body-bg)' : 'var(--ui-bg-elevated)',
       '--story-event-card-local-title': 'var(--story-event-card-title)',
       '--story-event-card-local-muted': 'var(--story-event-card-muted)',
       '--story-event-card-local-kicker': 'var(--story-event-card-kicker)',

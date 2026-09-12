@@ -240,9 +240,9 @@ async function shareCard() {
       </section>
 
       <MobileStoryDetailGallery v-if="hasMedia" :media="media" :title="title" @activate="openMedia" />
-      <section v-if="hasDescription" class="rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3.5 shadow-xs">
+      <section v-if="hasDescription" class="min-w-0 overflow-hidden rounded-md border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-3.5 shadow-xs">
         <p class="text-[11px] font-bold uppercase tracking-wider text-[color:var(--mobile-ledger-muted)]">Notes</p>
-        <p class="mt-1.5 whitespace-pre-wrap text-[14px] leading-relaxed text-[color:var(--mobile-ledger-text)]">{{ item.description }}</p>
+        <p class="mt-1.5 max-w-full whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[color:var(--mobile-ledger-text)] [overflow-wrap:anywhere]">{{ item.description }}</p>
       </section>
 
       <!-- Subtle CTA when both notes and media are empty -->
