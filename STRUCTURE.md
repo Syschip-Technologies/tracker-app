@@ -56,7 +56,8 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 ## Settings and preferences
 
-- Settings routes: `app/pages/app/settings/index.vue`, `app/pages/app/settings/[section].vue`
+- Mobile-only settings routes: `app/pages/app/settings/index.vue`, `app/pages/app/settings/[section].vue`, and `app/pages/app/settings/journal/status/[id].vue`; `app/middleware/mobile-only.ts` keeps them out of the web runtime while allowing the development mobile-shell preview.
+- Web settings surface: `app/components/app/OptionsModal.vue`
 - Preference state and synchronization: `app/composables/useUserPreferences.ts`, `useSettingsPersistence.ts`
 - Shared preference schema: `lib/domain/userPreferences.ts`
 - API: `server/api/preferences/`; persistence: `server/db/repositories/userPreferences.ts`

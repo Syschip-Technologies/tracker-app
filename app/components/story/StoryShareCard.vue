@@ -193,7 +193,7 @@ const surfaceStyle = computed(() => ({
 
 .story-share-card footer {
   margin-top: 20px;
-  padding-top: 12px;
+  padding-top: 16px;
   border-top: 1px solid color-mix(in srgb, var(--story-export-accent) 18%, transparent);
 }
 </style>

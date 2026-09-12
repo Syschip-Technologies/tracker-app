@@ -11,14 +11,16 @@ function queryToPreview(value: unknown): boolean | null {
   return null
 }
 
+export function isMobileShellPreviewRoute(path: string, queryValue: unknown): boolean {
+  const queryPreference = queryToPreview(queryValue)
+  if (queryPreference !== null) return queryPreference
+  return path === MOBILE_SHELL_PREVIEW_ROUTE
+}
+
 export function useMobileShellRuntime() {
   const route = useRoute()
 
-  const routePreview = computed(() => {
-    const queryPreference = queryToPreview(route.query.mobileShell)
-    if (queryPreference !== null) return queryPreference
-    return route.path === MOBILE_SHELL_PREVIEW_ROUTE
-  })
+  const routePreview = computed(() => isMobileShellPreviewRoute(route.path, route.query.mobileShell))
 
   const isNative = computed(() => import.meta.client && isCapacitorNativeRuntime())
   const isPreview = computed(() => routePreview.value)

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { appIcons } from '~/utils/appIcons'
-definePageMeta({ appView: 'settings' })
+definePageMeta({
+  appView: 'settings',
+  middleware: 'mobile-only'
+})
 
 const route = useRoute()
 const user = useSupabaseUser()

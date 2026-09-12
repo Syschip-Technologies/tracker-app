@@ -1,5 +1,8 @@
 <script setup lang="ts">
-definePageMeta({ appView: 'settings' })
+definePageMeta({
+  appView: 'settings',
+  middleware: 'mobile-only'
+})
 
 const route = useRoute()
 const status = useJournalStatusSettings()
