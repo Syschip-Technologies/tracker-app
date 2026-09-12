@@ -49,10 +49,11 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Route and orchestration: `app/pages/app/story.vue`
 - Web owners: `app/components/story/StoryCanvas.vue`, `StoryRightPanel.vue`
 - Mobile owners: `app/components/mobile/story/MobileStoryView.vue`, `MobileStoryTimeline.vue`, `MobileStoryDetail.vue`, `MobileStoryEditor.vue`, `MobileStoryLifeArc.vue`
-- Client data boundary: `app/composables/useStoryPageData.ts`, `useStoryData.ts`
 - Shared state/media operations: `app/composables/useStoryData.ts`, `useStoryMediaUpload.ts`
-- Shared rules/layout: `lib/domain/story.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`, `storyMobileTimeline.ts`, `storyLifeArc.ts`
-- APIs: `server/api/story/`; persistence: `server/db/repositories/story.ts`
+- Guided setup UI/recording: `app/components/story/setup/`, `app/composables/useStoryLifeSetup.ts`, `useLifeSetupRecorder.ts`
+- Client data boundary: `app/composables/useStoryPageData.ts`, `useStoryData.ts`
+- Shared rules/layout: `lib/domain/story.ts`, `storyDates.ts`, `storyIngestion.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`, `storyMobileTimeline.ts`, `storyLifeArc.ts`
+- APIs: `server/api/story/`; persistence: `server/db/repositories/story.ts`, `storyIngestion.ts`; extraction: `server/utils/storyExtraction.ts`
 
 ## Settings and preferences
 
@@ -61,6 +62,15 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Preference state and synchronization: `app/composables/useUserPreferences.ts`, `useSettingsPersistence.ts`
 - Shared preference schema: `lib/domain/userPreferences.ts`
 - API: `server/api/preferences/`; persistence: `server/db/repositories/userPreferences.ts`
+
+## Account data ownership
+
+- Canonical export contract: `lib/domain/accountExport.ts`; ZIP STORE/ZIP64 primitives: `lib/archive/zipStore.ts`
+- Export/deletion persistence: `server/db/repositories/accountExports.ts`, `accountLifecycle.ts`; durable workers: `server/utils/accountExportJobs.ts`, `accountDeletionJobs.ts`
+- Authenticated account-data APIs: `server/api/account/exports/`, `server/api/account/deletion/`; restricted recovery: `server/api/internal/account-data/`
+- Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings owner: `app/components/account/AccountDataCard.vue`, `app/composables/useAccountData.ts`
+- Storage write admission and unresolved producer obligations: `server/utils/accountStorageProducers.ts`; shared by archive and media uploads, reconciled before account deletion completes.
+- Checked ownership contract, export format and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-data-operations.md`
 
 ## Auth, API access, and media
 

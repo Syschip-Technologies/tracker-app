@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import JournalSwatchPicker from '~/components/journal/JournalSwatchPicker.vue';
+import PlanUsageCard from '~/components/billing/PlanUsageCard.vue';
+import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
@@ -33,12 +35,14 @@ const toast = useToast()
 const appApi = useAppApi()
 const native = useNativeCapabilities()
 
-type TopSection = 'appearance' | 'views' | 'profile' | 'account';
+type TopSection = 'appearance' | 'views' | 'profile' | 'billing' | 'reminders' | 'account';
 type ViewSection = 'journal' | 'habits' | 'story';
 
 const topSections = [
   { value: 'appearance', label: 'Appearance' },
   { value: 'profile', label: 'Profile' },
+  { value: 'billing', label: 'Plan & Usage' },
+  { value: 'reminders', label: 'Reminders' },
   { value: 'account', label: 'Account' }
 ] as const;
 
@@ -143,7 +147,6 @@ const statusGroupDraft = ref<JournalStatusSeries | null>(null);
 const deletedStatusOptionIds = ref<Array<{ seriesId: string; optionId: string }>>([]);
 const statusGroupSaving = ref(false);
 const nativePushRegistering = ref(false);
-const nativePushTesting = ref(false);
 const nativePushStatus = ref<string | null>(null);
 const nativePushAvailable = computed(() => import.meta.client && isCapacitorNativeRuntime());
 const showDevelopmentOptions = import.meta.dev;
@@ -882,60 +885,6 @@ const enableNativePushNotifications = async () => {
   }
 };
 
-const sendNativePushTest = async () => {
-  if (!nativePushAvailable.value || nativePushTesting.value) return;
-
-  nativePushTesting.value = true;
-  nativePushStatus.value = null;
-  try {
-    const result = await appApi.fetchApi<{
-      ok: boolean;
-      attempted: number;
-      sent: number;
-      disabled?: boolean;
-    }>('/api/native/push-test', {
-      method: 'POST',
-      body: {
-        title: 'All My Days test',
-        body: 'Push notifications are connected.'
-      }
-    });
-
-    if (result.ok) {
-      nativePushStatus.value = `Sent ${result.sent} of ${result.attempted} test notification${result.attempted === 1 ? '' : 's'}.`;
-      toast.add({
-        title: 'Test notification sent',
-        description: 'Check this device notification shade if it was in the background.',
-        color: 'success',
-        icon: 'i-lucide-send'
-      });
-      return;
-    }
-
-    const message = result.disabled
-      ? 'FCM server credentials are not configured for this environment.'
-      : 'No test notification was accepted by FCM.';
-    nativePushStatus.value = message;
-    toast.add({
-      title: 'Test notification not sent',
-      description: message,
-      color: 'warning',
-      icon: 'i-lucide-circle-alert'
-    });
-  } catch (error) {
-    const statusMessage = (error as any)?.statusMessage || (error as any)?.data?.statusMessage;
-    const message = String(statusMessage || (error as any)?.message || error || 'Could not send a test notification.');
-    nativePushStatus.value = message;
-    toast.add({
-      title: 'Test notification failed',
-      description: message,
-      color: 'error',
-      icon: 'i-lucide-circle-alert'
-    });
-  } finally {
-    nativePushTesting.value = false;
-  }
-};
 </script>
 
 <template>
@@ -1561,8 +1510,25 @@ const sendNativePushTest = async () => {
               </div>
             </div>
 
+            <div v-else-if="activeSection === 'billing'" class="max-w-5xl">
+              <PlanUsageCard />
+            </div>
+
+            <div v-else-if="activeSection === 'reminders'" class="max-w-5xl">
+              <RemindersSettingsCard />
+            </div>
+
             <div v-else-if="activeSection === 'account'" class="max-w-5xl">
               <div class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                  <label class="text-sm font-medium">Your data</label>
+                  <div class="flex justify-start">
+                    <UButton to="/app/settings/data" color="neutral" variant="outline" icon="i-lucide-database">
+                      Export or delete account
+                    </UButton>
+                  </div>
+                </div>
+
                 <div v-if="user && !isDemoMode" class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <label class="text-sm font-medium">Email</label>
                   <div class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</div>
@@ -1580,15 +1546,6 @@ const sendNativePushTest = async () => {
                         @click="enableNativePushNotifications"
                       >
                         {{ notificationsEnabled ? 'Refresh Device Registration' : 'Enable Notifications' }}
-                      </UButton>
-                      <UButton
-                        color="neutral"
-                        variant="outline"
-                        icon="i-lucide-send"
-                        :loading="nativePushTesting"
-                        @click="sendNativePushTest"
-                      >
-                        Send Test
                       </UButton>
                     </div>
                     <p v-if="nativePushStatus" class="text-xs text-muted">

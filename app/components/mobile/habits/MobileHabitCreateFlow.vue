@@ -17,6 +17,7 @@ const { weekStartsOn } = useUserPreferences()
 const toast = useToast()
 const { useMobileShell } = useMobileShellRuntime()
 const { content: mobileSelectContent } = useMobileFloatingContent({ sideOffset: 6, mobile: useMobileShell })
+const billingPaywall = useBillingPaywall()
 
 const flowOpen = computed({
   get: () => isOpen.value,
@@ -517,6 +518,11 @@ async function saveHabit() {
     reset()
     close()
   } catch (cause) {
+    const billingProblem = billingPaywall.handleMutationError(cause)
+    if (billingProblem) {
+      error.value = billingProblem.message
+      return
+    }
     const message = cause instanceof Error ? cause.message : String(cause ?? '')
     if (/already exists|duplicate/i.test(message)) {
       step.value = 1
@@ -580,7 +586,7 @@ async function saveHabit() {
       <section v-if="step === 1" class="mobile-habit-wizard-step">
         <div class="mobile-habit-wizard-copy"><h2>Name your habit</h2><p>Give a short name, for reference.</p><hr class="mobile-habit-wizard-divider" aria-hidden="true"></div>
         <div class="mobile-habit-form-card">
-          <UFormField label="Habit name" required :error="error">
+          <UFormField label="Habit name" required :error="error ?? undefined">
             <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
           </UFormField>
           <UFormField label="Description">

@@ -4,6 +4,7 @@ import { buildStoryTimelineSections, type StorySectionMode } from '~~/lib/domain
 import { storyCategoryColorKey } from '~~/lib/domain/story';
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 import { buildStoryLifeArc } from '~~/lib/domain/storyLifeArc';
+import { formatStoryDate, formatStoryPhaseRange, isExactStoryAnniversary, isStoryPhaseDefinitelyActiveOn, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 
 const props = defineProps<{
   phases: StoryPhase[];
@@ -13,6 +14,8 @@ const props = defineProps<{
   viewportYear: number | null;
   viewportDateKey: string | null;
   sectionMode: StorySectionMode;
+  lifeSetupAvailable?: boolean;
+  lifeSetupResume?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +24,7 @@ const emit = defineEmits<{
   'create-phase': [];
   'edit-phase': [id: string];
   'create-event': [dateKey?: string];
+  'open-life-setup': [];
   'edit-event': [id: string];
   'update:section-mode': [value: StorySectionMode];
   'jump-year': [year: number];
@@ -129,8 +133,14 @@ const formatActivePhaseDuration = (startDate: string, effectiveEndDate: string) 
   return parts.length ? parts.join(' ') : 'Less Than 1 Month';
 };
 
-const activePhaseDateRange = (phase: StoryPhase) => formatActivePhaseDateRange(phase.startDate, phase.endDate);
+const activePhaseDateRange = (phase: StoryPhase) => {
+  const exact = isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
+    && (!phase.endDate || isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }));
+  return exact ? formatActivePhaseDateRange(phase.startDate, phase.endDate) : formatStoryPhaseRange(phase);
+};
 const activePhaseDuration = (phase: StoryPhase) => {
+  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
+    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }))) return '';
   const endDate = phase.endDate ?? todayDateKey.value;
   return formatActivePhaseDuration(phase.startDate, endDate);
 };
@@ -138,7 +148,7 @@ const activePhaseDuration = (phase: StoryPhase) => {
 const activePhases = computed(() => {
   const today = todayDateKey.value;
   return [...(props.phases ?? [])]
-    .filter((phase) => phase.startDate <= today && (phase.endDate == null || phase.endDate >= today))
+    .filter((phase) => isStoryPhaseDefinitelyActiveOn(phase, today))
     .sort((left, right) => {
       if (left.startDate !== right.startDate) return right.startDate.localeCompare(left.startDate);
       if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
@@ -259,12 +269,17 @@ const phasesTouchingSelectedYear = computed(() => (
   })
 ));
 
-const formatMonthDay = (dateKey: string) => {
+const formatMonthDay = (dateKey: string, precision: StoryDatePrecision = 'day', approximate = false) => {
+  if (precision !== 'day' || approximate) return formatStoryDate({ date: dateKey, precision, approximate });
   const parsed = parseDateKeyToUTC(dateKey);
   const month = shortMonthFormatter.format(parsed);
   return `${parsed.getUTCDate()} ${month === 'Sep' ? 'Sept' : month}`;
 };
 const formatPhaseYearLensRange = (phase: StoryPhase) => {
+  if (!isExactStoryAnniversary({ precision: phase.startDatePrecision, approximate: phase.startDateApproximate })
+    || (phase.endDate && !isExactStoryAnniversary({ precision: phase.endDatePrecision, approximate: phase.endDateApproximate }))) {
+    return formatStoryPhaseRange(phase);
+  }
   const startsInYear = phase.startDate >= selectedYearStart.value && phase.startDate <= selectedYearEnd.value;
   const startsBeforeYear = phase.startDate < selectedYearStart.value;
   const endsInYear = !!phase.endDate && phase.endDate >= selectedYearStart.value && phase.endDate <= selectedYearEnd.value;
@@ -305,7 +320,7 @@ const yearTimelineItems = computed<YearTimelineItem[]>(() => {
     kind: 'event' as const,
     title: event.title,
     sortDate: event.eventDate,
-    meta: formatMonthDay(event.eventDate),
+    meta: formatMonthDay(event.eventDate, event.eventDatePrecision, event.eventDateApproximate),
     color: eventColor(event),
     event
   }));
@@ -424,7 +439,7 @@ const lifeProgress = computed(() => {
           </div>
           <div class="mt-2 text-[11px] tracking-[0.08em] font-medium leading-snug text-muted">
             <div>{{ activePhaseDateRange(phase) }}</div>
-            <div class="mt-0.5">{{ activePhaseDuration(phase) }}</div>
+            <div v-if="activePhaseDuration(phase)" class="mt-0.5">{{ activePhaseDuration(phase) }}</div>
           </div>
         </button>
         <div v-if="activePhases.length > activePhaseCards.length" class="px-1 text-[11px] font-medium text-muted">
@@ -457,6 +472,17 @@ const lifeProgress = computed(() => {
             />
           </UTooltip>
         </div>
+        <UButton
+          v-if="props.lifeSetupAvailable || props.lifeSetupResume"
+          block
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-sparkles"
+          class="justify-center"
+          @click="emit('open-life-setup')"
+        >
+          {{ props.lifeSetupResume ? 'Continue Life Setup' : 'Life Setup' }}
+        </UButton>
       </div>
 
       <section class="rounded-sm border border-default/55 bg-[color:var(--story-right-panel-block-bg)] p-4 shadow-sm">
@@ -591,7 +617,7 @@ const lifeProgress = computed(() => {
                     <span class="h-3 w-3 shrink-0 rounded-full border-2 border-[color:var(--timeline-item-color)] bg-[color:var(--story-right-panel-block-bg)] shadow-sm" />
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-[13px] font-bold leading-tight text-default">{{ event.title }}</span>
-                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ formatMonthDay(event.eventDate) }}</span>
+                      <span class="mt-1 block text-[11px] font-semibold italic leading-snug text-muted">{{ formatMonthDay(event.eventDate, event.eventDatePrecision, event.eventDateApproximate) }}</span>
                     </span>
                   </button>
                   <div v-if="!filteredMemories.length" class="px-2 py-4 text-center text-[12px] font-medium text-muted">

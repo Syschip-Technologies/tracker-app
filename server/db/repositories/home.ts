@@ -25,6 +25,7 @@ import {
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
+import { formatStoryDate, isExactStoryAnniversary, isStoryPhaseDefinitelyActiveOn, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
@@ -105,6 +106,8 @@ type DayMemorySource = {
 type EventSource = {
   sourceId: string;
   date: string;
+  datePrecision: StoryDatePrecision;
+  dateApproximate: boolean;
   title: string;
   description: string | null;
   colorKey: string;
@@ -115,8 +118,14 @@ type EventSource = {
 type PhaseStartSource = {
   sourceId: string;
   date: string;
+  datePrecision: StoryDatePrecision;
+  dateApproximate: boolean;
   startDate: string;
+  startDatePrecision: StoryDatePrecision;
+  startDateApproximate: boolean;
   endDate: string | null;
+  endDatePrecision: StoryDatePrecision | null;
+  endDateApproximate: boolean;
   title: string;
   description: string | null;
   kind: 'phase-start';
@@ -482,7 +491,7 @@ function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaIt
     mediaId: row.mediaId,
     mediaKind: row.mediaKind,
     contentType: row.originalContentType,
-    originalUrl: `/api/media/${row.mediaId}`,
+    originalUrl: `/api/media/${row.mediaId}/display`,
     thumbUrl: `/api/media/${row.mediaId}/thumb`,
     aspect: classifyMediaAspect(width, height),
     width,
@@ -974,7 +983,9 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     accentColorKey: source.colorKey,
     storyDetails: {
       kind: 'event',
-      eventDate: source.date
+      eventDate: source.date,
+      eventDatePrecision: source.datePrecision,
+      eventDateApproximate: source.dateApproximate
     },
     presentationVersion: HOME_RESURFACING_STORY_PRESENTATION_VERSION
   });
@@ -1002,7 +1013,7 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
     sourceId: source.sourceId,
     sourceDate: source.date,
     lookbackKind,
-    dateLabel: formatFullDate(source.date),
+    dateLabel: formatStoryDate({ date: source.date, precision: source.datePrecision, approximate: source.dateApproximate }),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.title,
     snippet: null,
@@ -1014,7 +1025,11 @@ function buildPhaseStartCandidate(source: PhaseStartSource, forDate: string, loo
     storyDetails: {
       kind: 'phase',
       startDate: source.startDate,
-      endDate: source.endDate
+      startDatePrecision: source.startDatePrecision,
+      startDateApproximate: source.startDateApproximate,
+      endDate: source.endDate,
+      endDatePrecision: source.endDatePrecision,
+      endDateApproximate: source.endDateApproximate
     },
     presentationVersion: HOME_RESURFACING_STORY_PRESENTATION_VERSION
   });
@@ -1197,15 +1212,21 @@ async function loadTodayJournalCard(userId: string, forDate: string): Promise<Ho
 
 function activePhasesForDate(phases: StoryPhase[], forDate: string): HomeActivePhase[] {
   return phases
-    .filter((phase) => phase.startDate <= forDate && (!phase.endDate || phase.endDate >= forDate))
+    .filter((phase) => isStoryPhaseDefinitelyActiveOn(phase, forDate))
     .sort((left, right) => right.startDate.localeCompare(left.startDate) || left.title.localeCompare(right.title))
     .map((active) => homeActivePhaseSchema.parse({
       id: active.id,
       title: active.title,
       startDate: active.startDate,
+      startDatePrecision: active.startDatePrecision,
+      startDateApproximate: active.startDateApproximate,
       endDate: active.endDate ?? null,
+      endDatePrecision: active.endDatePrecision,
+      endDateApproximate: active.endDateApproximate,
       colorKey: active.colorKey,
-      label: active.endDate ? `${active.title} · ${formatHomeDateLabel(active.startDate)} - ${formatHomeDateLabel(active.endDate)}` : `${active.title} · since ${formatHomeDateLabel(active.startDate)}`
+      label: `${active.title} · ${formatStoryDate({ date: active.startDate, precision: active.startDatePrecision, approximate: active.startDateApproximate })}${active.endDate
+        ? ` - ${formatStoryDate({ date: active.endDate, precision: active.endDatePrecision, approximate: active.endDateApproximate })}`
+        : ' - Present'}`
     }));
 }
 
@@ -1834,6 +1855,8 @@ async function selectResurfacingCard(
       return {
         sourceId: `event:${event.id}`,
         date: event.eventDate,
+        datePrecision: event.eventDatePrecision,
+        dateApproximate: event.eventDateApproximate,
         title: event.title,
         description: event.description ?? null,
         colorKey: event.colorKey,
@@ -1841,6 +1864,8 @@ async function selectResurfacingCard(
         sourceHash: hashValue([
           event.id,
           event.eventDate,
+          event.eventDatePrecision,
+          event.eventDateApproximate,
           event.title,
           event.description,
           event.colorKey,
@@ -1858,9 +1883,15 @@ async function selectResurfacingCard(
       return {
         sourceId: `phase:${phase.id}:start`,
         date: phase.startDate,
+        datePrecision: phase.startDatePrecision,
+        dateApproximate: phase.startDateApproximate,
         title: phase.title,
         startDate: phase.startDate,
+        startDatePrecision: phase.startDatePrecision,
+        startDateApproximate: phase.startDateApproximate,
         endDate: phase.endDate,
+        endDatePrecision: phase.endDatePrecision,
+        endDateApproximate: phase.endDateApproximate,
         description: phase.description ?? null,
         kind: 'phase-start' as const,
         colorKey: phase.colorKey,
@@ -1869,7 +1900,11 @@ async function selectResurfacingCard(
           phase.id,
           'start',
           phase.startDate,
+          phase.startDatePrecision,
+          phase.startDateApproximate,
           phase.endDate,
+          phase.endDatePrecision,
+          phase.endDateApproximate,
           phase.title,
           phase.description,
           phase.colorKey,
@@ -1896,7 +1931,9 @@ async function selectResurfacingCard(
 
   const reservationSourceIds = new Set<string>();
   for (const source of [...daySources, ...eventSources, ...phaseStartSources, ...habitMilestoneSources]) {
-    if (isFutureExactReservation(source.date, forDate)) reservationSourceIds.add(source.sourceId);
+    const exactEligible = !('datePrecision' in source)
+      || isExactStoryAnniversary({ precision: source.datePrecision, approximate: source.dateApproximate });
+    if (exactEligible && isFutureExactReservation(source.date, forDate)) reservationSourceIds.add(source.sourceId);
   }
 
   const candidates: InternalCandidate[] = [];
@@ -1919,11 +1956,13 @@ async function selectResurfacingCard(
   }
 
   for (const source of eventSources) {
-    for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
-      candidates.push(buildEventCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
-    }
-    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
-      candidates.push(buildEventCandidate(source, forDate, lookbackKind, 'exact'));
+    if (isExactStoryAnniversary({ precision: source.datePrecision, approximate: source.dateApproximate })) {
+      for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
+        candidates.push(buildEventCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
+      }
+      for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+        candidates.push(buildEventCandidate(source, forDate, lookbackKind, 'exact'));
+      }
     }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       candidates.push(buildEventCandidate(source, forDate, 'week-year', 'non-exact'));
@@ -1931,11 +1970,13 @@ async function selectResurfacingCard(
   }
 
   for (const source of phaseStartSources) {
-    for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
-      candidates.push(buildPhaseStartCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
-    }
-    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
-      candidates.push(buildPhaseStartCandidate(source, forDate, lookbackKind, 'exact'));
+    if (isExactStoryAnniversary({ precision: source.datePrecision, approximate: source.dateApproximate })) {
+      for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
+        candidates.push(buildPhaseStartCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
+      }
+      for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+        candidates.push(buildPhaseStartCandidate(source, forDate, lookbackKind, 'exact'));
+      }
     }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       candidates.push(buildPhaseStartCandidate(source, forDate, 'week-year', 'non-exact'));

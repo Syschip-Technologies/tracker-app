@@ -18,6 +18,7 @@ const props = withDefaults(defineProps<{
   saveState?: 'saving' | 'saved' | 'failed' | null
   footerVisible?: boolean
   layer?: 'default' | 'raised'
+  contentClass?: string
   nativeBack?: () => void
 }>(), {
   footerVisible: true,
@@ -26,6 +27,7 @@ const props = withDefaults(defineProps<{
   headerTitleSize: 'default',
   saveState: null,
   layer: 'default',
+  contentClass: '',
   nativeBack: undefined
 })
 
@@ -91,7 +93,7 @@ useFullscreenViewportLock(open)
             <div class="relative w-full min-h-0 min-w-0 max-w-full flex-1">
               <div
                 class="h-full w-full min-h-0 min-w-0 max-w-full overflow-x-clip overflow-y-auto overscroll-y-contain"
-                :class="$slots.footer && props.footerVisible ? '' : 'pb-[var(--native-safe-area-bottom)]'"
+                :class="[$slots.footer && props.footerVisible ? '' : 'pb-[var(--native-safe-area-bottom)]', props.contentClass]"
               >
                 <slot />
               </div>

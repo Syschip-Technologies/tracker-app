@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3';
+import { useRuntimeConfig } from '#imports';
 
 type FcmCredentials = {
   projectId: string;
@@ -8,54 +9,54 @@ type FcmCredentials = {
 
 export type FcmMessage = {
   token: string;
-  notification?: {
-    title?: string;
-    body?: string;
-  };
+  notification?: { title?: string; body?: string };
   data?: Record<string, string>;
+  android?: {
+    ttl?: string;
+    collapseKey?: string;
+    priority?: 'NORMAL' | 'HIGH';
+  };
+  apns?: {
+    headers?: Record<string, string>;
+    payload?: { aps?: Record<string, unknown> };
+  };
 };
+
+export type FcmFailureKind = 'invalid_token' | 'transient' | 'permanent' | 'unknown';
 
 export type FcmSendResult =
   | { ok: true; name: string }
-  | { ok: false; disabled: true; reason: 'missing-credentials' | 'unsupported-runtime' }
-  | { ok: false; disabled?: false; status?: number; error: string };
+  | { ok: false; disabled: true; reason: 'missing_credentials' | 'unsupported_runtime' }
+  | { ok: false; disabled?: false; kind: FcmFailureKind; status?: number; code: string };
 
-let cachedAccessToken: { token: string; expiresAt: number } | null = null;
+type FetchLike = typeof globalThis.fetch;
+
+const OAUTH_TIMEOUT_MS = 8_000;
+const SEND_TIMEOUT_MS = 8_000;
+let cachedAccessToken: { key: string; token: string; expiresAt: number } | null = null;
 
 function normalizePrivateKey(value: string) {
   return value.replace(/\\n/g, '\n').trim();
 }
 
-function getFcmCredentials(event: H3Event): FcmCredentials | null {
-  const config = useRuntimeConfig(event);
+function getFcmCredentials(event?: H3Event): FcmCredentials | null {
+  const config = event ? useRuntimeConfig(event) : useRuntimeConfig();
   const projectId = String(config.fcm?.projectId || process.env.FCM_PROJECT_ID || '').trim();
   const clientEmail = String(config.fcm?.clientEmail || process.env.FCM_CLIENT_EMAIL || '').trim();
   const privateKey = normalizePrivateKey(String(config.fcm?.privateKey || process.env.FCM_PRIVATE_KEY || ''));
-
-  if (!projectId || !clientEmail || !privateKey) {
-    return null;
-  }
-
-  return { projectId, clientEmail, privateKey };
+  return projectId && clientEmail && privateKey ? { projectId, clientEmail, privateKey } : null;
 }
 
 function base64UrlEncode(input: string | ArrayBuffer) {
   let base64: string;
   if (typeof input === 'string') {
-    base64 = typeof btoa === 'function'
-      ? btoa(input)
-      : Buffer.from(input, 'utf8').toString('base64');
+    base64 = typeof btoa === 'function' ? btoa(input) : Buffer.from(input, 'utf8').toString('base64');
   } else {
     const bytes = new Uint8Array(input);
     let binary = '';
-    for (const byte of bytes) {
-      binary += String.fromCharCode(byte);
-    }
-    base64 = typeof btoa === 'function'
-      ? btoa(binary)
-      : Buffer.from(bytes).toString('base64');
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    base64 = typeof btoa === 'function' ? btoa(binary) : Buffer.from(bytes).toString('base64');
   }
-
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
@@ -64,34 +65,37 @@ function pemToArrayBuffer(pem: string) {
     .replace(/-----BEGIN PRIVATE KEY-----/g, '')
     .replace(/-----END PRIVATE KEY-----/g, '')
     .replace(/\s+/g, '');
-
   const binary = typeof atob === 'function'
     ? atob(base64)
     : Buffer.from(base64, 'base64').toString('binary');
-
   const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes.buffer;
 }
 
-async function signJwt(credentials: FcmCredentials) {
-  if (!globalThis.crypto?.subtle) {
-    return null;
+async function fetchWithDeadline(fetchImpl: FetchLike, input: string, init: RequestInit, timeoutMs: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(input, { ...init, signal: controller.signal });
+    // Keep the deadline active through body consumption, not just response headers.
+    const payload: unknown = await response.json();
+    return { ok: response.ok, status: response.status, payload };
+  } finally {
+    clearTimeout(timer);
   }
+}
 
+async function signJwt(credentials: FcmCredentials) {
+  if (!globalThis.crypto?.subtle) return null;
   const now = Math.floor(Date.now() / 1000);
-  const header = { alg: 'RS256', typ: 'JWT' };
-  const payload = {
+  const unsigned = `${base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64UrlEncode(JSON.stringify({
     iss: credentials.clientEmail,
     scope: 'https://www.googleapis.com/auth/firebase.messaging',
     aud: 'https://oauth2.googleapis.com/token',
     iat: now,
     exp: now + 3600
-  };
-
-  const unsigned = `${base64UrlEncode(JSON.stringify(header))}.${base64UrlEncode(JSON.stringify(payload))}`;
+  }))}`;
   const key = await crypto.subtle.importKey(
     'pkcs8',
     pemToArrayBuffer(credentials.privateKey),
@@ -104,91 +108,114 @@ async function signJwt(credentials: FcmCredentials) {
     key,
     new TextEncoder().encode(unsigned)
   );
-
   return `${unsigned}.${base64UrlEncode(signature)}`;
 }
 
-async function getAccessToken(credentials: FcmCredentials): Promise<string | null> {
-  if (cachedAccessToken && cachedAccessToken.expiresAt > Date.now() + 60_000) {
+function credentialCacheKey(credentials: FcmCredentials) {
+  return `${credentials.projectId}:${credentials.clientEmail}:${credentials.privateKey}`;
+}
+
+async function getAccessToken(credentials: FcmCredentials, fetchImpl: FetchLike): Promise<string | null> {
+  const key = credentialCacheKey(credentials);
+  if (cachedAccessToken?.key === key && cachedAccessToken.expiresAt > Date.now() + 60_000) {
     return cachedAccessToken.token;
   }
-
   const assertion = await signJwt(credentials);
-  if (!assertion) {
-    return null;
-  }
-
-  const response = await fetch('https://oauth2.googleapis.com/token', {
+  if (!assertion) return null;
+  const response = await fetchWithDeadline(fetchImpl, 'https://oauth2.googleapis.com/token', {
     method: 'POST',
-    headers: {
-      'content-type': 'application/x-www-form-urlencoded'
-    },
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
       assertion
     })
-  });
-
-  const payload = await response.json().catch(() => ({})) as {
+  }, OAUTH_TIMEOUT_MS);
+  const payload = response.payload as {
     access_token?: string;
     expires_in?: number;
     error?: string;
-    error_description?: string;
   };
-
   if (!response.ok || !payload.access_token) {
-    throw new Error(payload.error_description || payload.error || `FCM OAuth failed with HTTP ${response.status}`);
+    throw Object.assign(new Error('fcm_oauth_rejected'), { status: response.status, code: payload.error });
   }
-
   cachedAccessToken = {
+    key,
     token: payload.access_token,
     expiresAt: Date.now() + Math.max(60, payload.expires_in ?? 3600) * 1000
   };
-
-  return cachedAccessToken.token;
+  return payload.access_token;
 }
 
-export function getFcmStatus(event: H3Event) {
-  return {
-    enabled: !!getFcmCredentials(event)
+function safeCode(payload: unknown): string {
+  const body = payload as {
+    error?: {
+      status?: string;
+      details?: Array<{ errorCode?: string }>;
+    };
   };
+  return String(body?.error?.details?.find((item) => item?.errorCode)?.errorCode
+    || body?.error?.status
+    || 'fcm_rejected').slice(0, 80);
 }
 
-export async function sendFcmMessage(event: H3Event, message: FcmMessage): Promise<FcmSendResult> {
+function classifyRejectedSend(status: number, code: string): FcmFailureKind {
+  if (code === 'UNREGISTERED') return 'invalid_token';
+  if (status === 408 || status === 429 || status >= 500) return 'transient';
+  return 'permanent';
+}
+
+function isAbort(error: unknown) {
+  return (error as { name?: string })?.name === 'AbortError';
+}
+
+export function getFcmStatus(event?: H3Event) {
+  return { enabled: Boolean(getFcmCredentials(event)) };
+}
+
+export async function sendFcmMessage(
+  event: H3Event | undefined,
+  message: FcmMessage,
+  options: { fetchImpl?: FetchLike } = {}
+): Promise<FcmSendResult> {
   const credentials = getFcmCredentials(event);
-  if (!credentials) {
-    return { ok: false, disabled: true, reason: 'missing-credentials' };
-  }
-
+  if (!credentials) return { ok: false, disabled: true, reason: 'missing_credentials' };
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  let accessToken: string | null;
   try {
-    const accessToken = await getAccessToken(credentials);
-    if (!accessToken) {
-      return { ok: false, disabled: true, reason: 'unsupported-runtime' };
-    }
-
-    const response = await fetch(`https://fcm.googleapis.com/v1/projects/${credentials.projectId}/messages:send`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        'content-type': 'application/json'
-      },
-      body: JSON.stringify({ message })
-    });
-
-    const payload = await response.json().catch(() => ({})) as { name?: string; error?: { message?: string } };
-    if (!response.ok || !payload.name) {
-      return {
-        ok: false,
-        status: response.status,
-        error: payload.error?.message || `FCM send failed with HTTP ${response.status}`
-      };
-    }
-
-    return { ok: true, name: payload.name };
+    accessToken = await getAccessToken(credentials, fetchImpl);
   } catch (error) {
+    const status = Number((error as { status?: number })?.status) || undefined;
     return {
       ok: false,
-      error: String((error as any)?.message || error)
+      kind: !status || status === 429 || status >= 500 ? 'transient' : 'permanent',
+      status,
+      code: isAbort(error) ? 'fcm_oauth_timeout' : 'fcm_oauth_failed'
     };
   }
+  if (!accessToken) return { ok: false, disabled: true, reason: 'unsupported_runtime' };
+
+  try {
+    const response = await fetchWithDeadline(
+      fetchImpl,
+      `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(credentials.projectId)}/messages:send`,
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ message })
+      },
+      SEND_TIMEOUT_MS
+    );
+    const payload = response.payload as { name?: string };
+    if (response.ok && payload.name) return { ok: true, name: payload.name };
+    if (response.ok) return { ok: false, kind: 'unknown', code: 'fcm_response_unknown' };
+    const code = safeCode(payload);
+    return { ok: false, kind: classifyRejectedSend(response.status, code), status: response.status, code };
+  } catch (error) {
+    // A timeout or transport failure after submission has an ambiguous provider outcome.
+    return { ok: false, kind: 'unknown', code: isAbort(error) ? 'fcm_send_timeout' : 'fcm_transport_unknown' };
+  }
+}
+
+export function resetFcmTokenCacheForTesting() {
+  cachedAccessToken = null;
 }

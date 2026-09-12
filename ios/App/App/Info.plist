@@ -33,12 +33,14 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>All My Days uses the camera only when you choose to add a photo or video to an entry.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>All My Days uses the microphone only when you choose to record a video for an entry.</string>
+	<string>All My Days uses the microphone only when you choose to record audio or video for an entry.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>All My Days uses your photo library only when you choose media to attach to an entry.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

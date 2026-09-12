@@ -13,7 +13,10 @@ export type ShareableFile = {
 export function safeDownloadFileName(value: string | null | undefined, fallback = 'all-my-days-media') {
   const raw = String(value ?? '').trim()
   const safe = raw
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .split('')
+    .map(character => character.charCodeAt(0) <= 0x1f ? '-' : character)
+    .join('')
     .replace(/\s+/g, ' ')
     .replace(/^\.+|\.+$/g, '')
     .slice(0, 160)
@@ -65,12 +68,15 @@ export async function downloadBlob(blob: Blob, fileName: string): Promise<Downlo
   }
 }
 
-export async function cacheBlobForSharing(blob: Blob, fileName: string): Promise<ShareableFile> {
+export async function cacheBlobForSharing(blob: Blob, fileName: string, ownerUserId: string): Promise<ShareableFile> {
   if (!isCapacitorNativeRuntime()) {
     throw new Error('Native file sharing is not available in this browser.')
   }
 
-  const path = `share/${fileName}`
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(ownerUserId)) {
+    throw new Error('A signed-in account is required to share this file.')
+  }
+  const path = `share/${ownerUserId}/${fileName}`
   await Filesystem.writeFile({
     path,
     data: await blobToBase64(blob),

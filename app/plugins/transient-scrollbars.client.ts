@@ -1,6 +1,6 @@
 const SCROLLBAR_HIDE_DELAY_MS = 650
 
-export default defineNuxtPlugin((nuxtApp) => {
+export default defineNuxtPlugin(() => {
   const hideTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>()
   let activeMobileTarget: HTMLElement | null = null
 
@@ -54,7 +54,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   document.addEventListener('scroll', markScrolling, true)
 
-  nuxtApp.hook('app:beforeUnmount', () => {
+  const cleanup = () => {
     document.removeEventListener('scroll', markScrolling, true)
     for (const [element, timer] of hideTimers) {
       clearTimeout(timer)
@@ -62,5 +62,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
     hideTimers.clear()
     activeMobileTarget = null
-  })
+  }
+
+  import.meta.hot?.dispose(cleanup)
 })

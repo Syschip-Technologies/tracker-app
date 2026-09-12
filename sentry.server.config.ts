@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/nuxt'
-import { stripSentryUserPii, stripUrlQuery } from './lib/observability/sentry-scrub'
+import { stripLifeSetupRequestContent, stripSensitiveAccountRequestContent, stripSensitiveUrl, stripSentryUserPii } from './lib/observability/sentry-scrub'
 
 const runtimeConfig = useRuntimeConfig()
 const dsn = runtimeConfig.sentry?.dsn || ''
@@ -19,8 +19,10 @@ Sentry.init({
     stripSentryUserPii(event.user as Record<string, unknown> | undefined)
 
     if (event.request?.url) {
-      event.request.url = stripUrlQuery(event.request.url)
+      event.request.url = stripSensitiveUrl(event.request.url)
     }
+    stripLifeSetupRequestContent(event.request as Record<string, unknown> | undefined)
+    stripSensitiveAccountRequestContent(event.request as Record<string, unknown> | undefined)
 
     return event
   }

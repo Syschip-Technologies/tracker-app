@@ -202,6 +202,7 @@ const userPreferencesShape = z.object({
   dailyReminderEnabled: z.boolean().default(false),
   dailyReminderTime: dailyReminderTimeSchema,
   examplesDismissed: exampleDismissalsSchema,
+  lifeSetupDismissed: z.boolean().default(false),
   examplesFirstLoadedDate: dateKeySchema.nullable().default(null),
   // Internal: used for demo base dataset freshness/versioning; harmless for real users
   demoInternalVersion: z.number().int().default(0)

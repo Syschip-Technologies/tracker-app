@@ -191,12 +191,18 @@ const useLiveJournalDisplay = computed(() => {
   if (!snapshot.updatedAt) return true;
   return Date.parse(preferencesLastSyncedAt.value) >= Date.parse(snapshot.updatedAt);
 });
-const homeJournalStatusSeries = computed(() => useLiveJournalDisplay.value
-  ? journalStatusSeries.value
-  : homePayload.value?.journalDisplay.statusSeries ?? journalStatusSeries.value);
-const homeJournalTintStatusSeriesId = computed(() => useLiveJournalDisplay.value
-  ? journalCardTintStatusSeriesId.value
-  : homePayload.value?.journalDisplay.tintStatusSeriesId ?? null);
+const homeJournalStatusSeries = computed(() => {
+  const snapshot = homePayload.value?.journalDisplay;
+  return useLiveJournalDisplay.value || !snapshot
+    ? journalStatusSeries.value
+    : snapshot.statusSeries;
+});
+const homeJournalTintStatusSeriesId = computed(() => {
+  const snapshot = homePayload.value?.journalDisplay;
+  return useLiveJournalDisplay.value || !snapshot
+    ? journalCardTintStatusSeriesId.value
+    : snapshot.tintStatusSeriesId;
+});
 const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(homeJournalStatusSeries.value));
 const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
 const mobileHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 5));

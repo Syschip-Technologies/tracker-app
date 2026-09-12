@@ -4,7 +4,10 @@ Type: ui+api
 Created: 2026-09-06
 Status: Ready for implementation; deployment/provider enablement is separate.
 
+Review follow-up (2026-09-07): [Part 2 — correctness and production readiness](T0028__guided-life-setup-part-2.md) is required before implementation is considered complete. It records verified review findings, worker corrections, simplified configuration, model qualification, and human rollout/testing steps. The earlier completion claim is not production acceptance.
+
 ## Objective
+Part 3 follow-up (2026-09-07): [Finish correctness and prove the real flow](T0028__guided-life-setup-part-3.md) is required after review of commit 6a6589c587982298705b04fe738bf54c9262a58d. Preserve Part 2's fixes; complete remaining lifecycle/recovery requirements and test the actual implementation before acceptance.
 
 An authenticated new user can make My Story recognizably theirs in roughly 5–10 minutes: optionally describe a few defining periods/memories by typing or recording, receive editable proposals, and explicitly add their chosen proposals to their timeline. No generated item becomes canonical before confirmation. A single useful memory counts as success; filling out a biography is never required.
 
@@ -232,6 +235,13 @@ Error distinctions: 400 invalid input; 401 unauthenticated; 403 demo/unavailable
 
 ## Source references and verification boundaries
 
+### Implementation verification — slot w4 (2026-09-07)
+
+- Focused bundled Node tests: 9/9 passed (`tests/story-life-setup.test.ts`), covering date precision/projection, overlap and dense-boundary rules, draft/dedupe behavior, native/remote D1 batch response handling, partial extraction normalization, telemetry scrubbing, fail-closed provider configuration, and legacy defaults.
+- Disposable SQLite verification: all 31 migrations applied; expected-schema parity passed for all 18 tracked tables; atomic user/global quota triggers, fourth-overlap rejection, and rollback after a late failing statement passed. No real user database was used.
+- Deterministic frontend checks: all 11 affected Vue SFCs parsed and compiled (script, template, and styles); all 38 changed TypeScript files transpiled; the four critical ingestion/extraction/recorder modules bundled successfully.
+- Repository formatting check: `git diff --check` passed.
+- Intentionally not run under the worker contract: broad lint/typecheck/gate, production build/migration, dev server, browser/Playwright visual loop, paid Gemini request, native build, or physical iOS/Android recording smoke. Native recorder/MIME behavior and provider-account retention configuration therefore still require the separately authorized external smoke/rollout checks described above.
 Repo observations above were inspected on 2026-09-06. Verify named owners have not moved; do not rediscover the whole codebase. Provider/package behavior is version-sensitive: pin the chosen compatible versions and use their installed types at implementation time.
 
 - [Capgo recorder API](https://github.com/Cap-go/capacitor-audio-recorder/blob/main/src/definitions.ts) and [web implementation](https://github.com/Cap-go/capacitor-audio-recorder/blob/main/src/web.ts): result types, native/web difference, recording lifecycle.

@@ -74,6 +74,27 @@ export async function fetchUserPreferences(userId: string): Promise<{
   };
 }
 
+export async function fetchLegacyReminderPreference(userId: string): Promise<{
+  present: boolean;
+  enabled: boolean;
+  time: string;
+  storyTimeZone: string | null;
+}> {
+  const row = await getDb()
+    .select({ prefs: userPreferencesTable.prefs })
+    .from(userPreferencesTable)
+    .where(eq(userPreferencesTable.userId, userId))
+    .get() as Pick<PreferencesRow, 'prefs'> | undefined;
+  const raw = parseRawPrefsObject(row?.prefs);
+  const parsed = safeParsePrefs(row?.prefs);
+  return {
+    present: Object.hasOwn(raw, 'dailyReminderEnabled') || Object.hasOwn(raw, 'dailyReminderTime'),
+    enabled: parsed.dailyReminderEnabled,
+    time: parsed.dailyReminderTime,
+    storyTimeZone: parsed.storyTimeZone
+  };
+}
+
 export async function upsertUserPreferences(
   userId: string,
   patch: unknown
@@ -99,9 +120,20 @@ export async function upsertUserPreferences(
     return { prefs: existingPrefs, updatedAt: row?.updatedAt ?? null };
   }
 
-  const merged = userPreferencesSchema.parse({
+  const mergedCandidate = userPreferencesSchema.parse({
     ...existingPrefs,
     ...parsedPatch
+  });
+  const merged = userPreferencesSchema.parse({
+    ...mergedCandidate,
+    lifeSetupDismissed: existingPrefs.lifeSetupDismissed || mergedCandidate.lifeSetupDismissed,
+    examplesDismissed: Object.fromEntries(
+      Object.keys(existingPrefs.examplesDismissed).map((key) => [
+        key,
+        existingPrefs.examplesDismissed[key as keyof typeof existingPrefs.examplesDismissed]
+          || mergedCandidate.examplesDismissed[key as keyof typeof mergedCandidate.examplesDismissed]
+      ])
+    )
   });
 
   const updatedAt = nowIso();

@@ -11,7 +11,26 @@ const user = useSupabaseUser();
 const { capture: captureAnalytics, identifyUser } = useAnalytics();
 const { ready: authBootstrapReady } = useAuthBootstrap();
 const route = useRoute();
-const goToLogin = () => { void navigateTo('/login'); };
+const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
+const goToLogin = () => {
+  void navigateTo({
+    path: '/login',
+    query: authRedirectTarget.value === '/app'
+      ? undefined
+      : { redirect: authRedirectTarget.value }
+  });
+};
+const goToSignUp = () => {
+  void navigateTo({
+    path: '/login',
+    query: {
+      tab: 'signup',
+      ...(authRedirectTarget.value === '/app'
+        ? {}
+        : { redirect: authRedirectTarget.value })
+    }
+  });
+};
 const trackedSignupCompletionKeys = new Set<string>();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 
@@ -137,7 +156,7 @@ const trackSignupCompleted = (userId: string | null | undefined) => {
 const isProcessing = ref(isFromLink.value);
 const isVerified = ref(false);
 const email = ref('');
-const otpDigits = ref<string[]>([]);
+const otpDigits = ref<number[]>([]);
 const otpCode = computed(() => otpDigits.value.join(''));
 const loading = ref(false);
 const resendLoading = ref(false);
@@ -196,7 +215,7 @@ const verifyOtp = async () => {
 
         // Redirect after short delay
         setTimeout(() => {
-          navigateTo('/app');
+          navigateTo(authRedirectTarget.value);
         }, 1500);
       }
     }
@@ -330,7 +349,7 @@ const handleLinkVerification = async () => {
           toastSuccess('Email verified', 'Your email has been successfully verified');
           await new Promise(resolve => setTimeout(resolve, 1500));
           if (!(await notifyPopupAndClose('success'))) {
-            navigateTo('/app');
+            navigateTo(authRedirectTarget.value);
           }
         }
       }
@@ -359,7 +378,7 @@ const handleLinkVerification = async () => {
             await new Promise(resolve => setTimeout(resolve, 1500));
           }
           if (!(await notifyPopupAndClose('success'))) {
-            navigateTo('/app');
+            navigateTo(authRedirectTarget.value);
           }
         }
       } else {
@@ -392,8 +411,7 @@ watch(user, async (newUser) => {
       return;
     }
     // User authenticated via link - redirect in full window context
-    const redirectTo = (route.query.redirectTo as string) || '/app';
-    navigateTo(redirectTo);
+    navigateTo(authRedirectTarget.value);
   }
 }, { immediate: true });
 
@@ -430,7 +448,15 @@ onMounted(async () => {
   // If no email is available and from signup, redirect back to login
   if (isFromSignup.value && !email.value) {
     toastError('Session expired', 'Please sign up again');
-    navigateTo('/login?tab=signup');
+    navigateTo({
+      path: '/login',
+      query: {
+        tab: 'signup',
+        ...(authRedirectTarget.value !== '/app'
+          ? { redirect: authRedirectTarget.value }
+          : {})
+      }
+    });
   }
 
   // Listen for auth state changes - if user verifies email on another device and signs in
@@ -444,7 +470,7 @@ onMounted(async () => {
 
         // Short delay then redirect
         await new Promise(resolve => setTimeout(resolve, 1500));
-        navigateTo('/app');
+        navigateTo(authRedirectTarget.value);
       }
     });
 
@@ -468,7 +494,7 @@ onUnmounted(() => {
     :show-brand="!isFromSignup"
     :back-label="isFromSignup ? 'Sign up' : ''"
     compact
-    @back="navigateTo('/login?tab=signup')"
+    @back="goToSignUp"
   >
     <template v-if="isFromSignup" #leading>
       <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[var(--auth-primary-text)]">
