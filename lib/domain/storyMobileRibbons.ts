@@ -23,9 +23,8 @@ const MOBILE_STORY_YEAR_DOT_CLEARANCE_PX = 8
 const MOBILE_STORY_AXIS_EDGE_PX = 16
 export const MOBILE_STORY_CARD_GAP_PX = 10
 const MOBILE_STORY_GROUP_GAP_PX = MOBILE_STORY_CARD_GAP_PX
-const MOBILE_STORY_NATURAL_GAP_START_DAYS = 60
-const MOBILE_STORY_NATURAL_GAP_MAX_PX = 18
-const MOBILE_STORY_NATURAL_GAP_STEP_PX = 4
+const MOBILE_STORY_TIME_PX_PER_YEAR = 180
+const MOBILE_STORY_MAX_TIME_GAP_PX = 96
 const DAY_MS = 86_400_000
 
 export type MobileStoryYearBreak = { year: number; y: number }
@@ -81,16 +80,12 @@ function clampDate(value: string, min: string, max: string) {
   return value < min ? min : value > max ? max : value
 }
 
-function naturalElapsedGap(newerDate: string, olderDate: string) {
+function elapsedDistance(newerDate: string, olderDate: string) {
   const elapsedDays = Math.max(
     0,
     (parseDateKeyToUTC(newerDate).getTime() - parseDateKeyToUTC(olderDate).getTime()) / DAY_MS
   )
-  if (elapsedDays <= MOBILE_STORY_NATURAL_GAP_START_DAYS) return 0
-  return Math.min(
-    MOBILE_STORY_NATURAL_GAP_MAX_PX,
-    Math.round(Math.log2(elapsedDays / MOBILE_STORY_NATURAL_GAP_START_DAYS) * MOBILE_STORY_NATURAL_GAP_STEP_PX)
-  )
+  return elapsedDays / 365.2425 * MOBILE_STORY_TIME_PX_PER_YEAR
 }
 
 function groupRowsByDate(rows: StoryTimelineRow[]) {
@@ -114,10 +109,7 @@ function intervalSpacing(newerDate: string, olderDate: string, disjointedYears: 
   const skippedYearSpace = skippedYears.length
     ? ((skippedYears.length + 1) * MOBILE_STORY_YEAR_SLOT_HEIGHT_PX) + (MOBILE_STORY_YEAR_DOT_CLEARANCE_PX * 2)
     : 0
-  return Math.max(
-    MOBILE_STORY_GROUP_GAP_PX + naturalElapsedGap(newerDate, olderDate),
-    skippedYearSpace
-  )
+  return Math.max(MOBILE_STORY_GROUP_GAP_PX, skippedYearSpace)
 }
 
 function locateDateY(dateKey: string, anchors: StoryRibbonDateAnchor[]) {
@@ -179,9 +171,18 @@ export function buildMobileStoryTimelineLayout(args: {
   const groupAnchors: Array<{ dateKey: string; y: number }> = []
   let renderedBottom = 0
   let previousDate = bounds.newer
+  let previousAnchorY = MOBILE_STORY_AXIS_EDGE_PX
 
   groups.forEach((group) => {
-    const groupTop = renderedBottom + intervalSpacing(previousDate, group.dateKey, disjointedYears)
+    const heights = group.rows.map(row => measuredHeight(row, rowHeights))
+    const groupHeight = heights.reduce((sum, height) => sum + height, 0)
+      + (heights.length - 1) * MOBILE_STORY_CARD_GAP_PX
+    const anchorOffset = ((heights[0]! / 2) + groupHeight - (heights.at(-1)! / 2)) / 2
+    const minimumTop = renderedBottom + intervalSpacing(previousDate, group.dateKey, disjointedYears)
+    // Time places the group centre; card height consumes that distance before
+    // any whitespace is added. Dense entries therefore retain the collision gap.
+    const preferredTop = previousAnchorY + elapsedDistance(previousDate, group.dateKey) - anchorOffset
+    const groupTop = Math.max(minimumTop, Math.min(preferredTop, renderedBottom + MOBILE_STORY_MAX_TIME_GAP_PX))
     let rowTop = groupTop
     const cardAnchors: number[] = []
     group.rows.forEach((row, index) => {
@@ -204,10 +205,14 @@ export function buildMobileStoryTimelineLayout(args: {
       dateKey: group.dateKey,
       y: ((cardAnchors[0] ?? groupTop) + (cardAnchors.at(-1) ?? groupTop)) / 2
     })
+    previousAnchorY = groupTop + anchorOffset
     previousDate = group.dateKey
   })
 
-  const tailSpacing = intervalSpacing(previousDate, bounds.older, disjointedYears)
+  const tailSpacing = Math.max(
+    intervalSpacing(previousDate, bounds.older, disjointedYears),
+    Math.min(MOBILE_STORY_MAX_TIME_GAP_PX, previousAnchorY + elapsedDistance(previousDate, bounds.older) - renderedBottom)
+  )
   const axisBottom = Math.max(MOBILE_STORY_AXIS_EDGE_PX, renderedBottom + tailSpacing)
   const anchorByDate = new Map<string, number>([
     [bounds.newer, MOBILE_STORY_AXIS_EDGE_PX],
