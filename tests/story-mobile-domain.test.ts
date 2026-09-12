@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '../lib/domain/story.ts'
+import { storyEventSchema, storyEventUpdateSchema, type StoryEvent, type StoryEventMediaItem, type StoryPhase } from '../lib/domain/story.ts'
 import { buildStoryLifeArc, storyYearProgressPercent } from '../lib/domain/storyLifeArc.ts'
 import { storyMediaMosaicLayout, storyMediaOrientation } from '../lib/domain/storyMediaLayout.ts'
 import { storyExportCoverAspectRatio, storyExportExcerpt, storyMediaCollectionLabel } from '../lib/domain/storyExport.ts'
@@ -20,6 +20,7 @@ const shared = {
   categoryId: null,
   colorKey: 'blue',
   description: null,
+  detailPromptDismissed: false,
   media: [],
   revision: 1,
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -233,7 +234,7 @@ test('builds predictable Story export crops and visible copy', () => {
   const videos = [{ ...portrait, id: 'video', mediaKind: 'video' as const }]
 
   assert.equal(storyExportCoverAspectRatio(portrait, 'fill'), 4 / 5)
-  assert.equal(storyExportCoverAspectRatio(portrait, 'full'), 900 / 1600)
+  assert.equal(storyExportCoverAspectRatio(portrait, 'full'), 3 / 4)
   assert.equal(storyExportCoverAspectRatio(landscape, 'fill'), 2)
   assert.equal(storyExportExcerpt('A short description', true), 'A short description')
   assert.equal(storyExportExcerpt('A short description', false), '')
@@ -293,4 +294,14 @@ test('keeps story card tint as the compatibility default', () => {
   assert.equal(userPreferencesSchema.parse({ storyCardAccentMode: 'dots' }).storyCardAccentMode, 'dots')
   assert.equal(userPreferencesSchema.parse({ mobileStoryProgressMode: 'year' }).mobileStoryProgressMode, 'year')
   assert.equal(userPreferencesSchema.parse({ mobileStoryProgressMode: 'none' }).mobileStoryProgressMode, 'none')
+})
+
+test('story detail prompt dismissal is durable and one-way', () => {
+  const parsed = storyEventSchema.parse({
+    ...memory('memory', '2026-01-01'),
+    detailPromptDismissed: undefined
+  })
+  assert.equal(parsed.detailPromptDismissed, false)
+  assert.equal(storyEventUpdateSchema.parse({ detailPromptDismissed: true }).detailPromptDismissed, true)
+  assert.equal(storyEventUpdateSchema.safeParse({ detailPromptDismissed: false }).success, false)
 })

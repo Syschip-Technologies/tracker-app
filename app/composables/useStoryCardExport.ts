@@ -55,6 +55,10 @@ export function useStoryCardExport(options: StoryCardExportOptions) {
         const element = options.element.value
         if (!element) throw new Error('The share card is not ready yet.')
         await waitForRequiredImages(element)
+        // Let image load/error state classes settle before capturing the
+        // off-screen export card; otherwise a newly selected cover can be
+        // captured during its transparent loading frame.
+        await nextTick()
         const blob = await renderElementToPngBlob(element, { pixelRatio: 2 })
         if (!blob) throw new Error('The share card could not be created.')
         if (options.fingerprint.value === fingerprint) {

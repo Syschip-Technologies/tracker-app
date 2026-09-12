@@ -15,7 +15,10 @@ export function storyExportCoverAspectRatio(
 ) {
   if (mode === 'hidden') return 1
   const ratio = storyMediaAspectRatio(item)
-  if (mode === 'full') return ratio
+  // Keep the exported card within a useful share-image shape while preserving
+  // the whole image inside the frame. Extreme portrait/landscape media uses a
+  // soft backdrop rather than making the card taller or wider without bound.
+  if (mode === 'full') return Math.min(16 / 9, Math.max(3 / 4, ratio))
 
   const orientation = storyMediaOrientation(item)
   if (orientation === 'portrait') return 4 / 5

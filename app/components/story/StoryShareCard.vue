@@ -12,12 +12,18 @@ const props = defineProps<{
   excerpt?: string
   cover?: StoryEventMediaItem | null
   coverMode?: StoryExportCoverMode
+  preview?: boolean
 }>()
 
 const coverMode = computed(() => props.coverMode ?? 'fill')
+const coverImage = ref<HTMLImageElement | null>(null)
+const coverLoading = ref(false)
+const coverFailed = ref(false)
 const coverSource = computed(() => {
   if (!props.cover) return ''
-  return props.cover.mediaKind === 'image' ? props.cover.originalUrl : props.cover.thumbUrl
+  return props.preview || props.cover.mediaKind === 'video'
+    ? props.cover.thumbUrl
+    : props.cover.originalUrl
 })
 const coverStyle = computed(() => {
   if (!props.cover) return undefined
@@ -27,6 +33,21 @@ const surfaceStyle = computed(() => ({
   '--story-export-accent': props.categoryColor || 'var(--story-phase-neutral-500)',
   background: 'radial-gradient(130% 118% at 50% 18%, color-mix(in srgb, var(--story-export-accent) 18%, var(--story-export-card-bg)) 0%, var(--story-export-card-bg) 72%)'
 }))
+
+function settleCoverImage() {
+  const image = coverImage.value
+  if (!image?.complete) return
+  coverLoading.value = false
+  coverFailed.value = image.naturalWidth < 1 || image.naturalHeight < 1
+}
+
+watch(coverSource, (source) => {
+  coverLoading.value = Boolean(source)
+  coverFailed.value = false
+  nextTick(settleCoverImage)
+}, { immediate: true })
+
+onMounted(settleCoverImage)
 </script>
 
 <template>
@@ -56,9 +77,34 @@ const surfaceStyle = computed(() => ({
         { 'story-share-card__cover--portrait': storyExportCoverAspectRatio(cover, coverMode) < 0.9 }
       ]"
       :style="coverStyle"
+      :aria-busy="coverLoading"
     >
-      <img :src="coverSource" :alt="`${title} cover`" data-export-required="true">
-      <span v-if="cover.mediaKind === 'video'" aria-hidden="true">
+      <img
+        v-if="coverMode === 'full' && !coverFailed"
+        :key="`backdrop-${coverSource}`"
+        :src="coverSource"
+        class="story-share-card__cover-backdrop"
+        alt=""
+        aria-hidden="true"
+      >
+      <img
+        :key="coverSource"
+        ref="coverImage"
+        :src="coverSource"
+        class="story-share-card__cover-image"
+        :class="{ 'opacity-0': coverLoading || coverFailed }"
+        :alt="`${title} cover`"
+        :data-export-required="preview ? undefined : 'true'"
+        @load="settleCoverImage"
+        @error="settleCoverImage"
+      >
+      <span v-if="coverLoading" class="story-share-card__cover-state" role="status" aria-label="Loading cover image">
+        <UIcon name="i-lucide-loader-circle" class="animate-spin motion-reduce:animate-none" />
+      </span>
+      <span v-else-if="coverFailed" class="story-share-card__cover-state story-share-card__cover-state--error" role="status">
+        Cover image unavailable
+      </span>
+      <span v-else-if="cover.mediaKind === 'video'" class="story-share-card__cover-play" aria-hidden="true">
         <UIcon name="i-lucide-play" />
       </span>
     </div>
@@ -148,6 +194,7 @@ const surfaceStyle = computed(() => ({
   margin-top: 18px;
   overflow: hidden;
   border-radius: 10px;
+  background: color-mix(in srgb, var(--story-export-accent) 9%, var(--story-export-card-bg));
 }
 
 .story-share-card__cover--portrait {
@@ -155,26 +202,47 @@ const surfaceStyle = computed(() => ({
   margin-inline: auto;
 }
 
-.story-share-card__cover img {
+.story-share-card__cover-image,
+.story-share-card__cover-backdrop {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
 }
 
-.story-share-card__cover--full img {
+.story-share-card__cover-image {
+  position: relative;
+  z-index: 1;
+  object-fit: cover;
+  transition: opacity 160ms ease-out;
+}
+
+.story-share-card__cover--full .story-share-card__cover-image {
   object-fit: contain;
+}
+
+.story-share-card__cover-backdrop {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  opacity: 0.3;
+  filter: blur(18px) saturate(0.9);
 }
 
 .story-share-card__cover > span {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: grid;
   place-items: center;
+}
+
+.story-share-card__cover-play {
   background: rgb(0 0 0 / 0.1);
 }
 
-.story-share-card__cover > span :deep(svg) {
+.story-share-card__cover-play :deep(svg) {
   width: 34px;
   height: 34px;
   padding: 8px;
@@ -182,6 +250,24 @@ const surfaceStyle = computed(() => ({
   background: rgb(0 0 0 / 0.6);
   color: white;
   fill: currentColor;
+}
+
+.story-share-card__cover-state {
+  gap: 8px;
+  background: color-mix(in srgb, var(--story-export-card-bg) 78%, transparent);
+  color: var(--story-export-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.story-share-card__cover-state :deep(svg) {
+  width: 22px;
+  height: 22px;
+}
+
+.story-share-card__cover-state--error {
+  padding: 16px;
+  text-align: center;
 }
 
 .story-share-card__excerpt {
