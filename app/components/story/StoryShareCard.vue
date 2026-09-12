@@ -190,6 +190,7 @@ onMounted(settleCoverImage)
 
 .story-share-card__cover {
   position: relative;
+  isolation: isolate;
   width: 100%;
   margin-top: 18px;
   overflow: hidden;
@@ -204,13 +205,14 @@ onMounted(settleCoverImage)
 
 .story-share-card__cover-image,
 .story-share-card__cover-backdrop {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
 }
 
 .story-share-card__cover-image {
-  position: relative;
   z-index: 1;
   object-fit: cover;
   transition: opacity 160ms ease-out;
@@ -272,8 +274,9 @@ onMounted(settleCoverImage)
 
 .story-share-card__excerpt {
   margin-top: 18px;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
 }
 

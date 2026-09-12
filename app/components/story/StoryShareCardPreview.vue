@@ -32,16 +32,15 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <div ref="host" class="relative w-full overflow-hidden flex justify-center" :style="{ height: height ? `${height}px` : undefined, minHeight: height ? undefined : '10rem' }">
-    <div
-      ref="content"
-      class="w-[480px] shrink-0 origin-top"
-      :style="{
-        transform: `scale(${scale})`,
-        marginBottom: height ? `${height - (content?.offsetHeight ?? 0)}px` : undefined
-      }"
-    >
-      <slot />
+  <div ref="host" class="relative flex w-full justify-center overflow-hidden" :style="{ height: height ? `${height}px` : undefined, minHeight: height ? undefined : '10rem' }">
+    <div class="relative shrink-0" :style="{ width: `${480 * scale}px`, height: height ? `${height}px` : undefined }">
+      <div
+        ref="content"
+        class="absolute left-0 top-0 w-[480px] origin-top-left"
+        :style="{ transform: `scale(${scale})` }"
+      >
+        <slot />
+      </div>
     </div>
   </div>
 </template>
