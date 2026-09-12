@@ -528,7 +528,7 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
   return mapPhase(row, mediaItems);
 }
 
-export async function deletePhase(userId: string, phaseId: string): Promise<DeletedMediaPaths[]> {
+export async function deletePhase(userId: string, phaseId: string): Promise<NonNullable<DeletedMediaPaths>[]> {
   const db = getDb();
   const attached = await db.select({ mediaId: storyPhaseMedia.mediaId }).from(storyPhaseMedia)
     .where(and(eq(storyPhaseMedia.userId, userId), eq(storyPhaseMedia.phaseId, phaseId))).all();
@@ -588,7 +588,6 @@ export async function attachMediaToEvent(
 ): Promise<StoryEventMediaItem[]> {
   await ensureEventExists(userId, eventId);
 
-  const db = getDb();
   const current = await listMediaForEvent(userId, eventId);
   if (!current.some(item => item.id === input.mediaId) && current.length >= MAX_DAY_MEDIA_ITEMS) {
     throw createError({ statusCode: 400, statusMessage: 'This memory already has the maximum number of media items.' });
@@ -697,7 +696,6 @@ export async function attachMediaToPhase(
 ): Promise<StoryEventMediaItem[]> {
   await ensurePhaseExists(userId, phaseId);
 
-  const db = getDb();
   const current = await listMediaForPhase(userId, phaseId);
   if (!current.some(item => item.id === input.mediaId) && current.length >= MAX_DAY_MEDIA_ITEMS) {
     throw createError({ statusCode: 400, statusMessage: 'This phase already has the maximum number of media items.' });
@@ -1224,7 +1222,7 @@ export async function updateEvent(userId: string, eventId: string, patch: StoryE
   return mapEvent(row, mediaItems);
 }
 
-export async function deleteEvent(userId: string, eventId: string): Promise<DeletedMediaPaths[]> {
+export async function deleteEvent(userId: string, eventId: string): Promise<NonNullable<DeletedMediaPaths>[]> {
   const db = getDb();
   const attached = await db.select({ mediaId: storyEventMedia.mediaId }).from(storyEventMedia)
     .where(and(eq(storyEventMedia.userId, userId), eq(storyEventMedia.eventId, eventId))).all();

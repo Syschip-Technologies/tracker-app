@@ -462,11 +462,6 @@ const directionOptions = [
   { label: 'Limit to', value: 'at-most' }
 ];
 
-const missedOptions = [
-  { label: 'Leave it neutral', description: 'A blank day stays unmarked until you log it.', value: 'neutral' },
-  { label: 'Count it as not done', description: 'A blank day counts against the goal.', value: 'not-done' }
-];
-
 const applyScopeOptions = [
   { label: 'From today onward (recommended)', value: 'future' },
   { label: 'Entire history (advanced)', value: 'history' }
@@ -693,10 +688,6 @@ const frequencyCountLabel = computed(() => (toOptionalInt(frequencyCount.value) 
 const cadenceLabel = (interval: number, unit: 'day' | 'week' | 'month') => interval === 1
   ? `per ${unit}`
   : `every ${interval} ${unit}s`;
-
-const trackingMethodSummary = computed(() => trackingMode.value === 'boolean'
-  ? 'Check it off'
-  : 'Track a number');
 
 const trackingSummary = computed(() => {
   if (trackingMode.value === 'boolean') {

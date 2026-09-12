@@ -208,7 +208,7 @@ async function confirmDelete() {
   }
 }
 
-async function dismissDetailPrompt() {
+async function handleDismissDetailPrompt() {
   if (!selection.value || dismissingDetailPrompt.value) return
   dismissingDetailPrompt.value = true
   try {
@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
     <div v-else-if="error" class="mobile-page flex flex-1 items-center py-8">
       <div class="mx-auto w-full max-w-md space-y-4">
         <UAlert color="error" variant="soft" title="Could not load My Story" :description="error" />
-        <div class="flex justify-center"><UButton color="primary" variant="solid" label="Try again" icon="i-lucide-refresh-cw" class="min-h-11 rounded-full px-6" @click="retry" /></div>
+        <div class="flex justify-center"><UButton color="primary" variant="solid" label="Try again" icon="i-lucide-refresh-cw" class="min-h-11 rounded-full px-6" @click="() => { void retry() }" /></div>
       </div>
     </div>
 
@@ -445,7 +445,7 @@ onBeforeUnmount(() => {
 
     <MobileStorySearch v-model:open="searchOpen" :events="events" :phases="phases" :categories="categories" @select="selectItem" />
 
-    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="dismissDetailPrompt" />
+    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="handleDismissDetailPrompt" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :focus-target="editorFocusTarget" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>

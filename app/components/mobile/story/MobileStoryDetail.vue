@@ -18,6 +18,11 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: [] }>()
 
 const toast = useToast()
+const authUser = useSupabaseUser()
+const authUserId = computed(() => {
+  const user = authUser.value as { id?: string; sub?: string } | null
+  return user?.id ?? user?.sub ?? ''
+})
 const colorMode = useColorMode()
 const actionMenuOpen = ref(false)
 const pendingHeaderAction = ref<'share' | 'edit' | 'delete' | null>(null)
@@ -188,7 +193,7 @@ async function shareCard() {
   try {
     const blob = await prepareCard()
     if (isCapacitorNativeRuntime()) {
-      const file = await cacheBlobForSharing(blob, fileName.value)
+      const file = await cacheBlobForSharing(blob, fileName.value, authUserId.value)
       await Share.share({ title: title.value, dialogTitle: 'Share from My Story', files: [file.uri] })
       return
     }

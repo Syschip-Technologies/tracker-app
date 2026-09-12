@@ -129,7 +129,6 @@ const optionReorder = useMobileListReorder({
       </MobileErrorState>
       </div>
     </MobileScrollSurface>
+    <MobileConfirmDialog v-model:open="deleteConfirmOpen" title="Delete status option?" :description="deleteDescription" @confirm="status.confirmDelete()" />
   </div>
-
-  <MobileConfirmDialog v-model:open="deleteConfirmOpen" title="Delete status option?" :description="deleteDescription" @confirm="status.confirmDelete()" />
 </template>

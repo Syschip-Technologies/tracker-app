@@ -34,9 +34,6 @@ const emit = defineEmits<{
 
 const MS_PER_DAY = 86_400_000;
 const progressPercentLabel = (value: number) => `${Math.round(value)}%`;
-const progressFillRadiusClass = (value: number) => (
-  value >= 100 ? 'rounded-full' : 'rounded-l-full rounded-r-none'
-);
 const numberFormatter = new Intl.NumberFormat('en');
 const shortMonthFormatter = new Intl.DateTimeFormat('en', {
   month: 'short',
