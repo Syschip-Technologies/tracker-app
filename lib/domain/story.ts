@@ -90,6 +90,7 @@ export const storyPhaseSchema = z.object({
   categoryId: storyCategoryIdSchema.nullable().default(null),
   colorKey: storyColorKeySchema,
   description: z.string().max(2000).nullable(),
+  detailPromptDismissed: z.boolean().default(false),
   media: z.array(storyEventMediaItemSchema).default([]),
   sortOrder: z.number().int().min(0),
   revision: z.number().int().min(1).default(1),
@@ -104,6 +105,7 @@ export const storyEventSchema = z.object({
   categoryId: storyCategoryIdSchema.nullable().default(null),
   colorKey: storyColorKeySchema.optional().default('violet'),
   description: z.string().max(2000).nullable(),
+  detailPromptDismissed: z.boolean().default(false),
   media: z.array(storyEventMediaItemSchema).default([]),
   revision: z.number().int().min(1).default(1),
   createdAt: isoDateTimeSchema,
@@ -140,6 +142,7 @@ export const storyPhaseUpdateSchema = z.object({
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
   description: z.string().max(2000).nullable().optional(),
+  detailPromptDismissed: z.literal(true).optional(),
   sortOrder: z.number().int().min(0).optional()
 });
 
@@ -158,7 +161,8 @@ export const storyEventUpdateSchema = z.object({
   eventDate: dateKeySchema.optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
-  description: z.string().max(2000).nullable().optional()
+  description: z.string().max(2000).nullable().optional(),
+  detailPromptDismissed: z.literal(true).optional()
 });
 
 export const storyBucketItemCreateSchema = z.object({

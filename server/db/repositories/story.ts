@@ -94,6 +94,7 @@ function mapPhase(row: StoryPhaseRow, mediaItems: StoryEventMediaItem[] = []): S
     categoryId: row.categoryId ?? null,
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
+    detailPromptDismissed: Boolean(row.detailPromptDismissed),
     media: mediaItems,
     sortOrder: row.sortOrder ?? 0,
     revision: row.revision ?? 1,
@@ -110,6 +111,7 @@ function mapEvent(row: StoryEventRow, mediaItems: StoryEventMediaItem[] = []): S
     categoryId: row.categoryId ?? null,
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
+    detailPromptDismissed: Boolean(row.detailPromptDismissed),
     media: mediaItems,
     revision: row.revision ?? 1,
     createdAt: row.createdAt,
@@ -455,6 +457,7 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
       categoryId: payload.categoryId === undefined ? undefined : payload.categoryId,
       colorKey: payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),
+      detailPromptDismissed: payload.detailPromptDismissed ? 1 : undefined,
       sortOrder: payload.sortOrder,
       revision: sql`${storyPhases.revision} + 1`,
       updatedAt
@@ -1231,6 +1234,7 @@ export async function updateEvent(userId: string, eventId: string, patch: StoryE
       categoryId: payload.categoryId === undefined ? undefined : payload.categoryId,
       colorKey: payload.colorKey === undefined ? undefined : payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),
+      detailPromptDismissed: payload.detailPromptDismissed ? 1 : undefined,
       revision: sql`${storyEvents.revision} + 1`,
       updatedAt
     })

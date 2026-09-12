@@ -13,8 +13,9 @@ const props = defineProps<{
   categoryLabel?: string | null
   categoryColor?: string
   readonly?: boolean
+  dismissingDetailPrompt?: boolean
 }>()
-const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: [] }>()
+const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: [] }>()
 
 const toast = useToast()
 const colorMode = useColorMode()
@@ -29,7 +30,6 @@ const sharing = ref(false)
 const savingImage = ref(false)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
-const emptyPromptDismissed = ref(false)
 const exportCard = ref<HTMLElement | null>(null)
 const todayDate = computed(() => todayKey())
 const memory = computed(() => props.kind === 'memory' ? props.item as StoryEvent | null : null)
@@ -78,9 +78,9 @@ const detailHeaderStyle = computed(() => ({
   '--mobile-header-top-boundary': 'var(--mobile-surface-boundary)'
 }))
 const coverModeItems = [
-  { label: 'Fill', value: 'fill' as const },
-  { label: 'Full image', value: 'full' as const },
-  { label: 'Hide', value: 'hidden' as const }
+  { label: 'Crop', value: 'fill' as const },
+  { label: 'Stretch', value: 'full' as const },
+  { label: 'No image', value: 'hidden' as const }
 ]
 
 const native = useNativeCapabilities()
@@ -120,9 +120,6 @@ onMounted(() => {
   void syncDetailStatusBar()
 })
 watch([open, hasCategory, () => props.categoryColor], () => { void syncDetailStatusBar() }, { flush: 'post' })
-watch(open, (isOpen) => {
-  if (isOpen) emptyPromptDismissed.value = false
-})
 watch(slideshowOpen, isOpen => { if (!isOpen && open.value) void syncDetailStatusBar() })
 watch(sharePreviewOpen, async (isOpen) => {
   if (!isOpen) return
@@ -135,7 +132,6 @@ watch(sharePreviewOpen, async (isOpen) => {
 watch(() => props.item?.id, () => {
   sharePreviewOpen.value = false
   slideshowOpen.value = false
-  emptyPromptDismissed.value = false
 })
 onBeforeUnmount(() => {
   restoreStatusBarSurface()
@@ -246,7 +242,7 @@ async function shareCard() {
       </section>
 
       <!-- Subtle CTA when both notes and media are empty -->
-      <template v-if="!readonly && !hasDescription && !hasMedia && !emptyPromptDismissed">
+      <template v-if="!readonly && !hasDescription && !hasMedia && !item.detailPromptDismissed && !dismissingDetailPrompt">
         <div class="py-1">
           <hr class="border-t border-[color:var(--mobile-ledger-border)]" aria-hidden="true">
         </div>
@@ -260,7 +256,7 @@ async function shareCard() {
             icon="i-lucide-x"
             class="absolute right-2 top-2 rounded-full"
             :aria-label="`Dismiss suggestions for this ${kind}`"
-            @click="emptyPromptDismissed = true"
+            @click="emit('dismissDetailPrompt')"
           />
           <p class="px-7 text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
             Add photos, videos, or notes to bring this {{ kind === 'phase' ? 'phase' : 'memory' }} to life.
@@ -304,7 +300,7 @@ async function shareCard() {
 
       <div class="mobile-page mx-auto w-full max-w-lg space-y-4 py-4">
         <StoryShareCardPreview class="story-share-card-mobile-theme">
-          <StoryShareCard :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" />
+          <StoryShareCard preview :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" />
         </StoryShareCardPreview>
 
         <div v-if="media.length || hasDescription" class="py-1">
@@ -315,14 +311,15 @@ async function shareCard() {
           <p class="mobile-section-label px-0 text-left">Card Options</p>
 
           <div v-if="media.length" class="space-y-2.5">
-            <p class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">Cover Image</p>
-            <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto pb-1">
+            <p class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">Cover image</p>
+            <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto p-1">
               <button v-for="(entry, index) in media" :key="entry.id" type="button" class="relative size-14 shrink-0 overflow-hidden rounded-lg bg-[color:var(--mobile-ledger-field)] ring-offset-2 ring-offset-[color:var(--mobile-ledger-page)]" :class="shareCoverIndex === index ? 'ring-2 ring-primary' : ''" :aria-pressed="shareCoverIndex === index" :aria-label="`Use media ${index + 1} as cover`" @click="shareCoverIndex = index">
                 <img :src="entry.thumbUrl" class="size-full object-cover" alt="">
                 <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-4 fill-white text-white drop-shadow" aria-hidden="true" />
               </button>
             </div>
             <MobileSegmentedControl v-model="shareCoverMode" :items="coverModeItems" aria-label="Cover image fit" block compact />
+            <p class="text-[11px] leading-snug text-[color:var(--mobile-ledger-muted)]">{{ shareCoverMode === 'fill' ? 'Fills the frame and may crop the image edges.' : shareCoverMode === 'full' ? 'Keeps the whole image inside a bounded frame.' : 'Creates the card without a cover image.' }}</p>
           </div>
 
           <label v-if="hasDescription" class="mobile-group flex min-h-11 items-center justify-between gap-4 px-3.5 py-2.5 text-sm font-semibold text-[color:var(--mobile-ledger-text)]">

@@ -730,6 +730,14 @@ const deleteMobileStoryItem = async (selection: Exclude<MobileStorySelection, nu
   else await deletePhase(selection.item.id);
 };
 
+const dismissMobileStoryDetailPrompt = async (selection: Exclude<MobileStorySelection, null>) => {
+  const updated = selection.kind === 'memory'
+    ? await updateEvent(selection.item.id, { detailPromptDismissed: true })
+    : await updatePhase(selection.item.id, { detailPromptDismissed: true });
+  if (!updated) throw new Error(`${selection.kind === 'memory' ? 'Memory' : 'Phase'} is no longer available.`);
+  return updated;
+};
+
 const saveMobileBirthDate = async (date: string) => {
   setStoryBirthDate(date);
   await persistNow();
@@ -761,6 +769,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         :compose-draft="memoryDetailsDraft"
         :save-item="saveMobileStoryItem"
         :delete-item="deleteMobileStoryItem"
+        :dismiss-detail-prompt="dismissMobileStoryDetailPrompt"
         :save-birth-date="saveMobileBirthDate"
         :retry="() => loadStory({ force: true })"
         :clear-category-references="clearMobileStoryCategoryReferences"

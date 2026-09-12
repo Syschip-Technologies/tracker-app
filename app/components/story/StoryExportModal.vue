@@ -71,23 +71,24 @@ async function download() {
   <UModal v-model:open="open" title="Download story card" description="Choose how the saved image will look." :ui="{ content: 'sm:max-w-xl', body: 'space-y-5' }">
     <template #body>
       <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
-        <StoryShareCard :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" />
+        <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" />
       </StoryShareCardPreview>
 
       <div v-if="media.length" class="space-y-3">
-        <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto pb-1">
+        <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto p-1">
           <button v-for="(entry, index) in media" :key="entry.id" type="button" class="relative size-14 shrink-0 overflow-hidden rounded-md bg-muted ring-offset-2 ring-offset-default" :class="coverIndex === index ? 'ring-2 ring-primary' : ''" :aria-pressed="coverIndex === index" :aria-label="`Use media ${index + 1} as cover`" @click="coverIndex = index">
             <img :src="entry.thumbUrl" class="size-full object-cover" alt="">
             <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-4 fill-white text-white drop-shadow" aria-hidden="true" />
           </button>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <span class="text-sm font-semibold text-default">Image fit</span>
+          <span class="text-sm font-semibold text-default">Cover layout</span>
           <div class="inline-flex rounded-lg bg-elevated p-1">
-            <UButton color="neutral" :variant="coverMode === 'fill' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'fill'">Fill</UButton>
-            <UButton color="neutral" :variant="coverMode === 'full' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'full'">Full image</UButton>
+            <UButton color="neutral" :variant="coverMode === 'fill' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'fill'">Crop</UButton>
+            <UButton color="neutral" :variant="coverMode === 'full' ? 'soft' : 'ghost'" size="sm" @click="coverMode = 'full'">Stretch</UButton>
           </div>
         </div>
+        <p class="text-xs text-muted">{{ coverMode === 'fill' ? 'Fills the frame and may crop the image edges.' : 'Keeps the whole image inside a bounded frame.' }}</p>
       </div>
 
       <label v-if="item.description" class="flex min-h-10 items-center justify-between gap-4 rounded-lg bg-elevated px-3 py-2 text-sm font-semibold text-default">

@@ -26,6 +26,7 @@ const props = withDefaults(defineProps<{
   composeDraft?: { title?: string; eventDate?: string | null; description?: string | null } | null
   saveItem: (payload: MobileStoryEditorSave, onProgress: (current: number, total: number, failedMediaIds?: string[]) => void) => Promise<StoryEvent | StoryPhase>
   deleteItem: (selection: Exclude<MobileStorySelection, null>) => Promise<void>
+  dismissDetailPrompt: (selection: Exclude<MobileStorySelection, null>) => Promise<StoryEvent | StoryPhase>
   saveBirthDate: (date: string) => Promise<void> | void
   retry: () => Promise<unknown>
   clearCategoryReferences: (categoryIds: string[]) => Promise<void>
@@ -64,6 +65,7 @@ const selectionReadonly = ref(false)
 const detailReturnsExternal = ref(false)
 const deleteOpen = ref(false)
 const deleting = ref(false)
+const dismissingDetailPrompt = ref(false)
 const visibleRows = ref(100)
 const density = ref<StoryTimelineDensity>('compact')
 const birthDateDraft = ref('')
@@ -203,6 +205,25 @@ async function confirmDelete() {
     toast.add({ title: 'Could not delete this item', description: error?.message ?? 'Please try again.', color: 'error' })
   } finally {
     deleting.value = false
+  }
+}
+
+async function dismissDetailPrompt() {
+  if (!selection.value || dismissingDetailPrompt.value) return
+  dismissingDetailPrompt.value = true
+  try {
+    const updated = await props.dismissDetailPrompt(selection.value)
+    selection.value = selection.value.kind === 'memory'
+      ? { kind: 'memory', item: updated as StoryEvent }
+      : { kind: 'phase', item: updated as StoryPhase }
+  } catch (error: any) {
+    toast.add({
+      title: 'Could not hide this suggestion',
+      description: error?.message ?? 'Please try again.',
+      color: 'error'
+    })
+  } finally {
+    dismissingDetailPrompt.value = false
   }
 }
 
@@ -424,7 +445,7 @@ onBeforeUnmount(() => {
 
     <MobileStorySearch v-model:open="searchOpen" :events="events" :phases="phases" :categories="categories" @select="selectItem" />
 
-    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" @edit="editSelection" @delete="deleteOpen = true" />
+    <MobileStoryDetail v-if="selection" v-model:open="detailOpen" :kind="selection.kind" :item="selection.item" :category-label="selectedCategory?.label" :category-color="selectedColor" :readonly="selectionReadonly || example || selection.item.id.startsWith('example-')" :dismissing-detail-prompt="dismissingDetailPrompt" @edit="editSelection" @delete="deleteOpen = true" @dismiss-detail-prompt="dismissDetailPrompt" />
     <MobileStoryEditor v-model:open="editorOpen" :kind="editorKind" :item="editorItem" :default-date="editorDefaultDate" :default-title="editorDefaultTitle" :default-description="editorDefaultDescription" :focus-target="editorFocusTarget" :categories="categories" :phases="phases" :week-starts-on="weekStartsOn" :used-category-ids="usedCategoryIds" :clear-category-references="clearCategoryReferences" :saving="editorSaving" :progress="editorProgress" :error="editorError" @save="saveEditor" />
     <MobileConfirmDialog v-if="selection" v-model:open="deleteOpen" :title="`Delete ${selection.kind}?`" :description="`Delete “${selection.item.title}”? This cannot be undone.`" :loading="deleting" @confirm="confirmDelete" />
   </div>
