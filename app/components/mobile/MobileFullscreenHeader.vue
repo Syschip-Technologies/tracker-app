@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<{
 
 <template>
   <header
-    class="mobile-fullscreen-header relative shrink-0"
+    class="mobile-fullscreen-header relative w-full min-w-0 max-w-full shrink-0"
     :data-tone="props.tone"
     :style="props.headerStyle"
     :class="props.tone === 'ledger'
@@ -28,7 +28,7 @@ const props = withDefaults(defineProps<{
       : ['mobile-secondary-header', props.edge ? 'mobile-secondary-header--edge' : null]"
   >
     <div
-      class="mobile-secondary-header-inner items-center"
+      class="mobile-secondary-header-inner w-full min-w-0 max-w-full items-center"
       :class="props.layout === 'centered-actions'
         ? 'relative flex justify-center'
         : props.layout === 'title-leading'
@@ -36,7 +36,7 @@ const props = withDefaults(defineProps<{
           : 'grid grid-cols-[minmax(44px,1fr)_minmax(0,20rem)_minmax(44px,1fr)] gap-x-5'"
     >
       <div
-        class="flex min-h-[38px] items-center justify-start"
+        class="flex min-h-[38px] min-w-0 items-center justify-start"
         :class="props.layout === 'centered-actions'
           ? 'absolute bottom-3 left-[max(var(--mobile-page-x),var(--native-safe-area-left))] top-[calc(var(--native-safe-area-top)+10px)] min-w-7'
           : props.layout === 'title-leading' ? 'min-w-7' : 'min-w-[38px]'"
@@ -76,7 +76,7 @@ const props = withDefaults(defineProps<{
         </p>
       </div>
       <div
-        class="flex min-h-[38px] items-center justify-end"
+        class="flex min-h-[38px] min-w-0 items-center justify-end"
         :class="props.layout === 'centered-actions'
           ? 'absolute bottom-3 right-[max(var(--mobile-page-x),var(--native-safe-area-right))] top-[calc(var(--native-safe-area-top)+10px)] min-w-7'
           : 'min-w-[38px]'"

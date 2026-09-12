@@ -48,8 +48,15 @@ const surfaceStyle = computed(() => ({
             ? 'grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5'
             : 'grid-cols-[minmax(0,1fr)]'"
       >
+        <UIcon
+          v-if="accentMode === 'dots' && kind === 'phase'"
+          name="i-ph-intersection-duotone"
+          class="size-3.5 shrink-0 self-center"
+          :style="{ color: accentColor }"
+          aria-hidden="true"
+        />
         <span
-          v-if="accentMode === 'dots'"
+          v-else-if="accentMode === 'dots'"
           class="size-2.5 shrink-0 self-center rounded-full"
           :style="{ backgroundColor: accentColor }"
           aria-hidden="true"
@@ -66,7 +73,7 @@ const surfaceStyle = computed(() => ({
       </div>
       <div>
         <div
-          class="my-1 h-px bg-[color:var(--mobile-surface-boundary)]"
+          class="my-1 h-px bg-[color:var(--mobile-ledger-divider)] opacity-60"
           :aria-hidden="kind === 'memory' ? true : undefined"
         />
         <div

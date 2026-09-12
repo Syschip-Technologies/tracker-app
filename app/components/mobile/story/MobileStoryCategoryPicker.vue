@@ -98,7 +98,7 @@ async function save() {
 </script>
 
 <template>
-  <div class="w-full">
+  <div class="w-full min-w-0 max-w-full">
     <MobileStoryMetadataTrigger
       label="Category"
       :value="selected?.label"
@@ -122,7 +122,7 @@ async function save() {
       />
     </template>
 
-    <div v-if="enabledCategories.length" class="grid grid-cols-2 gap-2 pt-2">
+    <div v-if="enabledCategories.length" class="grid min-w-0 grid-cols-2 gap-2 pt-2">
       <MobileStoryMetadataOption
         v-for="category in enabledCategories"
         :key="category.id"
@@ -151,7 +151,7 @@ async function save() {
   </MobileBottomSheet>
 
   <MobileBottomSheet v-model:open="editing" title="Edit categories" description="Rename, recolor, or reorder your categories." header-tone="ledger" :avoid-tab-bar="false" roomy-bottom :dismissible="!saving">
-    <div ref="listEl" class="space-y-2 pt-2">
+    <div ref="listEl" class="min-w-0 max-w-full space-y-2 pt-2">
       <div v-for="category in draft" :key="category.id" :data-mobile-reorder-id="category.id" class="mobile-reorder-row rounded-[var(--mobile-surface-radius)] bg-[color:var(--mobile-ledger-field)] p-2.5" :data-reorder-active="reorder.activeId.value === category.id || undefined">
         <div class="flex min-w-0 items-center gap-2">
           <button type="button" data-reorder-handle class="grid size-10 shrink-0 touch-none place-items-center text-[color:var(--mobile-ledger-muted)]" aria-label="Hold and drag to reorder" @pointerdown="reorder.start($event, category.id)">
@@ -165,10 +165,10 @@ async function save() {
           <USelect v-model="category.swatch" :items="STORY_CATEGORY_SWATCH_OPTIONS" value-key="value" label-key="label" size="sm" class="min-w-0 w-full" :aria-label="`${category.label} color`" />
         </div>
       </div>
-      <UAlert v-if="error" color="error" variant="soft" :title="error" />
+      <UAlert v-if="error" color="error" variant="soft" :title="error" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
     </div>
     <template #footer>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid min-w-0 grid-cols-2 gap-2">
         <UButton color="neutral" variant="outline" class="min-h-11 justify-center rounded-full" icon="i-lucide-plus" :disabled="draft.length >= STORY_CATEGORY_SWATCH_OPTIONS.length" @click="addCategory">Add category</UButton>
         <UButton color="primary" variant="solid" class="min-h-11 justify-center rounded-full" icon="i-lucide-check" :loading="saving" @click="save">Save</UButton>
       </div>
