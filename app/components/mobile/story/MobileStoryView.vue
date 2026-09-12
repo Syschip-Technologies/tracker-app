@@ -237,7 +237,18 @@ async function scrollToYear(year: number, behavior: ScrollBehavior) {
   if (targetIndex >= 0) visibleRows.value = Math.max(visibleRows.value, targetIndex + 1)
   await nextTick()
   if (revision !== yearScrollRevision) return
-  document.querySelector(`[data-story-year="${year}"]`)?.scrollIntoView({ behavior, block: 'center' })
+  const target = document.querySelector<HTMLElement>(`[data-story-year="${year}"]`)
+  if (!target) return
+  const styles = getComputedStyle(document.documentElement)
+  const tokenPixels = (name: string) => Number.parseFloat(styles.getPropertyValue(name)) || 0
+  const contextBottom = document.querySelector<HTMLElement>('[data-mobile-story-phase-context]')?.getBoundingClientRect().bottom ?? 0
+  const viewportTop = Math.max(tokenPixels('--native-safe-area-top'), contextBottom) + 8
+  const viewportBottom = window.innerHeight
+    - tokenPixels('--native-safe-area-bottom')
+    - tokenPixels('--mobile-tabbar-height')
+  const viewportCenter = viewportTop + (Math.max(0, viewportBottom - viewportTop) / 2)
+  const targetBounds = target.getBoundingClientRect()
+  window.scrollBy({ top: targetBounds.top + (targetBounds.height / 2) - viewportCenter, behavior })
 }
 
 async function saveSetup() {

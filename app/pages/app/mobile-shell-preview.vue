@@ -139,10 +139,10 @@ const statusOptions = [
         </p>
         <MobileResurfacingMedia :count="2">
           <div class="mobile-resurfacing-slide">
-            <UIcon name="i-lucide-camera" class="size-9" aria-hidden="true" />
+            <UIcon :name="appIcons.media" class="size-9" aria-hidden="true" />
           </div>
           <div class="mobile-resurfacing-slide">
-            <UIcon name="i-lucide-image" class="size-9" aria-hidden="true" />
+            <UIcon :name="appIcons.media" class="size-9" aria-hidden="true" />
           </div>
         </MobileResurfacingMedia>
         <p class="mt-2.5 line-clamp-2 text-sm leading-6 text-[color:var(--mobile-ledger-text)]">
@@ -182,7 +182,7 @@ const statusOptions = [
       <div class="divide-y divide-[color:var(--mobile-ledger-divider)]">
         <MobileListRow title="Great days" icon="i-lucide-check" trailing-icon="i-lucide-square-check-big" />
         <MobileListRow title="Challenging days" icon="i-lucide-circle-alert" trailing-icon="i-lucide-square" />
-        <MobileListRow title="With photos" icon="i-lucide-image" trailing-icon="i-lucide-square" />
+        <MobileListRow title="With photos" :icon="appIcons.media" trailing-icon="i-lucide-square" />
       </div>
       <template #footer>
         <UButton block size="xl" @click="sheetOpen = false">Apply filter</UButton>
@@ -213,7 +213,7 @@ const statusOptions = [
             class="w-full"
           />
         </MobileFormRow>
-        <MobileActionRow title="Add photos" icon="i-lucide-image" />
+        <MobileActionRow title="Add photos" :icon="appIcons.media" />
       </div>
     </MobileFullscreenModal>
   </MobileScrollSurface>

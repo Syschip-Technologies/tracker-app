@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { StoryEventMediaItem } from '~~/lib/domain/story'
-import { storyExportCoverAspectRatio, type StoryExportCoverMode } from '~~/lib/domain/storyExport'
+import { storyExportCoverAspectRatio, type StoryExportCoverMode, type StoryExportNoteSize } from '~~/lib/domain/storyExport'
 
 const props = defineProps<{
   kind: 'memory' | 'phase'
@@ -12,6 +12,7 @@ const props = defineProps<{
   excerpt?: string
   cover?: StoryEventMediaItem | null
   coverMode?: StoryExportCoverMode
+  noteSize?: StoryExportNoteSize
   preview?: boolean
 }>()
 
@@ -109,7 +110,7 @@ onMounted(settleCoverImage)
       </span>
     </div>
 
-    <p v-if="excerpt" class="story-share-card__excerpt">{{ excerpt }}</p>
+    <p v-if="excerpt" class="story-share-card__excerpt" :class="`story-share-card__excerpt--${noteSize ?? 'small'}`">{{ excerpt }}</p>
 
     <footer>
       <AppExportBrand />
@@ -190,6 +191,7 @@ onMounted(settleCoverImage)
 
 .story-share-card__cover {
   position: relative;
+  isolation: isolate;
   width: 100%;
   margin-top: 18px;
   overflow: hidden;
@@ -204,13 +206,14 @@ onMounted(settleCoverImage)
 
 .story-share-card__cover-image,
 .story-share-card__cover-backdrop {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
 }
 
 .story-share-card__cover-image {
-  position: relative;
   z-index: 1;
   object-fit: cover;
   transition: opacity 160ms ease-out;
@@ -272,9 +275,20 @@ onMounted(settleCoverImage)
 
 .story-share-card__excerpt {
   margin-top: 18px;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
+}
+
+.story-share-card__excerpt--medium {
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.story-share-card__excerpt--large {
+  font-size: 20px;
+  line-height: 1.45;
 }
 
 .story-share-card footer {

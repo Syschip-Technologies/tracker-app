@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Share } from '@capacitor/share'
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
-import { storyExportExcerpt, type StoryExportCoverMode } from '~~/lib/domain/storyExport'
+import { storyExportExcerpt, type StoryExportCoverMode, type StoryExportNoteSize } from '~~/lib/domain/storyExport'
 import type { MobileStoryEditorFocusTarget } from '~/types/mobileStory'
 import { cacheBlobForSharing, downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
 import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
@@ -30,6 +30,8 @@ const sharePreviewOpen = ref(false)
 const shareCoverIndex = ref(0)
 const shareCoverMode = ref<StoryExportCoverMode>('fill')
 const shareIncludeExcerpt = ref(true)
+const shareExcerptDraft = ref('')
+const shareNoteSize = ref<StoryExportNoteSize>('small')
 const nativeShareSupported = ref(false)
 const sharing = ref(false)
 const savingImage = ref(false)
@@ -56,7 +58,7 @@ const hasDescription = computed(() => Boolean(props.item?.description?.trim()))
 const selectedShareMedia = computed(() => media.value[shareCoverIndex.value] ?? media.value[0] ?? null)
 const slideshowItems = computed(() => media.value.map(item => ({ id: item.id, url: item.originalUrl, posterUrl: item.thumbUrl, kind: item.mediaKind, contentType: item.originalContentType, downloadName: item.originalFilename, durationMs: item.durationMs, alt: `${title.value} media` })))
 const fileName = computed(() => `${safeDownloadFileName(title.value, 'my-story')}.png`)
-const shareExcerpt = computed(() => storyExportExcerpt(props.item?.description, shareIncludeExcerpt.value))
+const shareExcerpt = computed(() => shareIncludeExcerpt.value ? shareExcerptDraft.value.trim() : '')
 const exportFingerprint = computed(() => JSON.stringify([
   props.item?.id,
   props.item?.updatedAt,
@@ -64,6 +66,7 @@ const exportFingerprint = computed(() => JSON.stringify([
   selectedShareMedia.value?.id,
   shareCoverMode.value,
   shareExcerpt.value,
+  shareNoteSize.value,
   props.categoryLabel,
   props.categoryColor,
   colorMode.value
@@ -131,6 +134,8 @@ watch(sharePreviewOpen, async (isOpen) => {
   shareCoverIndex.value = 0
   shareCoverMode.value = 'fill'
   shareIncludeExcerpt.value = hasDescription.value
+  shareExcerptDraft.value = storyExportExcerpt(props.item?.description, true)
+  shareNoteSize.value = 'small'
   await nextTick()
   void prepareCard().catch(() => undefined)
 })
@@ -305,7 +310,7 @@ async function shareCard() {
 
       <div class="mobile-page mx-auto w-full max-w-lg space-y-4 py-4">
         <StoryShareCardPreview class="story-share-card-mobile-theme">
-          <StoryShareCard preview :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" />
+          <StoryShareCard preview :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" :note-size="shareNoteSize" />
         </StoryShareCardPreview>
 
         <div v-if="media.length || hasDescription" class="py-1">
@@ -313,7 +318,7 @@ async function shareCard() {
         </div>
 
         <section v-if="media.length || hasDescription" class="space-y-3">
-          <p class="mobile-section-label px-0 text-left">Card Options</p>
+          <p class="mobile-section-label px-0 text-center">Card Options</p>
 
           <div v-if="media.length" class="space-y-2.5">
             <p class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">Cover image</p>
@@ -324,17 +329,20 @@ async function shareCard() {
               </button>
             </div>
             <MobileSegmentedControl v-model="shareCoverMode" :items="coverModeItems" aria-label="Cover image fit" block compact />
-            <p class="text-[11px] leading-snug text-[color:var(--mobile-ledger-muted)]">{{ shareCoverMode === 'fill' ? 'Fills the frame and may crop the image edges.' : shareCoverMode === 'full' ? 'Keeps the whole image inside a bounded frame.' : 'Creates the card without a cover image.' }}</p>
           </div>
 
-          <label v-if="hasDescription" class="mobile-group flex min-h-11 items-center justify-between gap-4 px-3.5 py-2.5 text-sm font-semibold text-[color:var(--mobile-ledger-text)]">
-            <span>Include notes</span>
-            <USwitch v-model="shareIncludeExcerpt" color="primary" aria-label="Include notes" />
-          </label>
+          <StoryShareNotesControl
+            v-if="hasDescription"
+            v-model:enabled="shareIncludeExcerpt"
+            v-model:excerpt="shareExcerptDraft"
+            v-model:size="shareNoteSize"
+            :source="item?.description"
+            mobile
+          />
         </section>
 
         <div ref="exportCard" class="story-share-card-mobile-theme pointer-events-none fixed left-[-10000px] top-0 w-[480px]" aria-hidden="true">
-          <StoryShareCard :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" />
+          <StoryShareCard :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" :note-size="shareNoteSize" />
         </div>
       </div>
       <template #footer>

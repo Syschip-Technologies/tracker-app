@@ -6,7 +6,7 @@ export const appIcons = {
   settings: 'i-lucide-settings-2',
   phase: 'i-lucide-split',
   memory: 'i-lucide-camera',
-  media: 'i-lucide-camera',
-  gallery: 'i-lucide-images',
+  event: 'i-lucide-camera',
+  media: 'i-lucide-image',
   more: 'i-lucide-ellipsis-vertical'
 } as const
