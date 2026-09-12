@@ -21,8 +21,8 @@ export const MOBILE_STORY_YEAR_SLOT_HEIGHT_PX = 11
 export const MOBILE_STORY_YEAR_DOT_RADIUS_PX = 1.5
 const MOBILE_STORY_YEAR_DOT_CLEARANCE_PX = 8
 const MOBILE_STORY_AXIS_EDGE_PX = 16
-export const MOBILE_STORY_CARD_GAP_PX = 4
-const MOBILE_STORY_GROUP_GAP_PX = 14
+export const MOBILE_STORY_CARD_GAP_PX = 10
+const MOBILE_STORY_GROUP_GAP_PX = MOBILE_STORY_CARD_GAP_PX
 const DAY_MS = 86_400_000
 
 export type MobileStoryYearBreak = { year: number; y: number }
