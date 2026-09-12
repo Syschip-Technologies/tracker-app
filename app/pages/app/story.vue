@@ -740,7 +740,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
 </script>
 
 <template>
-  <section>
+  <section class="min-w-0 overflow-x-clip">
     <ClientOnly v-if="useMobileShell">
       <MobileStoryView
         :phases="storyCanvasPhases"

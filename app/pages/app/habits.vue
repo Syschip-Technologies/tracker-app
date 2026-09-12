@@ -68,6 +68,7 @@ const todayKey = useTodayKeyState();
 const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
 
 const modalOpen = ref(false);
+const mobileHabitLogOverlayVisible = ref(false);
 const modalHabit = ref<Habit | null>(null);
 const modalDate = ref<string | null>(null);
 const modalResolutionBaseline = ref<HabitCardSummary | null>(null);
@@ -79,7 +80,9 @@ const webHabitResolutionTransitions = ref<Record<string, {
   token: number
 }>>({});
 const webHabitResolutionTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const habitResolutionGate = useHabitResolutionSaveGate(releaseHabitResolution);
+const habitResolutionGate = useHabitResolutionSaveGate(releaseHabitResolution, () => {
+  mobileHabitLogOverlayVisible.value = false
+});
 const chartOpen = ref(false);
 const chartHabit = ref<Habit | null>(null);
 const deleteConfirmOpen = ref(false);
@@ -1354,6 +1357,7 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
     modalHabit.value = habit;
     modalDate.value = dateKey;
     habitResolutionGate.begin({ habitId, dateKey });
+    mobileHabitLogOverlayVisible.value = useMobileShell.value;
     modalOpen.value = true;
   } catch (error) {
     console.error('[Habits] failed to refresh entry before opening', error);
@@ -1788,6 +1792,7 @@ onBeforeUnmount(() => {
         :history-visible-count-by-habit="mobileHistoryLimitByHabit"
         :initial-history-visible-count="MOBILE_HISTORY_INITIAL_PERIODS"
         :resolution-motions="habitResolutionMotions"
+        :log-overlay-visible="mobileHabitLogOverlayVisible"
         @add="openCreate"
         @manage="openHabitsManager"
         @log="openMobileHabitLog"

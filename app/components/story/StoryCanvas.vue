@@ -251,6 +251,7 @@ const showPhaseDescriptions = computed(() => (
 ));
 const showCardDots = computed(() => props.cardAccentMode === 'dots');
 const showCardTint = computed(() => props.cardAccentMode === 'tint');
+const showNeutralCardSurface = computed(() => props.cardAccentMode === 'none');
 
 const EVENT_ROW_HEIGHT = 248;
 const MARKER_ROW_HEIGHT = 92;
@@ -1707,16 +1708,16 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     left: `${marker.cardLeft}px`,
     top: `${marker.cardTop}px`,
     width: `${marker.cardWidth}px`,
-    borderColor: 'transparent',
-    background: 'var(--story-event-card-body-bg)',
+    border: showNeutralCardSurface.value ? '1px solid var(--ui-border)' : 'none',
+    background: showNeutralCardSurface.value ? 'var(--ui-bg-elevated)' : 'var(--story-event-card-body-bg)',
     boxShadow: active
       ? `0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
-      : 'none',
+      : showNeutralCardSurface.value ? 'var(--story-event-card-shadow)' : 'none',
     color: 'var(--story-phase-marker-text)'
   };
 };
 const phaseMarkerColorSurfaceStyle = (marker: PhaseStartMarkerLayout) => ({
-  background: 'var(--story-event-card-body-bg)',
+  background: showNeutralCardSurface.value ? 'var(--ui-bg-elevated)' : 'var(--story-event-card-body-bg)',
   '--story-event-card-local-divider': showCardTint.value
     ? `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
     : 'var(--story-event-card-divider)'
@@ -1732,7 +1733,7 @@ const phaseMarkerColorOverlayStyle = (marker: PhaseStartMarkerLayout, options: {
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
   if (!event.categoryId || !showCardTint.value) {
     return {
-      background: 'var(--story-event-card-body-bg)',
+      background: showNeutralCardSurface.value ? 'var(--ui-bg-elevated)' : 'var(--story-event-card-body-bg)',
       '--story-event-card-local-title': 'var(--story-event-card-title)',
       '--story-event-card-local-muted': 'var(--story-event-card-muted)',
       '--story-event-card-local-kicker': 'var(--story-event-card-kicker)',
@@ -1760,7 +1761,7 @@ const eventTargetMarkerStyle = (event: StoryEvent) => ({
 const eventCardShellStyle = (eventId: string) => {
   const hovered = hoveredEventId.value === eventId;
   return {
-    border: 'none',
+    border: showNeutralCardSurface.value ? '1px solid var(--ui-border)' : 'none',
     boxShadow: hovered
       ? '0 0 0 1px var(--story-event-card-border-hover), var(--story-event-card-shadow)'
       : 'var(--story-event-card-shadow)'
