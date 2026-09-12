@@ -1,13 +1,22 @@
 .mobile-story-editor-body {
   container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 100%;
   display: grid;
   align-content: start;
   gap: 18px;
+  overflow-x: clip;
   padding: 22px var(--mobile-page-x) 26px;
 }
 
 .mobile-story-editor-form-card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   display: grid;
   gap: 18px;
   padding: 16px;
@@ -15,6 +24,14 @@
   border-radius: 12px;
   background: var(--mobile-ledger-card);
   box-shadow: var(--mobile-ledger-shadow);
+}
+
+.mobile-story-editor-form-card > *,
+.mobile-story-editor-field-divider,
+.mobile-story-editor-form-card :deep([data-slot="root"]),
+.mobile-story-editor-form-card :deep([data-slot="container"]) {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mobile-story-editor-form-card :deep([data-slot="container"]) {
@@ -28,7 +45,17 @@
 }
 
 .mobile-story-editor-form-card :deep([data-slot="labelWrapper"]) {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   padding-bottom: 6px;
+}
+
+.mobile-story-editor-form-card :deep([data-slot="label"]),
+.mobile-story-editor-form-card :deep([data-slot="description"]),
+.mobile-story-editor-form-card :deep([data-slot="error"]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .mobile-story-editor-form-card :deep(input[data-slot="base"]),

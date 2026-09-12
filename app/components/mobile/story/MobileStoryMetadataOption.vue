@@ -31,6 +31,6 @@ const props = defineProps<{
       class="size-3 shrink-0 rounded-full border border-dashed border-[color:var(--mobile-ledger-muted)]"
       aria-hidden="true"
     />
-    <span class="min-w-0 flex-1 truncate">{{ props.label }}</span>
+    <span class="min-w-0 flex-1 break-words leading-snug [overflow-wrap:anywhere]">{{ props.label }}</span>
   </button>
 </template>

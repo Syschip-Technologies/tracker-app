@@ -139,7 +139,7 @@ const commitDraft = () => {
 
 const triggerSize = computed(() => props.triggerSize ?? props.size)
 const calendarButtonSize = computed(() => useMobileShell.value ? 'xs' : (triggerSize.value === 'sm' ? 'xs' : 'sm'))
-const widthClass = computed(() => (props.fitContent ? 'w-fit inline-block' : 'w-full'))
+const widthClass = computed(() => (props.fitContent ? 'inline-block w-fit max-w-full' : 'w-full min-w-0 max-w-full'))
 
 const focusInput = async () => {
   await nextTick()
@@ -175,7 +175,7 @@ const focusInput = async () => {
       </template>
     </UPopover>
 
-    <div v-else class="relative">
+    <div v-else class="relative w-full min-w-0 max-w-full">
       <UInput
         :id="props.id"
         v-model="inputModel"

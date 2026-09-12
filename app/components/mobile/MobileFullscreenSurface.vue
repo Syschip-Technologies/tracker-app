@@ -52,11 +52,11 @@ useFullscreenViewportLock(open)
     >
       <section
         v-if="open"
-        class="fixed inset-0 h-dvh max-h-dvh w-screen overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
+        class="fixed inset-0 h-dvh max-h-dvh w-full min-w-0 max-w-full overflow-hidden bg-[color:var(--mobile-ledger-page)] text-default"
         :class="props.layer === 'raised' ? 'z-[70]' : 'z-[50]'"
         :aria-label="accessibleTitle"
       >
-        <div class="flex h-full min-h-0 flex-col bg-[color:var(--mobile-ledger-page)] text-default">
+        <div class="flex h-full w-full min-h-0 min-w-0 max-w-full flex-col bg-[color:var(--mobile-ledger-page)] text-default">
           <slot name="header">
             <MobileFullscreenHeader :title="accessibleTitle" :description="props.description" :title-icon="props.titleIcon" :tone="props.headerTone" :layout="props.headerLayout" :title-size="props.headerTitleSize" :header-style="props.headerStyle">
               <template #leading>
@@ -84,13 +84,13 @@ useFullscreenViewportLock(open)
             <MobileSavingState :state="props.saveState" inline />
           </div>
 
-          <div class="flex min-h-0 flex-1 flex-col">
-            <div v-if="$slots['content-header']" class="shrink-0">
+          <div class="flex w-full min-h-0 min-w-0 max-w-full flex-1 flex-col">
+            <div v-if="$slots['content-header']" class="w-full min-w-0 max-w-full shrink-0">
               <slot name="content-header" />
             </div>
-            <div class="relative min-h-0 flex-1">
+            <div class="relative w-full min-h-0 min-w-0 max-w-full flex-1">
               <div
-                class="h-full min-h-0 overflow-x-clip overflow-y-auto overscroll-y-contain"
+                class="h-full w-full min-h-0 min-w-0 max-w-full overflow-x-clip overflow-y-auto overscroll-y-contain"
                 :class="$slots.footer && props.footerVisible ? '' : 'pb-[var(--native-safe-area-bottom)]'"
               >
                 <slot />
@@ -98,7 +98,7 @@ useFullscreenViewportLock(open)
             </div>
           </div>
 
-          <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer shrink-0 px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
+          <div v-if="$slots.footer && props.footerVisible" class="mobile-surface-footer w-full min-w-0 max-w-full shrink-0 px-3.5 py-3 pb-[max(12px,var(--native-safe-area-bottom))]">
             <slot name="footer" />
           </div>
         </div>

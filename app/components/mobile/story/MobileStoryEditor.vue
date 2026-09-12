@@ -241,8 +241,8 @@ function save() {
         </template>
       </div>
 
-      <UAlert v-if="phaseRules?.blockingMessage" color="error" variant="soft" :title="phaseRules.blockingMessage" />
-      <UAlert v-else-if="phaseRules?.advisoryMessage" color="warning" variant="soft" :title="phaseRules.advisoryMessage" />
+      <UAlert v-if="phaseRules?.blockingMessage" color="error" variant="soft" :title="phaseRules.blockingMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
+      <UAlert v-else-if="phaseRules?.advisoryMessage" color="warning" variant="soft" :title="phaseRules.advisoryMessage" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
 
       <div class="mobile-story-editor-form-card">
         <UFormField label="Category">
@@ -258,7 +258,7 @@ function save() {
       <div ref="mediaSection" class="mobile-story-editor-form-card">
         <UFormField label="Photos and videos">
           <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="addFiles">
-          <div ref="mediaStrip" class="flex gap-2 overflow-x-auto pb-1">
+          <div ref="mediaStrip" class="flex w-full min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-1">
             <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative size-20 shrink-0 select-none overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[1.04] shadow-[0_0_0_2px_var(--ui-primary)]' : ''" @pointerdown="mediaReorder.start($event, entry.key)">
               <img :src="entry.previewUrl" alt="" class="pointer-events-none size-full object-cover" draggable="false">
               <span v-if="index === 0" class="absolute bottom-1 left-1 rounded-full bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white">Cover</span>
@@ -286,7 +286,7 @@ function save() {
           <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" /> Saving {{ progress.current }}/{{ progress.total }}
         </span>
       </div>
-      <UAlert v-if="error" color="error" variant="soft" title="Some changes were not saved" :description="error" />
+      <UAlert v-if="error" color="error" variant="soft" title="Some changes were not saved" :description="error" class="min-w-0 max-w-full [overflow-wrap:anywhere]" />
     </form>
 
     <template #footer>
