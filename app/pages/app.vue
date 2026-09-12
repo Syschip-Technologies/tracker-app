@@ -2,7 +2,7 @@
 import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
 
 definePageMeta({
-  middleware: ['auth', 'app-warmup']
+  middleware: ['auth']
 });
 
 const user = useSupabaseUser()

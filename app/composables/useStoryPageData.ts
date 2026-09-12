@@ -1,8 +1,5 @@
 import type { Ref } from 'vue';
-import { storyPayloadSchema } from '~~/lib/domain/story';
-
 export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
-  const appApi = useAppApi();
   const storyData = useStoryData();
 
   const result = useAsyncData(
@@ -12,8 +9,8 @@ export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
         return null;
       }
 
-      const payload = await appApi.fetchApi('/api/story', { signal });
-      return storyPayloadSchema.parse(payload ?? {});
+      if (signal.aborted) return null;
+      return await storyData.load({ silent: storyData.dataReady.value });
     },
     {
       dedupe: 'defer',
@@ -21,11 +18,6 @@ export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
       watch: [storyBirthDate]
     }
   );
-
-  watchEffect(() => {
-    if (!result.data.value) return;
-    storyData.setPayload(result.data.value);
-  });
 
   return result;
 }

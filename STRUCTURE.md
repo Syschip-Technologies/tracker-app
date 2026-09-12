@@ -12,7 +12,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - HTTP handlers: `server/api/`
 - Database schema, client, migrations, and repositories: `server/db/`
 - Native Capacitor projects and configuration: `android/`, `ios/`, `capacitor.config.ts`
-- Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth and warmup middleware.
+- Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth middleware. Background route warmup is scheduled after mounting/navigation by `app/plugins/route-warmup.client.ts` and `useAppRouteWarmup.ts`.
 - Web and mobile normally share route pages and data flows. `useMobileShellRuntime()` selects mobile composition where UX differs.
 
 ## App shell and Home
@@ -22,7 +22,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Mobile shell/navigation: `app/components/mobile/MobileAppShell.vue`, `MobileBottomTabs.vue`
 - Home data boundary: `app/composables/useHomePageData.ts`, `useHomeData.ts`
 - Home API and queries: `server/api/home/index.get.ts`, `server/db/repositories/home.ts`
-- Home/resurfacing contracts: `lib/domain/home.ts`, `lib/domain/homeHabits.ts`
+- Home/resurfacing contracts: `lib/domain/home.ts`, `lib/domain/homeHabits.ts`; daily dismissals and permanent source exclusions are owned by `server/db/repositories/home.ts` and `server/api/home/resurfacing/`
 
 ## Journal
 
@@ -48,14 +48,17 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 
 - Route and orchestration: `app/pages/app/story.vue`
 - Web owners: `app/components/story/StoryCanvas.vue`, `StoryRightPanel.vue`
+- Mobile owners: `app/components/mobile/story/MobileStoryView.vue`, `MobileStoryTimeline.vue`, `MobileStoryDetail.vue`, `MobileStoryEditor.vue`, `MobileStoryLifeArc.vue`
+- Shared state/media operations: `app/composables/useStoryData.ts`, `useStoryMediaUpload.ts`
 - Guided setup UI/recording: `app/components/story/setup/`, `app/composables/useStoryLifeSetup.ts`, `useLifeSetupRecorder.ts`
 - Client data boundary: `app/composables/useStoryPageData.ts`, `useStoryData.ts`
-- Shared rules/layout: `lib/domain/story.ts`, `storyDates.ts`, `storyIngestion.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`
+- Shared rules/layout: `lib/domain/story.ts`, `storyDates.ts`, `storyIngestion.ts`, `storyPhaseRules.ts`, `storySpineLayout.ts`, `storyMobileTimeline.ts`, `storyLifeArc.ts`
 - APIs: `server/api/story/`; persistence: `server/db/repositories/story.ts`, `storyIngestion.ts`; extraction: `server/utils/storyExtraction.ts`
 
 ## Settings and preferences
 
-- Settings routes: `app/pages/app/settings/index.vue`, `app/pages/app/settings/[section].vue`
+- Mobile-only settings routes: `app/pages/app/settings/index.vue`, `app/pages/app/settings/[section].vue`, and `app/pages/app/settings/journal/status/[id].vue`; `app/middleware/mobile-only.ts` keeps them out of the web runtime while allowing the development mobile-shell preview.
+- Web settings surface: `app/components/app/OptionsModal.vue`
 - Preference state and synchronization: `app/composables/useUserPreferences.ts`, `useSettingsPersistence.ts`
 - Shared preference schema: `lib/domain/userPreferences.ts`
 - API: `server/api/preferences/`; persistence: `server/db/repositories/userPreferences.ts`
@@ -76,6 +79,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - All app API requests, including native origin/auth handling: `app/composables/useAppApi.ts`
 - Multipart upload client: `app/composables/useAppMultipartUpload.ts`
 - Media APIs: `server/api/media/`; blob/session lifecycle: `server/utils/blobMedia.ts`, `mediaUploadSession.ts`
+- Video UI loads its browser runtime on demand through `app/components/ui/AppVideoPlayer.vue` and `app/utils/videoPlayerRuntime.client.ts`.
 - Media persistence: `server/db/repositories/media.ts`
 
 ## Persistence foundations

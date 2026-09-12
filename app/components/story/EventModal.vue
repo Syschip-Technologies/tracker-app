@@ -2,12 +2,13 @@
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
-import { storyCategoryColorKey } from '~~/lib/domain/story';
+import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { projectStoryDate, storyDateInputSchema, storyDateValueFromProjection, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
+import { storySwatchColorValue } from '~~/app/utils/storyUi';
 import { todayKey } from '~/utils/dates';
 
 const appApi = useAppApi();
@@ -95,6 +96,7 @@ const uploadInputEl = ref<HTMLInputElement | null>(null);
 const toast = useToast();
 const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
 const liveMedia = ref<StoryEventMediaItem[] | null>(null);
+const exportPreviewOpen = ref(false);
 
 type PhoneSession = {
   token: string;
@@ -663,6 +665,26 @@ function buildEventPayload(): EventFormPayload | null {
   };
 }
 
+const persistedEventSignature = computed(() => props.event
+  ? eventPayloadSignature({
+      title: props.event.title,
+      eventDate: props.event.eventDate,
+      eventDatePrecision: props.event.eventDatePrecision,
+      eventDateApproximate: props.event.eventDateApproximate,
+      categoryId: props.event.categoryId ?? null,
+      colorKey: storyCategoryColorKey(storyCategories.value, props.event.categoryId, props.event.colorKey),
+      description: props.event.description?.trim() || null
+    })
+  : null);
+const exportHasUnsavedChanges = computed(() => props.mode === 'edit' && Boolean(
+  draftFiles.value.length
+  || phoneDraftMedia.value.length
+  || eventPayloadSignature(buildEventPayload()) !== persistedEventSignature.value
+));
+const exportBlockedReason = computed(() => exportHasUnsavedChanges.value ? 'Save changes before downloading.' : 'Download story card');
+const exportCategory = computed(() => resolveStoryCategory(storyCategories.value, props.event?.categoryId));
+const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.event?.categoryId, props.event?.colorKey)));
+
 function emitEventSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
   const payload = buildEventPayload();
   if (!payload) return false;
@@ -801,7 +823,14 @@ watch(
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Memory</p>
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
-                  <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="handleClose" />
+                  <div class="flex shrink-0 items-center gap-1">
+                    <UTooltip v-if="mode === 'edit' && event" :text="exportBlockedReason">
+                      <span class="inline-flex">
+                        <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download memory card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
+                      </span>
+                    </UTooltip>
+                    <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close memory composer" @click="handleClose" />
+                  </div>
                 </div>
               </div>
 
@@ -833,7 +862,7 @@ watch(
                 </div>
 
                 <div class="space-y-2">
-                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Description</label>
+                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
                   <UTextarea
                     v-model="description"
                     :rows="4"
@@ -910,6 +939,15 @@ watch(
       </div>
     </template>
   </UModal>
+
+  <StoryExportModal
+    v-if="mode === 'edit' && event"
+    v-model:open="exportPreviewOpen"
+    kind="memory"
+    :item="event"
+    :category-label="exportCategory?.label"
+    :category-color="exportCategoryColor"
+  />
 
   <UModal
     v-model:open="phoneDialogOpen"

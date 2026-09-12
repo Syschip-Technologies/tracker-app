@@ -1,6 +1,7 @@
 import { createError } from 'h3';
 import { detachMediaFromEvent } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { invalidateStoryCaches } from '~~/server/utils/storyCache';
 import { removeOwnedMediaBlob } from '~~/server/utils/reservedMultipartUpload';
 
 export default defineEventHandler(async (event) => {
@@ -25,6 +26,7 @@ export default defineEventHandler(async (event) => {
       removeOwnedMediaBlob(userId, deleted.thumbPathname)
     ]);
   }
+  await invalidateStoryCaches(userId);
 
   return { items };
 });

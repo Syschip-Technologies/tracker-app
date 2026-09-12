@@ -1,4 +1,9 @@
 import { App } from '@capacitor/app'
+import type {
+  NotificationActionPerformedEvent,
+  NotificationReceivedEvent,
+  TokenReceivedEvent
+} from '@capacitor-firebase/messaging'
 import { todayKey as resolveTodayKey } from '~/utils/dates'
 import {
   reminderNotificationDataSchema,
@@ -7,7 +12,7 @@ import {
 
 const PUSH_RESUME_REFRESH_INTERVAL_MS = 15 * 60_000
 
-export default defineNuxtPlugin(async () => {
+export default defineNuxtPlugin(async (nuxtApp) => {
   if (!isCapacitorNativeRuntime()) {
     return
   }
@@ -24,7 +29,13 @@ export default defineNuxtPlugin(async () => {
   const pendingReminder = useState<ReminderNotificationData | null>('native.pending-reminder-navigation', () => null)
   const listenerHandles: Array<{ remove: () => Promise<void> }> = []
   let resumeRefreshTimer: number | null = null
+  let disposed = false
+  let optionalSetupTimer: ReturnType<typeof setTimeout> | null = null
   let lastPushRefreshAt = 0
+  const retainHandle = (handle: { remove: () => Promise<void> }) => {
+    if (disposed) void handle.remove()
+    else listenerHandles.push(handle)
+  }
 
   const clearResumeRefreshTimer = () => {
     if (!resumeRefreshTimer) {
@@ -63,10 +74,10 @@ export default defineNuxtPlugin(async () => {
 
   const setupPushNotificationListeners = async () => {
     const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
-    const tokenHandle = await FirebaseMessaging.addListener('tokenReceived', ({ token }) => {
+    const tokenHandle = await FirebaseMessaging.addListener('tokenReceived', ({ token }: TokenReceivedEvent) => {
       void native.registerRefreshedPushToken(token)
     })
-    const receivedHandle = await FirebaseMessaging.addListener('notificationReceived', (event) => {
+    const receivedHandle = await FirebaseMessaging.addListener('notificationReceived', (event: NotificationReceivedEvent) => {
       toast.add({
         title: event.notification?.title || 'Notification received',
         description: event.notification?.body || undefined,
@@ -74,7 +85,7 @@ export default defineNuxtPlugin(async () => {
         icon: 'i-lucide-bell'
       })
     })
-    const actionHandle = await FirebaseMessaging.addListener('notificationActionPerformed', (event) => {
+    const actionHandle = await FirebaseMessaging.addListener('notificationActionPerformed', (event: NotificationActionPerformedEvent) => {
       const parsed = reminderNotificationDataSchema.safeParse(event.notification?.data)
       if (!parsed.success) {
         console.warn('[capacitor] ignored invalid notification destination')
@@ -128,23 +139,17 @@ export default defineNuxtPlugin(async () => {
   }
 
   native.attachSafeAreaClass()
-  await native.configureStatusBar()
+  const chromeReady = native.configureStatusBar().catch(error => {
+    console.warn('[capacitor] status bar setup failed', error)
+  })
   const stopStatusBarThemeWatch = watch(
     () => colorMode.value,
     () => void native.syncStatusBarStyle(),
     { flush: 'post' }
   )
-  listenerHandles.push(...await native.setupKeyboard())
-  const networkHandle = await native.setupNetwork()
-  if (networkHandle) {
-    listenerHandles.push(networkHandle)
-  }
-  await native.hideSplashWhenReady()
-  if (await native.isPushNotificationsConfigured()) {
-    listenerHandles.push(...await setupPushNotificationListeners())
-    lastPushRefreshAt = Date.now()
-    void native.registerPushIfAlreadyPermitted()
-  }
+  void native.setupKeyboard().then(handles => handles.forEach(retainHandle)).catch(error => {
+    console.warn('[capacitor] keyboard setup failed', error)
+  })
 
   const stopAuthenticatedPushWatch = watch(
     () => (supabaseUser.value as { id?: string; sub?: string } | null)?.id
@@ -157,7 +162,28 @@ export default defineNuxtPlugin(async () => {
     }
   )
 
-  const appStateHandle = await App.addListener('appStateChange', ({ isActive }) => {
+  nuxtApp.hook('app:mounted', async () => {
+    await chromeReady
+    if (disposed) return
+    await native.hideSplashWhenReady()
+    optionalSetupTimer = setTimeout(() => {
+      optionalSetupTimer = null
+      void native.setupNetwork().then(handle => { if (handle) retainHandle(handle) }).catch(error => {
+        console.warn('[capacitor] network setup failed', error)
+      })
+      void (async () => {
+        if (await native.isPushNotificationsConfigured()) {
+          if (disposed) return
+          const handles = await setupPushNotificationListeners()
+          handles.forEach(retainHandle)
+          lastPushRefreshAt = Date.now()
+          if (!disposed) void native.registerPushIfAlreadyPermitted()
+        }
+      })().catch(error => console.warn('[capacitor] push setup failed', error))
+    }, 500)
+  })
+
+  void App.addListener('appStateChange', ({ isActive }) => {
     if (!isActive) {
       clearResumeRefreshTimer()
       return
@@ -173,17 +199,25 @@ export default defineNuxtPlugin(async () => {
     if (router.currentRoute.value.path === '/app') {
       scheduleResumeRefresh()
     }
-  })
-  listenerHandles.push(appStateHandle)
+  }).then(retainHandle).catch(error => console.warn('[capacitor] app state listener failed', error))
 
-  const nuxtApp = useNuxtApp()
-  nuxtApp.hook('app:beforeMount', () => {
-    window.addEventListener('beforeunload', () => {
-      stopStatusBarThemeWatch()
-      stopAuthenticatedPushWatch()
-      for (const handle of listenerHandles) {
-        void handle.remove()
-      }
-    }, { once: true })
+  const cleanup = () => {
+    if (disposed) return
+    disposed = true
+    clearResumeRefreshTimer()
+    if (optionalSetupTimer) clearTimeout(optionalSetupTimer)
+    stopStatusBarThemeWatch()
+    stopAuthenticatedPushWatch()
+    for (const handle of listenerHandles) {
+      void handle.remove()
+    }
+  }
+  window.addEventListener('beforeunload', cleanup, { once: true })
+  if (import.meta.hot) import.meta.hot.dispose(() => {
+    window.removeEventListener('beforeunload', cleanup)
+    cleanup()
   })
+  // Page-mounted overrides (e.g. the light auth shell) must run after native chrome.
+  // Network, keyboard listeners and push setup do not block mounting.
+  await chromeReady
 })

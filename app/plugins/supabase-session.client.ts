@@ -6,11 +6,13 @@ import {
 } from '~/utils/accountDeletionClient';
 
 const CLAIMS_REFRESH_TIMEOUT_MS = 1500;
+const SESSION_BOOTSTRAP_TIMEOUT_MS = 8000;
 
-export default defineNuxtPlugin(async () => {
+export default defineNuxtPlugin(() => {
+  // Public pages can mount immediately; protected navigation owns the auth gate.
   // App-lifetime identity invalidation must survive closing the billing surface.
   useBilling();
-  await callOnce('supabase-session-bootstrap', async () => {
+  void callOnce('supabase-session-bootstrap', async () => {
     const supabase = useSupabaseClient();
     const currentSession = useSupabaseSession();
     const currentUser = useSupabaseUser();
@@ -44,7 +46,7 @@ export default defineNuxtPlugin(async () => {
         return await Promise.race([
           promise,
           new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('claims-refresh-timeout')), timeoutMs);
+            timer = setTimeout(() => reject(new Error('Authentication timed out')), timeoutMs);
           })
         ]);
       } finally {
@@ -103,8 +105,7 @@ export default defineNuxtPlugin(async () => {
       }
     };
 
-    const syncAuthState = async (sessionOverride?: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']) => {
-      const session = sessionOverride ?? (await supabase.auth.getSession()).data.session ?? null;
+    const syncAuthState = (session: Session | null) => {
       applySessionState(session);
       if (session?.user) {
         void refreshClaims(session);
@@ -127,14 +128,14 @@ export default defineNuxtPlugin(async () => {
       authResolving.value = true;
 
       try {
-        const { data, error } = await supabase.auth.getSession();
+        const { data, error } = await withTimeout(supabase.auth.getSession(), SESSION_BOOTSTRAP_TIMEOUT_MS);
         if (error && isAbortSessionError(error)) {
           serviceUnavailable.value = false;
         } else if (error && isNetworkSessionError(error)) {
           serviceUnavailable.value = true;
         } else {
           serviceUnavailable.value = false;
-          await syncAuthState(data.session);
+          syncAuthState(data.session);
         }
       } catch (e: any) {
         if (isAbortSessionError(e)) {

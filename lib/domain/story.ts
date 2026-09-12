@@ -16,7 +16,7 @@ export const storyBucketItemStatusSchema = z.enum(['planned', 'done', 'dropped']
 
 export const storyCategorySchema = z.object({
   id: storyCategoryIdSchema,
-  label: z.string().min(1).max(40),
+  label: z.string().trim().min(1).max(40),
   swatch: journalPresetSwatchSchema,
   enabled: z.boolean().default(true),
   sortOrder: z.number().int().min(0)
@@ -85,7 +85,7 @@ export const storyEventMediaItemSchema = z.object({
 
 export const storyPhaseSchema = z.object({
   id: storyPhaseIdSchema,
-  title: z.string().min(1).max(120),
+  title: z.string().trim().min(1).max(120),
   startDate: dateKeySchema,
   startDatePrecision: storyDatePrecisionSchema.default('day'),
   startDateApproximate: z.boolean().default(false),
@@ -95,22 +95,26 @@ export const storyPhaseSchema = z.object({
   categoryId: storyCategoryIdSchema.nullable().default(null),
   colorKey: storyColorKeySchema,
   description: z.string().max(2000).nullable(),
+  detailPromptDismissed: z.boolean().default(false),
   media: z.array(storyEventMediaItemSchema).default([]),
   sortOrder: z.number().int().min(0),
+  revision: z.number().int().min(1).default(1),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema
 });
 
 export const storyEventSchema = z.object({
   id: storyEventIdSchema,
-  title: z.string().min(1).max(120),
+  title: z.string().trim().min(1).max(120),
   eventDate: dateKeySchema,
   eventDatePrecision: storyDatePrecisionSchema.default('day'),
   eventDateApproximate: z.boolean().default(false),
   categoryId: storyCategoryIdSchema.nullable().default(null),
   colorKey: storyColorKeySchema.optional().default('violet'),
   description: z.string().max(2000).nullable(),
+  detailPromptDismissed: z.boolean().default(false),
   media: z.array(storyEventMediaItemSchema).default([]),
+  revision: z.number().int().min(1).default(1),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema
 });
@@ -127,7 +131,8 @@ export const storyBucketItemSchema = z.object({
 });
 
 export const storyPhaseCreateSchema = z.object({
-  title: z.string().min(1).max(120),
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(120),
   startDate: dateKeySchema,
   startDatePrecision: storyDatePrecisionSchema.optional(),
   startDateApproximate: z.boolean().optional(),
@@ -151,7 +156,8 @@ export const storyPhaseCreateSchema = z.object({
 });
 
 export const storyPhaseUpdateSchema = z.object({
-  title: z.string().min(1).max(120).optional(),
+  expectedRevision: z.number().int().min(1).optional(),
+  title: z.string().trim().min(1).max(120).optional(),
   startDate: dateKeySchema.optional(),
   startDatePrecision: storyDatePrecisionSchema.optional(),
   startDateApproximate: z.boolean().optional(),
@@ -161,6 +167,7 @@ export const storyPhaseUpdateSchema = z.object({
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
   description: z.string().max(2000).nullable().optional(),
+  detailPromptDismissed: z.literal(true).optional(),
   sortOrder: z.number().int().min(0).optional()
 }).superRefine((value, ctx) => {
   if (value.endDate === null && (value.endDatePrecision != null || value.endDateApproximate === true)) {
@@ -175,7 +182,8 @@ export const storyPhaseUpdateSchema = z.object({
 });
 
 export const storyEventCreateSchema = z.object({
-  title: z.string().min(1).max(120),
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(120),
   eventDate: dateKeySchema,
   eventDatePrecision: storyDatePrecisionSchema.optional(),
   eventDateApproximate: z.boolean().optional(),
@@ -185,13 +193,15 @@ export const storyEventCreateSchema = z.object({
 });
 
 export const storyEventUpdateSchema = z.object({
-  title: z.string().min(1).max(120).optional(),
+  expectedRevision: z.number().int().min(1).optional(),
+  title: z.string().trim().min(1).max(120).optional(),
   eventDate: dateKeySchema.optional(),
   eventDatePrecision: storyDatePrecisionSchema.optional(),
   eventDateApproximate: z.boolean().optional(),
   categoryId: storyCategoryIdSchema.nullable().optional(),
   colorKey: storyColorKeySchema.optional(),
-  description: z.string().max(2000).nullable().optional()
+  description: z.string().max(2000).nullable().optional(),
+  detailPromptDismissed: z.literal(true).optional()
 });
 
 export const storyBucketItemCreateSchema = z.object({

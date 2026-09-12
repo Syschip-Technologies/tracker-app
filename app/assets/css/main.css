@@ -13,6 +13,7 @@
    ========================================================================== */
 @theme {
   --ui-radius: 0.1rem;
+  --font-display: var(--font-display);
 }
 
 :root {
@@ -54,11 +55,16 @@
   --mobile-ledger-field: color-mix(in srgb, var(--color-slate-100) 60%, white);
   /* Shared primary family: the accepted mobile chrome is the large-surface
      base; --ui-primary remains the contrast-safe action/accent companion. */
-  --app-primary-surface: color-mix(in srgb, var(--ui-primary) 32%, var(--color-slate-100));
-  --app-primary-surface-hover: color-mix(in srgb, var(--ui-primary) 38%, var(--color-slate-100));
-  --app-primary-surface-border: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-  --app-primary-surface-text: #172b4b;
-  --app-primary-surface-muted: #5c759b;
+  --app-primary-surface-light: color-mix(in srgb, var(--ui-primary) 32%, var(--color-slate-100));
+  --app-primary-surface-light-hover: color-mix(in srgb, var(--ui-primary) 38%, var(--color-slate-100));
+  --app-primary-surface-light-border: color-mix(in srgb, var(--ui-primary) 18%, transparent);
+  --app-primary-surface-light-text: #172b4b;
+  --app-primary-surface-light-muted: #5c759b;
+  --app-primary-surface: var(--app-primary-surface-light);
+  --app-primary-surface-hover: var(--app-primary-surface-light-hover);
+  --app-primary-surface-border: var(--app-primary-surface-light-border);
+  --app-primary-surface-text: var(--app-primary-surface-light-text);
+  --app-primary-surface-muted: var(--app-primary-surface-light-muted);
   --app-primary-action-hover: color-mix(in srgb, var(--ui-primary) 88%, black 12%);
   --mobile-reorder-active-bg: color-mix(in srgb, var(--app-primary-surface) 72%, var(--mobile-ledger-card));
   --mobile-surface-boundary: color-mix(in srgb, color-mix(in srgb, var(--mobile-ledger-border) 72%, var(--mobile-ledger-heading) 28%) 50%, color-mix(in srgb, var(--mobile-ledger-divider) 62%, transparent) 50%);
@@ -66,7 +72,7 @@
   --mobile-ledger-header-solid: var(--app-primary-surface);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: var(--app-primary-surface-border);
-  --mobile-ledger-header-shadow: 0 3px 12px -8px rgb(34 73 132 / 0.28);
+  --mobile-ledger-header-shadow: none;
   --mobile-ledger-header-text: var(--app-primary-surface-text);
   --mobile-ledger-header-muted: var(--app-primary-surface-muted);
   --mobile-journal-summary-status-text-strength: 58%;
@@ -178,12 +184,11 @@
   --app-soft-primary-hover-bg: var(--app-primary-surface-hover);
   --app-soft-primary-border: var(--app-primary-surface-border);
   --app-soft-primary-text: var(--app-primary-surface-text);
-  /* Auth intentionally renders on its fixed light canvas, even when the saved
-     app theme is dark, so it consumes the light member of the same family. */
-  --auth-primary: var(--color-blue-600);
+  /* Auth primary actions use the app's brand primary tokens */
+  --auth-primary: var(--color-blue-500);
   --auth-primary-hover: color-mix(in srgb, var(--auth-primary) 88%, black 12%);
-  --auth-primary-text: white;
-  --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 32%, var(--color-slate-100));
+  --auth-primary-text: var(--color-white);
+  --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 15%, white);
   --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
   --auth-surface: white;
   --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
@@ -678,20 +683,24 @@ html.is-capacitor-android .mobile-app-frame::before {
   display: none;
 }
 
-/* Android's overlaid status-bar surface is owned by the native shell. It
-   follows the visible header tone and draws the same boundary above header
-   content that headers use below it. */
-html.is-capacitor-android:has(.mobile-app-frame) body::before {
-  content: "";
+/* Android 16+ always overlays a transparent native status bar. Keep the
+   painted surface as a real shell element; body pseudo-elements are not a
+   reliable stacking owner while fullscreen surfaces are teleported. */
+.mobile-native-status-bar-surface {
+  display: none;
+}
+
+html.is-capacitor-android .mobile-native-status-bar-surface {
+  display: block;
   position: fixed;
   inset: 0 0 auto;
-  z-index: 200;
+  z-index: 30;
   height: var(--native-safe-area-top);
   background: var(--mobile-native-status-bar-bg);
   pointer-events: none;
 }
 
-html.is-capacitor-android:has(.mobile-secondary-header) body::before {
+html.is-capacitor-android:has(.mobile-secondary-header) .mobile-native-status-bar-surface {
   background: var(--mobile-ledger-card);
 }
 
@@ -856,13 +865,13 @@ html.is-capacitor-android .mobile-bottom-tabs::after {
   background: var(--mobile-ledger-page);
 }
 
-/* Settings owns its scroll viewport below the shared native safe-area inset. */
-.mobile-app-frame[data-has-bottom-tabs="true"] .mobile-settings-scroll-viewport {
+/* Settings gives its fixed header and single body scroller one definite viewport. */
+.mobile-app-frame[data-has-bottom-tabs="true"] .mobile-settings-page {
   height: calc(100dvh - var(--native-safe-area-top) - var(--mobile-tabbar-height) - var(--mobile-tabbar-overhang) - var(--mobile-home-indicator-height) - var(--native-safe-area-bottom));
   min-height: 0;
 }
 
-.mobile-app-frame[data-has-bottom-tabs="false"] .mobile-settings-scroll-viewport {
+.mobile-app-frame[data-has-bottom-tabs="false"] .mobile-settings-page {
   height: calc(100dvh - var(--native-safe-area-top) - var(--native-safe-area-bottom));
   min-height: 0;
 }
@@ -1192,6 +1201,29 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   color: var(--ui-text-muted);
 }
 
+.mobile-settings-label-with-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  width: fit-content;
+}
+
+.mobile-settings-label-with-info.is-measuring {
+  width: 100%;
+}
+
+.mobile-settings-label-with-info.is-measuring .mobile-settings-label-with-info__text {
+  flex: 1 1 auto;
+}
+
+.mobile-settings-label-with-info__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
 .mobile-group {
   overflow: hidden;
   border: 1px solid var(--mobile-ledger-border);
@@ -1340,7 +1372,7 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   --mobile-ledger-header-solid: var(--app-primary-surface);
   --mobile-ledger-header: var(--mobile-ledger-header-solid);
   --mobile-ledger-header-border: var(--app-primary-surface-border);
-  --mobile-ledger-header-shadow: 0 5px 16px -10px rgb(0 0 0 / 0.88);
+  --mobile-ledger-header-shadow: none;
   --mobile-ledger-header-text: var(--app-primary-surface-text);
   --mobile-ledger-header-muted: var(--app-primary-surface-muted);
   --mobile-journal-summary-status-text-strength: 62%;
@@ -2016,7 +2048,8 @@ body.app-fullscreen-viewport-lock {
   scrollbar-gutter: auto !important;
 }
 
-:is(h1, h2, h3, h4, h5, h6) {
+:is(h1, h2, h3, h4, h5, h6),
+.font-display {
   font-family: var(--font-display, var(--font-display-default));
 }
 
@@ -2145,4 +2178,16 @@ body.app-fullscreen-viewport-lock {
 
 .app-skeleton-card {
   background: color-mix(in srgb, var(--app-skeleton-base) 96%, black 4%);
+}
+
+.auth-surface [role='tablist'] {
+  border-radius: 10px;
+}
+
+.auth-surface [role='tablist'] [data-slot='indicator'] {
+  border-radius: 10px;
+}
+
+.auth-surface [role='tablist'] [data-slot='trigger'] {
+  border-radius: 10px;
 }

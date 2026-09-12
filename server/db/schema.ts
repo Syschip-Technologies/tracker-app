@@ -161,7 +161,9 @@ export const storyPhases = sqliteTable('story_phases', {
   categoryId: text('category_id'),
   colorKey: text('color_key').notNull().default('violet'),
   description: text('description'),
+  detailPromptDismissed: integer('detail_prompt_dismissed').notNull().default(0),
   sortOrder: integer('sort_order').notNull().default(0),
+  revision: integer('revision').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
@@ -181,7 +183,9 @@ export const storyEvents = sqliteTable('story_events', {
   categoryId: text('category_id'),
   colorKey: text('color_key'),
   description: text('description'),
+  detailPromptDismissed: integer('detail_prompt_dismissed').notNull().default(0),
   phaseId: text('phase_id'),
+  revision: integer('revision').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
@@ -364,6 +368,20 @@ export const homeResurfacingSeen = sqliteTable('home_resurfacing_seen', {
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.resurfacingKey] }),
   sourceIdx: index('idx_home_resurfacing_seen_source').on(table.userId, table.sourceKind, table.sourceId)
+}));
+
+export const homeResurfacingSuppressions = sqliteTable('home_resurfacing_suppressions', {
+  userId: text('user_id').notNull(),
+  scope: text('scope').notNull(),
+  suppressionKey: text('suppression_key').notNull(),
+  sourceKind: text('source_kind'),
+  sourceId: text('source_id'),
+  forDate: text('for_date').notNull(),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.scope, table.suppressionKey] }),
+  dateIdx: index('idx_home_resurfacing_suppressions_date').on(table.userId, table.forDate),
+  sourceIdx: index('idx_home_resurfacing_suppressions_source').on(table.userId, table.sourceKind, table.sourceId)
 }));
 
 // Backward compatibility: older API endpoints still reference "bucket items".

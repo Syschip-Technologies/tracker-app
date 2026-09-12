@@ -31,6 +31,8 @@ const preloadMode = computed(() => props.preload || 'metadata');
 const isMediaPending = ref(true);
 const showPendingOverlay = ref(true);
 const hasBeenPlayable = ref(false);
+const runtimeError = ref(false);
+const runtimeReady = ref(false);
 let controlsObserver: MutationObserver | null = null;
 let pendingOverlayTimer: ReturnType<typeof setTimeout> | null = null;
 let appliedSourceKey = '';
@@ -78,6 +80,7 @@ function setupControlsObserver() {
 }
 
 function syncPlayerSource() {
+  if (!runtimeReady.value) return;
   const el = player.value;
   if (!el) return;
   const sourceKey = `${props.src}\u0000${sourceType.value}\u0000${props.poster || ''}`;
@@ -203,14 +206,24 @@ defineExpose({
   deactivatePlayback
 });
 
-onMounted(() => {
-  componentDisposed = false;
-  void customElements.whenDefined('media-player').then(() => {
+async function initializePlayer() {
+  runtimeError.value = false;
+  try {
+    const { loadVideoPlayerRuntime } = await import('~/utils/videoPlayerRuntime.client');
+    await loadVideoPlayerRuntime();
     if (componentDisposed) return;
+    runtimeReady.value = true;
     syncPlayerSource();
     setupControlsObserver();
     void playIfRequested();
-  });
+  } catch {
+    if (!componentDisposed) runtimeError.value = true;
+  }
+}
+
+onMounted(() => {
+  componentDisposed = false;
+  void initializePlayer();
 });
 
 onBeforeUnmount(() => {
@@ -279,11 +292,15 @@ watch(
       <media-plyr-layout click-to-play />
 
       <div
-        v-if="showPendingOverlay"
+        v-if="showPendingOverlay && !runtimeError"
         class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#020203]"
         aria-hidden="true"
       >
         <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-[color:var(--ui-primary)]" />
+      </div>
+      <div v-if="runtimeError" class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black p-4 text-center text-sm text-white" role="alert">
+        <p>Video controls could not load.</p>
+        <UButton color="neutral" variant="soft" label="Retry" @click="initializePlayer" />
       </div>
     </media-player>
 

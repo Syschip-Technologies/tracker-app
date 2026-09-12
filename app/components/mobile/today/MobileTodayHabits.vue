@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home'
 import type { HabitResolutionMotion } from '~/types/habitMotion'
 
@@ -201,7 +202,10 @@ watch(
     const previousMap = previousItemsById.value
     for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
       const latest = nextItemsById[habitId]
-      if (!latest || latest.bucket !== transition.targetBucket) clearResolutionTransition(habitId)
+      const latestMotion = resolutionMotions[habitId]
+      if (!latest || (latestMotion && latestMotion.token > transition.animationToken)) {
+        clearResolutionTransition(habitId)
+      }
     }
     for (const section of sectionEntries) {
       for (const item of section.items) {
@@ -246,7 +250,7 @@ watch(
 
     for (const [habitId, transition] of Object.entries({ ...resolutionTransitions.value })) {
       const latest = nextItemsById[habitId]
-      if (!latest) continue
+      if (!latest || latest.bucket !== transition.targetBucket) continue
       resolutionTransitions.value = {
         ...resolutionTransitions.value,
         [habitId]: { ...transition, item: latest.item }
@@ -272,7 +276,7 @@ const openHabit = (habitId: string) => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" context="today" class="home-dashboard-card mobile-today-habits-card">
+  <MobileLedgerCard label="Habits" :icon="appIcons.habits" context="today" class="home-dashboard-card mobile-today-habits-card">
     <template #action>
       <NuxtLink
         :to="habitsDestination"
@@ -290,7 +294,7 @@ const openHabit = (habitId: string) => {
           v-for="filter in filters"
           :key="filter.key"
           type="button"
-          class="mobile-today-filter-button flex min-h-12 min-w-0 flex-col items-center gap-1.5 rounded-[7px] px-1 py-1.5 text-[9.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
+          class="mobile-today-filter-button flex min-h-12 min-w-0 items-center justify-center rounded-[7px] px-1 text-[9.5px] font-bold text-[var(--mobile-today-muted)] transition-[background-color,color] duration-150"
           role="tab"
           :id="`mobile-today-habit-filter-${filter.key}`"
           :data-bucket="filter.key"
@@ -299,8 +303,10 @@ const openHabit = (habitId: string) => {
           :aria-label="`${filter.label}, ${displayCount(filter)}`"
           @click="chooseFilter(filter)"
         >
-          <span class="flex min-h-[2.1em] w-full min-w-0 items-end justify-center text-balance text-center text-[inherit] font-[inherit] uppercase leading-[1.05] tracking-[0.01em]">{{ filter.label }}</span>
-          <span class="inline-flex w-full items-center justify-center text-center text-[inherit] font-[inherit] leading-none tabular-nums opacity-80">{{ displayCount(filter) }}</span>
+          <span class="mobile-today-filter-button__stack flex w-full min-w-0 flex-col items-center">
+            <span class="w-full min-w-0 text-balance text-center text-[inherit] font-[inherit] uppercase leading-[1.05] tracking-[0.01em]">{{ filter.label }}</span>
+            <span class="inline-flex w-full items-center justify-center text-center text-[inherit] font-[inherit] leading-none tabular-nums opacity-80">{{ displayCount(filter) }}</span>
+          </span>
         </button>
       </div>
 
@@ -360,6 +366,11 @@ const openHabit = (habitId: string) => {
 .mobile-today-habits-card { container-type: inline-size; }
 @container (max-width: 19rem) {
   .mobile-today-habits-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.mobile-today-filter-button__stack {
+  --mobile-today-filter-stack-gap: 0.375rem;
+  gap: var(--mobile-today-filter-stack-gap);
+  padding-block: var(--mobile-today-filter-stack-gap);
 }
 .mobile-today-filter-button[data-bucket="due-today"] {
   --mobile-habit-filter-bg: var(--mobile-ledger-due-bg);

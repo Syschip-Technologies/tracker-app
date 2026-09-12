@@ -2,6 +2,7 @@ import { readBody } from 'h3';
 import { createPhase } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { storyPhaseCreateSchema } from '~~/lib/domain/story';
+import { invalidateStoryCaches } from '~~/server/utils/storyCache';
 import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 
 export default defineEventHandler(async (event) => {
@@ -11,6 +12,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const payload = storyPhaseCreateSchema.parse(body ?? {});
   const phase = await createPhase(userId, payload);
+  await invalidateStoryCaches(userId);
   await Promise.allSettled([armAcquisitionOffer(event, userId)]);
   event.node.res.statusCode = 201;
   return phase;
