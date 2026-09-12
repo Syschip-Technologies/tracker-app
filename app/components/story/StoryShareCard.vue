@@ -42,11 +42,14 @@ const surfaceStyle = computed(() => ({
     <h2>{{ title }}</h2>
     <div class="story-share-card__date">
       <span>{{ dateLabel }}</span>
-      <span v-if="durationLabel">{{ durationLabel }}</span>
+      <template v-if="durationLabel">
+        <span class="story-share-card__dot" aria-hidden="true">·</span>
+        <span>{{ durationLabel }}</span>
+      </template>
     </div>
 
     <div
-      v-if="cover"
+      v-if="cover && coverMode !== 'hidden'"
       class="story-share-card__cover"
       :class="[
         `story-share-card__cover--${coverMode}`,
@@ -123,14 +126,20 @@ const surfaceStyle = computed(() => ({
   font-size: 28px;
   font-weight: 800;
   line-height: 1.12;
+  text-align: center;
   text-wrap: balance;
 }
 
 .story-share-card__date {
   margin-top: 8px;
-  justify-content: flex-start;
+  justify-content: center;
   font-size: 14px;
   letter-spacing: normal;
+}
+
+.story-share-card__dot {
+  opacity: 0.5;
+  font-weight: 700;
 }
 
 .story-share-card__cover {

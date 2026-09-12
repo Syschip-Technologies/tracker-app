@@ -2,7 +2,7 @@ import type { StoryEventMediaItem } from './story'
 import { storyMediaAspectRatio, storyMediaOrientation } from './storyMediaLayout'
 import { truncateTextAtWordBoundary } from '../utils/textExcerpt'
 
-export type StoryExportCoverMode = 'fill' | 'full'
+export type StoryExportCoverMode = 'fill' | 'full' | 'hidden'
 
 export function storyExportExcerpt(value: string | null | undefined, enabled: boolean, maxLength = 420) {
   if (!enabled) return ''
@@ -13,6 +13,7 @@ export function storyExportCoverAspectRatio(
   item: Pick<StoryEventMediaItem, 'aspectRatio' | 'width' | 'height'>,
   mode: StoryExportCoverMode
 ) {
+  if (mode === 'hidden') return 1
   const ratio = storyMediaAspectRatio(item)
   if (mode === 'full') return ratio
 

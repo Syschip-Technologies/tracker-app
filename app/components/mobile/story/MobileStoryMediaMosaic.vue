@@ -1,88 +1,64 @@
 <script setup lang="ts">
 import type { StoryEventMediaItem } from '~~/lib/domain/story'
-import { storyMediaMosaicLayout } from '~~/lib/domain/storyMediaLayout'
+import { buildStoryMediaMasonryColumns, storyMediaAspectRatio } from '~~/lib/domain/storyMediaLayout'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   media: StoryEventMediaItem[]
   alt: string
-}>()
+  maxItems?: number
+  interactive?: boolean
+}>(), {
+  maxItems: 4,
+  interactive: false
+})
+const emit = defineEmits<{ activate: [index: number] }>()
 
-const visibleMedia = computed(() => props.media.slice(0, 3))
+const visibleMedia = computed(() => props.media.slice(0, Math.max(1, props.maxItems)))
 const hiddenCount = computed(() => Math.max(0, props.media.length - visibleMedia.value.length))
-const layout = computed(() => storyMediaMosaicLayout(visibleMedia.value))
+const columns = computed(() => buildStoryMediaMasonryColumns(
+  visibleMedia.value,
+  visibleMedia.value.length === 1 ? 1 : 2
+))
+const originalIndex = (entry: StoryEventMediaItem) => props.media.findIndex(item => item.id === entry.id)
 </script>
 
 <template>
-  <div v-if="layout" class="mobile-story-media-mosaic" :data-layout="layout">
+  <div v-if="visibleMedia.length" class="mobile-story-media-mosaic">
     <div
-      v-for="(entry, index) in visibleMedia"
-      :key="entry.id"
-      class="mobile-story-media-mosaic__item relative overflow-hidden bg-[color:var(--mobile-ledger-field)]"
+      v-for="(column, columnIndex) in columns"
+      :key="columnIndex"
+      class="mobile-story-media-mosaic__column"
     >
-      <img :src="entry.thumbUrl" class="size-full object-cover" :alt="`${alt} media ${index + 1}`" loading="lazy">
-      <span v-if="entry.mediaKind === 'video'" class="absolute inset-0 grid place-items-center bg-black/10" aria-hidden="true">
-        <UIcon name="i-lucide-play" class="size-6 fill-white text-white drop-shadow-lg" />
-      </span>
-      <span v-if="index === 2 && hiddenCount" class="absolute inset-0 grid place-items-center bg-black/55 text-sm font-black text-white">
-        +{{ hiddenCount }}
-      </span>
+      <component
+        :is="interactive ? 'button' : 'div'"
+        v-for="entry in column"
+        :key="entry.id"
+        :type="interactive ? 'button' : undefined"
+        class="mobile-story-media-mosaic__item"
+        :style="{ aspectRatio: String(storyMediaAspectRatio(entry)) }"
+        :aria-label="interactive ? `Open ${alt} media ${originalIndex(entry) + 1}` : undefined"
+        @click="interactive && emit('activate', originalIndex(entry))"
+      >
+        <img :src="entry.thumbUrl" class="size-full object-cover" :alt="`${alt} media ${originalIndex(entry) + 1}`" loading="lazy">
+        <span v-if="entry.mediaKind === 'video'" class="absolute inset-0 grid place-items-center bg-black/10" aria-hidden="true">
+          <UIcon name="i-lucide-play" class="size-6 fill-white text-white drop-shadow-lg" />
+        </span>
+        <span v-if="entry.id === visibleMedia.at(-1)?.id && hiddenCount" class="absolute inset-0 grid place-items-center bg-black/55 text-sm font-black text-white">
+          +{{ hiddenCount }}
+        </span>
+      </component>
     </div>
   </div>
 </template>
 
 <style scoped>
 .mobile-story-media-mosaic {
-  display: grid;
-  gap: 0.375rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
   overflow: hidden;
   border-radius: 0.625rem;
 }
-
-.mobile-story-media-mosaic[data-layout='single-landscape'] {
-  aspect-ratio: 16 / 9;
-}
-
-.mobile-story-media-mosaic[data-layout='single-square'] {
-  aspect-ratio: 4 / 3;
-}
-
-.mobile-story-media-mosaic[data-layout='single-portrait'] {
-  aspect-ratio: 4 / 5;
-  max-height: 17rem;
-}
-
-.mobile-story-media-mosaic[data-layout='pair-columns'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  aspect-ratio: 3 / 2;
-}
-
-.mobile-story-media-mosaic[data-layout='pair-stacked'] {
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  aspect-ratio: 4 / 3;
-}
-
-.mobile-story-media-mosaic[data-layout='pair-mixed'] {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  aspect-ratio: 3 / 2;
-}
-
-.mobile-story-media-mosaic[data-layout='trio-portrait-lead'] {
-  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  aspect-ratio: 4 / 3;
-}
-
-.mobile-story-media-mosaic[data-layout='trio-portrait-lead'] .mobile-story-media-mosaic__item:first-child {
-  grid-row: 1 / 3;
-}
-
-.mobile-story-media-mosaic[data-layout='trio-landscape-lead'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
-  aspect-ratio: 4 / 3;
-}
-
-.mobile-story-media-mosaic[data-layout='trio-landscape-lead'] .mobile-story-media-mosaic__item:first-child {
-  grid-column: 1 / 3;
-}
+.mobile-story-media-mosaic__column { display: flex; min-width: 0; flex: 1 1 0%; flex-direction: column; gap: 0; }
+.mobile-story-media-mosaic__item { position: relative; display: block; width: 100%; min-width: 0; overflow: hidden; border: 0; padding: 0; background: var(--mobile-ledger-field); text-align: left; }
 </style>

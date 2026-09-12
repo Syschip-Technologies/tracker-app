@@ -29,6 +29,7 @@ const sharing = ref(false)
 const savingImage = ref(false)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
+const sparsePromptDismissed = ref(false)
 const exportCard = ref<HTMLElement | null>(null)
 const todayDate = computed(() => todayKey())
 const memory = computed(() => props.kind === 'memory' ? props.item as StoryEvent | null : null)
@@ -78,7 +79,8 @@ const detailHeaderStyle = computed(() => ({
 }))
 const coverModeItems = [
   { label: 'Fill', value: 'fill' as const },
-  { label: 'Full image', value: 'full' as const }
+  { label: 'Full image', value: 'full' as const },
+  { label: 'Hide', value: 'hidden' as const }
 ]
 
 const native = useNativeCapabilities()
@@ -130,6 +132,7 @@ watch(sharePreviewOpen, async (isOpen) => {
 watch(() => props.item?.id, () => {
   sharePreviewOpen.value = false
   slideshowOpen.value = false
+  sparsePromptDismissed.value = false
 })
 onBeforeUnmount(() => {
   restoreStatusBarSurface()
@@ -240,13 +243,23 @@ async function shareCard() {
       </section>
 
       <!-- Subtle CTA when both notes and media are empty -->
-      <template v-if="!readonly && !hasDescription && !hasMedia">
+      <template v-if="!readonly && !hasDescription && !hasMedia && !sparsePromptDismissed">
         <div class="py-1">
           <hr class="border-t border-[color:var(--mobile-ledger-border)]" aria-hidden="true">
         </div>
 
-        <section class="rounded-md border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
-          <p class="text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
+        <section class="relative rounded-md border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            square
+            icon="i-lucide-x"
+            class="mobile-icon-button absolute right-1.5 top-1.5"
+            :aria-label="`Dismiss suggestions for this ${kind}`"
+            @click="sparsePromptDismissed = true"
+          />
+          <p class="px-6 text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
             Add photos, videos, or notes to bring this {{ kind === 'phase' ? 'phase' : 'memory' }} to life.
           </p>
           <div class="mt-3 flex items-center justify-center gap-2.5">
@@ -290,20 +303,31 @@ async function shareCard() {
         <StoryShareCardPreview class="story-share-card-mobile-theme">
           <StoryShareCard :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" />
         </StoryShareCardPreview>
-        <section v-if="media.length" class="space-y-2.5">
-          <p class="mobile-section-label px-0 text-left">Cover</p>
-          <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto pb-1">
-            <button v-for="(entry, index) in media" :key="entry.id" type="button" class="relative size-14 shrink-0 overflow-hidden rounded-lg bg-[color:var(--mobile-ledger-field)] ring-offset-2 ring-offset-[color:var(--mobile-ledger-page)]" :class="shareCoverIndex === index ? 'ring-2 ring-primary' : ''" :aria-pressed="shareCoverIndex === index" :aria-label="`Use media ${index + 1} as cover`" @click="shareCoverIndex = index">
-              <img :src="entry.thumbUrl" class="size-full object-cover" alt="">
-              <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-4 fill-white text-white drop-shadow" aria-hidden="true" />
-            </button>
+
+        <div v-if="media.length || hasDescription" class="py-1">
+          <hr class="border-t border-[color:var(--mobile-ledger-border)]" aria-hidden="true">
+        </div>
+
+        <section v-if="media.length || hasDescription" class="space-y-3">
+          <p class="mobile-section-label px-0 text-left">Card Options</p>
+
+          <div v-if="media.length" class="space-y-2.5">
+            <p class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">Cover Image</p>
+            <div v-if="media.length > 1" class="flex gap-2 overflow-x-auto pb-1">
+              <button v-for="(entry, index) in media" :key="entry.id" type="button" class="relative size-14 shrink-0 overflow-hidden rounded-lg bg-[color:var(--mobile-ledger-field)] ring-offset-2 ring-offset-[color:var(--mobile-ledger-page)]" :class="shareCoverIndex === index ? 'ring-2 ring-primary' : ''" :aria-pressed="shareCoverIndex === index" :aria-label="`Use media ${index + 1} as cover`" @click="shareCoverIndex = index">
+                <img :src="entry.thumbUrl" class="size-full object-cover" alt="">
+                <UIcon v-if="entry.mediaKind === 'video'" name="i-lucide-play" class="absolute inset-0 m-auto size-4 fill-white text-white drop-shadow" aria-hidden="true" />
+              </button>
+            </div>
+            <MobileSegmentedControl v-model="shareCoverMode" :items="coverModeItems" aria-label="Cover image fit" block compact />
           </div>
-          <MobileSegmentedControl v-model="shareCoverMode" :items="coverModeItems" aria-label="Cover image fit" block compact />
+
+          <label v-if="hasDescription" class="mobile-group flex min-h-11 items-center justify-between gap-4 px-3.5 py-2.5 text-sm font-semibold text-[color:var(--mobile-ledger-text)]">
+            <span>Include notes</span>
+            <USwitch v-model="shareIncludeExcerpt" color="primary" aria-label="Include notes" />
+          </label>
         </section>
-        <label v-if="hasDescription" class="mobile-group flex min-h-11 items-center justify-between gap-4 px-3.5 py-2.5 text-sm font-semibold text-[color:var(--mobile-ledger-text)]">
-          <span>Include excerpt</span>
-          <USwitch v-model="shareIncludeExcerpt" color="primary" aria-label="Include description excerpt" />
-        </label>
+
         <div ref="exportCard" class="story-share-card-mobile-theme pointer-events-none fixed left-[-10000px] top-0 w-[480px]" aria-hidden="true">
           <StoryShareCard :kind="kind" :title="title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="shareExcerpt" :cover="selectedShareMedia" :cover-mode="shareCoverMode" />
         </div>

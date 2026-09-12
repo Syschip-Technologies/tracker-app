@@ -4,6 +4,33 @@ import { useHabitResolutionSaveGate } from '../app/composables/useHabitResolutio
 
 const identity = { habitId: 'habit-1', dateKey: '2026-09-11' }
 
+test('visual hold releases once after delayed save, and also on unchanged or failed close', () => {
+  const events: string[] = []
+  const gate = useHabitResolutionSaveGate(() => events.push('animate'), () => events.push('release'))
+  const mutation = { ...identity, mutationId: 'save' }
+  gate.begin(identity)
+  gate.noteMutation(mutation)
+  gate.finishOverlay()
+  gate.markIdle(identity)
+  assert.deepEqual(events, [])
+  gate.settle(mutation, true)
+  gate.markIdle(identity)
+  assert.deepEqual(events, ['animate', 'release'])
+
+  events.length = 0
+  gate.begin(identity)
+  gate.finishOverlay()
+  assert.deepEqual(events, ['release'])
+
+  events.length = 0
+  gate.begin(identity)
+  gate.noteMutation(mutation)
+  gate.settle(mutation, false)
+  gate.markIdle(identity)
+  gate.finishOverlay()
+  assert.deepEqual(events, ['release'])
+})
+
 test('resolution waits for the overlay, latest save, and editor idle state', () => {
   const released: Array<typeof identity> = []
   const gate = useHabitResolutionSaveGate(value => released.push(value))

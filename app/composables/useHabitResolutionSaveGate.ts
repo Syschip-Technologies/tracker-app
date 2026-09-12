@@ -14,14 +14,21 @@ const matches = (active: ActiveHabitLog | null, event: HabitLogIdentity) => (
   active?.habitId === event.habitId && active.dateKey === event.dateKey
 )
 
-export function useHabitResolutionSaveGate(onReady: (identity: HabitLogIdentity) => void) {
+export function useHabitResolutionSaveGate(
+  onReady: (identity: HabitLogIdentity) => void,
+  onFinished?: () => void
+) {
   let active: ActiveHabitLog | null = null
 
   const releaseIfReady = () => {
-    if (!active?.overlayClosed || !active.editorIdle || !active.latestMutationId || active.latestMutationId !== active.settledMutationId) return
+    if (!active?.overlayClosed || !active.editorIdle || active.latestMutationId !== active.settledMutationId) return
     const completed = active
     active = null
-    if (completed.hasSuccessfulSave) onReady({ habitId: completed.habitId, dateKey: completed.dateKey })
+    try {
+      if (completed.hasSuccessfulSave) onReady({ habitId: completed.habitId, dateKey: completed.dateKey })
+    } finally {
+      onFinished?.()
+    }
   }
 
   const begin = (identity: HabitLogIdentity) => {

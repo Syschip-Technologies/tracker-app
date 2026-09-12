@@ -41,10 +41,12 @@ function scheduleHide(delay = 1100) {
 function updateActiveYear() {
   const anchors = Array.from(document.querySelectorAll<HTMLElement>('[data-story-year]'))
   if (!anchors.length) return
-  const referenceY = Math.max(88, window.innerHeight * 0.16)
-  const nearest = anchors.reduce((best, element) => (
-    Math.abs(element.getBoundingClientRect().top - referenceY) < Math.abs(best.getBoundingClientRect().top - referenceY) ? element : best
-  ))
+  const referenceY = window.innerHeight / 2
+  const distance = (element: HTMLElement) => {
+    const bounds = element.getBoundingClientRect()
+    return Math.abs(bounds.top + bounds.height / 2 - referenceY)
+  }
+  const nearest = anchors.reduce((best, element) => distance(element) < distance(best) ? element : best)
   const year = Number(nearest.dataset.storyYear)
   if (Number.isFinite(year)) activeYear.value = year
 }
@@ -59,7 +61,7 @@ function updateScrollState() {
     return false
   }
   scrollRatio.value = Math.min(1, Math.max(0, root.scrollTop / scrollableDistance))
-  updateActiveYear()
+  if (!scrubbing.value) updateActiveYear()
   return true
 }
 
@@ -81,8 +83,7 @@ function selectFromPointer(clientY: number) {
   const center = clientY - grabOffset
   const ratio = Math.min(1, Math.max(0, (center - bounds.top - thumbSize / 2) / travel))
   scrubRatio.value = ratio
-  const index = Math.round(ratio * Math.max(0, props.years.length - 1))
-  const year = props.years[index]
+  const year = props.years[Math.round(ratio * (props.years.length - 1))]
   if (year === undefined || year === activeYear.value) return
   activeYear.value = year
   emit('select', year)

@@ -17,6 +17,7 @@ const props = withDefaults(defineProps<{
   historyVisibleCount?: number
   showStreakPill?: boolean
   resolutionMotion?: HabitResolutionMotion | null
+  logOverlayVisible?: boolean
 }>(), {
   historyLoading: false,
   historyNavigating: false,
@@ -78,6 +79,8 @@ const selectedPercent = computed(() => {
 const selectedGoalMet = computed(() => selectedHasReports.value && selectedProgress.value?.ring.tone === 'success')
 const resolutionFeedback = ref<'completed' | 'behind' | null>(null)
 const fillFeedback = ref<HabitResolutionMotion | null>(null)
+const heldTideScale = ref<number | null>(null)
+const heldTideTone = ref<string | null>(null)
 let resolutionFeedbackTimer: ReturnType<typeof setTimeout> | null = null
 const haptics = useNativeHaptics()
 const usedResolutionTokens = new Map<string, number>()
@@ -100,10 +103,17 @@ const metricSize = computed(() => (
           : 'lg'
 ))
 const tideFillStyle = computed(() => ({
-  '--mobile-habit-fill-scale': selectedHasReports.value ? selectedPercent.value / 100 : 0,
+  '--mobile-habit-fill-scale': heldTideScale.value ?? (selectedHasReports.value ? selectedPercent.value / 100 : 0),
   '--mobile-habit-fill-from': (fillFeedback.value?.fromProgress ?? selectedPercent.value) / 100,
   '--habit-resolution-fill-duration': `${HABIT_RESOLUTION_FILL_MS}ms`
 }))
+
+watch(() => props.logOverlayVisible, (visible) => {
+  heldTideTone.value = visible ? selectedProgress.value?.ring.tone ?? null : null
+  heldTideScale.value = visible
+    ? (selectedHasReports.value ? selectedPercent.value / 100 : 0)
+    : null
+}, { flush: 'sync' })
 const selectedDayKey = ref<string | null>(null)
 const selectedMarkers = computed(() => selectedProgress.value?.markers ?? [])
 const selectedMarker = computed(() => selectedMarkers.value.find(marker => marker.key === selectedDayKey.value) ?? null)
@@ -296,7 +306,7 @@ watch(
       }, HABIT_RESOLUTION_HANDOFF_MS)
     })
   },
-  { flush: 'post' }
+  { flush: 'pre' }
 )
 watch(open, value => {
   if (!value) {
@@ -375,7 +385,7 @@ onBeforeUnmount(() => {
       <section
         v-if="selectedProgress"
         class="mobile-habit-detail-overview"
-        :data-tone="selectedProgress.ring.tone"
+        :data-tone="heldTideTone ?? selectedProgress.ring.tone"
       >
         <div :key="fillFeedback?.token ?? 0" class="mobile-habit-detail-tide" :class="{ 'mobile-habit-detail-tide--feedback': fillFeedback }" :style="tideFillStyle" aria-hidden="true" />
         <HabitResolutionOutline v-if="fillFeedback && resolutionFeedback" :motion="fillFeedback" />
