@@ -18,6 +18,7 @@ type SettingsSection = typeof sectionNames[number]
 
 definePageMeta({
   appView: 'settings',
+  middleware: 'mobile-only',
   validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'notifications'].includes(String(route.params.section))
 })
 
