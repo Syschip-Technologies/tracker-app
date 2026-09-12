@@ -75,6 +75,7 @@ For responsive work, inspect the closest accepted component with long real conte
 
 ## Mobile rules
 
+- Story timeline spacing uses preferred date-anchor distances with measured card heights and a 10px collision floor. Cap ordinary empty intervals; do not add elapsed-time padding after every card. Skipped-year markers retain their required clearance.
 - Journal status display has its own persisted mobile preference: tint by default, with dots/tint/none choices. Web keeps its separate dots default and combined option. List status dots sit before the date pill.
 - Keep persistent page chrome and the focused field visible when the keyboard changes available height. Translate/resize only the active overlay as its owner defines; do not rearrange unrelated content.
 - Bottom-tab, Android navigation, iOS home-indicator, and keyboard clearance belong to the shell/surface owner, not page-local padding.
