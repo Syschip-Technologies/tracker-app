@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal'
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
@@ -128,7 +129,7 @@ const visibleTags = computed(() => {
               {{ tag.label }}
             </span>
             <span v-if="(props.entry?.mediaCount ?? 0) > 0" class="inline-flex items-center gap-1 text-[9px] font-bold text-[color:var(--mobile-ledger-muted)]">
-              <UIcon name="i-lucide-camera" class="size-3" />{{ props.entry?.mediaCount }}
+              <UIcon :name="appIcons.media" class="size-3" />{{ props.entry?.mediaCount }}
             </span>
           </div>
         </div>

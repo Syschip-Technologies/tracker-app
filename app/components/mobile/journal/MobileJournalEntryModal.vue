@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { EditorToolbarItem } from '@nuxt/ui'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { MediaKind } from '~~/lib/domain/media'
@@ -179,7 +180,7 @@ const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
   { label: 'Summary', value: 'summary', icon: 'i-lucide-align-left' },
   { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
-  { label: 'Media', value: 'media', icon: 'i-lucide-images' }
+  { label: 'Media', value: 'media', icon: appIcons.gallery }
 ] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
 const journalLauncherDescription = 'Write a diary entry'
 const mediaLauncherDescription = computed(() => {
@@ -1189,7 +1190,7 @@ watch(metadataControls, (element) => {
               >
                 {{ mediaItems.length }}
               </span>
-              <UIcon v-else name="i-lucide-images" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <UIcon v-else :name="appIcons.gallery" class="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
             <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
 import { HABIT_RESOLUTION_FILL_MS, HABIT_RESOLUTION_HANDOFF_MS, type HabitResolutionMotion } from '~/types/habitMotion';
@@ -420,7 +421,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         class="-ml-1 inline-flex min-h-6 items-center gap-1.5 rounded-full px-1 py-0.5 text-left align-middle transition-colors duration-150 hover:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus:outline-none focus-visible:text-[color:color-mix(in_srgb,var(--ui-text)_84%,transparent)] focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Habits"
       >
-        <UIcon name="i-lucide-circle-check-big" class="size-4 mr-1" />
+        <UIcon :name="appIcons.habits" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Habits</h2>
       </NuxtLink>
     </template>

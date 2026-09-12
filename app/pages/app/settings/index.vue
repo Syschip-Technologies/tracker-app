@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 definePageMeta({ appView: 'settings' })
 
 const route = useRoute()
@@ -51,9 +52,9 @@ const confirmSignOut = async () => {
 
       <MobileRowGroup label="Customise">
         <MobileListRow title="Appearance" icon="i-lucide-paintbrush-vertical" icon-style="plain" :to="destination('/app/settings/appearance')" />
-        <MobileListRow title="Journal" icon="i-lucide-notebook-pen" icon-style="plain" :to="destination('/app/settings/journal')" />
-        <MobileListRow title="Habits" icon="i-lucide-circle-check-big" icon-style="plain" :to="destination('/app/settings/habits')" />
-        <MobileListRow title="My Story" icon="ri:signpost-line" icon-style="plain" :to="destination('/app/settings/story')" />
+        <MobileListRow title="Journal" :icon="appIcons.journal" icon-style="plain" :to="destination('/app/settings/journal')" />
+        <MobileListRow title="Habits" :icon="appIcons.habits" icon-style="plain" :to="destination('/app/settings/habits')" />
+        <MobileListRow title="My Story" :icon="appIcons.story" icon-style="plain" :to="destination('/app/settings/story')" />
       </MobileRowGroup>
 
       <MobileRowGroup label="Account">

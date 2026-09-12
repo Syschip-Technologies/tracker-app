@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { journalSwatchColorValue } from '~~/app/utils/journalUi';
 
@@ -49,8 +50,8 @@ let closeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const metrics = computed(() => ([
   { label: 'Entries', value: props.overview.entries, icon: 'i-lucide-calendar-heart' },
-  { label: 'Journaled', value: props.overview.journaled, icon: 'i-lucide-book-marked' },
-  { label: 'Captures', value: props.overview.captures, icon: 'i-lucide-image' }
+  { label: 'Journaled', value: props.overview.journaled, icon: appIcons.journal },
+  { label: 'Captures', value: props.overview.captures, icon: appIcons.media }
 ]));
 
 const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((series) => series.total > 0));

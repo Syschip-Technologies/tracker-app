@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 
 import { formatTimePartsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 
@@ -384,7 +385,7 @@ function displayMeasurement(habit: any) {
 		                        ]]"
 		                        :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
 		                      >
-		                        <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" :loading="deletingId === row.habit.id" :disabled="deletingId === row.habit.id" />
+		                        <UButton :icon="appIcons.more" color="neutral" variant="ghost" size="sm" :loading="deletingId === row.habit.id" :disabled="deletingId === row.habit.id" />
 		                      </UDropdownMenu>
 	                    </div>
 	                  </template>

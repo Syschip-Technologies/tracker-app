@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import type { MobileStoryProgressMode, StoryCardAccentMode } from '~~/lib/domain/userPreferences'
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story'
@@ -397,7 +398,7 @@ onBeforeUnmount(() => {
         >
           <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
             <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
-              <UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />
+              <UIcon :name="appIcons.memory" class="size-4" aria-hidden="true" />
             </span>
             <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Memory</span>
           </span>
@@ -412,7 +413,7 @@ onBeforeUnmount(() => {
         >
           <span class="flex w-full min-w-0 items-center justify-center gap-1.5 text-center">
             <span class="relative flex size-5 shrink-0 items-center justify-center text-primary">
-              <UIcon name="i-lucide-signpost" class="size-4" aria-hidden="true" />
+              <UIcon :name="appIcons.phase" class="size-4" aria-hidden="true" />
             </span>
             <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Phase</span>
           </span>
