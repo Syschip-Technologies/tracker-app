@@ -531,7 +531,8 @@ function canonicalPhaseFromItem(item: StoryIngestionItem, acceptedDay: string, c
     startDatePrecision: start.precision, startDateApproximate: start.approximate,
     endDate: end ? projectStoryDate(end, 'end', acceptedDay) : null,
     endDatePrecision: end?.precision ?? null, endDateApproximate: end?.approximate ?? false,
-    categoryId: item.categoryId, colorKey, description: item.description, media: [], sortOrder,
+    categoryId: item.categoryId, colorKey, description: item.description, media: [],
+    detailPromptDismissed: false, sortOrder, revision: 1,
     createdAt: now, updatedAt: now
   };
 }

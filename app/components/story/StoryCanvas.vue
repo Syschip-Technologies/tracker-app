@@ -1847,7 +1847,7 @@ const storyMediaCardWidth = (
 };
 const eventMediaCardMinWidth = (event: StoryEvent) => {
   const title = event.title?.trim() ?? '';
-  const dateLabelText = eventDateLabel(event.eventDate);
+  const dateLabelText = eventDateLabel(event);
   const titleAndDateWidth = Math.ceil(
     (title.length * EVENT_CARD_TITLE_CHAR_WIDTH_PX)
     + (dateLabelText.length * 7.5)
@@ -2481,7 +2481,7 @@ watch(viewportDateKey, (dateKey) => {
                 <span
                   v-if="showCardDots && eventCategoryColor(layout.entry.event)"
                   class="me-1.5 inline-block size-2 shrink-0 align-middle rounded-full"
-                  :style="{ backgroundColor: eventCategoryColor(layout.entry.event) }"
+                  :style="{ backgroundColor: eventCategoryColor(layout.entry.event) || undefined }"
                   aria-hidden="true"
                 />
                 <template

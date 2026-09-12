@@ -374,7 +374,7 @@ const progressFillStyle = (item: HomeHabitSummaryItem | DisplayHabitItem) => {
 
 const transitionTargetBucket = (item: HomeHabitSummaryItem | DisplayHabitItem): 'completed' | 'behind' | null => (
   'transientResolution' in item && item.transientResolution
-    ? item.transientResolution.targetBucket
+    ? (item.transientResolution.targetBucket ?? null)
     : null
 );
 

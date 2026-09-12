@@ -669,6 +669,8 @@ const persistedEventSignature = computed(() => props.event
   ? eventPayloadSignature({
       title: props.event.title,
       eventDate: props.event.eventDate,
+      eventDatePrecision: props.event.eventDatePrecision,
+      eventDateApproximate: props.event.eventDateApproximate,
       categoryId: props.event.categoryId ?? null,
       colorKey: storyCategoryColorKey(storyCategories.value, props.event.categoryId, props.event.colorKey),
       description: props.event.description?.trim() || null

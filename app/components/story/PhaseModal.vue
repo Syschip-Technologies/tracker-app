@@ -847,7 +847,11 @@ const persistedPhaseSignature = computed(() => props.phase
   ? phasePayloadSignature({
       title: props.phase.title,
       startDate: props.phase.startDate,
+      startDatePrecision: props.phase.startDatePrecision,
+      startDateApproximate: props.phase.startDateApproximate,
       endDate: props.phase.endDate,
+      endDatePrecision: props.phase.endDatePrecision,
+      endDateApproximate: props.phase.endDateApproximate,
       categoryId: props.phase.categoryId ?? null,
       colorKey: storyCategoryColorKey(storyCategories.value, props.phase.categoryId, props.phase.colorKey),
       description: props.phase.description?.trim() || null

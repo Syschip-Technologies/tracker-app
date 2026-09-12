@@ -125,7 +125,7 @@ export function useStoryData() {
     error.value = null;
 
     const revisionAtRequest = mutationRevision.value;
-    const request = (async () => {
+    const request = Promise.resolve().then(async (): Promise<StoryPayload | null> => {
       try {
         const payload = await appApi.fetchApi('/api/story');
         const parsed = storyPayloadSchema.parse(payload ?? {});
@@ -145,7 +145,7 @@ export function useStoryData() {
         }
         if (requests.get(requestAccountKey) === request) requests.delete(requestAccountKey);
       }
-    })();
+    });
 
     requests.set(requestAccountKey, request);
     return request;

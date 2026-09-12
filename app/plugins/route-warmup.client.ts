@@ -1,4 +1,5 @@
 export default defineNuxtPlugin(nuxtApp => {
+  const router = useRouter()
   let revision = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let warmup: ReturnType<typeof import('~/composables/useAppRouteWarmup')['useAppRouteWarmup']> | undefined
@@ -9,13 +10,14 @@ export default defineNuxtPlugin(nuxtApp => {
   }
   const schedule = () => {
     cancel()
-    if (nuxtApp.isHydrating || !nuxtApp.$router.currentRoute.value.path.startsWith('/app')) return
+    if (nuxtApp.isHydrating || !router.currentRoute.value.path.startsWith('/app')) return
     const current = revision
     timer = setTimeout(async () => {
       try {
         const { useAppRouteWarmup } = await import('~/composables/useAppRouteWarmup')
         if (current !== revision) return
-        warmup ??= nuxtApp.runWithContext(() => useAppRouteWarmup())
+        const created = await nuxtApp.runWithContext(() => useAppRouteWarmup())
+        warmup ??= created
         nuxtApp.runWithContext(() => warmup!.schedule())
       } catch {
         // Optional prefetch must never interrupt the foreground route.

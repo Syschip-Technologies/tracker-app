@@ -1,4 +1,9 @@
 import { App } from '@capacitor/app'
+import type {
+  NotificationActionPerformedEvent,
+  NotificationReceivedEvent,
+  TokenReceivedEvent
+} from '@capacitor-firebase/messaging'
 import { todayKey as resolveTodayKey } from '~/utils/dates'
 import {
   reminderNotificationDataSchema,
@@ -69,10 +74,10 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 
   const setupPushNotificationListeners = async () => {
     const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
-    const tokenHandle = await FirebaseMessaging.addListener('tokenReceived', ({ token }) => {
+    const tokenHandle = await FirebaseMessaging.addListener('tokenReceived', ({ token }: TokenReceivedEvent) => {
       void native.registerRefreshedPushToken(token)
     })
-    const receivedHandle = await FirebaseMessaging.addListener('notificationReceived', (event) => {
+    const receivedHandle = await FirebaseMessaging.addListener('notificationReceived', (event: NotificationReceivedEvent) => {
       toast.add({
         title: event.notification?.title || 'Notification received',
         description: event.notification?.body || undefined,
@@ -80,7 +85,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         icon: 'i-lucide-bell'
       })
     })
-    const actionHandle = await FirebaseMessaging.addListener('notificationActionPerformed', (event) => {
+    const actionHandle = await FirebaseMessaging.addListener('notificationActionPerformed', (event: NotificationActionPerformedEvent) => {
       const parsed = reminderNotificationDataSchema.safeParse(event.notification?.data)
       if (!parsed.success) {
         console.warn('[capacitor] ignored invalid notification destination')

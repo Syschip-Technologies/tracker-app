@@ -46,7 +46,7 @@ export function useStoryCardExport(options: StoryCardExportOptions) {
     if (preparedBlob.value && preparedFingerprint.value === fingerprint) return preparedBlob.value
     if (preparation) return preparation
 
-    const currentPreparation = (async () => {
+    const currentPreparation = Promise.resolve().then(async () => {
       activePreparations += 1
       preparing.value = true
       try {
@@ -71,7 +71,7 @@ export function useStoryCardExport(options: StoryCardExportOptions) {
         preparing.value = activePreparations > 0
         if (preparation === currentPreparation) preparation = null
       }
-    })()
+    })
     preparation = currentPreparation
     return currentPreparation
   }

@@ -36,9 +36,6 @@ const rowStyle = (row: StoryTimelineRow) => ({
   gridTemplateColumns: `${MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX}px minmax(0, 1fr)`,
   ...(row.kind === 'gap' ? { paddingBlock: `${MOBILE_STORY_GAP_PADDING_Y_PX}px` } : {})
 })
-const chronologyLabel = (row: Extract<StoryTimelineRow, { kind: 'chronology-marker' }>) => (
-  row.marker === 'birth' ? `Birth · ${row.year}` : `${row.year}s`
-)
 const memoryMarkerStyle = {
   left: `${MOBILE_STORY_SPINE_X - (MOBILE_STORY_MEMORY_MARKER_SIZE_PX / 2)}px`,
   top: `${MOBILE_STORY_CARD_ANCHOR_Y_PX - (MOBILE_STORY_MEMORY_MARKER_SIZE_PX / 2)}px`,
