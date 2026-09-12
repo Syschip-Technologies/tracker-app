@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
-import { storyExportExcerpt, type StoryExportCoverMode } from '~~/lib/domain/storyExport'
+import { storyExportExcerpt, type StoryExportCoverMode, type StoryExportNoteSize } from '~~/lib/domain/storyExport'
 import { downloadBlob, safeDownloadFileName } from '~/utils/fileDownload'
 import { formatStoryPhaseDurationLongLabel, formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
 
@@ -17,6 +17,8 @@ const colorMode = useColorMode()
 const coverIndex = ref(0)
 const coverMode = ref<StoryExportCoverMode>('fill')
 const includeExcerpt = ref(true)
+const excerptDraft = ref('')
+const noteSize = ref<StoryExportNoteSize>('small')
 const exportCard = ref<HTMLElement | null>(null)
 const downloading = ref(false)
 const media = computed(() => props.item.media ?? [])
@@ -28,7 +30,7 @@ const dateLabel = computed(() => props.kind === 'memory'
 const durationLabel = computed(() => props.kind === 'phase'
   ? formatStoryPhaseDurationLongLabel((props.item as StoryPhase).startDate, (props.item as StoryPhase).endDate ?? todayKey())
   : '')
-const excerpt = computed(() => storyExportExcerpt(props.item.description, includeExcerpt.value))
+const excerpt = computed(() => includeExcerpt.value ? excerptDraft.value.trim() : '')
 const fileName = computed(() => `${safeDownloadFileName(props.item.title, 'my-story')}.png`)
 const fingerprint = computed(() => JSON.stringify([
   props.item.id,
@@ -37,6 +39,7 @@ const fingerprint = computed(() => JSON.stringify([
   selectedCover.value?.id,
   coverMode.value,
   excerpt.value,
+  noteSize.value,
   props.categoryLabel,
   props.categoryColor,
   colorMode.value
@@ -48,6 +51,8 @@ watch(open, async (isOpen) => {
   coverIndex.value = 0
   coverMode.value = 'fill'
   includeExcerpt.value = Boolean(props.item.description?.trim())
+  excerptDraft.value = storyExportExcerpt(props.item.description, true)
+  noteSize.value = 'small'
   await nextTick()
   void prepare().catch(() => undefined)
 })
@@ -68,10 +73,10 @@ async function download() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Download story card" description="Choose how the saved image will look." :ui="{ content: 'sm:max-w-xl', body: 'space-y-5' }">
+  <UModal v-model:open="open" title="Download story card" description="Choose how the saved image will look." :ui="{ content: 'max-h-[min(90dvh,52rem)] sm:max-w-xl', body: 'min-h-0 space-y-5 overflow-y-auto' }">
     <template #body>
       <StoryShareCardPreview class="mx-auto w-full max-w-[480px]">
-        <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" />
+        <StoryShareCard preview :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
       </StoryShareCardPreview>
 
       <div v-if="media.length" class="space-y-3">
@@ -91,13 +96,16 @@ async function download() {
         <p class="text-xs text-muted">{{ coverMode === 'fill' ? 'Fills the frame and may crop the image edges.' : 'Keeps the whole image inside a bounded frame.' }}</p>
       </div>
 
-      <label v-if="item.description" class="flex min-h-10 items-center justify-between gap-4 rounded-lg bg-elevated px-3 py-2 text-sm font-semibold text-default">
-        <span>Include excerpt</span>
-        <USwitch v-model="includeExcerpt" color="primary" aria-label="Include description excerpt" />
-      </label>
+      <StoryShareNotesControl
+        v-if="item.description"
+        v-model:enabled="includeExcerpt"
+        v-model:excerpt="excerptDraft"
+        v-model:size="noteSize"
+        :source="item.description"
+      />
 
       <div ref="exportCard" class="pointer-events-none fixed left-[-10000px] top-0 w-[480px]" aria-hidden="true">
-        <StoryShareCard :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" />
+        <StoryShareCard :kind="kind" :title="item.title" :date-label="dateLabel" :duration-label="durationLabel" :category-label="categoryLabel" :category-color="categoryColor" :excerpt="excerpt" :cover="selectedCover" :cover-mode="coverMode" :note-size="noteSize" />
       </div>
     </template>
     <template #footer>

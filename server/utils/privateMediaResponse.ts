@@ -16,13 +16,27 @@ export async function privateMediaResponse(event: H3Event, input: {
   userId: string;
   attachment: boolean;
 }) {
-  const head = await headMediaBlob(input.pathname, input.contentType);
-  if (!head) throw createError({ statusCode: 404, statusMessage: 'Not found' });
-  const totalSize = head.size || input.knownBytes || 0;
+  const knownSize = Number.isSafeInteger(input.knownBytes) && Number(input.knownBytes) > 0
+    ? Number(input.knownBytes)
+    : null;
+  let head: Awaited<ReturnType<typeof headMediaBlob>> = null;
+  if (!knownSize) {
+    try {
+      head = await headMediaBlob(input.pathname, input.contentType);
+    } catch (error) {
+      throw createError({
+        statusCode: 503,
+        statusMessage: 'Media storage is temporarily unavailable',
+        cause: error
+      });
+    }
+    if (!head) throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  }
+  const totalSize = knownSize ?? head?.size ?? 0;
   if (!Number.isSafeInteger(totalSize) || totalSize <= 0) {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
-  const contentType = head.contentType || input.contentType || 'application/octet-stream';
+  const contentType = input.contentType || head?.contentType || 'application/octet-stream';
   const parsed = parseSingleByteRange(String(getHeader(event, 'range') || ''), totalSize);
   if (!parsed) throw createError({ statusCode: 400, statusMessage: 'Invalid range' });
   const headers = new Headers({
