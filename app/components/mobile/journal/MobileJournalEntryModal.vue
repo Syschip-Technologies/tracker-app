@@ -1235,6 +1235,14 @@ watch(metadataControls, (element) => {
 
       <section v-else class="min-h-0 flex-1 overflow-y-auto bg-[color:var(--mobile-ledger-card)] px-[var(--mobile-page-x)] py-4 pb-[max(1rem,var(--native-safe-area-bottom))]">
         <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="handleFiles">
+        <MobileMediaGridHeader
+          class="sticky top-0 z-20 mb-3 bg-[color:var(--mobile-ledger-card)] pt-0.5"
+          :count="mediaItems.length"
+          :limit="MAX_DAY_MEDIA_ITEMS"
+          :disabled="uploading"
+          :loading="uploading"
+          @add="fileInput?.click()"
+        />
         <div v-if="uploading" class="mb-3 flex justify-center">
           <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary" aria-live="polite">
             <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
@@ -1259,7 +1267,7 @@ watch(metadataControls, (element) => {
         <div v-if="mediaLoading" class="grid grid-cols-2 gap-2.5">
           <USkeleton v-for="index in 4" :key="index" class="aspect-square rounded-md" />
         </div>
-        <TransitionGroup v-else tag="div" name="media-grid" class="grid grid-cols-2 gap-2.5">
+        <TransitionGroup v-else tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid grid-cols-2 gap-2.5">
           <div v-for="(item, index) in mediaItems" :key="item.id" :data-media-id="item.id" class="relative aspect-square overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)]" :class="mediaDragId === item.id ? 'scale-[0.96] opacity-35 ring-2 ring-primary' : ''">
             <button
               type="button"
@@ -1293,20 +1301,12 @@ watch(metadataControls, (element) => {
               @click.stop="removeMedia(item)"
             />
           </div>
-          <button
-            key="add-media"
-            type="button"
-            class="group flex aspect-square items-center justify-center rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:bg-primary/15 disabled:opacity-40"
-              :disabled="uploading || mediaItems.length >= MAX_DAY_MEDIA_ITEMS"
-            aria-label="Add media"
-            @click="fileInput?.click()"
-          >
-            <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-2 text-[11px] font-extrabold transition-colors group-hover:bg-primary/15 group-active:bg-primary/20">
-              <UIcon name="i-lucide-plus" class="size-4" aria-hidden="true" />
-              <span>Add</span>
-            </span>
-          </button>
         </TransitionGroup>
+        <div v-if="!mediaLoading && !mediaItems.length" class="flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
+          <UIcon name="i-lucide-images" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+          <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
+          <p class="text-xs text-[color:var(--mobile-ledger-muted)]">Use Add to choose photos or videos.</p>
+        </div>
         <p v-if="mediaItems.length > 1" id="media-reorder-instructions" class="sr-only">Long press a media item to reorder it. When a media item is focused, use the arrow keys to move it.</p>
         <div v-if="mediaDragPreview" class="pointer-events-none fixed z-[140] aspect-square w-[42vw] max-w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-md border-2 border-primary bg-[color:var(--mobile-ledger-card)] shadow-xl" :style="{ left: `${mediaDragPreview.x}px`, top: `${mediaDragPreview.y}px` }" aria-hidden="true">
           <img :src="mediaDragPreview.item.thumbUrl" alt="" class="h-full w-full object-cover">

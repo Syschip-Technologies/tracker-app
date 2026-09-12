@@ -34,7 +34,7 @@ async function collapse() {
           v-for="entry in column"
           :key="entry.id"
           type="button"
-          class="relative block w-full min-w-0 overflow-hidden rounded-md border-0 bg-[color:var(--mobile-ledger-field)] p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="relative block w-full min-w-0 overflow-hidden rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-0 shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           :style="{ aspectRatio: String(storyMediaAspectRatio(entry)) }"
           :aria-label="`Open ${title} media ${originalIndex(entry) + 1}`"
           @click="emit('activate', originalIndex(entry))"

@@ -50,7 +50,7 @@ const ongoing = ref(false)
 const categoryId = ref<string | null>(null)
 const description = ref('')
 const media = ref<DraftMedia[]>([])
-const mediaStrip = ref<HTMLElement | null>(null)
+const mediaGrid = ref<HTMLElement | null>(null)
 const descriptionSection = ref<HTMLElement | null>(null)
 const mediaSection = ref<HTMLElement | null>(null)
 const initialSignature = ref('')
@@ -62,8 +62,8 @@ const mediaReorder = useMobileListReorder<DraftMedia>({
   items: () => media.value,
   setItems: items => { media.value = items },
   itemKey: item => item.key,
-  listElement: mediaStrip,
-  axis: 'horizontal',
+  listElement: mediaGrid,
+  axis: 'grid',
   disabled: () => props.saving
 })
 const isEditing = computed(() => !!props.item)
@@ -256,29 +256,28 @@ function save() {
       </div>
 
       <div ref="mediaSection" class="mobile-story-editor-form-card">
-        <UFormField label="Photos and videos">
-          <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="addFiles">
-          <div ref="mediaStrip" class="flex w-full min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-1">
-            <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative size-20 shrink-0 select-none overflow-hidden rounded-md bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[1.04] shadow-[0_0_0_2px_var(--ui-primary)]' : ''" @pointerdown="mediaReorder.start($event, entry.key)">
+        <input ref="fileInput" type="file" class="hidden" multiple :accept="MEDIA_UPLOAD_ACCEPT" @change="addFiles">
+        <MobileMediaGridHeader
+          class="sticky top-0 z-20 bg-[color:var(--mobile-ledger-card)] pt-0.5"
+          :count="media.length"
+          :limit="MAX_DAY_MEDIA_ITEMS"
+          :disabled="props.saving"
+          @add="fileInput?.click()"
+        />
+        <div ref="mediaGrid" class="contents">
+          <TransitionGroup tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid min-w-0 grid-cols-2 gap-2.5">
+            <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative aspect-square min-w-0 select-none overflow-hidden rounded-sm border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[0.96] opacity-40 ring-2 ring-primary' : ''" @pointerdown="mediaReorder.start($event, entry.key)">
               <img :src="entry.previewUrl" alt="" class="pointer-events-none size-full object-cover" draggable="false">
               <span v-if="index === 0" class="absolute bottom-1 left-1 rounded-full bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white">Cover</span>
               <span v-if="entry.file && failedMediaIds.has(entry.key.replace(/^file:/, ''))" class="absolute inset-x-1 bottom-1 rounded-full bg-error px-1.5 py-0.5 text-center text-[9px] font-bold text-white">Failed</span>
               <UButton color="neutral" variant="ghost" size="xs" square icon="i-lucide-x" class="absolute right-1 top-1 rounded-full bg-black/60 text-white" :aria-label="`Remove media ${index + 1}`" @pointerdown.stop @click.stop="removeMedia(index)" />
             </article>
-            <button
-              type="button"
-              class="group flex size-20 shrink-0 items-center justify-center rounded-md border border-dashed border-primary/40 bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:bg-primary/15 disabled:opacity-40"
-              :disabled="media.length >= MAX_DAY_MEDIA_ITEMS"
-              aria-label="Add media"
-              @click="fileInput?.click()"
-            >
-              <span class="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-1.5 text-[10px] font-extrabold transition-colors group-hover:bg-primary/15 group-active:bg-primary/20">
-                <UIcon name="i-lucide-plus" class="size-3.5" aria-hidden="true" />
-                <span>Add</span>
-              </span>
-            </button>
-          </div>
-        </UFormField>
+          </TransitionGroup>
+        </div>
+        <div v-if="!media.length" class="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-sm border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
+          <UIcon name="i-lucide-images" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+          <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
+        </div>
       </div>
 
       <div v-if="saving && progress" class="flex justify-center" aria-live="polite">

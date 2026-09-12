@@ -3,7 +3,7 @@ type MobileListReorderOptions<T> = {
   setItems: (items: T[]) => void
   itemKey: (item: T) => string
   listElement: Ref<HTMLElement | null>
-  axis?: 'vertical' | 'horizontal'
+  axis?: 'vertical' | 'horizontal' | 'grid'
   disabled?: () => boolean
   onCommit?: (items: T[], previousItems: T[]) => void | Promise<void>
   onCommitError?: (error: unknown) => void
@@ -69,7 +69,7 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
     if (previousItems) options.setItems(previousItems)
   }
 
-  const reorderAt = (clientPosition: number) => {
+  const reorderAt = (clientX: number, clientY: number) => {
     const itemId = activeId.value
     const list = options.listElement.value
     if (!itemId || !list) return
@@ -78,16 +78,26 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
     const moved = current.find(item => options.itemKey(item) === itemId)
     if (!moved) return
 
-    const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-mobile-reorder-id]'))
-      .filter(row => row.dataset.mobileReorderId !== itemId)
-    const insertionIndex = rows.findIndex((row) => {
-      const bounds = row.getBoundingClientRect()
-      return options.axis === 'horizontal'
-        ? clientPosition < bounds.left + (bounds.width / 2)
-        : clientPosition < bounds.top + (bounds.height / 2)
-    })
     const next = current.filter(item => options.itemKey(item) !== itemId)
-    next.splice(insertionIndex < 0 ? next.length : insertionIndex, 0, moved)
+    if (options.axis === 'grid') {
+      const target = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-mobile-reorder-id]')
+      const targetId = target?.dataset.mobileReorderId
+      if (!target || !list.contains(target) || !targetId || targetId === itemId) return
+      const targetIndex = current.findIndex(item => options.itemKey(item) === targetId)
+      if (targetIndex < 0) return
+      next.splice(targetIndex, 0, moved)
+    } else {
+      const clientPosition = options.axis === 'horizontal' ? clientX : clientY
+      const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-mobile-reorder-id]'))
+        .filter(row => row.dataset.mobileReorderId !== itemId)
+      const insertionIndex = rows.findIndex((row) => {
+        const bounds = row.getBoundingClientRect()
+        return options.axis === 'horizontal'
+          ? clientPosition < bounds.left + (bounds.width / 2)
+          : clientPosition < bounds.top + (bounds.height / 2)
+      })
+      next.splice(insertionIndex < 0 ? next.length : insertionIndex, 0, moved)
+    }
     if (keysMatch(next, current)) return
     options.setItems(next)
     void haptics.selection()
@@ -130,7 +140,7 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
     if (options.axis === 'horizontal') owner.scrollLeft += direction * Math.max(2, pressure * 10)
     else owner.scrollTop += direction * Math.max(2, pressure * 10)
     if ((options.axis === 'horizontal' ? owner.scrollLeft : owner.scrollTop) === previousScroll) return
-    reorderAt(pointerPosition)
+    if (pointerX !== null && pointerY !== null) reorderAt(pointerX, pointerY)
     autoScrollFrame = requestAnimationFrame(runAutoScroll)
   }
 
@@ -147,7 +157,7 @@ export function useMobileListReorder<T>(options: MobileListReorderOptions<T>) {
     if (event.cancelable) event.preventDefault()
     pointerY = event.clientY
     pointerX = event.clientX
-    reorderAt(options.axis === 'horizontal' ? event.clientX : event.clientY)
+    reorderAt(event.clientX, event.clientY)
     scheduleAutoScroll()
   }
 
