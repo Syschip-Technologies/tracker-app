@@ -2476,8 +2476,13 @@ watch(viewportDateKey, (dateKey) => {
               :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
             <div class="flex items-center justify-between gap-3">
-              <h3 class="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
-                <span v-if="showCardDots && eventCategoryColor(layout.entry.event)" class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: eventCategoryColor(layout.entry.event) }" aria-hidden="true" />
+              <h3 class="min-w-0 flex-1 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
+                <span
+                  v-if="showCardDots && eventCategoryColor(layout.entry.event)"
+                  class="me-1.5 inline-block size-2 shrink-0 align-middle rounded-full"
+                  :style="{ backgroundColor: eventCategoryColor(layout.entry.event) }"
+                  aria-hidden="true"
+                />
                 <template
                   v-for="(segment, segmentIndex) in storyTitleSegments(layout.entry.event.title)"
                   :key="`event-title-${layout.entry.event.id}-${segmentIndex}`"
@@ -2486,7 +2491,7 @@ watch(viewportDateKey, (dateKey) => {
                   <UIcon
                     v-else
                     :name="segment.icon"
-                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0"
+                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0 align-middle"
                     :aria-label="segment.label"
                   />
                 </template>
@@ -2610,8 +2615,14 @@ watch(viewportDateKey, (dateKey) => {
               aria-hidden="true"
             />
             <div class="relative flex min-w-0 items-center justify-center">
-              <span class="inline-flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
-                <span v-if="showCardDots" class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: phaseDisplayColor(marker.phase.id) }" aria-hidden="true" />
+              <span class="min-w-0 break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
+                <UIcon
+                  v-if="showCardDots"
+                  name="i-ph-intersection-duotone"
+                  class="me-1.5 inline-block size-3.5 shrink-0 align-middle"
+                  :style="{ color: phaseDisplayColor(marker.phase.id) }"
+                  aria-hidden="true"
+                />
                 <template
                   v-for="(segment, segmentIndex) in storyTitleSegments(marker.phase.title)"
                   :key="`phase-title-${marker.phase.id}-${segmentIndex}`"
@@ -2620,7 +2631,7 @@ watch(viewportDateKey, (dateKey) => {
                   <UIcon
                     v-else
                     :name="segment.icon"
-                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0"
+                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0 align-middle"
                     :aria-label="segment.label"
                   />
                 </template>
