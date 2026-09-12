@@ -162,7 +162,7 @@ watch(open, isOpen => {
                 </template>
                 <span v-if="result.kind === 'memory' && (result.item as StoryEvent).media?.length" class="inline-flex items-center">
                   <UIcon
-                    name="i-lucide-camera"
+                    :name="appIcons.media"
                     class="size-3.5 shrink-0 text-primary"
                     aria-hidden="true"
                   />

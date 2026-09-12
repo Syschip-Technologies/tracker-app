@@ -184,7 +184,7 @@ const hasJournalContent = computed(() => journalEntry.value.trim().length > 0)
 const workspaceOptions = [
   { label: 'Summary', value: 'summary', icon: 'i-lucide-align-left' },
   { label: 'Journal', value: 'journal', icon: 'hugeicons:content-writing' },
-  { label: 'Media', value: 'media', icon: appIcons.gallery }
+  { label: 'Media', value: 'media', icon: appIcons.media }
 ] satisfies Array<{ label: string; value: MobileJournalEntryTab; icon: string }>
 const journalLauncherDescription = 'Write a diary entry'
 const mediaLauncherDescription = computed(() => {
@@ -1207,7 +1207,7 @@ watch(metadataControls, (element) => {
               >
                 {{ mediaItems.length }}
               </span>
-              <UIcon v-else :name="appIcons.gallery" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <UIcon v-else :name="appIcons.media" class="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span class="truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">Media</span>
             </span>
             <span class="block w-full truncate text-center text-[11px] leading-4 text-[color:var(--mobile-ledger-muted)]">{{ mediaLauncherDescription }}</span>
@@ -1320,7 +1320,7 @@ watch(metadataControls, (element) => {
           </div>
         </TransitionGroup>
         <div v-if="!mediaLoading && !mediaItems.length" class="flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
-          <UIcon name="i-lucide-images" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+          <UIcon :name="appIcons.media" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
           <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
           <p class="text-xs text-[color:var(--mobile-ledger-muted)]">Use Add to choose photos or videos.</p>
         </div>
