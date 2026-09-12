@@ -12,7 +12,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - HTTP handlers: `server/api/`
 - Database schema, client, migrations, and repositories: `server/db/`
 - Native Capacitor projects and configuration: `android/`, `ios/`, `capacitor.config.ts`
-- Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth and warmup middleware.
+- Authenticated routes are nested under `/app`; `app/pages/app.vue` owns their auth middleware. Background route warmup is scheduled after mounting/navigation by `app/plugins/route-warmup.client.ts` and `useAppRouteWarmup.ts`.
 - Web and mobile normally share route pages and data flows. `useMobileShellRuntime()` selects mobile composition where UX differs.
 
 ## App shell and Home
@@ -68,6 +68,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - All app API requests, including native origin/auth handling: `app/composables/useAppApi.ts`
 - Multipart upload client: `app/composables/useAppMultipartUpload.ts`
 - Media APIs: `server/api/media/`; blob/session lifecycle: `server/utils/blobMedia.ts`, `mediaUploadSession.ts`
+- Video UI loads its browser runtime on demand through `app/components/ui/AppVideoPlayer.vue` and `app/utils/videoPlayerRuntime.client.ts`.
 - Media persistence: `server/db/repositories/media.ts`
 
 ## Persistence foundations

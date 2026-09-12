@@ -2186,13 +2186,4 @@ body.app-fullscreen-viewport-lock {
 
 .auth-surface [role='tablist'] [data-slot='trigger'] {
   border-radius: 10px;
-  background-color: transparent;
-}
-
-.auth-surface [role='tablist'] [data-slot='trigger'][data-state='inactive'] {
-  background-color: transparent;
-}
-
-.auth-surface [role='tablist'] [data-slot='trigger'][data-state='active'] {
-  background-color: transparent;
 }

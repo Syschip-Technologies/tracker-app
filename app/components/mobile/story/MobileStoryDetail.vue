@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { appIcons } from '~/utils/appIcons'
 import { Share } from '@capacitor/share'
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { storyExportExcerpt, type StoryExportCoverMode } from '~~/lib/domain/storyExport'
@@ -30,7 +29,6 @@ const sharing = ref(false)
 const savingImage = ref(false)
 const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
-const sparsePromptDismissed = ref(false)
 const exportCard = ref<HTMLElement | null>(null)
 const todayDate = computed(() => todayKey())
 const memory = computed(() => props.kind === 'memory' ? props.item as StoryEvent | null : null)
@@ -133,7 +131,6 @@ watch(sharePreviewOpen, async (isOpen) => {
 watch(() => props.item?.id, () => {
   sharePreviewOpen.value = false
   slideshowOpen.value = false
-  sparsePromptDismissed.value = false
 })
 onBeforeUnmount(() => {
   restoreStatusBarSurface()
@@ -211,7 +208,7 @@ async function shareCard() {
     </template>
     <template #done>
       <UDropdownMenu v-model:open="actionMenuOpen" :items="actionItems" :content="{ align: 'end', sideOffset: 6 }">
-        <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square :icon="appIcons.more" :aria-label="`${surfaceTitle} actions`" />
+        <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" :aria-label="`${surfaceTitle} actions`" />
       </UDropdownMenu>
     </template>
 
@@ -244,23 +241,13 @@ async function shareCard() {
       </section>
 
       <!-- Subtle CTA when both notes and media are empty -->
-      <template v-if="!readonly && !hasDescription && !hasMedia && !sparsePromptDismissed">
+      <template v-if="!readonly && !hasDescription && !hasMedia">
         <div class="py-1">
           <hr class="border-t border-[color:var(--mobile-ledger-border)]" aria-hidden="true">
         </div>
 
-        <section class="relative rounded-md border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            square
-            icon="i-lucide-x"
-            class="mobile-icon-button absolute right-1.5 top-1.5"
-            :aria-label="`Dismiss suggestions for this ${kind}`"
-            @click="sparsePromptDismissed = true"
-          />
-          <p class="px-6 text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
+        <section class="rounded-md border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
+          <p class="text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
             Add photos, videos, or notes to bring this {{ kind === 'phase' ? 'phase' : 'memory' }} to life.
           </p>
           <div class="mt-3 flex items-center justify-center gap-2.5">

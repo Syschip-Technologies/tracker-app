@@ -238,6 +238,8 @@ export function useUserPreferences() {
     'inter': 'Inter',
     'geist': 'Geist'
   };
+  const fontFamily = (font: BodyFont | TitleFont) =>
+    `'${fontMap[String(font)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
 
   const cookieDefaults: Partial<UserPreferences> = {};
 
@@ -347,7 +349,12 @@ export function useUserPreferences() {
   // so CSS tokens apply before any user interaction.
   useHead({
     htmlAttrs: {
-      'data-neutral': computed(() => resolveNeutralPalette(state.value.neutralPalette) as unknown as string)
+      'data-neutral': computed(() => resolveNeutralPalette(state.value.neutralPalette) as unknown as string),
+      style: computed(() => ({
+        '--font-sans': fontFamily(state.value.bodyFont),
+        '--font-display': fontFamily(state.value.titleFont),
+        '--font-title': fontFamily(state.value.titleFont)
+      }))
     }
   });
 
@@ -376,8 +383,8 @@ export function useUserPreferences() {
   const applyFonts = (bodyFont: BodyFont, titleFont: TitleFont) => {
     if (!import.meta.client) return;
 
-    const bodyFontFamily = `'${fontMap[String(bodyFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
-    const titleFontFamily = `'${fontMap[String(titleFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+    const bodyFontFamily = fontFamily(bodyFont);
+    const titleFontFamily = fontFamily(titleFont);
 
     document.documentElement.style.setProperty('--font-sans', bodyFontFamily);
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
@@ -459,8 +466,8 @@ export function useUserPreferences() {
 
     if (import.meta.client) {
       const html = document.documentElement;
-      const expectedBody = `'${fontMap[String(merged.bodyFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
-      const expectedTitle = `'${fontMap[String(merged.titleFont)]}','Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+      const expectedBody = fontFamily(merged.bodyFont);
+      const expectedTitle = fontFamily(merged.titleFont);
       const currentSans = html.style.getPropertyValue('--font-sans');
       const currentDisplay = html.style.getPropertyValue('--font-display');
       const effectiveNeutral = resolveNeutralPalette(merged.neutralPalette);
