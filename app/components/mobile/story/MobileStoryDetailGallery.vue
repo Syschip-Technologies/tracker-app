@@ -60,7 +60,7 @@ async function collapse() {
         variant="soft"
         size="sm"
         class="min-h-10 max-w-full rounded-full px-4 font-bold"
-        :icon="expanded ? 'i-lucide-chevron-up' : 'i-lucide-images'"
+        :icon="expanded ? 'i-lucide-chevron-up' : appIcons.media"
         :label="expanded ? 'View less' : `View more (${media.length - collapsedLimit})`"
         :aria-expanded="expanded"
         @click="expanded ? collapse() : expanded = true"
