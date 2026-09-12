@@ -315,7 +315,7 @@ async function shareCard() {
         </div>
 
         <section v-if="media.length || hasDescription" class="space-y-3">
-          <p class="mobile-section-label px-0 text-left">Card Options</p>
+          <p class="mobile-section-label px-0 text-center">Card Options</p>
 
           <div v-if="media.length" class="space-y-2.5">
             <p class="text-xs font-semibold text-[color:var(--mobile-ledger-muted)]">Cover image</p>
@@ -326,7 +326,6 @@ async function shareCard() {
               </button>
             </div>
             <MobileSegmentedControl v-model="shareCoverMode" :items="coverModeItems" aria-label="Cover image fit" block compact />
-            <p class="text-[11px] leading-snug text-[color:var(--mobile-ledger-muted)]">{{ shareCoverMode === 'fill' ? 'Fills the frame and may crop the image edges.' : shareCoverMode === 'full' ? 'Keeps the whole image inside a bounded frame.' : 'Creates the card without a cover image.' }}</p>
           </div>
 
           <StoryShareNotesControl

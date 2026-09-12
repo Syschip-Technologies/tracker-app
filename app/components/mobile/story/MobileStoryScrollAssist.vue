@@ -41,7 +41,14 @@ function scheduleHide(delay = 1100) {
 function updateActiveYear() {
   const anchors = Array.from(document.querySelectorAll<HTMLElement>('[data-story-year]'))
   if (!anchors.length) return
-  const referenceY = window.innerHeight / 2
+  const styles = getComputedStyle(document.documentElement)
+  const tokenPixels = (name: string) => Number.parseFloat(styles.getPropertyValue(name)) || 0
+  const contextBottom = document.querySelector<HTMLElement>('[data-mobile-story-phase-context]')?.getBoundingClientRect().bottom ?? 0
+  const viewportTop = Math.max(tokenPixels('--native-safe-area-top'), contextBottom) + 8
+  const viewportBottom = window.innerHeight
+    - tokenPixels('--native-safe-area-bottom')
+    - tokenPixels('--mobile-tabbar-height')
+  const referenceY = viewportTop + (Math.max(0, viewportBottom - viewportTop) / 2)
   const distance = (element: HTMLElement) => {
     const bounds = element.getBoundingClientRect()
     return Math.abs(bounds.top + bounds.height / 2 - referenceY)
