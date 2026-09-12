@@ -47,7 +47,7 @@ const selectedKey = ref<string | null>(null)
 const pendingOlderPeriodStart = ref<string | null>(null)
 const tabs = [
   { label: 'Progress', value: 'progress', icon: 'i-lucide-gauge' },
-  { label: 'Chart', value: 'chart', icon: 'i-lucide-chart-column-increasing' }
+  { label: 'Chart', value: 'chart', icon: 'i-lucide-bar-chart-3' }
 ] as const
 const historyItems = computed(() => props.summary?.historyItems ?? [])
 const currentItem = computed(() => historyItems.value.find(item => item.isCurrent) ?? null)

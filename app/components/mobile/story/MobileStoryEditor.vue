@@ -275,7 +275,7 @@ function save() {
           </TransitionGroup>
         </div>
         <div v-if="!media.length" class="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-sm border border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] px-4 text-center">
-          <UIcon name="i-lucide-images" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
+          <UIcon :name="appIcons.media" class="size-5 text-[color:var(--mobile-ledger-muted)]" aria-hidden="true" />
           <p class="text-sm font-semibold text-[color:var(--mobile-ledger-text)]">No media added yet</p>
         </div>
       </div>
