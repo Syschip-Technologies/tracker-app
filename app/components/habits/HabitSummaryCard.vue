@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -681,7 +682,7 @@ const activeSingleDayChipClass = computed(() => {
             :ui="menuUi"
           >
             <UButton
-              icon="i-lucide-ellipsis-vertical"
+              :icon="appIcons.more"
               color="neutral"
               variant="ghost"
               size="xs"

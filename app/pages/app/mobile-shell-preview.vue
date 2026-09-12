@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 definePageMeta({
   middleware: 'auth',
   appView: 'mobile-shell-preview'
@@ -112,7 +113,7 @@ const statusOptions = [
         />
       </MobileLedgerCard>
 
-      <MobileLedgerCard label="Journal" icon="i-lucide-book-marked">
+      <MobileLedgerCard label="Journal" :icon="appIcons.journal">
         <template #action>
           <button type="button" class="min-h-11 px-1" @click="modalOpen = true">9 July</button>
         </template>
@@ -163,7 +164,7 @@ const statusOptions = [
       </MobileLedgerCard>
 
       <MobileLedgerCard>
-        <MobileEmptyState title="No entries yet" description="Tap below to log your first day." icon="i-lucide-book-marked">
+        <MobileEmptyState title="No entries yet" description="Tap below to log your first day." :icon="appIcons.journal">
           <UButton icon="i-lucide-plus" size="lg" @click="modalOpen = true">Log today</UButton>
         </MobileEmptyState>
       </MobileLedgerCard>

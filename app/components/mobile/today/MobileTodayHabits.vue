@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home'
 import type { HabitResolutionMotion } from '~/types/habitMotion'
 
@@ -275,7 +276,7 @@ const openHabit = (habitId: string) => {
 </script>
 
 <template>
-  <MobileLedgerCard label="Habits" icon="i-lucide-check-circle-2" context="today" class="home-dashboard-card mobile-today-habits-card">
+  <MobileLedgerCard label="Habits" :icon="appIcons.habits" context="today" class="home-dashboard-card mobile-today-habits-card">
     <template #action>
       <NuxtLink
         :to="habitsDestination"

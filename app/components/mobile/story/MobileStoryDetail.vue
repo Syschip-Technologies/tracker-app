@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import { Share } from '@capacitor/share'
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { storyExportExcerpt, type StoryExportCoverMode } from '~~/lib/domain/storyExport'
@@ -210,7 +211,7 @@ async function shareCard() {
     </template>
     <template #done>
       <UDropdownMenu v-model:open="actionMenuOpen" :items="actionItems" :content="{ align: 'end', sideOffset: 6 }">
-        <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square icon="i-lucide-ellipsis-vertical" :aria-label="`${surfaceTitle} actions`" />
+        <UButton class="mobile-icon-button mobile-icon-button--header" color="neutral" variant="soft" size="xs" square :icon="appIcons.more" :aria-label="`${surfaceTitle} actions`" />
       </UDropdownMenu>
     </template>
 

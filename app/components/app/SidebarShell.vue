@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { resolveThemeMode } from '~~/lib/utils/themePreferences';
 import type { JournalSearchResult } from '~/composables/useJournalSearch';
@@ -385,7 +386,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'journal' ? 'true' : 'false'"
             @click="pendingView='journal'"
           >
-            <UIcon name="i-lucide-book-marked" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="appIcons.journal" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Journal</span>
           </UButton>
           <UButton
@@ -398,7 +399,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'habits' ? 'true' : 'false'"
             @click="pendingView='habits'"
           >
-            <UIcon name="i-lucide-circle-check-big" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="appIcons.habits" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Habits</span>
           </UButton>
           <UButton
@@ -411,7 +412,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'story' ? 'true' : 'false'"
             @click="pendingView='story'"
           >
-            <UIcon name="i-lucide-milestone" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="appIcons.story" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">My Story</span>
           </UButton>
         </div>
@@ -640,7 +641,7 @@ watch(sidebarWidth, () => {
             size="md"
             @click="openOptionsModal"
           >
-            <UIcon name="i-lucide-settings-2" class="h-4.5 w-4.5 shrink-0" />
+            <UIcon :name="appIcons.settings" class="h-4.5 w-4.5 shrink-0" />
             <span class="text-sm font-medium">Settings</span>
           </UButton>
           <UButton

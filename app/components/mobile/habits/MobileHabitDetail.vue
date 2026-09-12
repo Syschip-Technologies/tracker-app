@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { HabitCardSummary, HabitHistoryItem } from '~/components/habits/habitCardModels'
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText'
 import {
@@ -355,7 +356,7 @@ onBeforeUnmount(() => {
           variant="soft"
           size="xs"
           square
-          icon="i-lucide-ellipsis-vertical"
+          :icon="appIcons.more"
           aria-label="Habit actions"
         />
       </UDropdownMenu>

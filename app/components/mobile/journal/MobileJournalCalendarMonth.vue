@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { JournalStatusSeries } from '~~/lib/domain/journal'
 import { getJournalMetadataItems, resolveJournalStatusTint } from '~~/lib/domain/journal'
@@ -156,12 +157,12 @@ const dayAriaLabel = (dateKey: string) => {
               >
                 <UIcon
                   v-if="(props.entries[dateKey]?.mediaCount ?? 0) > 0"
-                  name="i-lucide-camera"
+                  :name="appIcons.media"
                   class="size-2.5 shrink-0"
                 />
                 <UIcon
                   v-if="hasLongJournal(props.entries[dateKey])"
-                  name="i-lucide-notebook-pen"
+                  :name="appIcons.journal"
                   class="size-2.5 shrink-0"
                 />
               </span>

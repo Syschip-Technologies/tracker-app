@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { appIcons } from './app/utils/appIcons'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -246,6 +247,7 @@ export default defineNuxtConfig({
     clientBundle: {
       scan: false,
       icons: [
+        ...new Set(Object.values(appIcons).map(icon => icon.replace('i-lucide-', 'lucide:'))),
         'ion:footsteps',
         'lucide:arrow-right',
         'lucide:calendar',
