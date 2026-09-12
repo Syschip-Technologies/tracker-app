@@ -4,7 +4,7 @@ import PlanUsageCard from '~/components/billing/PlanUsageCard.vue';
 import RemindersSettingsCard from '~/components/reminders/RemindersSettingsCard.vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { validateJournalStatusSeries } from '~/composables/useJournalStatusSettings';
-import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode, StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
@@ -114,6 +114,8 @@ const {
   setStoryLifeExpectancyYears,
   storyDescriptionDisplayMode,
   setStoryDescriptionDisplayMode,
+  storyCardAccentMode,
+  setStoryCardAccentMode,
   bodyFont,
   setBodyFont,
   titleFont,
@@ -273,6 +275,17 @@ const storyDescriptionDisplayOptions: Array<{ label: string; value: StoryDescrip
 const storyDescriptionDisplayModel = computed<StoryDescriptionDisplayMode>({
   get: () => storyDescriptionDisplayMode.value as StoryDescriptionDisplayMode,
   set: (value) => commitOption(() => setStoryDescriptionDisplayMode(value))
+});
+
+const storyCardAccentOptions: Array<{ label: string; value: StoryCardAccentMode }> = [
+  { label: 'Dots', value: 'dots' },
+  { label: 'Tint', value: 'tint' },
+  { label: 'None', value: 'none' }
+];
+
+const storyCardAccentModel = computed<StoryCardAccentMode>({
+  get: () => storyCardAccentMode.value as StoryCardAccentMode,
+  set: value => commitOption(() => setStoryCardAccentMode(value))
 });
 
 const makeJournalMetadataId = (prefix: string) => {
@@ -1333,6 +1346,21 @@ const enableNativePushNotifications = async () => {
               </div>
 
               <div v-else-if="activeViewSection === 'story'" class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Card accents</label>
+                    <UTooltip text="Show category color as a dot, a soft card tint, or not at all." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USelect
+                    v-model="storyCardAccentModel"
+                    :items="storyCardAccentOptions"
+                    class="max-w-xs"
+                    :ui="{ base: 'h-10 min-h-10 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-primary/30' }"
+                  />
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Life progress bar</label>

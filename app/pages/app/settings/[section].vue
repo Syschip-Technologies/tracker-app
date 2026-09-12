@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type {
   BodyFont,
-  JournalCardStatusColoringMode,
+  MobileStoryProgressMode,
   NeutralPalette,
+  StoryCardAccentMode,
   StoryDescriptionDisplayMode,
   ThemePreference,
   TitleFont,
@@ -19,6 +20,7 @@ type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile'
 
 definePageMeta({
   appView: 'settings',
+  middleware: 'mobile-only',
   validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'billing', 'reminders', 'notifications'].includes(String(route.params.section))
 })
 
@@ -92,17 +94,20 @@ const fontItems = [
 const coloringItems = [
   { label: 'Dots', value: 'dots' },
   { label: 'Tint', value: 'tint' },
-  { label: 'Dots + tint', value: 'both' },
   { label: 'None', value: 'none' }
 ]
-const journalCardUsesTint = computed(() => ['tint', 'both'].includes(preferences.journalCardStatusColoringMode.value))
+const journalCardUsesTint = computed(() => preferences.mobileJournalCardStatusColoringMode.value === 'tint')
 const descriptionItems = [
   { label: 'Events + phases', value: 'both' },
   { label: 'Events only', value: 'events' },
   { label: 'Phases only', value: 'phases' },
   { label: 'None', value: 'neither' }
 ]
-
+const storyProgressItems = [
+  { label: 'Life progress', value: 'life' },
+  { label: 'Year progress', value: 'year' },
+  { label: 'None', value: 'none' }
+]
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(preferences.journalStatusSeries.value))
 const tintSourceItems = computed(() => enabledStatusSeries.value.map(series => ({ label: series.label, value: series.id })))
 const tintSourceModel = computed(() => {
@@ -120,9 +125,11 @@ const updatePalette = (value: unknown) => {
 }
 const updateBodyFont = (value: unknown) => void commit(() => preferences.setBodyFont(value as BodyFont))
 const updateTitleFont = (value: unknown) => void commit(() => preferences.setTitleFont(value as TitleFont))
-const updateColoring = (value: unknown) => void commit(() => preferences.setJournalCardStatusColoringMode(value as JournalCardStatusColoringMode))
+const updateColoring = (value: unknown) => void commit(() => preferences.setMobileJournalCardStatusColoringMode(value as 'dots' | 'tint' | 'none'))
 const updateTintSource = (value: unknown) => void commit(() => preferences.setJournalCardTintStatusSeriesId(String(value)))
 const updateDescriptions = (value: unknown) => void commit(() => preferences.setStoryDescriptionDisplayMode(value as StoryDescriptionDisplayMode))
+const updateStoryAccent = (value: unknown) => void commit(() => preferences.setStoryCardAccentMode(value as StoryCardAccentMode))
+const updateStoryProgressMode = (value: string | number) => void commit(() => preferences.setMobileStoryProgressMode(value as MobileStoryProgressMode))
 
 const email = computed(() => String(user.value?.email || (isDemoMode.value ? 'Demo account' : '')))
 const profileName = computed(() => preferences.displayName.value || resolveAccountDisplayName(user.value, isDemoMode.value ? 'Demo profile' : 'Your profile'))
@@ -295,14 +302,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="contents">
-    <MobileScrollSurface :padded="false" class="mobile-settings-scroll-viewport">
+  <div class="mobile-settings-page flex min-h-0 flex-col">
     <MobileSettingsHeader :title="title" :back-to="backTo">
       <template #actions>
         <UButton v-if="section === 'profile'" color="primary" variant="ghost" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile()">Save</UButton>
       </template>
     </MobileSettingsHeader>
-    <div class="min-h-full flex flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
+    <MobileScrollSurface :padded="false" class="min-h-0 flex-1">
+      <div class="flex min-h-full flex-col gap-[22px] px-[var(--mobile-page-x)] pb-7 pt-4 [&_.mobile-section-label]:text-center">
 
       <template v-if="section === 'appearance'">
         <MobileRowGroup label="Theme">
@@ -331,7 +338,7 @@ onMounted(() => {
         </MobileRowGroup>
         <MobileRowGroup label="Status coloring">
           <MobileSettingsControlRow title="Status coloring" description="Choose whether saved statuses appear in Journal as dots, a tinted day, both, or neither.">
-            <USelect :model-value="preferences.journalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
+            <USelect :model-value="preferences.mobileJournalCardStatusColoringMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal status display" @update:model-value="updateColoring" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow v-if="journalCardUsesTint" title="Tint source" description="Choose which status group colors tinted days in Journal and the journal card on Today.">
             <USelect v-if="tintSourceItems.length" :model-value="tintSourceModel" :items="tintSourceItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Journal tint source" @update:model-value="updateTintSource" />
@@ -339,9 +346,11 @@ onMounted(() => {
           </MobileSettingsControlRow>
         </MobileRowGroup>
         <section class="space-y-1.5">
-          <div class="flex min-h-7 items-center justify-center gap-1">
-            <p class="mobile-section-label !mb-0">Status groups</p>
-            <MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
+          <div class="flex min-h-7 justify-center">
+            <MobileSettingsLabelWithInfo>
+              <p class="mobile-settings-label-with-info__text mobile-section-label !mb-0"><span>Status groups</span></p>
+              <MobileSettingsInfoButton plain text="Enable, reorder, and edit the statuses available when logging a day in Journal or Today." label="About status groups" />
+            </MobileSettingsLabelWithInfo>
           </div>
           <div ref="statusListEl" class="mobile-group">
             <div v-for="series in statusSeriesOrder" :key="series.id" class="mobile-reorder-row flex min-h-[62px] items-center gap-2 border-b border-[var(--mobile-ledger-divider)] px-2.5 py-2 last:border-b-0" :data-mobile-reorder-id="series.id" :data-dragging="statusReorder.activeId.value === series.id">
@@ -402,8 +411,11 @@ onMounted(() => {
 
       <template v-else-if="section === 'story'">
         <MobileRowGroup label="Display">
-          <MobileSettingsControlRow title="Show life progress" description="Show the life progress bar in My Story. Phase and memory counts remain visible.">
-            <USwitch :model-value="preferences.storyShowStats.value" aria-label="Show life progress" @update:model-value="commit(() => preferences.setStoryShowStats(Boolean($event)))" />
+          <MobileSettingsControlRow title="Card accents" description="Show category color as a dot, a soft card tint, or not at all.">
+            <USelect :model-value="preferences.storyCardAccentMode.value" :items="coloringItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-28 max-w-full" aria-label="Story card accents" @update:model-value="updateStoryAccent" />
+          </MobileSettingsControlRow>
+          <MobileSettingsControlRow title="Header progress" description="Choose what the thin line under the My Story header tracks. Select None to hide the line.">
+            <USelect :model-value="preferences.mobileStoryProgressMode.value" :items="storyProgressItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="My Story header progress" @update:model-value="updateStoryProgressMode" />
           </MobileSettingsControlRow>
           <MobileSettingsControlRow title="Show descriptions" description="Choose which event and phase cards show description previews in My Story.">
             <USelect :model-value="preferences.storyDescriptionDisplayMode.value" :items="descriptionItems" value-key="value" label-key="label" size="sm" :content="mobileSelectContent" class="w-36 max-w-full" aria-label="Story descriptions" @update:model-value="updateDescriptions" />
@@ -474,9 +486,8 @@ onMounted(() => {
           <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
         </template>
       </template>
-    </div>
+      </div>
     </MobileScrollSurface>
-
     <MobileConfirmDialog v-model:open="resetConfirmOpen" title="Reset status groups?" description="Preset status groups will be restored. Custom statuses are removed from existing journal entries." confirm-label="Reset" confirm-icon="i-lucide-rotate-ccw" @confirm="statusSettings.reset().then(() => { resetConfirmOpen = false })" />
     <MobileConfirmDialog v-model:open="deleteConfirmOpen" :title="statusSettings.pendingDelete.value?.kind === 'group' ? 'Delete status group?' : 'Delete status option?'" :description="statusDeleteDescription" @confirm="statusSettings.confirmDelete()" />
     <MobileConfirmDialog v-model:open="birthDateConfirmOpen" title="Change birth date?" description="This re-anchors your My Story timeline without deleting existing memories." confirm-label="Save changes" confirm-icon="i-lucide-check" confirm-color="primary" :loading="profileSaving" @confirm="saveProfile(true)" />

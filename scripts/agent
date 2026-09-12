@@ -372,7 +372,7 @@ EOF
 You are the Worker in isolated clone slot $slot.
 
 ## Assignment
-- Read \`STRUCTURE.md\` once, then follow \`AGENTS.override.md\` and the ticket.
+- Read \`STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\` and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries.
 - Ticket (read before editing): $ticket_file
 - Execution mode: $execution_mode
 $execution_guidance
@@ -961,7 +961,7 @@ cmd_start() {
       cat <<EOF
 You are the Worker for ticket $tid.
 
-Read \`STRUCTURE.md\` once, then follow \`AGENTS.override.md\`, the worker override, and the ticket:
+Read \`STRUCTURE.md\` once as a navigation map, then follow \`AGENTS.override.md\`, the worker override, and the ticket. Update the map only if implementation changes architectural ownership, routing, or persistence boundaries:
 
 $ticket_file
 

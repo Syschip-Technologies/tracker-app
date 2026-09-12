@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { appIcons } from '~/utils/appIcons'
 import { useTodayDateParts } from '~/composables/useTodayState';
 
 const route = useRoute();
@@ -406,7 +407,7 @@ const journalControlsStyle = computed(() => ({
           :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
           :ui="{ content: 'w-auto rounded-sm bg-[var(--app-sidebar-bg)] ring ring-default shadow-md' }"
         >
-          <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
+          <UButton variant="ghost" color="neutral" :icon="appIcons.more" size="sm" />
           <template #content>
             <div class="inline-grid w-max min-w-0 grid-cols-1 gap-0.5 p-2">
               <div :class="menuStaticRowClass">
@@ -445,7 +446,7 @@ const journalControlsStyle = computed(() => ({
                 size="md"
                 @click="openOptionsModal"
               >
-                <UIcon name="i-lucide-settings-2" :class="menuIconClass" />
+                <UIcon :name="appIcons.settings" :class="menuIconClass" />
                 <span class="text-sm font-medium">Settings</span>
               </UButton>
               <UButton

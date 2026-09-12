@@ -16,7 +16,7 @@ const { content: tooltipContent } = useMobileFloatingContent({
 </script>
 
 <template>
-  <span class="inline-flex shrink-0">
+  <span class="mobile-settings-info-button inline-flex shrink-0">
     <UTooltip
       v-model:open="open"
       :content="tooltipContent"

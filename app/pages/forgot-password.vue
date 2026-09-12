@@ -90,7 +90,7 @@ const sendResetLink = async () => {
             autocomplete="email"
             placeholder="you@example.com"
             size="xl"
-            class="w-full [&_[data-slot=base]]:min-h-12 [&_[data-slot=base]]:rounded-xl [&_[data-slot=base]]:bg-[var(--auth-surface)] [&_[data-slot=base]]:text-[var(--auth-text)]"
+            class="w-full [&_input[data-slot=base]]:min-h-12 [&_input[data-slot=base]]:rounded-xl [&_input[data-slot=base]]:bg-[var(--auth-surface)] [&_input[data-slot=base]]:text-[var(--auth-text)]"
             :disabled="loading"
           />
         </UFormField>

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 import { formatHabitPeriodLabel } from '~/utils/habitPeriodDateDisplay';
+import { HABIT_RESOLUTION_FILL_MS, type HabitResolutionMotion } from '~/types/habitMotion';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -12,6 +14,7 @@ const props = defineProps<{
   usePartialFill?: boolean;
   deleting?: boolean;
   example?: boolean;
+  resolutionMotion?: HabitResolutionMotion;
 }>();
 
 const emit = defineEmits<{
@@ -20,6 +23,7 @@ const emit = defineEmits<{
   edit: [habitId: string];
   delete: [habitId: string];
   clearExample: [];
+  resolutionFinished: [token: number];
 }>();
 
 const cardClass = computed(() => {
@@ -117,8 +121,6 @@ const headerActionsClass = computed(() => (
   showStreak.value ? 'habit-card-header__actions--with-streak' : 'habit-card-header__actions--menu-only'
 ));
 
-const isCompletedHabit = computed(() => props.summary.sectionKey === 'completed');
-
 const centerWellClass = computed(() => (
   headerTwoRows.value
     ? 'py-1.5 translate-y-0'
@@ -137,7 +139,7 @@ function updateHeaderLayout() {
   const titleMeasure = headerTitleMeasureEl.value;
   if (!headerEl.value || !titleSlot || !titleMeasure) return;
 
-  const titleSafetyBuffer = isCompletedHabit.value ? 22 : 2;
+  const titleSafetyBuffer = 2;
   const oneLineTitleFits = titleMeasure.scrollWidth <= titleSlot.clientWidth - titleSafetyBuffer;
   const shouldUseTwoRows = !oneLineTitleFits;
 
@@ -367,6 +369,14 @@ const cardFillRatio = computed(() => {
   return Math.max(0, Math.min(1, ratio));
 });
 
+const activeResolutionMotion = computed(() => {
+  const motion = props.resolutionMotion;
+  if (!motion) return null;
+  const history = activeHistoryItem.value;
+  if (history && (motion.dateKey < history.startDate || motion.dateKey > history.endDate)) return null;
+  return motion;
+});
+
 const cardFillIsFull = computed(() => {
   const ring = activeProgress.value.ring;
   if (ring.tone === 'success' && fillDirection.value !== 'at-most') {
@@ -377,17 +387,32 @@ const cardFillIsFull = computed(() => {
 
 const cardFillStyle = computed(() => {
   const heightPercent = Math.round(cardFillRatio.value * 100);
+  const motion = activeResolutionMotion.value;
+  const animationStyle = motion
+    ? {
+        '--habit-resolution-fill-from': `${Math.max(0, Math.min(100, motion.fromProgress))}%`,
+        '--habit-resolution-fill-to': `${heightPercent}%`,
+        '--habit-resolution-fill-duration': `${HABIT_RESOLUTION_FILL_MS}ms`
+      }
+    : {};
 
   if (heightPercent <= 0) {
-    return { height: '0%' } as const;
+    return { ...animationStyle, height: '0%' } as const;
   }
   const isFullFill = cardFillIsFull.value;
   return {
+    ...animationStyle,
     height: isFullFill ? '100%' : `${heightPercent}%`,
     borderTopLeftRadius: isFullFill ? '0' : '0.5rem',
     borderTopRightRadius: isFullFill ? '0' : '0.5rem'
   } as const;
 });
+
+function finishResolution(event: AnimationEvent) {
+  const motion = activeResolutionMotion.value;
+  if (!motion || event.animationName !== 'habitCardResolutionFill' || motion.outcome !== 'progress') return;
+  emit('resolutionFinished', motion.token);
+}
 
 const cardFillSvgFill = computed(() => {
   const tone = activeProgress.value.ring.tone;
@@ -557,10 +582,18 @@ const activeSingleDayChipClass = computed(() => {
       body: 'p-0 -m-1',
     }"
   >
+    <HabitResolutionOutline
+      v-if="activeResolutionMotion && activeResolutionMotion.outcome !== 'progress'"
+      :motion="activeResolutionMotion"
+      @finished="emit('resolutionFinished', $event)"
+    />
     <div
+      :key="activeResolutionMotion?.token ?? 'steady'"
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 bottom-0 z-0 overflow-hidden opacity-100"
+      :class="{ 'habit-card-fill--feedback': activeResolutionMotion }"
       :style="cardFillStyle"
+      @animationend="finishResolution"
     >
       <svg
         class="block h-full w-full"
@@ -611,22 +644,16 @@ const activeSingleDayChipClass = computed(() => {
                 </div>
               </template>
 
-              <div class="inline-flex min-w-0 max-w-full items-center gap-1.5">
+              <div class="inline-flex min-w-0 max-w-full items-center">
                 <h2 class="habit-title min-w-0 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
                   {{ summary.title }}
                 </h2>
-                <UIcon
-                  v-if="isCompletedHabit"
-                  name="i-solar-check-circle-bold"
-                  class="size-5 ml-1.5 shrink-0 text-green-500 dark:text-green-200"
-                  aria-label="Completed"
-                />
               </div>
             </UTooltip>
 
             <div
               v-else
-              class="inline-flex min-w-0 max-w-full flex-1 items-center gap-1.5"
+              class="inline-flex min-w-0 max-w-full flex-1 items-center"
             >
               <h2
                 class="habit-title min-w-0 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
@@ -634,12 +661,6 @@ const activeSingleDayChipClass = computed(() => {
               >
                 {{ summary.title }}
               </h2>
-              <UIcon
-                v-if="isCompletedHabit"
-                name="i-solar-check-circle-bold"
-                class="size-5 shrink-0 text-green-500 dark:text-green-200"
-                aria-label="Completed"
-              />
             </div>
 	          </div>
 	
@@ -661,7 +682,7 @@ const activeSingleDayChipClass = computed(() => {
             :ui="menuUi"
           >
             <UButton
-              icon="i-lucide-ellipsis-vertical"
+              :icon="appIcons.more"
               color="neutral"
               variant="ghost"
               size="xs"
@@ -945,6 +966,15 @@ const activeSingleDayChipClass = computed(() => {
   container-type: inline-size;
 }
 
+.habit-card-fill--feedback {
+  animation: habitCardResolutionFill var(--habit-resolution-fill-duration) cubic-bezier(.2,.8,.2,1) both;
+}
+
+@keyframes habitCardResolutionFill {
+  from { height: var(--habit-resolution-fill-from); }
+  to { height: var(--habit-resolution-fill-to); }
+}
+
 .habit-card-header {
   position: relative;
   display: grid;
@@ -1033,6 +1063,10 @@ const activeSingleDayChipClass = computed(() => {
     transform: translateY(0);
     opacity: 1;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .habit-card-fill--feedback { animation: none; }
 }
 
 .habit-title {

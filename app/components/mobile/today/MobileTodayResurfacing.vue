@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
-import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home'
+import { getResurfacingExclusionIdentity, type ResurfacingCardPayload, type ResurfacingMedia } from '~~/lib/domain/home'
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt'
 import { resolveHomeResurfacingAccent } from '~/utils/homeAccent'
 import { resolveHomeResurfacingTheme } from '~/utils/homeResurfacingTheme'
@@ -13,14 +13,17 @@ import { isCapacitorNativeRuntime } from '~/utils/capacitorRuntime'
 const props = withDefaults(defineProps<{
   card: ResurfacingCardPayload
   example?: boolean
+  suppressing?: boolean
 }>(), {
-  example: false
+  example: false,
+  suppressing: false
 })
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload]
   seen: [card: ResurfacingCardPayload]
   hideExample: []
+  suppress: [card: ResurfacingCardPayload, action: 'dismiss' | 'never']
 }>()
 
 const cardMediaIndex = ref(0)
@@ -34,6 +37,8 @@ const slideshowOpen = ref(false)
 const slideshowIndex = ref(0)
 const exportingCard = ref(false)
 const sharing = ref(false)
+const suppressionSheetOpen = ref(false)
+const neverResurfaceConfirmOpen = ref(false)
 const downloadConfirmation = ref(false)
 const journalQuoteElement = ref<HTMLElement | null>(null)
 const displayedJournalQuote = ref('')
@@ -86,6 +91,24 @@ const exportFileName = computed(() => {
   return `from-your-journey-${sourcePart}-${datePart}.png`
 })
 const cardImageBusy = computed(() => exportingCard.value || sharing.value)
+const canPermanentlyExclude = computed(() => Boolean(
+  getResurfacingExclusionIdentity(props.card.sourceKind, props.card.sourceId)
+))
+
+function suppressForToday() {
+  suppressionSheetOpen.value = false
+  emit('suppress', props.card, 'dismiss')
+}
+
+function requestPermanentSuppression() {
+  suppressionSheetOpen.value = false
+  neverResurfaceConfirmOpen.value = true
+}
+
+function confirmPermanentSuppression() {
+  neverResurfaceConfirmOpen.value = false
+  emit('suppress', props.card, 'never')
+}
 
 const slideshowItems = computed(() => mediaItems.value.map((item) => ({
   id: item.mediaId,
@@ -366,17 +389,27 @@ onBeforeUnmount(() => {
       </template>
 
       <template #action>
-        <button
-          v-if="!props.example"
-          type="button"
-          class="inline-flex size-10 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
-          :aria-label="sourceActionLabel"
-          :title="sourceActionLabel"
-          data-export-ignore="true"
-          @click="emit('openSource', card)"
-        >
-          <UIcon name="i-lucide-arrow-up-right" class="size-5" />
-        </button>
+        <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
+          <button
+            type="button"
+            class="inline-flex size-9 items-center justify-center rounded-lg text-[var(--mobile-ledger-text)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+            :disabled="props.suppressing"
+            aria-label="Resurfacing options"
+            title="Resurfacing options"
+            @click="suppressionSheetOpen = true"
+          >
+            <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-trash-2'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
+          </button>
+          <button
+            type="button"
+            class="inline-flex size-9 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+            :aria-label="sourceActionLabel"
+            :title="sourceActionLabel"
+            @click="emit('openSource', card)"
+          >
+            <UIcon name="i-lucide-arrow-up-right" class="size-5" />
+          </button>
+        </div>
       </template>
 
       <article class="mobile-today-resurfacing-content">
@@ -514,9 +547,7 @@ onBeforeUnmount(() => {
 
         <p v-if="isMediaDay && mediaCaption" class="mobile-today-resurfacing-caption line-clamp-3">{{ mediaCaption }}</p>
         <div class="mobile-today-resurfacing-export-brand" aria-hidden="true">
-          <span>Made with</span>
-          <img src="/icon-192.png" alt="" width="192" height="192">
-          <strong>All My Days</strong>
+          <AppExportBrand class="w-full" />
         </div>
       </article>
     </MobileLedgerCard>
@@ -554,6 +585,44 @@ onBeforeUnmount(() => {
     mobile
     title="From Your Journey"
     description="Browse media from this memory."
+  />
+
+  <MobileBottomSheet
+    v-model:open="suppressionSheetOpen"
+    title="Resurfacing options"
+    description="Choose what should happen to this memory card."
+    header-tone="ledger"
+    roomy-bottom
+  >
+    <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)]">
+      <MobileActionRow
+        title="Dismiss for today"
+        description="Hide this card until tomorrow."
+        icon="i-lucide-eye-off"
+        :disabled="props.suppressing"
+        @click="suppressForToday"
+      />
+      <MobileActionRow
+        v-if="canPermanentlyExclude"
+        class="border-t border-[color:var(--mobile-ledger-divider)]"
+        title="Never resurface this memory"
+        description="Keep it in your archive, but never show it here again."
+        icon="i-lucide-ban"
+        destructive
+        :disabled="props.suppressing"
+        @click="requestPermanentSuppression"
+      />
+    </div>
+  </MobileBottomSheet>
+
+  <MobileConfirmDialog
+    v-model:open="neverResurfaceConfirmOpen"
+    title="Never show this memory again?"
+    description="It will stay in your journal or My Story, but it will no longer appear in From Your Journey."
+    confirm-label="Never resurface"
+    confirm-icon="i-lucide-ban"
+    :loading="props.suppressing"
+    @confirm="confirmPermanentSuppression"
   />
 </template>
 

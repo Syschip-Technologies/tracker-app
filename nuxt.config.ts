@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { appIcons } from './app/utils/appIcons'
 import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
 
 const isLocalDev =
@@ -249,6 +250,7 @@ export default defineNuxtConfig({
     clientBundle: {
       scan: false,
       icons: [
+        ...new Set(Object.values(appIcons).map(icon => icon.replace('i-lucide-', 'lucide:'))),
         'ion:footsteps',
         'lucide:arrow-right',
         'lucide:calendar',
@@ -261,6 +263,8 @@ export default defineNuxtConfig({
         'lucide:house',
         'lucide:layout-panel-top',
         'lucide:log-out',
+        'lucide:list-chevrons-down-up',
+        'lucide:list-chevrons-up-down',
         'lucide:menu',
         'lucide:moon-star',
         'lucide:more-vertical',
@@ -268,6 +272,7 @@ export default defineNuxtConfig({
         'lucide:palette',
         'lucide:panel-right-close',
         'lucide:panel-right-open',
+        'ph:intersection-duotone',
         'lucide:pin',
         'lucide:pencil-line',
         'lucide:plus-circle',
@@ -327,13 +332,13 @@ export default defineNuxtConfig({
       {
         name: 'IBM Plex Sans',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
         name: 'Figtree',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
@@ -351,7 +356,7 @@ export default defineNuxtConfig({
       {
         name: 'Inter',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {

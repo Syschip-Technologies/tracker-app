@@ -135,15 +135,6 @@ onBeforeUnmount(() => {
       </div>
 
       <UButton
-        icon="i-lucide-search"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
-        aria-label="Search journal"
-        @click="emit('search')"
-      />
-      <UButton
         :icon="props.sortOrder === 'desc' ? 'i-lucide-arrow-down-wide-narrow' : 'i-lucide-arrow-up-narrow-wide'"
         size="sm"
         color="neutral"
@@ -151,6 +142,15 @@ onBeforeUnmount(() => {
         class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
         :aria-label="props.sortOrder === 'desc' ? 'Show oldest first' : 'Show newest first'"
         @click="emit('update:sortOrder', props.sortOrder === 'desc' ? 'asc' : 'desc')"
+      />
+      <UButton
+        icon="i-lucide-search"
+        size="sm"
+        color="neutral"
+        variant="soft"
+        class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
+        aria-label="Search journal"
+        @click="emit('search')"
       />
       <UButton
         :icon="alternateView.icon"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod';
-import { authErrorAlertClass, authErrorToneClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
+import { authErrorAlertClass, authErrorToneClass, authLinkButtonClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
   layout: false
@@ -131,7 +131,7 @@ const isRecoveryFlow = computed(() =>
 );
 const isOAuthFlow = computed(() => !!route.query.code && !isRecoveryFlow.value);
 // Detect popup context: explicit flag from OAuth redirect or having a window.opener
-const isPopup = ref(false)
+const isPopup = ref(route.query.popup === '1')
 const recoveryRedirectTarget = computed(() =>
   (route.query.redirectTo as string) || '/update-password'
 );
@@ -153,7 +153,7 @@ const trackSignupCompleted = (userId: string | null | undefined) => {
 };
 
 // State management
-const isProcessing = ref(false);
+const isProcessing = ref(isFromLink.value);
 const isVerified = ref(false);
 const email = ref('');
 const otpDigits = ref<number[]>([]);
@@ -167,6 +167,7 @@ let lastSubmittedOtp = '';
 
 // Display error - use authError from composable
 const displayError = computed(() => authError.value?.message || '');
+const verificationPending = computed(() => isProcessing.value || (!isVerified.value && !displayError.value));
 
 // OTP validation schema
 const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be 6 digits');
@@ -426,7 +427,9 @@ onMounted(async () => {
   checkUrlErrors('verification');
 
   if (authError.value?.message) {
+    isProcessing.value = false;
     await notifyPopupAndClose('error', authError.value.message);
+    return;
   }
 
   // Get email from sessionStorage (set during signup)
@@ -494,7 +497,7 @@ onUnmounted(() => {
     @back="goToSignUp"
   >
     <template v-if="isFromSignup" #leading>
-      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[color:var(--auth-primary)]">
+      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[var(--auth-primary-text)]">
         <UIcon name="i-lucide-mail" class="size-6" />
       </div>
     </template>
@@ -557,9 +560,9 @@ onUnmounted(() => {
             <span v-if="resendSeconds > 0">Resend available in 0:{{ String(resendSeconds).padStart(2, '0') }}</span>
             <UButton
               v-else
-              color="primary"
+              color="neutral"
               variant="link"
-              class="min-h-11"
+              :class="['min-h-11', authLinkButtonClass]"
               :loading="resendLoading"
               @click="resendVerification"
             >
@@ -576,16 +579,16 @@ onUnmounted(() => {
 
     <AuthCard v-else-if="isFromLink">
       <div class="flex flex-col items-center py-7 text-center">
-        <UIcon v-if="isProcessing" name="i-lucide-loader-circle" class="size-8 animate-spin text-[color:var(--auth-primary)]" />
+        <UIcon v-if="verificationPending" name="i-lucide-loader-circle" class="size-8 animate-spin text-[var(--auth-primary)]" />
         <div v-else-if="isVerified" class="grid size-14 place-items-center rounded-full" :class="authSuccessToneClass">
           <UIcon name="i-lucide-check" class="size-7" />
         </div>
-        <div v-else class="grid size-14 place-items-center rounded-full" :class="authErrorToneClass">
+        <div v-else-if="displayError" class="grid size-14 place-items-center rounded-full" :class="authErrorToneClass">
           <UIcon name="i-lucide-x" class="size-7" />
         </div>
 
         <p class="mt-4 text-sm leading-relaxed text-[color:var(--auth-text-muted)]">
-          {{ isProcessing ? 'Please wait while we securely confirm your link.' : isVerified ? 'Your email is confirmed. Opening your journal…' : displayError }}
+          {{ verificationPending ? 'Please wait while we securely confirm your link.' : isVerified ? 'Your email is confirmed. Opening your journal…' : displayError }}
         </p>
         <UButton v-if="displayError" block color="primary" variant="solid" size="xl" class="mt-5" :class="authPrimaryButtonClass" @click="goToLogin">
           Return to sign in

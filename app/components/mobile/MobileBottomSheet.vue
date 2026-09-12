@@ -12,12 +12,16 @@ const props = withDefaults(defineProps<{
   layer?: number
   avoidTabBar?: boolean
   headerTone?: 'surface' | 'ledger'
+  bodyTone?: 'card' | 'page'
+  centerTitle?: boolean
   roomyBottom?: boolean
 }>(), {
   dismissible: true,
   layer: 100,
   avoidTabBar: true,
   headerTone: 'surface',
+  bodyTone: 'card',
+  centerTitle: false,
   roomyBottom: false
 })
 
@@ -115,9 +119,12 @@ const sheetUi = computed(() => {
     : props.avoidTabBar
       ? '!bottom-[calc(var(--mobile-tabbar-height)+var(--mobile-tabbar-overhang)+var(--mobile-home-indicator-height)+var(--native-safe-area-bottom))] !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
       : '!bottom-0 !top-auto h-auto rounded-b-none rounded-t-[var(--mobile-sheet-radius)]'
+  const bgClass = props.bodyTone === 'page'
+    ? 'bg-[color:var(--mobile-ledger-page)]'
+    : 'bg-[color:var(--mobile-ledger-card)]'
   return {
     overlay: `bg-[color:var(--mobile-dim-overlay)] backdrop-blur-[2px] ${zIndex.overlay}`,
-    content: `!fixed !left-0 !right-0 !m-0 w-full max-w-none !translate-x-0 !translate-y-0 overflow-hidden mobile-surface-boundary-top bg-[color:var(--mobile-ledger-card)] p-0 sm:max-w-none ${position} ${keyboardVisible.value ? '' : sheetMaxHeightClass.value} ${zIndex.content}`
+    content: `!fixed !left-0 !right-0 !m-0 w-full min-w-0 max-w-full !translate-x-0 !translate-y-0 overflow-hidden mobile-surface-boundary-top ${bgClass} p-0 sm:max-w-none ${position} ${keyboardVisible.value ? '' : sheetMaxHeightClass.value} ${zIndex.content}`
   }
 })
 </script>
@@ -136,7 +143,7 @@ const sheetUi = computed(() => {
     <template #content>
       <div
         ref="gestureSurface"
-        class="flex h-full w-full min-h-0 flex-col"
+        class="flex h-full w-full min-h-0 min-w-0 max-w-full flex-col overflow-x-clip"
         :class="[
           keyboardVisible ? '' : sheetMaxHeightClass,
           gestureDirection ? 'transition-none' : 'transition-transform duration-200 ease-out motion-reduce:transition-none'
@@ -147,7 +154,7 @@ const sheetUi = computed(() => {
         ]"
       >
         <div
-          class="shrink-0"
+          class="w-full min-w-0 max-w-full shrink-0"
           :class="props.headerTone === 'ledger' ? 'border-b border-[color:var(--mobile-ledger-header-border)] bg-[var(--mobile-ledger-header)] text-[color:var(--mobile-ledger-header-text)] shadow-[var(--mobile-ledger-header-shadow)]' : ''"
         >
           <div class="pt-2">
@@ -159,32 +166,44 @@ const sheetUi = computed(() => {
           </div>
           <div
             v-if="props.title || props.description || $slots.actions"
-            class="relative px-[var(--mobile-page-x)] pb-3 pt-2"
+            class="relative w-full min-w-0 max-w-full px-[var(--mobile-page-x)] pb-3 pt-2"
           >
-            <div class="flex min-h-9 items-center gap-3">
-              <div class="min-w-0 flex-1">
+            <div class="flex min-h-9 items-center gap-3" :class="props.centerTitle ? 'justify-center' : ''">
+              <div class="min-w-0 flex-1" :class="props.centerTitle ? 'text-center' : ''">
                 <h2
                   v-if="props.title"
                   class="font-display text-base font-extrabold"
-                  :class="props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-text)]' : 'text-[color:var(--mobile-ledger-heading)]'"
+                  :class="[
+                    props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-text)]' : 'text-[color:var(--mobile-ledger-heading)]',
+                    props.centerTitle ? 'text-center' : ''
+                  ]"
                 >
                   {{ props.title }}
                 </h2>
                 <p
                   v-if="props.description"
                   class="mt-1 text-sm"
-                  :class="props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-muted)]' : 'text-[color:var(--mobile-ledger-text)]'"
+                  :class="[
+                    props.headerTone === 'ledger' ? 'text-[color:var(--mobile-ledger-header-muted)]' : 'text-[color:var(--mobile-ledger-text)]',
+                    props.centerTitle ? 'text-center' : ''
+                  ]"
                 >
                   {{ props.description }}
                 </p>
               </div>
-              <div v-if="$slots.actions" class="shrink-0"><slot name="actions" /></div>
+              <div
+                v-if="$slots.actions"
+                class="shrink-0"
+                :class="props.centerTitle ? 'absolute right-[var(--mobile-page-x)] top-1/2 -translate-y-1/2' : ''"
+              >
+                <slot name="actions" />
+              </div>
             </div>
           </div>
         </div>
-        <div class="relative min-h-0 flex-1">
+        <div class="relative w-full min-h-0 min-w-0 max-w-full flex-1">
           <div
-            class="mobile-bottom-sheet-scroll h-full min-h-0 overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
+            class="mobile-bottom-sheet-scroll h-full w-full min-h-0 min-w-0 max-w-full overflow-x-clip overflow-y-auto px-[var(--mobile-page-x)] text-[color:var(--mobile-ledger-text)]"
             :class="$slots.footer
               ? (props.roomyBottom ? 'pb-3' : 'pb-4')
               : (props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]' : 'pb-[max(1rem,var(--native-safe-area-bottom))]')"
@@ -194,7 +213,7 @@ const sheetUi = computed(() => {
         </div>
         <div
           v-if="$slots.footer"
-          class="mobile-surface-footer shrink-0 px-[var(--mobile-page-x)] pt-3 text-[color:var(--mobile-ledger-text)]"
+          class="mobile-surface-footer w-full min-w-0 max-w-full shrink-0 px-[var(--mobile-page-x)] pt-3 text-[color:var(--mobile-ledger-text)]"
           :class="props.roomyBottom ? 'pb-[max(1.5rem,calc(var(--native-safe-area-bottom)+0.75rem))]' : 'pb-[max(1rem,var(--native-safe-area-bottom))]'"
         >
           <slot name="footer" />

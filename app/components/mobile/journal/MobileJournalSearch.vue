@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons'
 import { countJournalSnippetMatches, parseJournalSnippetSegments } from '~/utils/journalSearchSnippet'
 import { JOURNAL_SEARCH_MIN_CHARS } from '~~/lib/constants/search'
 import type { JournalSearchResult } from '~/composables/useJournalSearch'
@@ -98,13 +99,13 @@ const formatDate = (dateKey: string) => new Intl.DateTimeFormat(undefined, {
                 <time class="text-[10px] font-extrabold uppercase tracking-wide text-primary">{{ formatDate(result.date) }}</time>
                 <UIcon
                   v-if="(result.mediaCount ?? 0) > 0"
-                  name="i-lucide-camera"
+                  :name="appIcons.media"
                   class="size-3 shrink-0 text-primary"
                   aria-hidden="true"
                 />
                 <UIcon
                   v-if="result.hasJournalEntry"
-                  name="i-lucide-notebook-pen"
+                  :name="appIcons.journal"
                   class="size-3 shrink-0 text-primary"
                   aria-hidden="true"
                 />

@@ -2,7 +2,7 @@
 import type { CSSProperties } from 'vue';
 import type { StoryEvent, StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
 import { storyCategoryColorKey } from '~~/lib/domain/story';
-import type { StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
+import type { StoryCardAccentMode, StoryDescriptionDisplayMode } from '~~/lib/domain/userPreferences';
 import {
   buildStoryTimelineRows,
   buildStoryTimelineSections,
@@ -138,6 +138,7 @@ type EventMediaPreviewPlan = {
 type StoryDecadeMarkerLayout = {
   id: string;
   label: string;
+  kind: 'decade' | 'birth';
   sectionKey: string;
   left: number;
   top: number;
@@ -224,6 +225,7 @@ const props = defineProps<{
   phases: StoryPhase[];
   events: StoryEvent[];
   descriptionDisplayMode: StoryDescriptionDisplayMode;
+  cardAccentMode: StoryCardAccentMode;
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
   sectionMode: StorySectionMode;
@@ -248,6 +250,9 @@ const showEventDescriptions = computed(() => (
 const showPhaseDescriptions = computed(() => (
   props.descriptionDisplayMode === 'both' || props.descriptionDisplayMode === 'phases'
 ));
+const showCardDots = computed(() => props.cardAccentMode === 'dots');
+const showCardTint = computed(() => props.cardAccentMode === 'tint');
+const showNeutralCardSurface = computed(() => props.cardAccentMode === 'none');
 
 const EVENT_ROW_HEIGHT = 248;
 const MARKER_ROW_HEIGHT = 92;
@@ -796,7 +801,15 @@ const leftCardMaxLeftPx = (width: number) => centerlineX.value - spineOuterGapPx
 const rightCardMinLeftPx = () => centerlineX.value + spineOuterGapPx.value;
 const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
   return sectionLayouts.value.flatMap((layout) => {
-    const label = props.sectionMode === 'age' ? `Age ${layout.section.label}` : layout.section.label;
+    const isBirthBoundary = layout.section.startDate === props.birthDate;
+    const isDecadeBoundary = props.sectionMode !== 'calendar'
+      || (layout.section.startYear % 10 === 0 && layout.section.startDate === `${layout.section.startYear}-01-01`);
+    if (!isBirthBoundary && !isDecadeBoundary) return [];
+
+    const kind = isBirthBoundary ? 'birth' : 'decade';
+    const label = kind === 'birth'
+      ? `Birth · ${props.birthDate.slice(0, 4)}`
+      : props.sectionMode === 'age' ? `Age ${layout.section.label}` : layout.section.label;
     const y = Math.round(layout.axisBottom);
     const lineEndX = centerlineX.value + (STORY_RIBBON_BAND_THICKNESS_PX / 2);
     const left = Math.max(storyFieldLeftPx.value + 2, Math.round(lineEndX - DECADE_MARKER_WIDTH_PX));
@@ -807,6 +820,7 @@ const decadeMarkerLayouts = computed<StoryDecadeMarkerLayout[]>(() => {
     return [{
       id: `decade-marker-${layout.section.key}`,
       label,
+      kind,
       sectionKey: layout.section.key,
       left,
       top,
@@ -1695,30 +1709,32 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     left: `${marker.cardLeft}px`,
     top: `${marker.cardTop}px`,
     width: `${marker.cardWidth}px`,
-    borderColor: 'transparent',
-    background: 'var(--story-event-card-body-bg)',
+    border: showNeutralCardSurface.value ? '1px solid var(--ui-border)' : 'none',
+    background: showCardTint.value ? 'var(--story-event-card-body-bg)' : 'var(--ui-bg-elevated)',
     boxShadow: active
       ? `0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
-      : 'none',
+      : showNeutralCardSurface.value ? 'var(--story-event-card-shadow)' : 'none',
     color: 'var(--story-phase-marker-text)'
   };
 };
 const phaseMarkerColorSurfaceStyle = (marker: PhaseStartMarkerLayout) => ({
-  background: 'var(--story-event-card-body-bg)',
-  '--story-event-card-local-divider': `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
+  background: showCardTint.value ? 'var(--story-event-card-body-bg)' : 'var(--ui-bg-elevated)',
+  '--story-event-card-local-divider': showCardTint.value
+    ? `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} var(--story-category-card-divider-tint), var(--story-event-card-divider))`
+    : 'var(--story-event-card-divider)'
 });
 const phaseMarkerColorOverlayStyle = (marker: PhaseStartMarkerLayout, options: { hoverReactive: boolean } = { hoverReactive: false }) => {
   const active = highlightedPhaseId.value === marker.phase.id;
   return {
     backgroundColor: phaseDisplayColor(marker.phase.id),
-    opacity: 'var(--story-category-card-overlay-opacity)',
+    opacity: showCardTint.value ? 'var(--story-category-card-overlay-opacity)' : '0',
     filter: options.hoverReactive && active ? 'var(--story-phase-hover-filter)' : undefined
   };
 };
 const eventCardTextSurfaceStyle = (event: StoryEvent) => {
-  if (!event.categoryId) {
+  if (!event.categoryId || !showCardTint.value) {
     return {
-      background: 'var(--story-event-card-body-bg)',
+      background: showCardTint.value ? 'var(--story-event-card-body-bg)' : 'var(--ui-bg-elevated)',
       '--story-event-card-local-title': 'var(--story-event-card-title)',
       '--story-event-card-local-muted': 'var(--story-event-card-muted)',
       '--story-event-card-local-kicker': 'var(--story-event-card-kicker)',
@@ -1746,7 +1762,7 @@ const eventTargetMarkerStyle = (event: StoryEvent) => ({
 const eventCardShellStyle = (eventId: string) => {
   const hovered = hoveredEventId.value === eventId;
   return {
-    border: 'none',
+    border: showNeutralCardSurface.value ? '1px solid var(--ui-border)' : 'none',
     boxShadow: hovered
       ? '0 0 0 1px var(--story-event-card-border-hover), var(--story-event-card-shadow)'
       : 'var(--story-event-card-shadow)'
@@ -1830,7 +1846,18 @@ const storyMediaCardWidth = (
   return clampNumber(preferredWidth, safeMinWidth, safeMaxWidth);
 };
 const eventMediaCardMinWidth = (event: StoryEvent) => {
-  if (!eventHasDescription(event)) return STORY_MEDIA_CARD_MIN_WIDTH_PX;
+  const title = event.title?.trim() ?? '';
+  const dateLabelText = eventDateLabel(event);
+  const titleAndDateWidth = Math.ceil(
+    (title.length * EVENT_CARD_TITLE_CHAR_WIDTH_PX)
+    + (dateLabelText.length * 7.5)
+    + EVENT_CARD_TEXT_HORIZONTAL_CHROME_PX
+    + 24 // gap and dot indicator
+  );
+
+  if (!eventHasDescription(event)) {
+    return clampNumber(titleAndDateWidth, STORY_MEDIA_CARD_MIN_WIDTH_PX, 360);
+  }
   const description = event.description?.trim() ?? '';
 
   const narrowDescriptionWidth = Math.max(
@@ -1842,9 +1869,11 @@ const eventMediaCardMinWidth = (event: StoryEvent) => {
     narrowDescriptionWidth,
     EVENT_CARD_DESCRIPTION_CHAR_WIDTH_PX
   );
-  return narrowLineCount > STORY_MEDIA_CARD_LONG_DESCRIPTION_LINE_THRESHOLD
+  const descMinWidth = narrowLineCount > STORY_MEDIA_CARD_LONG_DESCRIPTION_LINE_THRESHOLD
     ? STORY_MEDIA_CARD_LONG_DESCRIPTION_MIN_WIDTH_PX
     : STORY_MEDIA_CARD_MIN_WIDTH_PX;
+
+  return clampNumber(Math.max(titleAndDateWidth, descMinWidth), STORY_MEDIA_CARD_MIN_WIDTH_PX, 380);
 };
 const eventCardWidthForEvent = (event: StoryEvent) => {
   const mediaItems = eventMediaItems(event).filter((media) => eventMediaUrl(media));
@@ -2243,7 +2272,7 @@ watch(viewportDateKey, (dateKey) => {
       >
         <div class="absolute left-0 top-0 flex items-center gap-1.5">
           <UIcon
-            name="i-lucide-arrow-up"
+            :name="marker.kind === 'birth' ? 'i-lucide-circle-dot' : 'i-lucide-arrow-up'"
             class="h-4 w-4 shrink-0 text-[color:var(--story-decade-marker-text)]"
             aria-hidden="true"
           />
@@ -2448,7 +2477,13 @@ watch(viewportDateKey, (dateKey) => {
               :style="{ background: 'var(--story-event-card-local-divider)' }"
             />
             <div class="flex items-center justify-between gap-3">
-              <h3 class="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
+              <h3 class="min-w-0 flex-1 break-words text-[1.08rem] font-bold leading-[1.24] tracking-[-0.018em] text-[color:var(--story-event-card-local-title)]">
+                <span
+                  v-if="showCardDots && eventCategoryColor(layout.entry.event)"
+                  class="me-1.5 inline-block size-2 shrink-0 align-middle rounded-full"
+                  :style="{ backgroundColor: eventCategoryColor(layout.entry.event) || undefined }"
+                  aria-hidden="true"
+                />
                 <template
                   v-for="(segment, segmentIndex) in storyTitleSegments(layout.entry.event.title)"
                   :key="`event-title-${layout.entry.event.id}-${segmentIndex}`"
@@ -2457,7 +2492,7 @@ watch(viewportDateKey, (dateKey) => {
                   <UIcon
                     v-else
                     :name="segment.icon"
-                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0"
+                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0 align-middle"
                     :aria-label="segment.label"
                   />
                 </template>
@@ -2581,7 +2616,14 @@ watch(viewportDateKey, (dateKey) => {
               aria-hidden="true"
             />
             <div class="relative flex min-w-0 items-center justify-center">
-              <span class="inline-flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
+              <span class="min-w-0 break-words text-[1.06rem] font-semibold leading-[1.1] tracking-[-0.025em]">
+                <UIcon
+                  v-if="showCardDots"
+                  name="i-ph-intersection-duotone"
+                  class="me-1.5 inline-block size-3.5 shrink-0 align-middle"
+                  :style="{ color: phaseDisplayColor(marker.phase.id) }"
+                  aria-hidden="true"
+                />
                 <template
                   v-for="(segment, segmentIndex) in storyTitleSegments(marker.phase.title)"
                   :key="`phase-title-${marker.phase.id}-${segmentIndex}`"
@@ -2590,7 +2632,7 @@ watch(viewportDateKey, (dateKey) => {
                   <UIcon
                     v-else
                     :name="segment.icon"
-                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0"
+                    class="mt-[0.04em] h-[0.95em] w-[0.95em] shrink-0 align-middle"
                     :aria-label="segment.label"
                   />
                 </template>

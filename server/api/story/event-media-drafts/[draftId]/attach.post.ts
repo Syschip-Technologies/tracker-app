@@ -2,6 +2,7 @@ import { createError } from 'h3';
 import { z } from 'zod';
 import { attachEventDraftMediaToEvent, attachEventDraftMediaToPhase } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { invalidateStoryCaches } from '~~/server/utils/storyCache';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 
 const BodySchema = z.object({
@@ -25,5 +26,6 @@ export default defineEventHandler(async (event) => {
   const items = eventId
     ? await attachEventDraftMediaToEvent(userId, draftId, eventId)
     : await attachEventDraftMediaToPhase(userId, draftId, phaseId!);
+  await invalidateStoryCaches(userId);
   return { items };
 });

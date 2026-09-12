@@ -590,7 +590,7 @@ async function saveHabit() {
             <UInput v-model="title" maxlength="60" size="lg" class="w-full" placeholder="Drink water" @input="error = null" />
           </UFormField>
           <UFormField label="Description">
-            <UTextarea v-model="description" :rows="3" maxlength="240" class="w-full" placeholder="Optional notes…" />
+            <UTextarea v-model="description" size="lg" :rows="3" maxlength="240" class="w-full" placeholder="Optional notes…" />
           </UFormField>
         </div>
       </section>

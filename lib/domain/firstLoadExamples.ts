@@ -277,8 +277,10 @@ export function buildStoryExamplePhase(): StoryPhase {
     categoryId: 'relationships',
     colorKey: phase.colorKey,
     description: phase.description,
+    detailPromptDismissed: false,
     media: phase.media.map(toExampleStoryMediaItem),
     sortOrder: 0,
+    revision: 1,
     createdAt: EXAMPLE_CREATED_AT,
     updatedAt: EXAMPLE_CREATED_AT
   };
@@ -295,7 +297,9 @@ export function buildStoryExampleEvent(): StoryEvent {
     categoryId: 'travel',
     colorKey: event.colorKey,
     description: event.description,
+    detailPromptDismissed: false,
     media: event.media.map(toExampleStoryMediaItem),
+    revision: 1,
     createdAt: EXAMPLE_CREATED_AT,
     updatedAt: EXAMPLE_CREATED_AT
   };

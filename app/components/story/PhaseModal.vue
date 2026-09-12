@@ -2,13 +2,14 @@
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import type { StoryEventMediaItem, StoryPhase } from '~~/lib/domain/story';
-import { storyCategoryColorKey } from '~~/lib/domain/story';
+import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { projectStoryDate, storyDateInputSchema, storyDateValueFromProjection, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 import type { MediaKind } from '~~/lib/domain/media';
 import { MEDIA_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~~/app/utils/storyFormLimits';
+import { storySwatchColorValue } from '~~/app/utils/storyUi';
 import { todayKey } from '~/utils/dates';
 
 const appApi = useAppApi();
@@ -91,6 +92,7 @@ const colorKey = ref('violet');
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
+const exportPreviewOpen = ref(false);
 const lastAutoEndDate = ref<string | null>(null);
 let isApplyingAutoEndDate = false;
 const draftFiles = ref<DraftMediaFile[]>([]);
@@ -304,14 +306,14 @@ watch(
     phoneNowTick.value = Date.now();
 
     if (props.mode === 'edit' && props.phase) {
-      const phaseStartDate = clampDateKeyToToday(props.phase.startDate) || todayKey();
+      const phaseStartDate = dateKeySchema.safeParse(props.phase.startDate).success ? props.phase.startDate : todayKey();
       title.value = props.phase.title;
       startDate.value = phaseStartDate;
       startDatePrecision.value = props.phase.startDatePrecision;
       startDateApproximate.value = props.phase.startDateApproximate;
       startDateInput.value = { value: storyDateValueFromProjection(phaseStartDate, props.phase.startDatePrecision), precision: props.phase.startDatePrecision, approximate: props.phase.startDateApproximate };
       if (props.phase.endDate) {
-        endDate.value = clampDateKeyToToday(props.phase.endDate);
+        endDate.value = props.phase.endDate;
         endDatePrecision.value = props.phase.endDatePrecision ?? 'day';
         endDateApproximate.value = props.phase.endDateApproximate;
         endDateInput.value = { value: storyDateValueFromProjection(endDate.value, endDatePrecision.value), precision: endDatePrecision.value, approximate: endDateApproximate.value };
@@ -788,6 +790,7 @@ watch(endDateInput, (input) => {
 });
 
 watch(endDate, (value) => {
+  if (isApplyingPhaseState) return;
   const clampedValue = clampDateKeyToToday(value);
   if (clampedValue && clampedValue !== value) {
     endDate.value = clampedValue;
@@ -839,6 +842,29 @@ function buildPhasePayload(): PhaseFormPayload | null {
     description: description.value.trim() ? description.value.trim().slice(0, STORY_FORM_DESCRIPTION_MAX_LENGTH) : null
   };
 }
+
+const persistedPhaseSignature = computed(() => props.phase
+  ? phasePayloadSignature({
+      title: props.phase.title,
+      startDate: props.phase.startDate,
+      startDatePrecision: props.phase.startDatePrecision,
+      startDateApproximate: props.phase.startDateApproximate,
+      endDate: props.phase.endDate,
+      endDatePrecision: props.phase.endDatePrecision,
+      endDateApproximate: props.phase.endDateApproximate,
+      categoryId: props.phase.categoryId ?? null,
+      colorKey: storyCategoryColorKey(storyCategories.value, props.phase.categoryId, props.phase.colorKey),
+      description: props.phase.description?.trim() || null
+    })
+  : null);
+const exportHasUnsavedChanges = computed(() => props.mode === 'edit' && Boolean(
+  draftFiles.value.length
+  || phoneDraftMedia.value.length
+  || phasePayloadSignature(buildPhasePayload()) !== persistedPhaseSignature.value
+));
+const exportBlockedReason = computed(() => exportHasUnsavedChanges.value ? 'Save changes before downloading.' : 'Download story card');
+const exportCategory = computed(() => resolveStoryCategory(storyCategories.value, props.phase?.categoryId));
+const exportCategoryColor = computed(() => storySwatchColorValue(storyCategoryColorKey(storyCategories.value, props.phase?.categoryId, props.phase?.colorKey)));
 
 function emitPhaseSave(options: { close: boolean; includeMedia: boolean; mediaFiles?: File[] }) {
   const payload = buildPhasePayload();
@@ -975,7 +1001,14 @@ watch(
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Phase</p>
                     <h3 class="truncate text-base font-semibold text-default">{{ modalHeaderTitle }}</h3>
                   </div>
-                  <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close phase composer" @click="handleClose" />
+                  <div class="flex shrink-0 items-center gap-1">
+                    <UTooltip v-if="mode === 'edit' && phase" :text="exportBlockedReason">
+                      <span class="inline-flex">
+                        <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download phase card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
+                      </span>
+                    </UTooltip>
+                    <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close phase composer" @click="handleClose" />
+                  </div>
                 </div>
               </div>
 
@@ -1027,7 +1060,7 @@ watch(
                 </div>
 
                 <div class="space-y-2">
-                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Description</label>
+                  <label class="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Notes</label>
                   <UTextarea
                     v-model="description"
                     :rows="4"
@@ -1109,6 +1142,15 @@ watch(
       </div>
     </template>
   </UModal>
+
+  <StoryExportModal
+    v-if="mode === 'edit' && phase"
+    v-model:open="exportPreviewOpen"
+    kind="phase"
+    :item="phase"
+    :category-label="exportCategory?.label"
+    :category-color="exportCategoryColor"
+  />
 
   <UModal
     v-model:open="phoneDialogOpen"
