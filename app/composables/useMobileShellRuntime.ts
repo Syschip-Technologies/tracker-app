@@ -25,12 +25,18 @@ export function useMobileShellRuntime() {
   const useMobileShell = computed(() => isNative.value || isPreview.value)
 
   if (import.meta.client) {
-    localStorage.removeItem(LEGACY_MOBILE_SHELL_PREVIEW_KEY)
-
-    watchEffect(() => {
-      localStorage.removeItem(LEGACY_MOBILE_SHELL_PREVIEW_KEY)
-      document.documentElement.classList.toggle('is-mobile-shell-preview', isPreview.value)
-    })
+    const nuxtApp = useNuxtApp() as unknown as { __mobileShellEffectsReady?: boolean }
+    if (!nuxtApp.__mobileShellEffectsReady) {
+      nuxtApp.__mobileShellEffectsReady = true
+      try {
+        localStorage.removeItem(LEGACY_MOBILE_SHELL_PREVIEW_KEY)
+      } catch {
+        // Storage may be unavailable in a restricted browser context.
+      }
+      watchEffect(() => {
+        document.documentElement.classList.toggle('is-mobile-shell-preview', isPreview.value)
+      })
+    }
   }
 
   return {

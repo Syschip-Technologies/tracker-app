@@ -1,7 +1,7 @@
 import { App } from '@capacitor/app'
 import { todayKey as resolveTodayKey } from '~/utils/dates'
 
-export default defineNuxtPlugin(async () => {
+export default defineNuxtPlugin(async (nuxtApp) => {
   if (!isCapacitorNativeRuntime()) {
     return
   }
@@ -16,6 +16,12 @@ export default defineNuxtPlugin(async () => {
   const todayKey = useTodayKeyState()
   const listenerHandles: Array<{ remove: () => Promise<void> }> = []
   let resumeRefreshTimer: number | null = null
+  let disposed = false
+  let optionalSetupTimer: ReturnType<typeof setTimeout> | null = null
+  const retainHandle = (handle: { remove: () => Promise<void> }) => {
+    if (disposed) void handle.remove()
+    else listenerHandles.push(handle)
+  }
 
   const clearResumeRefreshTimer = () => {
     if (!resumeRefreshTimer) {
@@ -62,33 +68,47 @@ export default defineNuxtPlugin(async () => {
         icon: 'i-lucide-bell'
       })
     })
+    retainHandle(receivedHandle)
     const actionHandle = await PushNotifications.addListener('pushNotificationActionPerformed', () => {
       if (router.currentRoute.value.path !== '/app') {
         void router.push('/app')
       }
     })
-    return [receivedHandle, actionHandle]
+    retainHandle(actionHandle)
   }
 
   native.attachSafeAreaClass()
-  await native.configureStatusBar()
+  const chromeReady = native.configureStatusBar().catch(error => {
+    console.warn('[capacitor] status bar setup failed', error)
+  })
   const stopStatusBarThemeWatch = watch(
     () => colorMode.value,
     () => void native.syncStatusBarStyle(),
     { flush: 'post' }
   )
-  listenerHandles.push(...await native.setupKeyboard())
-  const networkHandle = await native.setupNetwork()
-  if (networkHandle) {
-    listenerHandles.push(networkHandle)
-  }
-  await native.hideSplashWhenReady()
-  if (await native.isPushNotificationsConfigured()) {
-    listenerHandles.push(...await setupPushNotificationListeners())
-    void native.registerPushIfAlreadyPermitted()
-  }
+  void native.setupKeyboard().then(handles => handles.forEach(retainHandle)).catch(error => {
+    console.warn('[capacitor] keyboard setup failed', error)
+  })
+  nuxtApp.hook('app:mounted', async () => {
+    await chromeReady
+    if (disposed) return
+    await native.hideSplashWhenReady()
+    optionalSetupTimer = setTimeout(() => {
+      optionalSetupTimer = null
+      void native.setupNetwork().then(handle => { if (handle) retainHandle(handle) }).catch(error => {
+        console.warn('[capacitor] network setup failed', error)
+      })
+      void (async () => {
+        if (await native.isPushNotificationsConfigured()) {
+          if (disposed) return
+          await setupPushNotificationListeners()
+          if (!disposed) void native.registerPushIfAlreadyPermitted()
+        }
+      })().catch(error => console.warn('[capacitor] push setup failed', error))
+    }, 500)
+  })
 
-  const appStateHandle = await App.addListener('appStateChange', ({ isActive }) => {
+  void App.addListener('appStateChange', ({ isActive }) => {
     if (!isActive) {
       clearResumeRefreshTimer()
       return
@@ -100,16 +120,24 @@ export default defineNuxtPlugin(async () => {
     if (router.currentRoute.value.path === '/app') {
       scheduleResumeRefresh()
     }
-  })
-  listenerHandles.push(appStateHandle)
+  }).then(retainHandle).catch(error => console.warn('[capacitor] app state listener failed', error))
 
-  const nuxtApp = useNuxtApp()
-  nuxtApp.hook('app:beforeMount', () => {
-    window.addEventListener('beforeunload', () => {
-      stopStatusBarThemeWatch()
-      for (const handle of listenerHandles) {
-        void handle.remove()
-      }
-    }, { once: true })
+  const cleanup = () => {
+    if (disposed) return
+    disposed = true
+    clearResumeRefreshTimer()
+    if (optionalSetupTimer) clearTimeout(optionalSetupTimer)
+    stopStatusBarThemeWatch()
+    for (const handle of listenerHandles) {
+      void handle.remove()
+    }
+  }
+  window.addEventListener('beforeunload', cleanup, { once: true })
+  if (import.meta.hot) import.meta.hot.dispose(() => {
+    window.removeEventListener('beforeunload', cleanup)
+    cleanup()
   })
+  // Page-mounted overrides (e.g. the light auth shell) must run after native chrome.
+  // Network, keyboard listeners and push setup do not block mounting.
+  await chromeReady
 })

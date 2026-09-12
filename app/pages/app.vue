@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({
-  middleware: ['auth', 'app-warmup']
+  middleware: ['auth']
 });
 </script>
 

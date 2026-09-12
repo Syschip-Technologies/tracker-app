@@ -329,13 +329,13 @@ export default defineNuxtConfig({
       {
         name: 'IBM Plex Sans',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
         name: 'Figtree',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {
@@ -353,7 +353,7 @@ export default defineNuxtConfig({
       {
         name: 'Inter',
         fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
-        preload: true,
+        preload: false,
         global: true
       },
       {

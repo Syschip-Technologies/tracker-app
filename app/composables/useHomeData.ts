@@ -11,18 +11,35 @@ type RefreshOptions = {
 export function useHomeData() {
   const nuxtApp = useNuxtApp();
   const appApi = useAppApi();
+  const user = useSupabaseUser();
+  const accountKey = computed(() => {
+    const value = user.value as { id?: string; sub?: string } | null;
+    return value?.id ?? value?.sub ?? 'anonymous';
+  });
+  const loadedAccount = useState<string>('home.account', () => accountKey.value);
   const payload = useState<HomePayload | null>('home.payload', () => null);
   const loading = useState<boolean>('home.loading', () => false);
   const error = useState<string | null>('home.error', () => null);
   const ready = useState<boolean>('home.ready', () => false);
   const lastFetchedAt = useState<number | null>('home.lastFetchedAt', () => null);
-  const inflightKey = '__trackerHomeInFlight';
-
-  const getInFlight = (): Promise<void> | null =>
-    ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<void> | null) ?? null;
-  const setInFlight = (next: Promise<void> | null) => {
-    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = next;
+  const inflightKey = '__trackerHomeInFlightByScope';
+  const app = nuxtApp as unknown as Record<string, unknown>;
+  type HomeRequest = { revision: number; promise: Promise<void> };
+  if (!(app[inflightKey] instanceof Map)) app[inflightKey] = new Map<string, HomeRequest>();
+  const inFlight = app[inflightKey] as Map<string, HomeRequest>;
+  const requestRevision = useState<number>('home.requestRevision', () => 0);
+  const resetAccount = (account: string) => {
+    if (loadedAccount.value === account) return;
+    loadedAccount.value = account;
+    requestRevision.value += 1;
+    payload.value = null;
+    ready.value = false;
+    loading.value = false;
+    error.value = null;
+    lastFetchedAt.value = null;
   };
+  resetAccount(accountKey.value);
+  watch(accountKey, resetAccount, { flush: 'sync' });
 
   const isStale = (now = Date.now()) => {
     const ts = lastFetchedAt.value ?? 0;
@@ -38,8 +55,10 @@ export function useHomeData() {
   };
 
   const refresh = async (options: RefreshOptions = {}) => {
-    const existing = getInFlight();
-    if (existing) return existing;
+    const account = accountKey.value;
+    const requestKey = `${account}:${options.forDate ?? 'today'}`;
+    const existing = inFlight.get(requestKey);
+    if (existing?.revision === requestRevision.value) return existing.promise;
 
     const mustFetch =
       options.force
@@ -48,6 +67,7 @@ export function useHomeData() {
       || isStale()
       || (options.forDate != null && payload.value?.forDate !== options.forDate);
     if (!mustFetch) return Promise.resolve();
+    const revision = ++requestRevision.value;
 
     const silent = !!options.silent || ready.value;
     if (!silent) loading.value = true;
@@ -58,19 +78,23 @@ export function useHomeData() {
         const response = await appApi.fetchApi('/api/home', {
           query: options.forDate ? { forDate: options.forDate } : undefined
         });
-        payload.value = homePayloadSchema.parse(response);
+        const next = homePayloadSchema.parse(response);
+        if (accountKey.value !== account || revision !== requestRevision.value) return;
+        payload.value = next;
         ready.value = true;
         lastFetchedAt.value = Date.now();
       } catch (err: any) {
-        error.value = err?.message ? String(err.message) : 'Failed to load home';
+        if (accountKey.value === account && revision === requestRevision.value) {
+          error.value = err?.message ? String(err.message) : 'Failed to load home';
+        }
         throw err;
       } finally {
-        if (!silent) loading.value = false;
-        setInFlight(null);
+        if (revision === requestRevision.value) loading.value = false;
+        if (inFlight.get(requestKey)?.revision === revision) inFlight.delete(requestKey);
       }
     })();
 
-    setInFlight(request);
+    inFlight.set(requestKey, { revision, promise: request });
     await request;
   };
 
@@ -110,6 +134,7 @@ export function useHomeData() {
   };
 
   return {
+    accountKey,
     payload: computed(() => payload.value),
     loading: computed(() => loading.value),
     error: computed(() => error.value),

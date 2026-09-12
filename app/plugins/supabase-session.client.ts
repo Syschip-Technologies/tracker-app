@@ -1,9 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 
 const CLAIMS_REFRESH_TIMEOUT_MS = 1500;
+const SESSION_BOOTSTRAP_TIMEOUT_MS = 8000;
 
-export default defineNuxtPlugin(async () => {
-  await callOnce('supabase-session-bootstrap', async () => {
+export default defineNuxtPlugin(() => {
+  // Public pages can mount immediately; protected navigation owns the auth gate.
+  void callOnce('supabase-session-bootstrap', async () => {
     const supabase = useSupabaseClient();
     const currentSession = useSupabaseSession();
     const currentUser = useSupabaseUser();
@@ -27,7 +29,7 @@ export default defineNuxtPlugin(async () => {
         return await Promise.race([
           promise,
           new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('claims-refresh-timeout')), timeoutMs);
+            timer = setTimeout(() => reject(new Error('Authentication timed out')), timeoutMs);
           })
         ]);
       } finally {
@@ -62,8 +64,7 @@ export default defineNuxtPlugin(async () => {
       }
     };
 
-    const syncAuthState = async (sessionOverride?: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']) => {
-      const session = sessionOverride ?? (await supabase.auth.getSession()).data.session ?? null;
+    const syncAuthState = (session: Session | null) => {
       applySessionState(session);
       if (session?.user) {
         void refreshClaims(session);
@@ -71,22 +72,20 @@ export default defineNuxtPlugin(async () => {
     };
 
     try {
-      const { data, error } = await supabase.auth.getSession();
+      const { data, error } = await withTimeout(supabase.auth.getSession(), SESSION_BOOTSTRAP_TIMEOUT_MS);
       if (error && isAbortSessionError(error)) {
         serviceUnavailable.value = false;
       } else if (error && isNetworkSessionError(error)) {
         serviceUnavailable.value = true;
       } else {
         serviceUnavailable.value = false;
-        await syncAuthState(data.session);
+        syncAuthState(data.session);
       }
     } catch (e: any) {
       if (isAbortSessionError(e)) {
         serviceUnavailable.value = false;
       } else if (isNetworkSessionError(e)) {
         serviceUnavailable.value = true;
-        currentSession.value = null;
-        currentUser.value = null;
       } else {
         serviceUnavailable.value = false;
         currentSession.value = null;
