@@ -351,24 +351,7 @@ async function downloadCardImage() {
             <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
               From Your Journey
             </h2>
-            <div class="flex shrink-0 items-center gap-0.5">
-              <UDropdownMenu
-                v-if="!example"
-                :items="suppressionMenuItems"
-                :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
-              >
-                <UButton
-                  icon="i-lucide-trash-2"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  class="rounded-full"
-                  :loading="suppressing"
-                  aria-label="Resurfacing options"
-                  title="Resurfacing options"
-                  data-export-ignore="true"
-                />
-              </UDropdownMenu>
+            <div class="flex shrink-0 items-center gap-1">
               <UTooltip text="Download card" :content="{ side: 'bottom' }">
                 <UButton
                   v-if="!example"
@@ -376,7 +359,7 @@ async function downloadCardImage() {
                   color="neutral"
                   variant="ghost"
                   size="xs"
-                  class="rounded-full"
+                  class="rounded-full !p-0.5"
                   :class="exportingCard ? 'animate-spin' : ''"
                   :disabled="exportingCard"
                   aria-label="Download From Your Journey card"
@@ -384,6 +367,23 @@ async function downloadCardImage() {
                   @click="downloadCardImage"
                 />
               </UTooltip>
+              <UDropdownMenu
+                v-if="!example"
+                :items="suppressionMenuItems"
+                :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
+              >
+                <UButton
+                  icon="i-lucide-circle-x"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full !p-0.5"
+                  :loading="suppressing"
+                  aria-label="Resurfacing options"
+                  title="Resurfacing options"
+                  data-export-ignore="true"
+                />
+              </UDropdownMenu>
             </div>
           </div>
           <div class="col-start-2 row-start-1 flex items-center justify-end gap-2">

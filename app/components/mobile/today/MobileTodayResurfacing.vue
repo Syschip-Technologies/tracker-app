@@ -95,15 +95,38 @@ const canPermanentlyExclude = computed(() => Boolean(
   getResurfacingExclusionIdentity(props.card.sourceKind, props.card.sourceId)
 ))
 
-function suppressForToday() {
-  suppressionSheetOpen.value = false
-  emit('suppress', props.card, 'dismiss')
-}
+const suppressionMenuOpen = ref(false)
+const suppressionMenuItems = computed(() => [[
+  {
+    label: 'Dismiss for today',
+    icon: 'i-lucide-eye-off',
+    disabled: props.suppressing,
+    onSelect: () => emit('suppress', props.card, 'dismiss')
+  },
+  ...(canPermanentlyExclude.value ? [{
+    label: 'Never resurface this memory',
+    icon: 'i-lucide-ban',
+    color: 'error' as const,
+    disabled: props.suppressing,
+    onSelect: () => { neverResurfaceConfirmOpen.value = true; }
+  }] : [])
+]])
 
-function requestPermanentSuppression() {
-  suppressionSheetOpen.value = false
-  neverResurfaceConfirmOpen.value = true
-}
+const shareMenuOpen = ref(false)
+const shareMenuItems = computed(() => [[
+  {
+    label: 'Save image',
+    icon: 'i-lucide-download',
+    disabled: cardImageBusy.value,
+    onSelect: () => downloadCardImage()
+  },
+  {
+    label: 'Share image',
+    icon: 'i-lucide-share-2',
+    disabled: cardImageBusy.value,
+    onSelect: () => shareMemory()
+  }
+]])
 
 function confirmPermanentSuppression() {
   neverResurfaceConfirmOpen.value = false
@@ -365,41 +388,41 @@ onBeforeUnmount(() => {
 
       <template #start-action>
         <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
-          <button
-            type="button"
-            class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
-            :disabled="cardImageBusy"
-            aria-label="Download resurfacing memory"
-            title="Download memory"
-            @click="downloadCardImage"
+          <UDropdownMenu
+            v-model:open="shareMenuOpen"
+            :items="shareMenuItems"
+            :content="{ align: 'center', side: 'bottom', sideOffset: 6, collisionPadding: 18 }"
           >
-            <UIcon :name="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4.5" :class="exportingCard ? 'animate-spin' : ''" />
-          </button>
-          <button
-            type="button"
-            class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
-            :disabled="cardImageBusy"
-            aria-label="Share resurfacing memory"
-            title="Share memory"
-            @click="shareMemory"
+            <button
+              type="button"
+              class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+              :disabled="cardImageBusy"
+              aria-label="Export or share memory"
+              title="Export or share memory"
+            >
+              <UIcon :name="cardImageBusy ? 'i-lucide-loader-circle' : 'i-lucide-share'" class="size-4.5" :class="cardImageBusy ? 'animate-spin' : ''" />
+            </button>
+          </UDropdownMenu>
+          <UDropdownMenu
+            v-model:open="suppressionMenuOpen"
+            :items="suppressionMenuItems"
+            :content="{ align: 'center', side: 'bottom', sideOffset: 6, collisionPadding: 18 }"
           >
-            <UIcon :name="sharing ? 'i-lucide-loader-circle' : 'i-lucide-share-2'" class="size-4.5" :class="sharing ? 'animate-spin' : ''" />
-          </button>
+            <button
+              type="button"
+              class="inline-flex size-9 items-center justify-center bg-transparent text-[var(--mobile-ledger-text)] disabled:opacity-50 max-[380px]:w-[34px] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
+              :disabled="props.suppressing"
+              aria-label="Resurfacing options"
+              title="Resurfacing options"
+            >
+              <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-circle-x'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
+            </button>
+          </UDropdownMenu>
         </div>
       </template>
 
       <template #action>
         <div v-if="!props.example" class="mobile-today-resurfacing-actions" data-export-ignore="true">
-          <button
-            type="button"
-            class="inline-flex size-9 items-center justify-center rounded-lg text-[var(--mobile-ledger-text)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
-            :disabled="props.suppressing"
-            aria-label="Resurfacing options"
-            title="Resurfacing options"
-            @click="suppressionSheetOpen = true"
-          >
-            <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-circle-x'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
-          </button>
           <button
             type="button"
             class="inline-flex size-9 items-center justify-center rounded-lg text-[var(--mobile-today-accent)] disabled:opacity-50 focus-visible:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--ui-primary)_45%,transparent)]"
@@ -586,34 +609,6 @@ onBeforeUnmount(() => {
     title="From Your Journey"
     description="Browse media from this memory."
   />
-
-  <MobileBottomSheet
-    v-model:open="suppressionSheetOpen"
-    title="Resurfacing options"
-    description="Choose what should happen to this memory card."
-    header-tone="ledger"
-    roomy-bottom
-  >
-    <div class="overflow-hidden rounded-[var(--mobile-surface-radius)] border border-[color:var(--mobile-ledger-border)] bg-[var(--mobile-ledger-card)]">
-      <MobileActionRow
-        title="Dismiss for today"
-        description="Hide this card until tomorrow."
-        icon="i-lucide-eye-off"
-        :disabled="props.suppressing"
-        @click="suppressForToday"
-      />
-      <MobileActionRow
-        v-if="canPermanentlyExclude"
-        class="border-t border-[color:var(--mobile-ledger-divider)]"
-        title="Never resurface this memory"
-        description="Keep it in your archive, but never show it here again."
-        icon="i-lucide-ban"
-        destructive
-        :disabled="props.suppressing"
-        @click="requestPermanentSuppression"
-      />
-    </div>
-  </MobileBottomSheet>
 
   <MobileConfirmDialog
     v-model:open="neverResurfaceConfirmOpen"

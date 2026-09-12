@@ -23,6 +23,10 @@ const MOBILE_STORY_YEAR_DOT_CLEARANCE_PX = 8
 const MOBILE_STORY_AXIS_EDGE_PX = 16
 export const MOBILE_STORY_CARD_GAP_PX = 10
 const MOBILE_STORY_GROUP_GAP_PX = MOBILE_STORY_CARD_GAP_PX
+const MOBILE_STORY_NATURAL_GAP_START_DAYS = 60
+const MOBILE_STORY_NATURAL_GAP_MAX_PX = 18
+const MOBILE_STORY_NATURAL_GAP_STEP_PX = 4
+const DAY_MS = 86_400_000
 
 export type MobileStoryYearBreak = { year: number; y: number }
 export type MobileStoryPositionedRow = {
@@ -77,6 +81,18 @@ function clampDate(value: string, min: string, max: string) {
   return value < min ? min : value > max ? max : value
 }
 
+function naturalElapsedGap(newerDate: string, olderDate: string) {
+  const elapsedDays = Math.max(
+    0,
+    (parseDateKeyToUTC(newerDate).getTime() - parseDateKeyToUTC(olderDate).getTime()) / DAY_MS
+  )
+  if (elapsedDays <= MOBILE_STORY_NATURAL_GAP_START_DAYS) return 0
+  return Math.min(
+    MOBILE_STORY_NATURAL_GAP_MAX_PX,
+    Math.round(Math.log2(elapsedDays / MOBILE_STORY_NATURAL_GAP_START_DAYS) * MOBILE_STORY_NATURAL_GAP_STEP_PX)
+  )
+}
+
 function groupRowsByDate(rows: StoryTimelineRow[]) {
   const groups: MobileStoryDateGroup[] = []
   rows.forEach((row) => {
@@ -98,7 +114,10 @@ function intervalSpacing(newerDate: string, olderDate: string, disjointedYears: 
   const skippedYearSpace = skippedYears.length
     ? ((skippedYears.length + 1) * MOBILE_STORY_YEAR_SLOT_HEIGHT_PX) + (MOBILE_STORY_YEAR_DOT_CLEARANCE_PX * 2)
     : 0
-  return Math.max(MOBILE_STORY_GROUP_GAP_PX, skippedYearSpace)
+  return Math.max(
+    MOBILE_STORY_GROUP_GAP_PX + naturalElapsedGap(newerDate, olderDate),
+    skippedYearSpace
+  )
 }
 
 function locateDateY(dateKey: string, anchors: StoryRibbonDateAnchor[]) {
