@@ -2,6 +2,7 @@ import {
   defineEventHandler,
   getHeader,
   getRequestURL,
+  appendResponseHeader,
   setResponseHeader,
   setResponseStatus
 } from 'h3'
@@ -27,7 +28,7 @@ export default defineEventHandler((event) => {
   setResponseHeader(event, 'Access-Control-Allow-Credentials', 'true')
   setResponseHeader(event, 'Access-Control-Allow-Headers', 'authorization, content-type, idempotency-key, x-nuxthub-file-content-type')
   setResponseHeader(event, 'Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
-  setResponseHeader(event, 'Vary', 'Origin')
+  appendResponseHeader(event, 'Vary', 'Origin')
 
   if (event.node.req.method === 'OPTIONS') {
     setResponseStatus(event, 204)

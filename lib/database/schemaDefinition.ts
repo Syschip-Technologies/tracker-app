@@ -617,7 +617,7 @@ export const expectedSchema = {
     )`
   },
   billing_analytics_outbox: {
-    columns: ['id', 'user_id', 'environment', 'event_name', 'dedupe_key', 'properties_json', 'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'delivered_at', 'diagnostic_code', 'created_at', 'updated_at'],
+    columns: ['id', 'user_id', 'environment', 'event_name', 'dedupe_key', 'properties_json', 'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'delivered_at', 'diagnostic_code', 'occurred_at', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE billing_analytics_outbox (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL,
@@ -625,13 +625,14 @@ export const expectedSchema = {
       event_name TEXT NOT NULL,
       dedupe_key TEXT NOT NULL,
       properties_json TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','delivered','failed','suppressed','discarded')),
       attempts INTEGER NOT NULL DEFAULT 0,
       next_attempt_at TEXT,
       lease_token TEXT,
       lease_expires_at TEXT,
       delivered_at TEXT,
       diagnostic_code TEXT,
+      occurred_at TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`
@@ -684,16 +685,16 @@ export const expectedSchema = {
     )`
   },
   reminder_account_settings: {
-    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'reactivation_enabled', 'contextual_offer_state', 'created_at', 'updated_at'],
+    columns: ['user_id', 'delivery_opt_in', 'timezone', 'legacy_migrated_at', 'created_at', 'updated_at', 'reactivation_enabled', 'contextual_offer_state'],
     createSql: `CREATE TABLE reminder_account_settings (
       user_id TEXT PRIMARY KEY NOT NULL,
       delivery_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (delivery_opt_in IN (0,1)),
       timezone TEXT NOT NULL,
       legacy_migrated_at TEXT,
-      reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
-      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed')),
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      reactivation_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reactivation_enabled IN (0,1)),
+      contextual_offer_state TEXT NOT NULL DEFAULT 'unseen' CHECK (contextual_offer_state IN ('unseen','available','shown','dismissed'))
     )`
   },
   reminder_schedules: {
@@ -830,6 +831,39 @@ export const expectedSchema = {
       updated_at TEXT NOT NULL
     )`
   },
+  analytics_consent: {
+    columns: ['user_id','state','revision','decided_at','source','created_at','updated_at'],
+    createSql: `CREATE TABLE analytics_consent (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      state TEXT NOT NULL CHECK (state IN ('allowed','denied')),
+      revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+      decided_at TEXT NOT NULL,
+      source TEXT NOT NULL CHECK (source IN ('account','anonymous')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  },
+  account_analytics_measurement: {
+    columns: ['user_id','consent_revision','observed_from_at','verified_signup_at','cohort_eligible','signup_emitted_at','story_threshold_at','qualifying_action_at','story_viewed_at','activated_at','acquisition_source','acquisition_medium','acquisition_campaign','created_at','updated_at'],
+    createSql: `CREATE TABLE account_analytics_measurement (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      consent_revision INTEGER NOT NULL CHECK (consent_revision >= 1),
+      observed_from_at TEXT NOT NULL,
+      verified_signup_at TEXT,
+      cohort_eligible INTEGER NOT NULL DEFAULT 0 CHECK (cohort_eligible IN (0,1)),
+      signup_emitted_at TEXT, story_threshold_at TEXT, qualifying_action_at TEXT, story_viewed_at TEXT, activated_at TEXT,
+      acquisition_source TEXT, acquisition_medium TEXT, acquisition_campaign TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )`
+  },
+  analytics_erasure_handoffs: {
+    columns: ['user_id','requested_at','due_at','status','completed_at','updated_at'],
+    createSql: `CREATE TABLE analytics_erasure_handoffs (
+      user_id TEXT PRIMARY KEY NOT NULL, requested_at TEXT NOT NULL, due_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','complete','failed')),
+      completed_at TEXT, updated_at TEXT NOT NULL
+    )`
+  },
   account_export_jobs: {
     columns: ['id','user_id','request_key','state','phase','generation','capture_attempts','snapshot_revision','snapshot_at','snapshot_cursor_json','generated_at','ready_at','expires_at','archive_pathname','multipart_upload_id','multipart_part_size','archive_bytes','progress_entries','progress_bytes','total_entries','total_bytes','lease_token','lease_expires_at','attempts','next_attempt_at','error_code','created_at','updated_at'],
     createSql: `CREATE TABLE account_export_jobs (
@@ -935,8 +969,8 @@ export const expectedSchema = {
   push_device_tokens: {
     columns: [
       'user_id', 'device_id', 'fcm_token', 'platform', 'provider',
-      'app_version', 'routing_version', 'enabled', 'created_at', 'updated_at',
-      'last_seen_at', 'revoked_at'
+      'app_version', 'enabled', 'created_at', 'updated_at',
+      'last_seen_at', 'revoked_at', 'routing_version'
     ],
     createSql: `CREATE TABLE push_device_tokens (
       user_id TEXT NOT NULL,
@@ -945,12 +979,12 @@ export const expectedSchema = {
       platform TEXT NOT NULL DEFAULT 'unknown',
       provider TEXT NOT NULL DEFAULT 'fcm',
       app_version TEXT,
-      routing_version INTEGER NOT NULL DEFAULT 1 CHECK (routing_version BETWEEN 1 AND 10),
       enabled INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       last_seen_at TEXT NOT NULL,
       revoked_at TEXT,
+      routing_version INTEGER NOT NULL DEFAULT 1 CHECK (routing_version BETWEEN 1 AND 10),
       PRIMARY KEY (user_id, device_id)
     )`
   }
@@ -985,7 +1019,7 @@ const accountProducerInsertGuardTables = [
   'story_event_media_drafts', 'story_mutation_versions', 'story_commit_guards',
   'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen', 'home_resurfacing_suppressions',
   'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents', 'retention_activity_days',
-  'weekly_reviews', 'retention_source_exposures'
+  'weekly_reviews', 'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
 ] as const;
 
 const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
@@ -999,7 +1033,7 @@ const accountProducerUpdateGuardTables = [
   'story_ingestion_drafts', 'story_event_media_drafts', 'story_mutation_versions',
   'home_resurfacing_daily_cache', 'home_resurfacing_seen', 'home_resurfacing_suppressions', 'retention_activity_state',
   'retention_activity_intents',
-  'retention_activity_days', 'weekly_reviews', 'retention_source_exposures'
+  'retention_activity_days', 'weekly_reviews', 'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement'
 ] as const;
 
 const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table) => (
@@ -1528,6 +1562,9 @@ export const expectedTriggersAndIndexes: string[] = [
 ];
 
 export const dropStatements = [
+  'DROP TABLE IF EXISTS analytics_erasure_handoffs',
+  'DROP TABLE IF EXISTS account_analytics_measurement',
+  'DROP TABLE IF EXISTS analytics_consent',
   'DROP TABLE IF EXISTS account_deletion_challenges',
   'DROP TABLE IF EXISTS account_deletion_jobs',
   'DROP TABLE IF EXISTS account_export_parts',

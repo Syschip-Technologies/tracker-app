@@ -650,7 +650,7 @@ watch(
     if (earlierRange.to < earlierRange.from) return;
 
     void prefetchRange(earlierRange).catch((err) => {
-      console.warn('[journal] journal history prefetch failed', err);
+      console.warn('[journal] history_prefetch_failed');
     });
   },
   { immediate: true }
@@ -1032,7 +1032,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
     clearJournalDetailsDraft();
     void contextualReminderOffer.checkAfterMeaningfulAction();
   } catch (err) {
-    console.error('Failed to save:', err);
+    console.error('[journal] save_failed');
   }
 };
 

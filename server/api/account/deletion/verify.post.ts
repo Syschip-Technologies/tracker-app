@@ -10,6 +10,7 @@ import {
 } from '~~/server/utils/accountDeletionSecurity';
 import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 import { assertTrustedMutationOrigin } from '~~/server/utils/mutationOrigin';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 const bodySchema = z.object({
   challengeId: z.string().uuid(),
@@ -19,6 +20,7 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
   const userId = await requireUserId(event, { allowDemo: false });
+  await enforceBurstRateLimit(event, 'account', `deletion:${userId}`);
   disableCache(event);
   const parsedBody = bodySchema.safeParse(await readBoundedJsonBody(event, 4096, 'Verification request is too large'));
   if (!parsedBody.success) throw createError({ statusCode: 400, statusMessage: 'Invalid verification request' });

@@ -13,6 +13,7 @@ import { localDateKey } from '~~/lib/domain/reminders'
 import { reactivationDueUtc, type RetentionActionKind } from '~~/lib/domain/retention'
 import { ensureReminderAccountSettings } from './reminders'
 import { enqueueBillingAnalytics } from './billingAnalytics'
+import { recordAnalyticsQualifyingAction } from './analyticsMeasurement'
 
 export type NotificationAttributedAction = RetentionActionKind | 'review_view' | 'reflection_save'
 
@@ -198,12 +199,15 @@ export async function processRetentionActivityIntents(
         todaySurface: claimed.todaySurface,
         now: new Date(claimed.occurredAt)
       })
+      if (claimed.actionKind === 'journal' || claimed.actionKind === 'habit') {
+        await recordAnalyticsQualifyingAction(claimed.userId, new Date(claimed.occurredAt))
+      }
       await getDb().delete(retentionActivityIntents).where(and(
         eq(retentionActivityIntents.id, claimed.id),
         eq(retentionActivityIntents.leaseToken, leaseToken)
       )).run()
       processed += 1
-    } catch (error) {
+    } catch {
       const retryMinutes = Math.min(60, 2 ** Math.min(6, claimed.attempts))
       await getDb().update(retentionActivityIntents).set({
         nextAttemptAt: new Date(now.getTime() + retryMinutes * 60_000).toISOString(),
@@ -218,9 +222,8 @@ export async function processRetentionActivityIntents(
       )).run()
       deferred += 1
       console.warn('[retention] activity intent deferred', {
-        intentId: claimed.id,
         attempt: claimed.attempts,
-        error: error instanceof Error ? error.name : 'unknown'
+        code: 'activity_apply_failed'
       })
     }
   }
@@ -238,7 +241,6 @@ export async function recordRetentionActivityAfterCommit(
   const occurredAt = input.now ?? new Date()
   const timestamp = new Date().toISOString()
   const intentId = crypto.randomUUID()
-  let lastError: unknown = null
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       await getDb().insert(retentionActivityIntents).values({
@@ -255,14 +257,11 @@ export async function recordRetentionActivityAfterCommit(
       }).onConflictDoNothing().run()
       const result = await processRetentionActivityIntents(new Date(timestamp), { limit: 1, intentId })
       return { queued: true, processed: result.processed === 1 }
-    } catch (error) {
-      lastError = error
-    }
+    } catch { /* retry the bounded durable insert */ }
   }
   console.error('[retention] activity intent persistence exhausted retries', {
-    userId,
     actionKind: input.actionKind ?? 'foreground',
-    error: lastError instanceof Error ? lastError.name : 'unknown'
+    code: 'intent_persistence_failed'
   })
   return { queued: false, processed: false, retryExhausted: true }
 }

@@ -15,6 +15,7 @@ import { getStoryIngestionConfig } from '~~/server/utils/storyIngestionConfig';
 import { captureServerAnalyticsEvent } from '~~/server/utils/analytics';
 import { readBoundedRequestBytes } from '~~/server/utils/boundedRequestBody';
 import { parseStoryIngestionProcessParts } from '~~/server/utils/storyIngestionProcessRequest';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 async function digestSource(source: StoryExtractionSource) {
   const prefix = new TextEncoder().encode(`${source.kind}:${source.kind === 'life_setup_audio' ? source.mimeType : 'text'}:`);
@@ -28,6 +29,7 @@ async function digestSource(source: StoryExtractionSource) {
 export default defineEventHandler(async (event) => {
   const startedAt = Date.now();
   const userId = await requireUserId(event, { allowDemo: false });
+  await enforceBurstRateLimit(event, 'ai', userId);
   disableCache(event);
   const id = event.context.params?.id;
   if (!id) throw createError({ statusCode: 400, statusMessage: 'Missing draft id' });

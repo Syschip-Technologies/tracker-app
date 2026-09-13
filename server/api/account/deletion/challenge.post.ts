@@ -6,10 +6,12 @@ import {
 } from '~~/server/utils/accountDeletionSecurity';
 import { createError, setResponseStatus } from 'h3';
 import { assertTrustedMutationOrigin } from '~~/server/utils/mutationOrigin';
+import { enforceBurstRateLimit } from '~~/server/utils/burstRateLimit';
 
 export default defineEventHandler(async (event) => {
   assertTrustedMutationOrigin(event);
   const userId = await requireUserId(event, { allowDemo: false });
+  await enforceBurstRateLimit(event, 'account', `deletion:${userId}`);
   disableCache(event);
   if (!(await getAccountDataFeatureFlags(event)).deletionAcceptanceEnabled) {
     throw createError({ statusCode: 503, statusMessage: 'Account deletion is temporarily unavailable' });

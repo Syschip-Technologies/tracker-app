@@ -291,6 +291,14 @@ test('provider enablement is fail-closed, off-by-default, and parses boolean run
   assert.equal(resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-2.5-flash' }).enabled, true);
   assert.equal(resolveStoryIngestionConfig({ enabled: 'true', geminiApiKey: 'secret', model: 'gemini-3.8-flash' }).enabled, true);
   assert.equal(resolveStoryIngestionConfig({ enabled: '1', geminiApiKey: 'secret' }).enabled, true);
+  assert.equal(resolveStoryIngestionConfig({
+    enabled: true, geminiApiKey: 'secret', requireProviderPolicyAttestation: true,
+    providerPolicyAttested: false
+  }).enabled, false);
+  assert.equal(resolveStoryIngestionConfig({
+    enabled: true, geminiApiKey: 'secret', requireProviderPolicyAttestation: true,
+    providerPolicyAttested: true
+  }).enabled, true);
   // Rejects untested latest models
   assert.equal(resolveStoryIngestionConfig({ enabled: true, geminiApiKey: 'secret', model: 'gemini-latest' }).enabled, false);
 

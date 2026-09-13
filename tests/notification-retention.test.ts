@@ -62,12 +62,22 @@ import weeklyReviewSummaryHandler from '../server/api/reviews/weekly/summary.get
 import weeklyReflectionHandler from '../server/api/reviews/weekly/reflection.put'
 import weeklyHistorySeenHandler from '../server/api/reviews/weekly/history-seen.post'
 import { setSupabaseServerAuthForTesting } from './support/supabase-server'
+import { setRuntimeConfigForTesting } from './support/nuxt-imports'
 import { accountExportDataSchema, ACCOUNT_EXPORT_SCHEMA_VERSION } from '../lib/domain/accountExport'
 import { accountExportDataChunks } from '../server/db/repositories/accountExports'
 import { ACCOUNT_DELETION_DATABASE_TABLES } from '../server/utils/accountDeletionJobs'
 import { upsertDayEntryWithOutcome } from '../server/db/repositories/appData'
 
 async function setup() {
+  setRuntimeConfigForTesting({
+    hubRemoteDev: {},
+    public: {
+      appEnv: 'test',
+      webOrigin: 'http://app.example.test',
+      analytics: { enabled: true },
+      posthog: { publicKey: 'phc_test', host: 'https://us.i.posthog.com' }
+    }
+  })
   const client = createClient({ url: ':memory:' })
   for (const table of Object.values(expectedSchema)) await client.execute(table.createSql)
   await client.execute('CREATE TABLE user_preferences (user_id TEXT PRIMARY KEY, prefs TEXT NOT NULL, updated_at TEXT NOT NULL)')
@@ -94,10 +104,29 @@ async function setup() {
       setDbClientForTesting(null)
       setD1BatchExecutorForTesting(null)
       setSupabaseServerAuthForTesting(null)
+      setRuntimeConfigForTesting(null)
       setRetentionActivityIntentRecorderForTesting(null)
       client.close()
     }
   }
+}
+
+async function allowAnalytics(
+  db: Awaited<ReturnType<typeof setup>>,
+  userId: string,
+  now = new Date('2026-09-13T00:00:00.000Z')
+) {
+  const stamp = now.toISOString()
+  await db.client.execute({
+    sql: `INSERT OR IGNORE INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
+      VALUES (?,'active',0,?,?)`,
+    args: [userId, stamp, stamp]
+  })
+  await db.client.execute({
+    sql: `INSERT INTO analytics_consent(user_id,state,revision,decided_at,source,created_at,updated_at)
+      VALUES (?,'allowed',1,?,'account',?,?)`,
+    args: [userId, stamp, stamp, stamp]
+  })
 }
 
 const dailyHabit = (title: string, direction: 'at-least' | 'at-most' = 'at-least') => ({
@@ -337,11 +366,11 @@ test('leap-day and precision policy only permits high-confidence resurfacing pus
 test('retention analytics has a closed privacy allowlist', () => {
   assert.deepEqual(sanitizeAnalyticsProperties('notification_opened', {
     category: 'habit', platform: 'ios', reason: 'opened', source_kind: 'habit-reminder',
-    occurrence_id: 'opaque:123', delay_ms: 42, stage: '3', note: 'private note',
+    occurrence_id: '55555555-5555-4555-8555-555555555555', delay_ms: 42, stage: '3', note: 'private note',
     title: 'private habit', email: 'person@example.test', token: 'secret', journal_date: '2026-09-01'
   } as any), {
     category: 'habit', platform: 'ios', reason: 'opened', source_kind: 'habit-reminder',
-    occurrence_id: 'opaque:123', delay_ms: 42, stage: '3'
+    occurrence_id: '55555555-5555-4555-8555-555555555555', delay_ms: 42, stage: '3'
   })
   assert.deepEqual(sanitizeAnalyticsProperties('notification_eligibility', {
     reason: 'private-looking-but-valid-shape', source_kind: 'private-source'
@@ -1068,6 +1097,7 @@ test('action and preference analytics remain distinct across accounts at the sam
   try {
     const now = new Date('2026-09-13T12:00:00Z')
     for (const userId of ['analytics-a', 'analytics-b']) {
+      await allowAnalytics(db, userId, now)
       await recordRetentionActivity(userId, { actionKind: 'journal', now })
       await updateReminderAccountSettings(userId, { deliveryOptIn: true }, { now })
     }
@@ -1097,6 +1127,7 @@ test('re-enabling delivery and changing check-in time only schedule future inact
     const userId = 'future-reactivation'
     const baseline = new Date('2026-09-01T12:00:00.000Z')
     await ensureReminderAccountSettings(userId)
+    await allowAnalytics(db, userId, baseline)
     const schedule = await createReminderSchedule(userId, {
       kind: 'checkin', destination: 'home', time: '20:30',
       daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timezone: 'UTC', enabled: true
@@ -1443,6 +1474,7 @@ test('native receipt and open replays are idempotent and only opens create sourc
     const owned = await insertPendingCheckin(db, 'observer', now)
     await db.client.execute({ sql: `INSERT INTO account_lifecycle(user_id,state,content_revision,created_at,updated_at)
       VALUES ('observer','active',0,?,?)`, args: [now.toISOString(), now.toISOString()] })
+    await allowAnalytics(db, 'observer', now)
     const stored = await db.client.execute({
       sql: 'SELECT payload FROM reminder_delivery_outbox WHERE id=?', args: [owned.occurrenceId]
     })
@@ -1453,16 +1485,28 @@ test('native receipt and open replays are idempotent and only opens create sourc
       args: [JSON.stringify(payload), owned.occurrenceId]
     })
     const eventFor = (eventName: 'received' | 'opened') => {
-      const request = { method: 'POST', url: `/api/notifications/occurrences/${owned.occurrenceId}/observe`, headers: {} }
+      const request = {
+        method: 'POST',
+        url: `/api/notifications/occurrences/${owned.occurrenceId}/observe`,
+        headers: { authorization: 'Bearer native-test-token' }
+      }
       const response = { setHeader() {}, getHeader() {}, removeHeader() {} }
       const event = createH3Event(request as any, response as any)
       event.context.params = { id: owned.occurrenceId }
       ;(event as any).web = { request: new Request(`https://app.test${request.url}`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: eventName })
+        method: 'POST', headers: {
+          authorization: 'Bearer native-test-token',
+          'content-type': 'application/json'
+        }, body: JSON.stringify({ event: eventName })
       }) }
       return event
     }
-    setSupabaseServerAuthForTesting({ user: { id: 'observer' } })
+    setSupabaseServerAuthForTesting({
+      client: { auth: { getUser: async (token: string) => ({
+        data: { user: token === 'native-test-token' ? { id: 'observer' } : null },
+        error: token === 'native-test-token' ? null : new Error('invalid token')
+      }) } }
+    })
     await notificationObservationHandler(eventFor('received'))
     await notificationObservationHandler(eventFor('received'))
     assert.equal((await db.client.execute("SELECT count(*) AS n FROM retention_source_exposures WHERE user_id='observer'")).rows[0]!.n, 0)
@@ -1487,6 +1531,7 @@ test('notification attribution preserves review views and later capture actions 
   try {
     const opened = new Date('2026-09-13T10:00:00.000Z')
     const owned = await insertPendingCheckin(db, 'attribution', opened)
+    await allowAnalytics(db, 'attribution', opened)
     await db.client.execute({ sql: `UPDATE reminder_delivery_outbox
       SET opened_at=?,status='accepted' WHERE id=?`, args: [opened.toISOString(), owned.occurrenceId] })
     assert.equal(await captureNotificationAttributedAction('attribution', 'review_view', opened), true)
@@ -1889,6 +1934,8 @@ test('deterministic UI and native contracts preserve responsive review, explicit
   const storyPage = readFileSync(resolve(process.cwd(), 'app/pages/app/story.vue'), 'utf8')
   const scheduler = readFileSync(resolve(process.cwd(), 'server/utils/reminderScheduler.ts'), 'utf8')
   const reviewApi = readFileSync(resolve(process.cwd(), 'server/api/reviews/weekly/index.get.ts'), 'utf8')
+  const analyticsIdentity = readFileSync(resolve(process.cwd(), 'app/plugins/observability-user.client.ts'), 'utf8')
+  const analyticsPrompt = readFileSync(resolve(process.cwd(), 'app/components/analytics/AnalyticsConsentPrompt.vue'), 'utf8')
 
   for (const handler of [weeklyReviewHandler, weeklyReviewSummaryHandler, weeklyReflectionHandler, weeklyHistorySeenHandler]) {
     assert.equal(typeof handler, 'function')
@@ -1936,8 +1983,15 @@ test('deterministic UI and native contracts preserve responsive review, explicit
   assert.equal((scheduler.match(/reminderSender\(/g) ?? []).length, 1,
     'all categories must pass through the shared submission reservation before transport')
   assert.match(reviewApi, /const peek = query\.peek === '1' \|\| demo/)
+  assert.match(analyticsIdentity, /watch\(\[authReady, user\]/)
+  assert.match(analyticsIdentity, /consent\.pauseForSessionResolution\(\)/)
+  assert.match(analyticsIdentity, /if \(!ready\)/)
+  assert.match(analyticsPrompt, /await waitUntilReady\(\)/)
+  assert.match(analyticsPrompt, /ready\.value && authReady\.value/)
 
   for (const relative of [
+    'app/components/analytics/AnalyticsConsentControl.vue',
+    'app/components/analytics/AnalyticsConsentPrompt.vue',
     'app/components/app/OptionsModal.vue',
     'app/components/mobile/MobileAppShell.vue',
     'app/components/reminders/RemindersSettingsCard.vue',
@@ -1946,9 +2000,13 @@ test('deterministic UI and native contracts preserve responsive review, explicit
     'app/pages/app/index.vue',
     'app/pages/app/journal.vue',
     'app/pages/app/review.vue',
+    'app/pages/app/settings/data.vue',
     'app/pages/app/settings/[section].vue',
     'app/pages/app/settings/index.vue',
-    'app/pages/app/story.vue'
+    'app/pages/app/story.vue',
+    'app/pages/confirm.vue',
+    'app/pages/login.vue',
+    'app/pages/privacy.vue'
   ]) {
     const filename = resolve(process.cwd(), relative)
     const parsed = parseVueSfc(readFileSync(filename, 'utf8'), { filename })

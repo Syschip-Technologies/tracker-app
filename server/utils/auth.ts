@@ -2,6 +2,7 @@ import type { H3Event } from 'h3';
 import { createError, deleteCookie, getHeader, parseCookies, setResponseHeader } from 'h3';
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
 import { requireActiveAccountLifecycle } from '~~/server/db/repositories/accountLifecycle';
+import { assertTrustedMutationOrigin } from './mutationOrigin';
 
 type AuthMeta = {
   userId: string;
@@ -67,7 +68,10 @@ function getBearerToken(event: H3Event): string | null {
 
   const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
   const token = match?.[1]?.trim() ?? '';
-  return token.length > 0 ? token : null;
+  if (!token || /\s/.test(token) || token.length > 8192) {
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
+  }
+  return token;
 }
 
 async function getValidatedBearerUserId(event: H3Event): Promise<string | null> {
@@ -90,12 +94,16 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   // This also avoids refresh-token rotation races for client-triggered API calls.
   const bearerUserId = await getValidatedBearerUserId(event);
   if (bearerUserId) {
+    disableCache(event);
     setRequestAuth(event, { userId: bearerUserId, source: 'supabase', isDemo: false });
     if (!options.allowDeleting) {
       await requireActiveAccountLifecycle(bearerUserId, async () => true);
     }
     return bearerUserId;
   }
+
+  assertTrustedMutationOrigin(event);
+  disableCache(event);
 
   let claims: unknown = null;
   try {

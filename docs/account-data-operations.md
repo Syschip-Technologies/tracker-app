@@ -9,15 +9,41 @@
 5. Set the nested Nuxt runtime switch `NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED=true`, then set `account_runtime_state.export_requests_enabled=1` after staging qualification. Enable deletion separately with `NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED=true` and `account_runtime_state.deletion_acceptance_enabled=1` only after the destructive qualification below. Both switches default off, and each operation requires both its code switch and D1 gate.
 6. Keep account creation/auth available: a verified user without an `account_lifecycle` row is initialized lazily as active. Do not pre-populate lifecycle rows from unverified JWT claims.
 
+For the T0032 telemetry boundary, apply `0038_security_privacy_analytics.sql` after `0037_notification_retention_corrections.sql` and before deploying code that reads consent or measurement state. This data-preserving migration creates account-owned consent, activation measurement and restricted provider-erasure handoff state, rebuilds the existing analytics outbox to add occurrence time and terminal suppression/discard states, and installs lifecycle fences. The global analytics kill switch remains off until the provider configuration and consent checks in [`production-security-operations.md`](./production-security-operations.md) are qualified.
+
 Account deletion uses a typed email OTP. Configure the Supabase email template used by `signInWithOtp` to show `{{ .Token }}` rather than only `{{ .ConfirmationURL }}`, and keep `shouldCreateUser: false`. Qualify delivery and code entry in staging before enabling deletion acceptance.
 
 Feature switches stop accepting new work only. Scheduled processing and authenticated status/download handling continue so disabling a switch cannot strand accepted jobs.
 
 Deploy guard-aware API and worker code everywhere before enabling deletion acceptance. Older workers must not remain able to commit uploads, imports, extraction results, reminders, billing projections, or other user-scoped writes after `account_lifecycle` becomes `deleting`.
 
-## Backup restore safety
+## D1 Time Travel and restore safety
 
-Before restoring D1 from a backup, preserve the current `account_lifecycle` deleting rows and their `account_deletion_jobs` records in restricted operational storage. Restore while account traffic and producers are disabled, reapply those accepted intents before serving requests, and resume their processors. Never change a deleting lifecycle back to active to make a restore succeed. Reconcile archive expiry against current time and remove restored READY archives whose seven-day authorization window has passed; restoring D1 must not make an expired export downloadable. Existing provider deletion and R2 cleanup checkpoints remain retryable after reapplication. This procedure is an operational requirement; this ticket does not add a backup platform.
+Cloudflare D1 Time Travel is always on, but its documented restore window depends on the deployed plan: 30 days for a paid Worker plan and 7 days on the free plan. Record the actual preview and production plan/window in the release evidence; do not assume one from source configuration. Time Travel restores D1 in place. It does not restore R2 objects, Supabase identities/sessions, or provider records.
+
+Immediately before each migration, record a pre-migration bookmark in restricted release evidence. Use the database and config for the target environment; these commands are examples and must be run by the release owner, not this ticket:
+
+```sh
+pnpm exec wrangler d1 time-travel info tracker-app-preview --remote --config wrangler.staging.jsonc --timestamp '<RFC3339-before-migration>' --json
+pnpm exec wrangler d1 time-travel info tracker-app --remote --config wrangler.jsonc --timestamp '<RFC3339-before-migration>' --json
+```
+
+Restore only during an incident-approved maintenance window, using the reviewed bookmark returned by `info`:
+
+```sh
+pnpm exec wrangler d1 time-travel restore tracker-app-preview --remote --config wrangler.staging.jsonc --bookmark '<BOOKMARK>'
+pnpm exec wrangler d1 time-travel restore tracker-app --remote --config wrangler.jsonc --bookmark '<BOOKMARK>'
+```
+
+Restore checklist:
+
+1. Disable account traffic, scheduled processors, webhook consumers and every D1/R2 producer. Preserve current `account_lifecycle` deleting rows, `account_deletion_jobs`, unresolved `account_storage_producers`, `analytics_erasure_handoffs`, and accepted export IDs/expiry in restricted operational storage.
+2. Confirm the exact database, bookmark/timestamp and incident approval. Restore D1, then reapply all migrations after the restored point before starting application code that expects them.
+3. Reapply accepted deletion intents and unresolved storage/provider checkpoints before serving traffic. Never change a deleting lifecycle back to active. Resume deletion and restricted provider-erasure follow-up from the preserved state.
+4. Reconcile D1 against R2 and providers. Remove restored READY export authorization whose seven-day window has expired or whose archive is absent; never make an expired archive downloadable. A restored ledger row does not recreate a deleted R2 object, Supabase identity or provider profile.
+5. Verify lifecycle fences, ownership checks, export expiry, producer obligations and unrelated-account integrity with disposable identities. Resume workers first, inspect their bounded status, then reopen user traffic.
+
+R2 replication and provider durability protect infrastructure availability; they do not undo an application deletion. This repository has no independently restorable media-object backup. That gap is an explicit launch risk requiring owner signoff or a separate bounded-backup task with an erasure-compatible retention policy. Do not represent D1 Time Travel, R2 lifecycle rules, or multipart listings as a media backup.
 
 ## Restricted diagnostics and recovery
 

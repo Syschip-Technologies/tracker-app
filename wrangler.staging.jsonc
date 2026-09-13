@@ -9,16 +9,27 @@
   "main": ".output/server/index.mjs",
   "assets": { "directory": ".output/public" },
   "observability": {
-    "enabled": true,
-    "head_sampling_rate": 1
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false }
   },
   "vars": {
     "NUXT_PUBLIC_APP_ENV": "preview",
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
     "NUXT_PUBLIC_SENTRY_DSN": "",
     "NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED": "false",
-    "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false"
+    "NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED": "false",
+    "NUXT_STORY_LIFE_SETUP_PROVIDER_POLICY_ATTESTED": "false"
   },
+
+  "ratelimits": [
+    { "name": "RATE_LIMIT_PUBLIC", "namespace_id": "2001", "simple": { "limit": 12, "period": 60 } },
+    { "name": "RATE_LIMIT_AI", "namespace_id": "2002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RATE_LIMIT_ACCOUNT", "namespace_id": "2003", "simple": { "limit": 12, "period": 60 } },
+    { "name": "RATE_LIMIT_UPLOAD", "namespace_id": "2004", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RATE_LIMIT_QR_INVALID", "namespace_id": "2005", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RATE_LIMIT_SENTRY", "namespace_id": "2006", "simple": { "limit": 60, "period": 60 } }
+  ],
 
   "compatibility_date": "2025-04-25",
   "compatibility_flags": ["nodejs_compat"],

@@ -135,6 +135,32 @@ const storyExample = computed(() => (
 const storyCanvasPhases = computed(() => storyExample.value ? [storyExample.value.phase] : phases.value);
 const storyCanvasEvents = computed(() => storyExample.value ? [storyExample.value.event] : events.value);
 
+let storyViewOccurrenceId = '';
+let storyViewSent = false;
+const recordLoadedStoryView = () => {
+  if (!import.meta.client || document.visibilityState !== 'visible' || !dataReady.value || storyViewSent) return;
+  storyViewSent = true;
+  storyViewOccurrenceId = storyViewOccurrenceId || crypto.randomUUID();
+  void appApi.fetchApi('/api/analytics/session', {
+    method: 'POST',
+    body: { mode: 'story_view', source: 'story', occurrenceId: storyViewOccurrenceId }
+  }).catch(() => undefined);
+};
+const handleStoryVisibility = () => {
+  if (document.visibilityState === 'hidden') {
+    storyViewSent = false;
+    storyViewOccurrenceId = '';
+    return;
+  }
+  recordLoadedStoryView();
+};
+watch(dataReady, recordLoadedStoryView, { flush: 'post' });
+onMounted(() => {
+  document.addEventListener('visibilitychange', handleStoryVisibility);
+  recordLoadedStoryView();
+});
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', handleStoryVisibility));
+
 const lifeSetup = useStoryLifeSetup({
   onCommitted: async (canonicalIds) => {
     const [storyRefresh, homeRefresh] = await Promise.allSettled([
@@ -179,7 +205,7 @@ const dismissLifeSetupInvitation = async () => {
   await persistNow({ lifeSetupDismissed: true });
 };
 const { capture: captureAnalytics } = useAnalytics();
-const lifeSetupPlatform = computed(() => useMobileShell.value ? 'mobile' : 'web');
+const lifeSetupPlatform = computed(() => useMobileShell.value ? getCapacitorNativePlatform() : 'web');
 const trackedLifeSetupReviews = new Set<string>();
 const trackedLifeSetupStarts = new Set<string>();
 const openLifeSetup = async () => {

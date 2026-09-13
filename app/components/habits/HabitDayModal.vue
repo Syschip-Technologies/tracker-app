@@ -726,7 +726,7 @@ async function resetDayToDefaults() {
     initDefaults();
     emit('optimistic', mutation);
     emit('failed', mutation);
-    console.error('[HabitDayModal] failed to reset entry', err);
+    console.error('[HabitDayModal] reset_entry_failed');
     toast?.add?.({ title: 'Reset failed', description: 'Could not reset this day. Your previous entry was restored.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);
@@ -890,7 +890,7 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
         emit('optimistic', mutation);
       }
       emit('failed', mutation);
-      console.error('[HabitDayModal] failed to clear empty entry', err);
+      console.error('[HabitDayModal] clear_empty_entry_failed');
       toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
     } finally {
       if (saveTokens.get(key) === token) saveTokens.delete(key);
@@ -943,7 +943,7 @@ async function persistDraft(options: { closeDrawer?: boolean } = {}) {
     initDefaults();
     emit('optimistic', mutation);
     emit('failed', mutation);
-    console.error('[HabitDayModal] failed to save entry', err);
+    console.error('[HabitDayModal] save_entry_failed');
     toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
   } finally {
     if (saveTokens.get(key) === token) saveTokens.delete(key);

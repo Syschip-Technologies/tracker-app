@@ -11,6 +11,7 @@ import {
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
 import { recordRetentionActivityAfterCommit } from '~~/server/db/repositories/retentionActivity';
+import { readBoundedJsonBody } from '~~/server/utils/boundedRequestBody';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
 const PatchSchema = z.object({
@@ -29,7 +30,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid date' });
   }
 
-  const body = await readBody(event);
+  const body = await readBoundedJsonBody(event, 64 * 1024, 'Journal entry is too large');
   if (!body || typeof body !== 'object') {
     throw createError({ statusCode: 400, statusMessage: 'Invalid request body' });
   }
@@ -38,8 +39,8 @@ export default defineEventHandler(async (event) => {
   let hadExistingDay = false;
   try {
     hadExistingDay = await hasDayEntry(userId, date);
-  } catch (error) {
-    console.warn('[api/day] Failed to check existing day before save', error);
+  } catch {
+    console.warn('[api/day] existing_check_failed', { code: 'query_failed' });
   }
   const outcome = await upsertDayEntryWithOutcome(userId, date, patch);
   const saved = outcome.value;
@@ -61,8 +62,8 @@ export default defineEventHandler(async (event) => {
       if (journalEntriesCount === 1) {
         analyticsTasks.push(captureServerAnalyticsEvent(userId, 'first_journal_entry', { source: 'journal' }));
       }
-    } catch (error) {
-      console.warn('[api/day] Failed to count journal entries after save', error);
+    } catch {
+      console.warn('[api/day] analytics_count_failed', { code: 'query_failed' });
     }
   }
   await Promise.allSettled(analyticsTasks);
