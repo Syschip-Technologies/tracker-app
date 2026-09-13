@@ -2,6 +2,7 @@
 import type { WeeklyReview, WeeklyReviewSourceRef } from '~~/lib/domain/weeklyReview'
 import { reviewWeekAfter, reviewWeekBefore, reviewWeekLastDay } from '~~/lib/domain/weeklyReview'
 import type { ResurfacingCardPayload } from '~~/lib/domain/home'
+import { formatStoryDate } from '~~/lib/domain/storyDates'
 
 definePageMeta({ appView: 'review' })
 
@@ -54,7 +55,7 @@ const selectionItems = computed(() => [
         value: keyForRef(review.value.reflection.selectedSource)
       }]
     : []),
-  ...(review.value?.chronology.map(item => ({ label: `${formatDate(item.date)} · ${item.title || item.label}`, value: keyForRef(item.ref) })) ?? [])
+  ...(review.value?.chronology.map(item => ({ label: `${formatStoryDate({ date: item.date, precision: item.datePrecision, approximate: item.dateApproximate })} · ${item.title || item.label}`, value: keyForRef(item.ref) })) ?? [])
 ])
 const selectedRef = computed(() => review.value?.chronology.find(item => keyForRef(item.ref) === selectedKey.value)?.ref
   ?? (selectedKey.value === keyForRef(review.value?.reflection?.selectedSource) ? review.value?.reflection?.selectedSource : null))
@@ -78,13 +79,13 @@ function isRevisionConflict(reason: any) {
     || reason?.data?.statusCode === 409 || reason?.data?.data?.code === 'weekly_review_revision_conflict'
 }
 
-async function refreshAfterConflict(draft: string) {
-  const weekStart = review.value?.weekStart
-  if (!weekStart) return
+async function refreshAfterConflict(weekStart: string, saveOwner: string) {
   const latest = await api.fetchApi<{ review: WeeklyReview }>('/api/reviews/weekly', { query: { weekStart, peek: '1' } })
-  if (review.value?.weekStart !== weekStart) return
+  if (ownerId.value !== saveOwner || review.value?.weekStart !== weekStart) return
+  const draft = currentSnapshot.value
   data.value = latest
   await nextTick()
+  if (ownerId.value !== saveOwner || review.value?.weekStart !== weekStart) return
   baseline.value = currentSnapshot.value
   const local = JSON.parse(draft) as { note: string, selectedKey: string }
   note.value = local.note
@@ -107,7 +108,7 @@ function keepConflictingDraft() {
 }
 
 async function saveReflection() {
-  if (!review.value) return
+  if (!review.value || saving.value || conflict.value) return
   const saveOwner = ownerId.value
   const saveWeek = review.value.weekStart
   const submittedSnapshot = currentSnapshot.value
@@ -131,6 +132,7 @@ async function saveReflection() {
     const liveDraft = currentSnapshot.value
     data.value = response
     await nextTick()
+    if (ownerId.value !== saveOwner || review.value?.weekStart !== saveWeek) return
     baseline.value = submittedSnapshot
     if (liveDraft !== submittedSnapshot) {
       const local = JSON.parse(liveDraft) as { note: string, selectedKey: string }
@@ -139,11 +141,14 @@ async function saveReflection() {
     }
     toast.add({ title: 'Reflection saved', color: 'success' })
   } catch (reason: any) {
+    if (ownerId.value !== saveOwner || review.value?.weekStart !== saveWeek) return
     if (isRevisionConflict(reason)) {
       try {
-        await refreshAfterConflict(submittedSnapshot)
+        await refreshAfterConflict(saveWeek, saveOwner)
+        if (ownerId.value !== saveOwner || review.value?.weekStart !== saveWeek) return
         saveError.value = 'This reflection changed elsewhere. Reload that version, or keep your draft and save it against the latest revision.'
       } catch {
+        if (ownerId.value !== saveOwner || review.value?.weekStart !== saveWeek) return
         saveError.value = 'This reflection changed elsewhere. Refresh the review before saving again.'
       }
     } else {

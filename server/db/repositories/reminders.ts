@@ -357,7 +357,7 @@ export async function updateReminderAccountSettings(
   ].filter((item): item is { category: 'master' | 'reactivation'; enabled: boolean } => Boolean(item));
   await Promise.allSettled(preferenceEvents.map(({ category, enabled }) => (
     enqueueBillingAnalytics(userId, 'notification_preference_changed',
-      `notification-preference:${category}:${enabled}:${now}`, {
+      `notification-preference:${userId}:${category}:${enabled}:${now}`, {
         category, reason: enabled ? 'enabled' : 'disabled'
       })
   )));
@@ -500,6 +500,7 @@ export async function updateReminderSchedule(
   }).where(and(
     eq(reminderDeliveryOutbox.scheduleId, id),
     sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
+    sql`${reminderDeliveryOutbox.submittedAt} IS NULL`,
     sql`${reminderDeliveryOutbox.scheduleRevision} <= ${existing.revision}`
   )).run();
   if (existing.kind === 'checkin' && next.time !== existing.time) {
@@ -526,7 +527,8 @@ export async function deleteReminderSchedule(userId: string, id: string): Promis
   }).where(and(
     eq(reminderDeliveryOutbox.userId, userId),
     eq(reminderDeliveryOutbox.scheduleId, id),
-    sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`
+    sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
+    sql`${reminderDeliveryOutbox.submittedAt} IS NULL`
   )).run();
 }
 

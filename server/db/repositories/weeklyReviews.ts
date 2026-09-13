@@ -124,7 +124,10 @@ async function selectedSourceExists(userId: string, ref: WeeklyReviewSourceRef |
       .where(and(eq(days.userId, userId), eq(days.date, ref.id))).get()
     if (semanticPlainText(row?.text) || semanticPlainText(row?.journalEntry)) return true
     const attachment = await getDb().select({ id: dayMedia.mediaId }).from(dayMedia)
-      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, ref.id))).limit(1).get()
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, ref.id),
+        sql`EXISTS (SELECT 1 FROM media_storage_objects original
+          WHERE original.user_id=${dayMedia.userId} AND original.media_id=${dayMedia.mediaId}
+            AND original.role='original' AND original.status='stored')`)).limit(1).get()
     return Boolean(attachment)
   }
   if (ref.kind === 'story-event') {
@@ -142,9 +145,9 @@ async function selectedSourceExists(userId: string, ref: WeeklyReviewSourceRef |
 export async function getWeeklyReviewNotificationEligibility(
   userId: string,
   now = new Date(),
-  options: { materialize?: boolean } = {}
+  options: { materialize?: boolean; weekStart?: string } = {}
 ) {
-  const window = await resolveWindow(userId, null, now)
+  const window = await resolveWindow(userId, options.weekStart, now)
   const utc = utcWindow(window.weekStart, window.weekEndExclusive, window.timezone)
   const [activeDays, activityState] = await Promise.all([
     countRetentionActiveDays(userId, window.weekStart, window.weekEndExclusive),
@@ -166,7 +169,7 @@ export async function getWeeklyReviewNotificationEligibility(
   }
   const [journalCount, habits, mediaCount, storyCount] = await Promise.all([
     journaledDayCount(userId, window.weekStart, window.weekEndExclusive),
-    habitFacts(userId, window.weekStart, window.weekEndExclusive, { includeAchievements: false }),
+    habitFacts(userId, window.weekStart, window.weekEndExclusive, { includeAchievements: false, includeReports: false }),
     mediaAddedCount(userId, utc.start, utc.end),
     storyAddedCount(userId, utc.start, utc.end)
   ])
@@ -221,7 +224,13 @@ async function earliestRealContentWeek(userId: string) {
 }
 
 async function earliestContentDate(userId: string, fallback: string) {
-  return await earliestRealContentWeek(userId) ?? fallback
+  const [content, reflection] = await Promise.all([
+    earliestRealContentWeek(userId),
+    getDb().select({ date: sql<string | null>`min(${weeklyReviews.weekStart})` }).from(weeklyReviews)
+      .where(and(eq(weeklyReviews.userId, userId),
+        sql`(${weeklyReviews.note} != '' OR ${weeklyReviews.selectedSourceId} IS NOT NULL)`)).get()
+  ])
+  return [content, reflection?.date].filter((date): date is string => Boolean(date)).sort()[0] ?? fallback
 }
 
 async function journalItems(userId: string, start: string, end: string) {
@@ -354,7 +363,7 @@ async function habitFacts(
   userId: string,
   start: string,
   endExclusive: string,
-  options: { includeAchievements?: boolean } = {}
+  options: { includeAchievements?: boolean; includeReports?: boolean } = {}
 ) {
   const [allHabits, preferences] = await Promise.all([listHabits(userId), fetchUserPreferences(userId)])
   const periodOptions = { weekStartsOn: preferences.prefs.weekStartsOn }
@@ -374,12 +383,13 @@ async function habitFacts(
       const bounds = getHabitPeriodBounds(historicalHabit, key, periodOptions)
       const identity = `${habit.id}:${config?.id ?? 'none'}:${bounds.start}:${bounds.end}`
       const endConfig = resolveHabitConfigForDate(configs, bounds.end, habit.currentConfig)
+      const startConfig = resolveHabitConfigForDate(configs, bounds.start, habit.currentConfig)
       const archivedOn = habit.archivedAt?.slice(0, 10) ?? null
       if (!seen.has(identity) && bounds.end >= start && bounds.end < endExclusive
         && bounds.start >= habit.startDate
         && (!habit.endDate || bounds.end <= habit.endDate)
         && (!archivedOn || bounds.end < archivedOn)
-        && endConfig?.id === config?.id) {
+        && endConfig?.id === config?.id && startConfig?.id === config?.id) {
         seen.add(identity)
         periods.push({ habit, config, start: bounds.start, end: bounds.end })
       }
@@ -387,7 +397,7 @@ async function habitFacts(
     }
   }
   const periodStart = periods.map(item => item.start).sort()[0] ?? start
-  const periodEntries = await listHabitEntriesBulk(userId, allHabits.map(item => item.id), {
+  const periodEntries = options.includeReports === false ? [] : await listHabitEntriesBulk(userId, allHabits.map(item => item.id), {
     from: periodStart,
     to: endExclusive
   })
@@ -418,7 +428,10 @@ async function habitFacts(
       for (const entry of achievementEntries) {
         achievementEntriesByHabit.set(entry.habitId, [...(achievementEntriesByHabit.get(entry.habitId) ?? []), entry])
       }
-      achievements = habitAchievementsForWindow(allHabits, Object.fromEntries(achievementEntriesByHabit), start, endExclusive)
+      // The shared milestone builder uses one configuration over its history.
+      // Omit mixed configurations rather than reinterpret old reports as today's goal.
+      const achievementHabits = histories.filter(item => item.configs.length <= 1).map(item => item.habit)
+      achievements = habitAchievementsForWindow(achievementHabits, Object.fromEntries(achievementEntriesByHabit), start, endExclusive)
     }
   }
   return {
