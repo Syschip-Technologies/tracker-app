@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { WeeklyReview, WeeklyReviewSourceRef } from '~~/lib/domain/weeklyReview'
+import { formatStoryDate } from '~~/lib/domain/storyDates'
 
 const props = defineProps<{
   review: WeeklyReview | null
@@ -12,6 +13,7 @@ const props = defineProps<{
   canNext: boolean
   saving: boolean
   saveError: string | null
+  conflict: boolean
 }>()
 const emit = defineEmits<{
   'update:note': [value: string]
@@ -19,6 +21,8 @@ const emit = defineEmits<{
   previous: []
   next: []
   save: []
+  reloadConflict: []
+  keepConflict: []
   retry: []
   openItem: [ref: WeeklyReviewSourceRef]
   openHistory: []
@@ -33,6 +37,9 @@ useMeaningfulVisibility(
 const dateLabel = (key: string) => new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
 }).format(new Date(`${key}T00:00:00.000Z`))
+const itemDateLabel = (item: WeeklyReview['chronology'][number]) => item.ref.kind === 'story-event' || item.ref.kind === 'story-phase'
+  ? formatStoryDate({ date: item.date, precision: item.datePrecision, approximate: item.dateApproximate })
+  : dateLabel(item.date)
 const aspectRatio = (width: number | null | undefined, height: number | null | undefined) => (
   width && height ? `${width} / ${height}` : undefined
 )
@@ -80,7 +87,7 @@ const aspectRatio = (width: number | null | undefined, height: number | null | u
           <img v-for="entry in item.media" :key="entry.id" :src="entry.thumbUrl" :alt="item.title || item.label" :style="{ aspectRatio: aspectRatio(entry.width, entry.height) }" class="min-h-36 w-full bg-[var(--ui-bg-muted)] object-cover">
         </div>
         <div class="p-4">
-          <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted"><span>{{ item.label }}</span><span aria-hidden="true">·</span><time :datetime="item.date">{{ dateLabel(item.date) }}</time></div>
+          <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted"><span>{{ item.label }}</span><span aria-hidden="true">·</span><time :datetime="item.date">{{ itemDateLabel(item) }}</time></div>
           <h3 v-if="item.title" class="mt-1 font-display text-lg font-semibold text-highlighted">{{ item.title }}</h3>
           <p v-if="item.description" class="mt-2 whitespace-pre-wrap text-sm leading-6 text-toned">{{ item.description }}</p>
           <UButton color="neutral" variant="ghost" size="sm" class="mt-2" @click="emit('openItem', item.ref)">Open item</UButton>
@@ -109,7 +116,14 @@ const aspectRatio = (width: number | null | undefined, height: number | null | u
       <USelect :model-value="selectedKey" :items="selectionItems" value-key="value" class="w-full" aria-label="Select an item from this review" @update:model-value="emit('update:selectedKey', String($event ?? ''))" />
       <UTextarea :model-value="note" :maxlength="1000" :rows="5" autoresize placeholder="Write a private reflection" aria-label="Weekly reflection note" @update:model-value="emit('update:note', String($event ?? ''))" />
       <p class="text-right text-xs text-muted">{{ note.length }}/1000</p>
-      <UAlert v-if="saveError" color="error" variant="soft" :description="saveError" />
+      <UAlert v-if="saveError" color="error" variant="soft" :description="saveError">
+        <template v-if="conflict" #actions>
+          <div class="flex flex-wrap gap-2">
+            <UButton color="neutral" variant="soft" size="sm" @click="emit('reloadConflict')">Reload saved version</UButton>
+            <UButton color="primary" variant="soft" size="sm" @click="emit('keepConflict')">Keep my draft</UButton>
+          </div>
+        </template>
+      </UAlert>
       <div class="flex justify-end"><UButton color="primary" :loading="saving" @click="emit('save')">Save reflection</UButton></div>
     </section>
 

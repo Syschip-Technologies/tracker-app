@@ -3,7 +3,7 @@ import { attachMediaToEvent } from '~~/server/db/repositories/story';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { parseStoryMediaAttachment } from '~~/server/utils/storyMediaAttachment';
 import { invalidateStoryCaches } from '~~/server/utils/storyCache';
-import { recordRetentionActivity } from '~~/server/db/repositories/retentionActivity';
+import { recordRetentionActivityAfterCommit } from '~~/server/db/repositories/retentionActivity';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   const mediaInput = await parseStoryMediaAttachment(event, userId);
   const items = await attachMediaToEvent(userId, eventId, mediaInput);
   await invalidateStoryCaches(userId);
-  await Promise.allSettled([recordRetentionActivity(userId, { actionKind: 'media' })]);
+  await Promise.allSettled([recordRetentionActivityAfterCommit(userId, { actionKind: 'media' })]);
 
   event.node.res.statusCode = 201;
   return { items };

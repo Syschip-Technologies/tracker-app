@@ -235,6 +235,25 @@ export const habitEntryUpdateSchema = habitEntryInputSchema.partial().extend({
   entryDate: dateKeySchema.optional()
 });
 
+export function habitEntryMutationIncludesReport(input: {
+  valueNumber?: number | null
+  valueCount?: number | null
+  valueParts?: unknown
+}) {
+  return input.valueNumber != null || input.valueCount != null || input.valueParts != null
+}
+
+export function habitEntryMutationChangesReport(
+  current: Pick<HabitEntry, 'valueNumber' | 'valueCount' | 'valueParts'> | null,
+  input: { valueNumber?: number | null; valueCount?: number | null; valueParts?: unknown }
+) {
+  if (!habitEntryMutationIncludesReport(input)) return false
+  if (input.valueNumber != null && input.valueNumber !== current?.valueNumber) return true
+  if (input.valueCount != null && input.valueCount !== current?.valueCount) return true
+  if (input.valueParts != null && JSON.stringify(input.valueParts) !== JSON.stringify(current?.valueParts)) return true
+  return false
+}
+
 export const habitEntrySchema = z.object({
   id: z.string(),
   habitId: habitIdSchema,

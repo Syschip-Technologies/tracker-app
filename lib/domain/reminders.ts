@@ -63,6 +63,7 @@ export const reminderOutboxPayloadSchema = z.object({
     id: z.string().min(1),
     revision: z.number().int().positive()
   })).max(20),
+  memberIdentities: z.array(z.string().min(1).max(220)).max(20).default([]),
   resurfacingKey: z.string().min(1).max(500).nullable(),
   sourceIdentity: z.string().min(1).max(300).nullable().default(null),
   categoryRef: z.enum(['reactivation']).nullable().default(null),
@@ -82,6 +83,16 @@ export const reminderNotificationDataSchema = z.object({
   weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).default('')
 });
 export type ReminderNotificationData = z.infer<typeof reminderNotificationDataSchema>;
+
+export function reminderDestinationForSource(
+  sourceKind: ReminderOutboxPayload['sourceKind'],
+  fallback: ReminderDestination
+): ReminderDestination {
+  if (sourceKind === 'journal-day' || sourceKind === 'media-day') return 'journal';
+  if (sourceKind === 'story-event' || sourceKind === 'phase-start') return 'story';
+  if (sourceKind === 'habit-milestone' || sourceKind === 'habit-reminder') return 'habits';
+  return fallback;
+}
 
 /**
  * Checks if a 24-hour time string ("HH:mm") falls within quiet hours (22:00 to 08:00).
@@ -158,6 +169,20 @@ export function calculateNextDueUtc(
 export function localDateKey(now: Date, timezone: string): string {
   const local = fromDate(now, timezone);
   return `${String(local.year).padStart(4, '0')}-${String(local.month).padStart(2, '0')}-${String(local.day).padStart(2, '0')}`;
+}
+
+/** Stable identity for one logical occurrence of an ordinary schedule.
+ * Schedule revisions and wall-clock instants intentionally do not participate. */
+export function reminderOccurrenceKey(
+  kind: Exclude<ReminderKind, 'weekly_reflection'>,
+  userId: string,
+  occurrenceDate: string,
+  scheduleIds: readonly string[]
+): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(occurrenceDate)) throw new RangeError('Invalid reminder occurrence date');
+  const members = [...new Set(scheduleIds)].sort();
+  if (!members.length || members.some(id => !id)) throw new RangeError('Reminder occurrence requires schedule identity');
+  return `${kind}:${userId}:${occurrenceDate}:${members.join(',')}`;
 }
 
 /**

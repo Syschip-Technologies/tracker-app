@@ -21,7 +21,7 @@ export async function reserveReminderSubmission(id: string, leaseToken: string, 
   const results = await executeD1Batch([{
     sql: `UPDATE reminder_delivery_outbox SET submitted_at=?, updated_at=?
       WHERE id=? AND lease_token=? AND status='processing' AND submitted_at IS NULL
-        AND lease_expires_at > ? AND expires_at > ?
+        AND lease_expires_at > ? AND due_utc <= ? AND expires_at > ?
         AND EXISTS (SELECT 1 FROM reminder_account_settings a
           WHERE a.user_id=reminder_delivery_outbox.user_id AND a.delivery_opt_in=1 AND a.timezone=?)
         AND NOT EXISTS (SELECT 1 FROM account_lifecycle lifecycle
@@ -49,6 +49,25 @@ export async function reserveReminderSubmission(id: string, leaseToken: string, 
         AND NOT EXISTS (SELECT 1 FROM reminder_delivery_outbox other
           WHERE other.user_id=reminder_delivery_outbox.user_id AND other.id != reminder_delivery_outbox.id
             AND other.submitted_at > ?)
+        AND NOT EXISTS (SELECT 1 FROM reminder_delivery_outbox higher
+          WHERE higher.user_id=reminder_delivery_outbox.user_id
+            AND higher.id != reminder_delivery_outbox.id
+            AND higher.local_day=reminder_delivery_outbox.local_day
+            AND higher.submitted_at IS NULL
+            AND higher.status IN ('pending','processing')
+            AND higher.next_attempt_at <= ? AND higher.due_utc <= ? AND higher.expires_at > ?
+            AND CASE
+              WHEN higher.kind IN ('habit','custom') THEN 0
+              WHEN higher.kind='weekly_reflection' THEN 1
+              WHEN higher.kind='checkin' THEN 2
+              WHEN higher.kind='resurfacing' THEN 3
+              ELSE 4 END
+              < CASE
+                WHEN reminder_delivery_outbox.kind IN ('habit','custom') THEN 0
+                WHEN reminder_delivery_outbox.kind='weekly_reflection' THEN 1
+                WHEN reminder_delivery_outbox.kind='checkin' THEN 2
+                WHEN reminder_delivery_outbox.kind='resurfacing' THEN 3
+                ELSE 4 END)
         AND (SELECT count(*) FROM reminder_delivery_outbox other
           WHERE other.user_id=reminder_delivery_outbox.user_id
             AND other.submitted_at >= ? AND other.submitted_at < ?) < 3
@@ -60,7 +79,8 @@ export async function reserveReminderSubmission(id: string, leaseToken: string, 
             WHERE other.user_id=reminder_delivery_outbox.user_id AND other.kind='resurfacing'
               AND other.submitted_at >= ?) < 3
         )) RETURNING id`,
-    params: [timestamp, timestamp, id, leaseToken, timestamp, timestamp, account.timezone, spacingCutoff,
+    params: [timestamp, timestamp, id, leaseToken, timestamp, timestamp, timestamp, account.timezone, spacingCutoff,
+      timestamp, timestamp, timestamp,
       dayStart.toDate(account.timezone).toISOString(), dayEnd.toDate(account.timezone).toISOString(),
       dayStart.toDate(account.timezone).toISOString(), dayEnd.toDate(account.timezone).toISOString(),
       rollingStart.toDate(account.timezone).toISOString()]

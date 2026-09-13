@@ -25,10 +25,10 @@ const selectedKey = ref('')
 const baseline = ref('')
 const saving = ref(false)
 const saveError = ref<string | null>(null)
+const conflict = ref(false)
 const keyForRef = (ref: WeeklyReviewSourceRef | null | undefined) => ref ? `${ref.kind}:${ref.id}` : ''
 const currentSnapshot = computed(() => JSON.stringify({ note: note.value, selectedKey: selectedKey.value }))
 const dirty = computed(() => Boolean(review.value) && currentSnapshot.value !== baseline.value)
-let navigationConfirmed = false
 
 watch(review, value => {
   if (!value) return
@@ -36,6 +36,7 @@ watch(review, value => {
   selectedKey.value = keyForRef(value.reflection?.selectedSource)
   baseline.value = currentSnapshot.value
   saveError.value = null
+  conflict.value = false
 }, { immediate: true })
 
 const parseDate = (key: string) => new Date(`${key}T00:00:00.000Z`)
@@ -43,10 +44,15 @@ const formatDate = (key: string) => new Intl.DateTimeFormat('en-GB', { day: 'num
 const dateRange = computed(() => review.value
   ? `${formatDate(review.value.weekStart)} – ${formatDate(reviewWeekLastDay(review.value.weekStart))}`
   : '')
+const selectedSourceInChronology = computed(() => Boolean(review.value?.reflection?.selectedSource
+  && review.value.chronology.some(item => keyForRef(item.ref) === keyForRef(review.value?.reflection?.selectedSource))))
 const selectionItems = computed(() => [
   { label: 'No selected item', value: '' },
-  ...(review.value?.reflection?.selectedSource && !review.value.reflection.selectedSourceAvailable
-    ? [{ label: 'Item no longer available', value: keyForRef(review.value.reflection.selectedSource) }]
+  ...(review.value?.reflection?.selectedSource && !selectedSourceInChronology.value
+    ? [{
+        label: review.value.reflection.selectedSourceAvailable ? 'Previously selected item' : 'Item no longer available',
+        value: keyForRef(review.value.reflection.selectedSource)
+      }]
     : []),
   ...(review.value?.chronology.map(item => ({ label: `${formatDate(item.date)} · ${item.title || item.label}`, value: keyForRef(item.ref) })) ?? [])
 ])
@@ -56,50 +62,105 @@ const canPrevious = computed(() => Boolean(review.value && reviewWeekBefore(revi
 const canNext = computed(() => Boolean(review.value && reviewWeekAfter(review.value.weekStart) <= review.value.latestWeekStart))
 
 async function moveWeek(direction: -1 | 1) {
-  if (!review.value || (dirty.value && import.meta.client && !window.confirm('Discard your unsaved reflection changes?'))) return
-  navigationConfirmed = dirty.value
+  if (!review.value || saving.value) return
   const weekStart = direction < 0 ? reviewWeekBefore(review.value.weekStart) : reviewWeekAfter(review.value.weekStart)
   await router.push({ path: '/app/review', query: { ...route.query, weekStart } })
 }
 
 async function goBack() {
-  if (dirty.value && import.meta.client && !window.confirm('Discard your unsaved reflection changes?')) return
-  navigationConfirmed = dirty.value
+  if (saving.value) return
   if (import.meta.client && window.history.length > 1) router.back()
   else await router.push('/app')
 }
 
+function isRevisionConflict(reason: any) {
+  return reason?.statusCode === 409 || reason?.status === 409
+    || reason?.data?.statusCode === 409 || reason?.data?.data?.code === 'weekly_review_revision_conflict'
+}
+
+async function refreshAfterConflict(draft: string) {
+  const weekStart = review.value?.weekStart
+  if (!weekStart) return
+  const latest = await api.fetchApi<{ review: WeeklyReview }>('/api/reviews/weekly', { query: { weekStart, peek: '1' } })
+  if (review.value?.weekStart !== weekStart) return
+  data.value = latest
+  await nextTick()
+  baseline.value = currentSnapshot.value
+  const local = JSON.parse(draft) as { note: string, selectedKey: string }
+  note.value = local.note
+  selectedKey.value = local.selectedKey
+  conflict.value = true
+}
+
+function reloadConflictingReflection() {
+  if (!review.value) return
+  note.value = review.value.reflection?.note ?? ''
+  selectedKey.value = keyForRef(review.value.reflection?.selectedSource)
+  baseline.value = currentSnapshot.value
+  conflict.value = false
+  saveError.value = null
+}
+
+function keepConflictingDraft() {
+  conflict.value = false
+  saveError.value = null
+}
+
 async function saveReflection() {
   if (!review.value) return
+  const saveOwner = ownerId.value
+  const saveWeek = review.value.weekStart
+  const submittedSnapshot = currentSnapshot.value
+  const submitted = JSON.parse(submittedSnapshot) as { note: string, selectedKey: string }
+  const submittedRef = selectedRef.value ?? null
+  const expectedRevision = review.value.reflection?.revision ?? 1
   saving.value = true
   saveError.value = null
+  conflict.value = false
   try {
     const response = await api.fetchApi<{ review: WeeklyReview }>('/api/reviews/weekly/reflection', {
       method: 'PUT',
       body: {
-        weekStart: review.value.weekStart,
-        note: note.value,
-        selectedSource: selectedRef.value ?? null,
-        expectedRevision: review.value.reflection?.revision ?? 1
+        weekStart: saveWeek,
+        note: submitted.note,
+        selectedSource: submittedRef,
+        expectedRevision
       }
     })
+    if (ownerId.value !== saveOwner || review.value?.weekStart !== saveWeek) return
+    const liveDraft = currentSnapshot.value
     data.value = response
+    await nextTick()
+    baseline.value = submittedSnapshot
+    if (liveDraft !== submittedSnapshot) {
+      const local = JSON.parse(liveDraft) as { note: string, selectedKey: string }
+      note.value = local.note
+      selectedKey.value = local.selectedKey
+    }
     toast.add({ title: 'Reflection saved', color: 'success' })
   } catch (reason: any) {
-    saveError.value = reason?.data?.statusMessage || reason?.message || 'Your reflection was not saved. Try again.'
+    if (isRevisionConflict(reason)) {
+      try {
+        await refreshAfterConflict(submittedSnapshot)
+        saveError.value = 'This reflection changed elsewhere. Reload that version, or keep your draft and save it against the latest revision.'
+      } catch {
+        saveError.value = 'This reflection changed elsewhere. Refresh the review before saving again.'
+      }
+    } else {
+      saveError.value = reason?.data?.statusMessage || reason?.message || 'Your reflection was not saved. Try again.'
+    }
   } finally {
     saving.value = false
   }
 }
 
-onBeforeRouteLeave(() => {
-  if (navigationConfirmed) {
-    navigationConfirmed = false
-    return true
-  }
+function allowDraftNavigation() {
+  if (saving.value) return false
   if (!dirty.value || !import.meta.client) return true
   return window.confirm('Discard your unsaved reflection changes?')
-})
+}
+onBeforeRouteUpdate(allowDraftNavigation)
+onBeforeRouteLeave(allowDraftNavigation)
 const beforeUnload = (event: BeforeUnloadEvent) => { if (dirty.value) event.preventDefault() }
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
@@ -145,9 +206,9 @@ async function markHistorySeen() {
         <WeeklyReviewBody
           :review="review" :pending="pending" :error-message="error ? 'This review could not load.' : null"
           :note="note" :selected-key="selectedKey" :selection-items="selectionItems"
-          :can-previous="canPrevious" :can-next="canNext" :saving="saving" :save-error="saveError"
+          :can-previous="canPrevious" :can-next="canNext" :saving="saving" :save-error="saveError" :conflict="conflict"
           @update:note="note = $event" @update:selected-key="selectedKey = $event"
-          @previous="moveWeek(-1)" @next="moveWeek(1)" @save="saveReflection" @retry="refresh" @open-item="openItem" @open-history="review?.history && openHistory(review.history)" @history-seen="markHistorySeen"
+          @previous="moveWeek(-1)" @next="moveWeek(1)" @save="saveReflection" @reload-conflict="reloadConflictingReflection" @keep-conflict="keepConflictingDraft" @retry="refresh" @open-item="openItem" @open-history="review?.history && openHistory(review.history)" @history-seen="markHistorySeen"
         />
       </div>
     </MobileScrollSurface>
@@ -158,9 +219,9 @@ async function markHistorySeen() {
       <WeeklyReviewBody
         :review="review" :pending="pending" :error-message="error ? 'This review could not load.' : null"
         :note="note" :selected-key="selectedKey" :selection-items="selectionItems"
-        :can-previous="canPrevious" :can-next="canNext" :saving="saving" :save-error="saveError"
+        :can-previous="canPrevious" :can-next="canNext" :saving="saving" :save-error="saveError" :conflict="conflict"
         @update:note="note = $event" @update:selected-key="selectedKey = $event"
-        @previous="moveWeek(-1)" @next="moveWeek(1)" @save="saveReflection" @retry="refresh" @open-item="openItem" @open-history="review?.history && openHistory(review.history)" @history-seen="markHistorySeen"
+        @previous="moveWeek(-1)" @next="moveWeek(1)" @save="saveReflection" @reload-conflict="reloadConflictingReflection" @keep-conflict="keepConflictingDraft" @retry="refresh" @open-item="openItem" @open-history="review?.history && openHistory(review.history)" @history-seen="markHistorySeen"
       />
     </div>
   </section>

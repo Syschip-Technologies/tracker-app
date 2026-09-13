@@ -269,7 +269,7 @@ export function isPushEligibleResurfacingCard(card: ResurfacingCardPayload, toda
     const [ty, tm, td] = today.split('-').map(Number)
     const source = new CalendarDate(sy!, sm!, sd!)
     const target = new CalendarDate(ty!, tm!, td!)
-    return card.lookbackKind === 'recent-day'
+    return (card.lookbackKind === 'recent-day' || card.lookbackKind === 'recent-two-days')
       && source.compare(target.subtract({ days: 2 })) >= 0
       && source.compare(target) < 0
   }

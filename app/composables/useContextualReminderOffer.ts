@@ -27,9 +27,16 @@ export function useContextualReminderOffer() {
         description: 'Choose a time first. Permission is requested only when you enable delivery.',
         color: 'primary',
         actions: [
-          { label: 'Set up', onClick: () => void navigateTo('/app/settings/notifications') },
+          { label: 'Set up', onClick: () => {
+            if (activeUserId() === expectedUserId) void navigateTo('/app/settings/notifications')
+          } },
           { label: 'Not now', color: 'neutral', variant: 'ghost', onClick: () => {
-            void reminders.updateSettings({ contextualOfferState: 'dismissed' })
+            if (activeUserId() !== expectedUserId) return
+            void reminders.updateSettings({ contextualOfferState: 'dismissed' }).catch(() => {
+              if (activeUserId() === expectedUserId) {
+                toast.add({ title: 'Could not update reminder preferences', color: 'error' })
+              }
+            })
           } }
         ]
       })

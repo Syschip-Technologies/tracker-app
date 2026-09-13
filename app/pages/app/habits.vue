@@ -51,9 +51,11 @@ const { removeHabit, open: openHabitsManager } = useHabitsManager();
 const { isDemoMode } = useDemoMode();
 const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
+const contextualReminderOffer = useContextualReminderOffer();
 const route = useRoute();
 const router = useRouter();
 const modalOpeningId = ref<string | null>(null);
+const groupedReminderDate = ref<string | null>(null);
 
 const {
   habitsShowHistoryFooter,
@@ -1361,6 +1363,10 @@ async function openTodayModal(habitId: string, dateKey = todayKey.value) {
     habitResolutionGate.begin({ habitId, dateKey });
     mobileHabitLogOverlayVisible.value = useMobileShell.value;
     modalOpen.value = true;
+    if (groupedReminderDate.value) {
+      groupedReminderDate.value = null
+      await clearReminderDestinationQuery()
+    }
   } catch (error) {
     console.error('[Habits] failed to refresh entry before opening', error);
     toast.add({
@@ -1385,7 +1391,26 @@ watch(
   () => [route.query.habitId, route.query.date, habitsApi.hasLoaded.value, habitsPageResolved.value] as const,
   async ([habitId, dateKey, loaded, resolved]) => {
     if (typeof habitId !== 'string' || !habitId) {
-      handledReminderDestination.value = null
+      const validGroupedDate = typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+        ? dateKey : null
+      if (validGroupedDate && loaded && resolved) {
+        const key = `group:${validGroupedDate}`
+        if (handledReminderDestination.value !== key) {
+          handledReminderDestination.value = key
+          groupedReminderDate.value = validGroupedDate
+          const label = new Intl.DateTimeFormat('en-GB', {
+            day: 'numeric', month: 'short', year: 'numeric'
+          }).format(parseDateKey(validGroupedDate))
+          toast.add({
+            title: 'Choose a habit to log',
+            description: `This reminder is for ${label}.`,
+            color: 'primary'
+          })
+        }
+      } else {
+        handledReminderDestination.value = null
+        groupedReminderDate.value = null
+      }
       return
     }
     if (!loaded || !resolved) return
@@ -1404,7 +1429,7 @@ watch(
 )
 
 function openMobileHabitLog(payload: { habitId: string; dateKey: string }) {
-  void openTodayModal(payload.habitId, payload.dateKey)
+  void openTodayModal(payload.habitId, groupedReminderDate.value ?? payload.dateKey)
 }
 
 function historyWindowStart(habit: Habit, itemLimit: number): string {
@@ -1783,6 +1808,7 @@ function handleHabitLogOptimistic(event: HabitLogMutationEvent) {
 
 function handleHabitLogSaved(event: HabitLogMutationEvent) {
   habitResolutionGate.settle(event, true)
+  void contextualReminderOffer.checkAfterMeaningfulAction()
 }
 
 function handleHabitLogFailed(event: HabitLogMutationEvent) {

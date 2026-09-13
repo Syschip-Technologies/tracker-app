@@ -90,6 +90,7 @@ const HOME_RESURFACING = {
 
 const HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS = true;
 const HOME_RESURFACING_MAX_SOURCE_MEDIA = 4;
+const NARROW_RESURFACING_MAX_HABIT_REPORTS = 5000;
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
 type HistoryRow = InferSelectModel<typeof homeResurfacingHistory>;
@@ -1098,8 +1099,15 @@ function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, look
   };
 }
 
-async function loadPastDaySources(userId: string, forDate: string): Promise<DayMemorySource[]> {
+async function loadPastDaySources(
+  userId: string,
+  forDate: string,
+  options: { sourceMonthDays?: readonly string[]; limit?: number } = {}
+): Promise<DayMemorySource[]> {
   const db = getDb();
+  const sourceDateFilter = options.sourceMonthDays?.length
+    ? sql`substr(${days.date}, 6, 5) IN (${sql.join(options.sourceMonthDays.map(value => sql`${value}`), sql`,`)})`
+    : undefined;
   const dayRows = await db
     .select({
       date: days.date,
@@ -1111,9 +1119,10 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     })
     .from(days)
     .leftJoin(dayMedia, and(eq(dayMedia.userId, days.userId), eq(dayMedia.dayDate, days.date)))
-    .where(and(eq(days.userId, userId), lt(days.date, forDate)))
+    .where(and(eq(days.userId, userId), lt(days.date, forDate), sourceDateFilter))
     .groupBy(days.date, days.text, days.journalEntry, days.color, days.updatedAt)
     .orderBy(desc(days.date))
+    .limit(options.limit ?? -1)
     .all() as Array<{
       date: string;
       text: string;
@@ -1135,8 +1144,13 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
-    .where(and(eq(dayMedia.userId, userId), lt(dayMedia.dayDate, forDate)))
+    .where(and(
+      eq(dayMedia.userId, userId),
+      lt(dayMedia.dayDate, forDate),
+      options.sourceMonthDays ? inArray(dayMedia.dayDate, dayRows.map(row => row.date)) : undefined
+    ))
     .orderBy(asc(dayMedia.dayDate), asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
+    .limit(options.limit ? options.limit * HOME_RESURFACING_MAX_SOURCE_MEDIA : -1)
     .all() as Array<{
       dayDate: string;
       mediaId: string;
@@ -1355,6 +1369,26 @@ function exactLookbacksForSource(sourceDate: string, forDate: string): Resurfaci
     result.push('exact-half-year');
   }
   return result;
+}
+
+/** Bound source reads to dates that can produce one of the supported lookbacks.
+ * Month/day matching retains anniversaries across account history without
+ * hydrating unrelated Story records or media. */
+function resurfacingSourceMonthDays(forDate: string) {
+  const weekStart = startOfWeek(forDate);
+  const candidates = [
+    ...Array.from({ length: 7 }, (_, offset) => addDays(weekStart, offset)),
+    addDays(forDate, -1),
+    addDays(forDate, -2),
+    addDays(forDate, -3),
+    addDays(forDate, -7),
+    addMonths(forDate, -1),
+    addMonths(forDate, -3),
+    addMonths(forDate, -6)
+  ];
+  const monthDays = new Set(candidates.map(value => value.slice(5)));
+  if (monthDays.has('02-28')) monthDays.add('02-29');
+  return [...monthDays].sort();
 }
 
 function temporaryTestLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
@@ -1868,12 +1902,10 @@ async function selectResurfacingCard(
   const persistDailySelection = options.persistDailySelection !== false;
   const cached = await readDailyCache(userId, forDate);
   const frozenSnapshot = readFrozenDailyResurfacingSnapshot(cached);
-  if (frozenSnapshot
+  const frozenAllowed = Boolean(frozenSnapshot
     && (!options.allowedLookbackKinds || options.allowedLookbackKinds.has(frozenSnapshot.lookbackKind))
     && (options.preserveFrozenSelection !== false || !options.excludedSourceIdentities?.has(frozenSnapshot.sourceId))
-    && !isExcludedResurfacingSource(exclusions, frozenSnapshot.sourceKind, frozenSnapshot.sourceId)) {
-    return frozenSnapshot;
-  }
+    && !isExcludedResurfacingSource(exclusions, frozenSnapshot.sourceKind, frozenSnapshot.sourceId));
 
   const recentDailyCaches = await readRecentDailyCaches(userId, addDays(forDate, -2), forDate);
   const eventSources: EventSource[] = events
@@ -2026,6 +2058,16 @@ async function selectResurfacingCard(
   candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys)
     .filter(candidate => !isExcludedResurfacingSource(exclusions, candidate.sourceKind, candidate.sourceId)));
 
+  if (frozenAllowed && frozenSnapshot) {
+    const current = candidates.find(candidate => (
+      candidate.sourceId === frozenSnapshot.sourceId
+      && candidate.sourceKind === frozenSnapshot.sourceKind
+      && candidate.lookbackKind === frozenSnapshot.lookbackKind
+    ));
+    if (!current) return null;
+    return (await hydrateCandidateMediaDimensions(userId, current))?.card ?? null;
+  }
+
   const sourceHash = buildSourceHash(candidates);
   if (cached?.empty && cached.sourceHash === sourceHash) {
     return null;
@@ -2052,18 +2094,23 @@ async function selectResurfacingCard(
  * frozen selection and exclusions without loading dashboard cards or initializing
  * first-load preferences. Callers must never treat fetching as a view. */
 export async function fetchResurfacingCard(userId: string, forDate: string) {
+  const sourceMonthDays = resurfacingSourceMonthDays(forDate);
   const [dismissed, exclusions, daySources, events, phases, habitRows, recentSources] = await Promise.all([
     isResurfacingDismissedForDate(userId, forDate),
     readResurfacingExclusionKeys(userId),
-    loadPastDaySources(userId, forDate),
-    listEvents(userId),
-    listPhases(userId),
+    loadPastDaySources(userId, forDate, { sourceMonthDays, limit: 500 }),
+    listEvents(userId, { sourceMonthDays, limit: 500 }),
+    listPhases(userId, { sourceMonthDays, limit: 500 }),
     listHabits(userId),
     listRecentRetentionSourceIdentities(userId, addDays(forDate, -6))
   ]);
   if (dismissed) return null;
-  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id));
-  const byHabit = entries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
+  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id), {
+    to: forDate,
+    limit: NARROW_RESURFACING_MAX_HABIT_REPORTS + 1
+  });
+  const boundedEntries = entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : entries;
+  const byHabit = boundedEntries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
     (result[entry.habitId] ||= []).push(entry);
     return result;
   }, {});
@@ -2082,15 +2129,20 @@ export async function fetchWeeklyReviewHistoryCard(
 ) {
   const forDate = reviewDates.at(-1);
   if (!forDate || reviewDates.length > 7) return null;
+  const sourceMonthDays = [...new Set(reviewDates.flatMap(resurfacingSourceMonthDays))];
   const [exclusions, daySources, events, phases, habitRows] = await Promise.all([
     readResurfacingExclusionKeys(userId),
-    loadPastDaySources(userId, forDate),
-    listEvents(userId),
-    listPhases(userId),
+    loadPastDaySources(userId, forDate, { sourceMonthDays, limit: 500 }),
+    listEvents(userId, { sourceMonthDays, limit: 500 }),
+    listPhases(userId, { sourceMonthDays, limit: 500 }),
     listHabits(userId)
   ]);
-  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id));
-  const byHabit = entries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
+  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id), {
+    to: forDate,
+    limit: NARROW_RESURFACING_MAX_HABIT_REPORTS + 1
+  });
+  const boundedEntries = entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : entries;
+  const byHabit = boundedEntries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
     (result[entry.habitId] ||= []).push(entry);
     return result;
   }, {});
