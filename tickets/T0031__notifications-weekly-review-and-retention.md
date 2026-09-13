@@ -1,8 +1,12 @@
 # T0031 - Notifications, Weekly Review, and Resurfacing Retention
 
-Status: Ready for implementation
+Status: Reopened after review; Part 2 corrections required
 Owner: One worker, implemented in the ordered stages below
 Baseline: Root repository inspected 2026-09-12; extends the existing T0029 reminder foundation and T0030 account-data lifecycle.
+
+## Review continuation
+
+Review of implementation `dbdf52718` identified required correctness and coverage corrections. Prior completion claims are superseded until [Part 2 — Notification retention corrections](T0031_part2__notification-retention-corrections.md) is complete. Keep the original scope and resolved decisions; follow Part 2 for the remaining work and regression checks.
 
 ## Objective
 
