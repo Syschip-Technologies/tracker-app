@@ -1186,9 +1186,9 @@ test('production scheduler atomically enqueues and delivers one concurrent occur
     ]);
     const rows = await db.client.execute("SELECT status, occurrence_key FROM reminder_delivery_outbox WHERE user_id='scheduler'");
     assert.equal(rows.rows.length, 1);
-    assert.equal(rows.rows[0]!.status, 'delivered');
+    assert.equal(rows.rows[0]!.status, 'accepted');
     assert.equal(sends, 1);
-    assert.equal(results.reduce((sum, result) => sum + result.delivered, 0), 1);
+    assert.equal(results.reduce((sum, result) => sum + result.accepted, 0), 1);
     assert.notEqual((await listReminderSchedules('scheduler'))[0]!.nextDueUtc, now.toISOString());
   } finally {
     setReminderSenderForTesting(null);
@@ -1257,7 +1257,7 @@ test('production scheduler falls back from invalid tokens and records ambiguous 
         ? { ok: false, kind: 'invalid_token', code: 'unregistered' }
         : { ok: true, messageId: 'fallback-sent' };
     }) as any);
-    assert.equal((await evaluateAndDispatchReminders(undefined, firstNow)).delivered, 1);
+    assert.equal((await evaluateAndDispatchReminders(undefined, firstNow)).accepted, 1);
     assert.deepEqual(attempted, ['invalid-token', 'valid-token']);
     assert.deepEqual((await listEnabledPushDeviceTokens('fallback')).map(token => token.fcmToken), ['valid-token']);
     await db.client.execute("UPDATE reminder_schedules SET enabled=0 WHERE user_id='fallback'");

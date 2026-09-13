@@ -9,6 +9,7 @@ import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { storyEventCreateSchema } from '~~/lib/domain/story';
 import { invalidateStoryCaches } from '~~/server/utils/storyCache';
 import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
+import { recordRetentionActivityAfterCommit } from '~~/server/db/repositories/retentionActivity';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
@@ -23,6 +24,7 @@ export default defineEventHandler(async (event) => {
   await Promise.allSettled([
     syncAnalyticsUserProperties(userId),
     armAcquisitionOffer(event, userId),
+    recordRetentionActivityAfterCommit(userId, { actionKind: 'story' }),
     ...(eventsCount === 1
       ? [captureServerAnalyticsEvent(userId, 'first_memory_saved', { source: 'story' })]
       : [])

@@ -255,13 +255,20 @@ async function maybeDeleteOrphanMedia(userId: string, mediaId: string): Promise<
   return await markOrphanMediaForDeletion(userId, mediaId);
 }
 
-export async function listPhases(userId: string): Promise<StoryPhase[]> {
+export async function listPhases(
+  userId: string,
+  options: { sourceMonthDays?: readonly string[]; limit?: number } = {}
+): Promise<StoryPhase[]> {
   const db = getDb();
+  const sourceDateFilter = options.sourceMonthDays?.length
+    ? sql`substr(${storyPhases.startDate}, 6, 5) IN (${sql.join(options.sourceMonthDays.map(value => sql`${value}`), sql`,`)})`
+    : undefined;
   const rows = (await db
     .select()
     .from(storyPhases)
-    .where(eq(storyPhases.userId, userId))
+    .where(and(eq(storyPhases.userId, userId), sourceDateFilter))
     .orderBy(asc(storyPhases.sortOrder), asc(storyPhases.startDate), asc(storyPhases.title))
+    .limit(options.limit ?? -1)
     .all()) as StoryPhaseRow[];
 
   if (!rows.length) return [];
@@ -284,8 +291,11 @@ export async function listPhases(userId: string): Promise<StoryPhase[]> {
     })
     .from(storyPhaseMedia)
     .innerJoin(media, and(eq(storyPhaseMedia.userId, media.userId), eq(storyPhaseMedia.mediaId, media.id)))
-    .where(eq(storyPhaseMedia.userId, userId))
+    .where(options.sourceMonthDays
+      ? and(eq(storyPhaseMedia.userId, userId), inArray(storyPhaseMedia.phaseId, rows.map(row => row.id)))
+      : eq(storyPhaseMedia.userId, userId))
     .orderBy(asc(storyPhaseMedia.phaseId), asc(storyPhaseMedia.sortOrder), asc(storyPhaseMedia.createdAt))
+    .limit(options.limit ? options.limit * 4 : -1)
     .all() as Array<{
     phaseId: string;
     id: string;
@@ -305,7 +315,7 @@ export async function listPhases(userId: string): Promise<StoryPhase[]> {
   const mediaByPhaseId = new Map<string, StoryEventMediaItem[]>();
   for (const row of mediaRows) {
     const list = mediaByPhaseId.get(row.phaseId) ?? [];
-    list.push(mapEventMediaRow(row));
+    if (!options.limit || list.length < 4) list.push(mapEventMediaRow(row));
     mediaByPhaseId.set(row.phaseId, list);
   }
 
@@ -411,7 +421,11 @@ export async function createPhase(userId: string, input: StoryPhaseCreateInput):
   return mapPhase(stored, await listMediaForPhase(userId, id));
 }
 
-export async function updatePhase(userId: string, phaseId: string, patch: StoryPhaseUpdateInput): Promise<StoryPhase> {
+export async function updatePhase(
+  userId: string,
+  phaseId: string,
+  patch: StoryPhaseUpdateInput
+): Promise<{ value: StoryPhase; meaningfulChanged: boolean }> {
   const payload = storyPhaseUpdateSchema.parse(patch ?? {});
   const { expectedRevision: _expectedRevision, ...changes } = payload;
   if (Object.keys(changes).length === 0) {
@@ -460,6 +474,20 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
   }
   if (nextStartDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story phase cannot start in the future' });
   if (nextEndDate && nextEndDate < nextStartDate) throw createError({ statusCode: 400, statusMessage: 'Phase end date cannot be before start date' });
+  const meaningfulChanged = (payload.title !== undefined && payload.title !== existingRow.title)
+    || (hasStartDatePatch && (
+      nextStartDate !== existingRow.startDate
+      || nextStartPrecision !== existingRow.startDatePrecision
+      || nextStartApproximate !== existingRow.startDateApproximate
+    ))
+    || (hasEndDatePatch && (
+      nextEndDate !== existingRow.endDate
+      || nextEndPrecision !== existingRow.endDatePrecision
+      || nextEndApproximate !== existingRow.endDateApproximate
+    ))
+    || (payload.categoryId !== undefined && payload.categoryId !== existingRow.categoryId)
+    || (payload.colorKey !== undefined && payload.colorKey !== existingRow.colorKey)
+    || (payload.description !== undefined && (payload.description ?? null) !== existingRow.description);
 
   if (hasStartDatePatch || hasEndDatePatch) {
     const existingPhases = await listPhases(userId);
@@ -525,7 +553,7 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
     throw createError({ statusCode: 409, statusMessage: 'This phase changed elsewhere. Reload it and try again.' });
   }
   const mediaItems = await listMediaForPhase(userId, row.id);
-  return mapPhase(row, mediaItems);
+  return { value: mapPhase(row, mediaItems), meaningfulChanged };
 }
 
 export async function deletePhase(userId: string, phaseId: string): Promise<NonNullable<DeletedMediaPaths>[]> {
@@ -1035,13 +1063,20 @@ export async function detachMediaFromPhase(
   return { items, deleted };
 }
 
-export async function listEvents(userId: string): Promise<StoryEvent[]> {
+export async function listEvents(
+  userId: string,
+  options: { sourceMonthDays?: readonly string[]; limit?: number } = {}
+): Promise<StoryEvent[]> {
   const db = getDb();
+  const sourceDateFilter = options.sourceMonthDays?.length
+    ? sql`substr(${storyEvents.eventDate}, 6, 5) IN (${sql.join(options.sourceMonthDays.map(value => sql`${value}`), sql`,`)})`
+    : undefined;
   const rows = (await db
     .select()
     .from(storyEvents)
-    .where(eq(storyEvents.userId, userId))
+    .where(and(eq(storyEvents.userId, userId), sourceDateFilter))
     .orderBy(asc(storyEvents.eventDate), asc(storyEvents.title))
+    .limit(options.limit ?? -1)
     .all()) as StoryEventRow[];
 
   if (!rows.length) return [];
@@ -1064,8 +1099,11 @@ export async function listEvents(userId: string): Promise<StoryEvent[]> {
     })
     .from(storyEventMedia)
     .innerJoin(media, and(eq(storyEventMedia.userId, media.userId), eq(storyEventMedia.mediaId, media.id)))
-    .where(eq(storyEventMedia.userId, userId))
+    .where(options.sourceMonthDays
+      ? and(eq(storyEventMedia.userId, userId), inArray(storyEventMedia.eventId, rows.map(row => row.id)))
+      : eq(storyEventMedia.userId, userId))
     .orderBy(asc(storyEventMedia.eventId), asc(storyEventMedia.sortOrder), asc(storyEventMedia.createdAt))
+    .limit(options.limit ? options.limit * 4 : -1)
     .all() as Array<{
     eventId: string;
     id: string;
@@ -1085,7 +1123,7 @@ export async function listEvents(userId: string): Promise<StoryEvent[]> {
   const mediaByEventId = new Map<string, StoryEventMediaItem[]>();
   for (const row of mediaRows) {
     const list = mediaByEventId.get(row.eventId) ?? [];
-    list.push(mapEventMediaRow(row));
+    if (!options.limit || list.length < 4) list.push(mapEventMediaRow(row));
     mediaByEventId.set(row.eventId, list);
   }
 
@@ -1154,7 +1192,11 @@ export async function createEvent(userId: string, input: StoryEventCreateInput):
   return mapEvent(stored, await listMediaForEvent(userId, id));
 }
 
-export async function updateEvent(userId: string, eventId: string, patch: StoryEventUpdateInput): Promise<StoryEvent> {
+export async function updateEvent(
+  userId: string,
+  eventId: string,
+  patch: StoryEventUpdateInput
+): Promise<{ value: StoryEvent; meaningfulChanged: boolean }> {
   const payload = storyEventUpdateSchema.parse(patch ?? {});
   const { expectedRevision: _expectedRevision, ...changes } = payload;
   if (Object.keys(changes).length === 0) {
@@ -1168,10 +1210,10 @@ export async function updateEvent(userId: string, eventId: string, patch: StoryE
     ? and(eq(storyEvents.userId, userId), eq(storyEvents.id, eventId))
     : and(eq(storyEvents.userId, userId), eq(storyEvents.id, eventId), eq(storyEvents.revision, expectedRevision));
   const existing = await db
-    .select({ eventDate: storyEvents.eventDate, eventDatePrecision: storyEvents.eventDatePrecision, eventDateApproximate: storyEvents.eventDateApproximate })
+    .select()
     .from(storyEvents)
     .where(and(eq(storyEvents.userId, userId), eq(storyEvents.id, eventId)))
-    .get() as { eventDate: string; eventDatePrecision: string; eventDateApproximate: boolean } | undefined;
+    .get() as StoryEventRow | undefined;
   if (!existing) {
     throw createError({ statusCode: 404, statusMessage: 'Event not found' });
   }
@@ -1187,6 +1229,15 @@ export async function updateEvent(userId: string, eventId: string, patch: StoryE
       }, 'event')
     : existing.eventDate;
   if (nextEventDate > todayDateKey()) throw createError({ statusCode: 400, statusMessage: 'A Story memory cannot be in the future' });
+  const meaningfulChanged = (payload.title !== undefined && payload.title !== existing.title)
+    || (hasDatePatch && (
+      nextEventDate !== existing.eventDate
+      || nextPrecision !== existing.eventDatePrecision
+      || nextApproximate !== existing.eventDateApproximate
+    ))
+    || (payload.categoryId !== undefined && payload.categoryId !== existing.categoryId)
+    || (payload.colorKey !== undefined && payload.colorKey !== existing.colorKey)
+    || (payload.description !== undefined && (payload.description ?? null) !== existing.description);
 
   await db
     .update(storyEvents)
@@ -1219,7 +1270,7 @@ export async function updateEvent(userId: string, eventId: string, patch: StoryE
   }
 
   const mediaItems = await listMediaForEvent(userId, row.id);
-  return mapEvent(row, mediaItems);
+  return { value: mapEvent(row, mediaItems), meaningfulChanged };
 }
 
 export async function deleteEvent(userId: string, eventId: string): Promise<NonNullable<DeletedMediaPaths>[]> {

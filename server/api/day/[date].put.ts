@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { upsertDayEntry } from '~~/server/db/repositories/appData';
+import { upsertDayEntryWithOutcome } from '~~/server/db/repositories/appData';
 import { hasJournalLikeContent } from '~~/lib/domain/analytics';
 import { journalStatusSelectionsSchema, journalTagIdsSchema } from '~~/lib/domain/journal';
 import {
@@ -10,6 +10,7 @@ import {
 } from '~~/server/utils/analytics';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { armAcquisitionOffer } from '~~/server/utils/acquisitionOffer';
+import { recordRetentionActivityAfterCommit } from '~~/server/db/repositories/retentionActivity';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
 const PatchSchema = z.object({
@@ -40,7 +41,8 @@ export default defineEventHandler(async (event) => {
   } catch (error) {
     console.warn('[api/day] Failed to check existing day before save', error);
   }
-  const saved = await upsertDayEntry(userId, date, patch);
+  const outcome = await upsertDayEntryWithOutcome(userId, date, patch);
+  const saved = outcome.value;
 
   disableCache(event);
 
@@ -51,7 +53,8 @@ export default defineEventHandler(async (event) => {
     analyticsTasks.push(captureServerAnalyticsEvent(userId, 'day_logged', { source: 'journal' }));
   }
 
-  if (saved !== null && hasJournalLikeContent(analyticsEntry)) {
+  if (saved !== null && outcome.meaningfulJournalChanged && hasJournalLikeContent(analyticsEntry)) {
+    analyticsTasks.push(recordRetentionActivityAfterCommit(userId, { actionKind: 'journal' }));
     analyticsTasks.push(armAcquisitionOffer(event, userId));
     try {
       const journalEntriesCount = await countJournalEntries(userId);
@@ -62,7 +65,6 @@ export default defineEventHandler(async (event) => {
       console.warn('[api/day] Failed to count journal entries after save', error);
     }
   }
-
   await Promise.allSettled(analyticsTasks);
 
   // If deleted, return 204 No Content; otherwise return the saved entry

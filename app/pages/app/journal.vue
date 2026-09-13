@@ -34,6 +34,7 @@ const {
   dismissExample
 } = useUserPreferences();
 const { useMobileShell } = useMobileShellRuntime();
+const contextualReminderOffer = useContextualReminderOffer();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
 const { data, meta, dataReady, hasRangeCoverage, loadData, prefetchRange, getDay, upsertDay, setData } = useJournalData();
@@ -1029,6 +1030,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   try {
     await upsertDay(dateKey, patch);
     clearJournalDetailsDraft();
+    void contextualReminderOffer.checkAfterMeaningfulAction();
   } catch (err) {
     console.error('Failed to save:', err);
   }
@@ -1038,6 +1040,7 @@ const saveMobileEntry = async (patch: Partial<DayEntry>) => {
   if (!selectedEntry.value || isSelectedEntryExample.value) return;
   await upsertDay(selectedEntry.value, patch);
   clearJournalDetailsDraft();
+  void contextualReminderOffer.checkAfterMeaningfulAction();
 };
 
 const navigateMobileEntry = async (direction: -1 | 1) => {

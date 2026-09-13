@@ -10,7 +10,9 @@ import {
 
 export const REMINDER_KINDS = ['checkin', 'weekly_reflection', 'custom', 'habit', 'resurfacing'] as const;
 export type ReminderKind = typeof REMINDER_KINDS[number];
-export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story'] as const;
+export const NOTIFICATION_KINDS = [...REMINDER_KINDS, 'reactivation'] as const;
+export type NotificationKind = typeof NOTIFICATION_KINDS[number];
+export const REMINDER_DESTINATIONS = ['home', 'journal', 'habits', 'story', 'review'] as const;
 export type ReminderDestination = typeof REMINDER_DESTINATIONS[number];
 
 export const QUIET_HOURS_START_HOUR = 22; // 10:00 PM
@@ -42,24 +44,31 @@ export type ReminderSchedule = z.infer<typeof reminderScheduleSchema>;
 export const reminderAccountSettingsSchema = z.object({
   deliveryOptIn: z.boolean(),
   timezone: z.string().min(1),
-  legacyMigratedAt: z.string().nullable()
+  legacyMigratedAt: z.string().nullable(),
+  reactivationEnabled: z.boolean().default(false),
+  contextualOfferState: z.enum(['unseen', 'available', 'shown', 'dismissed']).default('unseen')
 });
 export type ReminderAccountSettings = z.infer<typeof reminderAccountSettingsSchema>;
 
 export const reminderOutboxPayloadSchema = z.object({
-  version: z.literal(1),
-  kind: z.enum(REMINDER_KINDS),
+  version: z.union([z.literal(1), z.literal(2)]),
+  kind: z.enum(NOTIFICATION_KINDS),
   destination: z.enum(REMINDER_DESTINATIONS),
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
-  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone']).nullable().default(null),
+  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone', 'habit-reminder']).nullable().default(null),
   opaqueRecordId: z.string().min(1).max(200).nullable(),
   occurrenceId: z.string().uuid(),
   scheduleRefs: z.array(z.object({
     id: z.string().min(1),
     revision: z.number().int().positive()
-  })).min(1).max(20),
-  resurfacingKey: z.string().min(1).max(500).nullable()
+  })).max(20),
+  memberIdentities: z.array(z.string().min(1).max(220)).max(20).default([]),
+  resurfacingKey: z.string().min(1).max(500).nullable(),
+  sourceIdentity: z.string().min(1).max(300).nullable().default(null),
+  categoryRef: z.enum(['reactivation']).nullable().default(null),
+  activityGeneration: z.number().int().positive().nullable().default(null),
+  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null)
 });
 export type ReminderOutboxPayload = z.infer<typeof reminderOutboxPayloadSchema>;
 
@@ -68,10 +77,22 @@ export const reminderNotificationDataSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   recordId: z.string().max(200),
   occurrenceId: z.string().uuid(),
-  kind: z.enum(REMINDER_KINDS),
-  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone']).or(z.literal(''))
+  kind: z.enum(NOTIFICATION_KINDS),
+  sourceKind: z.enum(['journal-day', 'media-day', 'story-event', 'phase-start', 'habit-milestone', 'habit-reminder']).or(z.literal('')),
+  routeVersion: z.coerce.number().int().min(1).max(10).default(1),
+  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).default('')
 });
 export type ReminderNotificationData = z.infer<typeof reminderNotificationDataSchema>;
+
+export function reminderDestinationForSource(
+  sourceKind: ReminderOutboxPayload['sourceKind'],
+  fallback: ReminderDestination
+): ReminderDestination {
+  if (sourceKind === 'journal-day' || sourceKind === 'media-day') return 'journal';
+  if (sourceKind === 'story-event' || sourceKind === 'phase-start') return 'story';
+  if (sourceKind === 'habit-milestone' || sourceKind === 'habit-reminder') return 'habits';
+  return fallback;
+}
 
 /**
  * Checks if a 24-hour time string ("HH:mm") falls within quiet hours (22:00 to 08:00).
@@ -148,6 +169,20 @@ export function calculateNextDueUtc(
 export function localDateKey(now: Date, timezone: string): string {
   const local = fromDate(now, timezone);
   return `${String(local.year).padStart(4, '0')}-${String(local.month).padStart(2, '0')}-${String(local.day).padStart(2, '0')}`;
+}
+
+/** Stable identity for one logical occurrence of an ordinary schedule.
+ * Schedule revisions and wall-clock instants intentionally do not participate. */
+export function reminderOccurrenceKey(
+  kind: Exclude<ReminderKind, 'weekly_reflection'>,
+  userId: string,
+  occurrenceDate: string,
+  scheduleIds: readonly string[]
+): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(occurrenceDate)) throw new RangeError('Invalid reminder occurrence date');
+  const members = [...new Set(scheduleIds)].sort();
+  if (!members.length || members.some(id => !id)) throw new RangeError('Reminder occurrence requires schedule identity');
+  return `${kind}:${userId}:${occurrenceDate}:${members.join(',')}`;
 }
 
 /**

@@ -3,7 +3,7 @@ import { and, asc, eq, lte, or, sql } from 'drizzle-orm';
 import { getDb } from '../client';
 import { billingAnalyticsOutbox } from '../schema';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
-import type { AnalyticsEventName, AnalyticsProperties } from '~~/lib/domain/analytics';
+import { sanitizeAnalyticsProperties, type AnalyticsEventName, type AnalyticsProperties } from '~~/lib/domain/analytics';
 
 const nowIso = () => new Date().toISOString();
 
@@ -17,7 +17,7 @@ export async function enqueueBillingAnalytics(
   const now = nowIso();
   await getDb().insert(billingAnalyticsOutbox).values({
     id: crypto.randomUUID(), userId, environment, eventName, dedupeKey,
-    propertiesJson: JSON.stringify(properties), status: 'pending', attempts: 0,
+    propertiesJson: JSON.stringify(sanitizeAnalyticsProperties(eventName, properties)), status: 'pending', attempts: 0,
     nextAttemptAt: now, createdAt: now, updatedAt: now
   }).onConflictDoNothing({ target: [billingAnalyticsOutbox.environment, billingAnalyticsOutbox.dedupeKey] }).run();
 }

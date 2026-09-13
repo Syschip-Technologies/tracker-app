@@ -32,6 +32,7 @@ import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { fetchUserPreferences, upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { parseImageDimensions } from '~~/server/utils/imageDimensions';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
+import { listRecentRetentionSourceIdentities } from './retentionActivity';
 import { getDb } from '../client';
 import {
   dayMedia,
@@ -89,6 +90,7 @@ const HOME_RESURFACING = {
 
 const HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS = true;
 const HOME_RESURFACING_MAX_SOURCE_MEDIA = 4;
+const NARROW_RESURFACING_MAX_HABIT_REPORTS = 5000;
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
 type HistoryRow = InferSelectModel<typeof homeResurfacingHistory>;
@@ -885,6 +887,23 @@ function isMajorHabitMilestone(source: HabitMilestoneSource): boolean {
   return source.threshold >= 100;
 }
 
+export function habitAchievementsForWindow(
+  habits: Habit[],
+  entriesByHabitId: Record<string, HabitEntry[]>,
+  start: string,
+  endExclusive: string
+) {
+  return buildHabitMilestoneSources(habits, entriesByHabitId, endExclusive)
+    .filter(source => source.date >= start && source.date < endExclusive)
+    .map(source => ({
+      sourceId: source.sourceId,
+      date: source.date,
+      headline: source.headline,
+      habitTitle: source.habitTitle,
+      metricLabel: habitAchievementLabel(source)
+    }));
+}
+
 function recentHabitLookbacksForSource(sourceDate: string, forDate: string, hasBeenSeen: boolean): ResurfacingLookbackKind[] {
   if (sourceDate === addDays(forDate, -1)) return ['recent-day'];
   if (sourceDate === addDays(forDate, -2) && !hasBeenSeen) return ['recent-two-days'];
@@ -1080,8 +1099,15 @@ function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, look
   };
 }
 
-async function loadPastDaySources(userId: string, forDate: string): Promise<DayMemorySource[]> {
+async function loadPastDaySources(
+  userId: string,
+  forDate: string,
+  options: { sourceMonthDays?: readonly string[]; limit?: number } = {}
+): Promise<DayMemorySource[]> {
   const db = getDb();
+  const sourceDateFilter = options.sourceMonthDays?.length
+    ? sql`substr(${days.date}, 6, 5) IN (${sql.join(options.sourceMonthDays.map(value => sql`${value}`), sql`,`)})`
+    : undefined;
   const dayRows = await db
     .select({
       date: days.date,
@@ -1093,9 +1119,10 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     })
     .from(days)
     .leftJoin(dayMedia, and(eq(dayMedia.userId, days.userId), eq(dayMedia.dayDate, days.date)))
-    .where(and(eq(days.userId, userId), lt(days.date, forDate)))
+    .where(and(eq(days.userId, userId), lt(days.date, forDate), sourceDateFilter))
     .groupBy(days.date, days.text, days.journalEntry, days.color, days.updatedAt)
     .orderBy(desc(days.date))
+    .limit(options.limit ?? -1)
     .all() as Array<{
       date: string;
       text: string;
@@ -1117,8 +1144,19 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
-    .where(and(eq(dayMedia.userId, userId), lt(dayMedia.dayDate, forDate)))
+    .where(and(
+      eq(dayMedia.userId, userId),
+      lt(dayMedia.dayDate, forDate),
+      sql`EXISTS (SELECT 1 FROM media_storage_objects original
+        WHERE original.user_id=${media.userId} AND original.media_id=${media.id}
+          AND original.role='original' AND original.status='stored')`,
+      sql`EXISTS (SELECT 1 FROM media_storage_objects preview
+        WHERE preview.user_id=${media.userId} AND preview.media_id=${media.id}
+          AND preview.role='preview' AND preview.status='stored')`,
+      options.sourceMonthDays ? inArray(dayMedia.dayDate, dayRows.map(row => row.date)) : undefined
+    ))
     .orderBy(asc(dayMedia.dayDate), asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
+    .limit(options.limit ? options.limit * HOME_RESURFACING_MAX_SOURCE_MEDIA : -1)
     .all() as Array<{
       dayDate: string;
       mediaId: string;
@@ -1339,6 +1377,26 @@ function exactLookbacksForSource(sourceDate: string, forDate: string): Resurfaci
   return result;
 }
 
+/** Bound source reads to dates that can produce one of the supported lookbacks.
+ * Month/day matching retains anniversaries across account history without
+ * hydrating unrelated Story records or media. */
+function resurfacingSourceMonthDays(forDate: string) {
+  const weekStart = startOfWeek(forDate);
+  const candidates = [
+    ...Array.from({ length: 7 }, (_, offset) => addDays(weekStart, offset)),
+    addDays(forDate, -1),
+    addDays(forDate, -2),
+    addDays(forDate, -3),
+    addDays(forDate, -7),
+    addMonths(forDate, -1),
+    addMonths(forDate, -3),
+    addMonths(forDate, -6)
+  ];
+  const monthDays = new Set(candidates.map(value => value.slice(5)));
+  if (monthDays.has('02-28')) monthDays.add('02-29');
+  return [...monthDays].sort();
+}
+
 function temporaryTestLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
   if (!HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS) return [];
   const result: ResurfacingLookbackKind[] = [];
@@ -1432,7 +1490,10 @@ function buildCarryForwardCandidate(
   };
 }
 
-function buildCarryForwardCandidates(recentCaches: DailyCacheRow[], forDate: string, seenKeys: Set<string>): InternalCandidate[] {
+function buildCarryForwardCandidates(
+  recentCaches: DailyCacheRow[], forDate: string, seenKeys: Set<string>,
+  rehydrate: (payload: ResurfacingCardPayload, shownDate: string) => ResurfacingCardPayload | null
+): InternalCandidate[] {
   const candidates: InternalCandidate[] = [];
   const seenCandidateKeys = new Set<string>();
 
@@ -1446,7 +1507,9 @@ function buildCarryForwardCandidates(recentCaches: DailyCacheRow[], forDate: str
     if (!payload.resurfacingKey || seenKeys.has(payload.resurfacingKey)) continue;
     if (seenCandidateKeys.has(payload.resurfacingKey)) continue;
 
-    const candidate = buildCarryForwardCandidate(payload, row.forDate, forDate);
+    const current = rehydrate(payload, row.forDate);
+    if (!current || current.sourceKind !== payload.sourceKind || current.sourceDate !== payload.sourceDate) continue;
+    const candidate = buildCarryForwardCandidate({ ...current, resurfacingKey: payload.resurfacingKey }, row.forDate, forDate);
     if (!candidate) continue;
 
     seenCandidateKeys.add(payload.resurfacingKey);
@@ -1839,13 +1902,21 @@ async function selectResurfacingCard(
   phases: StoryPhase[],
   habits: Habit[],
   entriesByHabitId: Record<string, HabitEntry[]>,
-  exclusions: Set<string>
+  exclusions: Set<string>,
+  options: {
+    persistDailySelection?: boolean
+    excludedSourceIdentities?: ReadonlySet<string>
+    allowedLookbackKinds?: ReadonlySet<ResurfacingLookbackKind>
+    preserveFrozenSelection?: boolean
+  } = {}
 ): Promise<ResurfacingCardPayload | null> {
+  const persistDailySelection = options.persistDailySelection !== false;
   const cached = await readDailyCache(userId, forDate);
   const frozenSnapshot = readFrozenDailyResurfacingSnapshot(cached);
-  if (frozenSnapshot && !isExcludedResurfacingSource(exclusions, frozenSnapshot.sourceKind, frozenSnapshot.sourceId)) {
-    return frozenSnapshot;
-  }
+  const frozenAllowed = Boolean(frozenSnapshot
+    && (!options.allowedLookbackKinds || options.allowedLookbackKinds.has(frozenSnapshot.lookbackKind))
+    && (options.preserveFrozenSelection !== false || !options.excludedSourceIdentities?.has(frozenSnapshot.sourceId))
+    && !isExcludedResurfacingSource(exclusions, frozenSnapshot.sourceKind, frozenSnapshot.sourceId));
 
   const recentDailyCaches = await readRecentDailyCaches(userId, addDays(forDate, -2), forDate);
   const eventSources: EventSource[] = events
@@ -1995,8 +2066,29 @@ async function selectResurfacingCard(
     }
   }
 
-  candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys)
+  candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys, (payload, shownDate) => {
+    if (payload.sourceKind === 'journal-day' || payload.sourceKind === 'media-day') {
+      const source = daySources.find(item => item.sourceId === payload.sourceId);
+      return source ? buildJournalCandidate(source, shownDate, payload.lookbackKind, 'non-exact')?.card ?? null : null;
+    }
+    if (payload.sourceKind === 'story-event') {
+      const source = eventSources.find(item => item.sourceId === payload.sourceId);
+      return source ? buildEventCandidate(source, shownDate, payload.lookbackKind, 'non-exact').card : null;
+    }
+    const source = phaseStartSources.find(item => item.sourceId === payload.sourceId);
+    return source ? buildPhaseStartCandidate(source, shownDate, payload.lookbackKind, 'non-exact').card : null;
+  })
     .filter(candidate => !isExcludedResurfacingSource(exclusions, candidate.sourceKind, candidate.sourceId)));
+
+  if (frozenAllowed && frozenSnapshot) {
+    const current = candidates.find(candidate => (
+      candidate.sourceId === frozenSnapshot.sourceId
+      && candidate.sourceKind === frozenSnapshot.sourceKind
+      && candidate.lookbackKind === frozenSnapshot.lookbackKind
+    ));
+    if (!current) return null;
+    return (await hydrateCandidateMediaDimensions(userId, current))?.card ?? null;
+  }
 
   const sourceHash = buildSourceHash(candidates);
   if (cached?.empty && cached.sourceHash === sourceHash) {
@@ -2004,14 +2096,92 @@ async function selectResurfacingCard(
   }
 
   const history = await readResurfacingHistory(userId, addDays(forDate, -HOME_RESURFACING.historyPenaltyDays));
-  const scoredCandidates = applyHistoryPenalties(candidates, history, forDate).sort(compareCandidates);
+  const lookbackCandidates = options.allowedLookbackKinds
+    ? candidates.filter(candidate => options.allowedLookbackKinds!.has(candidate.lookbackKind))
+    : candidates;
+  const availableCandidates = options.excludedSourceIdentities?.size
+    ? lookbackCandidates.filter(candidate => !options.excludedSourceIdentities!.has(candidate.sourceId))
+    : lookbackCandidates;
+  const scoredCandidates = applyHistoryPenalties(availableCandidates, history, forDate).sort(compareCandidates);
   const selected = await hydrateCandidateMediaDimensions(
     userId,
     scoredCandidates[0] && scoredCandidates[0].score >= HOME_RESURFACING.scoreThreshold ? scoredCandidates[0] : null
   );
 
-  await writeDailyCache(userId, forDate, sourceHash, selected);
+  if (persistDailySelection) await writeDailyCache(userId, forDate, sourceHash, selected);
   return selected?.card ?? null;
+}
+
+/** Narrow resurfacing boundary for notification/review policy. It shares Home's
+ * frozen selection and exclusions without loading dashboard cards or initializing
+ * first-load preferences. Callers must never treat fetching as a view. */
+export async function fetchResurfacingCard(userId: string, forDate: string) {
+  const sourceMonthDays = [...new Set([0, -1, -2].flatMap(offset => resurfacingSourceMonthDays(addDays(forDate, offset))))];
+  const [dismissed, exclusions, daySources, events, phases, habitRows, recentSources] = await Promise.all([
+    isResurfacingDismissedForDate(userId, forDate),
+    readResurfacingExclusionKeys(userId),
+    loadPastDaySources(userId, forDate, { sourceMonthDays, limit: 500 }),
+    listEvents(userId, { sourceMonthDays, limit: 500 }),
+    listPhases(userId, { sourceMonthDays, limit: 500 }),
+    listHabits(userId),
+    listRecentRetentionSourceIdentities(userId, addDays(forDate, -6))
+  ]);
+  if (dismissed) return null;
+  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id), {
+    to: forDate,
+    limit: NARROW_RESURFACING_MAX_HABIT_REPORTS + 1
+  });
+  const boundedEntries = entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : entries;
+  const byHabit = boundedEntries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
+    (result[entry.habitId] ||= []).push(entry);
+    return result;
+  }, {});
+  return await selectResurfacingCard(
+    userId, forDate, daySources, events, phases,
+    entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : habitRows, byHabit, exclusions,
+    { excludedSourceIdentities: recentSources, preserveFrozenSelection: true }
+  );
+}
+
+/** Review-only selection across a completed week. It reuses Home candidate
+ * semantics without creating/fixing any Home daily selection. */
+export async function fetchWeeklyReviewHistoryCard(
+  userId: string,
+  reviewDates: string[],
+  excludedSourceIdentities: ReadonlySet<string>
+) {
+  const forDate = reviewDates.at(-1);
+  if (!forDate || reviewDates.length > 7) return null;
+  const sourceMonthDays = [...new Set(reviewDates.flatMap(resurfacingSourceMonthDays))];
+  const [exclusions, daySources, events, phases, habitRows] = await Promise.all([
+    readResurfacingExclusionKeys(userId),
+    loadPastDaySources(userId, forDate, { sourceMonthDays, limit: 500 }),
+    listEvents(userId, { sourceMonthDays, limit: 500 }),
+    listPhases(userId, { sourceMonthDays, limit: 500 }),
+    listHabits(userId)
+  ]);
+  const entries = await listHabitEntriesBulk(userId, habitRows.map(habit => habit.id), {
+    to: forDate,
+    limit: NARROW_RESURFACING_MAX_HABIT_REPORTS + 1
+  });
+  const boundedEntries = entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : entries;
+  const byHabit = boundedEntries.reduce<Record<string, HabitEntry[]>>((result, entry) => {
+    (result[entry.habitId] ||= []).push(entry);
+    return result;
+  }, {});
+  const cards: ResurfacingCardPayload[] = [];
+  const allowedLookbackKinds = new Set<ResurfacingLookbackKind>(['exact-year', 'elapsed-anniversary', 'week-year']);
+  for (const date of reviewDates) {
+    const card = await selectResurfacingCard(
+      userId, date, daySources, events, phases,
+      entries.length > NARROW_RESURFACING_MAX_HABIT_REPORTS ? [] : habitRows, byHabit, exclusions,
+      { persistDailySelection: false, excludedSourceIdentities, allowedLookbackKinds, preserveFrozenSelection: false }
+    );
+    if (card && !cards.some(item => item.sourceId === card.sourceId)) cards.push(card);
+  }
+  return cards.find(card => card.lookbackKind === 'exact-year' || card.lookbackKind === 'elapsed-anniversary')
+    ?? cards.find(card => card.lookbackKind === 'week-year')
+    ?? null;
 }
 
 export async function fetchHomePayload(userId: string, requestedDate?: string | null): Promise<HomePayload> {
@@ -2019,7 +2189,7 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
     : loadDate;
-  const [journal, phases, events, habits, daySources, preferences, resurfacingDismissed, resurfacingExclusions] = await Promise.all([
+  const [journal, phases, events, habits, daySources, preferences, resurfacingDismissed, resurfacingExclusions, recentSources] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
     listEvents(userId),
@@ -2027,7 +2197,8 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     loadPastDaySources(userId, forDate),
     fetchUserPreferences(userId),
     isResurfacingDismissedForDate(userId, forDate),
-    readResurfacingExclusionKeys(userId)
+    readResurfacingExclusionKeys(userId),
+    listRecentRetentionSourceIdentities(userId, addDays(forDate, -6))
   ]);
 
   const habitIds = habits.map((habit) => habit.id);
@@ -2043,7 +2214,8 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     Promise.resolve(buildHomeHabitsSummary(habits, entriesByHabitId, forDate)),
     resurfacingDismissed
       ? Promise.resolve(null)
-      : selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId, resurfacingExclusions)
+      : selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId, resurfacingExclusions,
+          { excludedSourceIdentities: recentSources, preserveFrozenSelection: true })
   ]);
   const resolvedPreferences = preferences.prefs.examplesFirstLoadedDate
     ? preferences

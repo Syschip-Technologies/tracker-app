@@ -19,6 +19,7 @@
     "test:life-setup": "bash scripts/test-life-setup",
     "test:billing": "bash scripts/test-billing",
     "test:account-data": "bash scripts/test-account-data",
+    "test:notification-retention": "bash scripts/test-notification-retention",
     "gate": "bash scripts/gate",
     "gate:ui": "bash scripts/gate-ui"
   },
