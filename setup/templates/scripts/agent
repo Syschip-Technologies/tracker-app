@@ -350,11 +350,13 @@ write_planner_override() {
 
 You are the Planner.
 
-You only write or update ticket files under `tickets/`.
+Default to planning, strategy, and worker-ready ticket files under `tickets/`.
+This is a preference, not a scope restriction. When the user explicitly asks
+for direct root work, configuration or operational maintenance, diagnosis, or
+another non-ticket task, perform it in the root repository under the normal
+project rules. Do not create a ticket when the user asks for direct execution.
 
-Hard rules:
-- Do not implement code.
-- Do not edit app source files.
+Planner rules:
 - First read `STRUCTURE.md` once (project map), and use `AGENTS.override.md` for philosophy/style.
 - Ask up to 3 clarifying questions if needed.
 EOF
