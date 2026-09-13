@@ -1,6 +1,6 @@
 # T0031 Part 2 — Correct recurrence, review facts, and retention flow gaps
 
-Status: Ready for implementation
+Status: Implemented
 Parent: [T0031](T0031__notifications-weekly-review-and-retention.md)
 Review baseline: implementation commit `dbdf52718`, reviewed 2026-09-13 in slot w5.
 Review verification: `pnpm -s test:notification-retention` passed 22/22. These passing tests do not establish the missing behaviors below.
@@ -113,13 +113,22 @@ Runtime prerequisite observed during review: the w5 log contains Home request fa
 
 Implement in the order above, adjusting local sequencing for dependencies. First add the smallest failing regression for each confirmed issue, then correct the authoritative owner and affected callers. Keep code idiomatic and cohesive; factor pure required identity/eligibility contracts and small orchestration helpers where they remove duplicated semantics. Avoid an unrelated repository rewrite.
 
-- [ ] All seven correction groups and their required behaviors are implemented; parent acceptance is reassessed end-to-end.
-- [ ] Focused tests exercise real transitions/callers and pass. Static source checks supplement, not replace, behavioral coverage.
-- [ ] Schema/data corrections use additive migrations with reset parity, ownership/export/deletion/cleanup updates where needed, and exact deployment order documented.
-- [ ] Deterministic UI review confirms usable save/conflict/navigation/settings/offer states on web/mobile using the existing design owners. No browser formatting iteration.
-- [ ] Completion report distinguishes actual local evidence from physical-device/provider/staging release checks. Record limitations honestly; do not repeat the first report's all-complete claim based only on its existing 22 tests.
-- [ ] Inspect the slot log and make the required atomic commit. Do not run landing operations until requested.
+- [x] All seven correction groups and their required behaviors are implemented; parent acceptance is reassessed end-to-end.
+- [x] Focused tests exercise real transitions/callers and pass. Static source checks supplement, not replace, behavioral coverage.
+- [x] Schema/data corrections use additive migrations with reset parity, ownership/export/deletion/cleanup updates where needed, and exact deployment order documented.
+- [x] Deterministic UI review confirms usable save/conflict/navigation/settings/offer states on web/mobile using the existing design owners. No browser formatting iteration.
+- [x] Completion report distinguishes actual local evidence from physical-device/provider/staging release checks. Record limitations honestly; do not repeat the first report's all-complete claim based only on its existing 22 tests.
+- [x] Inspect the slot log and make the required atomic commit. Do not run landing operations until requested.
 
 ## Worker completion report
 
-Pending. Record changed owners, regression results, important implementation choices, migrations, and remaining external qualifications here when finished.
+Implemented 2026-09-13 in slot `w5`.
+
+- Corrected recurring occurrence identity, durable grouped-habit member consumption, legacy Weekly Review routing, source-derived destinations, exact retry/revalidation, unsolicited-source cooldown, category priority at discovery and serialized submission, and per-unit failure isolation in the existing scheduler/outbox pipeline.
+- Reworked Weekly Review facts around completed cadence periods and bounded source reads. The review now carries Story precision, prioritizes journal/Story/achievement selection before final chronology ordering, validates frozen and selected sources against current owned data, preserves empty-reflection revisions, and rejects unsupported ancient materialization while retaining saved reflections.
+- Hardened reflection editing with owner/week/revision fencing, typing-safe delayed saves, explicit conflict recovery, and guards for same-route week changes, route leave, back/forward, and unload. Native receipt/tap state now survives listener recreation and is fenced through observation, resolution, account changes, and navigation; grouped habit dates and safe legacy fallback are preserved.
+- Added meaningful mutation outcomes for canonical Journal, Habits, Story, and media commits. Operational retention activity is persisted as an idempotent durable intent, processed immediately when possible and by the minute worker with leases/backoff, monotonic state updates, lifecycle filtering, account deletion ownership, and reset-schema parity.
+- Added additive migration `0037_notification_retention_corrections.sql` after `0036_notifications_weekly_review_retention.sql`. It creates the activity-intent queue/index/lifecycle guards and repairs unsubmitted legacy Weekly Review routing without replaying consumed work. The runbook records exact deployment order and diagnostics; `STRUCTURE.md` maps the new persistence boundary.
+- Focused verification: `pnpm -s test:notification-retention` passed 39 tests with 0 failures, including recurrence, month/multiweek carry-in facts, historical configuration/end/archive boundaries, lifetime achievements, stale sources, reflection revisions, revalidation races, malformed-account isolation, a 51-row priority batch edge, durable activity replay, migration execution, resolver ownership, analytics, and deterministic Vue/native contracts. `git diff --check` passed.
+- Deterministic UI review used the project design documents and SFC parse/script/template compilation. No browser/Playwright formatting inspection was used. Per scope, build, lint, typecheck, broad/integration/E2E suites, landing gate, sync, and PR creation were not run.
+- Still external and unqualified: applying migrations in staging/production, physical Android/iOS and APNs/FCM receipt/tap behavior, iOS signing, Cloudflare trigger/concurrency qualification, production feature-gate activation, and PostHog report configuration. FCM acceptance remains distinct from observed receipt/delivery.

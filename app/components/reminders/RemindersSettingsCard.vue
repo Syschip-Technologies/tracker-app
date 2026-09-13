@@ -15,8 +15,8 @@ const editorOpen = ref(false)
 const editingSchedule = ref<ReminderSchedule | null>(null)
 const formKind = ref<ReminderKind>('checkin')
 const formHabitId = ref<string | null>(null)
-const formDestination = ref<ReminderDestination>('journal')
-const formTime = ref('20:00')
+const formDestination = ref<ReminderDestination>('home')
+const formTime = ref('20:30')
 const formDays = ref<number[]>([0, 1, 2, 3, 4, 5, 6])
 const formTitle = ref('')
 const formError = ref<string | null>(null)
@@ -47,12 +47,14 @@ const canSave = computed(() => !isFormTimeQuiet.value
   && formDays.value.length > 0
   && (formKind.value !== 'custom' || Boolean(formTitle.value.trim()))
   && (formKind.value !== 'habit' || Boolean(formHabitId.value)))
+const categorySchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind !== 'custom'))
+const customSchedules = computed(() => reminders.schedules.value.filter(schedule => schedule.kind === 'custom'))
 
 const scheduleName = (schedule: ReminderSchedule) => {
   if (schedule.title) return schedule.title
   if (schedule.kind === 'checkin') return 'Daily check-in'
-  if (schedule.kind === 'weekly_reflection') return 'Weekly reflection'
-  if (schedule.kind === 'resurfacing') return 'A memory from your story'
+  if (schedule.kind === 'weekly_reflection') return 'Weekly Review'
+  if (schedule.kind === 'resurfacing') return 'Memories and anniversaries'
   if (schedule.kind === 'habit') {
     return activeHabits.value.find(habit => habit.id === schedule.habitId)?.title || 'Habit reminder'
   }
@@ -76,31 +78,31 @@ watch(formKind, (kind, previousKind) => {
   formHabitId.value = null
   formTitle.value = ''
   if (kind === 'weekly_reflection') {
-    formTime.value = '18:00'
+    formTime.value = '20:30'
     formDays.value = [0]
-    formDestination.value = 'story'
+    formDestination.value = 'review'
   } else if (kind === 'resurfacing') {
-    formTime.value = '18:00'
+    formTime.value = '20:30'
     formDays.value = [...everyDay]
-    formDestination.value = 'story'
+    formDestination.value = 'home'
   } else if (kind === 'habit') {
-    formTime.value = '20:00'
+    formTime.value = '20:30'
     formDays.value = [...everyDay]
     formDestination.value = 'habits'
   } else {
-    formTime.value = '20:00'
+    formTime.value = '20:30'
     formDays.value = [...everyDay]
-    formDestination.value = kind === 'checkin' ? 'journal' : 'home'
+    formDestination.value = 'home'
   }
 })
 
-function openCreate() {
+function openCreate(kind: ReminderKind = 'checkin') {
   editingSchedule.value = null
-  formKind.value = 'checkin'
+  formKind.value = kind
   formHabitId.value = null
-  formDestination.value = 'journal'
-  formTime.value = '20:00'
-  formDays.value = [...everyDay]
+  formDestination.value = kind === 'weekly_reflection' ? 'review' : kind === 'habit' ? 'habits' : 'home'
+  formTime.value = '20:30'
+  formDays.value = kind === 'weekly_reflection' ? [0] : [...everyDay]
   formTitle.value = ''
   formError.value = null
   editorOpen.value = true
@@ -228,6 +230,17 @@ async function confirmDetectedTimezone() {
     settingsSaving.value = false
   }
 }
+
+async function setReactivationEnabled(enabled: boolean) {
+  settingsSaving.value = true
+  try {
+    await reminders.updateSettings({ reactivationEnabled: enabled })
+  } catch (error: any) {
+    toast.add({ title: 'Could not update occasional reminders', description: error?.data?.statusMessage || error?.message, color: 'error' })
+  } finally {
+    settingsSaving.value = false
+  }
+}
 </script>
 
 <template>
@@ -235,7 +248,7 @@ async function confirmDetectedTimezone() {
     <section class="space-y-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] p-4 sm:p-5">
       <div class="flex items-start justify-between gap-4">
         <div class="min-w-0">
-          <h4 class="text-sm font-semibold text-[var(--ui-text-highlighted)]">Reminder delivery</h4>
+          <h4 class="text-sm font-semibold text-[var(--ui-text-highlighted)]">Notifications</h4>
           <p class="mt-1 text-xs leading-5 text-[var(--ui-text-muted)]">
             Schedules sync across devices. At launch, only an installed mobile app with notification permission receives them.
           </p>
@@ -247,6 +260,8 @@ async function confirmDetectedTimezone() {
           @update:model-value="setDeliveryOptIn"
         />
       </div>
+
+      <slot name="device" />
 
       <div class="rounded-lg bg-[var(--ui-bg-muted)] px-3 py-2.5 text-xs leading-5 text-[var(--ui-text-muted)]">
         Up to 3 reminders per local day, at least 60 minutes apart. Quiet hours are 22:00–08:00. Delivery times are best effort.
@@ -267,18 +282,18 @@ async function confirmDetectedTimezone() {
       </div>
     </section>
 
-    <section class="space-y-3">
+    <section class="space-y-3" aria-labelledby="notification-categories-title">
       <div class="flex items-center justify-between gap-3">
         <div>
-          <h4 class="text-sm font-semibold text-[var(--ui-text-highlighted)]">Schedules</h4>
-          <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">Each schedule can be paused without deleting it.</p>
+          <h4 id="notification-categories-title" class="text-sm font-semibold text-[var(--ui-text-highlighted)]">Notification categories</h4>
+          <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">Daily check-in, habit reminders, memories, and Weekly Review can each be paused.</p>
         </div>
-        <UButton color="primary" size="sm" icon="i-lucide-plus" @click="openCreate">Add reminder</UButton>
+        <UButton color="primary" size="sm" icon="i-lucide-plus" @click="openCreate()">Add category</UButton>
       </div>
 
-      <div v-if="reminders.schedules.value.length" class="space-y-2.5">
+      <div v-if="categorySchedules.length" class="space-y-2.5">
         <div
-          v-for="schedule in reminders.schedules.value"
+          v-for="schedule in categorySchedules"
           :key="schedule.id"
           class="flex items-center justify-between gap-3 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] p-3.5"
         >
@@ -286,6 +301,7 @@ async function confirmDetectedTimezone() {
             <div class="flex flex-wrap items-center gap-2">
               <span class="truncate text-sm font-medium text-[var(--ui-text-highlighted)]">{{ scheduleName(schedule) }}</span>
               <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
+              <UBadge v-else-if="!reminders.settings.value?.deliveryOptIn || !schedule.enabled" color="neutral" variant="subtle" size="xs">Off</UBadge>
             </div>
             <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
           </div>
@@ -303,7 +319,57 @@ async function confirmDetectedTimezone() {
       </div>
 
       <div v-else-if="!reminders.isLoading.value" class="rounded-xl border border-dashed border-[var(--ui-border)] py-8 text-center text-xs text-[var(--ui-text-muted)]">
-        No schedules yet. Nothing will be sent until you add and enable one.
+        No notification categories are scheduled. Nothing will be sent until you add and enable one.
+      </div>
+
+      <div class="flex items-start justify-between gap-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] p-3.5">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-medium text-[var(--ui-text-highlighted)]">Occasional reminders</span>
+            <UBadge v-if="!reminders.settings.value?.deliveryOptIn || !reminders.settings.value?.reactivationEnabled" color="neutral" variant="subtle" size="xs">Off</UBadge>
+          </div>
+          <p class="mt-1 text-xs leading-5 text-[var(--ui-text-muted)]">At most two reminders after a break, on days three and seven. Daily check-ins and automatic memories stay quiet until you return.</p>
+        </div>
+        <USwitch
+          :model-value="reminders.settings.value?.reactivationEnabled ?? false"
+          :disabled="settingsSaving || !reminders.settings.value"
+          aria-label="Allow occasional reminders after a break"
+          @update:model-value="setReactivationEnabled"
+        />
+      </div>
+
+      <UButton to="/app/review" color="neutral" variant="ghost" icon="i-lucide-calendar-days">Weekly Review history</UButton>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="advanced-reminders-title">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h4 id="advanced-reminders-title" class="text-sm font-semibold text-[var(--ui-text-highlighted)]">Advanced custom schedules</h4>
+          <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">Private Pro labels and destinations stay editable here.</p>
+        </div>
+        <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" @click="openCreate('custom')">Add custom</UButton>
+      </div>
+
+      <div v-if="customSchedules.length" class="space-y-2.5">
+        <div
+          v-for="schedule in customSchedules"
+          :key="schedule.id"
+          class="flex items-center justify-between gap-3 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] p-3.5"
+        >
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="truncate text-sm font-medium text-[var(--ui-text-highlighted)]">{{ scheduleName(schedule) }}</span>
+              <UBadge v-if="schedule.pausedDueToDowngrade" color="warning" variant="subtle" size="xs">Paused on Free</UBadge>
+              <UBadge v-else-if="!reminders.settings.value?.deliveryOptIn || !schedule.enabled" color="neutral" variant="subtle" size="xs">Off</UBadge>
+            </div>
+            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ schedule.time }} · {{ daysLabel(schedule) }}</p>
+          </div>
+          <div class="flex shrink-0 items-center gap-1">
+            <USwitch :model-value="schedule.enabled && !schedule.pausedDueToDowngrade" size="sm" :aria-label="`${schedule.enabled ? 'Pause' : 'Enable'} ${scheduleName(schedule)}`" @update:model-value="toggleSchedule(schedule)" />
+            <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-pencil" :aria-label="`Edit ${scheduleName(schedule)}`" @click="openEdit(schedule)" />
+            <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :aria-label="`Delete ${scheduleName(schedule)}`" @click="removeSchedule(schedule)" />
+          </div>
+        </div>
       </div>
     </section>
 
@@ -324,7 +390,7 @@ async function confirmDetectedTimezone() {
             <select id="reminder-kind" v-model="formKind" :disabled="Boolean(editingSchedule)" class="min-h-10 w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 text-sm">
               <option value="checkin">Daily check-in</option>
               <option value="resurfacing">Meaningful memory</option>
-              <option value="weekly_reflection" :disabled="!billing.isPro.value">Weekly reflection — Pro</option>
+              <option value="weekly_reflection" :disabled="!billing.isPro.value">Weekly Review — Pro</option>
               <option value="habit" :disabled="!billing.isPro.value">Habit — Pro</option>
               <option value="custom" :disabled="!billing.isPro.value">Custom — Pro</option>
             </select>

@@ -63,6 +63,16 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Shared preference schema: `lib/domain/userPreferences.ts`
 - API: `server/api/preferences/`; persistence: `server/db/repositories/userPreferences.ts`
 
+## Weekly Review, notifications, and retention
+
+- Shared policy/contracts: `lib/domain/weeklyReview.ts`, `lib/domain/reminders.ts`, `lib/domain/retention.ts`
+- Weekly Review route/composition: `app/pages/app/review.vue`, `app/components/reviews/`; API: `server/api/reviews/weekly/`; persistence: `server/db/repositories/weeklyReviews.ts`
+- Unified notification settings: `app/components/reminders/RemindersSettingsCard.vue`, `app/composables/useReminders.ts`; schedule/account persistence: `server/db/repositories/reminders.ts`
+- Cloudflare evaluation, atomic dispatch, and FCM boundary: `server/utils/reminderScheduler.ts`, `server/db/repositories/reminderDelivery.ts`, `server/utils/fcm.ts`
+- Native registration, validated tap/receipt routing, and auth continuation: `app/composables/useNativeCapabilities.ts`, `app/plugins/capacitor-native.client.ts`, `server/api/native/push-token.post.ts`, `server/api/notifications/`
+- Operational activity/attribution/exposure state and the durable post-commit activity-intent queue: `server/db/repositories/retentionActivity.ts`, `server/api/retention/`; lifecycle processing/cleanup runs from `server/plugins/story-ingestion-cleanup.ts`
+- Analytics definitions and operations: `lib/domain/analytics.ts`, `docs/notification-retention-analytics.md`, `docs/notification-retention-runbook.md`
+
 ## Account data ownership
 
 - Canonical export contract: `lib/domain/accountExport.ts`; ZIP STORE/ZIP64 primitives: `lib/archive/zipStore.ts`
@@ -70,7 +80,7 @@ Update it only when architectural ownership, routing, or persistence boundaries 
 - Authenticated account-data APIs: `server/api/account/exports/`, `server/api/account/deletion/`; restricted recovery: `server/api/internal/account-data/`
 - Private archive storage boundary: `server/utils/accountArchiveStorage.ts`; settings owner: `app/components/account/AccountDataCard.vue`, `app/composables/useAccountData.ts`
 - Storage write admission and unresolved producer obligations: `server/utils/accountStorageProducers.ts`; shared by archive and media uploads, reconciled before account deletion completes.
-- Checked ownership contract, export format and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-data-operations.md`
+- Checked ownership contract, export formats and operations: `docs/account-data-ownership.json`, `docs/account-data-ownership.md`, `docs/account-export-v1.md`, `docs/account-export-v2.md`, `docs/account-data-operations.md`
 
 ## Auth, API access, and media
 

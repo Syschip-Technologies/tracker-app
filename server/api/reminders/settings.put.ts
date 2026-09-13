@@ -5,7 +5,9 @@ import { updateReminderAccountSettings } from '~~/server/db/repositories/reminde
 
 const UpdateSchema = z.object({
   deliveryOptIn: z.boolean().optional(),
-  timezone: z.string().min(1).max(100).optional()
+  timezone: z.string().min(1).max(100).optional(),
+  reactivationEnabled: z.boolean().optional(),
+  contextualOfferState: z.enum(['shown', 'dismissed']).optional()
 }).refine((value) => Object.keys(value).length > 0, 'At least one setting is required.');
 
 export default defineEventHandler(async (event) => {

@@ -9,7 +9,8 @@ const bodySchema = z.object({
   fcmToken: z.string().min(16).max(4096),
   platform: z.enum(['ios', 'android', 'unknown']).default('unknown'),
   provider: z.literal('fcm').default('fcm'),
-  appVersion: z.string().min(1).max(64).nullable().optional()
+  appVersion: z.string().min(1).max(64).nullable().optional(),
+  routingVersion: z.number().int().min(1).max(10).default(1)
 });
 
 export default defineEventHandler(async (event) => {

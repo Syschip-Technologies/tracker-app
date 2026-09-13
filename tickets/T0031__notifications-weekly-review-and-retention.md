@@ -1,6 +1,6 @@
 # T0031 - Notifications, Weekly Review, and Resurfacing Retention
 
-Status: Reopened after review; Part 2 corrections required
+Status: Implementation reviewed and corrected; focused checks passed; external release qualification pending
 Owner: One worker, implemented in the ordered stages below
 Baseline: Root repository inspected 2026-09-12; extends the existing T0029 reminder foundation and T0030 account-data lifecycle.
 
@@ -285,6 +285,21 @@ Retention/behavior-design guidance applied: make the reward actual personal hist
 
 ## Worker Completion Report
 
+### Final review report
+
+Final review of Part 2 (`4b4a49981`) completed 2026-09-13 in slot `w5`. Remaining corrections were implemented directly; no further worker continuation is required for the reviewed implementation scope.
+
+- Retained the atomic outbox submission boundary, additive migrations, durable activity-intent queue, bounded review readers, and shared web/mobile composition. No new provider, product policy, or architectural owner was introduced.
+- Fixed inactivity-memory revalidation incorrectly applying the automatic-memory pause, account week-start handling in habit/check-in eligibility, and schedule edit/delete/expiry suppression overwriting uncertain submitted work. Activity intents run before minute scheduling; deletion races cannot requeue inactive-account intents.
+- Revalidated carried-forward memories against current sources rather than reviving deleted cached text. Stored-media checks exclude unavailable attachments; report-cap overflow omits uncertain habit candidates; mixed historical configurations no longer fabricate achievements. Saved reflections remain reachable after source deletion. Stored-week notification revalidation uses the lightweight exact-week reader without loading report values or full review media.
+- Fixed reflection typing loss during conflict recovery, overlapping saves, stale owner/week responses, and imprecise Story dates. Conflict recovery requires an explicit choice before saving; week controls pause during saves.
+- Coalesced native taps through durable observation/resolution, fenced async session/results by account generation and deletion epoch, and mark replay completion only after successful work. Foreground reporting handles native background/resume and Today transitions without counting same-account auth refresh. Optional native-listener failure cannot interrupt mounting.
+- Scoped action/preference analytics deduplication by account and completed the activity-intent/resurfacing-suppression ownership registry.
+- Verification: `pnpm -s test:notification-retention` passed **49/49**, covering real client-script behavior for editing, delayed saves, repeated taps, account changes, foreground transitions and resume; SQLite migration chains and repository/scheduler transitions; and deterministic SFC/design contracts. `git diff --check` passed. The inspected final slot-log tail contained no new relevant errors or warnings.
+- Read-only w5 schema inspection found none of `weekly_reviews`, `retention_source_exposures`, or `retention_activity_intents`. Apply migrations through `0036`, then `0037`, following `docs/notification-retention-runbook.md` before runtime qualification. No live migrations, provider activation, physical-device checks, browser inspection, broad build/lint/typecheck, landing gate, sync, or PR were performed. External release prerequisites and downstream retention improvement are not claimed complete.
+
+### Part 1 worker report (historical)
+
 Implemented 2026-09-13 in slot `w5`.
 
 - Added the Weekly Review domain/repository/API and shared web/mobile route, bounded chronology/history selection, persisted optimistic-revision reflections, Home entry point, and timezone-stable review identities. Main owners: `lib/domain/weeklyReview.ts`, `server/db/repositories/weeklyReviews.ts`, `server/api/reviews/weekly/`, `app/pages/app/review.vue`, and `app/components/reviews/`.
@@ -295,3 +310,7 @@ Implemented 2026-09-13 in slot `w5`.
 - Focused verification: `pnpm -s test:notification-retention` — 22 tests passed, 0 failed. It includes pure policy, repository/scheduler boundaries, real migration-chain execution, API receipt replay/ownership checks, and deterministic Vue SFC parse/script/template compilation for the affected UI. `git diff --check` passed.
 - No material product/architecture deviations. During verification, persisted review access across a westbound Sunday timezone change and retryable native receipt observation were hardened in their authoritative owners.
 - Intentionally not run per ticket: build, lint, typecheck, broad/integration/E2E suites, browser/Playwright formatting checks, landing gate, sync, or PR creation. Physical Android/iOS behavior, APNs/iOS signing, FCM/provider delivery, Cloudflare staging migration/concurrency, staging feature gates, and PostHog report configuration remain external human release qualifications; FCM acceptance is not treated as verified delivery. No retention improvement claim is made without cohort data.
+
+### End-process update — 2026-09-13
+
+Staging migrations `0036_notifications_weekly_review_retention.sql` and `0037_notification_retention_corrections.sql` were applied in order to `tracker-app-preview`. A follow-up schema query confirmed the expected review/activity tables, delivery/activity indexes, and account-lifecycle triggers. Reminder/provider activation and physical-device qualification remain pending; production was not migrated.

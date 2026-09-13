@@ -20,7 +20,7 @@ type SettingsSection = 'appearance' | 'journal' | 'habits' | 'story' | 'profile'
 
 definePageMeta({
   appView: 'settings',
-  middleware: 'mobile-only',
+  middleware: ['mobile-only', 'unified-notifications'],
   validate: route => ['appearance', 'journal', 'habits', 'story', 'profile', 'billing', 'reminders', 'notifications'].includes(String(route.params.section))
 })
 
@@ -260,13 +260,21 @@ watch(statusSettings.series, (items) => {
 
 // Native push controls are intentionally isolated from the unused daily reminder fields.
 const push = usePushRegistration()
+const nativeCapabilities = useNativeCapabilities()
+const pushAvailable = ref<boolean | null>(null)
 const pushPermission = ref<'prompt' | 'granted' | 'denied' | 'unknown'>('unknown')
 const pushMessage = ref<string | null>(null)
 const pushTone = ref<'neutral' | 'success' | 'error'>('neutral')
 
 const refreshPushPermission = async () => {
   if (!isNative.value) {
+    pushAvailable.value = isPreview.value ? true : null
     pushPermission.value = isPreview.value ? 'prompt' : 'unknown'
+    return
+  }
+  pushAvailable.value = await nativeCapabilities.isPushNotificationsConfigured()
+  if (!pushAvailable.value) {
+    pushPermission.value = 'unknown'
     return
   }
   const result = await push.refreshPermission()
@@ -279,8 +287,6 @@ const registerPush = async () => {
   pushMessage.value = null
   const result = await push.register()
   if (result?.ok) {
-    preferences.setNotificationsEnabled(true)
-    await preferences.persistNow()
     pushPermission.value = 'granted'
     pushTone.value = 'success'
     pushMessage.value = 'This device is ready for push notifications.'
@@ -460,31 +466,31 @@ onMounted(() => {
         <PlanUsageCard />
       </template>
 
-      <template v-else-if="section === 'reminders'">
-        <RemindersSettingsCard />
-      </template>
-
       <template v-else-if="section === 'notifications'">
-        <div v-if="!isNative && !isPreview" class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]">
-          <UIcon name="i-lucide-smartphone" class="size-8" />
-          <strong>Available in the mobile app</strong>
-          <p>Push notifications are registered per installed device.</p>
-        </div>
-        <template v-else>
-          <div class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]" :data-permission="pushPermission">
-            <UIcon :name="pushPermission === 'granted' ? 'i-lucide-bell-ring' : pushPermission === 'denied' ? 'i-lucide-bell-off' : 'i-lucide-bell'" class="size-8" />
-            <strong>{{ pushPermission === 'granted' ? 'Notifications enabled' : pushPermission === 'denied' ? 'Permission blocked' : 'Stay connected' }}</strong>
-            <p>{{ pushPermission === 'granted' ? 'This device can receive All My Days notifications.' : pushPermission === 'denied' ? 'Allow notifications in your device settings, then return here.' : 'Allow this device to receive occasional All My Days notifications.' }}</p>
-          </div>
-          <MobileRowGroup label="This device">
-            <MobileSettingsControlRow title="Push permission" :detail="pushPermission === 'granted' ? 'Granted by the system' : 'Not granted'">
-              <UButton color="primary" :variant="pushPermission === 'granted' ? 'soft' : 'solid'" :loading="push.registering.value" @click="registerPush">
-                {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
-              </UButton>
-            </MobileSettingsControlRow>
-          </MobileRowGroup>
-          <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
-        </template>
+        <RemindersSettingsCard>
+          <template #device>
+            <div v-if="!isNative && !isPreview" class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]">
+              <UIcon name="i-lucide-smartphone" class="size-8" />
+              <strong>Available in the mobile app</strong>
+              <p>Push notifications are registered per installed device.</p>
+            </div>
+            <template v-else>
+              <div class="grid justify-items-center gap-2 rounded-[var(--mobile-surface-radius)] border border-[var(--mobile-ledger-border)] bg-[color-mix(in_srgb,var(--mobile-ledger-card)_86%,var(--ui-primary)_14%)] px-[18px] py-6 text-center text-[var(--ui-primary)] shadow-[var(--mobile-ledger-shadow)] [&>strong]:font-display [&>strong]:text-lg [&>strong]:text-[var(--mobile-ledger-heading)] [&>p]:max-w-[275px] [&>p]:text-[12.5px] [&>p]:leading-[1.45] [&>p]:text-[var(--mobile-ledger-muted)]" :data-permission="pushPermission">
+                <UIcon :name="pushAvailable === false ? 'i-lucide-bell-off' : pushPermission === 'granted' ? 'i-lucide-bell-ring' : pushPermission === 'denied' ? 'i-lucide-bell-off' : 'i-lucide-bell'" class="size-8" />
+                <strong>{{ pushAvailable === false ? 'Unavailable in this build' : pushPermission === 'granted' ? 'Notifications enabled' : pushPermission === 'denied' ? 'Permission blocked' : 'Permission needed' }}</strong>
+                <p>{{ pushAvailable === false ? 'This installed build is not configured for push notifications.' : pushPermission === 'granted' ? 'This device can receive All My Days notifications.' : pushPermission === 'denied' ? 'Allow notifications in your device settings, then return here.' : 'Allow this device to receive All My Days notifications.' }}</p>
+              </div>
+              <MobileRowGroup label="This device">
+                <MobileSettingsControlRow title="Push permission" :detail="pushAvailable === false ? 'Unavailable in this build' : pushPermission === 'granted' ? 'Granted by the system' : 'Not granted'">
+                  <UButton color="primary" :variant="pushPermission === 'granted' ? 'soft' : 'solid'" :loading="push.registering.value" :disabled="pushAvailable === false" @click="registerPush">
+                    {{ pushPermission === 'granted' ? 'Refresh' : 'Enable' }}
+                  </UButton>
+                </MobileSettingsControlRow>
+              </MobileRowGroup>
+              <UAlert v-if="pushMessage" :color="pushTone === 'success' ? 'success' : pushTone === 'error' ? 'error' : 'neutral'" variant="soft" :title="pushMessage" />
+            </template>
+          </template>
+        </RemindersSettingsCard>
       </template>
       </div>
     </MobileScrollSurface>

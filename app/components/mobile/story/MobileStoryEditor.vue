@@ -3,6 +3,7 @@ import type { StoryCategory, StoryEvent, StoryEventMediaItem, StoryPhase } from 
 import { storyCategoryColorKey } from '~~/lib/domain/story'
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media'
 import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
+import { appIcons } from '~/utils/appIcons'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules'

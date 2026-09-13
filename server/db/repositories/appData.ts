@@ -17,6 +17,7 @@ import {
 } from '~~/lib/domain/journal';
 import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
+import { semanticPlainText } from '~~/lib/domain/weeklyReview';
 
 const nowIso = () => new Date().toISOString();
 const isDateKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -482,6 +483,10 @@ export async function saveAppData(userId: string, payload: unknown) {
 }
 
 export async function upsertDayEntry(userId: string, dateKey: string, patch: Partial<any>) {
+  return (await upsertDayEntryWithOutcome(userId, dateKey, patch)).value;
+}
+
+export async function upsertDayEntryWithOutcome(userId: string, dateKey: string, patch: Partial<any>) {
   const now = nowIso();
   const db = getDb();
 
@@ -519,6 +524,15 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   const journalValue = patch.journalEntry !== undefined
     ? normalizedPatchJournal ?? ''
     : (existingDay?.journalEntry ?? '').trim();
+  const meaningfulJournalChanged = (
+    patch.text !== undefined
+    && semanticPlainText(textValue) !== ''
+    && textValue !== (existingDay?.text ?? '').trim()
+  ) || (
+    patch.journalEntry !== undefined
+    && semanticPlainText(journalValue) !== ''
+    && journalValue !== (existingDay?.journalEntry ?? '').trim()
+  );
   const metadata = mergeJournalDayMetadata(baseMetadata, {
     color: patch.color,
     statusSelections: patch.statusSelections,
@@ -550,7 +564,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     await db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).run();
     invalidateAppDataCache(userId);
     invalidateJournalMetaCache(userId);
-    return null;
+    return { value: null, meaningfulJournalChanged: false };
   }
 
   const createdAtValue = existingDay?.createdAt ?? now;
@@ -594,7 +608,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
   const mediaSummary = await resolveDayMediaSummary(userId, dateKey);
-  return dayEntrySchema.parse({
+  return { value: dayEntrySchema.parse({
     date: dateKey,
     text: textValue,
     journalEntry: journalValue || null,
@@ -609,7 +623,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     mediaThumbDurationMs: mediaSummary.mediaThumbDurationMs,
     createdAt: createdAtValue,
     updatedAt: updatedAtValue
-  });
+  }), meaningfulJournalChanged };
 }
 
 export async function removeJournalMetadataReferences(

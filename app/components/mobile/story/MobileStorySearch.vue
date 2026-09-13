@@ -2,6 +2,7 @@
 import type { StoryCategory, StoryEvent, StoryPhase } from '~~/lib/domain/story'
 import { resolveStoryCategory, storyCategoryColorKey } from '~~/lib/domain/story'
 import type { MobileStorySelection } from '~/types/mobileStory'
+import { appIcons } from '~/utils/appIcons'
 import { formatStoryPhaseRangeLabel } from '~/utils/storyPhaseDateDisplay'
 
 const open = defineModel<boolean>('open', { default: false })

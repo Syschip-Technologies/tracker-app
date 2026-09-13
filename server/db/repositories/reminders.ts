@@ -6,7 +6,8 @@ import {
   habits,
   reminderAccountSettings,
   reminderDeliveryOutbox,
-  reminderSchedules
+  reminderSchedules,
+  retentionActivityState
 } from '../schema';
 import { getAccountBillingStatus } from '~~/server/utils/entitlements';
 import { fetchLegacyReminderPreference } from './userPreferences';
@@ -21,12 +22,32 @@ import {
   type ReminderKind,
   type ReminderSchedule
 } from '~~/lib/domain/reminders';
+import { reactivationDueUtc } from '~~/lib/domain/retention';
+import { enqueueBillingAnalytics } from './billingAnalytics';
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6] as const;
 const MAX_CUSTOM_LABEL_LENGTH = 60;
 const nowIso = () => new Date().toISOString();
 
 type ScheduleRow = typeof reminderSchedules.$inferSelect;
+
+function futureReactivationState(
+  activity: typeof retentionActivityState.$inferSelect,
+  timezone: string,
+  checkinTime: string,
+  now: Date
+) {
+  const due = (stage: 3 | 7) => reactivationDueUtc(new Date(activity.baselineAt), timezone, checkinTime, stage);
+  if (activity.completedStage < 3) {
+    const dayThree = due(3);
+    if (dayThree > now.toISOString()) return { completedStage: 0, nextDueUtc: dayThree };
+  }
+  if (activity.completedStage < 7) {
+    const daySeven = due(7);
+    if (daySeven > now.toISOString()) return { completedStage: 3, nextDueUtc: daySeven };
+  }
+  return { completedStage: 7, nextDueUtc: null };
+}
 
 export interface CreateScheduleInput {
   kind: ReminderKind;
@@ -52,6 +73,8 @@ export interface UpdateScheduleInput {
 export interface UpdateReminderAccountSettingsInput {
   deliveryOptIn?: boolean;
   timezone?: string;
+  reactivationEnabled?: boolean;
+  contextualOfferState?: 'shown' | 'dismissed';
 }
 
 function parseDays(value: string): number[] {
@@ -89,9 +112,10 @@ function normalizedDays(days: number[]): number[] {
 }
 
 function defaultDestination(kind: ReminderKind): ReminderDestination {
-  if (kind === 'checkin') return 'journal';
+  if (kind === 'checkin') return 'home';
   if (kind === 'habit') return 'habits';
-  if (kind === 'weekly_reflection' || kind === 'resurfacing') return 'story';
+  if (kind === 'weekly_reflection') return 'review';
+  if (kind === 'resurfacing') return 'home';
   return 'home';
 }
 
@@ -155,6 +179,12 @@ function assertScheduleShape(input: {
   if (input.kind === 'habit' && input.destination !== 'habits') {
     throw createError({ statusCode: 400, statusMessage: 'Habit reminders open Habits.' });
   }
+  if (input.kind === 'checkin' && input.destination !== 'home') {
+    throw createError({ statusCode: 400, statusMessage: 'Daily check-ins open Today.' });
+  }
+  if (input.kind === 'weekly_reflection' && input.destination !== 'review') {
+    throw createError({ statusCode: 400, statusMessage: 'Weekly Review reminders open Weekly Review.' });
+  }
 }
 
 function isAdvanced(kind: ReminderKind) {
@@ -215,7 +245,9 @@ export async function ensureReminderAccountSettings(userId: string): Promise<Rem
     return {
       deliveryOptIn: Boolean(row.deliveryOptIn),
       timezone: row.timezone,
-      legacyMigratedAt: row.legacyMigratedAt ?? null
+      legacyMigratedAt: row.legacyMigratedAt ?? null,
+      reactivationEnabled: Boolean(row.reactivationEnabled),
+      contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
     };
   }
 
@@ -239,7 +271,7 @@ export async function ensureReminderAccountSettings(userId: string): Promise<Rem
     statements.push({
       sql: `INSERT INTO reminder_schedules
         (id, user_id, kind, destination, time, days_of_week, timezone, enabled, revision, next_due_utc, created_at, updated_at)
-        SELECT ?, ?, 'checkin', 'journal', ?, ?, ?, 0, 1, ?, ?, ?
+        SELECT ?, ?, 'checkin', 'home', ?, ?, ?, 0, 1, ?, ?, ?
         WHERE NOT EXISTS (SELECT 1 FROM reminder_account_settings WHERE user_id=?)
           AND NOT EXISTS (SELECT 1 FROM reminder_schedules WHERE user_id=? AND kind NOT IN ('habit', 'resurfacing'))`,
       params: [crypto.randomUUID(), userId, time, JSON.stringify(EVERY_DAY), timezone,
@@ -254,45 +286,96 @@ export async function ensureReminderAccountSettings(userId: string): Promise<Rem
   return {
     deliveryOptIn: Boolean(row.deliveryOptIn),
     timezone: row.timezone,
-    legacyMigratedAt: row.legacyMigratedAt ?? null
+    legacyMigratedAt: row.legacyMigratedAt ?? null,
+    reactivationEnabled: Boolean(row.reactivationEnabled),
+    contextualOfferState: row.contextualOfferState as ReminderAccountSettings['contextualOfferState']
   };
 }
 
 export async function updateReminderAccountSettings(
   userId: string,
-  input: UpdateReminderAccountSettingsInput
+  input: UpdateReminderAccountSettingsInput,
+  options: { now?: Date } = {}
 ): Promise<ReminderAccountSettings> {
   const current = await ensureReminderAccountSettings(userId);
   const timezone = input.timezone ?? current.timezone;
   if (!isValidReminderTimezone(timezone)) {
     throw createError({ statusCode: 400, statusMessage: 'Select a valid IANA timezone.' });
   }
-  const now = nowIso();
+  const clock = options.now ?? new Date();
+  const now = clock.toISOString();
   const db = getDb();
   const statements = [db.update(reminderAccountSettings).set({
     ...(input.deliveryOptIn === undefined ? {} : { deliveryOptIn: input.deliveryOptIn ? 1 : 0 }),
     ...(input.timezone === undefined ? {} : { timezone }),
+    ...(input.reactivationEnabled === undefined ? {} : { reactivationEnabled: input.reactivationEnabled ? 1 : 0 }),
+    ...(input.contextualOfferState === undefined ? {} : { contextualOfferState: input.contextualOfferState }),
     updatedAt: now
   }).where(eq(reminderAccountSettings.userId, userId)).toSQL()];
-  if (input.timezone !== undefined && timezone !== current.timezone) {
-    const schedules = await listReminderSchedules(userId);
+  const shouldAdvanceSchedules = (input.deliveryOptIn === true && !current.deliveryOptIn)
+    || (input.timezone !== undefined && timezone !== current.timezone);
+  const shouldAdvanceReactivation = shouldAdvanceSchedules
+    || (input.reactivationEnabled === true && !current.reactivationEnabled);
+  const schedules = shouldAdvanceSchedules || shouldAdvanceReactivation
+    ? await listReminderSchedules(userId) : [];
+  if (shouldAdvanceSchedules) {
     for (const schedule of schedules) {
       statements.push(db.update(reminderSchedules).set({
         timezone, revision: sql`${reminderSchedules.revision} + 1`, updatedAt: now,
-        nextDueUtc: calculateNextDueUtc(schedule.time, schedule.daysOfWeek, timezone)
+        nextDueUtc: calculateNextDueUtc(schedule.time, schedule.daysOfWeek, timezone, clock)
       }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, schedule.id),
         eq(reminderSchedules.revision, schedule.revision))).toSQL());
     }
   }
-  if (input.deliveryOptIn === false || timezone !== current.timezone) {
+  if (shouldAdvanceReactivation) {
+    const activity = await db.select().from(retentionActivityState)
+      .where(eq(retentionActivityState.userId, userId)).get();
+    if (activity) {
+      const checkinTime = schedules.find(schedule => schedule.kind === 'checkin')?.time ?? '20:30';
+      const future = futureReactivationState(activity, timezone, checkinTime, clock);
+      statements.push(db.update(retentionActivityState).set({ ...future, updatedAt: now })
+        .where(and(eq(retentionActivityState.userId, userId),
+          eq(retentionActivityState.cycleGeneration, activity.cycleGeneration))).toSQL());
+    }
+  }
+  if (input.deliveryOptIn === false || input.reactivationEnabled === false || timezone !== current.timezone) {
     statements.push(db.update(reminderDeliveryOutbox).set({
       status: 'suppressed', diagnosticCode: 'account_settings_changed', updatedAt: now
     }).where(and(eq(reminderDeliveryOutbox.userId, userId),
       sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
+      input.deliveryOptIn === false || timezone !== current.timezone
+        ? sql`1=1`
+        : eq(reminderDeliveryOutbox.kind, 'reactivation'),
       sql`${reminderDeliveryOutbox.submittedAt} IS NULL`)).toSQL());
   }
   await executeD1Batch(statements);
+  const preferenceEvents = [
+    input.deliveryOptIn !== undefined && input.deliveryOptIn !== current.deliveryOptIn
+      ? { category: 'master', enabled: input.deliveryOptIn } : null,
+    input.reactivationEnabled !== undefined && input.reactivationEnabled !== current.reactivationEnabled
+      ? { category: 'reactivation', enabled: input.reactivationEnabled } : null
+  ].filter((item): item is { category: 'master' | 'reactivation'; enabled: boolean } => Boolean(item));
+  await Promise.allSettled(preferenceEvents.map(({ category, enabled }) => (
+    enqueueBillingAnalytics(userId, 'notification_preference_changed',
+      `notification-preference:${userId}:${category}:${enabled}:${now}`, {
+        category, reason: enabled ? 'enabled' : 'disabled'
+      })
+  )));
   return ensureReminderAccountSettings(userId);
+}
+
+export async function claimContextualReminderOffer(userId: string) {
+  await ensureReminderAccountSettings(userId);
+  const clock = new Date();
+  const now = clock.toISOString();
+  const claimed = await getDb().update(reminderAccountSettings).set({
+    contextualOfferState: 'shown',
+    updatedAt: now
+  }).where(and(
+    eq(reminderAccountSettings.userId, userId),
+    eq(reminderAccountSettings.contextualOfferState, 'available')
+  )).returning({ userId: reminderAccountSettings.userId }).get();
+  return Boolean(claimed);
 }
 
 export async function listReminderSchedules(userId: string): Promise<ReminderSchedule[]> {
@@ -359,7 +442,8 @@ export async function createReminderSchedule(userId: string, input: CreateSchedu
 export async function updateReminderSchedule(
   userId: string,
   id: string,
-  patch: UpdateScheduleInput
+  patch: UpdateScheduleInput,
+  options: { now?: Date } = {}
 ): Promise<ReminderSchedule> {
   const existing = await getReminderSchedule(userId, id);
   if (!existing) throw createError({ statusCode: 404, statusMessage: 'Schedule not found' });
@@ -388,7 +472,8 @@ export async function updateReminderSchedule(
     if (!habit && next.enabled) throw createError({ statusCode: 400, statusMessage: 'This habit is archived or no longer exists.' });
   }
 
-  const now = nowIso();
+  const clock = options.now ?? new Date();
+  const now = clock.toISOString();
   try {
     const updated = await getDb().update(reminderSchedules).set({
       title: next.title?.trim() || null,
@@ -399,7 +484,7 @@ export async function updateReminderSchedule(
       enabled: next.enabled ? 1 : 0,
       pausedDueToDowngrade: patch.enabled === undefined ? (existing.pausedDueToDowngrade ? 1 : 0) : 0,
       revision: (patch.expectedRevision ?? existing.revision) + 1,
-      nextDueUtc: calculateNextDueUtc(next.time, next.daysOfWeek, next.timezone),
+      nextDueUtc: calculateNextDueUtc(next.time, next.daysOfWeek, next.timezone, clock),
       updatedAt: now
     }).where(and(eq(reminderSchedules.userId, userId), eq(reminderSchedules.id, id),
       eq(reminderSchedules.revision, patch.expectedRevision ?? existing.revision))).returning({ id: reminderSchedules.id }).get();
@@ -415,8 +500,19 @@ export async function updateReminderSchedule(
   }).where(and(
     eq(reminderDeliveryOutbox.scheduleId, id),
     sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
+    sql`${reminderDeliveryOutbox.submittedAt} IS NULL`,
     sql`${reminderDeliveryOutbox.scheduleRevision} <= ${existing.revision}`
   )).run();
+  if (existing.kind === 'checkin' && next.time !== existing.time) {
+    const activity = await getDb().select().from(retentionActivityState)
+      .where(eq(retentionActivityState.userId, userId)).get();
+    if (activity) {
+      const future = futureReactivationState(activity, next.timezone, next.time, clock);
+      await getDb().update(retentionActivityState).set({ ...future, updatedAt: now })
+        .where(and(eq(retentionActivityState.userId, userId),
+          eq(retentionActivityState.cycleGeneration, activity.cycleGeneration))).run();
+    }
+  }
   return (await getReminderSchedule(userId, id))!;
 }
 
@@ -431,7 +527,8 @@ export async function deleteReminderSchedule(userId: string, id: string): Promis
   }).where(and(
     eq(reminderDeliveryOutbox.userId, userId),
     eq(reminderDeliveryOutbox.scheduleId, id),
-    sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`
+    sql`${reminderDeliveryOutbox.status} IN ('pending', 'processing')`,
+    sql`${reminderDeliveryOutbox.submittedAt} IS NULL`
   )).run();
 }
 

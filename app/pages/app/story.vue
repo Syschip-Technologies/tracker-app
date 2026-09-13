@@ -63,6 +63,7 @@ const {
 const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
 const appApi = useAppApi();
+const contextualReminderOffer = useContextualReminderOffer();
 const billingPaywall = useBillingPaywall();
 const billing = useBilling();
 const lifeSetupStoryQuota = computed(() => ({
@@ -365,6 +366,7 @@ const handleSavePhase = async (payload: PhaseModalSavePayload) => {
     if (payload.close !== false) {
       phaseModalOpen.value = false;
     }
+    void contextualReminderOffer.checkAfterMeaningfulAction();
   } catch (error: any) {
     const billingProblem = billingPaywall.handleMutationError(error);
     phaseModalSubmitError.value = billingProblem?.message ?? error?.statusMessage ?? error?.message ?? 'Could not save phase.';
@@ -608,6 +610,7 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
     if (payload.close !== false) {
       eventModalOpen.value = false;
     }
+    void contextualReminderOffer.checkAfterMeaningfulAction();
   } catch (error: any) {
     const billingProblem = billingPaywall.handleMutationError(error);
     toast.add({
@@ -818,6 +821,7 @@ const saveMobileStoryItem = async (payload: MobileStoryEditorSave, onProgress: (
   }
 
   uploadedMobileStoryMedia.delete(payload.clientId);
+  void contextualReminderOffer.checkAfterMeaningfulAction();
 
   return payload.kind === 'memory'
     ? events.value.find(item => item.id === targetId) ?? saved

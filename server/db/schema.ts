@@ -476,6 +476,7 @@ export const pushDeviceTokens = sqliteTable('push_device_tokens', {
   platform: text('platform').notNull().default('unknown'),
   provider: text('provider').notNull().default('fcm'),
   appVersion: text('app_version'),
+  routingVersion: integer('routing_version').notNull().default(1),
   enabled: integer('enabled').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
@@ -682,6 +683,8 @@ export const reminderAccountSettings = sqliteTable('reminder_account_settings', 
   deliveryOptIn: integer('delivery_opt_in').notNull().default(0),
   timezone: text('timezone').notNull(),
   legacyMigratedAt: text('legacy_migrated_at'),
+  reactivationEnabled: integer('reactivation_enabled').notNull().default(0),
+  contextualOfferState: text('contextual_offer_state').notNull().default('unseen'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 });
@@ -711,12 +714,14 @@ export const reminderSchedules = sqliteTable('reminder_schedules', {
 export const reminderDeliveryOutbox = sqliteTable('reminder_delivery_outbox', {
   id: text('id').primaryKey(),
   occurrenceKey: text('occurrence_key').notNull().unique(),
-  scheduleId: text('schedule_id').notNull(),
-  scheduleRevision: integer('schedule_revision').notNull(),
+  scheduleId: text('schedule_id'),
+  scheduleRevision: integer('schedule_revision'),
   userId: text('user_id').notNull(),
   kind: text('kind').notNull(),
   localDay: text('local_day').notNull(),
   resurfacingKey: text('resurfacing_key'),
+  categoryRef: text('category_ref'),
+  activityGeneration: integer('activity_generation'),
   dueUtc: text('due_utc').notNull(),
   expiresAt: text('expires_at').notNull(),
   targetDeviceId: text('target_device_id'),
@@ -729,12 +734,84 @@ export const reminderDeliveryOutbox = sqliteTable('reminder_delivery_outbox', {
   payload: text('payload').notNull(),
   submittedAt: text('submitted_at'),
   deliveredAt: text('delivered_at'),
+  receivedAt: text('received_at'),
+  openedAt: text('opened_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
   statusDueIdx: index('idx_reminder_outbox_due').on(table.status, table.nextAttemptAt, table.dueUtc),
   userDayIdx: index('idx_reminder_outbox_user_day').on(table.userId, table.localDay, table.status),
   resurfacingOnceIdx: uniqueIndex('idx_reminder_outbox_resurfacing_once').on(table.userId, table.resurfacingKey)
+}));
+
+export const retentionActivityState = sqliteTable('retention_activity_state', {
+  userId: text('user_id').primaryKey(),
+  lastForegroundAt: text('last_foreground_at'),
+  lastTodayForegroundAt: text('last_today_foreground_at'),
+  lastActionAt: text('last_action_at'),
+  baselineAt: text('baseline_at').notNull(),
+  cycleGeneration: integer('cycle_generation').notNull().default(1),
+  completedStage: integer('completed_stage').notNull().default(0),
+  nextDueUtc: text('next_due_utc'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  dueIdx: index('idx_retention_activity_due').on(table.nextDueUtc)
+}));
+
+export const retentionActivityIntents = sqliteTable('retention_activity_intents', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  actionKind: text('action_kind'),
+  foreground: integer('foreground', { mode: 'boolean' }).notNull().default(false),
+  todaySurface: integer('today_surface', { mode: 'boolean' }).notNull().default(false),
+  occurredAt: text('occurred_at').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: text('next_attempt_at').notNull(),
+  leaseToken: text('lease_token'),
+  leaseExpiresAt: text('lease_expires_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  dueIdx: index('idx_retention_activity_intents_due').on(table.nextAttemptAt, table.leaseExpiresAt, table.createdAt)
+}));
+
+export const retentionActivityDays = sqliteTable('retention_activity_days', {
+  userId: text('user_id').notNull(),
+  localDate: text('local_date').notNull(),
+  actionKind: text('action_kind').notNull(),
+  occurredAt: text('occurred_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.localDate, table.actionKind] }),
+  userDateIdx: index('idx_retention_activity_days_user_date').on(table.userId, table.localDate)
+}));
+
+export const weeklyReviews = sqliteTable('weekly_reviews', {
+  userId: text('user_id').notNull(),
+  weekStart: text('week_start').notNull(),
+  weekEndExclusive: text('week_end_exclusive').notNull(),
+  timezone: text('timezone').notNull(),
+  viewedAt: text('viewed_at'),
+  note: text('note').notNull().default(''),
+  selectedSourceKind: text('selected_source_kind'),
+  selectedSourceId: text('selected_source_id'),
+  reflectionRevision: integer('reflection_revision').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.weekStart] }),
+  userDateIdx: index('idx_weekly_reviews_user_date').on(table.userId, table.weekStart)
+}));
+
+export const retentionSourceExposures = sqliteTable('retention_source_exposures', {
+  userId: text('user_id').notNull(),
+  sourceIdentity: text('source_identity').notNull(),
+  surface: text('surface').notNull(),
+  exposedOn: text('exposed_on').notNull(),
+  exposedAt: text('exposed_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.sourceIdentity, table.surface] }),
+  recentIdx: index('idx_retention_source_exposures_recent').on(table.userId, table.exposedOn)
 }));
 
 export const accountRuntimeState = sqliteTable('account_runtime_state', {
