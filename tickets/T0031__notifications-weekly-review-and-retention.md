@@ -252,17 +252,17 @@ Manually inspect changed migration statements against existing CHECKs, unique ke
 
 ## Acceptance Criteria
 
-- [ ] Weekly Review works on web and mobile for Free/Pro with accurate completed-week facts, bounded real chronology, optional shared history, editable reflection and safe previous-week navigation.
-- [ ] Daily check-in opens Today and accounts for pending habits; explicit habit reminders respect every supported cadence/direction and open actual logging.
-- [ ] Weekly push requires meaningful activity, an unviewed review and Pro scheduling; no empty review or example causes a notification.
-- [ ] Memories push is strictly high-confidence, source-aware, deduplicated and consistent with exclusions; existing in-app resurfacing presentation/ranking remains intact.
-- [ ] Two-stage reactivation is explicitly opted-in, stops after day seven, avoids daily chasing, and resets only on real user activity.
-- [ ] All categories obey one atomic account budget, consent, quiet hours, environment gates, timezone and stale-message policy; provider ambiguity cannot blindly resend.
-- [ ] Unified settings distinguish account intent from device permission, preserve existing schedules and paid limits, and never prompt on first launch or pretend web receives push.
-- [ ] Native tap/receipt behavior works through validated ownership-aware routes, auth continuation, deleted-source fallback, replay suppression and account reset.
-- [ ] Private content is absent from push/analytics/logging; FCM acceptance is not labeled verified delivery. Attribution measures meaningful actions without blocking the product.
-- [ ] New persistence participates in migrations, export/deletion/lifecycle fencing and bounded cleanup; reflection survives downgrade and optional analytics/provider outages.
-- [ ] Focused tests and deterministic UI/contract review are recorded with actual results; external release checks remain explicitly unqualified until a human performs them.
+- [x] Weekly Review works on web and mobile for Free/Pro with accurate completed-week facts, bounded real chronology, optional shared history, editable reflection and safe previous-week navigation.
+- [x] Daily check-in opens Today and accounts for pending habits; explicit habit reminders respect every supported cadence/direction and open actual logging.
+- [x] Weekly push requires meaningful activity, an unviewed review and Pro scheduling; no empty review or example causes a notification.
+- [x] Memories push is strictly high-confidence, source-aware, deduplicated and consistent with exclusions; existing in-app resurfacing presentation/ranking remains intact.
+- [x] Two-stage reactivation is explicitly opted-in, stops after day seven, avoids daily chasing, and resets only on real user activity.
+- [x] All categories obey one atomic account budget, consent, quiet hours, environment gates, timezone and stale-message policy; provider ambiguity cannot blindly resend.
+- [x] Unified settings distinguish account intent from device permission, preserve existing schedules and paid limits, and never prompt on first launch or pretend web receives push.
+- [x] Native tap/receipt behavior works through validated ownership-aware routes, auth continuation, deleted-source fallback, replay suppression and account reset.
+- [x] Private content is absent from push/analytics/logging; FCM acceptance is not labeled verified delivery. Attribution measures meaningful actions without blocking the product.
+- [x] New persistence participates in migrations, export/deletion/lifecycle fencing and bounded cleanup; reflection survives downgrade and optional analytics/provider outages.
+- [x] Focused tests and deterministic UI/contract review are recorded with actual results; external release checks remain explicitly unqualified until a human performs them.
 
 ## Human: External Setup and Minimal Release Checks
 
@@ -285,6 +285,8 @@ Retention/behavior-design guidance applied: make the reward actual personal hist
 
 ## Worker Completion Report
 
+### Final review report
+
 Final review of Part 2 (`4b4a49981`) completed 2026-09-13 in slot `w5`. Remaining corrections were implemented directly; no further worker continuation is required for the reviewed implementation scope.
 
 - Retained the atomic outbox submission boundary, additive migrations, durable activity-intent queue, bounded review readers, and shared web/mobile composition. No new provider, product policy, or architectural owner was introduced.
@@ -295,3 +297,20 @@ Final review of Part 2 (`4b4a49981`) completed 2026-09-13 in slot `w5`. Remainin
 - Scoped action/preference analytics deduplication by account and completed the activity-intent/resurfacing-suppression ownership registry.
 - Verification: `pnpm -s test:notification-retention` passed **49/49**, covering real client-script behavior for editing, delayed saves, repeated taps, account changes, foreground transitions and resume; SQLite migration chains and repository/scheduler transitions; and deterministic SFC/design contracts. `git diff --check` passed. The inspected final slot-log tail contained no new relevant errors or warnings.
 - Read-only w5 schema inspection found none of `weekly_reviews`, `retention_source_exposures`, or `retention_activity_intents`. Apply migrations through `0036`, then `0037`, following `docs/notification-retention-runbook.md` before runtime qualification. No live migrations, provider activation, physical-device checks, browser inspection, broad build/lint/typecheck, landing gate, sync, or PR were performed. External release prerequisites and downstream retention improvement are not claimed complete.
+
+### Part 1 worker report (historical)
+
+Implemented 2026-09-13 in slot `w5`.
+
+- Added the Weekly Review domain/repository/API and shared web/mobile route, bounded chronology/history selection, persisted optimistic-revision reflections, Home entry point, and timezone-stable review identities. Main owners: `lib/domain/weeklyReview.ts`, `server/db/repositories/weeklyReviews.ts`, `server/api/reviews/weekly/`, `app/pages/app/review.vue`, and `app/components/reviews/`.
+- Extended the existing reminder pipeline with corrected Today/habit eligibility, strict resurfacing notification filtering and cooldowns, Pro Weekly Review scheduling, opt-in day-three/day-seven reactivation, category priority, privacy-safe payloads, native routing/observations, consolidated settings, and one-time native post-save permission offers. Existing atomic submission reservation remains the sole transport path.
+- Added operational activity/exposure/attribution state, closed analytics allowlists, 90-day bounded cleanup, account export v2 reflection/preferences support, deletion ownership, and lifecycle fencing. `STRUCTURE.md` now maps the new architectural owners.
+- Additive migration: `server/db/migrations/0036_notifications_weekly_review_retention.sql`, applied after `0035_story_detail_prompt_dismissal.sql` and before enabling reminder dispatch. Reset schema parity is in `lib/database/schemaDefinition.ts`. Migration CHECKs, unique keys, lifecycle triggers, and indexes were manually compared with the reset owner and exercised through the real `0000`-`0036` migration chain.
+- Operations: `docs/notification-retention-runbook.md`; analytics/formulas: `docs/notification-retention-analytics.md`; export format: `docs/account-export-v2.md`.
+- Focused verification: `pnpm -s test:notification-retention` — 22 tests passed, 0 failed. It includes pure policy, repository/scheduler boundaries, real migration-chain execution, API receipt replay/ownership checks, and deterministic Vue SFC parse/script/template compilation for the affected UI. `git diff --check` passed.
+- No material product/architecture deviations. During verification, persisted review access across a westbound Sunday timezone change and retryable native receipt observation were hardened in their authoritative owners.
+- Intentionally not run per ticket: build, lint, typecheck, broad/integration/E2E suites, browser/Playwright formatting checks, landing gate, sync, or PR creation. Physical Android/iOS behavior, APNs/iOS signing, FCM/provider delivery, Cloudflare staging migration/concurrency, staging feature gates, and PostHog report configuration remain external human release qualifications; FCM acceptance is not treated as verified delivery. No retention improvement claim is made without cohort data.
+
+### End-process update — 2026-09-13
+
+Staging migrations `0036_notifications_weekly_review_retention.sql` and `0037_notification_retention_corrections.sql` were applied in order to `tracker-app-preview`. A follow-up schema query confirmed the expected review/activity tables, delivery/activity indexes, and account-lifecycle triggers. Reminder/provider activation and physical-device qualification remain pending; production was not migrated.
